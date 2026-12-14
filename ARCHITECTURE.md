@@ -1,4 +1,4 @@
-# Mimari — v0.1.0
+# Mimari — v0.3.1
 
 ```
 main.py              Kivy App, ekranlar (menü/oyun), ana döngü, giriş, kayıt çağrıları
@@ -198,3 +198,32 @@ Bu, v0.1.0 chunk kalıcılığının temelidir.
 - `game/underground_play.py`: Game karışımı — `change_depth`, madencilik, duvar kazma, gaz/çökme/buz, ışık, maden arabası, harita işaretleri.
 - Kayıt: `underground` = {depth, layers{d: world.to_save()}, unlocked, map_markers}. Yüklenmemiş katmanların kayıtları da korunur.
 - `World.dirty_chunks`: set_tile sonrası çizim dokusu yenilenir.
+
+## Üretim, ekipman ve savaş (v0.3.0)
+- `game/equipment.py`: merkezi veri modeli (istasyonlar, malzemeler, silah/zırh/aksesuar, iksirler, mekanik, nadirlik, nitelikler). Tarifler ve eşyalar buradan üretilip kayıt edilir.
+- Eşya yuvası biçimi: `[id, n]`, `[id, 1, dayanıklılık]` ya da `[id, 1, dayanıklılık, meta]`. `meta` alanları: `r` (nadirlik), `lvl` (seviye), `tr` (nitelikler), `md` (azami dayanıklılık).
+- `game/combat.py` (CombatMixin):
+  - kuşanma, savunma/direnç, hasar indirimi `100/(100+4·savunma)`, kritik vuruş ×1.8, zayıflık çarpanları;
+  - kaçınma, kalkanla savunma, mermiler, iksirler, geliştirme ve tamir.
+  - Zaman adımı ikiye ayrıldı: oyuncuya özgü `combat_player_tick` ve dünya geneli `combat_world_tick` (çok oyunculu için).
+- `game/bosses.py` (BossMixin): fazlar, uyarı alanlı saldırılar, sunak ve adak, yeniden doğma, ödüller. Boss gücü `BOSS_BALANCE` ile oyuncu sayısına göre merkezi olarak ölçeklenir.
+
+## Arayüz (v0.3.1)
+- `ui/theme.py`: yazı tipleri (Fira Sans varsayılan, Bitter başlık), `IconButton` (yuvarlak / büyük / kare / 9 dilimli düz), `Plate`, `WoodSlider`.
+- `ui/frontend.py`: ana menü, Giriş (yeni dünya + kayıtlı dünyalar), Oyun Hakkında, yükleme ekranı (kare kare çalışan üreteç), ortak ayarlar penceresi (`OptionsPanel`).
+- `ui/hud2.py`: ikonlu durum satırları, yuvarlak mini harita (45×45 doku, 0.35 sn'de bir), D-pad yön çubuğu, tuş yerleşimi düzenleyici.
+  - Yerleşim, ekran yüksekliğine göre kesirli tutulur ve `settings.json` içinde `layout` olarak saklanır. Dar ekranda İnşa ve Çanta düğmeleri hızlı erişim çubuğunun üstüne çıkar.
+- `tools/make_ui.py`: bütün arayüz görsellerini, logoyu, uygulama ikonunu ve açılış görselini üretir.
+- `main.py` / `CrashGuard`: Kivy `ExceptionManager` üzerinden beklenmeyen hataları yakalar, `crash.log`a yazar ve oyun devam eder.
+- Ayarlar: `volume`, `sound_on`, `sfx_combat`, `quality` (low/medium/high), `brightness`, `fov`, `show_coords`, `show_fps`, `left_handed`, `button_scale`, `layout`.
+
+## Çok oyunculu (v0.3.1 Beta)
+- `game/actors.py`: oyuncuya özgü durumun aktör olarak değiştirilmesi (`acting`), misafir zaman adımı, misafir kaydı.
+- `game/net/protocol.py`, `transport.py`, `session.py`, `client_game.py`. Ayrıntılar `docs/NETWORK_ARCHITECTURE.md` ve `docs/WORLD_SYNC.md` belgelerinde.
+- `AnimalManager.update` en yakın oyuncuya göre çalışır. `World.ensure_chunks`, `extra_centers` ile iki oyuncunun çevresini de yükler.
+- `ui/multiplayer.py`: menü bölümleri, lobi, LAN taraması, sohbet, Host paneli.
+
+## APK paketleme
+- `buildozer.spec`, `source.include_exts`: py, png, jpg, kv, atlas, json, wav, bin, ttf, otf, txt. APK iş akışı, oyunun kullandığı her uzantının bu listede olduğunu denetler.
+- Mimariler arm64-v8a ve x86_64 (emülatör testi için).
+- İş akışının `smoke` adımı APK'yı Android emülatöründe açar ve temel ekranları dener (`tools/smoke_android.sh`).

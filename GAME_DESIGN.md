@@ -179,3 +179,14 @@ Masaüstü: WASD, E/Space, F, 1–6, I, C, B (inşa), R (döndür), Enter (onay)
 | 4 | Antik Yeraltı | Altın, Elmas, değerli taşlar | Gizli odalar, güçlü canlılar |
 | 5 | Özel Derinlik | Elmas, değerli taşlar, Yıldız Taşı | Kristal/Donmuş Mağaralar |
 Yüzey biyomu altındaki dağılımı etkiler: çöl → altın, volkanik → yakut/obsidyen/elmas, karlı → gümüş/safir.
+
+## Üretim, ekipman ve savaş (v0.3.0)
+12 istasyon; alaşımlar; 8 silah türü; 5 zırh parçası, kalkan ve aksesuarlar; nadirlik; geliştirme (3 nitelikten biri) ve tamir; 9 iksir; tuzaklar ve mekanik kapı; 3 boss. Ayrıntılar CHANGELOG'da.
+
+## Arayüz (v0.3.1)
+- Ana menü: Giriş, Çok Oyunculu (Beta), Ayarlar, Oyun Hakkında. Giriş: dünya adı, seed, mod seçimi, kayıtlı dünyalar.
+- HUD: sol üstte kalp/açlık/su/enerji satırları ve sıcaklık; sağ üstte Ekipman, Günlük ve Duraklat, gün/saat plakası, yuvarlak mini harita ve koordinatlar; altta D-pad, İnşa Et, hızlı erişim, Çanta; sağ altta Vur/Topla, Kullan, Üret, Savun ve Kaçın.
+- Tuşların yeri ve boyutu oyuncu tarafından düzenlenebilir.
+
+## Çok oyunculu (v0.3.1 Beta)
+Mevcut beş moda eklenen bir bağlantı özelliği (oyun modu değil). İki oyuncu, Host yetkili. Sonsuz, Barışçıl ve Yaratıcı'da açık; Acımasız ve Kıyamet'te kapalı. Ayrıntılar `docs/MULTIPLAYER_SYSTEM.md` belgesinde.

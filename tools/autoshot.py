@@ -172,7 +172,7 @@ class ShotApp(main.WildForgeApp):
             from game.biomes import LAND_WALK
             gg = g()
             w = gg.world
-            for r in range(0, 4000, 24):
+            for r in range(0, 8000, 24):
                 n = max(8, r // 6)
                 for k in range(n):
                     x = int(_m.cos(k / n * 6.283) * r)

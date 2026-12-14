@@ -10,7 +10,9 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from game import config as C
 from game.biomes import (BIOMES, BIOME_REV, available, MEADOW, LEAVES, MOSS, FOREST, GRASS, WATER, TILE_INFO,
-                         LAND_WALK, SAND, DUNE, DRY, SNOW, ICE, PEAK, MUD, MARSH, CLIFF, JUNGLE, DEEP)
+                         LAND_WALK, SAND, DUNE, DRY, SNOW, ICE, PEAK, MUD, MARSH, CLIFF, JUNGLE, DEEP,
+                         LAVA, ASH, BASALT, MYCEL, special_biomes, SPECIAL_FIELDS, realized)
+from game.world import GLOW_KINDS
 from game.config import TILE, CHUNK
 from game.entities import SPECS, Animal
 from game.game_state import Game
@@ -789,6 +791,221 @@ class TestV013Biomes(unittest.TestCase):
         data["world"]["explored"].append(list(key))
         g2 = Game.from_save(data)
         self.assertNotEqual(g2.world.biome_at(x0, y0), "swamp")    # v0.1.2'de görülmüş bölge değişmez
+
+
+class TestV014Special(unittest.TestCase):
+    """v0.1.4: özel biyom altyapısı, Volkanik Bölge, Mantar Ormanı."""
+    SEED = 1
+
+    @classmethod
+    def setUpClass(cls):
+        cls.w = World(cls.SEED)
+
+    def _find(self, b):
+        return find_biome(self.w, b, limit=8000)
+
+    def _put(self, g, kind, dx=0, dy=-1):
+        p = g.player
+        tx, ty = int(p.x // TILE) + dx, int(p.y // TILE) + dy
+        o = g.world.obj_at(tx, ty)
+        if o:
+            g.world.remove_object(o)
+        oid = "g:%d:%d" % (tx, ty)
+        g.world.removed.discard(oid)
+        obj = g.world._new_obj(oid, kind, tx, ty)
+        g.world.objects[oid] = obj
+        g.world.tile_obj[(tx, ty)] = oid
+        if kind in GLOW_KINDS:
+            g.world.glows.add(oid)
+        return obj
+
+    def _game(self, biome, mode="infinite"):
+        find_biome(World(1), biome, limit=8000)
+        return game_at(1, biome, mode)
+
+    def _equip(self, g, item):
+        g.inventory.add(item, 1)
+        g.hotbar_index = [i for i, s_ in enumerate(g.inventory.slots) if s_ and s_[0] == item][0]
+
+    def test_01_special_infrastructure(self):
+        self.assertGreaterEqual(BIOME_REV, 4)
+        impl = special_biomes(implemented_only=True)
+        self.assertEqual(set(impl), {"volcanic", "mushroom_forest"})
+        for bid in impl:
+            for f in SPECIAL_FIELDS + REQUIRED:
+                self.assertIn(f, BIOMES[bid], (bid, f))
+
+    def test_02_future_special_registered_not_active(self):
+        future = ["crystal_caverns", "ancient_forest", "luminous_forest", "ashlands", "frozen_caverns",
+                  "blossom_valley", "red_canyon", "coral_shores", "deep_mire", "forgotten_ruins",
+                  "waterfall_valley", "starfall_fields"]
+        allsp = special_biomes()
+        for b in future:
+            self.assertIn(b, allsp)
+            self.assertNotIn(b, available())
+            self.assertIn(realized(b), available())          # henüz yoksa açık bir biyoma düşer
+        w = self.w
+        seen = {w.biome_at(x, y) for x in range(-6000, 6000, 120) for y in range(-6000, 6000, 120)}
+        self.assertFalse(seen & set(future))
+
+    def test_03_rarity_balanced(self):
+        w = self.w
+        c, n = {}, 0
+        for x in range(-6000, 6000, 100):
+            for y in range(-6000, 6000, 100):
+                b = w.biome_at(x, y)
+                c[b] = c.get(b, 0) + 1
+                n += 1
+        for b in ("volcanic", "mushroom_forest"):
+            self.assertGreater(c.get(b, 0) / n, 0.0005, b)    # var
+            self.assertLess(c.get(b, 0) / n, 0.05, b)         # ama nadir
+        self.assertNotIn(w.biome_at(*w.spawn_tile), ("volcanic", "mushroom_forest"))
+
+    def test_04_volcanic_terrain(self):
+        tiles, objs = sample(self.w, *self._find("volcanic"), r=16)
+        self.assertGreater(tiles.get(LAVA, 0), 10)
+        self.assertGreater(tiles.get(ASH, 0) + tiles.get(BASALT, 0), 200)
+        self.assertIn("obsidian_rock", objs)
+
+    def test_05_lava_blocks(self):
+        self.assertTrue(TILE_INFO[LAVA][1])
+        g = self._game("volcanic")
+        p = g.player
+        tx, ty = int(p.x // TILE), int(p.y // TILE)
+        for dy in range(-3, 4):
+            g.world.set_tile(tx + 3, ty + dy, LAVA)
+        for _ in range(60):
+            g.update(0.05, 1.0, 0.0)
+        self.assertLess(p.x, (tx + 3) * TILE)
+
+    def test_06_lava_burns(self):
+        g = self._game("volcanic")
+        p = g.player
+        g.world.set_tile(int(p.x // TILE) + 1, int(p.y // TILE), LAVA)
+        h0 = p.health
+        for _ in range(30):
+            p.invuln = 0
+            g.update(0.05)
+        self.assertLess(p.health, h0)
+        g2 = self._game("volcanic", "peaceful")
+        p2 = g2.player
+        g2.world.set_tile(int(p2.x // TILE) + 1, int(p2.y // TILE), LAVA)
+        h0 = p2.health
+        for _ in range(30):
+            g2.update(0.05)
+        self.assertGreaterEqual(p2.health, h0)
+
+    def test_07_volcanic_heat(self):
+        g = self._game("volcanic")
+        for _ in range(2400):
+            g.time = 0.5
+            g.update(0.1)
+        self.assertIn("hot", g.health.derived())
+
+    def test_08_obsidian_and_crystal(self):
+        g = self._game("volcanic")
+        obj = self._put(g, "obsidian_rock")
+        g._interact_object(obj)
+        self.assertIn(obj["id"], g.world.objects)             # kazmasız kırılmaz
+        self._equip(g, "pickaxe")
+        for _ in range(40):
+            g.player.action_cd = 0
+            if obj["id"] not in g.world.objects:
+                break
+            g._interact_object(obj)
+        cr = self._put(g, "crystal_rock", dx=1, dy=0)
+        for _ in range(40):
+            g.player.action_cd = 0
+            if cr["id"] not in g.world.objects:
+                break
+            g._interact_object(cr)
+        for _ in range(60):
+            g.update(0.05)
+        self.assertGreater(g.inventory.count("obsidian"), 0)
+        self.assertGreater(g.inventory.count("crystal_shard"), 0)
+
+    def test_09_glowing_objects_light(self):
+        g = self._game("mushroom_forest")
+        obj = self._put(g, "glow_mushroom")
+        cr = self._put(g, "crystal_rock", dx=2, dy=0)
+        lights = list(g.world.light_sources())
+        cx = (obj["tx"] + 0.5) * TILE
+        self.assertTrue(any(abs(l[0] - cx) < 1 for l in lights))
+        self.assertTrue(any(abs(l[0] - (cr["tx"] + 0.5) * TILE) < 1 for l in lights))
+        g.world.remove_object(obj)
+        self.assertFalse(any(abs(l[0] - cx) < 1 and abs(l[1] - (obj["ty"] + 0.6) * TILE) < 1
+                             for l in g.world.light_sources()))
+
+    def test_10_mushroom_forest_terrain(self):
+        tiles, objs = sample(self.w, *self._find("mushroom_forest"), r=14)
+        self.assertGreater(tiles.get(MYCEL, 0), 300)
+        for k in ("giant_mushroom", "glow_mushroom", "mushroom_purple", "mushroom"):
+            self.assertIn(k, objs)
+
+    def test_11_giant_mushroom_regrows(self):
+        g = self._game("mushroom_forest")
+        self._equip(g, "axe")
+        obj = self._put(g, "giant_mushroom")
+        for _ in range(30):
+            g.player.action_cd = 0
+            if obj["kind"] != "giant_mushroom":
+                break
+            g._interact_object(obj)
+        for _ in range(40):
+            g.update(0.05)
+        self.assertGreater(g.inventory.count("mushroom"), 0)
+        self.assertEqual(obj["kind"], "stump")
+        g.world.update_regrowth(g.play_time + 5000, lambda *a: False)
+        self.assertEqual(obj["kind"], "giant_mushroom")
+
+    def test_12_mushroom_kinds(self):
+        g = self._game("mushroom_forest")
+        p = g.player
+        p.hunger = 40
+        self._equip(g, "purple_mushroom")
+        g.use_selected()
+        self.assertTrue(g.health.has("poison"))              # zehirli
+        g.health.conditions.clear()
+        g.health.stamina = 20
+        self._equip(g, "glow_mushroom")
+        g.use_selected()
+        self.assertGreater(g.health.stamina, 60)             # özel etki
+        self.assertFalse(g.health.has("poison"))
+
+    def test_13_glow_bugs_at_night(self):
+        g = self._game("mushroom_forest")
+        g.time = 0.0
+        g.animals.animals = []
+        for _ in range(60):
+            g.animals.spawn_random(True, min_dist=60)
+        self.assertTrue(any(a.kind == "glow_bug" for a in g.animals.animals))
+        self.assertTrue(SPECS["glow_bug"].get("glow"))
+
+    def test_14_special_discovery_journal(self):
+        g = self._game("volcanic")
+        g.journal["biomes"].pop("volcanic", None)
+        n = len(g.journal["events"])
+        g.update_journal()
+        self.assertIn("volcanic", g.journal["biomes"])
+        self.assertTrue(any("Nadir bölge" in str(e) for e in g.journal["events"][n:]))
+        n2 = len(g.journal["events"])
+        g.update_journal()
+        self.assertEqual(len(g.journal["events"]), n2)        # yalnızca bir kez
+
+    def test_15_old_regions_and_save(self):
+        g = Game(seed=1)
+        x0, y0 = self._find("volcanic")
+        key = (x0 >> 4, y0 >> 4)
+        data = g.to_save()
+        data["world"]["chunk_rev"] = {"3": [list(key)]}
+        data["world"]["explored"].append(list(key))
+        g2 = Game.from_save(data)
+        self.assertNotEqual(g2.world.biome_at(x0, y0), "volcanic")   # v0.1.3'te görülmüş bölge aynı
+        g3 = self._game("mushroom_forest")
+        g3.inventory.add("glow_mushroom", 3)
+        g4 = Game.from_save(g3.to_save())
+        self.assertEqual(g4.inventory.count("glow_mushroom"), g3.inventory.count("glow_mushroom"))
+        self.assertEqual(g4.biome, "mushroom_forest")
 
 
 if __name__ == "__main__":

@@ -1200,19 +1200,21 @@ def _dtree(c):
     c.outline(0.6)
 
 
-@sprite("palm", 30, 40)
+@sprite("palm", 32, 42)
 def _palm(c):
-    c.shadow(14, 37, 8, 2.2)
-    for y in range(12, 37):
-        x = 14 + int(math.sin(y * 0.12) * 2)
+    c.shadow(15, 39, 8, 2.2)
+    for y in range(12, 39):
+        x = 15 + int(math.sin(y * 0.12) * 2)
         c.rect(x - 1, y, x + 1, y, BARK[2 + (y % 3 == 0)])
-    for ang in (-2.8, -2.2, -1.5, -0.9, -0.3, 0.3):
-        for k in range(1, 13):
-            x = 15 + math.cos(ang) * k
-            y = 11 + math.sin(ang) * k * 0.55 + (k * k) * 0.07
-            c.put(int(x), int(y), LEAF[min(5, 2 + k // 4)])
-            c.put(int(x), int(y) + 1, LEAF[1])
-    c.blob(14, 13, 2, 1.6, BARK, light=0.4); c.blob(16, 13.5, 1.6, 1.4, BARK, light=0.5)
+        if y % 3 == 0:
+            c.put(x - 1, y, BARK[1])
+    for ang in (-3.0, -2.5, -1.95, -1.15, -0.6, -0.1):
+        for k in range(1, 15):
+            x = 16 + math.cos(ang) * k
+            y = 11 + math.sin(ang) * k * 0.5 + (k * k) * 0.06
+            w = 1.6 * math.sin(min(1.0, k / 13) * 3.0) + 0.5
+            c.blob(x, y, w, w * 0.7, LEAF, light=0.3 + k / 15 * 0.45, noise=0.03)
+    c.blob(15, 13, 2, 1.6, BARK, light=0.4); c.blob(17, 13.5, 1.6, 1.4, BARK, light=0.5)
     c.outline(0.55)
 
 
@@ -1621,6 +1623,158 @@ def _(c):
     _poison(c)
 
 
+
+# =====================================================================  v0.1.4 ÖZEL BİYOMLAR
+ASH_G = ramp("2e2a2a", "403a3a", "524c4c", "666060", "7c7676", "948e8e")
+LAVA_G = ramp("6a0e04", "a8200a", "d8400e", "f47018", "ffa830", "ffe070")
+BASALT_G = ramp("16121a", "221c24", "2e2730", "3c343e", "4c434e", "5e5560")
+MYCEL_G = ramp("2e1e36", "3e2a48", "523a5c", "664a70", "7c5e84", "947698")
+OBSID = ramp("08060e", "141022", "221a36", "32284c", "483a66", "6a5a8c")
+CRYSTAL = ramp("1a3a6a", "2a5a9a", "3e82c8", "62a8e8", "9acaf8", "dcf0ff")
+GLOW = ramp("0e3a3a", "146060", "1e9090", "3cc4b8", "80ecd8", "d0fff0")
+PURP = ramp("2a0a3a", "4a1462", "6a2088", "8c34aa", "b05ac8", "d494e4")
+GIANT = ramp("4a1a1a", "7a2a24", "a8402e", "cc5e3c", "e8865a", "f8b08a")
+
+
+def special_tiles():
+    for v in range(4):
+        def ash(c, v=v):
+            ground(c, ASH_G, 0.55, 0.3, specks=[(ASH_G[5], 6), (ASH_G[0], 5), (LAVA_G[2], 1)])
+        TILES.setdefault("ash", []).append(tile(ash, 250 + v))
+
+        def lava(c, v=v):
+            ground(c, LAVA_G, 0.55, 0.3, specks=[(LAVA_G[5], 6), (LAVA_G[1], 6)])
+            for _ in range(3):
+                x, y = c.rng.randint(1, 12), c.rng.randint(1, 14)
+                c.hline(x, x + 3, y, LAVA_G[0]); c.put(x + 1, y - 1, LAVA_G[5])
+        TILES.setdefault("lava", []).append(tile(lava, 260 + v))
+
+        def basalt(c, v=v):
+            ground(c, BASALT_G, 0.55, 0.35, clumps=3, clump_r=BASALT_G, specks=[(BASALT_G[5], 5), (OBSID[3], 2)])
+            x = c.rng.randint(2, 12)
+            c.line(x, 1, x + 3, 7, BASALT_G[0]); c.line(x + 3, 7, x + 1, 14, BASALT_G[0])
+        TILES.setdefault("basalt", []).append(tile(basalt, 270 + v))
+
+        def mycel(c, v=v):
+            ground(c, MYCEL_G, 0.5, 0.35, clumps=4, clump_r=PURP, specks=[(GLOW[3], 2), (MYCEL_G[5], 5)])
+        TILES.setdefault("mycel", []).append(tile(mycel, 280 + v))
+
+
+@sprite("obsidian_rock", 18, 16)
+def _obs(c):
+    c.shadow(9, 14, 8, 2)
+    pts = [(9, 1), (15, 6), (16, 12), (10, 14), (3, 13), (2, 7)]
+    for y in range(16):
+        for x in range(18):
+            inside = True
+            for k in range(len(pts)):
+                x0, y0 = pts[k]
+                x1, y1 = pts[(k + 1) % len(pts)]
+                if (x1 - x0) * (y - y0) - (y1 - y0) * (x - x0) < 0:
+                    inside = False
+                    break
+            if inside:
+                v = 0.3 + 0.5 * (1 - (x + y) / 30) + (0.25 if x - y > 3 and x - y < 6 else 0)
+                c.put(x, y, c._shade(OBSID, x, y, v))
+    c.outline(0.5)
+
+
+@sprite("crystal_rock", 18, 20)
+def _crys(c):
+    c.shadow(9, 18, 8, 2)
+    c.blob(9, 15, 7, 3, BASALT_G, light=0.5, flat_bottom=17)
+    for bx, h, w in ((6, 12, 2), (10, 15, 3), (13, 9, 2), (8, 8, 1)):
+        for y in range(h):
+            for x in range(bx - w, bx + w + 1):
+                if abs(x - bx) <= w * (1 - y / (h + 1)) + 0.3:
+                    c.put(x, 16 - y, CRYSTAL[min(5, 2 + (x < bx) * 2 + (y > h * 0.7))])
+    c.outline(0.5)
+
+
+@sprite("ash_pile", 16, 9)
+def _ashp(c):
+    c.blob(8, 5.5, 7, 3.2, ASH_G, light=0.55, flat_bottom=8)
+    c.speckle(2, 3, 14, 7, [ASH_G[5], LAVA_G[3]], 6)
+    c.outline(0.5)
+
+
+@sprite("giant_mushroom", 30, 38)
+def _giant(c):
+    c.shadow(15, 35, 9, 2.5, 80)
+    c.box(12, 18, 17, 35, CLOTH, top=0.8, front=0.55, top_h=0)
+    c.blob(15, 13, 14, 9, GIANT, light=0.5, flat_bottom=18)
+    for x, y in ((8, 10), (14, 6), (20, 9), (11, 14), (22, 14), (17, 12)):
+        c.blob(x, y, 1.6, 1.3, WHITE, light=0.9, noise=0)
+    c.hline(3, 27, 18, GIANT[0])
+    c.outline(0.5)
+
+
+@sprite("glow_mushroom", 12, 14)
+def _glowm(c):
+    for x, h in ((3, 6), (7, 9), (10, 5)):
+        c.vline(x, 13 - h, 13, GLOW[4])
+        c.blob(x, 13 - h, 2.2, 1.6, GLOW, light=0.8, noise=0, flat_bottom=13 - h + 1)
+    c.outline(0.6)
+
+
+@sprite("mushroom_purple", 12, 12)
+def _purpm(c):
+    mush(PURP, [(3, 3), (7, 2), (5, 5)])(c)
+
+
+def critter4(kind, frame):
+    if kind == "ember_lizard":
+        c = Canvas(18, 9, 41)
+        c.shadow(9, 7, 7, 1)
+        c.blob(9, 4.5, 4.5, 2, BASALT_G, light=0.6); c.blob(14, 4, 2.2, 1.6, BASALT_G, light=0.7)
+        c.line(5, 5, 0, 6 + frame, BASALT_G[3])
+        for x in range(6, 13, 2):
+            c.put(x, 3, LAVA_G[4]); c.put(x + 1, 5, LAVA_G[3])
+        for lx in (7, 11):
+            c.put(lx - frame, 7, BASALT_G[1]); c.put(lx + frame, 2, BASALT_G[1])
+        c.put(15, 3, LAVA_G[5])
+        c.outline(0.55)
+    else:  # glow_bug
+        c = Canvas(6, 6, 42)
+        c.blob(3, 3, 2.4 if frame == 0 else 2, 2.4 if frame == 0 else 2, GLOW, light=0.95, noise=0)
+        c.put(3, 3, hexc("ffffff"))
+    return c
+
+
+for _k in ("ember_lizard", "glow_bug"):
+    for _f in (0, 1):
+        put_sprite("%s_%d" % (_k, _f), critter4(_k, _f))
+
+
+@icon("obsidian")
+def _(c):
+    _obs(c)
+
+
+@icon("crystal_shard")
+def _(c):
+    for bx, h, w in ((6, 11, 2), (10, 13, 3)):
+        for y in range(h):
+            for x in range(bx - w, bx + w + 1):
+                if abs(x - bx) <= w * (1 - y / (h + 1)) + 0.3:
+                    c.put(x, 14 - y, CRYSTAL[min(5, 2 + (x < bx) * 2 + (y > h * 0.7))])
+
+
+@icon("ash")
+def _(c):
+    c.blob(8, 10, 6.5, 4, ASH_G, light=0.6); c.speckle(3, 7, 13, 13, [ASH_G[5], LAVA_G[3]], 8)
+
+
+@icon("glow_mushroom")
+def _(c):
+    _glowm(c)
+
+
+@icon("purple_mushroom")
+def _(c):
+    mush(PURP, [(3, 3), (7, 2), (5, 5)])(c)
+
+
 def write_all():
     os.makedirs(OUT, exist_ok=True)
     for name, c in SPRITES.items():
@@ -1670,6 +1824,7 @@ if __name__ == "__main__":
     more_tiles()
     snow_tiles()
     swamp_tiles()
+    special_tiles()
     write_all()
     if len(sys.argv) > 1:
         preview(sys.argv[1])

@@ -117,6 +117,11 @@ SPECS = {
     "jaguar": {"name": "Jaguar", "ai": "predator", "hp": 28, "speed": 60, "run": 165, "radius": 12,
                "aggro_r": 140, "night_aggro_r": 240, "damage": 12, "prey": ["monkey", "frog"], "night": 2.0,
                "attack": "Jaguar saldırısı", "drops": {"raw_meat": 3}},
+    # v0.1.4
+    "ember_lizard": {"name": "Kor Kertenkelesi", "ai": "defensive", "hp": 10, "speed": 40, "run": 130, "radius": 8,
+                     "guard_r": 55, "damage": 5, "attack": "Kor kertenkelesi ısırığı", "drops": {"raw_meat": 1}},
+    "glow_bug": {"name": "Işıl Böcek", "ai": "ambient", "habitat": "air", "hp": 1, "speed": 30, "radius": 3,
+                 "night": 3.0, "day": 0.4, "glow": True, "drops": {}},
     "owl":    {"name": "Baykuş", "ai": "ambient", "habitat": "air", "hp": 1, "speed": 70, "radius": 6,
                "night": 3.0, "day": 0.25, "drops": {}},
 }

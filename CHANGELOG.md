@@ -1,5 +1,18 @@
 # Değişiklik Günlüğü
 
+## v0.1.4 — Özel biyom altyapısı, Volkanik Bölge, Mantar Ormanı
+
+### Eklenenler
+- Özel biyom altyapısı: her özel biyomun oluşum koşulları, nadirliği, arazisi, kaynakları, canlıları, etkileri ve ödülleri veriyle tanımlanır. Nadirlik "Balanced": her biri dünyanın yaklaşık %0,5'i.
+- **Volkanik Bölge:** lav akıntıları ve lav gölleri (geçilmez, yanında durmak yakar), kül ve volkanik taş zemin, obsidyen ve parlayan kristal kümeleri, kül yağışı, aşırı sıcak; kor kertenkelesi. Lav karanlıkta ışık verir.
+- **Mantar Ormanı:** miselyum zemin, dev mantarlar (kesilince yeniden büyür), karanlıkta parlayan mantarlar, zehirli mor mantar, normal mantar; geceleri ışıl böcekler, uçuşan sporlar.
+- Nadir bölge keşfi: ilk girişte özel mesaj ve günlük kaydı.
+- Yeni eşyalar: Obsidyen, Kristal Parçası, Kül, Parlayan Mantar (yorgunluğu giderir), Mor Mantar (zehirli).
+- Gelecek 12 özel biyom kayıtlı (Kristal Mağaralar, Kadim Orman, Işıltılı Orman, Kül Diyarı, Donmuş Mağaralar, Çiçek Vadisi, Kızıl Kanyon, Mercan Kıyıları, Derin Bataklık, Unutulmuş Harabeler, Şelale Vadisi, Yıldız Düşen Ovalar); henüz dünyada çıkmazlar.
+
+### Testler
+- 15 yeni test (toplam 181): hepsi geçiyor.
+
 ## v0.1.3 — Bataklık, Kayalık Dağlar, Tropikal Orman
 
 ### Eklenenler

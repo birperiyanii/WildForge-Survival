@@ -405,7 +405,8 @@ class WorldView(Widget):
         fx = self._fx
         tgt = {"fog": 1.0 if wx.get("fog") else 0.0, "leaves": 1.0 if wx.get("leaves") else 0.0,
                "dark": b["effects"].get("dark", 0.0), "snow": 1.0 if wx.get("snow") else 0.0,
-               "sand": 1.0 if wx.get("sand") else 0.0}
+               "sand": 1.0 if wx.get("sand") else 0.0, "ash": 1.0 if wx.get("ash") else 0.0,
+               "spores": 1.0 if wx.get("spores") else 0.0}
         for k, v in tgt.items():
             fx[k] = fx.get(k, 0.0) + (v - fx.get(k, 0.0)) * 0.02
         W, H = self.width, self.height
@@ -435,6 +436,22 @@ class WorldView(Widget):
                 y = (fy_ * H - t * 60 * sp_) % H
                 s_ = 1.5 * self.zoom * sp_
                 rp.draw(white, x, y, s_, s_, (1, 1, 1, 0.85))
+        if fx["ash"] > 0.01:
+            rp.draw(white, 0, 0, W, H, (0.35, 0.18, 0.1, 0.10 * fx["ash"]))
+            for i in range(int(45 * fx["ash"])):
+                fx_, fy_, sp_ = self._drops[i]
+                x = (fx_ * W + math.sin(t * 0.6 + i) * 20 + t * 8) % W
+                y = (fy_ * H - t * 25 * sp_) % H
+                s_ = 1.3 * self.zoom
+                rp.draw(white, x, y, s_, s_, (0.45, 0.42, 0.42, 0.8))
+        if fx["spores"] > 0.01:
+            for i in range(int(30 * fx["spores"])):
+                fx_, fy_, sp_ = self._drops[i]
+                x = (fx_ * W + math.sin(t * 0.5 + i * 2.1) * 30) % W
+                y = (fy_ * H + t * 10 * sp_) % H
+                s_ = 1.2 * self.zoom
+                a_ = 0.5 + 0.4 * math.sin(t * 2 + i)
+                rp.draw(white, x, y, s_, s_, (0.85, 0.6, 1.0, a_))
         if fx["sand"] > 0.01:
             rp.draw(white, 0, 0, W, H, (0.9, 0.7, 0.4, 0.08 * fx["sand"]))
             for i in range(int(30 * fx["sand"])):
@@ -461,6 +478,20 @@ class WorldView(Widget):
             rx, ry = lr * z / sx, lr * z / sy
             if -rx < px < DARK_W + rx and -ry < py < DARK_H + ry:
                 lights.append((px, py, rx, ry))
+        for a in g.animals.animals:                 # ışıl böcekler
+            if a.spec.get("glow"):
+                px, py = (a.x - self.cam_x) * z / sx, (a.y + 14 - self.cam_y) * z / sy
+                if 0 <= px < DARK_W and 0 <= py < DARK_H:
+                    lights.append((px, py, 22 * z / sx, 22 * z / sy))
+        if g.biome == "volcanic":                   # lav kendi ışığını verir
+            from game.biomes import LAVA
+            w = g.world
+            vw, vh = self.width / z, self.height / z
+            for ty in range(int(self.cam_y // 32) - 1, int((self.cam_y + vh) // 32) + 2, 2):
+                for tx in range(int(self.cam_x // 32) - 1, int((self.cam_x + vw) // 32) + 2, 2):
+                    if w.tile_at(tx, ty) == LAVA:
+                        lights.append((((tx + 0.5) * 32 - self.cam_x) * z / sx, ((ty + 0.5) * 32 - self.cam_y) * z / sy,
+                                       60 * z / sx, 60 * z / sy))
         p = g.player
         lights.append(((p.x - self.cam_x) * z / sx, (p.y - self.cam_y) * z / sy, 70 * z / sx, 70 * z / sy))
         buf = self._dark_buf

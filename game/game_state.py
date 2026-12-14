@@ -8,7 +8,7 @@ from . import config as C
 from .config import TILE
 from .entities import Player, AnimalManager, SPECS
 from .health import Health
-from .biomes import WORLD_SETTINGS, BIOMES, TILE_INFO, MARSH, WATER, DEEP, ICE
+from .biomes import WORLD_SETTINGS, BIOMES, TILE_INFO, MARSH, WATER, DEEP, ICE, LAVA
 from .modes import MODES, rules_for
 from .inventory import Inventory
 from .items import ITEMS, name as item_name, is_consumable
@@ -195,8 +195,26 @@ class Game:
             self.update_status()
             self.update_journal()
         self._update_fx(dt)
+        self._lava_check(dt)
         if p.health <= 0:
             self._die()
+
+    def _lava_check(self, dt):
+        """Lavın yanı çok sıcak: bitişikte durmak yakar (Barışçıl/Yaratıcı hariç)."""
+        if not self.rules["needs"] or self.dead:
+            return
+        p = self.player
+        if self.world.tile_near(p.x, p.y, p.radius + 10, {LAVA}):
+            self._lava_t = getattr(self, "_lava_t", 0.0) + dt
+            if self._lava_t >= 0.5:
+                self._lava_t = 0.0
+                p.damage(4, "Lav yanığı")
+                if "lava" not in self._warned:
+                    self._warned.add("lava")
+                    self.msg("Lav çok sıcak! Uzak dur.", 2.5)
+        else:
+            self._lava_t = 0.0
+            self._warned.discard("lava")
 
     def _move_player(self, dt, mx, my):
         p = self.player
@@ -743,6 +761,8 @@ class Game:
         bonus = 1.25 if info.get("food") and self.near_kind("table", 1.6) else 1.0
         p.hunger = min(100.0, p.hunger + info.get("food", 0) * bonus)
         p.thirst = min(100.0, p.thirst + info.get("water", 0))
+        if info.get("stamina"):
+            self.health.stamina = min(100.0, self.health.stamina + info["stamina"])
         if info.get("harm"):
             p.damage(info["harm"], "Çiğ et")
             self.msg("Çiğ et midene dokundu. Pişirmeyi dene.", 2.5)
@@ -1201,7 +1221,12 @@ class Game:
     def update_journal(self):
         p = self.player
         b = self.world.biome_at(int(p.x // TILE), int(p.y // TILE))
-        self._journal_mark("biomes", b, "Yeni bölge keşfedildi: %s" % BIOMES[b]["name"])
+        if BIOMES[b]["special"]:
+            if self._journal_mark("biomes", b, "Nadir bölge keşfedildi: %s" % BIOMES[b]["name"]):
+                self.msg("Nadir bir bölge buldun: %s!" % BIOMES[b]["name"], 4)
+                self.sound("craft")
+        else:
+            self._journal_mark("biomes", b, "Yeni bölge keşfedildi: %s" % BIOMES[b]["name"])
         for a in self.animals.animals:
             if (a.x - p.x) ** 2 + (a.y - p.y) ** 2 < 320 ** 2:
                 self._journal_mark("creatures", a.kind, "Yeni canlı görüldü: %s" % SPECS[a.kind]["name"])

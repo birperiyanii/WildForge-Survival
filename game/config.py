@@ -1,7 +1,7 @@
 """Merkezi oyun sabitleri. Denge ayarları tek yerden yönetilir."""
 
-VERSION = "0.1.3"
-VERSION_LABEL = "0.1.3"
+VERSION = "0.1.4"
+VERSION_LABEL = "0.1.4"
 SAVE_VERSION = 6          # Kayıt formatı sürümü (geçişler için)
 WORLDGEN_VERSION = 3      # Yeni dünyalar: sonsuz chunk üretimi (1 = v0.0.x sonlu dünya)
 

@@ -20,7 +20,7 @@ eski kayıtların keşfedilmiş alanları, üstündeki yapılar ve değişiklikl
 WORLD_SETTINGS = {"size": "infinite", "distribution": "natural",
                   "variety": "regional", "rare_frequency": "balanced"}
 
-BIOME_REV = 3          # bu sürümde açık olan en yüksek revizyon
+BIOME_REV = 4          # bu sürümde açık olan en yüksek revizyon
 START_BIOME = "green_forest"
 RARE_GATE = 0.66       # Balanced: özel biyomlar yalnızca nadirlik gürültüsü bu eşiğin üstündeyken aday olur
 START_CALM_R = 260     # başlangıç çevresi (karo) ılıman iklime çekilir (ilk 90 karo tamamen)
@@ -212,7 +212,9 @@ BIOMES = {
         "conditions": "Sıcak ve kuru, yüksek arazi", "rarity": "Nadir",
         "flora": {BASALT: [("obsidian_rock", 0.03), ("crystal_rock", 0.008), ("boulder", 0.03), ("dead_tree", 0.01)],
                   ASH: [("ash_pile", 0.03), ("dead_tree", 0.015), ("obsidian_rock", 0.01)]},
-        "fauna": [("ember_lizard", 2)], "water": "lava", "temp": 40, "humidity": 0.05,
+        "trees": ["dead_tree"], "resources": ["obsidian", "crystal_shard", "ash", "stone"],
+        "structures": ["Lav gölü", "Lav akıntısı"],
+        "fauna": [("ember_lizard", 2), ("eagle", 0.5)], "water": "lava", "temp": 40, "humidity": 0.05,
         "weather": {"rain": 0.1, "ash": True}, "danger": 5, "rare": ["Kristal", "Obsidyen"],
         "rewards": ["obsidian", "crystal_shard"], "effects": {"thirst": 1.8},
     },
@@ -221,7 +223,9 @@ BIOMES = {
         "theme": (120, 70, 140), "ground": [MYCEL], "terrain": "Dev ve parlayan mantarlar",
         "conditions": "Çok nemli, ılıman", "rarity": "Nadir",
         "flora": {MYCEL: [("giant_mushroom", 0.06), ("glow_mushroom", 0.04), ("mushroom", 0.04), ("mushroom_purple", 0.03)]},
-        "fauna": [("glow_bug", 4), ("frog", 1)], "water": "normal", "temp": 16, "humidity": 0.95,
+        "trees": ["giant_mushroom"], "resources": ["mushroom", "glow_mushroom", "purple_mushroom", "fiber"],
+        "structures": ["Dev mantar korusu"],
+        "fauna": [("glow_bug", 4), ("frog", 1.5), ("rabbit", 1.5), ("deer", 1)], "water": "normal", "temp": 16, "humidity": 0.95,
         "weather": {"rain": 1.2, "spores": True}, "danger": 2, "rare": ["Parlayan mantar"],
         "rewards": ["glow_mushroom"], "effects": {},
     },
@@ -258,6 +262,21 @@ for _b in BIOMES.values():
             _lst.append((_acc, _k))
         _cum[_tile] = _lst
     _b["_flora_cum"] = _cum
+
+
+SPECIAL_FIELDS = ("conditions", "rarity", "terrain", "resources", "fauna", "effects", "rewards")
+
+
+def special_biomes(implemented_only=False, rev=BIOME_REV):
+    """Özel biyom altyapısı: tüm özel kayıtlar (gelecek olanlar dahil) ya da yalnızca açık olanlar."""
+    out = []
+    for bid, b in BIOMES.items():
+        if not b["special"]:
+            continue
+        if implemented_only and not (b["since"] is not None and b["since"] <= rev):
+            continue
+        out.append(bid)
+    return out
 
 
 def available(rev=BIOME_REV):

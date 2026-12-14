@@ -18,6 +18,7 @@ from .biomes import (DEEP, WATER, SAND, GRASS, FOREST, ROCKY, MOUNTAIN, MEADOW, 
 from .nature import NATURE
 
 BUSH_KINDS = {"bush"} | {k for k, v in NATURE.items() if v["type"] == "bush"}
+GLOW_KINDS = {k for k, v in NATURE.items() if v.get("light")}
 
 BLOCKING_TILES = set(BLOCKING)
 WATER_TILES = {DEEP, WATER, MARSH, ICE}     # içilebilir su (bataklık kirli, buz kırılıp eritilir)
@@ -146,6 +147,7 @@ class World:
         self.next_id = 1
         self.lit_campfires = set()
         self.lamps = set()
+        self.glows = set()       # ışık veren doğal nesneler (kristal, parlayan mantar)
         self.drops = []          # yerdeki eşyalar
         self.next_drop_id = 1
         self.regrow = []         # [zaman, nesne id, eylem]
@@ -309,7 +311,7 @@ class World:
             river = fbm(self.s_river, tx, ty, 95.0, 3)
             width = 0.008 + max(0.0, 0.62 - elev) * 0.06
             if abs(river - 0.5) < width:
-                return {"dry": DRY, "frozen": ICE, "marsh": MARSH}.get(water, WATER)
+                return {"dry": DRY, "frozen": ICE, "marsh": MARSH, "lava": LAVA}.get(water, WATER)
             if abs(river - 0.5) < width + 0.004 and elev < 0.45:
                 return {"frozen": SNOW, "marsh": MUD}.get(water, SAND)
         if local < 0.29 and elev < 0.6:
@@ -317,7 +319,7 @@ class World:
                 if hash2(self.s_oasis, tx >> 5, ty >> 5) < 0.35:     # vaha
                     return WATER if local < 0.245 else GRASS
                 return DRY
-            return {"frozen": ICE, "marsh": MARSH}.get(water, WATER)
+            return {"frozen": ICE, "marsh": MARSH, "lava": LAVA}.get(water, WATER)
         if water == "marsh" and elev < 0.6:
             if local < 0.43:
                 return MARSH
@@ -431,6 +433,8 @@ class World:
                 self.objects[oid] = obj
                 self.tile_obj[(tx, ty)] = oid
                 ids.append(oid)
+                if kind in GLOW_KINDS:
+                    self.glows.add(oid)
         self.chunks[key] = tiles
         self.chunk_objs[key] = ids
         self.explored.add(key)
@@ -442,6 +446,7 @@ class World:
         if key not in self.chunks:
             return
         for oid in self.chunk_objs.pop(key, []):
+            self.glows.discard(oid)
             if oid in self.modified:
                 continue      # değişmiş doğal nesneler bellekte kalır
             obj = self.objects.get(oid)
@@ -642,6 +647,7 @@ class World:
             del layer[key]
         self.lit_campfires.discard(oid)
         self.lamps.discard(oid)
+        self.glows.discard(oid)
         if oid.startswith("g:"):
             self.modified.discard(oid)
             self.removed.add(oid)
@@ -735,6 +741,10 @@ class World:
             obj = self.objects.get(oid)
             if obj:
                 yield (obj["tx"] + 0.5) * TILE, (obj["ty"] + 0.8) * TILE, LAMP_LIGHT
+        for oid in self.glows:
+            obj = self.objects.get(oid)
+            if obj and obj["kind"] in GLOW_KINDS:
+                yield (obj["tx"] + 0.5) * TILE, (obj["ty"] + 0.6) * TILE, NATURE[obj["kind"]]["light"]
 
     # ------------------------------------------------------------ yenilenme
     def schedule(self, now, delay, oid, action):
@@ -763,6 +773,8 @@ class World:
                     self.removed.discard(oid)
                     self.objects[oid] = obj
                     self.tile_obj[(tx, ty)] = oid
+                    if obj["kind"] in GLOW_KINDS:
+                        self.glows.add(oid)
                     ids = self.chunk_objs.get(self.chunk_of(tx, ty))
                     if ids is not None:
                         ids.append(oid)

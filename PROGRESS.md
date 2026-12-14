@@ -150,3 +150,6 @@ Biyom veri sistemi + Çayır, Sık Orman, Sonbahar Ormanı. Sıradaki: v0.1.2 (�
 
 ## v0.1.3 — tamamlandı
 Bataklık, Kayalık Dağlar, Tropikal Orman. Sıradaki: v0.1.4 (özel biyomlar).
+
+## v0.1.4 — tamamlandı
+Özel biyom altyapısı + Volkanik Bölge, Mantar Ormanı. Sıradaki: v0.2.0 (yeraltı).

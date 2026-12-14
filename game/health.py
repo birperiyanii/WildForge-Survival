@@ -27,7 +27,7 @@ CONDITIONS = {
                        "hunger": 1.6, "thirst": 1.6,
                        "desc": "Kaynatılmamış su ve çiğ et. Bitkisel iyileştirici ile geçer.", "cure": ["herbal_remedy"]},
     "poison":         {"name": "Zehirlenme", "kind": "disease", "dur": 45, "drain": 0.45, "stamina": 0.3,
-                       "desc": "Zehirli mantar yedin. Panzehir hemen durdurur.", "cure": ["antidote"]},
+                       "desc": "Zehirli bir şey yedin ya da zehirli bir canlı ısırdı. Panzehir hemen durdurur.", "cure": ["antidote"]},
 }
 
 # Otomatik (türetilmiş) durumlar: kaydedilmez, değerlerden hesaplanır
@@ -41,6 +41,7 @@ DERIVED = {
 }
 
 CONTAMINATION_LIMIT = 60.0
+BITE_CUTS = {"Kurt saldırısı", "Ayı saldırısı", "Yaban domuzu hücumu", "Jaguar saldırısı", "Timsah saldırısı"}
 
 
 def weather_rain(seed, day, t):
@@ -145,7 +146,7 @@ class Health:
         now = g.play_time
         self.recent_damage = [(t, a) for t, a in self.recent_damage if now - t < 5.0]
         self.recent_damage.append((now, amount))
-        if cause == "Kurt saldırısı":
+        if cause in BITE_CUTS:
             self.add("cut")
             if self.stamina < 30:
                 self.add("bruise")

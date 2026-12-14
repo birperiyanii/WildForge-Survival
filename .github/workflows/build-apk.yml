@@ -61,6 +61,6 @@ jobs:
           git checkout --orphan apk
           git rm -rf . > /dev/null
           cp "/tmp/out/$NAME" .
-          git add -A
+          git add -f "$NAME"
           git commit -m "APK $VER"
           git push -f origin apk

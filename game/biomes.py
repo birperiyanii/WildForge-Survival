@@ -20,10 +20,10 @@ eski kayıtların keşfedilmiş alanları, üstündeki yapılar ve değişiklikl
 WORLD_SETTINGS = {"size": "infinite", "distribution": "natural",
                   "variety": "regional", "rare_frequency": "balanced"}
 
-BIOME_REV = 1          # bu sürümde açık olan en yüksek revizyon
+BIOME_REV = 2          # bu sürümde açık olan en yüksek revizyon
 START_BIOME = "green_forest"
 RARE_GATE = 0.66       # Balanced: özel biyomlar yalnızca nadirlik gürültüsü bu eşiğin üstündeyken aday olur
-START_CALM_R = 140     # başlangıç çevresi (karo) ılıman iklime çekilir
+START_CALM_R = 260     # başlangıç çevresi (karo) ılıman iklime çekilir (ilk 90 karo tamamen)
 
 # Zemin karo kimlikleri (world.py ile ortak). 0-6 eski karolar.
 DEEP, WATER, SAND, GRASS, FOREST, ROCKY, MOUNTAIN = range(7)
@@ -101,7 +101,7 @@ BIOMES = {
         "effects": {"dark": 0.18},
     },
     "autumn_forest": {
-        "name": "Sonbahar Ormanı", "since": 1, "special": False, "climate": (0.36, 0.55, 0.52), "weight": 0.85,
+        "name": "Sonbahar Ormanı", "since": 1, "special": False, "climate": (0.33, 0.50, 0.52), "weight": 1.0,
         "theme": (196, 112, 46), "ground": [LEAVES, GRASS], "rocky_at": 0.68, "terrain": "Yaprak kaplı yumuşak tepeler",
         "flora": {
             LEAVES: [("maple_red", 0.065), ("maple_orange", 0.06), ("birch_yellow", 0.05), ("leaf_pile", 0.045),
@@ -116,7 +116,7 @@ BIOMES = {
         "effects": {},
     },
     "desert": {
-        "name": "Çöl", "since": 2, "special": False, "climate": (0.90, 0.10, 0.48), "weight": 1.0,
+        "name": "Çöl", "since": 2, "special": False, "climate": (0.88, 0.12, 0.48), "weight": 1.1,
         "theme": (222, 190, 120), "ground": [DUNE, SAND, DRY], "terrain": "Kum tepeleri, kuru dere yatakları, vahalar",
         "flora": {
             DUNE: [("cactus", 0.022), ("dead_bush", 0.02), ("pebble", 0.01), ("desert_rock", 0.008)],
@@ -131,7 +131,7 @@ BIOMES = {
         "effects": {"thirst": 1.7},
     },
     "snowy_forest": {
-        "name": "Karlı Orman", "since": 2, "special": False, "climate": (0.14, 0.58, 0.52), "weight": 1.0,
+        "name": "Karlı Orman", "since": 2, "special": False, "climate": (0.12, 0.58, 0.52), "weight": 0.85,
         "theme": (226, 236, 240), "ground": [SNOW], "terrain": "Karlı ladin ormanı, donmuş göletler",
         "flora": {
             SNOW: [("pine_snow", 0.1), ("fir_snow", 0.07), ("winter_bush", 0.02), ("snow_rock", 0.012),
@@ -144,7 +144,7 @@ BIOMES = {
         "effects": {"hunger": 1.25},
     },
     "snowy_mountains": {
-        "name": "Karlı Dağlar", "since": 2, "special": False, "climate": (0.10, 0.40, 0.80), "weight": 0.9,
+        "name": "Karlı Dağlar", "since": 2, "special": False, "climate": (0.10, 0.40, 0.82), "weight": 0.6,
         "theme": (200, 212, 226), "ground": [SNOW, ROCKY, PEAK, ICE], "terrain": "Yüksek zirveler, buzullar, sarp yamaçlar",
         "flora": {
             SNOW: [("snow_rock", 0.05), ("pine_snow", 0.025), ("boulder", 0.02), ("pebble", 0.01), ("cave_entrance", 0.0006)],

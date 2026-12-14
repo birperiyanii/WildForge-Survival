@@ -20,7 +20,7 @@ from .nature import NATURE
 BUSH_KINDS = {"bush"} | {k for k, v in NATURE.items() if v["type"] == "bush"}
 
 BLOCKING_TILES = set(BLOCKING)
-WATER_TILES = {DEEP, WATER, MARSH}     # içilebilir su (bataklık suyu kirli)
+WATER_TILES = {DEEP, WATER, MARSH, ICE}     # içilebilir su (bataklık kirli, buz kırılıp eritilir)
 
 # Nesne özellikleri: hp, engel olup olmadığı, etkileşim türü
 OBJ_SPECS = {
@@ -193,7 +193,8 @@ class World:
         rare = self._stretch(fbm(self.s_rare, tx, ty, 180.0, 2))
         d = math.hypot(tx, ty)
         if d < START_CALM_R:          # başlangıç bölgesi ılıman ve tanıdık
-            f = (1.0 - d / START_CALM_R) ** 0.7
+            f = min(1.0, (START_CALM_R - d) / (START_CALM_R - 90.0))
+            f = f * f * (3 - 2 * f)
             t += (0.50 - t) * f
             h += (0.58 - h) * f
             e += (0.50 - e) * f

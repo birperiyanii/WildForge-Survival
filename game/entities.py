@@ -71,6 +71,29 @@ SPECS = {
                   "night": 0.0, "drops": {}},
     "bee":    {"name": "Arı", "ai": "ambient", "habitat": "air", "hp": 1, "speed": 55, "radius": 3,
                "night": 0.0, "drops": {}},
+    # v0.1.2
+    "desert_fox": {"name": "Çöl Tilkisi", "ai": "hunter", "hp": 7, "speed": 72, "run": 160, "radius": 8,
+                   "flee_r": 80, "hunt_r": 180, "prey": ["desert_hare", "lizard"], "drops": {"raw_meat": 1}},
+    "snake":  {"name": "Yılan", "ai": "predator", "hp": 6, "speed": 30, "run": 95, "radius": 7,
+               "aggro_r": 60, "night_aggro_r": 70, "damage": 5, "venom": 0.45, "night": 0.6,
+               "attack": "Yılan ısırığı", "drops": {"raw_meat": 1}},
+    "scorpion": {"name": "Akrep", "ai": "predator", "hp": 5, "speed": 28, "run": 80, "radius": 6,
+                 "aggro_r": 45, "night_aggro_r": 70, "damage": 4, "venom": 0.55, "night": 1.6,
+                 "attack": "Akrep sokması", "drops": {}},
+    "lizard": {"name": "Kertenkele", "ai": "prey", "hp": 2, "speed": 60, "run": 190, "radius": 6,
+               "flee_r": 90, "fears": [("desert_fox", 110)], "drops": {"raw_meat": 1}},
+    "desert_hare": {"name": "Çöl Tavşanı", "ai": "prey", "hp": 4, "speed": 62, "run": 180, "radius": 7,
+                    "flee_r": 125, "fears": [("desert_fox", 110)], "drops": {"raw_meat": 1}},
+    "snow_hare": {"name": "Kar Tavşanı", "ai": "prey", "hp": 4, "speed": 60, "run": 175, "radius": 7,
+                  "flee_r": 120, "fears": [("arctic_fox", 110), ("wolf", 130)], "drops": {"raw_meat": 1}},
+    "arctic_fox": {"name": "Kar Tilkisi", "ai": "hunter", "hp": 8, "speed": 70, "run": 150, "radius": 9,
+                   "flee_r": 75, "hunt_r": 190, "prey": ["snow_hare"], "drops": {"raw_meat": 1}},
+    "mountain_goat": {"name": "Dağ Keçisi", "ai": "prey", "hp": 14, "speed": 55, "run": 165, "radius": 11,
+                      "flee_r": 150, "fears": [("wolf", 200), ("bear", 160)], "drops": {"raw_meat": 3}},
+    "eagle":  {"name": "Kartal", "ai": "ambient", "habitat": "air", "hp": 1, "speed": 95, "radius": 7,
+               "night": 0.0, "drops": {}},
+    "bear":   {"name": "Ayı", "ai": "defensive", "hp": 40, "speed": 42, "run": 140, "radius": 15,
+               "guard_r": 95, "damage": 14, "attack": "Ayı saldırısı", "drops": {"raw_meat": 5}},
     "owl":    {"name": "Baykuş", "ai": "ambient", "habitat": "air", "hp": 1, "speed": 70, "radius": 6,
                "night": 3.0, "day": 0.25, "drops": {}},
 }
@@ -363,8 +386,11 @@ class AnimalManager:
             a.vx *= 0.2
             a.vy *= 0.2
             if a.attack_cd <= 0:
-                p.damage(a.spec["damage"] * g.rules["enemy_dmg"] * self.power(), a.spec.get("attack", "Hayvan saldırısı"))
+                hit = p.damage(a.spec["damage"] * g.rules["enemy_dmg"] * self.power(), a.spec.get("attack", "Hayvan saldırısı"))
                 a.attack_cd = 1.3
+                if hit and a.spec.get("venom") and g.rules["needs"] and g.rng.random() < a.spec["venom"]:
+                    g.health.add("poison")          # zehirli ısırık / sokma
+                    g.msg("Zehirlendin! Panzehir gerekli.", 3)
 
     def _ai_predator(self, a, dt):
         g = self.game

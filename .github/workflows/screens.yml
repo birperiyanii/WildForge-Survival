@@ -39,6 +39,6 @@ jobs:
           git checkout --orphan screens
           git rm -rf . > /dev/null
           cp /tmp/s/* .
-          git add -A
+          git add -f *.png log.txt
           git commit -m "Ekran görüntüleri ${GITHUB_SHA::7}"
           git push -f origin screens

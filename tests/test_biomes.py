@@ -10,7 +10,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from game import config as C
 from game.biomes import (BIOMES, BIOME_REV, available, MEADOW, LEAVES, MOSS, FOREST, GRASS, WATER, TILE_INFO,
-                         LAND_WALK)
+                         LAND_WALK, SAND, DUNE, DRY, SNOW, ICE, PEAK)
 from game.config import TILE, CHUNK
 from game.entities import SPECS, Animal
 from game.game_state import Game
@@ -138,7 +138,7 @@ class TestV011Biomes(unittest.TestCase):
                     isolated += 1
         self.assertGreater(changes, 0)
         self.assertLess(isolated / changes, 0.5)        # sınırlar dişli ama gürültü değil
-        self.assertLess(changes / (120 * 600), 0.02)    # biyomlar geniş bölgeler
+        self.assertLess(changes / (120 * 600), 0.03)    # biyomlar geniş bölgeler
 
     def test_07_seed_determinism(self):
         a, b, c = World(42), World(42), World(43)
@@ -291,6 +291,235 @@ class TestV011Biomes(unittest.TestCase):
             w.load_chunk(100 + i, -40)
         per = (time.time() - t0) / 20
         self.assertLess(per, 0.06, per)
+
+
+class TestV012Biomes(unittest.TestCase):
+    """v0.1.2: Çöl, Karlı Orman, Karlı Dağlar."""
+    SEED = 1
+
+    @classmethod
+    def setUpClass(cls):
+        cls.w = World(cls.SEED)
+
+    def _region(self, biome, r=16):
+        return sample(self.w, *find_biome(self.w, biome), r=r)
+
+    def _temp_after(self, g, seconds, time_of_day):
+        g.time = time_of_day
+        for _ in range(int(seconds / 0.1)):          # update dt'yi 0.1 ile sınırlar
+            g.time = time_of_day
+            g.update(0.1)
+        return g.health.body_temp
+
+    def test_01_data_complete(self):
+        self.assertGreaterEqual(BIOME_REV, 2)
+        for bid in ("desert", "snowy_forest", "snowy_mountains"):
+            self.assertIn(bid, available())
+            for f in REQUIRED:
+                self.assertIn(f, BIOMES[bid], (bid, f))
+            for kind, _ in BIOMES[bid]["fauna"]:
+                self.assertIn(kind, SPECS)
+            for rows in BIOMES[bid]["flora"].values():
+                for kind, _ in rows:
+                    self.assertIn(kind, OBJ_SPECS)
+
+    def test_02_desert_terrain(self):
+        tiles, objs = self._region("desert", 20)
+        self.assertGreater(tiles.get(DUNE, 0) + tiles.get(SAND, 0), 400)
+        self.assertIn(DRY, tiles)                                    # kuru yataklar / çatlak toprak
+        self.assertIn("cactus", objs)
+        self.assertIn("dead_bush", objs)
+        self.assertNotIn("oak", objs)
+
+    def test_03_oasis_exists(self):
+        w = self.w
+        found = False
+        for r in range(0, 3000, 30):
+            for k in range(max(8, r // 8)):
+                a = k / max(8, r // 8) * math.tau
+                x, y = int(math.cos(a) * r), int(math.sin(a) * r)
+                if w.biome_at(x, y) == "desert" and w.gen_tile(x, y) == WATER:
+                    found = True
+                    break
+            if found:
+                break
+        self.assertTrue(found)
+
+    def test_04_desert_heat_and_thirst(self):
+        g = game_at(1, "desert")
+        t = self._temp_after(g, 240, 0.5)
+        self.assertGreater(t, 38.3)
+        self.assertIn("hot", g.health.derived())
+        g.player.thirst = 100
+        for _ in range(100):
+            g.time = 0.5
+            g.update(0.1)
+        d_desert = 100 - g.player.thirst
+        g2 = game_at(1, "green_forest")
+        g2.player.thirst = 100
+        for _ in range(100):
+            g2.time = 0.5
+            g2.update(0.1)
+        self.assertGreater(d_desert, (100 - g2.player.thirst) * 1.5)
+
+    def test_05_desert_cold_night(self):
+        g = game_at(1, "desert")
+        t = self._temp_after(g, 400, 0.0)
+        self.assertLess(t, 35.8)
+
+    def test_06_snowy_forest_content(self):
+        tiles, objs = self._region("snowy_forest", 20)
+        self.assertGreater(tiles.get(SNOW, 0), 600)
+        self.assertIn("pine_snow", objs)
+        self.assertIn("fir_snow", objs)
+        self.assertIn("winter_bush", objs)
+
+    def test_07_frozen_water(self):
+        w = self.w
+        ice = 0
+        for b in ("snowy_forest", "snowy_mountains"):
+            x0, y0 = find_biome(w, b)
+            for y in range(y0 - 120, y0 + 120, 2):
+                for x in range(x0 - 120, x0 + 120, 2):
+                    if w.biome_at(x, y) == b:
+                        t = w.gen_tile(x, y)
+                        ice += t == ICE
+                        self.assertNotEqual(t, WATER, (b, x, y))     # karlı bölgede açık su yok
+        self.assertGreater(ice, 0)
+        self.assertFalse(TILE_INFO[ICE][1])                            # buz üstünde yürünür
+        g = game_at(1, "snowy_forest")
+        p = g.player
+        tx, ty = int(p.x // TILE), int(p.y // TILE)
+        g.world.set_tile(tx + 1, ty, ICE)
+        self.assertTrue(g.world.water_near(p.x, p.y, 40))             # buz kırılıp su içilebilir
+
+    def test_08_snow_slows(self):
+        def dist_on(tile):
+            g = game_at(1, "meadow")
+            p = g.player
+            tx, ty = int(p.x // TILE), int(p.y // TILE)
+            for dx in range(-1, 12):
+                g.world.set_tile(tx + dx, ty, tile)
+                o = g.world.obj_at(tx + dx, ty)
+                if o:
+                    g.world.remove_object(o)
+            x0 = p.x
+            for _ in range(10):
+                g.update(0.05, 1.0, 0.0)
+            return p.x - x0
+        self.assertLess(dist_on(SNOW), dist_on(GRASS) * 0.9)
+
+    def test_09_cold_and_campfire(self):
+        g = game_at(1, "snowy_forest")
+        t = self._temp_after(g, 300, 0.5)
+        self.assertLess(t, 35.8)                                       # gündüz bile üşütür
+        g2 = game_at(1, "snowy_forest")
+        p = g2.player
+        fire = g2.world.place("campfire", int(p.x // TILE) + 1, int(p.y // TILE))
+        fire["state"] = "lit"
+        fire["data"]["fuel"] = 9999
+        g2.world.lit_campfires.add(fire["id"])
+        g2.update_status()
+        self.assertGreater(self._temp_after(g2, 300, 0.5), t + 0.5)
+
+    def test_10_snowy_mountains(self):
+        tiles, objs = self._region("snowy_mountains", 30)
+        self.assertIn(SNOW, tiles)
+        self.assertTrue(TILE_INFO[PEAK][1])
+        w = self.w
+        caves = 0
+        x0, y0 = find_biome(w, "snowy_mountains")
+        for y in range(y0 - 200, y0 + 200):
+            for x in range(x0 - 200, x0 + 200):
+                if w.biome_at(x, y) == "snowy_mountains" and w.gen_object_kind(x, y, w.gen_tile(x, y)) == "cave_entrance":
+                    caves += 1
+        self.assertGreater(caves, 0)                                  # yalnızca küçük girişler
+        self.assertEqual(NATURE["cave_entrance"]["type"], "decor")
+
+    def test_11_fauna_per_biome(self):
+        for biome in ("desert", "snowy_forest", "snowy_mountains"):
+            g = game_at(1, biome)
+            allowed = {k for k, _ in BIOMES[biome]["fauna"]}
+            for _ in range(30):
+                g.animals.spawn_random(False, min_dist=200)
+                g.animals.spawn_random(True, min_dist=100)
+            self.assertTrue(g.animals.animals, biome)
+            own = sum(1 for a in g.animals.animals if a.kind in allowed)
+            self.assertGreater(own / len(g.animals.animals), 0.6, biome)
+
+    def test_12_venom(self):
+        g = game_at(1, "desert")
+        p = g.player
+        poisoned = False
+        for _ in range(12):
+            g.health.conditions.clear()
+            p.health = 100
+            p.invuln = 0
+            g.animals.animals = [Animal("snake", p.x + 14, p.y, g.rng)]
+            for _ in range(30):
+                g.update(0.05)
+            if g.health.has("poison"):
+                poisoned = True
+                break
+        self.assertTrue(poisoned)
+
+    def test_13_bear_attacks_and_cuts(self):
+        g = game_at(1, "snowy_mountains")
+        p = g.player
+        g.animals.animals = [Animal("bear", p.x + 50, p.y, g.rng)]
+        h0 = p.health
+        for _ in range(60):
+            g.update(0.05)
+        self.assertLess(p.health, h0 - 10)
+        self.assertTrue(g.health.has("cut"))
+
+    def test_14_cactus(self):
+        g = game_at(1, "desert")
+        p = g.player
+        tx, ty = int(p.x // TILE), int(p.y // TILE) - 1
+        oid = "g:%d:%d" % (tx, ty)
+        obj = g.world._new_obj(oid, "cactus", tx, ty)
+        g.world.objects[oid] = obj
+        g.world.tile_obj[(tx, ty)] = oid
+        h0 = p.health
+        p.invuln = 0
+        g._interact_object(obj)
+        self.assertLess(p.health, h0)                                 # elle: diken
+        g.inventory.add("axe", 1)
+        g.hotbar_index = [i for i, s_ in enumerate(g.inventory.slots) if s_ and s_[0] == "axe"][0]
+        h1 = p.health
+        for _ in range(5):
+            p.action_cd = 0
+            g._interact_object(obj)
+        self.assertEqual(p.health, h1)                                # balta ile güvenli
+        for _ in range(40):
+            g.update(0.05)
+        self.assertGreater(g.inventory.count("cactus_flesh"), 0)
+        p.thirst = 50
+        g.hotbar_index = [i for i, s_ in enumerate(g.inventory.slots) if s_ and s_[0] == "cactus_flesh"][0]
+        g.use_selected()
+        self.assertGreater(p.thirst, 60)
+
+    def test_15_old_revision_regions_stay(self):
+        """v0.1.1'de keşfedilmiş bölge (rev 1): çöl iklimi orada Çayır/benzeri olarak kalır."""
+        g = Game(seed=1)
+        x0, y0 = find_biome(g.world, "desert")
+        key = (x0 >> 4, y0 >> 4)
+        data = g.to_save()
+        data["world"]["chunk_rev"] = {"1": [list(key)]}
+        data["world"]["explored"].append(list(key))
+        g2 = Game.from_save(data)
+        self.assertNotEqual(g2.world.biome_at(x0, y0), "desert")
+        self.assertEqual(g2.world.chunk_rev[key], 1)
+        self.assertEqual(Game.from_save(g2.to_save()).world.chunk_rev[key], 1)
+
+    def test_16_peaceful_no_venomous_spawns_and_no_cold(self):
+        g = game_at(1, "desert", mode="peaceful")
+        for _ in range(40):
+            g.animals.spawn_random(False, min_dist=200)
+        self.assertFalse(any(a.kind in ("snake", "scorpion") for a in g.animals.animals))
+        g2 = game_at(1, "snowy_mountains", mode="peaceful")
+        self.assertGreater(self._temp_after(g2, 200, 0.0), 36.5)
 
 
 if __name__ == "__main__":

@@ -1079,6 +1079,291 @@ def _(c):
         c.put(ox, oy - 4, BARK[1])
 
 
+
+# =====================================================================  v0.1.2 BİYOMLARI
+SNOW_G = ramp("8c9cb4", "a8b8cc", "c4d2e2", "dce6f0", "eef4fa", "ffffff")
+ICE_G = ramp("4a7ea8", "6a9cc4", "8cbad8", "aed2e8", "cce4f2", "eaf6fc")
+DUNE_G = ramp("a8804a", "c49a5c", "d8b270", "e6c482", "f0d496", "f8e4b4")
+DRY_G = ramp("5e3e26", "7a5434", "946c44", "ac8456", "c49e6e", "dab88a")
+PEAK_G = ramp("4a4e5e", "666c7e", "8a90a2", "b0b6c6", "d4dae6", "f2f6fa")
+CACTUS = ramp("173a1e", "22542a", "2f6e34", "438a40", "64a850", "8cc46a")
+PINE = ramp("0e2a22", "163c2e", "1e5038", "2a6644", "3a7c50", "54965e")
+SAND_FUR = ramp("5a4024", "84603a", "ac8452", "cca66e", "e4c690", "f6e2b8")
+SNOW_FUR = ramp("8a92a4", "a8b0c0", "c8cfdc", "e2e8f0", "f4f8fc", "ffffff")
+SNAKE = ramp("1e2a10", "34461a", "4c6424", "688230", "88a044", "acc066")
+SCORP = ramp("2a1408", "4a2410", "6e3a18", "92521e", "b4702c", "d4964a")
+GOAT = ramp("6a645a", "8e887c", "b0aa9c", "ccc6b8", "e4dfd2", "f6f2e8")
+BEAR = ramp("1a100a", "2e1c12", "44281a", "5c3824", "764a30", "925f40")
+EAGLE = ramp("1e140c", "3a2616", "583a20", "7a522e", "9c6e40", "c49464")
+
+
+def snow_tiles():
+    for v in range(4):
+        def snow(c, v=v):
+            ground(c, SNOW_G, 0.72, 0.2, specks=[(SNOW_G[2], 6), (SNOW_G[5], 5)])
+            if v == 2:
+                c.hline(3, 8, 10, SNOW_G[2]); c.hline(9, 13, 4, SNOW_G[2])
+        TILES.setdefault("snow", []).append(tile(snow, 140 + v))
+
+        def ice(c, v=v):
+            ground(c, ICE_G, 0.62, 0.14)
+            x = c.rng.randint(2, 10)
+            c.line(x, 2, x + 4, 9, ICE_G[5]); c.line(x + 4, 9, x + 2, 14, ICE_G[4])
+            c.put(c.rng.randint(1, 14), c.rng.randint(1, 14), ICE_G[5])
+        TILES.setdefault("ice", []).append(tile(ice, 150 + v))
+
+        def dune(c, v=v):
+            ground(c, DUNE_G, 0.55, 0.2, specks=[(DUNE_G[1], 4), (DUNE_G[5], 4)])
+            for k in range(2):
+                y = 3 + k * 7 + v % 3
+                for x in range(16):
+                    yy = y + int(math.sin((x + v * 3) * 0.6) * 1.2)
+                    c.put(x, yy, DUNE_G[1]); c.put(x, yy - 1, DUNE_G[4])
+        TILES.setdefault("dune", []).append(tile(dune, 160 + v))
+
+        def dry(c, v=v):
+            ground(c, DRY_G, 0.55, 0.25, specks=[(DRY_G[5], 4)])
+            for _ in range(3):
+                x, y = c.rng.randint(1, 13), c.rng.randint(1, 13)
+                c.line(x, y, x + c.rng.randint(-2, 3), y + 3, DRY_G[0])
+        TILES.setdefault("dry", []).append(tile(dry, 170 + v))
+
+        def peak(c, v=v):
+            ground(c, PEAK_G, 0.7, 0.25, specks=[(PEAK_G[5], 6), (PEAK_G[1], 3)])
+        TILES.setdefault("peak", []).append(tile(peak, 180 + v))
+
+        def peak_face(c, v=v):
+            for y in range(16):
+                for x in range(16):
+                    t = y / 15.0
+                    base = 0.62 - 0.4 * t + (0.08 if (x + v) % 5 == 0 else 0)
+                    c.put(x, y, c._shade(PEAK_G, x, y, base + (c.rng.random() - 0.5) * 0.12))
+            c.hline(0, 15, 0, SNOW_G[5]); c.hline(0, 15, 1, SNOW_G[4])
+            for x in range(0, 16, 4):
+                c.vline(x + (v % 2), 3, 14, PEAK_G[0])
+        TILES.setdefault("peak_face", []).append(tile(peak_face, 190 + v))
+
+
+def conifer(c, r, snow=True, layers=4):
+    W = c.w
+    cx = W / 2
+    c.shadow(cx, c.h - 3, W / 2 - 2, 2.5, 80)
+    c.box(cx - 2, c.h - 9, cx + 1, c.h - 3, BARK, top=0.6, front=0.45, top_h=0)
+    top = 2
+    bottom = c.h - 8
+    for k in range(layers):
+        y0 = top + (bottom - top) * k / layers
+        y1 = top + (bottom - top) * (k + 1.4) / layers
+        for y in range(int(y0), int(min(bottom, y1)) + 1):
+            half = (y - y0 + 2) * (0.55 + 0.12 * k)
+            for x in range(int(cx - half), int(cx + half) + 1):
+                v = 0.35 + 0.35 * (1 - (x - (cx - half)) / max(1, 2 * half)) - 0.15 * (y - y0) / max(1, y1 - y0)
+                c.put(x, y, c._shade(r, x, y, v + (c.rng.random() - 0.5) * 0.1))
+            if snow and y < y0 + 2:
+                for x in range(int(cx - half), int(cx + half) + 1):
+                    if c.rng.random() < 0.8:
+                        c.put(x, y, SNOW_G[4] if c.rng.random() < 0.6 else SNOW_G[5])
+    c.outline(0.55)
+
+
+_c = Canvas(22, 40, 301); conifer(_c, PINE, True, 4); put_sprite("pine_snow", _c)
+_c = Canvas(26, 42, 302); conifer(_c, ramp("0c2620", "123428", "1a4430", "245a3c", "306e48", "448456"), True, 5)
+put_sprite("fir_snow", _c)
+
+
+@sprite("cactus", 16, 26)
+def _cactus(c):
+    c.shadow(8, 24, 6, 1.6)
+    c.box(6, 4, 10, 24, CACTUS, top=0.7, front=0.5, top_h=2)
+    c.box(1, 10, 4, 15, CACTUS, top=0.7, front=0.45, top_h=1); c.rect(3, 14, 6, 16, CACTUS[2])
+    c.box(12, 7, 15, 12, CACTUS, top=0.7, front=0.45, top_h=1); c.rect(10, 11, 13, 13, CACTUS[2])
+    for y in range(6, 23, 3):
+        c.put(7, y, CACTUS[5]); c.put(9, y + 1, CACTUS[1])
+    c.put(8, 3, FLOWER_RED[3])
+    c.outline(0.5)
+
+
+@sprite("dead_bush", 16, 11)
+def _dbush(c):
+    c.shadow(8, 9, 6, 1.4)
+    for ex, ey in ((2, 3), (5, 1), (9, 0), (13, 2), (15, 5), (7, 4)):
+        c.line(8, 9, ex, ey, DRY_G[1 + (ex % 3)])
+    c.outline(0.6)
+
+
+@sprite("dead_tree", 22, 34)
+def _dtree(c):
+    c.shadow(11, 31, 7, 2)
+    c.box(9, 8, 13, 31, ramp("2a1e16", "463224", "62483a", "7e6450", "9a806a", "b49e88"), top=0.6, front=0.5, top_h=0)
+    for (x0, y0, x1, y1) in ((10, 14, 3, 6), (12, 11, 19, 3), (11, 20, 18, 15), (10, 9, 8, 1), (4, 8, 2, 4)):
+        c.line(x0, y0, x1, y1, ramp("2a1e16", "463224", "62483a", "7e6450")[2])
+    c.outline(0.6)
+
+
+@sprite("palm", 30, 40)
+def _palm(c):
+    c.shadow(14, 37, 8, 2.2)
+    for y in range(12, 37):
+        x = 14 + int(math.sin(y * 0.12) * 2)
+        c.rect(x - 1, y, x + 1, y, BARK[2 + (y % 3 == 0)])
+    for ang in (-2.8, -2.2, -1.5, -0.9, -0.3, 0.3):
+        for k in range(1, 13):
+            x = 15 + math.cos(ang) * k
+            y = 11 + math.sin(ang) * k * 0.55 + (k * k) * 0.07
+            c.put(int(x), int(y), LEAF[min(5, 2 + k // 4)])
+            c.put(int(x), int(y) + 1, LEAF[1])
+    c.blob(14, 13, 2, 1.6, BARK, light=0.4); c.blob(16, 13.5, 1.6, 1.4, BARK, light=0.5)
+    c.outline(0.55)
+
+
+@sprite("desert_rock", 18, 13)
+def _drock(c):
+    c.shadow(9, 11, 8, 2)
+    R = ramp("6a4a2c", "8a6440", "a88054", "c49c6c", "dcb888", "eed4a8")
+    c.blob(9, 7, 7.5, 4.6, R, light=0.55, flat_bottom=10)
+    c.hline(3, 14, 6, R[2]); c.hline(4, 12, 8, R[1])
+    c.outline(0.5)
+
+
+@sprite("snow_rock", 16, 13)
+def _srock(c):
+    c.shadow(8, 11, 7, 2)
+    c.blob(8, 7, 6.5, 4.5, STONE, light=0.5, flat_bottom=10)
+    c.blob(7, 4.5, 5, 2.2, SNOW_G, light=0.85, noise=0.04)
+    c.outline(0.5)
+
+
+def wbush(state):
+    def fn(c):
+        c.shadow(9, 13, 8, 2.5)
+        r = PINE
+        c.blob(9, 8.5, 8, 5.5, r, light=0.45)
+        c.blob(6, 6.5, 4.5, 3.5, r, light=0.62)
+        c.blob(8, 4.5, 6, 2, SNOW_G, light=0.85, noise=0.04)
+        if state == "berries":
+            for x, y in ((4, 9), (8, 7), (12, 10), (14, 7), (10, 11)):
+                c.put(x, y, BLUE[3]); c.put(x + 1, y, BLUE[2]); c.put(x, y - 1, BLUE[4])
+        if state == "bare":
+            c.line(9, 12, 6, 5, BARK[2]); c.line(9, 12, 13, 6, BARK[2])
+        c.outline(0.55)
+    return fn
+
+
+for _st in ("berries", "picked", "bare"):
+    _c = Canvas(18, 15, 90 + len(_st)); wbush(_st)(_c); put_sprite("winter_bush_" + _st, _c)
+
+
+@sprite("cave_entrance", 30, 22)
+def _cave(c):
+    c.blob(15, 13, 14, 9, STONE, light=0.5, flat_bottom=20)
+    c.blob(15, 16, 8, 6, ramp("05050a", "0c0c14", "16161e"), light=0.2, noise=0.02, flat_bottom=21)
+    c.blob(14, 5, 10, 3, SNOW_G, light=0.85, noise=0.04)
+    c.speckle(3, 8, 27, 18, [STONE[4], STONE[1]], 10)
+    c.outline(0.5)
+
+
+def critter2(kind, frame):
+    if kind == "desert_fox":
+        c = Canvas(20, 14, 21)
+        quad(c, SAND_FUR, (9, 8, 5, 3), (15, 6.5, 2.8), (6, 8, 11, 13), 3, frame,
+             tail=lambda c: c.blob(3, 7, 3.4, 2, SAND_FUR, light=0.65),
+             ears=lambda c: (c.rect(13, 1, 14, 4, SAND_FUR[2]), c.rect(16, 1, 17, 4, SAND_FUR[3])),
+             extra=lambda c: (c.put(16, 6, hexc("15151c")), c.put(19, 7, hexc("15151c"))))
+    elif kind == "arctic_fox":
+        c = Canvas(20, 13, 22)
+        quad(c, SNOW_FUR, (9, 7, 5, 3), (15, 5.5, 2.8), (6, 8, 11, 13), 3, frame,
+             tail=lambda c: c.blob(3, 6, 3.6, 2.4, SNOW_FUR, light=0.75),
+             ears=lambda c: (c.put(14, 2, SNOW_FUR[2]), c.put(16, 2, SNOW_FUR[2])),
+             extra=lambda c: (c.put(16, 5, hexc("15151c")), c.put(19, 6, hexc("15151c"))))
+    elif kind in ("desert_hare", "snow_hare"):
+        r = SAND_FUR if kind == "desert_hare" else SNOW_FUR
+        c = Canvas(14, 13, 23)
+        quad(c, r, (6, 7.5, 4.2, 3), (10, 6, 2.6), (4, 8), 2, frame,
+             tail=lambda c: c.blob(2, 6.5, 1.5, 1.5, WHITE, light=0.9, noise=0),
+             ears=lambda c: (c.rect(9, 0, 9, 4, r[3]), c.rect(11, 0, 11, 4, r[2])),
+             extra=lambda c: c.put(11, 5, hexc("15151c")))
+    elif kind == "lizard":
+        c = Canvas(16, 8, 24)
+        c.shadow(8, 6, 6, 1)
+        c.blob(8, 4, 4, 1.8, SNAKE, light=0.65); c.blob(13, 3.6, 2, 1.5, SNAKE, light=0.7)
+        c.line(4, 4, 0, 5 + frame, SNAKE[2])
+        for lx in (6, 10):
+            c.put(lx - frame, 6, SNAKE[1]); c.put(lx + frame, 2, SNAKE[1])
+        c.put(14, 3, hexc("15151c"))
+        c.outline(0.55)
+    elif kind == "snake":
+        c = Canvas(18, 8, 25)
+        c.shadow(9, 6, 8, 1)
+        for x in range(1, 15):
+            y = 4 + math.sin(x * 0.8 + frame * 1.6) * 1.6
+            c.blob(x, y, 1.3, 1.3, SNAKE, light=0.6, noise=0)
+            if x % 3 == 0:
+                c.put(x, int(y) - 1, SNAKE[4])
+        c.blob(15.5, 3.5, 1.8, 1.5, SNAKE, light=0.7, noise=0)
+        c.put(16, 3, hexc("e8d060")); c.put(17, 4, BERRY[2])
+        c.outline(0.55)
+    elif kind == "scorpion":
+        c = Canvas(14, 11, 26)
+        c.shadow(7, 9, 5, 1)
+        c.blob(6, 7, 3.4, 2, SCORP, light=0.6)
+        for x in (4, 6, 8):
+            c.put(x - frame, 9, SCORP[1]); c.put(x + frame, 9, SCORP[1])
+        c.line(3, 6, 1, 3, SCORP[3]); c.line(1, 3, 3, 1, SCORP[3]); c.put(4, 1, SCORP[5])
+        c.blob(10.5, 6, 1.8, 1.4, SCORP, light=0.6); c.put(12, 5, SCORP[2]); c.put(12, 7, SCORP[2])
+        c.outline(0.55)
+    elif kind == "mountain_goat":
+        c = Canvas(22, 20, 27)
+        quad(c, GOAT, (10, 10.5, 6.5, 4), (17, 7, 2.8), (6, 8, 13, 15), 6, frame,
+             tail=lambda c: c.put(4, 9, GOAT[3]),
+             ears=lambda c: (c.line(16, 4, 14, 0, STONE[2]), c.line(18, 4, 17, 0, STONE[3])),
+             extra=lambda c: (c.put(18, 7, hexc("15151c")), c.rect(17, 9, 18, 11, GOAT[4])))
+    elif kind == "bear":
+        c = Canvas(28, 20, 28)
+        quad(c, BEAR, (13, 10, 9, 5.5), (22, 8.5, 4), (7, 10, 17, 20), 5, frame,
+             ears=lambda c: (c.put(20, 4, BEAR[2]), c.put(24, 4, BEAR[2])),
+             extra=lambda c: (c.rect(25, 9, 27, 10, BEAR[4]), c.put(27, 9, hexc("15151c")), c.put(23, 7, hexc("15151c"))))
+    elif kind == "eagle":
+        c = Canvas(22, 10, 29)
+        c.blob(11, 5, 3, 2, EAGLE, light=0.55)
+        if frame == 0:
+            c.line(1, 2, 9, 5, EAGLE[2]); c.line(2, 3, 9, 6, EAGLE[1])
+            c.line(21, 2, 13, 5, EAGLE[2]); c.line(20, 3, 13, 6, EAGLE[1])
+        else:
+            c.line(1, 7, 9, 5, EAGLE[2]); c.line(21, 7, 13, 5, EAGLE[2])
+        c.blob(14, 4, 1.6, 1.4, WHITE, light=0.9, noise=0); c.put(16, 4, GOLD[3])
+        c.outline(0.5)
+    return c
+
+
+for _k in ("desert_fox", "arctic_fox", "desert_hare", "snow_hare", "lizard", "snake", "scorpion",
+           "mountain_goat", "bear", "eagle"):
+    for _f in (0, 1):
+        put_sprite("%s_%d" % (_k, _f), critter2(_k, _f))
+
+
+@icon("sand")
+def _(c):
+    c.blob(8, 10, 6.5, 4, DUNE_G, light=0.6); c.speckle(3, 7, 13, 13, [DUNE_G[1], DUNE_G[5]], 10)
+
+
+@icon("cactus_flesh")
+def _(c):
+    c.blob(8, 8, 5, 5.5, CACTUS, light=0.55); c.blob(8, 8, 3, 3.5, ramp("6aa860", "9cd08a", "c8eab0"), light=0.6, noise=0)
+
+
+@icon("winter_berry")
+def _(c):
+    for x, y in ((5, 9), (9, 7), (11, 11), (7, 12)):
+        c.blob(x, y, 2.4, 2.4, BLUE, light=0.65, noise=0)
+    c.line(8, 2, 9, 6, PINE[3]); c.put(10, 2, PINE[4])
+
+
+@icon("coconut")
+def _(c):
+    c.blob(8, 9, 5.5, 5, BARK, light=0.5)
+    c.put(6, 7, BARK[0]); c.put(8, 6, BARK[0]); c.put(7, 9, BARK[0])
+
+
 def write_all():
     os.makedirs(OUT, exist_ok=True)
     for name, c in SPRITES.items():
@@ -1126,6 +1411,7 @@ def preview(path, scale=4):
 if __name__ == "__main__":
     make_tiles()
     more_tiles()
+    snow_tiles()
     write_all()
     if len(sys.argv) > 1:
         preview(sys.argv[1])

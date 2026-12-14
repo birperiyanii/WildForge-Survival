@@ -93,8 +93,14 @@ class WorldView(Widget):
         self.flash_color = Color(0.8, 0, 0, 0)
         self.flash_rect = Rectangle()
         self.rain_group = InstructionGroup()
-        for ins in (self.dark_color, self.dark_rect, self.rain_group, self.flash_color, self.flash_rect):
+        self.bright_color = Color(0, 0, 0, 0)          # v0.3.1 parlaklık ayarı
+        self.bright_rect = Rectangle()
+        for ins in (self.dark_color, self.dark_rect, self.rain_group, self.bright_color, self.bright_rect,
+                    self.flash_color, self.flash_rect):
             cv.add(ins)
+        self.fov = 1.0
+        self.brightness = 1.0
+        self.quality = "medium"
         self.rain_pool = SpritePool(self.rain_group)
         import random as _r
         self._fx = {}
@@ -147,11 +153,28 @@ class WorldView(Widget):
     def _resize(self, *a):
         # Küçük ekranda da yaklaşık 13 karo yükseklik görünür
         # Piksel kaymasını önlemek için ölçek, sanat pikseli tam sayı olacak biçimde yuvarlanır
-        z = max(1.0, self.height / (TILE * 12.0))
+        z = max(1.0, self.height / (TILE * 12.0)) / max(0.5, self.fov)
         self.zoom = max(0.5, round(z * PS) / PS)
+        self.chunk_tex = {} if getattr(self, "_last_zoom", None) not in (None, self.zoom) else self.chunk_tex
+        self._last_zoom = self.zoom
         self.bg.size = self.size
+        self.bright_rect.size = self.size
         self.dark_rect.size = self.size
         self.flash_rect.size = self.size
+
+    def set_options(self, fov=1.0, brightness=1.0, quality="medium"):
+        """Ayarlar: görüş alanı (yakınlaştırma), parlaklık, görüntü kalitesi."""
+        self.fov = float(fov)
+        self.brightness = float(brightness)
+        self.quality = quality
+        b = self.brightness
+        if b < 1:
+            self.bright_color.rgba = (0, 0, 0, min(0.6, (1 - b) * 1.2))
+        elif b > 1:
+            self.bright_color.rgba = (1, 0.97, 0.9, min(0.2, (b - 1) * 0.4))
+        else:
+            self.bright_color.a = 0
+        self._resize()
 
     def screen_to_world(self, sx, sy):
         return sx / self.zoom + self.cam_x, sy / self.zoom + self.cam_y
@@ -476,7 +499,7 @@ class WorldView(Widget):
         if r > 0:
             t = g.play_time
             W, H = self.width, self.height
-            n = int(len(self._drops) * r)
+            n = int(len(self._drops) * r * (0.4 if self.quality == "low" else 1.0))
             for i in range(n):
                 fx, fy, sp_ = self._drops[i]
                 x = (fx * W - t * 120 * sp_ + self.cam_x * self.zoom * 0.0) % W
@@ -560,7 +583,7 @@ class WorldView(Widget):
             self.dark_color.a = 0
             return
         self._frame += 1
-        if self._frame % 2 and self.dark_color.a > 0:
+        if self._frame % (3 if self.quality == "low" else 2) and self.dark_color.a > 0:
             return  # ışık maskesi her iki karede bir yenilenir
         self.dark_color.rgba = (1, 1, 1, 1)
         lights = []
@@ -589,14 +612,15 @@ class WorldView(Widget):
         p = g.player
         pl = g.player_light()
         pp = ((p.x - self.cam_x) * z / sx, (p.y - self.cam_y) * z / sy)
-        if len(lights) > 14:                         # performans: yalnızca oyuncuya en yakın ışıklar
+        cap = {"low": 6, "medium": 10}.get(self.quality, 14)
+        if len(lights) > cap:                        # performans: yalnızca oyuncuya en yakın ışıklar
             lights.sort(key=lambda l: (l[0] - pp[0]) ** 2 + (l[1] - pp[1]) ** 2)
-            lights = lights[:14]
+            lights = lights[:cap]
         lights.append((pp[0], pp[1], pl * z / sx, pl * z / sy))
         under = getattr(g, "depth", 0) > 0
         cr, cg, cb = (8, 6, 4) if under else (5, 8, 28)
         buf = self._dark_buf
-        base = int(d * 255)
+        base = int(d * 255 * (1.0 - max(0.0, self.brightness - 1.0) * 1.2))
         i = 0
         for y in range(DARK_H):
             for x in range(DARK_W):

@@ -111,9 +111,29 @@ class ShotApp(main.WildForgeApp):
             if gs.panel:
                 gs.panel.dismiss()
 
-        yield ("01_menu", lambda: None, 1.0)
-        yield ("01b_worlds", lambda: setattr(self.sm, "current", "worlds"), 1.0)
-        yield ("01c_new_world", lambda: setattr(self.sm, "current", "new_world"), 1.0)
+        def modal_close():
+            from kivy.uix.modalview import ModalView
+            for w in list(Window.children):
+                if isinstance(w, ModalView):
+                    w.dismiss()
+
+        def settings(tab):
+            def f():
+                self.open_settings(self.sm.current_screen)
+                from kivy.uix.modalview import ModalView
+                for w in list(Window.children):
+                    if isinstance(w, ModalView) and hasattr(w, "show"):
+                        w.show(tab)
+            return f
+        yield ("01_menu", lambda: None, 1.5)
+        yield ("01b_new_world", lambda: (self.goto("enter"), self.enter.set_tab("new")), 1.0)
+        yield ("01c_saved_worlds", lambda: self.enter.set_tab("saved"), 1.0)
+        yield ("01d_about", lambda: self.goto("about"), 1.0)
+        yield (None, lambda: self.goto("menu"), 0.4)
+        yield ("01e_settings_video", settings("video"), 1.0)
+        yield (None, modal_close, 0.4)
+        yield ("01f_loading", lambda: self.loading.run(iter([(0.45, "Dünya oluşturuluyor…")] * 400),
+                                                        lambda g: None), 0.8)
         yield ("02_world_day", new_world, 3.0)
         yield ("03_walking", walk, 2.5)
         yield (None, stop, 0.5)
@@ -144,8 +164,10 @@ class ShotApp(main.WildForgeApp):
         yield (None, lambda: (gs.panel._set("items") if gs.panel else None), 0.6)
         yield ("12_collection", lambda: None, 0.5)
         yield (None, close, 0.5)
-        yield ("13_settings", lambda: self.open_settings_panel(gs), 1.2)
-        yield (None, close, 0.5)
+        yield ("13_settings", settings("controls"), 1.2)
+        yield (None, modal_close, 0.5)
+        yield ("13b_layout_editor", lambda: (gs.edit_layout(), setattr(gs.edit, "sel", "act"), gs.edit._sync()), 1.0)
+        yield (None, lambda: gs.edit._done(False), 0.5)
 
         def day_build():
             gg = g()

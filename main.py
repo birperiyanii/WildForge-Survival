@@ -4,12 +4,14 @@ F kullan, 1-6 hızlı erişim, I envanter, C üretim, B inşa, M harita, J günl
 
 import json
 import os
+import time
 
 from kivy.config import Config
 Config.set("graphics", "resizable", "1")
 Config.set("input", "mouse", "mouse,multitouch_on_demand")
 
 from kivy.app import App
+from kivy.base import ExceptionManager, ExceptionHandler
 from kivy.clock import Clock
 from kivy.core.audio import SoundLoader
 from kivy.core.window import Window, Keyboard
@@ -30,19 +32,22 @@ from game.items import ITEMS
 from game.modes import MODES, MODE_ORDER
 from game.worlds import WorldStore
 from ui.hud import (Joystick, StatBars, SlotView, round_button, flat_button, panel_bg, TEXT_LIGHT)
+from kivy.graphics import Color, Rectangle
 from ui.panels import (InventoryPanel, CraftPanel, ChestPanel, PauseMenu, DeathPanel, CampfirePanel,
                        HealthPanel, title_label, GOLD_TXT)
-from ui.panels2 import MapPanel, JournalPanel, GameSettingsPanel
+from ui.panels2 import MapPanel, JournalPanel
 from ui.panels3 import EquipPanel, ForgePanel
 from ui.hud import HoldButton
 from ui.build import BuildBar
 from ui.renderer import WorldView
 from ui.sprites import Sprites, PS, ui_path
+from ui.theme import register_fonts, IconButton, Plate
+from ui.hud2 import StatIcons, MiniMap, DpadJoystick, LayoutEditor, default_layout, BASE_SIZE
+from ui.frontend import MenuScreen, EnterScreen, AboutScreen, LoadingScreen, SettingsPanel
 
 KEYNAMES = {v: k for k, v in Keyboard.keycodes.items()}
 KEYS_MOVE = {"w": (0, 1), "up": (0, 1), "s": (0, -1), "down": (0, -1),
              "a": (-1, 0), "left": (-1, 0), "d": (1, 0), "right": (1, 0)}
-DEFAULT_SETTINGS = {"volume": 0.6, "show_fps": False, "big_buttons": False, "left_handed": False}
 
 
 # ====================================================================== OYUN EKRANI
@@ -58,81 +63,55 @@ class GameScreen(Screen):
         self.autosave_t = 0.0
         self._inv_version = -1
         self._hot_index = -1
+        self._ev = None
         self.root = FloatLayout()
         self.add_widget(self.root)
         self.view = WorldView(app.sprites, size_hint=(1, 1))
         self.root.add_widget(self.view)
         self._build_hud()
 
-    # ------------------------------------------------------------ arayüz yerleşimi
+    # ------------------------------------------------------------ arayüz yerleşimi (v0.3.1)
     def _build_hud(self):
         app, root = self.app, self.root
-        big = 1.2 if app.settings["big_buttons"] else 1.0
-        left = app.settings["left_handed"]
-        side = (lambda r: {"x": 1 - r}) if left else (lambda r: {"right": r})
-
-        self.bars = StatBars(app.sprites, size_hint=(None, None), size=(dp(214), dp(128)),
-                             pos_hint={"x": 0.008, "top": 0.985})
-        root.add_widget(self.bars)
-        self.cond_btn = flat_button("", style="wood", font_size=sp(12), size_hint=(None, None), size=(dp(214), dp(34)),
-                                    markup=True)
+        self.edit = None
+        sp_ = app.sprites
+        self.stats = StatIcons(sp_, size_hint=(None, None))
+        root.add_widget(self.stats)
+        self.cond_btn = IconButton("", "", kind="wood", size_hint=(None, None))
+        self.cond_btn.lbl.markup = True
         self.cond_btn.bind(on_release=lambda *a: self.open_panel(HealthPanel(self)))
-        self.bars.bind(y=lambda b, y: setattr(self.cond_btn, "top", y - dp(2)))
-        self.cond_btn.pos_hint = {"x": 0.008}
         root.add_widget(self.cond_btn)
-
-        self.clock = Label(text="", font_size=sp(15), bold=True, size_hint=(None, None), size=(dp(360), dp(46)),
-                           halign="center", valign="top", markup=True,
-                           pos_hint={"center_x": 0.5, "top": 0.985}, outline_width=2, outline_color=(0, 0, 0, 1))
-        self.clock.bind(size=lambda l, s: setattr(l, "text_size", s))
-        root.add_widget(self.clock)
-        self.msg_lbl = Label(text="", font_size=sp(15), size_hint=(0.56, None), height=dp(86), halign="center",
-                             valign="top", pos_hint={"center_x": 0.5, "top": 0.9}, outline_width=2,
-                             outline_color=(0, 0, 0, 1))
-        self.msg_lbl.bind(size=lambda l, s: setattr(l, "text_size", s))
+        self.msg_lbl = Label(text="", font_size=sp(15), size_hint=(None, None), halign="center",
+                             valign="top", outline_width=2, outline_color=(0, 0, 0, 1), markup=True)
         root.add_widget(self.msg_lbl)
         self.fps_lbl = Label(text="", font_size=sp(11), size_hint=(None, None), size=(dp(80), dp(18)),
-                             pos_hint={"right": 0.99, "y": 0.0}, outline_width=1, outline_color=(0, 0, 0, 1))
+                             outline_width=1, outline_color=(0, 0, 0, 1))
         root.add_widget(self.fps_lbl)
-
-        top = BoxLayout(size_hint=(None, None), size=(dp(256), dp(44)), spacing=dp(4),
-                        pos_hint={"right": 0.992, "top": 0.985})
-        for text, fn in (("Ekipman", lambda *a: self.open_panel(EquipPanel(self))),
-                         ("Harita", lambda *a: self.open_panel(MapPanel(self))),
-                         ("Günlük", lambda *a: self.open_panel(JournalPanel(self))),
-                         ("II", lambda *a: self.open_panel(PauseMenu(self)))):
-            b = flat_button(text, style="wood", font_size=sp(13))
+        # sağ üst: düğmeler, gün/saat plakası, mini harita, koordinat
+        self.top_btns = []
+        for icon, text, fn in (("helmet", "Ekipman", lambda *a: self.open_panel(EquipPanel(self))),
+                               ("book", "Günlük", lambda *a: self.open_panel(JournalPanel(self))),
+                               ("pause", "", lambda *a: self.open_panel(PauseMenu(self)))):
+            b = IconButton(icon, text, kind="wood", size_hint=(None, None))
             b.bind(on_release=fn)
-            top.add_widget(b)
-        root.add_widget(top)
-
-        jpos = {"right": 1} if left else {"x": 0}
-        self.joy = Joystick(size_hint=(0.38, 0.62), pos_hint=dict(jpos, y=0))
-        root.add_widget(self.joy)
-
-        s = dp(94) * big
-        self.btn_act = round_button("Vur /\nTopla", size_hint=(None, None), size=(s, s),
-                                    pos_hint=dict(side(0.975), y=0.05), font_size=sp(14))
-        root.add_widget(self.btn_act)
-        s2 = dp(70) * big
-        self.btn_use = round_button("Kullan", size_hint=(None, None), size=(s2, s2), pos_hint=dict(side(0.86), y=0.035))
-        self.btn_use.bind(on_release=lambda *a: self.game and self.game.use_selected())
-        root.add_widget(self.btn_use)
-        # v0.3.0 savaş: Kaçın (atılma) ve Savun (kalkanla, basılı tut)
-        self.btn_dodge = round_button("Kaçın", size_hint=(None, None), size=(s2 * 0.9, s2 * 0.9),
-                                      pos_hint=dict(side(0.755), y=0.035), font_size=sp(12))
-        self.btn_dodge.bind(on_release=lambda *a: self.game and self.game.dodge(*self.joy.vec))
-        root.add_widget(self.btn_dodge)
-        self.btn_block = round_button("Savun", size_hint=(None, None), size=(s2 * 0.9, s2 * 0.9),
-                                      pos_hint=dict(side(0.86), y=0.2), font_size=sp(12))
-        root.add_widget(self.btn_block)
-        from kivy.uix.widget import Widget as _W
-        self.boss_bar = BoxLayout(orientation="vertical", size_hint=(0.42, None), height=dp(40),
-                                  pos_hint={"center_x": 0.5, "top": 0.885}, opacity=0)
+            root.add_widget(b)
+            self.top_btns.append(b)
+        self.clock_plate = Plate(size_hint=(None, None))
+        root.add_widget(self.clock_plate)
+        self.minimap = MiniMap(size_hint=(None, None))
+        self.minimap.bind(on_release=lambda *a: self.open_panel(MapPanel(self)))
+        root.add_widget(self.minimap)
+        self.coord_plate = Plate(size_hint=(None, None))
+        root.add_widget(self.coord_plate)
+        self.tags_lbl = Label(text="", markup=True, size_hint=(None, None), halign="right", valign="top",
+                              outline_width=2, outline_color=(0, 0, 0, 1))
+        root.add_widget(self.tags_lbl)
+        # boss çubuğu
+        self.boss_bar = BoxLayout(orientation="vertical", size_hint=(None, None), opacity=0)
         self.boss_lbl = Label(text="", font_size=sp(14), bold=True, markup=True, outline_width=2,
                               outline_color=(0, 0, 0, 1), size_hint_y=None, height=dp(20))
         self.boss_bar.add_widget(self.boss_lbl)
-        self.boss_hp = _W(size_hint_y=None, height=dp(12))
+        self.boss_hp = Widget(size_hint_y=None, height=dp(12))
         self.boss_bar.add_widget(self.boss_hp)
         with self.boss_hp.canvas:
             Color(0.1, 0.05, 0.05, 0.9)
@@ -140,38 +119,146 @@ class GameScreen(Screen):
             Color(0.85, 0.15, 0.2, 1)
             self._bhp = Rectangle()
         root.add_widget(self.boss_bar)
-        s3 = dp(60) * big
-        for text, y, fn in (("İnşa", 0.48, lambda *a: self.toggle_build()),
-                            ("Üret", 0.375, lambda *a: self.open_panel(CraftPanel(self))),
-                            ("Çanta", 0.27, lambda *a: self.open_panel(InventoryPanel(self)))):
-            b = round_button(text, size_hint=(None, None), size=(s3, s3), pos_hint=dict(side(0.975), y=y))
-            b.bind(on_release=fn)
-            root.add_widget(b)
-
-        self.build_bar = BuildBar(self, size_hint=(0.6, None), height=dp(160), pos_hint={"center_x": 0.5, "y": 0.01})
+        # düzenlenebilir denetimler
+        self.joy = DpadJoystick(size_hint=(None, None))
+        root.add_widget(self.joy)
+        self.btn_act = IconButton("sword", "Vur / Topla", kind="act", size_hint=(None, None))
+        self.btn_use = IconButton("hand", "Kullan", kind="round", size_hint=(None, None))
+        self.btn_use.bind(on_release=lambda *a: self.game and self.game.use_selected())
+        self.btn_craft = IconButton("hammer", "Üret", kind="round", size_hint=(None, None))
+        self.btn_craft.bind(on_release=lambda *a: self.open_panel(CraftPanel(self)))
+        self.btn_block = IconButton("shield", "Savun", kind="round", size_hint=(None, None))
+        self.btn_dodge = IconButton("dash", "Kaçın", kind="round", size_hint=(None, None))
+        self.btn_dodge.bind(on_release=lambda *a: self.game and self.game.dodge(*self.joy.vec))
+        self.btn_build = IconButton("build", "İnşa Et", kind="square", size_hint=(None, None))
+        self.btn_build.bind(on_release=lambda *a: self.toggle_build())
+        self.btn_bag = IconButton("bag", "Çanta", kind="square", size_hint=(None, None))
+        self.btn_bag.bind(on_release=lambda *a: self.open_panel(InventoryPanel(self)))
         n = HOTBAR
-        bar = BoxLayout(size_hint=(None, None), size=(dp(54) * n + dp(4) * (n - 1), dp(54)),
-                        spacing=dp(4), pos_hint={"center_x": 0.5, "y": 0.015})
+        bar = BoxLayout(size_hint=(None, None), padding=dp(5), spacing=dp(3))
+        panel_bg(bar, "ui_panel_dark", border=(24, 24, 24, 24))
         self.hotbar = []
         for i in range(n):
             sv = SlotView(app.sprites, index=i)
             sv.bind(on_release=self._select_hotbar)
             bar.add_widget(sv)
             self.hotbar.append(sv)
-        root.add_widget(bar)
         self.hotbar_box = bar
-        self.hint = Label(text="", font_size=sp(12), size_hint=(None, None), size=(dp(420), dp(20)),
-                          pos_hint={"center_x": 0.5}, outline_width=2, outline_color=(0, 0, 0, 1))
-        bar.bind(top=lambda b, t: setattr(self.hint, "y", t + dp(2)))
+        self.controls = {"joy": self.joy, "act": self.btn_act, "use": self.btn_use, "craft": self.btn_craft,
+                         "block": self.btn_block, "dodge": self.btn_dodge, "build": self.btn_build,
+                         "bag": self.btn_bag, "hotbar": bar}
+        for k in ("act", "use", "craft", "block", "dodge", "build", "bag", "hotbar"):
+            root.add_widget(self.controls[k])
+        self.hint = Label(text="", font_size=sp(12), size_hint=(None, None), size=(dp(460), dp(20)),
+                          outline_width=2, outline_color=(0, 0, 0, 1))
         root.add_widget(self.hint)
+        self.build_bar = BuildBar(self, size_hint=(0.6, None), height=dp(160), pos_hint={"center_x": 0.5, "y": 0.01})
+        root.bind(size=lambda *a: self.relayout())
+        Clock.schedule_once(lambda dt: self.relayout(), 0)
 
-    def rebuild_hud(self):
-        """Ayarlar değişince (büyük düğme, sol el) arayüzü yeniden kurar."""
-        for w in list(self.root.children):
-            if w is not self.view:
-                self.root.remove_widget(w)
-        self._build_hud()
-        self._inv_version = -1
+    def default_layout(self):
+        W, H = self.root.size if self.root.width > 10 else Window.size
+        return default_layout(W, H, self.app.settings.get("left_handed"))
+
+    @property
+    def layout(self):
+        lay = self.default_layout()
+        saved = self.app.settings.get("layout")
+        if saved:
+            for k, v in saved.items():
+                if k in lay and isinstance(v, (list, tuple)) and len(v) == 3:
+                    lay[k] = list(v)
+        return lay
+
+    def relayout(self):
+        """Ekran boyutu ya da ayar değişince bütün HUD'u yerleştirir."""
+        W, H = self.root.size
+        if W < 10:
+            return
+        m = 0.014 * H
+        # sol üst
+        st_h = 0.255 * H
+        self.stats.size = (0.52 * H, st_h)
+        self.stats.pos = (m, H - m - st_h)
+        self.cond_btn.size = (0.4 * H, 0.075 * H)
+        self.cond_btn.pos = (m, self.stats.y - 0.08 * H)
+        # sağ üst
+        mm = 0.3 * H
+        self.minimap.size = (mm, mm)
+        self.minimap.pos = (W - m - mm, H - m - mm)
+        self.coord_plate.size = (mm * 0.86, 0.058 * H)
+        self.coord_plate.pos = (self.minimap.center_x - self.coord_plate.width / 2, self.minimap.y - 0.064 * H)
+        self.coord_plate.font_size = 0.03 * H
+        bh = 0.085 * H
+        x = self.minimap.x - 0.012 * H
+        for b, w in zip(reversed(self.top_btns), (bh, 0.25 * H, 0.27 * H)):
+            b.size = (w, bh)
+            x -= w
+            b.pos = (x, H - m - bh)
+            x -= 0.01 * H
+        self.clock_plate.size = (0.34 * H, 0.105 * H)
+        self.clock_plate.pos = (self.minimap.x - 0.012 * H - self.clock_plate.width, H - m - bh - 0.115 * H)
+        self.clock_plate.font_size = 0.034 * H
+        self.tags_lbl.size = (0.6 * H, 0.2 * H)
+        self.tags_lbl.text_size = self.tags_lbl.size
+        self.tags_lbl.font_size = 0.03 * H
+        self.tags_lbl.pos = (self.clock_plate.right - self.tags_lbl.width, self.clock_plate.y - self.tags_lbl.height - dp(2))
+        # orta üst
+        self.msg_lbl.size = (W * 0.46, 0.2 * H)
+        self.msg_lbl.text_size = self.msg_lbl.size
+        self.msg_lbl.pos = (W * 0.27, H - 0.03 * H - self.msg_lbl.height)
+        self.boss_bar.size = (W * 0.4, dp(40))
+        self.boss_bar.pos = (W * 0.3, H * 0.74)
+        self.fps_lbl.pos = (W / 2 - dp(40), dp(2))
+        self.apply_layout(self.layout)
+
+    def apply_layout(self, lay):
+        W, H = self.root.size
+        if W < 10:
+            return
+        bs = self.app.settings.get("button_scale", 1.0)
+        for k, w in self.controls.items():
+            cx, cy, sc = lay[k]
+            if k == "joy":
+                w.home_frac = (cx, cy)
+                w.base_r = BASE_SIZE["joy"] * H / 2 * sc * bs
+                rx = min(W * 0.5, cx * W + w.base_r * 2.6)
+                w.pos, w.size = (0, 0), (rx, min(H * 0.7, cy * H + w.base_r * 2.4))
+                w._idle()
+                continue
+            if k == "hotbar":
+                slot = lay["_slot"] * H * sc * bs
+                pad = dp(5)
+                w.size = (slot * HOTBAR + dp(3) * (HOTBAR - 1) + 2 * pad, slot + 2 * pad)
+                w.center = (cx * W, cy * H)
+                w.y = max(0, w.y)
+                self.hint.center_x = w.center_x
+                self.hint.y = w.top + dp(2)
+                continue
+            s = BASE_SIZE[k] * H * sc * bs
+            w.size = (s, s)
+            w.center = (cx * W, cy * H)
+
+    def edit_layout(self):
+        if self.edit is not None or self.game is None:
+            return
+        self.edit = LayoutEditor(self, self.controls, self._edit_done, size=self.root.size, pos=self.root.pos)
+        self.root.add_widget(self.edit)
+
+    def _edit_done(self, lay):
+        if lay is not None:
+            self.app.set_setting("layout", {k: v for k, v in lay.items() if k != "_slot"})
+        self.root.remove_widget(self.edit)
+        self.edit = None
+        self.relayout()
+
+    def apply_settings(self):
+        s = self.app.settings
+        self.view.set_options(fov=s["fov"], brightness=s["brightness"], quality=s["quality"])
+        if getattr(self, "_ev", None) is not None and self.app.sm.current == "game":
+            self._ev.cancel()
+            self._ev = Clock.schedule_interval(self.tick, 1 / (30.0 if s["quality"] == "low" else 60.0))
+        self.relayout()
 
     # ------------------------------------------------------------ yaşam döngüsü
     def start(self, game, world_id):
@@ -185,11 +272,14 @@ class GameScreen(Screen):
 
     def on_enter(self, *a):
         Window.bind(on_key_down=self._kdown, on_key_up=self._kup)
-        self._ev = Clock.schedule_interval(self.tick, 1 / 60.0)
+        self.apply_settings()
+        self._ev = Clock.schedule_interval(self.tick, 1 / (30.0 if self.app.settings["quality"] == "low" else 60.0))
 
     def on_leave(self, *a):
         Window.unbind(on_key_down=self._kdown, on_key_up=self._kup)
-        self._ev.cancel()
+        if self._ev is not None:
+            self._ev.cancel()
+            self._ev = None
 
     def open_panel(self, panel):
         if self.panel is not None or self.game is None:
@@ -205,7 +295,7 @@ class GameScreen(Screen):
         self._inv_version = -1
         if getattr(self.app, "_hud_dirty", False):
             self.app._hud_dirty = False
-            self.rebuild_hud()
+            self.apply_settings()
 
     def toggle_build(self, on=None):
         g = self.game
@@ -214,13 +304,13 @@ class GameScreen(Screen):
         on = (g.build is None) if on is None else on
         g.build_toggle(on)
         if on and self.build_bar.parent is None:
-            self.root.remove_widget(self.hotbar_box)
-            self.root.remove_widget(self.hint)
+            for w in (self.hotbar_box, self.hint, self.btn_build, self.btn_bag):
+                w.opacity, w.disabled = 0, True
             self.root.add_widget(self.build_bar)
         elif not on and self.build_bar.parent is not None:
             self.root.remove_widget(self.build_bar)
-            self.root.add_widget(self.hotbar_box)
-            self.root.add_widget(self.hint)
+            for w in (self.hotbar_box, self.hint, self.btn_build, self.btn_bag):
+                w.opacity, w.disabled = 1, False
 
     def _select_hotbar(self, slot):
         self.game.hotbar_index = slot.index
@@ -271,12 +361,15 @@ class GameScreen(Screen):
 
     def _update_hud(self):
         g = self.game
-        self.bars.update(g.player, g.health)
+        self.stats.set(g.player, g.health)
+        self.minimap.update(g, 1 / 30.0)
         from game.health import CONDITIONS, DERIVED
         names = ["[color=ff9a88]%s[/color]" % CONDITIONS[c]["name"] for c in g.health.conditions] + \
                 ["[color=ffd27a]%s[/color]" % DERIVED[d] for d in g.health.derived()]
         txt = ("  ".join(names[:2]) + ("  +%d" % (len(names) - 2) if len(names) > 2 else "")) if names else \
             "[color=a8f0a0]Sağlıklı[/color]"
+        if g.dead:
+            pass
         if self.cond_btn.text != txt:
             self.cond_btn.text = txt
         tags = []
@@ -313,11 +406,25 @@ class GameScreen(Screen):
             from game.biomes import GAS_FLOOR
             if g.world.tile_at(int(g.player.x // 32), int(g.player.y // 32)) == GAS_FLOOR:
                 tags.append("[color=b8f070]Zehirli gaz![/color]")
-            head = "%s  [color=e0c070]%d. Katman[/color] · [color=c8e0a0]%s[/color]" % (g.clock_text(), g.depth,
+            head = "%s\n[color=e0c070]%d. Katman[/color] · [color=c8e0a0]%s[/color]" % (g.clock_text(), g.depth,
                                                                                           g.biome_name())
         else:
-            head = "%s  [color=c8e0a0]%s[/color]" % (g.clock_text() + (" · Gece" if g.is_night() else ""), g.biome_name())
-        self.clock.text = head + ("\n[size=13]" + " · ".join(tags) + "[/size]" if tags else "")
+            head = "%s\n[color=c8e0a0]%s[/color]" % (g.clock_text() + (" · Gece" if g.is_night() else ""),
+                                                     g.biome_name())
+        if self.clock_plate.text != head:
+            self.clock_plate.text = head
+        tg = "\n".join(tags[:5])
+        if self.tags_lbl.text != tg:
+            self.tags_lbl.text = tg
+        if self.app.settings.get("show_coords", True):
+            sx, sy = getattr(g, "surface", g.world).spawn_tile
+            ct = "X %d   Y %d%s" % (int(g.player.x // 32) - sx, int(g.player.y // 32) - sy,
+                                     ("   Derinlik %d" % g.depth) if g.depth else "")
+        else:
+            ct = ""
+        self.coord_plate.opacity = 1 if ct else 0
+        if self.coord_plate.text != ct:
+            self.coord_plate.text = ct
         if g.build is not None:
             self.build_bar.update()
         msgs = [m[0] for m in g.messages[-3:]]
@@ -400,240 +507,35 @@ class GameScreen(Screen):
 
     def end_adventure(self):
         self.game = None
-        self.app.sm.current = "worlds"
-
-
-# ====================================================================== MENÜLER
-class MenuBackground(Widget):
-    """Menü arka planı: pixel art çayır, ağaçlar ve yanan bir kamp ateşi."""
-
-    def __init__(self, sprites, **kw):
-        super().__init__(**kw)
-        self.sp = sprites
-        self.t = 0
-        self.bind(pos=self._draw, size=self._draw)
-        Clock.schedule_interval(self._anim, 0.25)
-
-    def _anim(self, dt):
-        self.t += 1
-        if self.parent and self.get_root_window():
-            self._draw()
-
-    def _draw(self, *a):
-        from ui.sprites import _load_tiles
-        from kivy.graphics.texture import Texture
-        if not hasattr(self, "_grass"):
-            rows = _load_tiles()["grass"]
-            buf = bytearray()
-            for r in range(16):
-                buf += b"".join(rows[(i * 3 + r) % 4][r] for i in range(4))
-            tex = Texture.create(size=(64, 16), colorfmt="rgba")
-            tex.blit_buffer(bytes(buf), colorfmt="rgba", bufferfmt="ubyte")
-            tex.mag_filter = "nearest"
-            tex.wrap = "repeat"
-            self._grass = tex
-        s = max(2, int(self.height / 180)) * 1.0
-        self.canvas.clear()
-        tex = self.sp.tex
-        with self.canvas:
-            Color(1, 1, 1, 1)
-            Rectangle(texture=self._grass, pos=self.pos, size=self.size,
-                      tex_coords=(0, 0, self.width / (64 * s), 0, self.width / (64 * s), self.height / (16 * s),
-                                  0, self.height / (16 * s)))
-            items = [("tree", 0.08, 0.62), ("tree", 0.2, 0.74), ("tree", 0.86, 0.7), ("tree", 0.95, 0.58),
-                     ("bush_berries", 0.3, 0.2), ("rock", 0.72, 0.16), ("tree", 0.04, 0.1), ("tree", 0.92, 0.08),
-                     ("boulder", 0.14, 0.38), ("tall_grass", 0.62, 0.32), ("mushroom", 0.4, 0.12),
-                     ("campfire_lit" if self.t % 2 else "campfire_lit2", 0.78, 0.36), ("deer_0", 0.66, 0.56)]
-            items.sort(key=lambda it: -it[2])
-            for name, fx, fy in items:
-                t = tex[name]
-                w, h = t.width * s * 1.5, t.height * s * 1.5
-                Rectangle(texture=t, pos=(self.x + fx * self.width - w / 2, self.y + fy * self.height), size=(w, h))
-            Color(0.02, 0.04, 0.03, 0.35)
-            Rectangle(pos=self.pos, size=self.size)
-
-
-def menu_layer(screen, sprites):
-    root = FloatLayout()
-    root.add_widget(MenuBackground(sprites))
-    screen.add_widget(root)
-    return root
-
-
-class MenuScreen(Screen):
-    def __init__(self, app, **kw):
-        super().__init__(name="menu", **kw)
-        self.app = app
-        self.game = None
-        root = menu_layer(self, app.sprites)
-        box = BoxLayout(orientation="vertical", size_hint=(0.42, 0.78), pos_hint={"center_x": 0.5, "center_y": 0.5},
-                        padding=(dp(26), dp(22)), spacing=dp(10))
-        panel_bg(box, "ui_panel_wood")
-        box.add_widget(Label(text="[b]WildForge[/b]", markup=True, font_size=sp(42), color=GOLD_TXT,
-                             outline_width=3, outline_color=(0.15, 0.08, 0.03, 1), size_hint_y=None, height=dp(56)))
-        box.add_widget(Label(text="SURVIVAL", font_size=sp(18), bold=True, color=TEXT_LIGHT, size_hint_y=None,
-                             height=dp(22)))
-        box.add_widget(Label(text="Sürüm %s" % C.VERSION_LABEL, font_size=sp(12), color=(0.8, 0.72, 0.55, 1),
-                             size_hint_y=None, height=dp(18)))
-        box.add_widget(Widget(size_hint_y=0.2))
-        for text, fn, style in (("Oyna", lambda *a: setattr(app.sm, "current", "worlds"), "green"),
-                                ("Ayarlar", lambda *a: app.open_settings_panel(self), "wood")):
-            b = flat_button(text, style=style, size_hint_y=None, height=dp(54), font_size=sp(18))
-            b.bind(on_release=fn)
-            box.add_widget(b)
-        box.add_widget(Widget(size_hint_y=0.3))
-        root.add_widget(box)
-
-    def on_pre_enter(self, *a):
-        pass
-
-
-class WorldsScreen(Screen):
-    def __init__(self, app, **kw):
-        super().__init__(name="worlds", **kw)
-        self.app = app
-        self.game = None
-        root = menu_layer(self, app.sprites)
-        box = BoxLayout(orientation="vertical", size_hint=(0.72, 0.88), pos_hint={"center_x": 0.5, "center_y": 0.5},
-                        padding=(dp(24), dp(20)), spacing=dp(8))
-        panel_bg(box, "ui_panel_wood")
-        box.add_widget(title_label("Dünyaların"))
-        sv = ScrollView()
-        self.list = GridLayout(cols=1, size_hint_y=None, spacing=dp(6))
-        self.list.bind(minimum_height=self.list.setter("height"))
-        sv.add_widget(self.list)
-        box.add_widget(sv)
-        row = BoxLayout(size_hint_y=None, height=dp(52), spacing=dp(8))
-        back = flat_button("Geri", style="wood")
-        back.bind(on_release=lambda *a: setattr(app.sm, "current", "menu"))
-        new = flat_button("Yeni Dünya Oluştur")
-        new.bind(on_release=lambda *a: setattr(app.sm, "current", "new_world"))
-        row.add_widget(back)
-        row.add_widget(new)
-        box.add_widget(row)
-        root.add_widget(box)
-        self._confirm = None
-
-    def on_pre_enter(self, *a):
-        self.refresh()
-
-    def refresh(self):
-        import time as _t
-        self.list.clear_widgets()
-        worlds = self.app.store.list()
-        if not worlds:
-            self.list.add_widget(Label(text="Henüz bir dünyan yok. Yeni bir dünya oluştur!", size_hint_y=None,
-                                       height=dp(60), color=TEXT_LIGHT, font_size=sp(15)))
-        for w in worlds:
-            card = BoxLayout(size_hint_y=None, height=dp(66), padding=(dp(12), dp(6)), spacing=dp(8))
-            panel_bg(card, "ui_panel_dark")
-            info = Label(text="[b]%s[/b]   [color=e0c070]%s[/color]\n[size=12][color=c8c0b0]Gün %d  ·  Seed %s  ·  "
-                              "sürüm %s  ·  %s[/color][/size]" % (
-                                  w["name"], MODES.get(w["mode"], MODES["infinite"])["name"], w["day"], w["seed"],
-                                  w["version"], _t.strftime("%d.%m.%Y %H:%M", _t.localtime(w["saved"]))),
-                         markup=True, halign="left", valign="middle", color=TEXT_LIGHT, font_size=sp(15))
-            info.bind(size=lambda l, s: setattr(l, "text_size", s))
-            card.add_widget(info)
-            play = flat_button("Oyna", size_hint_x=None, width=dp(96))
-            play.bind(on_release=lambda b, wid=w["id"]: self.app.play_world(wid))
-            card.add_widget(play)
-            dele = flat_button("Sil" if self._confirm != w["id"] else "Emin misin?", style="red", size_hint_x=None,
-                               width=dp(110), font_size=sp(13))
-            dele.bind(on_release=lambda b, wid=w["id"]: self._delete(wid))
-            card.add_widget(dele)
-            self.list.add_widget(card)
-
-    def _delete(self, wid):
-        if self._confirm == wid:
-            self.app.store.delete(wid)
-            self._confirm = None
-        else:
-            self._confirm = wid
-        self.refresh()
-
-
-class NewWorldScreen(Screen):
-    def __init__(self, app, **kw):
-        super().__init__(name="new_world", **kw)
-        self.app = app
-        self.game = None
-        self.mode = "infinite"
-        root = menu_layer(self, app.sprites)
-        box = BoxLayout(orientation="vertical", size_hint=(0.82, 0.94), pos_hint={"center_x": 0.5, "center_y": 0.5},
-                        padding=(dp(24), dp(18)), spacing=dp(8))
-        panel_bg(box, "ui_panel_wood")
-        box.add_widget(title_label("Yeni Dünya"))
-        row = BoxLayout(size_hint_y=None, height=dp(48), spacing=dp(10))
-        self.name_in = TextInput(hint_text="Dünyanın adı", multiline=False, font_size=sp(16),
-                                 padding=(dp(10), dp(12)))
-        self.seed_in = TextInput(hint_text="Seed: sayı ya da kelime (boş = rastgele)", multiline=False,
-                                 font_size=sp(16), padding=(dp(10), dp(12)))
-        row.add_widget(self.name_in)
-        row.add_widget(self.seed_in)
-        box.add_widget(row)
-        box.add_widget(Label(text="Oyun modu", size_hint_y=None, height=dp(22), color=GOLD_TXT, bold=True))
-        grid = GridLayout(cols=1, spacing=dp(5))
-        self.cards = {}
-        for m in MODE_ORDER:
-            b = flat_button("", style="wood", markup=True, halign="left", valign="middle", font_size=sp(14))
-            b.bind(size=lambda w, s: setattr(w, "text_size", (s[0] - dp(24), s[1])))
-            b.text = "[b]%s[/b]\n[size=12]%s[/size]" % (MODES[m]["name"], MODES[m]["desc"])
-            b.bind(on_release=lambda btn, mm=m: self._pick(mm))
-            grid.add_widget(b)
-            self.cards[m] = b
-        box.add_widget(grid)
-        self.status = Label(text="", size_hint_y=None, height=dp(22), color=TEXT_LIGHT, font_size=sp(13))
-        box.add_widget(self.status)
-        row2 = BoxLayout(size_hint_y=None, height=dp(52), spacing=dp(8))
-        back = flat_button("Geri", style="wood")
-        back.bind(on_release=lambda *a: setattr(app.sm, "current", "worlds"))
-        go = flat_button("Dünyayı Oluştur")
-        go.bind(on_release=lambda *a: self._create())
-        row2.add_widget(back)
-        row2.add_widget(go)
-        box.add_widget(row2)
-        root.add_widget(box)
-        self._pick("infinite")
-
-    def _pick(self, m):
-        self.mode = m
-        for k, b in self.cards.items():
-            nm = "ui_btn" if k == m else "ui_btn_wood"
-            b.background_normal = ui_path(nm)
-
-    def on_pre_enter(self, *a):
-        self.status.text = ""
-
-    def _create(self):
-        self.status.text = "Dünya oluşturuluyor..."
-        name = self.name_in.text.strip() or None
-        seed = self.seed_in.text.strip() or None
-        mode = self.mode
-
-        def go(dt):
-            g = Game(seed=seed, mode=mode, name=name)
-            wid = self.app.store.new_id(g.world_name)
-            self.app.game_screen.start(g, wid)
-            self.app.game_screen.save_game(quiet=True)
-            g.msg("%s — %s. Seed: %d" % (g.world_name, MODES[mode]["name"], g.seed), 6)
-            g.journal_event("Macera başladı (%s)" % MODES[mode]["name"])
-            self.name_in.text = self.seed_in.text = ""
-            self.app.sm.current = "game"
-        Clock.schedule_once(go, 0.05)
+        self.app.sm.current = "enter"
 
 
 # ====================================================================== UYGULAMA
+DEFAULT_SETTINGS = {"volume": 0.6, "sound_on": True, "sfx_combat": True, "quality": "medium", "brightness": 1.0,
+                    "fov": 1.0, "show_fps": False, "show_coords": True, "left_handed": False, "button_scale": 1.0,
+                    "layout": None, "player_name": "", "big_buttons": False}
+
+
 class WildForgeApp(App):
     title = "WildForge Survival"
+    icon = "assets/branding/icon.png"
 
     def build(self):
+        register_fonts()
         self.settings = dict(DEFAULT_SETTINGS)
         self._settings_path = os.path.join(self.user_data_dir, "settings.json")
         try:
-            with open(self._settings_path) as f:
-                self.settings.update(json.load(f))
+            with open(self._settings_path, encoding="utf-8") as f:
+                data = json.load(f)
+            if isinstance(data, dict):
+                for k, v in data.items():
+                    if k in DEFAULT_SETTINGS:
+                        self.settings[k] = v
+            if self.settings.get("big_buttons") and self.settings.get("button_scale", 1.0) == 1.0:
+                self.settings["button_scale"] = 1.2          # eski ayardan geçiş
         except (OSError, ValueError):
             pass
+        ExceptionManager.add_handler(CrashGuard(self))
         self.store = WorldStore(self.user_data_dir)
         self.map_cache = {}
         self.sprites = Sprites()
@@ -647,23 +549,41 @@ class WildForgeApp(App):
                         self.sounds[fn[:-4]] = snd
         self.sm = ScreenManager(transition=NoTransition())
         self.menu = MenuScreen(self)
-        self.worlds = WorldsScreen(self)
-        self.new_world = NewWorldScreen(self)
+        self.enter = EnterScreen(self)
+        self.about = AboutScreen(self)
+        self.loading = LoadingScreen(self)
         self.game_screen = GameScreen(self)
-        for s in (self.menu, self.worlds, self.new_world, self.game_screen):
-            self.sm.add_widget(s)
+        screens = [self.menu, self.enter, self.about, self.loading, self.game_screen]
+        try:
+            from ui.multiplayer import MultiplayerScreen
+            self.mp = MultiplayerScreen(self)
+            screens.append(self.mp)
+        except ImportError:
+            self.mp = None
+        for sc in screens:
+            self.sm.add_widget(sc)
         Window.bind(on_keyboard=self._back)
         return self.sm
 
+    def goto(self, name):
+        if name == "mp" and self.mp is None:
+            return
+        self.sm.current = name
+
     def _back(self, win, key, *a):
-        if key == 27 and self.sm.current in ("worlds", "new_world"):
-            self.sm.current = "menu" if self.sm.current == "worlds" else "worlds"
+        if key == 27 and self.sm.current in ("enter", "about", "mp"):
+            if self.sm.current == "mp" and self.mp is not None and self.mp.back():
+                return True
+            self.sm.current = "menu"
             return True
         return False
 
     def play(self, name):
         snd = self.sounds.get(name)
-        if snd and self.settings["volume"] > 0:
+        if snd and self.settings["volume"] > 0 and self.settings.get("sound_on", True):
+            if not self.settings.get("sfx_combat", True) and name in ("swing", "crit", "block", "dodge", "shoot",
+                                                                       "zap", "roar", "slam"):
+                return
             snd.volume = self.settings["volume"]
             if snd.state == "play":
                 snd.stop()
@@ -671,26 +591,60 @@ class WildForgeApp(App):
 
     def set_setting(self, key, value):
         self.settings[key] = value
-        if key in ("big_buttons", "left_handed"):
-            self._hud_dirty = True
+        if key in ("left_handed", "button_scale", "layout", "fov", "brightness", "quality"):
+            gs = self.game_screen
+            if gs.panel is None and gs.game is not None:
+                gs.apply_settings()
+            else:
+                self._hud_dirty = True
         try:
-            with open(self._settings_path, "w") as f:
+            with open(self._settings_path, "w", encoding="utf-8") as f:
                 json.dump(self.settings, f)
         except OSError:
             pass
 
-    def open_settings_panel(self, screen):
+    def open_settings(self, screen):
+        p = SettingsPanel(self, screen)
         if screen is self.game_screen:
-            Clock.schedule_once(lambda dt: screen.open_panel(GameSettingsPanel(screen, self)), 0.1)
-        else:
-            GameSettingsPanel(screen, self).open()
+            p.bind(on_dismiss=lambda *a: self.game_screen.apply_settings())
+        p.open()
+
+    open_settings_panel = open_settings      # eski çağrılar için
+
+    def log_crash(self, text):
+        try:
+            with open(os.path.join(self.user_data_dir, "crash.log"), "a", encoding="utf-8") as f:
+                f.write("\n--- %s (sürüm %s)\n%s" % (time.strftime("%Y-%m-%d %H:%M:%S"), C.VERSION_LABEL, text))
+        except OSError:
+            pass
+
+    # -------------------------------------------------------- dünya açma (yükleme ekranıyla)
+    def create_world(self, name, seed, mode):
+        def gen():
+            yield 0.1, "Dünya oluşturuluyor…"
+            g = Game(seed=seed, mode=mode, name=name)
+            yield 0.7, "Çevre hazırlanıyor…"
+            wid = self.store.new_id(g.world_name)
+            yield 0.85, "Kaydediliyor…"
+            self.game_screen.start(g, wid)
+            self.game_screen.save_game(quiet=True)
+            g.msg("%s — %s. Seed: %d" % (g.world_name, MODES[mode]["name"], g.seed), 6)
+            g.journal_event("Macera başladı (%s)" % MODES[mode]["name"])
+            return g
+        self.loading.run(gen(), lambda g: setattr(self.sm, "current", "game"), lambda e: self.goto("enter"))
 
     def play_world(self, wid):
-        data = self.store.load(wid)
-        if data is None:
-            return
-        self.game_screen.start(Game.from_save(data), wid)
-        self.sm.current = "game"
+        def gen():
+            yield 0.15, "Kayıt okunuyor…"
+            data = self.store.load(wid)
+            if data is None:
+                raise ValueError("kayıt bulunamadı ya da bozuk")
+            yield 0.5, "Dünya yükleniyor…"
+            g = Game.from_save(data)
+            yield 0.9, "Hazırlanıyor…"
+            self.game_screen.start(g, wid)
+            return g
+        self.loading.run(gen(), lambda g: setattr(self.sm, "current", "game"), lambda e: self.goto("enter"))
 
     def on_pause(self):
         gs = self.game_screen
@@ -700,6 +654,33 @@ class WildForgeApp(App):
 
     def on_stop(self):
         self.on_pause()
+
+
+class CrashGuard(ExceptionHandler):
+    """Beklenmeyen bir hata oyunu kapatmasın: kaydet, ekranda göster, devam et."""
+
+    def __init__(self, app):
+        super().__init__()
+        self.app = app
+        self.n = 0
+
+    def handle_exception(self, inst):
+        import traceback
+        if isinstance(inst, (KeyboardInterrupt, SystemExit)):
+            return ExceptionManager.RAISE
+        self.n += 1
+        if self.n > 200:                 # sonsuz hata döngüsü: bırak
+            return ExceptionManager.RAISE
+        tb = traceback.format_exc()
+        if self.n <= 20:
+            self.app.log_crash(tb)
+        try:
+            g = self.app.game_screen.game
+            if g is not None:
+                g.msg("Bir hata yakalandı ve kaydedildi (Oyun Hakkında'da görünür): %s" % inst, 5)
+        except Exception:
+            pass
+        return ExceptionManager.PASS
 
 
 if __name__ == "__main__":

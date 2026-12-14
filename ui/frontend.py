@@ -1,0 +1,510 @@
+"""v0.3.1 ön yüz: ana menü (Giriş · Çok Oyunculu · Ayarlar · Oyun Hakkında), Giriş ekranı
+(dünya adı, seed, oyun modları + kayıtlı dünyalar), yükleme ekranı, ortak ayarlar penceresi."""
+
+import os
+import time as _t
+
+from kivy.clock import Clock
+from kivy.graphics import Color, Rectangle
+from kivy.metrics import dp, sp
+from kivy.uix.boxlayout import BoxLayout
+from kivy.uix.floatlayout import FloatLayout
+from kivy.uix.gridlayout import GridLayout
+from kivy.uix.image import Image
+from kivy.uix.label import Label
+from kivy.uix.modalview import ModalView
+from kivy.uix.screenmanager import Screen
+from kivy.uix.scrollview import ScrollView
+from kivy.uix.textinput import TextInput
+from kivy.uix.widget import Widget
+
+from game import config as C
+from game.modes import MODES, MODE_ORDER
+from ui.hud import panel_bg, PANEL_BORDER
+from ui.sprites import ui_path
+from ui.theme import (IconButton, Plate, WoodSlider, setting_row, title, brand, CREAM, GOLD, MUTED, TITLE_FONT)
+
+MODE_ICON = {"infinite": "mode_infinite", "brutal": "mode_brutal", "peaceful": "mode_peaceful",
+             "apocalypse": "mode_apocalypse", "creative": "mode_creative"}
+TIPS = ("İpucu: Ateşin yanında ısınırsın; gece soğuğuna dikkat et.",
+        "İpucu: Haritayı açmak için sağ üstteki mini haritaya dokun.",
+        "İpucu: Tuşların yerini Ayarlar > Kontroller'den değiştirebilirsin.",
+        "İpucu: Örs ile eşyalarını geliştirip tamir edebilirsin.",
+        "İpucu: Boss sunaklarına adak bırakınca savaş başlar.",
+        "İpucu: Mağaralara ip ve meşale ile girmek hayat kurtarır.")
+
+
+def wood_input(hint, **kw):
+    return TextInput(hint_text=hint, multiline=False, font_size=sp(16), padding=(dp(14), dp(13), dp(44), dp(10)),
+                     background_normal=ui_path("ui_input"), background_active=ui_path("ui_input"),
+                     border=(12, 12, 12, 12), foreground_color=CREAM, hint_text_color=(0.74, 0.66, 0.52, 1),
+                     cursor_color=(1, 0.85, 0.4, 1), write_tab=False, **kw)
+
+
+def icon_in(widget, icon):
+    """Bir metin kutusunun sağına küçük ikon."""
+    with widget.canvas.after:
+        Color(1, 1, 1, 1)
+        r = Rectangle(source=ui_path("ui_ic_" + icon))
+
+    def upd(*a):
+        s = min(dp(26), widget.height * 0.6)
+        r.size = (s, s)
+        r.pos = (widget.right - s - dp(10), widget.center_y - s / 2)
+    widget.bind(pos=upd, size=upd)
+
+
+# ---------------------------------------------------------------------- arka plan
+class MenuBackground(Widget):
+    """Menü arka planı: pixel art çayır, ağaçlar ve yanan bir kamp ateşi."""
+
+    def __init__(self, sprites, shade=0.35, **kw):
+        super().__init__(**kw)
+        self.sp = sprites
+        self.shade = shade
+        self.t = 0
+        self.bind(pos=self._draw, size=self._draw)
+        self._ev = Clock.schedule_interval(self._anim, 0.25)
+
+    def _anim(self, dt):
+        self.t += 1
+        if self.parent and self.get_root_window():
+            self._draw()
+
+    def _draw(self, *a):
+        from ui.sprites import _load_tiles
+        from kivy.graphics.texture import Texture
+        if not hasattr(self, "_grass"):
+            rows = _load_tiles()["grass"]
+            buf = bytearray()
+            for r in range(16):
+                buf += b"".join(rows[(i * 3 + r) % 4][r] for i in range(4))
+            tex = Texture.create(size=(64, 16), colorfmt="rgba")
+            tex.blit_buffer(bytes(buf), colorfmt="rgba", bufferfmt="ubyte")
+            tex.mag_filter = "nearest"
+            tex.wrap = "repeat"
+            self._grass = tex
+        s = max(2, int(self.height / 180)) * 1.0
+        self.canvas.clear()
+        tex = self.sp.tex
+        with self.canvas:
+            Color(1, 1, 1, 1)
+            Rectangle(texture=self._grass, pos=self.pos, size=self.size,
+                      tex_coords=(0, 0, self.width / (64 * s), 0, self.width / (64 * s), self.height / (16 * s),
+                                  0, self.height / (16 * s)))
+            items = [("tree", 0.06, 0.62), ("tree", 0.16, 0.76), ("tree", 0.88, 0.72), ("tree", 0.96, 0.56),
+                     ("bush_berries", 0.27, 0.12), ("rock", 0.74, 0.1), ("tree", 0.02, 0.14), ("tree", 0.93, 0.06),
+                     ("boulder", 0.1, 0.4), ("tall_grass", 0.66, 0.26), ("mushroom", 0.38, 0.06),
+                     ("flower_patch" if "flower_patch" in tex else "tall_grass", 0.82, 0.4),
+                     ("campfire_lit" if self.t % 2 else "campfire_lit2", 0.84, 0.26), ("deer_0", 0.7, 0.5)]
+            items = [it for it in items if it[0] in tex]
+            items.sort(key=lambda it: -it[2])
+            for name, fx, fy in items:
+                t = tex[name]
+                w, h = t.width * s * 1.5, t.height * s * 1.5
+                Rectangle(texture=t, pos=(self.x + fx * self.width - w / 2, self.y + fy * self.height), size=(w, h))
+            Color(0.02, 0.04, 0.03, self.shade)
+            Rectangle(pos=self.pos, size=self.size)
+
+
+def menu_layer(screen, sprites, shade=0.35):
+    root = FloatLayout()
+    root.add_widget(MenuBackground(sprites, shade))
+    screen.add_widget(root)
+    return root
+
+
+def wood_box(**kw):
+    box = BoxLayout(**kw)
+    panel_bg(box, "ui_panel_wood")
+    return box
+
+
+# ---------------------------------------------------------------------- ana menü
+class MenuScreen(Screen):
+    def __init__(self, app, **kw):
+        super().__init__(name="menu", **kw)
+        self.app = app
+        self.game = None
+        root = menu_layer(self, app.sprites, 0.25)
+        self.logo = Image(source=brand("logo"), size_hint=(0.62, 0.36), pos_hint={"center_x": 0.5, "top": 0.97},
+                          allow_stretch=True, keep_ratio=True)
+        self.logo.texture and setattr(self.logo.texture, "mag_filter", "nearest")
+        root.add_widget(self.logo)
+        box = BoxLayout(orientation="vertical", size_hint=(0.36, 0.5), pos_hint={"center_x": 0.5, "y": 0.07},
+                        spacing=dp(10))
+        for text, icon, fn, kind in (("Giriş", "play", lambda *a: app.goto("enter"), "green"),
+                                     ("Çok Oyunculu  [size=12](Beta)[/size]", "globe", lambda *a: app.goto("mp"), "wood"),
+                                     ("Ayarlar", "gear", lambda *a: app.open_settings(self), "wood"),
+                                     ("Oyun Hakkında", "info", lambda *a: app.goto("about"), "wood")):
+            b = IconButton(icon, text, kind=kind)
+            b.lbl.markup = True
+            b.bind(on_release=fn)
+            box.add_widget(b)
+        root.add_widget(box)
+        root.add_widget(Label(text="Sürüm %s" % C.VERSION_LABEL, font_size=sp(12), color=MUTED,
+                              size_hint=(None, None), size=(dp(160), dp(22)), pos_hint={"right": 0.99, "y": 0.01}))
+
+
+# ---------------------------------------------------------------------- Giriş: yeni dünya + kayıtlı dünyalar
+class EnterScreen(Screen):
+    def __init__(self, app, **kw):
+        super().__init__(name="enter", **kw)
+        self.app = app
+        self.game = None
+        self.mode = "infinite"
+        self.tab = "new"
+        self._confirm = None
+        root = menu_layer(self, app.sprites)
+        box = wood_box(orientation="vertical", size_hint=(0.9, 0.95), pos_hint={"center_x": 0.5, "center_y": 0.5},
+                       padding=(dp(26), dp(14), dp(26), dp(18)), spacing=dp(8))
+        top = BoxLayout(size_hint_y=None, height=dp(52), spacing=dp(8))
+        self.tab_new = IconButton("sparkle", "Yeni Dünya", kind="green")
+        self.tab_new.bind(on_release=lambda *a: self.set_tab("new"))
+        self.tab_saved = IconButton("book", "Kayıtlı Dünyalar", kind="wood")
+        self.tab_saved.bind(on_release=lambda *a: self.set_tab("saved"))
+        top.add_widget(self.tab_new)
+        top.add_widget(title("Yeni Dünya", 24, size_hint_y=1))
+        top.add_widget(self.tab_saved)
+        self.heading = top.children[1]
+        box.add_widget(top)
+        self.body = BoxLayout(orientation="vertical", spacing=dp(8))
+        box.add_widget(self.body)
+        # yeni dünya formu
+        self.form = BoxLayout(orientation="vertical", spacing=dp(6))
+        row = BoxLayout(size_hint_y=None, height=dp(50), spacing=dp(12))
+        self.name_in = wood_input("Dünyanın adı")
+        icon_in(self.name_in, "globe")
+        self.seed_in = wood_input("Seed: sayı ya da kelime (boş = rastgele)")
+        icon_in(self.seed_in, "seed")
+        row.add_widget(self.name_in)
+        row.add_widget(self.seed_in)
+        self.form.add_widget(row)
+        self.form.add_widget(Label(text="◆  Oyun modu  ◆".replace("◆", "-"), size_hint_y=None, height=dp(24),
+                                   color=GOLD, bold=True, font_size=sp(15)))
+        sv = ScrollView(do_scroll_x=False, bar_width=dp(4))
+        grid = GridLayout(cols=1, spacing=dp(6), size_hint_y=None)
+        grid.bind(minimum_height=grid.setter("height"))
+        self.cards = {}
+        for m in MODE_ORDER:
+            b = IconButton(MODE_ICON.get(m, "sparkle"), "", kind="wood", size_hint_y=None, height=dp(64))
+            b.lbl.markup = True
+            b.lbl.halign = "left"
+            b.text = "[b][size=17]%s[/size][/b]\n[size=13]%s[/size]" % (MODES[m]["name"], MODES[m]["desc"])
+            b.bind(on_release=lambda btn, mm=m: self._pick(mm))
+            grid.add_widget(b)
+            self.cards[m] = b
+        sv.add_widget(grid)
+        self.form.add_widget(sv)
+        self.status = Label(text="", size_hint_y=None, height=dp(20), color=CREAM, font_size=sp(13))
+        self.form.add_widget(self.status)
+        # kayıtlı dünyalar
+        self.saved = ScrollView(do_scroll_x=False)
+        self.list = GridLayout(cols=1, size_hint_y=None, spacing=dp(6))
+        self.list.bind(minimum_height=self.list.setter("height"))
+        self.saved.add_widget(self.list)
+        row2 = BoxLayout(size_hint_y=None, height=dp(54), spacing=dp(14))
+        back = IconButton("back", "Geri", kind="red")
+        back.bind(on_release=lambda *a: app.goto("menu"))
+        self.go = IconButton("sword", "Dünyayı Oluştur", kind="green")
+        self.go.bind(on_release=lambda *a: self._create())
+        row2.add_widget(back)
+        row2.add_widget(self.go)
+        box.add_widget(row2)
+        root.add_widget(box)
+        self._pick("infinite")
+        self.set_tab("new")
+
+    def set_tab(self, tab):
+        self.tab = tab
+        self.body.clear_widgets()
+        self.heading.text = "Yeni Dünya" if tab == "new" else "Kayıtlı Dünyalar"
+        for b, on in ((self.tab_new, tab == "new"), (self.tab_saved, tab == "saved")):
+            b.restyle("green" if on else "wood")
+        if tab == "new":
+            self.body.add_widget(self.form)
+            self.go.opacity, self.go.disabled = 1, False
+        else:
+            self.refresh()
+            self.body.add_widget(self.saved)
+            self.go.opacity, self.go.disabled = 0, True
+
+    def _pick(self, m):
+        self.mode = m
+        for k, b in self.cards.items():
+            b.restyle("sel" if k == m else "wood")
+
+    def on_pre_enter(self, *a):
+        self.status.text = ""
+        n = len(self.app.store.list())
+        self.tab_saved.text = "Kayıtlı Dünyalar (%d)" % n
+        self.set_tab(self.tab)
+
+    def refresh(self):
+        self.list.clear_widgets()
+        worlds = self.app.store.list()
+        if not worlds:
+            self.list.add_widget(Label(text="Henüz kayıtlı bir dünyan yok. 'Yeni Dünya' ile başla!",
+                                       size_hint_y=None, height=dp(60), color=CREAM, font_size=sp(15)))
+        for w in worlds:
+            card = BoxLayout(size_hint_y=None, height=dp(70), padding=(dp(12), dp(6)), spacing=dp(8))
+            panel_bg(card, "ui_panel_dark")
+            ic = Widget(size_hint_x=None, width=dp(40))
+            with ic.canvas:
+                Color(1, 1, 1, 1)
+                r = Rectangle(source=ui_path("ui_ic_" + MODE_ICON.get(w["mode"], "globe")))
+            ic.bind(pos=lambda wd, v, r=r: setattr(r, "pos", (wd.x, wd.center_y - dp(18))),
+                    size=lambda wd, v, r=r: setattr(r, "size", (dp(36), dp(36))))
+            card.add_widget(ic)
+            info = Label(text="[b]%s[/b]   [color=f0c860]%s[/color]\n[size=12][color=d8ccb0]Gün %d  ·  Seed %s  ·  "
+                              "sürüm %s  ·  %s[/color][/size]" % (
+                                  w["name"], MODES.get(w["mode"], MODES["infinite"])["name"], w["day"], w["seed"],
+                                  w["version"], _t.strftime("%d.%m.%Y %H:%M", _t.localtime(w["saved"]))),
+                         markup=True, halign="left", valign="middle", color=CREAM, font_size=sp(15))
+            info.bind(size=lambda l, s: setattr(l, "text_size", s))
+            card.add_widget(info)
+            play = IconButton("play", "Oyna", kind="green", size_hint_x=None, width=dp(116))
+            play.bind(on_release=lambda b, wid=w["id"]: self.app.play_world(wid))
+            card.add_widget(play)
+            dele = IconButton("", "Sil" if self._confirm != w["id"] else "Emin misin?", kind="red",
+                              size_hint_x=None, width=dp(116))
+            dele.bind(on_release=lambda b, wid=w["id"]: self._delete(wid))
+            card.add_widget(dele)
+            self.list.add_widget(card)
+
+    def _delete(self, wid):
+        if self._confirm == wid:
+            self.app.store.delete(wid)
+            self._confirm = None
+            self.tab_saved.text = "Kayıtlı Dünyalar (%d)" % len(self.app.store.list())
+        else:
+            self._confirm = wid
+        self.refresh()
+
+    def _create(self):
+        if self.tab != "new":
+            return
+        name = self.name_in.text.strip() or None
+        seed = self.seed_in.text.strip() or None
+        self.name_in.text = self.seed_in.text = ""
+        self.app.create_world(name, seed, self.mode)
+
+
+# ---------------------------------------------------------------------- oyun hakkında
+class AboutScreen(Screen):
+    def __init__(self, app, **kw):
+        super().__init__(name="about", **kw)
+        self.app = app
+        self.game = None
+        root = menu_layer(self, app.sprites)
+        box = wood_box(orientation="vertical", size_hint=(0.82, 0.92), pos_hint={"center_x": 0.5, "center_y": 0.5},
+                       padding=(dp(28), dp(16)), spacing=dp(8))
+        lg = Image(source=brand("logo"), size_hint_y=None, height=dp(96), allow_stretch=True, keep_ratio=True)
+        box.add_widget(lg)
+        sv = ScrollView(do_scroll_x=False)
+        self.txt = Label(markup=True, color=CREAM, font_size=sp(14), halign="left", valign="top", size_hint_y=None)
+        self.txt.bind(width=lambda l, w: setattr(l, "text_size", (w, None)),
+                      texture_size=lambda l, s: setattr(l, "height", s[1]))
+        sv.add_widget(self.txt)
+        box.add_widget(sv)
+        back = IconButton("back", "Ana Menü", kind="wood", size_hint_y=None, height=dp(52))
+        back.bind(on_release=lambda *a: app.goto("menu"))
+        box.add_widget(back)
+        root.add_widget(box)
+
+    def on_pre_enter(self, *a):
+        crash = ""
+        p = os.path.join(self.app.user_data_dir, "crash.log")
+        if os.path.exists(p):
+            try:
+                with open(p, encoding="utf-8") as f:
+                    last = f.read()[-1500:]
+                crash = "\n\n[b][color=ff9a88]Son hata kaydı[/color][/b] (oyun kapanmadan yakalandı):\n[size=11]%s[/size]" % \
+                        last.replace("[", "(").replace("]", ")")
+            except OSError:
+                pass
+        self.txt.text = (
+            "[b][size=18]WildForge Survival[/size][/b]  ·  sürüm %s\n\n"
+            "Sonsuz, rastgele oluşturulan bir dünyada hayatta kal: kaynak topla, üret, inşa et, mağaralara in, "
+            "boss'larla savaş. Her dünya kendi seed'iyle oluşur ve otomatik kaydedilir.\n\n"
+            "[b][color=f0c860]Oyun modları[/color][/b]\n%s\n\n"
+            "[b][color=f0c860]Kontroller[/color][/b]\n"
+            "Sol alttaki yön çubuğu: hareket (sonuna kadar it = koş)  ·  Vur/Topla: saldır, topla, kaz (basılı tut)  ·  "
+            "Kullan: seçili eşyayı ye/iç/yerleştir  ·  Üret: üretim  ·  Kaçın / Savun: savaş  ·  "
+            "Mini haritaya dokun: büyük harita. Tuşların yerini ve boyutunu Ayarlar > Kontroller'den değiştirebilirsin.\n\n"
+            "[b][color=f0c860]Emeği geçenler[/color][/b]\n"
+            "Oyun kodu, pixel art ve sesler projeye özel üretildi. Kivy ile geliştirildi.\n"
+            "Yazı tipleri: Bitter ve Fira Sans (SIL Open Font License 1.1).%s") % (
+            C.VERSION_LABEL, "\n".join("• [b]%s[/b]: %s" % (MODES[m]["name"], MODES[m]["desc"]) for m in MODE_ORDER),
+            crash)
+
+
+# ---------------------------------------------------------------------- yükleme ekranı
+class LoadingScreen(Screen):
+    """Logo + ilerleme çubuğu. run(gen, done): gen her adımda (oran, metin) üretir; kare kare çalışır."""
+
+    def __init__(self, app, **kw):
+        super().__init__(name="loading", **kw)
+        self.app = app
+        self.game = None
+        root = FloatLayout()
+        with root.canvas.before:
+            Color(0.118, 0.204, 0.125, 1)
+            self._bg = Rectangle()
+        root.bind(size=lambda w, s: setattr(self._bg, "size", s), pos=lambda w, p: setattr(self._bg, "pos", p))
+        root.add_widget(Image(source=brand("logo"), size_hint=(0.6, 0.38), pos_hint={"center_x": 0.5, "center_y": 0.6},
+                              allow_stretch=True))
+        self.lbl = Label(text="Yükleniyor…", font_size=sp(16), color=CREAM, size_hint=(1, None), height=dp(26),
+                         pos_hint={"center_x": 0.5, "y": 0.27})
+        root.add_widget(self.lbl)
+        self.bar = Widget(size_hint=(0.42, None), height=dp(18), pos_hint={"center_x": 0.5, "y": 0.21})
+        with self.bar.canvas:
+            Color(0.08, 0.05, 0.03, 1)
+            self._b0 = Rectangle()
+            Color(0.24, 0.16, 0.1, 1)
+            self._b1 = Rectangle()
+            Color(0.95, 0.74, 0.28, 1)
+            self._b2 = Rectangle()
+        self.bar.bind(pos=self._lay, size=self._lay)
+        root.add_widget(self.bar)
+        self.tip = Label(text="", font_size=sp(13), color=MUTED, size_hint=(0.8, None), height=dp(22),
+                         pos_hint={"center_x": 0.5, "y": 0.1})
+        root.add_widget(self.tip)
+        self.add_widget(root)
+        self.frac = 0.0
+
+    def _lay(self, *a):
+        b = self.bar
+        self._b0.pos, self._b0.size = (b.x - dp(2), b.y - dp(2)), (b.width + dp(4), b.height + dp(4))
+        self._b1.pos, self._b1.size = b.pos, b.size
+        self._b2.pos, self._b2.size = (b.x + dp(2), b.y + dp(2)), ((b.width - dp(4)) * self.frac, b.height - dp(4))
+
+    def run(self, gen, done, fail=None):
+        import random
+        self.tip.text = random.choice(TIPS)
+        self.frac = 0
+        self._lay()
+        self.app.sm.current = "loading"
+
+        def step(dt):
+            try:
+                t0 = _t.time()
+                while _t.time() - t0 < 0.03:
+                    frac, text = next(gen)
+                    self.frac = max(0.0, min(1.0, frac))
+                    self.lbl.text = text
+                self._lay()
+                Clock.schedule_once(step, 0)
+            except StopIteration as e:
+                self.frac = 1
+                self._lay()
+                Clock.schedule_once(lambda dt: done(e.value), 0.05)
+            except Exception as e:     # yükleme hatası oyunu kapatmasın
+                import traceback
+                self.app.log_crash(traceback.format_exc())
+                self.lbl.text = "Yüklenemedi: %s" % e
+                if fail:
+                    Clock.schedule_once(lambda dt: fail(e), 2.5)
+        Clock.schedule_once(step, 0.05)
+
+
+# ---------------------------------------------------------------------- ayarlar (menü ve oyunda aynı)
+class SettingsPanel(ModalView):
+    TABS = (("sound", "Ses", "sound"), ("video", "Görüntü", "sun"), ("controls", "Kontroller", "layout"))
+
+    def __init__(self, app, screen=None, **kw):
+        super().__init__(size_hint=(0.8, 0.92), auto_dismiss=False, background=ui_path("ui_panel_wood"),
+                         border=PANEL_BORDER, background_color=(1, 1, 1, 1), overlay_color=(0, 0, 0, 0.55), **kw)
+        self.app = app
+        self.screen = screen
+        root = BoxLayout(orientation="vertical", padding=(dp(24), dp(14), dp(24), dp(18)), spacing=dp(8))
+        root.add_widget(title("Ayarlar", 24))
+        tabs = BoxLayout(size_hint_y=None, height=dp(48), spacing=dp(8))
+        self.tab_btns = {}
+        for key, name, icon in self.TABS:
+            b = IconButton(icon, name, kind="wood")
+            b.bind(on_release=lambda btn, k=key: self.show(k))
+            tabs.add_widget(b)
+            self.tab_btns[key] = b
+        root.add_widget(tabs)
+        self.body = BoxLayout(orientation="vertical", spacing=dp(4))
+        root.add_widget(self.body)
+        close = IconButton("back", "Kapat", kind="green", size_hint_y=None, height=dp(50))
+        close.bind(on_release=lambda *a: self.dismiss())
+        root.add_widget(close)
+        self.add_widget(root)
+        self.show("sound")
+
+    def show(self, key):
+        for k, b in self.tab_btns.items():
+            b.restyle("green" if k == key else "wood")
+        self.body.clear_widgets()
+        s = self.app.settings
+        add = self.body.add_widget
+        if key == "sound":
+            add(self._slider("Ses düzeyi", "volume", 0, 1, "sound", fmt=lambda v: "%%%d" % (v * 100)))
+            add(self._toggle("Sesler", "sound_on", "sound"))
+            add(self._toggle("Ses efektleri: savaş", "sfx_combat", "sword"))
+        elif key == "video":
+            row = BoxLayout(spacing=dp(6))
+            for q, name in (("low", "Düşük"), ("medium", "Orta"), ("high", "Yüksek")):
+                b = IconButton("", name, kind="green" if s["quality"] == q else "wood")
+                b.bind(on_release=lambda btn, qq=q: (self.app.set_setting("quality", qq), self.show("video")))
+                row.add_widget(b)
+            add(setting_row("Görüntü kalitesi", row, "quality"))
+            add(self._slider("Parlaklık", "brightness", 0.6, 1.4, "sun", fmt=lambda v: "%%%d" % (v * 100)))
+            add(self._slider("Görüş alanı (FOV)", "fov", 0.75, 1.5, "fov", fmt=lambda v: "%.2fx" % v))
+            add(self._toggle("Koordinatlar", "show_coords", "coords"))
+            add(self._toggle("FPS göstergesi", "show_fps", "quality"))
+            add(Label(text="Düşük kalite: daha az ışık ve parçacık, 30 FPS sınırı (pil dostu).", font_size=sp(12),
+                      color=MUTED, size_hint_y=None, height=dp(22)))
+        else:
+            add(self._slider("Tuş boyutu", "button_scale", 0.7, 1.5, "layout", fmt=lambda v: "%%%d" % (v * 100)))
+            add(self._toggle("Sol el düzeni", "left_handed", "hand"))
+            row = BoxLayout(spacing=dp(6))
+            ed = IconButton("layout", "Tuş yerleşimini düzenle", kind="green")
+            ed.bind(on_release=lambda *a: self._edit())
+            rs = IconButton("back", "Varsayılana dön", kind="wood")
+            rs.bind(on_release=lambda *a: (self.app.set_setting("layout", None), self.show("controls")))
+            row.add_widget(ed)
+            row.add_widget(rs)
+            add(setting_row("Yerleşim", row, "layout", height=54))
+            msg = ("Düzenleme ekranında tuşları sürükle; seçtiğin tuşu Büyüt/Küçült ile ayarla."
+                   if self._in_game() else "Tuş yerleşimi oyun içinde düzenlenir (Duraklat > Ayarlar > Kontroller).")
+            add(Label(text=msg, font_size=sp(12), color=MUTED, size_hint_y=None, height=dp(22)))
+        add(Widget())
+
+    def _in_game(self):
+        gs = getattr(self.app, "game_screen", None)
+        return self.screen is gs and gs is not None and gs.game is not None
+
+    def _edit(self):
+        if not self._in_game():
+            return
+        self.dismiss()
+        Clock.schedule_once(lambda dt: self.app.game_screen.edit_layout(), 0.15)
+
+    def _slider(self, label, key, lo, hi, icon, fmt):
+        val = Label(text=fmt(self.app.settings[key]), size_hint_x=None, width=dp(64), color=GOLD, bold=True)
+        sl = WoodSlider(min=lo, max=hi, value=self.app.settings[key])
+
+        def ch(w, v):
+            v = round(v, 2)
+            val.text = fmt(v)
+            self.app.set_setting(key, v)
+        sl.bind(value=ch)
+        return setting_row(label, sl, icon, val)
+
+    def _toggle(self, label, key, icon):
+        on = self.app.settings[key]
+        b = IconButton("", "Açık" if on else "Kapalı", kind="green" if on else "wood", size_hint_x=None, width=dp(130))
+
+        def tap(*a):
+            v = not self.app.settings[key]
+            self.app.set_setting(key, v)
+            b.text = "Açık" if v else "Kapalı"
+            b.restyle("green" if v else "wood")
+        b.bind(on_release=tap)
+        r = setting_row(label, Widget(), icon)
+        r.add_widget(b)
+        return r

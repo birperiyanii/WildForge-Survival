@@ -19,6 +19,7 @@ from .underground_play import UndergroundMixin
 from .equipment import new_meta, RARITY, POTIONS
 from .combat import CombatMixin
 from .bosses import BossMixin
+from .actors import ActorMixin
 
 
 HOTBAR = 6
@@ -41,7 +42,7 @@ BUILD_PIECES = ["wood_floor", "wood_wall", "wood_door", "wood_roof", "bed", "tab
 DIRS = {"up": (0, 1), "down": (0, -1), "left": (-1, 0), "right": (1, 0)}
 
 
-class Game(CombatMixin, BossMixin, UndergroundMixin):
+class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin):
     def __init__(self, seed=None, mode="infinite", name=None, options=None):
         self.seed = parse_seed(seed)
         self.mode = mode if mode in MODES else "infinite"
@@ -81,6 +82,8 @@ class Game(CombatMixin, BossMixin, UndergroundMixin):
         self._init_underground()
         self._init_combat()
         self._init_bosses()
+        self._init_actors()
+        self.saved_guests = {}
 
     def sound(self, name):
         if len(self.sounds) < 8:
@@ -214,10 +217,17 @@ class Game(CombatMixin, BossMixin, UndergroundMixin):
         self._lava_check(dt)
         self._update_underground(dt)
         self.update_combat(dt)
-        self.update_bosses(dt)
+        if self.bosses and self.guests:          # boss en yakın oyuncuyu hedefler
+            b = self.bosses[0]
+            with self.acting(self.nearest_actor(b.x, b.y)):
+                self.update_bosses(dt)
+        else:
+            self.update_bosses(dt)
         self._update_mechanics(dt)
         if p.health <= 0:
             self._die()
+        if self.guests:
+            self.update_guests(dt)
 
     def _update_mechanics(self, dt):
         """v0.3.0 basit mekanik: tuzaklar, basınç plakası, kendiliğinden açılan kilitli kapı."""
@@ -1379,6 +1389,16 @@ class Game(CombatMixin, BossMixin, UndergroundMixin):
 
     # ================================================================ kayıt
     def to_save(self):
+        with self.acting(self.host_actor):
+            d = self._to_save()
+        guests = dict(getattr(self, "saved_guests", {}))
+        for a in self.guests.values():
+            guests[a.name] = self.guest_dump(a)
+        if guests:
+            d["guests"] = guests
+        return d
+
+    def _to_save(self):
         return {
             "game_version": C.VERSION,
             "worldgen_version": self.surface.gen_version,
@@ -1464,6 +1484,8 @@ class Game(CombatMixin, BossMixin, UndergroundMixin):
         g._init_underground(data.get("underground", {}))
         g._init_combat(data.get("combat", {}))
         g._init_bosses(data.get("bosses", {}))
+        g._init_actors()
+        g.saved_guests = {k: v for k, v in data.get("guests", {}).items() if isinstance(v, dict)}
         if data.get("_rebuild_regrow"):
             g._rebuild_regrow()
         if g.player.health <= 0:

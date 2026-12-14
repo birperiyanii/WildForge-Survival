@@ -341,17 +341,25 @@ class CombatMixin:
                         hit = True
                         break
             else:
-                if (p.x - pr["x"]) ** 2 + (p.y - pr["y"]) ** 2 < (p.radius + 5) ** 2 and p.health > 0:
-                    if p.damage(pr["dmg"], pr["cause"]):
-                        if pr.get("effect") == "slow":
-                            self.slow_t = 2.5
-                            self.msg("Ağa takıldın, yavaşladın!", 1.5)
-                        elif pr.get("effect") == "poison" and self.rules["needs"]:
-                            self.health.add("poison")
-                    hit = True
+                for act in self.all_actors():
+                    q = self.actor_player(act)
+                    if (q.x - pr["x"]) ** 2 + (q.y - pr["y"]) ** 2 < (q.radius + 5) ** 2 and q.health > 0:
+                        with self.acting(act):
+                            self._enemy_proj_hit(pr)
+                        hit = True
+                        break
             if not hit:
                 keep.append(pr)
         self.projectiles = keep
+
+    def _enemy_proj_hit(self, pr):
+        p = self.player
+        if p.damage(pr["dmg"], pr["cause"]):
+            if pr.get("effect") == "slow":
+                self.slow_t = 2.5
+                self.msg("Ağa takıldın, yavaşladın!", 1.5)
+            elif pr.get("effect") == "poison" and self.rules["needs"]:
+                self.health.add("poison")
 
     # ================================================================ kaçınma / savunma
     def dodge(self, mx=0.0, my=0.0):
@@ -376,6 +384,11 @@ class CombatMixin:
         self.blocking = bool(on and sh and sh[2] > 0)
 
     def update_combat(self, dt):
+        self.combat_player_tick(dt)
+        self.combat_world_tick(dt)
+
+    def combat_player_tick(self, dt):
+        """Oyuncuya özgü savaş zamanlayıcıları (çok oyunculuda her oyuncu için ayrı)."""
         p = self.player
         self.potion_cd = max(0.0, self.potion_cd - dt)
         self.dodge_cd = max(0.0, self.dodge_cd - dt)
@@ -397,6 +410,8 @@ class CombatMixin:
         regen = self.stat("stamina_regen")
         if regen > 0:
             self.health.stamina = min(100.0, self.health.stamina + 4.0 * regen * dt)
+
+    def combat_world_tick(self, dt):
         for a in self.animals.animals:                        # zehirli hançer: süreli hasar
             if getattr(a, "poison", 0) > 0 and a.alive:
                 a.poison -= dt

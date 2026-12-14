@@ -263,6 +263,9 @@ class WorldView(Widget):
             if b.alive:
                 drawables.append((b.y - b.radius, 3, b))
         drawables.append((p.y - p.radius, 2, p))
+        for rp in getattr(g, "remote_players", {}).values():        # çok oyunculu: diğer oyuncu
+            if rp.layer == getattr(g, "depth", 0):
+                drawables.append((rp.y - rp.radius, 4, rp))
         drawables.sort(key=lambda d: -d[0])
 
         # 2) Nesneler, canlılar ve oyuncu (aşağıdakiler önde)
@@ -278,6 +281,8 @@ class WorldView(Widget):
                 self._draw_animal(op, ent)
             elif kind == 3:
                 self._draw_boss(op, ent)
+            elif kind == 4:
+                self._draw_player(op, ent, remote=True)
             else:
                 self._draw_player(op, ent)
                 if riding:      # araba önde: oyuncu içinde oturuyor gibi
@@ -437,12 +442,15 @@ class WorldView(Widget):
             return
         self._put(pool, tex, a.x, a.y - a.radius - 3, rgba, flip=a.face_left)
 
-    def _draw_player(self, pool, p):
+    def _draw_player(self, pool, p, remote=False):
         f = (1 + int(p.anim) % 2) if p.moving else 0
         tex = self.sprites.tex["player_%s_%d" % (p.dir, f)]
         blink = p.invuln > 0 and int(p.invuln * 8) % 2 == 0
         rgba = (1, 0.6, 0.6, 1) if p.hurt_flash > 0 else (1, 1, 1, 0.5 if blink else 1)
-        g = self.game
+        g = p if remote else self.game          # uzak oyuncu: kendi eşyası/ekipmanı (RemoteAvatar)
+        if remote:
+            rgba = (0.75, 0.88, 1.0, 0.45) if not p.connected else ((1, 0.6, 0.6, 1) if p.hurt_flash > 0
+                                                                     else (0.92, 0.97, 1.0, 1))
         it = g.selected_item()
         from game.items import ITEMS as _IT
         held = it and (it in ("axe", "pickaxe", "club", "spear", "torch", "miner_lantern") or
@@ -481,6 +489,14 @@ class WorldView(Widget):
             if st is not None:
                 pool.draw(st, round(p.x + fx * 26 - 14), round(p.y + fy * 22 - 6), 28, 28,
                           (1, 1, 1, g.attack_anim / 0.18), flip=(fx < 0))
+        if remote:                                     # ad etiketi ve can çubuğu
+            label = p.name + ("" if p.connected else " (bağlantı koptu)")
+            tex_ = self._text_tex(label, 11, (0.75, 0.9, 1, 1))
+            w_, h_ = tex_.width / 2.0, tex_.height / 2.0
+            pool.draw(tex_, round(p.x - w_ / 2), round(p.y + 30), w_, h_)
+            r = max(0.0, min(1.0, p.health / max(1.0, p.max_health)))
+            pool.draw(self.sprites.white, round(p.x - 14), round(p.y + 27), 28, 3, (0.1, 0.05, 0.05, 0.85))
+            pool.draw(self.sprites.white, round(p.x - 14), round(p.y + 27), 28 * r, 3, (0.85, 0.2, 0.25, 1))
 
     def _draw_boss(self, pool, b):
         f = int(b.anim * 3) % 2

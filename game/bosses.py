@@ -329,7 +329,7 @@ class BossMixin:
             for i, n in b["summon"].items():
                 self.inventory.remove(i, n)
         x, y = (shrine["tx"] + 0.5) * TILE, (shrine["ty"] + 2.5) * TILE
-        boss = Boss(bid, x, y, BOSS_BALANCE["players"])
+        boss = Boss(bid, x, y, max(BOSS_BALANCE["players"], 1 + len(getattr(self, "guests", {}))))
         self.bosses.append(boss)
         st = self.boss_state.setdefault(bid, {"defeated": 0, "encounters": 0})
         st["encounters"] = st.get("encounters", 0) + 1

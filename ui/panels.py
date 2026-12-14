@@ -399,11 +399,25 @@ class PauseMenu(BasePanel):
         self.root_box.add_widget(Label(text="[b]%s[/b]  ·  %s\n%s  ·  %s\nSeed: %d  ·  Keşfedilen bölge: %d chunk" % (
             g.world_name, MODES[g.mode]["name"], g.clock_text(), g.biome_name(), g.seed, len(g.world.explored)),
             font_size=sp(13), size_hint_y=None, height=dp(62), halign="center", markup=True, color=TEXT_LIGHT))
-        items = [("Devam Et", self.dismiss, "green"), ("Kaydet", screen.save_game, "wood"),
-                 ("Ayarlar", lambda: screen.app.open_settings_panel(screen), "wood")]
-        if g.mode != "brutal":
-            items.append(("Son Kaydı Yükle", screen.load_game, "wood"))
-        items.append(("Kaydet ve Ana Menü", screen.to_menu, "red"))
+        from kivy.clock import Clock as _Clock
+        later = lambda f: (lambda: _Clock.schedule_once(lambda dt: f(), 0.15))
+        sess = getattr(screen, "session", None)
+        if getattr(g, "is_client", False):          # çok oyunculu misafir: kayıt Host'ta
+            items = [("Devam Et", self.dismiss, "green"), ("Sohbet", later(screen.open_chat), "wood"),
+                     ("Ayarlar", lambda: screen.app.open_settings_panel(screen), "wood"),
+                     ("Dünyadan Ayrıl", screen.to_menu, "red")]
+        else:
+            items = [("Devam Et", self.dismiss, "green"), ("Kaydet", screen.save_game, "wood"),
+                     ("Ayarlar", lambda: screen.app.open_settings_panel(screen), "wood")]
+            from game.net.session import mp_allowed
+            if sess is not None:
+                items.append(("Çok Oyunculu (Host)", later(screen.open_host_panel), "wood"))
+                items.append(("Sohbet", later(screen.open_chat), "wood"))
+            elif mp_allowed(g.mode):
+                items.append(("Arkadaşını Davet Et (Wi-Fi)", screen.invite_lan, "wood"))
+            if g.mode != "brutal" and sess is None:
+                items.append(("Son Kaydı Yükle", screen.load_game, "wood"))
+            items.append(("Kaydet ve Ana Menü", screen.to_menu, "red"))
         for text, fn, style in items:
             b = flat_button(text, style=style, size_hint_y=None, height=dp(46))
             b.bind(on_release=lambda btn, f=fn: self._run(f))

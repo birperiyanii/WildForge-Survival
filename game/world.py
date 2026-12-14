@@ -527,8 +527,16 @@ class World:
         for c in need[:budget]:
             self.load_chunk(*c)
             loaded.append(c)
+        centers = [(pcx, pcy)]
+        for ex, ey in getattr(self, "extra_centers", ()):       # çok oyunculu: diğer oyuncunun çevresi
+            ecx, ecy = self.chunk_of(int(ex // TILE), int(ey // TILE))
+            centers.append((ecx, ecy))
+            for dy in (-1, 0, 1):
+                for dx in (-1, 0, 1):
+                    if self.load_chunk(ecx + dx, ecy + dy):
+                        loaded.append((ecx + dx, ecy + dy))
         for c in list(self.chunks):
-            if max(abs(c[0] - pcx), abs(c[1] - pcy)) > keep_r:
+            if all(max(abs(c[0] - x), abs(c[1] - y)) > keep_r for x, y in centers):
                 self.unload_chunk(*c)
         return loaded
 

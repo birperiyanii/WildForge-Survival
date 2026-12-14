@@ -72,6 +72,9 @@ class UndergroundMixin:
         old = self.depth
         if new_d == old:
             return False
+        if getattr(self, "is_guest_turn", False):
+            self.msg("Çok oyunculu Beta: katman değiştirmeyi dünya sahibi yapar; o geçince sen de geçersin.", 3)
+            return False
         if self.ride:
             self.stop_ride()
         dst = self.get_layer(new_d) if new_d > 0 else self.surface
@@ -106,6 +109,11 @@ class UndergroundMixin:
         else:
             self.msg("Yüzeye çıktın.", 2.5)
         self.sound("cave" if new_d > 0 else "place")
+        for a in getattr(self, "guests", {}).values():       # misafir de birlikte geçer
+            gp = a.state["player"]
+            gp.x, gp.y = self._free_spot(dst, tx + 1, ty)
+            a.state["ride"] = None
+            a.state["open_chest"] = None
         return True
 
     def _free_spot(self, w, tx, ty):

@@ -5,9 +5,13 @@ package.domain = org.wildforge
 source.dir = .
 source.include_exts = py,png,jpg,kv,atlas,json,wav,bin,ttf,otf,txt
 source.exclude_dirs = tests,bin,.buildozer,tools,.github,shots
-version = 0.3.0
+version = 0.3.1
 requirements = python3,kivy==2.3.0
 orientation = landscape
+presplash.filename = %(source.dir)s/assets/branding/presplash.png
+icon.filename = %(source.dir)s/assets/branding/icon.png
+android.presplash_color = #1E3420
+android.permissions = INTERNET, ACCESS_NETWORK_STATE, ACCESS_WIFI_STATE, CHANGE_WIFI_MULTICAST_STATE
 fullscreen = 1
 android.api = 34
 android.minapi = 24

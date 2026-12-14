@@ -3,6 +3,7 @@ Kontroller (masaüstü test için): WASD/oklar hareket, Shift koş, E/Space etki
 F kullan, 1-6 hızlı erişim, I envanter, C üretim, B inşa, M harita, J günlük, H sağlık, Esc duraklat."""
 
 import json
+import math
 import os
 import time
 
@@ -98,6 +99,15 @@ class GameScreen(Screen):
             self.top_btns.append(b)
         self.clock_plate = Plate(size_hint=(None, None))
         root.add_widget(self.clock_plate)
+        # çok oyunculu: bağlantı göstergesi ve sohbet
+        self.mp_plate = IconButton("globe", "", kind="wood", size_hint=(None, None), opacity=0, disabled=True)
+        self.mp_plate.lbl.markup = True
+        self.mp_plate.bind(on_release=lambda *a: self.open_host_panel() if not getattr(self.game, "is_client", False)
+                           else self.open_chat())
+        root.add_widget(self.mp_plate)
+        self.btn_chat = IconButton("chat", "", kind="square", size_hint=(None, None), opacity=0, disabled=True)
+        self.btn_chat.bind(on_release=lambda *a: self.open_chat())
+        root.add_widget(self.btn_chat)
         self.minimap = MiniMap(size_hint=(None, None))
         self.minimap.bind(on_release=lambda *a: self.open_panel(MapPanel(self)))
         root.add_widget(self.minimap)
@@ -199,6 +209,10 @@ class GameScreen(Screen):
         self.clock_plate.size = (0.34 * H, 0.105 * H)
         self.clock_plate.pos = (self.minimap.x - 0.012 * H - self.clock_plate.width, H - m - bh - 0.115 * H)
         self.clock_plate.font_size = 0.034 * H
+        self.mp_plate.size = (0.5 * H, 0.075 * H)
+        self.mp_plate.pos = (m, self.cond_btn.y - 0.085 * H)
+        self.btn_chat.size = (0.1 * H, 0.1 * H)
+        self.btn_chat.pos = (self.top_btns[0].x - 0.11 * H, H - m - 0.1 * H)
         self.tags_lbl.size = (0.6 * H, 0.2 * H)
         self.tags_lbl.text_size = self.tags_lbl.size
         self.tags_lbl.font_size = 0.03 * H
@@ -261,9 +275,13 @@ class GameScreen(Screen):
         self.relayout()
 
     # ------------------------------------------------------------ yaşam döngüsü
-    def start(self, game, world_id):
+    def start(self, game, world_id, session=None):
         if self.game is not None and self.game.build is not None:
             self.toggle_build(False)
+        old = getattr(self, "session", None)
+        if old is not None and old is not session:
+            old.close()
+        self.session = session
         self.game = game
         self.world_id = world_id
         self.view.set_game(game)
@@ -291,6 +309,9 @@ class GameScreen(Screen):
         self.app.play("open")
 
     def _panel_closed(self, *a):
+        g = self.game
+        if g is not None and getattr(g, "is_client", False) and (g.open_chest is not None or g.open_campfire is not None):
+            g.close_ui()
         self.panel = None
         self._inv_version = -1
         if getattr(self.app, "_hud_dirty", False):
@@ -317,23 +338,57 @@ class GameScreen(Screen):
         self._hot_index = -1
 
     # ------------------------------------------------------------ ana döngü
+    def _controls(self):
+        mx, my = self.joy.vec
+        for k in self.keys:
+            if k in KEYS_MOVE:
+                mx += KEYS_MOVE[k][0]
+                my += KEYS_MOVE[k][1]
+        run = (mx * mx + my * my) > 0.95 ** 2 and self.joy._touch is not None or "shift" in self.keys \
+            or "lshift" in self.keys or "rshift" in self.keys
+        held = self.btn_act.held or "e" in self.keys or "spacebar" in self.keys
+        blk = self.btn_block.held or "q" in self.keys
+        return mx, my, run, held, blk
+
     def tick(self, dt):
         g = self.game
         if g is None:
             return
-        if self.panel is not None:
-            g.update_crafting(dt)   # panel açıkken dünya durur ama üretim sürer
+        sess = getattr(self, "session", None)
+        client = getattr(g, "is_client", False)
+        if client:
+            # misafir: dünya Host'ta işler; burada yalnızca yerel hareket ve gelen durum
+            if self.panel is None:
+                mx, my, run, held, blk = self._controls()
+            else:
+                mx = my = 0.0
+                run = held = blk = False
+            g.blocking = bool(blk and g.equipment.get("offhand"))
+            sess.poll(dt, mx, my, run=run, held=held, blocking=blk)
+            if held and g.player.action_cd <= 0:
+                g.interact()
+            if sess.ended:
+                self._mp_ended(sess.end_reason or sess.status)
+                return
+        elif self.panel is not None:
+            if sess is not None:
+                g.update(dt, 0.0, 0.0)      # çok oyunculu: dünya Host'ta panel açıkken de işler
+            else:
+                g.update_crafting(dt)       # panel açıkken dünya durur ama üretim sürer
         else:
-            mx, my = self.joy.vec
-            for k in self.keys:
-                if k in KEYS_MOVE:
-                    mx += KEYS_MOVE[k][0]
-                    my += KEYS_MOVE[k][1]
-            run = (mx * mx + my * my) > 0.95 ** 2 and self.joy._touch is not None or "shift" in self.keys \
-                or "lshift" in self.keys or "rshift" in self.keys
-            g.interact_held = self.btn_act.held or "e" in self.keys or "spacebar" in self.keys
-            g.set_blocking(self.btn_block.held or "q" in self.keys)
+            mx, my, run, held, blk = self._controls()
+            g.interact_held = held
+            g.set_blocking(blk)
             g.update(dt, mx, my, run=run)
+        if sess is not None and not client:
+            sess.poll(dt)
+            for e in sess.events:
+                g.msg(e, 3)
+            sess.events.clear()
+            if sess.requests and self.panel is None:
+                from ui.multiplayer import HostPanel
+                self.open_panel(HostPanel(self))
+        if self.panel is None:
             if g.dead:
                 if g.build is not None:
                     self.toggle_build(False)
@@ -359,10 +414,75 @@ class GameScreen(Screen):
         self.view.render()
         self._update_hud()
 
+    def _mp_ended(self, why):
+        """Misafir: Host kapandı ya da bağlantı geri gelmedi."""
+        self.session = None
+        self.game = None
+        self.app.sm.current = "mp"
+        mp = self.app.mp
+        if mp is not None:
+            mp.show("join", note="[color=ff9a88]Oturum sona erdi: %s[/color]\nHost dünyası Host'un cihazında "
+                                 "kayıtlı; Host tekrar açınca yeniden katılabilirsin." % why)
+
+    def open_chat(self):
+        if getattr(self, "session", None) is not None:
+            from ui.multiplayer import ChatPanel
+            self.open_panel(ChatPanel(self))
+
+    def open_host_panel(self):
+        from game.net.session import HostSession
+        if isinstance(getattr(self, "session", None), HostSession):
+            from ui.multiplayer import HostPanel
+            self.open_panel(HostPanel(self))
+
+    def invite_lan(self):
+        """Oyun içinden: bu dünyayı aynı ağdaki bir arkadaşa aç (lobisiz)."""
+        from game.net.session import HostSession, mp_allowed, MP_BLOCKED
+        g = self.game
+        if g is None or getattr(self, "session", None) is not None:
+            return
+        if not mp_allowed(g.mode):
+            g.msg(MP_BLOCKED.get(g.mode, "Bu modda çok oyunculu yok."), 4)
+            return
+        store = getattr(self.app, "mp_store", None)
+        name = (store.data["name"] if store else "") or "Host"
+        wid = self.world_id
+        s = HostSession(g, name, accept="ask", lobby=False,
+                        save_fn=lambda: wid and self.app.store.save(wid, g.to_save()))
+        try:
+            s.open_lan()
+        except OSError as e:
+            g.msg("Dünya açılamadı: %s" % e, 4)
+            return
+        self.session = s
+        g.msg("Dünyan aynı ağa açıldı. Adres: %s  ·  Oda kodu: %s" % ("  ".join(s.addresses()) or "?", s.code), 8)
+
     def _update_hud(self):
         g = self.game
         self.stats.set(g.player, g.health)
         self.minimap.update(g, 1 / 30.0)
+        sess = getattr(self, "session", None)
+        on = sess is not None
+        for w in (self.mp_plate, self.btn_chat):
+            if w.disabled == on:
+                w.opacity, w.disabled = (1, False) if on else (0, True)
+        if on:
+            peers = list(g.remote_players.values())
+            rtt = sess.rtt
+            if peers:
+                rp = peers[0]
+                dist = math.hypot(rp.x - g.player.x, rp.y - g.player.y) / 32.0
+                col = "a8f0a0" if (rtt or 0) < 0.15 else ("ffd27a" if rtt < 0.4 else "ff9a88")
+                state = ("[color=ff9a88]bağlantı koptu[/color]" if not rp.connected else
+                         "[color=%s]%s[/color]" % (col, ("%d ms" % (rtt * 1000)) if rtt else "…"))
+                txt = "[b]%s[/b]  %d m  %s" % (rp.name, dist, state)
+            else:
+                n = len(getattr(sess, "requests", []))
+                txt = ("[color=ffd27a]%d katılma isteği[/color]" % n) if n else "[color=c8c0b0]Arkadaşın bekleniyor…[/color]"
+            if getattr(sess, "reconnecting", 0) and getattr(g, "is_client", False) and sess.conn is None:
+                txt = "[color=ffd27a]Yeniden bağlanıyor…[/color]"
+            if self.mp_plate.text != txt:
+                self.mp_plate.text = txt
         from game.health import CONDITIONS, DERIVED
         names = ["[color=ff9a88]%s[/color]" % CONDITIONS[c]["name"] for c in g.health.conditions] + \
                 ["[color=ffd27a]%s[/color]" % DERIVED[d] for d in g.health.derived()]
@@ -482,7 +602,7 @@ class GameScreen(Screen):
 
     # ------------------------------------------------------------ kayıt
     def save_game(self, quiet=False):
-        if not self.world_id or self.game is None or self.game.game_over:
+        if not self.world_id or self.game is None or self.game.game_over or getattr(self.game, "is_client", False):
             return
         try:
             self.app.store.save(self.world_id, self.game.to_save())
@@ -503,6 +623,13 @@ class GameScreen(Screen):
     def to_menu(self):
         if self.game and not self.game.dead:
             self.save_game(quiet=True)
+        sess = getattr(self, "session", None)
+        if sess is not None:
+            sess.close()
+            self.session = None
+            if self.game is not None:
+                self.game.remote_players = {}
+                self.save_game(quiet=True)
         self.app.sm.current = "menu"
 
     def end_adventure(self):

@@ -403,6 +403,94 @@ class ShotApp(main.WildForgeApp):
             g().player.max_health = 100
             g().player.health = 100
         yield (None, restore, 0.3)
+
+        # ---------------------------------------------------------------- çok oyunculu (Beta)
+        mpst = {}
+
+        def mp_menu(sec):
+            def f():
+                self.mp_store.data["name"] = "Kaan"
+                self.goto("mp")
+                self.mp.show(sec)
+            return f
+
+        def mp_lobby():
+            from game.net.session import HostSession, ClientSession
+            gg = main.Game(seed=777, mode="infinite", name="Ortak Dünya")
+            hs = HostSession(gg, "Kaan", accept="ask", lobby=True)
+            hs.open_lan(port=0)
+            cl = ClientSession("Ayşe", "tok")
+            cl.connect_ip("127.0.0.1", hs.server.port)
+            mpst.update(g=gg, hs=hs, cl=cl)
+            self.mp.lobby_session = hs
+            self.lobby_game = (gg, None)
+            self.mp.show("lobby")
+
+            def pump(dt):
+                cl.poll(dt)
+            mpst["ev"] = Clock.schedule_interval(pump, 0.05)
+        def mp_start():
+            hs, cl = mpst["hs"], mpst["cl"]
+            if hs.requests:
+                hs.answer_request(0, True)
+            cl.set_ready(True)
+            hs.set_ready(True)
+        def mp_go():
+            hs = mpst["hs"]
+            hs.poll(0.05)
+            self.mp._host_start()
+            gg = mpst["g"]
+            gg.player.health = 100
+        def mp_client_view():
+            cl = mpst["cl"]
+            mpst["ev"].cancel()
+            cg = cl.game or (cl.build_game() if cl.pending_start else None)
+            if cg is None:
+                log("MP: istemci oyunu kurulamadı", cl.status)
+                return
+            gs.session.say("Hoş geldin Ayşe!")
+            gs2 = gs
+            mpst["hostgame"] = gs2.game
+            mpst["hostsess"] = gs2.session
+
+            def host_tick(dt):
+                mpst["hostgame"].update(dt)
+                mpst["hostsess"].poll(dt)
+            mpst["ev2"] = Clock.schedule_interval(host_tick, 1 / 30.0)
+            gs2.session = cl
+            gs2.game = cg
+            gs2.view.set_game(cg)
+            gs2._inv_version = -1
+        def mp_pump_client():
+            cl = mpst["cl"]
+            if cl.pending_start is not None and cl.game is None:
+                cl.build_game()
+        yield ("50_mp_host", mp_menu("host"), 1.0)
+        yield ("51_mp_lan_scan", mp_menu("lan"), 1.2)
+        yield ("52_mp_internet", mp_menu("net"), 0.8)
+        yield ("53_mp_bluetooth", mp_menu("bt"), 0.8)
+        yield ("54_mp_lobby_request", mp_lobby, 1.5)
+        yield ("55_mp_lobby_ready", mp_start, 1.5)
+        yield ("56_mp_ingame_host", mp_go, 2.5)
+        yield (None, mp_pump_client, 1.0)
+        yield ("57_mp_chat", lambda: gs.open_chat(), 1.0)
+        yield (None, close, 0.5)
+        yield ("58_mp_guest_view", mp_client_view, 2.5)
+        yield ("59_mp_guest_walk", lambda: setattr(gs.joy, "vec", (0.7, 0.4)), 1.5)
+        def mp_end():
+            gs.joy.vec = (0, 0)
+            if mpst.get("ev2"):
+                mpst["ev2"].cancel()
+            try:
+                mpst["cl"].close()
+                mpst["hostsess"].close()
+            except Exception:
+                pass
+            gs.session = None
+            gs.game = state["g"]
+            gs.view.set_game(state["g"])
+            self.sm.current = "game"
+        yield (None, mp_end, 0.5)
         yield ("15_death", lambda: setattr(g().player, "health", -5), 2.0)
         yield (None, close, 0.5)
         for extra in getattr(self, "extra_steps", lambda: [])():

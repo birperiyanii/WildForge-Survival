@@ -152,8 +152,13 @@ SPECS = {
 HOSTILE_AI = ("predator", "defensive")
 
 
+_UID = [0]
+
+
 class Animal:
     def __init__(self, kind, x, y, rng):
+        _UID[0] += 1
+        self.uid = _UID[0]                 # çok oyunculu eşleme kimliği
         self.kind = kind
         self.spec = SPECS[kind]
         self.x = x
@@ -326,13 +331,39 @@ class AnimalManager:
     # ----------------------------------------------------------- güncelleme
     def update(self, dt):
         g = self.game
-        p = g.player
         sim2 = SIM_RADIUS ** 2
+        multi = bool(getattr(g, "guests", None))
+        actors = g.all_actors() if multi else None
         for a in self.animals:
             if not a.alive:
                 continue
-            if _dist2(a.x, a.y, p.x, p.y) > sim2:
+            if multi:                      # çok oyunculu: en yakın oyuncuya göre davran
+                act = g.nearest_actor(a.x, a.y)
+                q = g.actor_player(act)
+                if _dist2(a.x, a.y, q.x, q.y) > sim2:
+                    continue
+                if act is not g._cur_actor:
+                    with g.acting(act):
+                        self._step(a, dt)
+                    continue
+            elif _dist2(a.x, a.y, g.player.x, g.player.y) > sim2:
                 continue
+            self._step(a, dt)
+        far2 = DESPAWN_DIST ** 2
+        pts = [g.actor_player(x) for x in actors] if multi else [g.player]
+        self.animals = [a for a in self.animals if a.alive and
+                        any(_dist2(a.x, a.y, q.x, q.y) < far2 for q in pts)]
+        self.respawn_timer -= dt
+        if self.respawn_timer <= 0:
+            self.respawn_timer = 4.0
+            if self.count_group(False) < self.LAND_TARGET:
+                self.spawn_random(False)
+            if self.count_group(True) < self.AIR_TARGET:
+                self.spawn_random(True, min_dist=300)
+
+    def _step(self, a, dt):
+            g = self.game
+            p = g.player
             a.attack_cd = max(0.0, a.attack_cd - dt)
             a.hurt = max(0.0, a.hurt - dt)
             a.angry = max(0.0, a.angry - dt)
@@ -360,15 +391,6 @@ class AnimalManager:
                 a.anim += dt * 8
             else:
                 self._move(a, dt)
-        far2 = DESPAWN_DIST ** 2
-        self.animals = [a for a in self.animals if a.alive and _dist2(a.x, a.y, p.x, p.y) < far2]
-        self.respawn_timer -= dt
-        if self.respawn_timer <= 0:
-            self.respawn_timer = 4.0
-            if self.count_group(False) < self.LAND_TARGET:
-                self.spawn_random(False)
-            if self.count_group(True) < self.AIR_TARGET:
-                self.spawn_random(True, min_dist=300)
 
     def _move(self, a, dt):
         w = self.game.world

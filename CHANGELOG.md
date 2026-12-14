@@ -1,5 +1,17 @@
 # Değişiklik Günlüğü
 
+## v0.1.2 — Çöl, Karlı Orman, Karlı Dağlar
+
+### Eklenenler
+- **Çöl:** kum tepeleri, kuru dere yatakları, vahalar, kaktüsler; çöl tilkisi, yılan, akrep, kertenkele, çöl tavşanı. Gündüz vücut ısısı yükselir ("Aşırı Sıcak"), susuzluk çok daha hızlı; geceler soğuk. Kum fırtınası görünümü, yağmur yok.
+- **Karlı Orman:** karla kaplı ladin ve köknarlar, donmuş göletler, kış meyvesi çalıları; kar tavşanı, kurt, kar tilkisi, geyik, baykuş. Soğuk; kar yürüyüşü yavaşlatır; kar yağışı.
+- **Karlı Dağlar:** yüksek zirveler (geçilmez), buzlu alanlar, sarp yamaçlar, yalnızca küçük mağara girişleri; dağ keçisi, kurt, kar tilkisi, kartal, kar tavşanı, ayı.
+- Zehirli ısırık/sokma (yılan, akrep) → Zehirlenme; ayı saldırısı kesik açar.
+- Buz kırılarak su içilebilir. Yeni eşyalar: Kum, Kaktüs Özü, Kış Meyvesi, Hindistan Cevizi.
+
+### Testler
+- 16 yeni test (toplam 150): hepsi geçiyor.
+
 ## v0.1.1 — Biyom veri sistemi ve ilk yeni biyomlar
 
 ### Eklenenler

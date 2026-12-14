@@ -53,14 +53,23 @@ jobs:
           mkdir -p /tmp/out && cp bin/*.apk "/tmp/out/$NAME"
           TAG="${GITHUB_REF_NAME}"
           case "$TAG" in v*) ;; *) TAG="v$VER" ;; esac
-          gh release delete "$TAG" -y --cleanup-tag || true
-          gh release create "$TAG" "/tmp/out/$NAME" --target "$GITHUB_SHA" --title "WildForge Survival $VER" \
-            --notes "Android APK (arm64). Değişiklikler için CHANGELOG.md."
           git config user.name "github-actions"
           git config user.email "actions@github.com"
-          git checkout --orphan apk
-          git rm -rf . > /dev/null
+          # 1) Önce APK dalı (Release başarısız olsa bile APK kaybolmasın)
+          git checkout --orphan "apk-$VER"
+          git rm -rf --cached . > /dev/null
           cp "/tmp/out/$NAME" .
           git add -f "$NAME"
           git commit -m "APK $VER"
-          git push -f origin apk
+          git push -f origin "apk-$VER"
+          # 2) Release
+          gh release delete "$TAG" -y --cleanup-tag || true
+          if gh release create "$TAG" "/tmp/out/$NAME" --target "$GITHUB_SHA" --title "WildForge Survival $VER" \
+              --notes "Android APK (arm64). Değişiklikler için CHANGELOG.md."; then
+            echo "RELEASE_OK $TAG"
+          else
+            echo "RELEASE_FAILED: tag ile yeniden deneniyor"
+            git tag -f "$TAG" "$GITHUB_SHA" && git push -f origin "refs/tags/$TAG" || echo "TAG_PUSH_FAILED"
+            gh release create "$TAG" "/tmp/out/$NAME" --verify-tag --title "WildForge Survival $VER" \
+              --notes "Android APK (arm64). Değişiklikler için CHANGELOG.md." && echo "RELEASE_OK2 $TAG" || echo "RELEASE_FAILED2"
+          fi

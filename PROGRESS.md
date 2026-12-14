@@ -144,3 +144,6 @@ Görsel kimlik, 5 mod, dünya yuvaları, harita, günlük, ayarlar. Eksikler CHA
 
 ## v0.1.1 — tamamlandı
 Biyom veri sistemi + Çayır, Sık Orman, Sonbahar Ormanı. Sıradaki: v0.1.2 (Çöl, Karlı Orman, Karlı Dağlar).
+
+## v0.1.2 — tamamlandı
+Çöl, Karlı Orman, Karlı Dağlar. Sıradaki: v0.1.3.

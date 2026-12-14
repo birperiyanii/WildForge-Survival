@@ -116,19 +116,23 @@ class HoldButton(Button):
 
 
 def round_button(text, **kw):
-    b = HoldButton(text=text, font_size=sp(13), bold=True, background_normal=ui_path("ui_round"),
-                   background_down=ui_path("ui_round"), border=(0, 0, 0, 0), color=TEXT_LIGHT,
-                   outline_width=1, outline_color=(0, 0, 0, 1), halign="center", **kw)
+    opts = dict(font_size=sp(13), bold=True, background_normal=ui_path("ui_round"),
+                background_down=ui_path("ui_round"), border=(0, 0, 0, 0), color=TEXT_LIGHT,
+                outline_width=1, outline_color=(0, 0, 0, 1), halign="center")
+    opts.update(kw)
+    b = HoldButton(text=text, **opts)
     b.bind(state=lambda inst, st: setattr(inst, "background_color", (0.7, 0.95, 0.7, 1) if st == "down" else (1, 1, 1, 1)))
     return b
 
 
 def flat_button(text, style="green", **kw):
     name = {"green": "ui_btn", "red": "ui_btn_red", "wood": "ui_btn_wood"}.get(style, "ui_btn")
-    b = Button(text=text, font_size=sp(15), bold=True, background_normal=ui_path(name),
-               background_down=ui_path(name + "_down"), background_disabled_normal=ui_path(name + "_down"),
-               border=BTN_BORDER, color=TEXT_LIGHT, outline_width=1, outline_color=(0, 0, 0, 1),
-               halign="center", **kw)
+    opts = dict(font_size=sp(15), bold=True, background_normal=ui_path(name),
+                background_down=ui_path(name + "_down"), background_disabled_normal=ui_path(name + "_down"),
+                border=BTN_BORDER, color=TEXT_LIGHT, outline_width=1, outline_color=(0, 0, 0, 1),
+                halign="center")
+    opts.update(kw)
+    b = Button(text=text, **opts)
     b.bind(disabled=lambda inst, v: setattr(inst, "color", (0.7, 0.7, 0.7, 1) if v else TEXT_LIGHT))
     return b
 

@@ -267,6 +267,9 @@ class HostSession:
                 self._t_state -= dt
                 if self._t_state <= 0:
                     self._t_state = 1.0 / STATE_HZ
+                    if self.peer is not None:          # Host ekranındaki misafir görüntüsü
+                        self.peer.apply(avatar_state(g, self.guest))
+                        self.peer.connected = True
                     self._send_state()
                 self._t_world -= dt
                 if self._t_world <= 0:

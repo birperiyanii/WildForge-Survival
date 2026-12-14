@@ -309,7 +309,7 @@ class LayoutEditor(FloatLayout):
         self.on_done = on_done
         self.sel = None
         self._drag = None
-        self.layout = {k: list(v) for k, v in screen.layout.items()}
+        self.layout = {k: (list(v) if isinstance(v, (list, tuple)) else v) for k, v in screen.layout.items()}
         with self.canvas.before:
             Color(0, 0, 0, 0.35)
             self._shade = Rectangle()

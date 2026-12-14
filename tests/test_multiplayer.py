@@ -131,8 +131,11 @@ class TestConnection(unittest.TestCase):
             tx, ty = int(hp.x // TILE) + 20, int(hp.y // TILE) + 5
             self.assertEqual(cg.world.tile_at(tx, ty), mp.g.world.tile_at(tx, ty))
             self.assertIn("Kaan", cg.remote_players)
-            mp.step(10)
+            mp.step(10, mx=1.0)
             self.assertIn("Ayşe", mp.g.remote_players)
+            rp = mp.g.remote_players["Ayşe"]
+            self.assertLess(abs(rp.tx - mp.gstate("player").x), 40)      # Host misafiri doğru yerde çiziyor
+            self.assertGreater(abs(rp.tx), 1)
             self.assertLess(abs(cg.remote_players["Kaan"].tx - hp.x), 1)
         finally:
             mp.close()

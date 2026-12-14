@@ -1,0 +1,1 @@
+FAIL uygulama kapandı ya da Python hatası var; python_log.txt'ye bak

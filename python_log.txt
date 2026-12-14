@@ -1,0 +1,150 @@
+12-14 23:27:30.919  6224  6224 V pythonutil: Checking pattern libssl.*\.so against libpython3.11.so
+12-14 23:27:30.919  6224  6224 V pythonutil: Checking pattern libssl.*\.so against libffi.so
+12-14 23:27:30.919  6224  6224 V pythonutil: Checking pattern libssl.*\.so against libpybundle.so
+12-14 23:27:30.919  6224  6224 V pythonutil: Checking pattern libcrypto.*\.so against libcrypto1.1.so
+12-14 23:27:30.919  6224  6224 V pythonutil: Pattern libcrypto.*\.so matched file libcrypto1.1.so
+12-14 23:27:30.919  6224  6224 V pythonutil: Checking pattern libcrypto.*\.so against libsqlite3.so
+12-14 23:27:30.919  6224  6224 V pythonutil: Checking pattern libcrypto.*\.so against libSDL2_image.so
+12-14 23:27:30.919  6224  6224 V pythonutil: Checking pattern libcrypto.*\.so against libssl1.1.so
+12-14 23:27:30.919  6224  6224 V pythonutil: Checking pattern libcrypto.*\.so against libmain.so
+12-14 23:27:30.919  6224  6224 V pythonutil: Checking pattern libcrypto.*\.so against libSDL2_ttf.so
+12-14 23:27:30.919  6224  6224 V pythonutil: Checking pattern libcrypto.*\.so against libSDL2_mixer.so
+12-14 23:27:30.919  6224  6224 V pythonutil: Checking pattern libcrypto.*\.so against libSDL2.so
+12-14 23:27:30.925  6224  6224 V pythonutil: Checking pattern libcrypto.*\.so against libpython3.11.so
+12-14 23:27:30.926  6224  6224 V pythonutil: Checking pattern libcrypto.*\.so against libffi.so
+12-14 23:27:30.926  6224  6224 V pythonutil: Checking pattern libcrypto.*\.so against libpybundle.so
+12-14 23:27:30.927  6224  6224 V pythonutil: Checking pattern libSDL2\.so against libcrypto1.1.so
+12-14 23:27:30.927  6224  6224 V pythonutil: Checking pattern libSDL2\.so against libsqlite3.so
+12-14 23:27:30.927  6224  6224 V pythonutil: Checking pattern libSDL2\.so against libSDL2_image.so
+12-14 23:27:30.927  6224  6224 V pythonutil: Checking pattern libSDL2\.so against libssl1.1.so
+12-14 23:27:30.927  6224  6224 V pythonutil: Checking pattern libSDL2\.so against libmain.so
+12-14 23:27:30.927  6224  6224 V pythonutil: Checking pattern libSDL2\.so against libSDL2_ttf.so
+12-14 23:27:30.927  6224  6224 V pythonutil: Checking pattern libSDL2\.so against libSDL2_mixer.so
+12-14 23:27:30.927  6224  6224 V pythonutil: Checking pattern libSDL2\.so against libSDL2.so
+12-14 23:27:30.927  6224  6224 V pythonutil: Pattern libSDL2\.so matched file libSDL2.so
+12-14 23:27:30.927  6224  6224 V pythonutil: Checking pattern libSDL2\.so against libpython3.11.so
+12-14 23:27:30.927  6224  6224 V pythonutil: Checking pattern libSDL2\.so against libffi.so
+12-14 23:27:30.927  6224  6224 V pythonutil: Checking pattern libSDL2\.so against libpybundle.so
+12-14 23:27:30.927  6224  6224 V pythonutil: Checking pattern libSDL2_image\.so against libcrypto1.1.so
+12-14 23:27:30.927  6224  6224 V pythonutil: Checking pattern libSDL2_image\.so against libsqlite3.so
+12-14 23:27:30.927  6224  6224 V pythonutil: Checking pattern libSDL2_image\.so against libSDL2_image.so
+12-14 23:27:30.928  6224  6224 V pythonutil: Pattern libSDL2_image\.so matched file libSDL2_image.so
+12-14 23:27:30.928  6224  6224 V pythonutil: Checking pattern libSDL2_image\.so against libssl1.1.so
+12-14 23:27:30.928  6224  6224 V pythonutil: Checking pattern libSDL2_image\.so against libmain.so
+12-14 23:27:30.928  6224  6224 V pythonutil: Checking pattern libSDL2_image\.so against libSDL2_ttf.so
+12-14 23:27:30.928  6224  6224 V pythonutil: Checking pattern libSDL2_image\.so against libSDL2_mixer.so
+12-14 23:27:30.928  6224  6224 V pythonutil: Checking pattern libSDL2_image\.so against libSDL2.so
+12-14 23:27:30.928  6224  6224 V pythonutil: Checking pattern libSDL2_image\.so against libpython3.11.so
+12-14 23:27:30.928  6224  6224 V pythonutil: Checking pattern libSDL2_image\.so against libffi.so
+12-14 23:27:30.928  6224  6224 V pythonutil: Checking pattern libSDL2_image\.so against libpybundle.so
+12-14 23:27:30.928  6224  6224 V pythonutil: Checking pattern libSDL2_mixer\.so against libcrypto1.1.so
+12-14 23:27:30.928  6224  6224 V pythonutil: Checking pattern libSDL2_mixer\.so against libsqlite3.so
+12-14 23:27:30.928  6224  6224 V pythonutil: Checking pattern libSDL2_mixer\.so against libSDL2_image.so
+12-14 23:27:30.928  6224  6224 V pythonutil: Checking pattern libSDL2_mixer\.so against libssl1.1.so
+12-14 23:27:30.928  6224  6224 V pythonutil: Checking pattern libSDL2_mixer\.so against libmain.so
+12-14 23:27:30.928  6224  6224 V pythonutil: Checking pattern libSDL2_mixer\.so against libSDL2_ttf.so
+12-14 23:27:30.928  6224  6224 V pythonutil: Checking pattern libSDL2_mixer\.so against libSDL2_mixer.so
+12-14 23:27:30.928  6224  6224 V pythonutil: Pattern libSDL2_mixer\.so matched file libSDL2_mixer.so
+12-14 23:27:30.928  6224  6224 V pythonutil: Checking pattern libSDL2_mixer\.so against libSDL2.so
+12-14 23:27:30.928  6224  6224 V pythonutil: Checking pattern libSDL2_mixer\.so against libpython3.11.so
+12-14 23:27:30.928  6224  6224 V pythonutil: Checking pattern libSDL2_mixer\.so against libffi.so
+12-14 23:27:30.928  6224  6224 V pythonutil: Checking pattern libSDL2_mixer\.so against libpybundle.so
+12-14 23:27:30.932  6224  6224 V pythonutil: Checking pattern libSDL2_ttf\.so against libcrypto1.1.so
+12-14 23:27:30.932  6224  6224 V pythonutil: Checking pattern libSDL2_ttf\.so against libsqlite3.so
+12-14 23:27:30.932  6224  6224 V pythonutil: Checking pattern libSDL2_ttf\.so against libSDL2_image.so
+12-14 23:27:30.932  6224  6224 V pythonutil: Checking pattern libSDL2_ttf\.so against libssl1.1.so
+12-14 23:27:30.932  6224  6224 V pythonutil: Checking pattern libSDL2_ttf\.so against libmain.so
+12-14 23:27:30.932  6224  6224 V pythonutil: Checking pattern libSDL2_ttf\.so against libSDL2_ttf.so
+12-14 23:27:30.932  6224  6224 V pythonutil: Pattern libSDL2_ttf\.so matched file libSDL2_ttf.so
+12-14 23:27:30.932  6224  6224 V pythonutil: Checking pattern libSDL2_ttf\.so against libSDL2_mixer.so
+12-14 23:27:30.932  6224  6224 V pythonutil: Checking pattern libSDL2_ttf\.so against libSDL2.so
+12-14 23:27:30.932  6224  6224 V pythonutil: Checking pattern libSDL2_ttf\.so against libpython3.11.so
+12-14 23:27:30.932  6224  6224 V pythonutil: Checking pattern libSDL2_ttf\.so against libffi.so
+12-14 23:27:30.932  6224  6224 V pythonutil: Checking pattern libSDL2_ttf\.so against libpybundle.so
+12-14 23:27:30.932  6224  6224 V pythonutil: Loading library: sqlite3
+12-14 23:27:30.952  6224  6224 V pythonutil: Loading library: ffi
+12-14 23:27:30.966   500   539 D ArtManagerInternalImpl: /data/misc/iorapd/org.wildforge.wildforgesurvival/1024300/org.kivy.android.PythonActivity/compiled_traces/compiled_trace.pb doesn't exist
+12-14 23:27:30.973  6224  6224 V pythonutil: Loading library: ssl1.1
+12-14 23:27:30.993  6224  6224 V pythonutil: Loading library: crypto1.1
+12-14 23:27:30.994  6224  6224 V pythonutil: Loading library: SDL2
+12-14 23:27:31.013   500   539 I ActivityTaskManager: Displayed org.wildforge.wildforgesurvival/org.kivy.android.PythonActivity: +1s668ms
+12-14 23:27:31.014  6224  6224 V pythonutil: Loading library: SDL2_image
+12-14 23:27:31.016  6224  6224 V pythonutil: Loading library: SDL2_mixer
+12-14 23:27:31.022  6224  6224 V pythonutil: Loading library: SDL2_ttf
+12-14 23:27:31.030  6224  6224 V pythonutil: Loading library: python3.5m
+12-14 23:27:31.031  6224  6224 V pythonutil: Library loading error: dlopen failed: library "libpython3.5m.so" not found
+12-14 23:27:31.031  6224  6224 V pythonutil: Loading library: python3.6m
+12-14 23:27:31.031  6224  6224 V pythonutil: Library loading error: dlopen failed: library "libpython3.6m.so" not found
+12-14 23:27:31.031  6224  6224 V pythonutil: Loading library: python3.7m
+12-14 23:27:31.031  6224  6224 V pythonutil: Library loading error: dlopen failed: library "libpython3.7m.so" not found
+12-14 23:27:31.031  6224  6224 V pythonutil: Loading library: python3.8
+12-14 23:27:31.034  6224  6224 V pythonutil: Library loading error: dlopen failed: library "libpython3.8.so" not found
+12-14 23:27:31.034  6224  6224 V pythonutil: Loading library: python3.9
+12-14 23:27:31.034  6224  6224 V pythonutil: Library loading error: dlopen failed: library "libpython3.9.so" not found
+12-14 23:27:31.034  6224  6224 V pythonutil: Loading library: python3.10
+12-14 23:27:31.034  6224  6224 V pythonutil: Library loading error: dlopen failed: library "libpython3.10.so" not found
+12-14 23:27:31.034  6224  6224 V pythonutil: Loading library: python3.11
+12-14 23:27:31.093  6224  6224 V pythonutil: Loading library: main
+12-14 23:27:31.095  6224  6224 V pythonutil: Loaded everything!
+12-14 23:27:31.178  6224  6224 V PythonActivity: Setting env vars for start.c and Python to use
+12-14 23:27:31.183  6224  6224 V PythonActivity: Access to our meta-data...
+12-14 23:27:31.184  6224  6224 I PythonActivity: Surface will NOT be transparent
+12-14 23:27:31.277  6224  6259 V PythonActivity: appConfirmedActive() -> preparing loading screen removal
+12-14 23:27:31.278  6224  6259 I python  : Initializing Python for Android
+12-14 23:27:31.278  6224  6259 I python  : Setting additional env vars from p4a_env_vars.txt
+12-14 23:27:31.281  6224  6259 I python  : Changing directory to the one provided by ANDROID_ARGUMENT
+12-14 23:27:31.281  6224  6259 I python  : /data/user/0/org.wildforge.wildforgesurvival/files/app
+12-14 23:27:31.281  6224  6259 I python  : Preparing to initialize python
+12-14 23:27:31.281  6224  6259 I python  : _python_bundle dir exists
+12-14 23:27:31.281  6224  6259 I python  : calculated paths to be...
+12-14 23:27:31.281  6224  6259 I python  : /data/user/0/org.wildforge.wildforgesurvival/files/app/_python_bundle/stdlib.zip:/data/user/0/org.wildforge.wildforgesurvival/files/app/_python_bundle/modules
+12-14 23:27:31.285  6224  6259 I python  : set wchar paths...
+12-14 23:27:31.476  6224  6224 W SDLThread: type=1400 audit(0.0:144): avc: granted { execute } for path="/data/data/org.wildforge.wildforgesurvival/files/app/_python_bundle/modules/zlib.cpython-311.so" dev="dm-5" ino=132554 scontext=u:r:untrusted_app:s0:c167,c256,c512,c768 tcontext=u:object_r:app_data_file:s0:c167,c256,c512,c768 tclass=file app=org.wildforge.wildforgesurvival
+12-14 23:27:31.572  6224  6259 I python  : Initialized python
+12-14 23:27:31.572  6224  6259 I python  : AND: Init threads
+12-14 23:27:31.572  6224  6259 I python  : testing python print redirection
+12-14 23:27:31.577  6224  6259 I python  : Android path ['.', '/data/user/0/org.wildforge.wildforgesurvival/files/app/_python_bundle/stdlib.zip', '/data/user/0/org.wildforge.wildforgesurvival/files/app/_python_bundle/modules', '/data/user/0/org.wildforge.wildforgesurvival/files/app/_python_bundle/site-packages']
+12-14 23:27:31.577  6224  6259 I python  : os.environ is environ({'PATH': '/product/bin:/apex/com.android.runtime/bin:/apex/com.android.art/bin:/system_ext/bin:/system/bin:/system/xbin:/odm/bin:/vendor/bin:/vendor/xbin', 'ANDROID_BOOTLOGO': '1', 'ANDROID_ROOT': '/system', 'ANDROID_ASSETS': '/system/app', 'ANDROID_DATA': '/data', 'ANDROID_STORAGE': '/storage', 'ANDROID_ART_ROOT': '/apex/com.android.art', 'ANDROID_I18N_ROOT': '/apex/com.android.i18n', 'ANDROID_TZDATA_ROOT': '/apex/com.android.tzdata', 'EXTERNAL_STORAGE': '/sdcard', 'ASEC_MOUNTPOINT': '/mnt/asec', 'BOOTCLASSPATH': '/apex/com.android.art/javalib/core-oj.jar:/apex/com.android.art/javalib/core-libart.jar:/apex/com.android.art/javalib/core-icu4j.jar:/apex/com.android.art/javalib/okhttp.jar:/apex/com.android.art/javalib/bouncycastle.jar:/apex/com.android.art/javalib/apache-xml.jar:/system/framework/framework.jar:/system/framework/ext.jar:/system/framework/telephony-common.jar:/system/framework/voip-common.jar:/system/framework/ims-common.jar:/system/framework/framework-atb-backward-compatibility.jar:/apex/com.android.conscrypt/javalib/conscrypt.jar:/apex/com.android.media/javalib/updatable-media.jar:/apex/com.android.mediaprovider/javalib/framework-mediaprovider.jar:/apex/com.android.os.statsd/javalib/framework-statsd.jar:/apex/com.android.permission/javalib/framework-permission.jar:/apex/com.android.sdkext/javalib/framework-sdkextensions.jar:/apex/com.android.wifi/javalib/framework-wifi.jar:/apex/com.android.tethering/javalib/framework-tethering.jar', 'DEX2OATBOOTCLASSPATH': '/apex/com.android.art/javalib/core-oj.jar:/apex/com.android.art/javalib/core-libart.jar:/apex/com.android.art/javalib/core-icu4j.jar:/apex/com.android.art/javalib/okhttp.jar:/apex/com.android.art/javalib/bouncycastle.jar:/apex/com.android.art/javalib/apache-xml.jar:/system/framework/framework.jar:/system/framework/ext.jar:/system/framework/telephony-common.jar:/system/framework/voip-common.jar:/system/framework/ims-common.jar:/system/framework/framework-atb-backward-compatibility.jar', 'SYSTEMSERVERCLASSPATH': '/system/framework/com.android.location.provider.jar:/system/framework/services.jar:/system/framework/ethernet-service.jar:/apex/com.android.permission/javalib/service-permission.jar:/apex/com.android.wifi/javalib/service-wifi.jar:/apex/com.android.ipsec/javalib/android.net.ipsec.ike.jar', 'DOWNLOAD_CACHE': '/data/cache', 'ANDROID_SOCKET_zygote': '21', 'ANDROID_SOCKET_usap_pool_primary': '22', 'ANDROID_ENTRYPOINT': 'main.pyc', 'ANDROID_ARGUMENT': '/data/user/0/org.wildforge.wildforgesurvival/files/app', 'ANDROID_APP_PATH': '/data/user/0/org.wildforge.wildforgesurvival/files/app', 'ANDROID_PRIVATE': '/data/user/0/org.wildforge.wildforgesurvival/files', 'ANDROID_UNPACK': '/data/user/0/org.wildforge.wildforgesurvival/files/app', 'PYTHONHOME': '/data/user/0/org.wildforge.wildforgesurvival/files/app', 'PYTHONPATH': '/data/user/0/org.wildforge.wildforgesurvival/files/app:/data/user/0/org.wildforge.wildforgesurvival/files/app/lib', 'PYTHONOPTIMIZE': '2', 'P4A_BOOTSTRAP': 'SDL2', 'PYTHON_NAME': 'python', 'P4A_IS_WINDOWED': 'False', 'KIVY_ORIENTATION': 'LandscapeLeft', 'P4A_NUMERIC_VERSION': 'None', 'P4A_MINSDK': '24', 'LC_CTYPE': 'C.UTF-8'})
+12-14 23:27:31.577  6224  6259 I python  : Android kivy bootstrap done. __name__ is __main__
+12-14 23:27:31.578  6224  6259 I python  : AND: Ran string
+12-14 23:27:31.578  6224  6259 I python  : Run user program, change dir and execute entrypoint
+12-14 23:27:31.844  6224  6224 W SDLThread: type=1400 audit(0.0:145): avc: granted { execute } for path="/data/data/org.wildforge.wildforgesurvival/files/app/_python_bundle/modules/_json.cpython-311.so" dev="dm-5" ino=132551 scontext=u:r:untrusted_app:s0:c167,c256,c512,c768 tcontext=u:object_r:app_data_file:s0:c167,c256,c512,c768 tclass=file app=org.wildforge.wildforgesurvival
+12-14 23:27:32.216  6224  6224 W SDLThread: type=1400 audit(0.0:146): avc: granted { execute } for path="/data/data/org.wildforge.wildforgesurvival/files/app/_python_bundle/modules/_typing.cpython-311.so" dev="dm-5" ino=132609 scontext=u:r:untrusted_app:s0:c167,c256,c512,c768 tcontext=u:object_r:app_data_file:s0:c167,c256,c512,c768 tclass=file app=org.wildforge.wildforgesurvival
+12-14 23:27:32.428  6224  6224 W SDLThread: type=1400 audit(0.0:147): avc: granted { execute } for path="/data/data/org.wildforge.wildforgesurvival/files/app/_python_bundle/modules/math.cpython-311.so" dev="dm-5" ino=132618 scontext=u:r:untrusted_app:s0:c167,c256,c512,c768 tcontext=u:object_r:app_data_file:s0:c167,c256,c512,c768 tclass=file app=org.wildforge.wildforgesurvival
+12-14 23:27:32.428  6224  6224 W SDLThread: type=1400 audit(0.0:148): avc: granted { execute } for path="/data/data/org.wildforge.wildforgesurvival/files/app/_python_bundle/modules/_heapq.cpython-311.so" dev="dm-5" ino=132514 scontext=u:r:untrusted_app:s0:c167,c256,c512,c768 tcontext=u:object_r:app_data_file:s0:c167,c256,c512,c768 tclass=file app=org.wildforge.wildforgesurvival
+12-14 23:27:32.517  6224  6259 I python  : [INFO   ] [Logger      ] Record log in /data/user/0/org.wildforge.wildforgesurvival/files/app/.kivy/logs/kivy_26-12-14_1.txt
+12-14 23:27:32.517  6224  6259 I python  : [INFO   ] [Kivy        ] v2.3.0
+12-14 23:27:32.517  6224  6259 I python  : [INFO   ] [Kivy        ] Installed at "/data/user/0/org.wildforge.wildforgesurvival/files/app/_python_bundle/site-packages/kivy/__init__.pyc"
+12-14 23:27:32.517  6224  6259 I python  : [INFO   ] [Python      ] v3.11.5 (main, Dec 14 2026, 23:18:18) [Clang 14.0.6 (https://android.googlesource.com/toolchain/llvm-project 4c603efb0
+12-14 23:27:32.517  6224  6259 I python  : [INFO   ] [Python      ] Interpreter at ""
+12-14 23:27:32.518  6224  6259 I python  : [INFO   ] [Logger      ] Purge log fired. Processing...
+12-14 23:27:32.518  6224  6259 I python  : [INFO   ] [Logger      ] Purge finished!
+12-14 23:27:32.492  6224  6224 W SDLThread: type=1400 audit(0.0:150): avc: granted { execute } for path="/data/data/org.wildforge.wildforgesurvival/files/app/_python_bundle/modules/_opcode.cpython-311.so" dev="dm-5" ino=132568 scontext=u:r:untrusted_app:s0:c167,c256,c512,c768 tcontext=u:object_r:app_data_file:s0:c167,c256,c512,c768 tclass=file app=org.wildforge.wildforgesurvival
+12-14 23:27:32.524  6224  6224 W SDLThread: type=1400 audit(0.0:151): avc: granted { execute } for path="/data/data/org.wildforge.wildforgesurvival/files/app/_python_bundle/site-packages/kivy/_clock.so" dev="dm-5" ino=132836 scontext=u:r:untrusted_app:s0:c167,c256,c512,c768 tcontext=u:object_r:app_data_file:s0:c167,c256,c512,c768 tclass=file app=org.wildforge.wildforgesurvival
+12-14 23:27:32.528  6224  6224 W SDLThread: type=1400 audit(0.0:152): avc: granted { execute } for path="/data/data/org.wildforge.wildforgesurvival/files/app/_python_bundle/modules/_ctypes.cpython-311.so" dev="dm-5" ino=132544 scontext=u:r:untrusted_app:s0:c167,c256,c512,c768 tcontext=u:object_r:app_data_file:s0:c167,c256,c512,c768 tclass=file app=org.wildforge.wildforgesurvival
+12-14 23:27:32.556  6224  6224 W SDLThread: type=1400 audit(0.0:153): avc: granted { execute } for path="/data/data/org.wildforge.wildforgesurvival/files/app/_python_bundle/modules/_struct.cpython-311.so" dev="dm-5" ino=132596 scontext=u:r:untrusted_app:s0:c167,c256,c512,c768 tcontext=u:object_r:app_data_file:s0:c167,c256,c512,c768 tclass=file app=org.wildforge.wildforgesurvival
+12-14 23:27:32.576  6224  6224 W SDLThread: type=1400 audit(0.0:154): avc: granted { execute } for path="/data/data/org.wildforge.wildforgesurvival/files/app/_python_bundle/modules/fcntl.cpython-311.so" dev="dm-5" ino=132617 scontext=u:r:untrusted_app:s0:c167,c256,c512,c768 tcontext=u:object_r:app_data_file:s0:c167,c256,c512,c768 tclass=file app=org.wildforge.wildforgesurvival
+12-14 23:27:33.173  6224  6259 I python  : [INFO   ] [Factory     ] 195 symbols loaded
+12-14 23:27:33.339  6224  6259 I python  : [INFO   ] [Image       ] Providers: img_tex, img_dds, img_sdl2 (img_pil, img_ffpyplayer ignored)
+12-14 23:27:33.384  6224  6259 I python  : [INFO   ] [Audio       ] Providers: audio_sdl2 (audio_android, audio_ffpyplayer ignored)
+12-14 23:27:33.446  6224  6259 I python  : [INFO   ] [Window      ] Provider: sdl2
+12-14 23:27:33.568  6224  6259 I python  : [INFO   ] [GL          ] Using the "OpenGL ES 2" graphics system
+12-14 23:27:33.572  6224  6259 I python  : [INFO   ] [GL          ] Backend used <sdl2>
+12-14 23:27:33.600  6224  6259 I python  : [INFO   ] [GL          ] OpenGL version <b'OpenGL ES 3.0 (OpenGL ES 3.0 SwiftShader 4.0.0.1)'>
+12-14 23:27:33.600  6224  6259 I python  : [INFO   ] [GL          ] OpenGL vendor <b'Google (Google Inc.)'>
+12-14 23:27:33.600  6224  6259 I python  : [INFO   ] [GL          ] OpenGL renderer <b'Android Emulator OpenGL ES Translator (Google SwiftShader)'>
+12-14 23:27:33.600  6224  6259 I python  : [INFO   ] [GL          ] OpenGL parsed version: 3, 0
+12-14 23:27:33.688  6224  6259 I python  : [INFO   ] [GL          ] Texture max size <8192>
+12-14 23:27:33.696  6224  6259 I python  : [INFO   ] [GL          ] Texture max units <16>
+12-14 23:27:33.821  6224  6259 I python  : [INFO   ] [Window      ] auto add sdl2 input provider
+12-14 23:27:33.833  6224  6259 I python  : [INFO   ] [Window      ] virtual keyboard not allowed, single mode, not docked
+12-14 23:27:33.856  6224  6259 I python  : [INFO   ] [Text        ] Provider: sdl2
+12-14 23:27:33.844  6224  6224 W SDLThread: type=1400 audit(0.0:198): avc: granted { execute } for path="/data/data/org.wildforge.wildforgesurvival/files/app/_python_bundle/site-packages/kivy/core/text/text_layout.so" dev="dm-5" ino=132912 scontext=u:r:untrusted_app:s0:c167,c256,c512,c768 tcontext=u:object_r:app_data_file:s0:c167,c256,c512,c768 tclass=file app=org.wildforge.wildforgesurvival
+12-14 23:27:33.848  6224  6224 W SDLThread: type=1400 audit(0.0:199): avc: granted { execute } for path="/data/data/org.wildforge.wildforgesurvival/files/app/_python_bundle/site-packages/kivy/core/text/_text_sdl2.so" dev="dm-5" ino=132911 scontext=u:r:untrusted_app:s0:c167,c256,c512,c768 tcontext=u:object_r:app_data_file:s0:c167,c256,c512,c768 tclass=file app=org.wildforge.wildforgesurvival
+12-14 23:27:33.974  6224  6259 I python  : [INFO   ] [GL          ] NPOT texture support is available
+12-14 23:27:34.685  6224  6259 I python  : [WARNING] [Base        ] Unknown <android> provider
+12-14 23:27:34.686  6224  6259 I python  : [INFO   ] [Base        ] Start application main loop
+12-14 23:27:35.630   371   371 E SurfaceFlinger: [SurfaceView - org.wildforge.wildforgesurvival/org.kivy.android.PythonActivity#0] rejecting buffer: bufWidth=1920, bufHeight=1056, front.active_legacy.{w=1920, h=1080}
+12-14 23:27:55.792  2095  2327 W OpaSSRequestSender: Failed to get ZeroStateResponse from AssistantClientSyncWorker with error java.util.concurrent.TimeoutException
+12-14 23:27:57.911  2095  2328 W OpaSSRequestSender: Failed to get ZeroStateResponse from AssistantClientSyncWorker with error java.util.concurrent.TimeoutException
+12-14 23:28:07.544  2095  6042 W GmsLocationProvider: Error removing location updates: 16

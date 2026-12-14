@@ -1,6 +1,7 @@
 """Merkezi oyun sabitleri. Denge ayarları tek yerden yönetilir."""
 
-VERSION = "0.1.0"
+VERSION = "0.0.6-beta"
+VERSION_LABEL = "0.0.6 Beta"
 SAVE_VERSION = 6          # Kayıt formatı sürümü (geçişler için)
 WORLDGEN_VERSION = 2      # Yeni dünyalar: sonsuz chunk üretimi (1 = v0.0.x sonlu dünya)
 

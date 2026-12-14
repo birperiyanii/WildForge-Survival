@@ -1,0 +1,928 @@
+"""WildForge Survival pixel art üreticisi.  Çalıştırma: python tools/make_sprites.py
+
+Çıktılar (assets/sprites/):
+  <ad>.png          nesne, karakter, ikon ve arayüz parçaları
+  tiles.bin/.json   zemin karoları (16×16, alttan üste RGBA) — chunk dokuları için
+Bütün görseller özgündür ve bu dosyadaki kodla üretilir (lisans sorunu yoktur)."""
+
+import json
+import math
+import os
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from pixelart import (Canvas, ramp, hexc, bytes_bottom_up, LEAF, LEAF_DARK, BARK, STONE, WOOD,  # noqa: E402
+                      BERRY, FIRE, SKIN, HAIR, SHIRT, PANTS, CLOTH, BLUE, GOLD, FUR_GREY, FUR_BROWN,
+                      FUR_ORANGE, FUR_TAN, MUSH_BROWN, MUSH_RED, WHITE, GRASS_BLADE)
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+OUT = os.path.join(ROOT, "assets", "sprites")
+SPRITES = {}     # ad -> Canvas
+TILES = {}       # ad -> [Canvas, ...] (varyantlar)
+
+
+def sprite(name, w, h, seed=None):
+    def deco(fn):
+        c = Canvas(w, h, seed if seed is not None else (hash(name) & 0xFFFF))
+        fn(c)
+        SPRITES[name] = c
+        return fn
+    return deco
+
+
+def put_sprite(name, c):
+    SPRITES[name] = c
+
+
+# =====================================================================  ZEMİN KAROLARI
+def ground(c, r, base, spread, clumps=0, clump_r=None, specks=()):
+    for y in range(16):
+        for x in range(16):
+            v = base + (c.rng.random() - 0.5) * spread
+            c.put(x, y, c._shade(r, x, y, v))
+    for _ in range(clumps):
+        cx, cy = c.rng.randint(0, 15), c.rng.randint(0, 15)
+        rr = clump_r or r
+        for dy in range(-1, 2):
+            for dx in range(-2, 3):
+                if abs(dx) + abs(dy) <= 2 and c.rng.random() < 0.8:
+                    c.put((cx + dx) % 16, (cy + dy) % 16, rr[c.rng.randint(1, len(rr) - 2)])
+    for col, n in specks:
+        for _ in range(n):
+            c.put(c.rng.randint(0, 15), c.rng.randint(0, 15), col)
+
+
+GRASS_G = ramp("2c5a2a", "3a7034", "4a863c", "5c9a44", "74b04e", "90c45c")
+FOREST_G = ramp("1f3d22", "2a4e2a", "355f31", "426f37", "54833f", "6a9648")
+SAND_G = ramp("9c7f52", "b89a66", "cdb07a", "dcc28c", "e9d4a2", "f4e4bc")
+ROCK_G = ramp("4e5244", "616756", "747b67", "889079", "9ca48c", "b4bba2")
+MOUNT_G = ramp("2c2b33", "3c3b45", "4d4c58", "605f6c", "777684", "908f9c")
+WATER_G = ramp("1d3f6e", "24508a", "2d62a0", "3a76b4", "5a95cc", "8ab8e2")
+DEEP_G = ramp("10233f", "152d52", "1b3864", "234677", "2d578c", "3e6ba2")
+
+
+def make_tiles():
+    for v in range(4):
+        def grass(c, v=v):
+            ground(c, GRASS_G, 0.55, 0.35, clumps=3, specks=[(GRASS_G[5], 3), (GRASS_G[1], 4)])
+            if v == 1:
+                c.put(4, 5, hexc("f2e27a")); c.put(11, 11, hexc("f2f2f2"))
+            if v == 2:
+                for x, y in ((3, 10), (12, 4)):
+                    c.put(x, y, GRASS_G[5]); c.put(x, y - 1, GRASS_G[4])
+        TILES.setdefault("grass", []).append(tile(grass, 10 + v))
+
+        def forest(c, v=v):
+            ground(c, FOREST_G, 0.5, 0.4, clumps=4, clump_r=LEAF_DARK,
+                   specks=[(hexc("6b4a2a"), 3), (hexc("8a6a32"), 2)])
+        TILES.setdefault("forest", []).append(tile(forest, 20 + v))
+
+        def sand(c, v=v):
+            ground(c, SAND_G, 0.58, 0.3, specks=[(SAND_G[1], 5), (SAND_G[5], 4)])
+            if v == 3:
+                c.hline(3, 7, 9, SAND_G[2]); c.hline(8, 12, 10, SAND_G[2])
+        TILES.setdefault("sand", []).append(tile(sand, 30 + v))
+
+        def rocky(c, v=v):
+            ground(c, ROCK_G, 0.5, 0.45, clumps=3, clump_r=STONE, specks=[(STONE[1], 4), (GRASS_G[2], 3)])
+        TILES.setdefault("rocky", []).append(tile(rocky, 40 + v))
+
+        def mountain(c, v=v):
+            ground(c, MOUNT_G, 0.6, 0.35, specks=[(MOUNT_G[5], 4), (MOUNT_G[0], 3)])
+            x = c.rng.randint(3, 12)
+            for y in range(3, 12):
+                c.put(x + (1 if y % 3 == 0 else 0), y, MOUNT_G[0])
+        TILES.setdefault("mountain", []).append(tile(mountain, 50 + v))
+
+        def face(c, v=v):
+            # dağ ön yüzü (güneyinde dağ olmayan karolar): dikey katmanlar
+            for y in range(16):
+                for x in range(16):
+                    t = y / 15.0
+                    base = 0.5 - 0.35 * t + (0.08 if (x + v) % 5 == 0 else 0)
+                    c.put(x, y, c._shade(MOUNT_G, x, y, base + (c.rng.random() - 0.5) * 0.12))
+            c.hline(0, 15, 0, MOUNT_G[5]); c.hline(0, 15, 1, MOUNT_G[4])
+            for x in range(0, 16, 4):
+                c.vline(x + (v % 2), 3, 14, MOUNT_G[0])
+        TILES.setdefault("mountain_face", []).append(tile(face, 60 + v))
+
+        def water(c, v=v):
+            ground(c, WATER_G, 0.45, 0.12)
+            for _ in range(2):
+                x, y = c.rng.randint(1, 11), c.rng.randint(1, 14)
+                c.hline(x, x + 3, y, WATER_G[4]); c.put(x + 1, y - 1, WATER_G[5])
+        TILES.setdefault("water", []).append(tile(water, 70 + v))
+
+        def water_edge(c, v=v):
+            water(c, v)
+            for x in range(16):
+                c.put(x, 0, WATER_G[5]); c.put(x, 1, WATER_G[4] if (x + v) % 3 else WATER_G[5])
+                if (x + v) % 4 == 0:
+                    c.put(x, 2, WATER_G[4])
+        TILES.setdefault("water_edge", []).append(tile(water_edge, 80 + v))
+
+        def deep(c, v=v):
+            ground(c, DEEP_G, 0.45, 0.12)
+            x, y = c.rng.randint(2, 10), c.rng.randint(2, 13)
+            c.hline(x, x + 2, y, DEEP_G[4])
+        TILES.setdefault("deep", []).append(tile(deep, 90 + v))
+
+
+def tile(fn, seed):
+    c = Canvas(16, 16, seed)
+    fn(c)
+    return c
+
+
+# =====================================================================  DOĞA
+@sprite("tree", 26, 38)
+def _tree(c):
+    c.shadow(13, 34, 10, 3, 80)
+    # gövde ve kökler
+    c.box(10, 22, 15, 35, BARK, top=0.6, front=0.45, top_h=0)
+    for x in range(10, 16):
+        c.put(x, 22 + (x % 2), BARK[2])
+    c.put(9, 35, BARK[2]); c.put(16, 35, BARK[2]); c.put(9, 34, BARK[3])
+    c.vline(11, 24, 34, BARK[4]); c.vline(14, 25, 34, BARK[1])
+    # taç: birkaç hacimli küme
+    c.blob(13, 16, 11.5, 9, LEAF, light=0.3)
+    c.blob(8, 12, 7, 6, LEAF, light=0.46)
+    c.blob(18, 12, 6.5, 6, LEAF, light=0.4)
+    c.blob(12, 7, 7, 5, LEAF, light=0.6)
+    c.speckle(3, 4, 22, 20, [LEAF[5], LEAF[4]], 14)
+    c.speckle(4, 14, 22, 23, [LEAF[0], LEAF[1]], 10)
+    c.outline(0.55)
+
+
+@sprite("stump", 16, 12)
+def _stump(c):
+    c.shadow(8, 9, 7, 2.5)
+    c.box(3, 3, 12, 10, BARK, top=0.7, front=0.4, top_h=3)
+    c.blob(7.5, 4, 4.5, 2, WOOD, light=0.8, noise=0)
+    c.put(7, 4, WOOD[2]); c.put(8, 4, WOOD[2])
+    c.outline(0.55)
+
+
+@sprite("rock", 18, 14)
+def _rock(c):
+    c.shadow(9, 11, 8, 2.5)
+    c.blob(9, 7.5, 8, 5.5, STONE, light=0.45)
+    c.blob(7, 5.5, 4.5, 2.5, STONE, light=0.8, noise=0.05)
+    c.line(11, 6, 13, 9, STONE[1])
+    c.outline(0.55)
+
+
+@sprite("boulder", 26, 20)
+def _boulder(c):
+    c.shadow(13, 17, 12, 3, 85)
+    c.blob(13, 10, 12, 8.5, STONE, light=0.38)
+    c.blob(9, 7, 7, 4, STONE, light=0.72)
+    c.blob(18, 8, 4, 3, STONE, light=0.55)
+    c.line(15, 10, 19, 15, STONE[0]); c.line(6, 12, 9, 14, STONE[1])
+    c.speckle(3, 3, 23, 16, [hexc("6a8a4a"), hexc("7d9b55")], 6)   # yosun
+    c.outline(0.5)
+
+
+@sprite("pebble", 12, 8)
+def _pebble(c):
+    c.shadow(6, 6, 5, 1.5, 60)
+    c.blob(4.5, 4.5, 3, 2.2, STONE, light=0.6)
+    c.blob(8.5, 4, 2.4, 1.8, STONE, light=0.7)
+    c.outline(0.6)
+
+
+def bush(state):
+    def fn(c):
+        c.shadow(9, 13, 8, 2.5)
+        r = LEAF if state != "bare" else LEAF_DARK
+        c.blob(9, 8.5, 8, 5.5, r, light=0.45)
+        c.blob(6, 6.5, 4.5, 3.5, r, light=0.62)
+        c.blob(12, 6, 4, 3.2, r, light=0.58)
+        if state == "berries":
+            for x, y in ((4, 8), (8, 5), (12, 9), (14, 6), (9, 10), (6, 11)):
+                c.put(x, y, BERRY[3]); c.put(x + 1, y, BERRY[2]); c.put(x, y + 1, BERRY[1])
+                c.put(x, y - 1 if y > 1 else y, BERRY[4])
+        if state == "bare":
+            c.line(9, 12, 6, 5, BARK[2]); c.line(9, 12, 13, 6, BARK[2])
+        c.outline(0.55)
+    return fn
+
+
+for _st in ("berries", "picked", "bare"):
+    _c = Canvas(18, 15, 77 + len(_st))
+    bush(_st)(_c)
+    put_sprite("bush_" + _st, _c)
+
+
+@sprite("tall_grass", 16, 14)
+def _tall(c):
+    for i, (x, h) in enumerate(((2, 8), (4, 11), (6, 9), (8, 13), (10, 10), (12, 12), (14, 7))):
+        for y in range(h):
+            shade = GRASS_BLADE[min(4, 1 + y * 4 // h)]
+            c.put(x + (1 if y > h * 0.7 and i % 2 else 0), 13 - y, shade)
+        c.put(x, 13, GRASS_BLADE[0])
+
+
+def mush(r, spots):
+    def fn(c):
+        c.shadow(6, 10, 5, 1.6)
+        c.box(4, 5, 7, 10, CLOTH, top=0.8, front=0.6, top_h=0)
+        c.blob(5.5, 4.5, 5, 3.3, r, light=0.55, flat_bottom=6)
+        for x, y in spots:
+            c.put(x, y, WHITE[3])
+        c.outline(0.55)
+    return fn
+
+
+_c = Canvas(12, 12, 5); mush(MUSH_BROWN, [])(_c); put_sprite("mushroom", _c)
+_c = Canvas(12, 12, 6); mush(MUSH_RED, [(3, 3), (6, 2), (8, 4), (5, 5)])(_c); put_sprite("mushroom_toxic", _c)
+
+
+# =====================================================================  YAPILAR
+def campfire(lit, frame=0):
+    def fn(c):
+        c.shadow(9, 14, 8, 2.5)
+        for i in range(9):
+            a = i / 9 * math.tau
+            x, y = 9 + math.cos(a) * 6.2, 12 + math.sin(a) * 3.2
+            c.blob(x, y, 1.8, 1.5, STONE, light=0.6, noise=0)
+        c.line(4, 13, 14, 10, WOOD[1]); c.line(4, 10, 14, 13, WOOD[2]); c.line(5, 12, 13, 11, WOOD[3])
+        if lit:
+            sway = (-1, 1)[frame]
+            for y in range(0, 10):
+                w = int((10 - y) * 0.45) + 1
+                for x in range(-w, w + 1):
+                    v = 1.0 - y / 11 - abs(x) / (w + 2) * 0.6
+                    c.put(9 + x + (sway if y > 5 else 0), 11 - y, c._shade(FIRE, 9 + x, 11 - y, v))
+            c.put(7, 2, FIRE[3]); c.put(11 + sway, 1, FIRE[4])
+        else:
+            c.speckle(6, 10, 12, 12, [hexc("3a3a3a"), hexc("555555")], 6)
+        c.outline(0.6)
+    return fn
+
+
+for _lit, _f, _n in ((False, 0, "campfire"), (True, 0, "campfire_lit"), (True, 1, "campfire_lit2")):
+    _c = Canvas(18, 16, 9); campfire(_lit, _f)(_c); put_sprite(_n, _c)
+
+
+def planks(c, x0, y0, x1, y1, r, horizontal=True):
+    for y in range(y0, y1 + 1):
+        for x in range(x0, x1 + 1):
+            k = (y - y0) if horizontal else (x - x0)
+            v = 0.55 + (0.1 if k % 4 == 1 else 0) - (0.25 if k % 4 == 3 else 0)
+            c.put(x, y, c._shade(r, x, y, v + (c.rng.random() - 0.5) * 0.1))
+    for i in range(3):
+        if horizontal:
+            yy = y0 + i * 4 + 1
+            c.put(x0 + 3 + i * 5 % (x1 - x0), yy, r[1])
+        else:
+            c.put(x0 + i * 4 + 1, y0 + 3 + i * 5 % (y1 - y0), r[1])
+
+
+@sprite("floor_inner", 16, 16)
+def _floor(c):
+    planks(c, 0, 0, 15, 15, WOOD)
+    for x in (5, 11):
+        c.put(x, 2, WOOD[1]); c.put(x, 10, WOOD[1])
+
+
+@sprite("wood_floor", 16, 16)
+def _floor2(c):
+    _floor(c)
+
+
+@sprite("wall_h", 16, 22)
+def _wall_h(c):
+    c.shadow(8, 21, 8, 1.5, 60)
+    c.box(0, 0, 15, 5, WOOD, top=0.85, front=0.85, top_h=6)
+    planks(c, 0, 6, 15, 20, WOOD)
+    c.hline(0, 15, 6, WOOD[0]); c.hline(0, 15, 20, WOOD[0])
+    for x in (0, 15):
+        c.vline(x, 6, 20, BARK[1])
+    c.vline(7, 6, 20, BARK[2])
+
+
+@sprite("wall_v", 16, 22)
+def _wall_v(c):
+    c.box(5, 0, 10, 21, WOOD, top=0.82, front=0.82, top_h=16)
+    planks(c, 5, 16, 10, 21, WOOD)
+    c.vline(5, 0, 21, WOOD[1]); c.vline(10, 0, 21, WOOD[0])
+    c.hline(5, 10, 21, WOOD[0])
+
+
+def door(open_, vert):
+    def fn(c):
+        if not vert:
+            c.box(0, 0, 15, 5, WOOD, top=0.85, front=0.85, top_h=6)
+            c.rect(0, 6, 1, 20, BARK[1]); c.rect(14, 6, 15, 20, BARK[1])
+            if open_:
+                c.rect(2, 6, 3, 20, WOOD[1])
+                c.rect(4, 6, 13, 20, (20, 14, 10, 120))
+            else:
+                planks(c, 2, 6, 13, 20, WOOD, horizontal=False)
+                c.hline(2, 13, 9, BARK[2]); c.hline(2, 13, 17, BARK[2])
+                c.put(11, 13, GOLD[3]); c.put(11, 14, GOLD[2])
+        else:
+            c.box(5, 0, 10, 5, WOOD, top=0.82, front=0.82, top_h=6)
+            c.box(5, 16, 10, 21, WOOD, top=0.82, front=0.5, top_h=3)
+            if open_:
+                c.rect(10, 6, 15, 7, WOOD[2])
+            else:
+                c.rect(6, 6, 9, 15, WOOD[3]); c.vline(6, 6, 15, WOOD[1]); c.put(8, 11, GOLD[3])
+        c.outline(0.6)
+    return fn
+
+
+for _o in (False, True):
+    for _v in (False, True):
+        _c = Canvas(16, 22, 3)
+        door(_o, _v)(_c)
+        put_sprite("wood_door" + ("_v" if _v else "") + ("_open" if _o else ""), _c)
+
+
+@sprite("wood_roof", 16, 16)
+def _roof(c):
+    R = ramp("3a1810", "5a2618", "7c3822", "9c4c2c", "bb6538", "d8864e")
+    for y in range(16):
+        for x in range(16):
+            row = y // 4
+            off = 4 if row % 2 else 0
+            v = 0.62 - (y % 4) * 0.1 + (0.05 if (x + off) % 8 < 1 else 0)
+            c.put(x, y, c._shade(R, x, y, v))
+            if (x + off) % 8 == 0:
+                c.put(x, y, R[1])
+        c.put(0, y, R[2])
+    for y in range(0, 16, 4):
+        c.hline(0, 15, y + 3, R[1])
+
+
+@sprite("chest", 16, 14)
+def _chest(c):
+    c.shadow(8, 12, 7, 2)
+    c.box(1, 2, 14, 12, WOOD, top=0.75, front=0.45, top_h=4)
+    c.hline(1, 14, 6, GOLD[1]); c.vline(3, 2, 12, GOLD[1]); c.vline(12, 2, 12, GOLD[1])
+    c.rect(7, 6, 8, 8, GOLD[3]); c.put(7, 8, GOLD[1])
+    c.outline(0.55)
+
+
+@sprite("workbench", 18, 16)
+def _bench(c):
+    c.shadow(9, 14, 8, 2)
+    c.rect(2, 8, 3, 14, WOOD[1]); c.rect(14, 8, 15, 14, WOOD[1])
+    c.box(0, 3, 17, 9, WOOD, top=0.8, front=0.45, top_h=4)
+    c.rect(3, 2, 7, 3, STONE[3]); c.hline(3, 7, 2, STONE[4])   # testere
+    c.rect(11, 0, 12, 3, WOOD[1]); c.rect(9, 0, 14, 1, STONE[2])  # çekiç
+    c.outline(0.55)
+
+
+def bed(rot):
+    def fn(c):
+        c.shadow(8, 14, 8, 2)
+        if rot == 0:
+            c.box(0, 3, 15, 13, WOOD, top=0.7, front=0.4, top_h=7)
+            c.rect(1, 3, 14, 9, CLOTH[2])
+            c.rect(5, 3, 14, 9, BLUE[2]); c.hline(5, 14, 3, BLUE[3]); c.hline(5, 14, 9, BLUE[1])
+            c.rect(1, 4, 3, 8, CLOTH[3])
+        else:
+            c.box(3, 0, 12, 14, WOOD, top=0.7, front=0.4, top_h=11)
+            c.rect(4, 1, 11, 10, CLOTH[2])
+            c.rect(4, 4, 11, 10, BLUE[2]); c.vline(4, 4, 10, BLUE[1]); c.hline(4, 11, 4, BLUE[3])
+            c.rect(5, 1, 10, 2, CLOTH[3])
+        c.outline(0.55)
+    return fn
+
+
+_c = Canvas(16, 16, 4); bed(0)(_c); put_sprite("bed", _c)
+_c = Canvas(16, 16, 4); bed(1)(_c); put_sprite("bed_v", _c)
+
+
+@sprite("table", 16, 14)
+def _table(c):
+    c.shadow(8, 12, 7, 2)
+    c.rect(2, 7, 3, 13, WOOD[1]); c.rect(12, 7, 13, 13, WOOD[1])
+    c.box(0, 2, 15, 8, WOOD, top=0.82, front=0.45, top_h=4)
+    c.outline(0.55)
+
+
+@sprite("chair", 12, 16)
+def _chair(c):
+    c.shadow(6, 14, 5, 1.6)
+    c.rect(2, 10, 2, 15, WOOD[1]); c.rect(9, 10, 9, 15, WOOD[1])
+    c.box(1, 8, 10, 11, WOOD, top=0.8, front=0.45, top_h=2)
+    c.rect(1, 1, 10, 7, WOOD[3]); c.hline(1, 10, 3, WOOD[1]); c.hline(1, 10, 1, WOOD[4])
+    c.outline(0.55)
+
+
+@sprite("shelf", 16, 18)
+def _shelf(c):
+    c.shadow(8, 16, 7, 2)
+    c.rect(1, 1, 14, 16, WOOD[1])
+    for y in (5, 10, 15):
+        c.box(1, y, 14, y + 1, WOOD, top=0.8, front=0.5, top_h=1)
+    c.rect(3, 2, 5, 4, BERRY[2]); c.rect(9, 7, 12, 9, STONE[3]); c.rect(5, 12, 7, 14, GOLD[2])
+    c.vline(1, 1, 16, WOOD[0]); c.vline(14, 1, 16, WOOD[0])
+    c.outline(0.55)
+
+
+@sprite("lamp", 10, 24)
+def _lamp(c):
+    c.shadow(5, 22, 4, 1.4)
+    c.rect(3, 20, 6, 22, STONE[2]); c.hline(3, 6, 20, STONE[4])
+    c.rect(4, 7, 5, 20, WOOD[1]); c.vline(4, 7, 20, WOOD[3])
+    c.rect(2, 1, 7, 7, STONE[1])
+    c.rect(3, 2, 6, 6, FIRE[4]); c.rect(4, 3, 5, 5, FIRE[5])
+    c.hline(1, 8, 0, STONE[2]); c.hline(2, 7, 7, STONE[2])
+    c.outline(0.6)
+
+
+@sprite("shadow", 12, 4)
+def _shadow(c):
+    c.shadow(6, 2, 6, 2, 90)
+
+
+# =====================================================================  KARAKTER
+def player(direction, frame):
+    """16×24 sevimli 3/4 karakter. frame: 0 duruş, 1 ve 2 adım."""
+    def fn(c):
+        c.shadow(8, 22, 6, 1.8, 80)
+        step = (0, 1, -1)[frame]
+        # bacaklar
+        if direction in ("down", "up"):
+            c.rect(5, 17, 7, 21 - max(0, step), PANTS[2]); c.rect(9, 17, 11, 21 - max(0, -step), PANTS[2])
+            c.rect(5, 21 - max(0, step), 7, 21 - max(0, step), hexc("3a2a20"))
+            c.rect(9, 21 - max(0, -step), 11, 21 - max(0, -step), hexc("3a2a20"))
+        else:
+            c.rect(6 + step, 17, 8 + step, 21, PANTS[2]); c.rect(8 - step, 17, 10 - step, 21, PANTS[1])
+            c.hline(6 + step, 9 + step, 21, hexc("3a2a20")); c.hline(8 - step, 11 - step, 21, hexc("2a1e18"))
+        # gövde
+        c.box(4, 11, 11, 17, SHIRT, top=0.65, front=0.55, top_h=2)
+        c.hline(4, 11, 16, PANTS[3])
+        # kollar
+        swing = step
+        if direction in ("down", "up"):
+            c.rect(3, 12 + swing, 3, 15 + swing, SKIN[3]); c.rect(12, 12 - swing, 12, 15 - swing, SKIN[3])
+            c.rect(3, 11 + swing, 3, 12 + swing, SHIRT[2]); c.rect(12, 11 - swing, 12, 12 - swing, SHIRT[2])
+        else:
+            ax = 7 + swing
+            c.rect(ax, 12, ax + 1, 15, SHIRT[1]); c.put(ax, 16, SKIN[3])
+        # baş
+        c.blob(8, 7, 5.2, 5, SKIN, light=0.62, noise=0.02)
+        # saç
+        if direction == "up":
+            c.blob(8, 6.5, 5.4, 5, HAIR, light=0.5, noise=0.05)
+        elif direction == "down":
+            c.blob(8, 4.2, 5.4, 3.2, HAIR, light=0.55, noise=0.05)
+            c.put(3, 6, HAIR[2]); c.put(13, 6, HAIR[2]); c.put(4, 7, HAIR[1]); c.put(12, 7, HAIR[1])
+            c.put(6, 8, hexc("1c1c28")); c.put(10, 8, hexc("1c1c28"))
+            c.put(6, 7, hexc("ffffff")); c.put(10, 7, hexc("ffffff"))
+            c.put(8, 10, SKIN[1])
+        else:
+            right = direction == "right"
+            c.blob(8 - (1 if right else -1), 4.6, 5.2, 3.6, HAIR, light=0.55, noise=0.05)
+            bx = 4 if right else 12
+            c.rect(bx - 1 if right else bx, 5, bx if right else bx + 1, 8, HAIR[1])
+            ex = 10 if right else 6
+            c.put(ex, 8, hexc("1c1c28")); c.put(ex, 7, hexc("ffffff"))
+        c.outline(0.5)
+        if direction == "left":
+            c.img = c.img.transpose(0)  # FLIP_LEFT_RIGHT (simetrik çizimi aynala)
+    return fn
+
+
+for _d in ("down", "up", "right"):
+    for _f in range(3):
+        _c = Canvas(16, 24, 1)
+        player(_d, _f)(_c)
+        put_sprite("player_%s_%d" % (_d, _f), _c)
+        if _d == "right":
+            _l = Canvas(16, 24, 1)
+            _l.img = _c.img.transpose(0)
+            put_sprite("player_left_%d" % _f, _l)
+
+
+# =====================================================================  HAYVANLAR (sağa bakan, yan görünüm)
+def quad(c, r, body, head, legs, leg_len, frame, tail=None, ears=None, extra=None):
+    bx, by, brx, bry = body
+    hx, hy, hr = head
+    c.shadow(bx, by + bry + leg_len - 0.5, brx + 1, 1.6, 75)
+    for i, lx in enumerate(legs):
+        off = (1 if (i % 2) ^ frame else -1)
+        c.rect(lx + off * 0.5, by + bry - 2, lx + off * 0.5 + 1, by + bry + leg_len - 1, r[1])
+        c.put(lx + off * 0.5, by + bry + leg_len - 1, r[0])
+    if tail:
+        tail(c)
+    c.blob(bx, by, brx, bry, r, light=0.55)
+    c.blob(hx, hy, hr, hr * 0.85, r, light=0.62)
+    if ears:
+        ears(c)
+    if extra:
+        extra(c)
+    c.outline(0.5)
+
+
+def animal(kind, frame):
+    if kind == "rabbit":
+        c = Canvas(14, 12, 2)
+        quad(c, FUR_TAN, (6, 6.5, 4.2, 3), (10, 5, 2.6), (4, 8), 2, frame,
+             tail=lambda c: c.blob(2, 5.5, 1.5, 1.5, WHITE, light=0.8, noise=0),
+             ears=lambda c: (c.rect(9, 0, 9, 3, FUR_TAN[3]), c.rect(11, 0, 11, 3, FUR_TAN[2]), c.put(9, 1, BERRY[4])),
+             extra=lambda c: c.put(11, 4, hexc("15151c")))
+    elif kind == "deer":
+        c = Canvas(24, 22, 3)
+        quad(c, FUR_BROWN, (11, 11.5, 7, 4), (19, 7.5, 3), (6, 8, 14, 16), 7, frame,
+             tail=lambda c: c.blob(4, 10, 1.5, 1.5, WHITE, light=0.8, noise=0),
+             ears=lambda c: (c.line(18, 4, 16, 0, BARK[2]), c.line(20, 4, 22, 0, BARK[2]), c.put(15, 1, BARK[2]),
+                             c.put(23, 1, BARK[2])),
+             extra=lambda c: (c.put(21, 7, hexc("15151c")), c.put(22, 9, hexc("2a1a14")),
+                              [c.put(x, 10, CLOTH[3]) for x in (9, 12, 14)]))
+    elif kind == "fox":
+        c = Canvas(20, 13, 4)
+        quad(c, FUR_ORANGE, (9, 7, 5, 3), (15, 5.5, 2.8), (6, 8, 11, 13), 3, frame,
+             tail=lambda c: (c.blob(3, 6, 3.5, 2.2, FUR_ORANGE, light=0.6), c.blob(1, 6, 1.5, 1.6, WHITE, light=0.9, noise=0)),
+             ears=lambda c: (c.put(14, 2, FUR_ORANGE[2]), c.put(14, 1, FUR_ORANGE[1]), c.put(16, 2, FUR_ORANGE[2]),
+                             c.put(16, 1, FUR_ORANGE[1])),
+             extra=lambda c: (c.put(18, 6, WHITE[3]), c.put(17, 7, WHITE[2]), c.put(16, 5, hexc("15151c")),
+                              c.put(19, 6, hexc("15151c"))))
+    elif kind == "wolf":
+        c = Canvas(24, 15, 5)
+        quad(c, FUR_GREY, (11, 7.5, 6.5, 3.6), (18.5, 5.5, 3.2), (6, 8, 14, 16), 4, frame,
+             tail=lambda c: c.line(5, 6, 1, 9, FUR_GREY[2]),
+             ears=lambda c: (c.put(17, 2, FUR_GREY[2]), c.put(17, 1, FUR_GREY[1]), c.put(19, 2, FUR_GREY[2]),
+                             c.put(19, 1, FUR_GREY[1])),
+             extra=lambda c: (c.rect(21, 5, 23, 6, FUR_GREY[3]), c.put(23, 6, hexc("15151c")),
+                              c.put(20, 4, GOLD[4]), c.hline(8, 15, 5, FUR_GREY[4])))
+    return c
+
+
+for _k in ("rabbit", "deer", "fox", "wolf"):
+    for _f in (0, 1):
+        put_sprite("%s_%d" % (_k, _f), animal(_k, _f))
+
+
+# =====================================================================  İKONLAR (16×16)
+def icon(name):
+    def deco(fn):
+        c = Canvas(16, 16, hash(name) & 0xFF)
+        fn(c)
+        c.outline(0.5)
+        SPRITES["icon_" + name] = c
+        return fn
+    return deco
+
+
+@icon("wood")
+def _(c):
+    for i, y in enumerate((9, 5)):
+        c.box(2 + i, y, 13 + i, y + 4, BARK, top=0.7, front=0.5, top_h=1)
+        c.blob(2.5 + i, y + 2, 1.6, 2, WOOD, light=0.85, noise=0)
+
+
+@icon("stone")
+def _(c):
+    c.blob(6, 9, 5, 4, STONE, light=0.5); c.blob(10.5, 7, 4, 3.5, STONE, light=0.65)
+
+
+@icon("fiber")
+def _(c):
+    for x in (4, 6, 8, 10, 12):
+        c.line(x, 14, x + 1, 2, GRASS_BLADE[2 + x % 3])
+    c.rect(3, 8, 13, 9, hexc("b08a4a"))
+
+
+@icon("rope")
+def _(c):
+    R = ramp("5a4020", "8a6a3a", "b4945a", "d8bc80")
+    for i in range(3):
+        c.blob(8, 8, 6 - i * 1.6, 5 - i * 1.4, R, light=0.7 - i * 0.12, noise=0)
+        c.blob(8, 8, 4.4 - i * 1.6, 3.4 - i * 1.4, R, light=0.3, noise=0)
+    c.line(12, 11, 15, 14, R[2])
+
+
+@icon("berry")
+def _(c):
+    c.blob(8, 3.5, 3, 1.8, LEAF, light=0.6, noise=0)
+    for x, y in ((5, 9), (10, 9), (7.5, 12), (8, 6.5)):
+        c.blob(x, y, 2.6, 2.6, BERRY, light=0.6, noise=0)
+        c.put(int(x) - 1, int(y) - 1, BERRY[4])
+
+
+@icon("mushroom")
+def _(c):
+    mush(MUSH_BROWN, [])(c)
+
+
+@icon("toxic_mushroom")
+def _(c):
+    mush(MUSH_RED, [(3, 3), (6, 2), (8, 4), (5, 5)])(c)
+
+
+def meat(c, r):
+    c.blob(7, 8, 5.5, 4.5, r, light=0.55)
+    c.rect(11, 6, 14, 7, WHITE[2]); c.blob(14.5, 5.5, 1.3, 1.3, WHITE, light=0.8, noise=0)
+    c.blob(14.5, 8, 1.3, 1.3, WHITE, light=0.8, noise=0)
+
+
+@icon("raw_meat")
+def _(c):
+    meat(c, ramp("5a1418", "8e2430", "c4404a", "e87478", "ffb0b0"))
+
+
+@icon("cooked_meat")
+def _(c):
+    meat(c, ramp("3a1a0c", "6a3418", "945024", "bb7438", "d89a5c"))
+
+
+def bowl(c, inner):
+    c.blob(8, 9.5, 6.5, 4, WOOD, light=0.45)
+    c.blob(8, 8, 6, 2.4, inner, light=0.55, noise=0)
+
+
+@icon("wooden_bowl")
+def _(c):
+    bowl(c, WOOD[:3])
+
+
+@icon("bowl_water")
+def _(c):
+    bowl(c, WATER_G)
+
+
+@icon("boiled_water")
+def _(c):
+    bowl(c, WATER_G)
+    for x in (5, 8, 11):
+        c.put(x, 4, WHITE[2]); c.put(x + 1, 2, WHITE[1]); c.put(x, 0, WHITE[1])
+
+
+def tool(c, head):
+    c.line(3, 14, 12, 3, WOOD[2]); c.line(4, 14, 13, 3, WOOD[1])
+    head(c)
+
+
+@icon("axe")
+def _(c):
+    tool(c, lambda c: (c.blob(12, 4.5, 3, 3.5, STONE, light=0.6), c.line(14, 2, 15, 7, STONE[4])))
+
+
+@icon("pickaxe")
+def _(c):
+    tool(c, lambda c: (c.line(6, 1, 15, 6, STONE[2]), c.line(7, 1, 15, 5, STONE[4]), c.put(5, 1, STONE[3])))
+
+
+@icon("club")
+def _(c):
+    c.line(3, 14, 10, 6, WOOD[2]); c.blob(11.5, 4.5, 3.5, 3.5, WOOD, light=0.55)
+
+
+@icon("spear")
+def _(c):
+    c.line(2, 14, 12, 4, WOOD[2]); c.line(3, 14, 13, 4, WOOD[1])
+    for i in range(4):
+        c.line(12 + i * 0.5, 4 - i, 15 - i, 1 + i * 0.2, STONE[3 + (i % 2)])
+    c.put(11, 5, hexc("b08a4a")); c.put(12, 5, hexc("b08a4a"))
+
+
+@icon("campfire")
+def _(c):
+    s = Canvas(18, 16, 9); campfire(True)(s)
+    c.img.paste(s.img.resize((16, 14)), (0, 1), s.img.resize((16, 14)))
+
+
+def shrink(src_name, size=(16, 16), off=(0, 0)):
+    def fn(c):
+        im = SPRITES[src_name].img
+        w, h = im.size
+        sc = min(16 / w, 16 / h)
+        im = im.resize((max(1, int(w * sc)), max(1, int(h * sc))), 0)
+        c.img.paste(im, ((16 - im.size[0]) // 2, 16 - im.size[1]), im)
+    return fn
+
+
+for _it, _src in (("workbench", "workbench"), ("wood_floor", "floor_inner"), ("wood_wall", "wall_h"),
+                  ("wood_door", "wood_door"), ("chest", "chest"), ("wood_roof", "wood_roof"), ("bed", "bed"),
+                  ("table", "table"), ("chair", "chair"), ("shelf", "shelf"), ("lamp", "lamp")):
+    _c = Canvas(16, 16, 1)
+    shrink(_src)(_c)
+    SPRITES["icon_" + _it] = _c
+
+
+@icon("bandage")
+def _(c):
+    c.blob(7, 9, 5.5, 4.5, CLOTH, light=0.7); c.blob(7, 9, 2, 1.6, CLOTH, light=0.3, noise=0)
+    c.rect(10, 10, 15, 12, CLOTH[2]); c.hline(10, 15, 10, CLOTH[3])
+
+
+@icon("herbal_remedy")
+def _(c):
+    c.blob(8, 11, 6, 3.5, WOOD, light=0.45); c.blob(8, 9.5, 5, 2, LEAF, light=0.6, noise=0)
+    c.line(6, 9, 4, 3, LEAF[3]); c.line(9, 9, 11, 2, LEAF[4]); c.line(8, 9, 8, 4, LEAF[2])
+
+
+def potion(c, liquid, cork=WOOD):
+    c.rect(6, 1, 9, 3, cork[3]); c.rect(7, 4, 8, 5, BLUE[4])
+    c.blob(7.5, 10, 5, 5, ramp("8ab0c8", "b8d4e4", "e0f0f8"), light=0.6, noise=0)
+    c.blob(7.5, 11, 4, 3.4, liquid, light=0.55, noise=0)
+    c.put(5, 8, WHITE[3])
+
+
+@icon("medicine")
+def _(c):
+    c.box(3, 2, 12, 14, CLOTH, top=0.9, front=0.75, top_h=3)
+    c.rect(6, 6, 9, 13, BERRY[2]); c.rect(4, 8, 11, 11, BERRY[2])
+
+
+@icon("antidote")
+def _(c):
+    potion(c, ramp("1a5a3a", "2a8a52", "44b872", "7ee0a2"))
+
+
+# =====================================================================  ARAYÜZ (9 dilimli çerçeveler)
+@sprite("ui_panel", 24, 24)
+def _panel(c):
+    F = ramp("2a1a10", "4a3020", "6b4a2e", "8e6a42", "b08a5a")
+    P = ramp("c8b088", "dcc8a2", "e9dab8", "f3e8cc")
+    c.rect(0, 0, 23, 23, F[1])
+    c.rect(1, 1, 22, 22, F[3]); c.hline(1, 22, 1, F[4]); c.vline(1, 1, 22, F[4])
+    c.rect(3, 3, 20, 20, F[1])
+    for y in range(4, 20):
+        for x in range(4, 20):
+            c.put(x, y, c._shade(P, x, y, 0.6 + (c.rng.random() - 0.5) * 0.25))
+    for p in ((0, 0), (23, 0), (0, 23), (23, 23)):
+        c.put(*p, (0, 0, 0, 0))
+    for p in ((2, 2), (21, 2), (2, 21), (21, 21)):
+        c.put(*p, GOLD[3])
+
+
+@sprite("ui_panel_wood", 24, 24)
+def _panel_w(c):
+    F = ramp("1e120a", "3a2414", "5c3a20", "7e532f", "a06e40", "c08d58")
+    c.rect(0, 0, 23, 23, F[0])
+    c.rect(1, 1, 22, 22, F[3]); c.hline(1, 22, 1, F[5]); c.vline(1, 1, 22, F[4]); c.hline(1, 22, 22, F[1])
+    for y in range(2, 22, 3):
+        c.put(1, y, F[2])
+    c.rect(3, 3, 20, 20, F[1])
+    for y in range(4, 20):
+        for x in range(4, 20):
+            c.put(x, y, (34 + (x * 7 + y * 3) % 4, 24, 17, 246))
+    for p in ((0, 0), (23, 0), (0, 23), (23, 23)):
+        c.put(*p, (0, 0, 0, 0))
+    for p in ((2, 2), (21, 2), (2, 21), (21, 21)):
+        c.put(*p, GOLD[2])
+
+
+@sprite("ui_panel_dark", 24, 24)
+def _panel_d(c):
+    F = ramp("101418", "1c2228", "2a333c", "3c4855", "56667a")
+    c.rect(0, 0, 23, 23, F[0])
+    c.rect(1, 1, 22, 22, F[3]); c.hline(1, 22, 1, F[4])
+    c.rect(3, 3, 20, 20, (18, 24, 30, 235))
+    for p in ((0, 0), (23, 0), (0, 23), (23, 23)):
+        c.put(*p, (0, 0, 0, 0))
+
+
+def button(c, F, pressed=False):
+    c.rect(0, 0, 15, 15, F[0])
+    c.rect(1, 1, 14, 14, F[2] if not pressed else F[1])
+    if not pressed:
+        c.hline(1, 14, 1, F[4]); c.vline(1, 1, 14, F[3]); c.hline(1, 14, 14, F[1])
+    else:
+        c.hline(1, 14, 14, F[3])
+    for p in ((0, 0), (15, 0), (0, 15), (15, 15)):
+        c.put(*p, (0, 0, 0, 0))
+
+
+BTN_G = ramp("142614", "2a4a24", "3e6a32", "56893f", "7aab58")
+BTN_R = ramp("2a1010", "5a2020", "7e2e2a", "a04038", "c4644e")
+BTN_W = ramp("2a1a10", "5c3a20", "7e532f", "a06e40", "c79a68")
+for _n, _r in (("ui_btn", BTN_G), ("ui_btn_red", BTN_R), ("ui_btn_wood", BTN_W)):
+    _c = Canvas(16, 16, 1); button(_c, _r); put_sprite(_n, _c)
+    _c = Canvas(16, 16, 1); button(_c, _r, True); put_sprite(_n + "_down", _c)
+
+
+@sprite("ui_slot", 18, 18)
+def _slot(c):
+    S = ramp("1a1410", "2e241a", "4a3a2a", "6b5a44")
+    c.rect(0, 0, 17, 17, S[0]); c.rect(1, 1, 16, 16, S[2]); c.rect(2, 2, 15, 15, (30, 24, 18, 220))
+    c.hline(1, 16, 16, S[3]); c.vline(16, 1, 16, S[3])
+    for p in ((0, 0), (17, 0), (0, 17), (17, 17)):
+        c.put(*p, (0, 0, 0, 0))
+
+
+@sprite("ui_slot_sel", 18, 18)
+def _slot_sel(c):
+    _slot(c)
+    for i in range(18):
+        for (x, y) in ((i, 0), (i, 17), (0, i), (17, i)):
+            c.put(x, y, GOLD[3])
+    for p in ((1, 1), (16, 1), (1, 16), (16, 16)):
+        c.put(*p, GOLD[4])
+
+
+@sprite("ui_round", 20, 20)
+def _round(c):
+    R = ramp("0c1410", "1a2a20", "2a4030", "3e5a44", "5a7a5e")
+    c.blob(10, 10, 9.6, 9.6, R, light=0.45, noise=0)
+    for y in range(20):
+        for x in range(20):
+            dx, dy = x + 0.5 - 10, y + 0.5 - 10
+            d = math.hypot(dx, dy)
+            if 8.6 < d <= 9.7:
+                c.put(x, y, R[4] if dy < 0 else R[1])
+
+
+# =====================================================================  HUD ikonları (10×10)
+def hud_icon(name):
+    def deco(fn):
+        c = Canvas(10, 10, 3)
+        fn(c)
+        c.outline(0.45)
+        SPRITES["hud_" + name] = c
+        return fn
+    return deco
+
+
+@hud_icon("health")
+def _(c):
+    R = ramp("5a0c14", "9a1a28", "d8303c", "f06a6a", "ffb0b0")
+    c.blob(3.2, 3.6, 2.6, 2.4, R, light=0.7, noise=0); c.blob(6.8, 3.6, 2.6, 2.4, R, light=0.6, noise=0)
+    for y in range(4, 9):
+        w = 9 - y
+        c.hline(5 - w, 4 + w, y, R[2])
+
+
+@hud_icon("hunger")
+def _(c):
+    c.blob(4, 5, 3.4, 3, ramp("6a3418", "945024", "bb7438", "d89a5c"), light=0.6, noise=0)
+    c.line(6, 6, 9, 9, WHITE[2])
+
+
+@hud_icon("thirst")
+def _(c):
+    for y in range(1, 9):
+        w = 0 if y < 3 else (1 if y < 5 else 3 - (y - 6 if y > 6 else 0))
+        c.hline(5 - w, 4 + w, y, BLUE[3 if y < 6 else 2])
+    c.put(4, 5, BLUE[4])
+
+
+@hud_icon("stamina")
+def _(c):
+    for x, y in ((6, 0), (5, 1), (5, 2), (4, 3), (3, 4), (4, 4), (5, 4), (6, 4), (5, 5), (4, 6), (4, 7), (3, 8)):
+        c.put(x, y, GOLD[3])
+    c.put(5, 1, GOLD[4])
+
+
+@hud_icon("temp")
+def _(c):
+    c.rect(4, 1, 5, 6, CLOTH[2]); c.blob(4.5, 7.5, 2, 1.8, BERRY, light=0.6, noise=0); c.vline(4, 3, 6, BERRY[2])
+
+
+# =====================================================================  YAZMA
+def write_all():
+    os.makedirs(OUT, exist_ok=True)
+    for name, c in SPRITES.items():
+        im = c.img
+        if name.startswith("ui_"):
+            im = im.resize((im.size[0] * 3, im.size[1] * 3), 0)   # 9 dilim için keskin büyütme
+        im.save(os.path.join(OUT, name + ".png"))
+    index = {}
+    blob = bytearray()
+    for name, variants in TILES.items():
+        index[name] = []
+        for c in variants:
+            index[name].append(len(blob))
+            blob += bytes_bottom_up(c.img)
+    with open(os.path.join(OUT, "tiles.bin"), "wb") as f:
+        f.write(bytes(blob))
+    with open(os.path.join(OUT, "tiles.json"), "w") as f:
+        json.dump({"size": 16, "tiles": index}, f)
+    print("%d sprite, %d karo türü yazıldı" % (len(SPRITES), len(TILES)))
+
+
+def preview(path, scale=4):
+    """Bütün sprite ve karoları büyütülmüş tek bir sayfada gösterir (kontrol için)."""
+    from PIL import Image, ImageDraw
+    items = list(SPRITES.items())
+    cols = 10
+    cell = 40 * scale // 2
+    rows = (len(items) + cols - 1) // cols
+    tile_rows = len(TILES)
+    sheet = Image.new("RGBA", (cols * cell, rows * cell + tile_rows * 16 * scale + 20), (70, 110, 60, 255))
+    for i, (name, c) in enumerate(items):
+        im = c.img.resize((c.w * scale // 2 * 2 // 2 * 1, c.h * scale // 2 * 2 // 2 * 1), 0) if False else \
+            c.img.resize((c.w * scale // 2, c.h * scale // 2), 0)
+        x, y = (i % cols) * cell, (i // cols) * cell
+        sheet.paste(im, (x + (cell - im.size[0]) // 2, y + (cell - im.size[1]) // 2), im)
+    y0 = rows * cell + 10
+    for r, (name, variants) in enumerate(TILES.items()):
+        for v, c in enumerate(variants):
+            for k in range(2):
+                im = c.img.resize((16 * scale, 16 * scale), 0)
+                sheet.paste(im, ((v * 2 + k) * 16 * scale, y0 + r * 16 * scale))
+    sheet.save(path)
+
+
+if __name__ == "__main__":
+    make_tiles()
+    write_all()
+    if len(sys.argv) > 1:
+        preview(sys.argv[1])

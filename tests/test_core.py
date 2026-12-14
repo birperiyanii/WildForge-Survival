@@ -1490,6 +1490,157 @@ class TestV010(unittest.TestCase):
         print("\n  keşif: %d chunk keşfedildi, en kötü kare %.1f ms" % (len(g.world.explored), worst * 1000))
 
 
+class TestBeta006(unittest.TestCase):
+    def test_mode_rules_isolated(self):
+        from game.modes import MODES, rules_for
+        self.assertEqual(len(MODES), 5)
+        self.assertTrue(rules_for("brutal")["permadeath"])
+        self.assertFalse(rules_for("infinite")["permadeath"])
+        self.assertFalse(rules_for("peaceful")["hostile"])
+        self.assertTrue(rules_for("creative")["creative"])
+        self.assertFalse(rules_for("infinite")["creative"])
+        r = rules_for("creative", {"needs": True})
+        self.assertTrue(r["needs"])
+        self.assertFalse(rules_for("infinite", {"needs": False, "hostile": False})["hostile"] is False)
+
+    def test_brutal_permadeath(self):
+        g = Game(seed=1, mode="brutal")
+        quiet(g)
+        g.player.health = -1
+        g.update(0.1)
+        self.assertTrue(g.dead and g.game_over)
+        self.assertFalse(g.respawn())
+        self.assertTrue(g.dead)
+
+    def test_infinite_respawn_still_works(self):
+        g = Game(seed=1, mode="infinite")
+        quiet(g)
+        g.player.health = -1
+        g.update(0.1)
+        self.assertFalse(g.game_over)
+        g.respawn()
+        self.assertFalse(g.dead)
+
+    def test_peaceful_no_threats_no_needs(self):
+        g = Game(seed=2, mode="peaceful")
+        self.assertFalse(any(a.kind == "wolf" for a in g.animals.animals))
+        g.animals.animals = [Animal("wolf", g.player.x + 40, g.player.y, g.rng)]
+        g.time = 0.95
+        h0 = g.player.health
+        for _ in range(300):
+            g.update(0.1)
+        self.assertEqual(g.player.health, h0)
+        self.assertEqual(g.player.hunger, 100)
+        self.assertFalse(g.health.conditions)
+        self.assertAlmostEqual(g.health.body_temp, 37.0)
+
+    def test_apocalypse_harder(self):
+        inf, apo = Game(seed=3), Game(seed=3, mode="apocalypse")
+        self.assertLess(len(apo.world.objects), len(inf.world.objects) * 0.8)   # kıt kaynak
+        apo.time = inf.time = 0.24
+        self.assertTrue(apo.is_night())
+        self.assertFalse(inf.is_night())
+        for g in (inf, apo):
+            quiet(g)
+            g.player.hunger = 100
+            for _ in range(100):
+                g.update(0.1)
+        self.assertLess(apo.player.hunger, inf.player.hunger)
+        apo.day = 11
+        self.assertAlmostEqual(apo.animals.power(), 1.6)
+        w = Animal("wolf", apo.player.x + 15, apo.player.y, apo.rng)
+        apo.animals.animals = [w]
+        hp = apo.player.health
+        apo.player.invuln = 0
+        apo.update(0.05)
+        self.assertGreaterEqual(hp - apo.player.health, 9 * 1.5 * 1.6 - 0.01)
+
+    def test_creative_free(self):
+        g = Game(seed=4, mode="creative")
+        quiet(g)
+        self.assertEqual(g.craft_status("chest"), "ok")         # tezgâh ve malzeme gerekmez
+        self.assertTrue(g.craft("chest"))
+        g.update_crafting(1)
+        self.assertEqual(g.inventory.count("chest"), 1)
+        g.build_toggle(True); g.build_select("wood_wall")
+        self.assertEqual(g.build_cost("wood_wall"), {})
+        self.assertTrue(g.creative_supply())
+        self.assertEqual(g.inventory.count("wood"), 50)
+        g.set_option("needs", True)
+        self.assertTrue(g.rules["needs"])
+        g2 = Game.from_save(g.to_save())
+        self.assertEqual(g2.mode, "creative")
+        self.assertTrue(g2.rules["needs"])
+
+    def test_mode_saved_and_legacy_mode(self):
+        g = Game(seed=5, mode="apocalypse", name="Deneme")
+        g2 = Game.from_save(g.to_save())
+        self.assertEqual((g2.mode, g2.world_name), ("apocalypse", "Deneme"))
+        self.assertAlmostEqual(g2.world.scarcity, 0.35)
+        data = g.to_save()
+        data["mode"] = "infinite_survival"
+        self.assertEqual(Game.from_save(data).mode, "infinite")
+
+    def test_running(self):
+        g = Game(seed=6)
+        quiet(g)
+        x0 = g.player.x
+        st = g.health.stamina
+        p = g.player
+        tx, ty = int(p.x // TILE), int(p.y // TILE)
+        for dx in range(-1, 12):
+            for dy in (-1, 0, 1):
+                g.world.set_tile(tx + dx, ty + dy, GRASS)
+                o = g.world.obj_at(tx + dx, ty + dy)
+                if o:
+                    g.world.remove_object(o)
+        g.update(0.1, 1.0, 0, run=True)
+        self.assertTrue(g.running)
+        self.assertGreater(g.player.x - x0, C.PLAYER_SPEED * 0.1 * 1.4)
+        self.assertLess(g.health.stamina, st)
+        g.update(0.1, 0.5, 0)
+        self.assertFalse(g.running)
+
+    def test_journal(self):
+        g = Game(seed=7)
+        quiet(g)
+        g.animals.animals = [Animal("deer", g.player.x + 100, g.player.y, g.rng)]
+        g.inventory.add("berry", 2)
+        g.update_journal()
+        self.assertIn("green_forest", g.journal["biomes"])
+        self.assertIn("deer", g.journal["creatures"])
+        self.assertIn("berry", g.journal["items"])
+        self.assertTrue(g.journal["events"])
+        g2 = Game.from_save(g.to_save())
+        self.assertIn("deer", g2.journal["creatures"])
+
+
+class TestWorldStore(unittest.TestCase):
+    def test_slots_and_legacy(self):
+        from game.worlds import WorldStore
+        with tempfile.TemporaryDirectory() as d:
+            g = Game(seed=11)
+            old = g.to_save()
+            del old["world_name"]                # v0.1.0 kayıtlarında ad yoktu
+            write_save(os.path.join(d, "wildforge_save.json"), old)
+            st = WorldStore(d)
+            lst = st.list()
+            self.assertEqual(len(lst), 1)
+            self.assertEqual(lst[0]["name"], "Eski Dünyam")
+            g2 = Game(seed=12, mode="brutal", name="Çılgın Şövalye")
+            wid = st.new_id(g2.world_name)
+            self.assertEqual(wid, "cilgin-sovalye")
+            st.save(wid, g2.to_save())
+            self.assertEqual(st.new_id(g2.world_name), "cilgin-sovalye-2")
+            names = [w["name"] for w in st.list()]
+            self.assertEqual(names[0], "Çılgın Şövalye")
+            self.assertEqual(Game.from_save(st.load(wid)).mode, "brutal")
+            st.delete(wid)
+            self.assertEqual(len(st.list()), 1)
+            WorldStore(d)                       # ikinci açılış eski kaydı tekrar taşımaz
+            self.assertEqual(len(WorldStore(d).list()), 1)
+
+
 class TestLongRun(unittest.TestCase):
     def test_30_minutes_random_play(self):
         """30 dakikalık oyun süresi rastgele girdilerle: çökme, NaN, sızıntı yok."""

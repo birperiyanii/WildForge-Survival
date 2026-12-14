@@ -12,7 +12,7 @@ from kivy.uix.widget import Widget
 from game.config import TILE, CAMPFIRE_LIGHT
 from game.entities import SPECS
 from game.world import STRUCTURES
-from .sprites import build_chunk_texture
+from .sprites import build_chunk_texture, PS
 from game.config import CHUNK
 
 DARK_W, DARK_H = 64, 36
@@ -141,7 +141,9 @@ class WorldView(Widget):
 
     def _resize(self, *a):
         # Küçük ekranda da yaklaşık 13 karo yükseklik görünür
-        self.zoom = max(1.0, self.height / (TILE * 13.0))
+        # Piksel kaymasını önlemek için ölçek, sanat pikseli tam sayı olacak biçimde yuvarlanır
+        z = max(1.0, self.height / (TILE * 12.0))
+        self.zoom = max(0.5, round(z * PS) / PS)
         self.bg.size = self.size
         self.dark_rect.size = self.size
         self.flash_rect.size = self.size
@@ -170,8 +172,8 @@ class WorldView(Widget):
         p = g.player
         z = self.zoom
         vw, vh = self.width / z, self.height / z
-        self.cam_x = p.x - vw / 2
-        self.cam_y = p.y - vh / 2
+        self.cam_x = round((p.x - vw / 2) * z) / z
+        self.cam_y = round((p.y - vh / 2) * z) / z
         self.scale.x = self.scale.y = z
         self.trans.x = -self.cam_x
         self.trans.y = -self.cam_y
@@ -260,7 +262,7 @@ class WorldView(Widget):
             hop = math.sin(max(0.0, d["pop"]) / 0.35 * math.pi) * 10 if d["pop"] > 0 else 0
             bob = math.sin(bob_t * 3 + d["id"]) * 1.5
             xp.draw(sp.shadow, d["x"] - 7, d["y"] - 4, 14, 5, (1, 1, 1, 1))
-            xp.draw(sp.icons[d["item"]], d["x"] - 8, d["y"] - 2 + hop + bob, 16, 16)
+            xp.draw(sp.icon(d["item"]), round(d["x"] - 10), round(d["y"] - 2 + hop + bob), 20, 20)
             if d["n"] > 1:
                 tex = self._text_tex(str(d["n"]), 10)
                 xp.draw(tex, d["x"] + 2, d["y"] - 6 + hop + bob, tex.width / 2, tex.height / 2)
@@ -281,7 +283,7 @@ class WorldView(Widget):
         tex = self._piece_tex(kind, tx, ty, rot)
         rgba = (0.4, 1, 0.4, 0.65) if ok else (1, 0.3, 0.3, 0.65)
         pool.draw(sp.white, tx * TILE, ty * TILE, TILE, TILE, (rgba[0], rgba[1], rgba[2], 0.25))
-        pool.draw(tex, tx * TILE, ty * TILE, TILE, tex.height / 2, rgba)
+        self._put(pool, tex, (tx + 0.5) * TILE, ty * TILE, rgba)
 
     def _piece_tex(self, kind, tx, ty, rot, state=""):
         """Duvar/kapı için komşulara göre yatay/dikey görünüm seçer."""
@@ -297,13 +299,21 @@ class WorldView(Widget):
             return sp.tex["bed_v" if rot else "bed"]
         return sp.tex[kind]
 
+    def _put(self, pool, tex, cx, by, rgba=(1, 1, 1, 1), flip=False, lift=0):
+        """Dokuyu yatayda cx'e ortalayıp tabanı by'ye oturtarak çizer (sanat pikseline hizalı)."""
+        w, h = tex.width * PS, tex.height * PS
+        x = round((cx - w / 2) / PS) * PS
+        pool.draw(tex, x, by - lift, w, h, rgba, flip)
+
     def _draw_obj(self, pool, obj):
         sp = self.sprites
-        tex = sp.obj_texture(obj)
-        x, y = obj["tx"] * TILE, obj["ty"] * TILE
-        shake = self.game.hit_fx.get(obj["id"], 0)
+        g = self.game
+        tex = sp.obj_texture(obj, g.play_time)
+        cx = (obj["tx"] + 0.5) * TILE
+        by = obj["ty"] * TILE
+        shake = g.hit_fx.get(obj["id"], 0)
         if shake:
-            x += math.sin(shake * 90) * 2
+            cx += math.sin(shake * 90) * 2
         k = obj["kind"]
         rgba = (1, 1, 1, 1)
         if k in ("tree", "rock", "boulder", "stump"):
@@ -312,44 +322,48 @@ class WorldView(Widget):
             if r < 1:   # hasar aldıkça koyulaşır
                 v = 0.6 + 0.4 * r
                 rgba = (v + 0.1 * (1 - r), v, v, 1)
-        if k == "tree":
-            pool.draw(tex, x, y - 4, TILE, 48, rgba)
-        elif k == "wood_wall":
-            l, r, d, u = self.game.world.wall_mask(obj["tx"], obj["ty"])
+        if k == "wood_wall":
+            l, r_, d, u = g.world.wall_mask(obj["tx"], obj["ty"])
             rot = obj.get("rot", 0)
-            hor = l or r or (not (u or d) and rot == 0)
-            ver = u or d or (not (l or r) and rot == 1)
-            if hor:
-                pool.draw(sp.tex["wall_h"], x, y, TILE, 40)
+            hor = l or r_ or (not (u or d) and rot == 0)
+            ver = u or d or (not (l or r_) and rot == 1)
             if ver:
-                pool.draw(sp.tex["wall_v"], x, y, TILE, 40)
+                self._put(pool, sp.tex["wall_v"], cx, by)
+            if hor:
+                self._put(pool, sp.tex["wall_h"], cx, by)
         elif k == "wood_door":
-            t = self._piece_tex(k, obj["tx"], obj["ty"], obj.get("rot", 0), obj["state"])
-            pool.draw(t, x, y, TILE, 40)
-        elif k == "lamp":
-            pool.draw(tex, x, y, TILE, 40)
+            self._put(pool, self._piece_tex(k, obj["tx"], obj["ty"], obj.get("rot", 0), obj["state"]), cx, by)
+        elif k == "tree":
+            self._put(pool, tex, cx, by, rgba, lift=6)
         else:
-            pool.draw(tex, x, y, TILE, TILE, rgba)
+            self._put(pool, tex, cx, by + 2, rgba, lift=0)
 
     def _draw_animal(self, pool, a):
         f = int(a.anim * 2) % 2 if abs(a.vx) + abs(a.vy) > 1 else 0
         tex = self.sprites.tex["%s_%d" % (a.kind, f)]
-        s = {"rabbit": 26, "deer": 40, "fox": 30, "wolf": 38}[a.kind]
         rgba = (1, 0.5, 0.5, 1) if a.hurt > 0 else (1, 1, 1, 1)
-        pool.draw(tex, a.x - s / 2, a.y - a.radius - 2, s, s, rgba, flip=a.face_left)
+        self._put(pool, tex, a.x, a.y - a.radius - 3, rgba, flip=a.face_left)
 
     def _draw_player(self, pool, p):
-        f = int(p.anim) % 2 if p.moving else 0
+        f = (1 + int(p.anim) % 2) if p.moving else 0
         tex = self.sprites.tex["player_%s_%d" % (p.dir, f)]
         blink = p.invuln > 0 and int(p.invuln * 8) % 2 == 0
-        rgba = (1, 1, 1, 0.5 if blink else 1)
-        pool.draw(tex, p.x - 16, p.y - p.radius - 3, 32, 36, rgba)
-        it = self.game.selected_item()
-        if it and self.game.selected_item() in self.sprites.icons and it in ("axe", "pickaxe", "club", "spear"):
-            fx, fy = p.facing
-            swing = 1.0 if p.action_cd > 0.2 else 0.0
-            pool.draw(self.sprites.icons[it], p.x + fx * (10 + swing * 6) - 8 + (8 if fx == 0 else 0),
-                      p.y + fy * (6 + swing * 6) - 2, 16, 16, flip=(p.dir == "left"))
+        rgba = (1, 0.6, 0.6, 1) if p.hurt_flash > 0 else (1, 1, 1, 0.5 if blink else 1)
+        g = self.game
+        it = g.selected_item()
+        tool_tex = self.sprites.icons.get(it) if it in ("axe", "pickaxe", "club", "spear") else None
+        fx, fy = p.facing
+        swing = 1.0 if p.action_cd > 0.15 else 0.0
+        def tool():
+            if tool_tex is not None:
+                tx = p.x + fx * (8 + swing * 6)
+                ty = p.y + 4 + fy * (2 + swing * 4)
+                pool.draw(tool_tex, round(tx - 12), round(ty), 24, 24, (1, 1, 1, 1), flip=(p.dir == "left"))
+        if p.dir == "up":
+            tool()
+        self._put(pool, tex, p.x, p.y - p.radius - 2, rgba)
+        if p.dir != "up":
+            tool()
 
     def _draw_rain(self, g):
         rp = self.rain_pool

@@ -101,9 +101,10 @@ class World:
     çevresinde yüklenir, uzaklaşınca bellekten atılır. Oyuncu değişiklikleri (modified,
     removed, placed, drops, regrow) her zaman bellekte kalır ve kayda yazılır."""
 
-    def __init__(self, seed, gen_version=None):
+    def __init__(self, seed, gen_version=None, scarcity=0.0):
         from .config import WORLDGEN_VERSION
         self.seed = seed
+        self.scarcity = float(scarcity)
         self.gen_version = WORLDGEN_VERSION if gen_version is None else int(gen_version)
         self.w = WORLD_W            # yalnızca gen_version 1 sınırları için
         self.h = WORLD_H
@@ -272,6 +273,8 @@ class World:
                 kind = self.gen_object_kind(tx, ty, t)
                 if not kind or (abs(tx - sx) <= 2 and abs(ty - sy) <= 2):
                     continue
+                if self.scarcity and hash2(self.s_obj + 9, tx, ty) < self.scarcity:
+                    continue          # Kıyamet: kaynaklar daha kıt
                 oid = "g:%d:%d" % (tx, ty)
                 if oid in self.removed or oid in self.objects:
                     continue

@@ -198,6 +198,17 @@ class Health:
     def update(self, dt, moving, sitting, sheltered, warm, near_water):
         g = self.game
         p = g.player
+        if not g.rules["needs"]:
+            # Barışçıl / Yaratıcı: sıcaklık, hastalık ve beslenme baskısı yok
+            self.rain = weather_rain(g.seed, g.day, g.time)
+            self.body_temp, self.wet, self.contamination, self.cold_exposure = 37.0, 0.0, 0.0, 0.0
+            self.nutrition = 100.0
+            if self.conditions:
+                self.conditions.clear()
+            self.effects = self._effects()
+            self.stamina = min(100.0, self.stamina + 6.0 * dt)
+            p.max_health = 100.0
+            return
         self.rain = weather_rain(g.seed, g.day, g.time)
         roofed = sheltered or g.world.roof_at(int(p.x // 32), int(p.y // 32)) is not None
         # Islaklık

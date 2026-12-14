@@ -12,29 +12,35 @@ from kivy.uix.widget import Widget
 from game.items import ITEMS, CATEGORY_NAMES
 from game.recipes import RECIPES, RECIPE_BY_ID, STATIONS
 from game.game_state import HOTBAR
-from .hud import SlotView, flat_button
+from .hud import SlotView, flat_button, PANEL_BORDER, TEXT_LIGHT
+from .sprites import ui_path
+
+GOLD_TXT = (1.0, 0.86, 0.45, 1)
 
 
 def title_label(text):
-    return Label(text=text, font_size=sp(19), bold=True, size_hint_y=None, height=dp(34))
+    return Label(text=text, font_size=sp(20), bold=True, size_hint_y=None, height=dp(36), color=GOLD_TXT,
+                 outline_width=2, outline_color=(0.12, 0.07, 0.03, 1), markup=True)
 
 
 class BasePanel(ModalView):
+    """Bütün pencerelerin ortak pixel art çerçevesi (koyu ahşap)."""
+
     def __init__(self, screen, **kw):
         kw.setdefault("size_hint", (0.92, 0.9))
         kw.setdefault("auto_dismiss", False)
-        super().__init__(background_color=(0, 0, 0, 0.55), **kw)
+        super().__init__(background=ui_path("ui_panel_wood"), border=PANEL_BORDER,
+                         background_color=(1, 1, 1, 1), overlay_color=(0, 0, 0, 0.55), **kw)
         self.screen = screen
         self.game = screen.game
-        self.root_box = BoxLayout(orientation="vertical", padding=dp(10), spacing=dp(8))
+        self.root_box = BoxLayout(orientation="vertical", padding=(dp(22), dp(18)), spacing=dp(8))
         self.add_widget(self.root_box)
 
     def close_row(self, extra=()):
         row = BoxLayout(size_hint_y=None, height=dp(48), spacing=dp(8))
         for b in extra:
             row.add_widget(b)
-        close = flat_button("Kapat")
-        close.background_color = (0.45, 0.2, 0.2, 0.95)
+        close = flat_button("Kapat", style="red")
         close.bind(on_release=lambda *a: self.dismiss())
         row.add_widget(close)
         return row
@@ -160,7 +166,7 @@ class CraftPanel(BasePanel):
         head.add_widget(self.title)
         self.tabs = {}
         for key, text in (("all", "Tümü"), ("ok", "Üretilebilir"), (None, "El ile"), ("workbench", "Tezgâh")):
-            b = Button(text=text, font_size=sp(13), background_normal="")
+            b = flat_button(text, style="wood", font_size=sp(13))
             b.bind(on_release=lambda btn, k=key: self._set_filter(k))
             head.add_widget(b)
             self.tabs[key] = b
@@ -177,7 +183,12 @@ class CraftPanel(BasePanel):
         qbox.add_widget(self.queue_box)
         body.add_widget(qbox)
         self.root_box.add_widget(body)
-        self.root_box.add_widget(self.close_row())
+        extra = ()
+        if self.game.rules["creative"]:
+            sup = flat_button("Malzeme Kutusu", style="wood")
+            sup.bind(on_release=lambda *a: (self.game.creative_supply(), self.refresh()))
+            extra = (sup,)
+        self.root_box.add_widget(self.close_row(extra))
         self._qsig = None
         self.refresh()
         from kivy.clock import Clock
@@ -201,7 +212,9 @@ class CraftPanel(BasePanel):
         self.title.text = "Üretim  [size=13][color=%s]%s[/color][/size]" % (
             ("88ee88", "Tezgâh yakında") if bench else ("aaaaaa", "Tezgâh uzakta"))
         for k, b in self.tabs.items():
-            b.background_color = (0.3, 0.5, 0.3, 1) if k == self.filter else (0.2, 0.22, 0.2, 0.9)
+            nm = "ui_btn" if k == self.filter else "ui_btn_wood"
+            b.background_normal = ui_path(nm)
+            b.background_down = ui_path(nm + "_down")
         self.list.clear_widgets()
         inv = g.inventory
         recipes = sorted(RECIPES, key=lambda r: ({"ok": 0, "queue": 1, "materials": 2, "station": 3}[g.craft_status(r["id"])],
@@ -246,8 +259,7 @@ class CraftPanel(BasePanel):
             lbl = Label(font_size=sp(13), markup=True, halign="left", valign="middle")
             lbl.bind(size=lambda l, s: setattr(l, "text_size", s))
             row.add_widget(lbl)
-            x = Button(text="X", size_hint_x=None, width=dp(36), background_normal="",
-                       background_color=(0.5, 0.2, 0.2, 1))
+            x = flat_button("X", style="red", size_hint_x=None, width=dp(40))
             x.bind(on_release=lambda btn, idx=i: self._cancel(idx))
             row.add_widget(x)
             self.queue_box.add_widget(row)
@@ -335,18 +347,38 @@ class ChestPanel(BasePanel):
 # ---------------------------------------------------------------- duraklatma / ölüm
 class PauseMenu(BasePanel):
     def __init__(self, screen, **kw):
-        super().__init__(screen, size_hint=(0.45, 0.8), **kw)
+        super().__init__(screen, size_hint=(0.5, 0.92), **kw)
         g = self.game
+        from game.modes import MODES
         self.root_box.add_widget(title_label("Duraklatıldı"))
-        self.root_box.add_widget(Label(text="%s  ·  %s\nDünya seed: %d\nKeşfedilen bölge: %d chunk" % (
-            g.clock_text(), g.biome_name(), g.seed, len(g.world.explored)), font_size=sp(13),
-            size_hint_y=None, height=dp(58), halign="center"))
-        for text, fn in (("Devam Et", self.dismiss), ("Kaydet", screen.save_game),
-                         ("Son Kaydı Yükle", screen.load_game), ("Kaydet ve Ana Menü", screen.to_menu)):
-            b = flat_button(text, size_hint_y=None, height=dp(50))
+        self.root_box.add_widget(Label(text="[b]%s[/b]  ·  %s\n%s  ·  %s\nSeed: %d  ·  Keşfedilen bölge: %d chunk" % (
+            g.world_name, MODES[g.mode]["name"], g.clock_text(), g.biome_name(), g.seed, len(g.world.explored)),
+            font_size=sp(13), size_hint_y=None, height=dp(62), halign="center", markup=True, color=TEXT_LIGHT))
+        items = [("Devam Et", self.dismiss, "green"), ("Kaydet", screen.save_game, "wood"),
+                 ("Ayarlar", lambda: screen.app.open_settings_panel(screen), "wood")]
+        if g.mode != "brutal":
+            items.append(("Son Kaydı Yükle", screen.load_game, "wood"))
+        items.append(("Kaydet ve Ana Menü", screen.to_menu, "red"))
+        for text, fn, style in items:
+            b = flat_button(text, style=style, size_hint_y=None, height=dp(46))
             b.bind(on_release=lambda btn, f=fn: self._run(f))
             self.root_box.add_widget(b)
+        if g.mode == "creative":
+            row = BoxLayout(size_hint_y=None, height=dp(42), spacing=dp(6))
+            for key, label in (("needs", "Açlık"), ("hostile", "Tehditler")):
+                on = g.rules[key]
+                t = flat_button("%s: %s" % (label, "Açık" if on else "Kapalı"), style="green" if on else "wood",
+                                font_size=sp(13))
+                t.bind(on_release=lambda btn, k=key, lb=label: self._toggle(btn, k, lb))
+                row.add_widget(t)
+            self.root_box.add_widget(row)
         self.root_box.add_widget(Widget())
+
+    def _toggle(self, btn, key, label):
+        g = self.game
+        g.set_option(key, not g.rules[key])
+        on = g.rules[key]
+        btn.text = "%s: %s" % (label, "Açık" if on else "Kapalı")
 
     def _run(self, fn):
         if fn is not self.dismiss:
@@ -429,15 +461,27 @@ class HealthPanel(BasePanel):
 
 class DeathPanel(BasePanel):
     def __init__(self, screen, **kw):
-        super().__init__(screen, size_hint=(0.5, 0.6), **kw)
-        self.background_color = (0.25, 0, 0, 0.7)
-        self.root_box.add_widget(Label(text="[b]Öldün[/b]", markup=True, font_size=sp(30)))
-        self.root_box.add_widget(Label(text="Sebep: %s\n\nEnvanterin ve dünyan korunuyor." % self.game.death_cause,
-                                       font_size=sp(15), halign="center"))
-        b = flat_button("Yeniden Doğ", size_hint_y=None, height=dp(54))
-        b.bind(on_release=lambda *a: self._respawn())
+        super().__init__(screen, size_hint=(0.55, 0.66), **kw)
+        self.overlay_color = (0.3, 0, 0, 0.55)
+        g = self.game
+        over = g.game_over
+        self.root_box.add_widget(Label(text="[b]%s[/b]" % ("Macera Sona Erdi" if over else "Öldün"), markup=True,
+                                       font_size=sp(30), color=(1, 0.45, 0.4, 1)))
+        if over:
+            info = "Sebep: %s\n\nAcımasız modda ölüm kalıcıdır.\n%d gün hayatta kaldın. Bu dünya silindi." % (
+                g.death_cause, g.day)
+        else:
+            info = "Sebep: %s\n\nEnvanterin ve dünyan korunuyor." % g.death_cause
+        self.root_box.add_widget(Label(text=info, font_size=sp(15), halign="center", color=TEXT_LIGHT))
+        b = flat_button("Ana Menü" if over else "Yeniden Doğ", style="red" if over else "green",
+                        size_hint_y=None, height=dp(54))
+        b.bind(on_release=lambda *a: self._go())
         self.root_box.add_widget(b)
 
-    def _respawn(self):
-        self.game.respawn()
-        self.dismiss()
+    def _go(self):
+        if self.game.game_over:
+            self.dismiss()
+            self.screen.end_adventure()
+        else:
+            self.game.respawn()
+            self.dismiss()

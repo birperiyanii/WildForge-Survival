@@ -10,17 +10,14 @@ from kivy.uix.scrollview import ScrollView
 
 from game.game_state import BUILD_PIECES
 from game.items import ITEMS
-from .hud import SlotView, flat_button
+from .hud import SlotView, flat_button, panel_bg
 
 
 class BuildBar(BoxLayout):
     def __init__(self, screen, **kw):
-        super().__init__(orientation="vertical", spacing=dp(4), padding=dp(6), **kw)
+        super().__init__(orientation="vertical", spacing=dp(4), padding=(dp(14), dp(10)), **kw)
         self.screen = screen
-        with self.canvas.before:
-            Color(0, 0, 0, 0.55)
-            self._bg = RoundedRectangle(radius=[dp(10)])
-        self.bind(pos=self._bgl, size=self._bgl)
+        panel_bg(self, "ui_panel_wood")
         self.info = Label(text="", markup=True, font_size=sp(13), size_hint_y=None, height=dp(22),
                           halign="left", valign="middle")
         self.info.bind(size=lambda l, s: setattr(l, "text_size", s))
@@ -41,20 +38,15 @@ class BuildBar(BoxLayout):
         self.b_rot = flat_button("Döndür")
         self.b_rot.bind(on_release=lambda *a: self._game().build_rotate())
         self.b_ok = flat_button("Yerleştir")
-        self.b_ok.background_color = (0.2, 0.5, 0.25, 0.95)
         self.b_ok.bind(on_release=self._confirm)
         self.b_rm = flat_button("Kaldırma Modu")
         self.b_rm.bind(on_release=self._toggle_remove)
-        b_exit = flat_button("Çık")
-        b_exit.background_color = (0.45, 0.2, 0.2, 0.95)
+        b_exit = flat_button("Çık", style="red")
         b_exit.bind(on_release=lambda *a: self.screen.toggle_build(False))
         for b in (self.b_rot, self.b_ok, self.b_rm, b_exit):
             btns.add_widget(b)
         self.add_widget(btns)
         self._sig = None
-
-    def _bgl(self, *a):
-        self._bg.pos, self._bg.size = self.pos, self.size
 
     def _game(self):
         return self.screen.game
@@ -92,7 +84,10 @@ class BuildBar(BoxLayout):
                 s._iconc.a = 1 if g.build_cost(it) is not None else 0.35
             self.b_rm.text = "İnşa Modu" if b["remove"] else "Kaldırma Modu"
             self.b_ok.text = "Kaldır" if b["remove"] else "Yerleştir"
-            self.b_ok.background_color = (0.6, 0.2, 0.2, 0.95) if b["remove"] else (0.2, 0.5, 0.25, 0.95)
+            from .sprites import ui_path
+            nm = "ui_btn_red" if b["remove"] else "ui_btn"
+            self.b_ok.background_normal = ui_path(nm)
+            self.b_ok.background_down = ui_path(nm + "_down")
             self.b_rot.disabled = b["remove"]
         if b["remove"]:
             t = g.build_remove_target()

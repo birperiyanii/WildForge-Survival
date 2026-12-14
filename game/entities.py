@@ -99,6 +99,9 @@ class AnimalManager:
     # ----------------------------------------------------------- doğurma
     def populate(self):
         for kind, n in POPULATION.items():
+            if kind == "wolf" and not self.game.rules["hostile"]:
+                continue
+            n += self.game.rules["extra_wolves"] if kind == "wolf" else 0
             for _ in range(n):
                 self.spawn(kind, min_dist=380 if kind != "wolf" else 750)
 
@@ -124,9 +127,16 @@ class AnimalManager:
             if kind == "wolf" and _dist2(x, y, sx, sy) < 650 ** 2:
                 continue  # güvenli başlangıç alanı
             a = Animal(kind, x, y, rng)
+            if kind == "wolf":
+                a.hp *= self.game.rules["enemy_hp"] * self.power()
             self.animals.append(a)
             return a
         return None
+
+    def power(self):
+        """Kıyamet: düşmanlar her gün biraz güçlenir (en fazla 2 kat)."""
+        g = self.game
+        return min(2.0, 1.0 + g.rules["escalation"] * max(0, g.day - 1))
 
     def count(self, kind):
         return sum(1 for a in self.animals if a.kind == kind and a.alive)
@@ -153,7 +163,9 @@ class AnimalManager:
         if self.respawn_timer <= 0:
             self.respawn_timer = 12.0
             for kind, n in POPULATION.items():
-                target = n + (NIGHT_EXTRA_WOLVES if kind == "wolf" and g.is_night() else 0)
+                if kind == "wolf" and not g.rules["hostile"]:
+                    continue
+                target = n + (NIGHT_EXTRA_WOLVES + g.rules["extra_wolves"] if kind == "wolf" and g.is_night() else 0)
                 if self.count(kind) < target:
                     self.spawn(kind)
 
@@ -264,9 +276,11 @@ class AnimalManager:
         if a.flee_timer > 0:
             self._flee_from(a, p.x, p.y)
             return
-        r = a.spec["night_aggro_r"] if g.is_night() else a.spec["aggro_r"]
+        r = (a.spec["night_aggro_r"] if g.is_night() else a.spec["aggro_r"]) * g.rules["detect"]
         if a.angry > 0:
             r = max(r, 420)
+        if not g.rules["hostile"]:
+            r = 0                         # Barışçıl / Yaratıcı: oyuncuya saldırmaz
         if p.health > 0 and p.invuln <= 0 and _dist2(a.x, a.y, p.x, p.y) < r * r:
             a.state = "chase"
             self._set_vel(a, p.x - a.x, p.y - a.y, a.spec["run"])
@@ -275,7 +289,7 @@ class AnimalManager:
                 a.vx *= 0.2
                 a.vy *= 0.2
                 if a.attack_cd <= 0:
-                    p.damage(a.spec["damage"], "Kurt saldırısı")
+                    p.damage(a.spec["damage"] * g.rules["enemy_dmg"] * self.power(), "Kurt saldırısı")
                     a.attack_cd = 1.3
             return
         prey = self._nearest(a, "deer", 160) or self._nearest(a, "rabbit", 120)

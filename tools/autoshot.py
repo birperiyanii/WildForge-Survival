@@ -92,8 +92,8 @@ class ShotApp(main.WildForgeApp):
         state = {}
 
         def new_world():
-            g = main.Game(seed=12345)
-            gs.start(g)
+            g = main.Game(seed=12345, name="Ekran Testi")
+            gs.start(g, None)
             self.sm.current = "game"
             state["g"] = g
 
@@ -111,6 +111,8 @@ class ShotApp(main.WildForgeApp):
                 gs.panel.dismiss()
 
         yield ("01_menu", lambda: None, 1.0)
+        yield ("01b_worlds", lambda: setattr(self.sm, "current", "worlds"), 1.0)
+        yield ("01c_new_world", lambda: setattr(self.sm, "current", "new_world"), 1.0)
         yield ("02_world_day", new_world, 3.0)
         yield ("03_walking", walk, 2.5)
         yield (None, stop, 0.5)
@@ -135,7 +137,37 @@ class ShotApp(main.WildForgeApp):
         yield ("08_night_campfire", night, 2.0)
         yield ("09_pause", lambda: gs.open_panel(main.PauseMenu(gs)), 1.2)
         yield (None, close, 0.5)
-        yield ("10_death", lambda: setattr(g().player, "health", 0), 2.0)
+        yield ("10_map", lambda: gs.open_panel(main.MapPanel(gs)), 1.5)
+        yield (None, close, 0.5)
+        yield ("11_journal", lambda: gs.open_panel(main.JournalPanel(gs)), 1.2)
+        yield (None, lambda: (gs.panel._set("items") if gs.panel else None), 0.6)
+        yield ("12_collection", lambda: None, 0.5)
+        yield (None, close, 0.5)
+        yield ("13_settings", lambda: self.open_settings_panel(gs), 1.2)
+        yield (None, close, 0.5)
+
+        def day_build():
+            gg = g()
+            gg.time = 0.45
+            p = gg.player
+            cx, cy = int(p.x // 32), int(p.y // 32) + 3
+            for dx in range(-2, 3):
+                for dy in range(-2, 3):
+                    t = (cx + dx, cy + dy)
+                    o = gg.world.obj_at(*t)
+                    if o:
+                        gg.world.remove_object(o)
+                    gg.world.set_tile(t[0], t[1], 3)
+                    if max(abs(dx), abs(dy)) == 2:
+                        gg.world.place("wood_door" if (dx, dy) == (0, -2) else "wood_wall", *t)
+                    else:
+                        gg.world.place("wood_floor", *t)
+            gg.world.place("bed", cx - 1, cy + 1)
+            gg.world.place("chest", cx + 1, cy + 1)
+            gg.world.place("lamp", cx + 1, cy - 1)
+            gs.view.chunk_tex.clear()
+        yield ("14_house", day_build, 1.5)
+        yield ("15_death", lambda: setattr(g().player, "health", -5), 2.0)
         yield (None, close, 0.5)
         for extra in getattr(self, "extra_steps", lambda: [])():
             yield extra

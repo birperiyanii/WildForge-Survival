@@ -9,6 +9,7 @@ from .config import TILE
 from .entities import Player, AnimalManager, SPECS
 from .health import Health
 from .biomes import WORLD_SETTINGS, BIOMES
+from .modes import MODES, rules_for
 from .inventory import Inventory
 from .items import ITEMS, name as item_name, is_consumable
 from .recipes import RECIPE_BY_ID, STATIONS, MAX_QUEUE
@@ -36,10 +37,14 @@ DIRS = {"up": (0, 1), "down": (0, -1), "left": (-1, 0), "right": (1, 0)}
 
 
 class Game:
-    def __init__(self, seed=None):
+    def __init__(self, seed=None, mode="infinite", name=None, options=None):
         self.seed = parse_seed(seed)
+        self.mode = mode if mode in MODES else "infinite"
+        self.options = dict(options or {})
+        self.rules = rules_for(self.mode, self.options)
+        self.world_name = name or "Dünya %d" % (self.seed % 10000)
         self.rng = random.Random(self.seed ^ 0x5EED)
-        self.world = World(self.seed)
+        self.world = World(self.seed, scarcity=self.rules["scarcity"])
         import time as _t
         self.world_info = {"id": "%08x-%d" % (self.seed, int(_t.time())), "created": _t.strftime("%Y-%m-%d %H:%M"),
                            "settings": dict(WORLD_SETTINGS)}
@@ -67,6 +72,7 @@ class Game:
         self.open_craft = False
         self._init_v004()
         self.health = Health(self)
+        self._init_beta()
 
     def sound(self, name):
         if len(self.sounds) < 8:
@@ -74,17 +80,19 @@ class Game:
 
     # ================================================================ zaman
     def is_night(self):
-        return self.time < 0.22 or self.time > 0.80
+        e = self.rules["night_ext"]
+        return self.time < 0.22 + e or self.time > 0.80 - e
 
     def darkness(self):
-        """0 = tam aydınlık, ~0.82 = en karanlık."""
+        """0 = tam aydınlık, ~0.82 = en karanlık. Kıyamet modunda gece uzar."""
         t = self.time
-        if 0.30 <= t <= 0.70:
+        e = self.rules["night_ext"]
+        if 0.30 + e <= t <= 0.70 - e:
             return 0.0
-        if 0.70 < t < 0.85:
-            return (t - 0.70) / 0.15 * 0.82
-        if 0.15 < t < 0.30:
-            return (0.30 - t) / 0.15 * 0.82
+        if 0.70 - e < t < 0.85 - e:
+            return (t - 0.70 + e) / 0.15 * 0.82
+        if 0.15 + e < t < 0.30 + e:
+            return (0.30 + e - t) / 0.15 * 0.82
         return 0.82
 
     def biome_name(self):
@@ -136,7 +144,7 @@ class Game:
         return True
 
     # ================================================================ güncelleme
-    def update(self, dt, mx=0.0, my=0.0):
+    def update(self, dt, mx=0.0, my=0.0, run=False):
         dt = min(dt, 0.1)
         if self.dead:
             return
@@ -146,10 +154,13 @@ class Game:
             self.time -= 1.0
             self.day += 1
             self.msg("Yeni bir gün başladı: Gün %d" % self.day)
+            if self.day in (2, 3, 5, 7, 10, 15, 20, 30, 50, 100):
+                self.journal_event("%d. güne ulaştın" % self.day)
         p = self.player
         p.action_cd = max(0.0, p.action_cd - dt)
         p.invuln = max(0.0, p.invuln - dt)
         p.hurt_flash = max(0.0, p.hurt_flash - dt)
+        self._run_req = run
         self._move_player(dt, mx, my)
         self._chunk_t = getattr(self, "_chunk_t", 0.0) - dt
         # Yakın 3×3 her kare garanti; dış halka 0.1 sn'de en fazla bir chunk (ana döngüyü bloke etmez)
@@ -174,6 +185,7 @@ class Game:
             self._regrow_t = 1.0
             self.world.update_regrowth(self.play_time, self._tile_occupied)
             self.update_status()
+            self.update_journal()
         self._update_fx(dt)
         if p.health <= 0:
             self._die()
@@ -183,6 +195,7 @@ class Game:
         mag = math.hypot(mx, my)
         if mag < 0.12:
             p.moving = False
+            self.running = False
             return
         if self.sitting:
             self.sitting = None
@@ -190,6 +203,11 @@ class Game:
             mx /= mag
             my /= mag
         speed = C.PLAYER_SPEED * self.health.effects["speed"]
+        h = self.health
+        self.running = bool(getattr(self, "_run_req", False)) and h.stamina > 8 and "tired" not in h.derived()
+        if self.running:
+            speed *= 1.45                     # koşma: tam itilmiş joystick
+            h.spend(5.0 * dt)
         nx = p.x + mx * speed * dt
         if not self.world.collides(nx, p.y, p.radius):
             p.x = nx
@@ -207,8 +225,14 @@ class Game:
     def _update_survival(self, dt):
         p = self.player
         e = self.health.effects
-        p.hunger = max(0.0, p.hunger - C.HUNGER_DECAY * dt * e["hunger"])
-        p.thirst = max(0.0, p.thirst - C.THIRST_DECAY * dt * e["thirst"])
+        if not self.rules["needs"]:
+            p.hunger = p.thirst = 100.0   # Barışçıl / Yaratıcı: ihtiyaç baskısı yok
+            if p.health < p.max_health:
+                p.health = min(p.max_health, p.health + C.REGEN_RATE * dt)
+            return
+        run = 1.6 if self.running else 1.0
+        p.hunger = max(0.0, p.hunger - C.HUNGER_DECAY * dt * e["hunger"] * self.rules["hunger"] * run)
+        p.thirst = max(0.0, p.thirst - C.THIRST_DECAY * dt * e["thirst"] * self.rules["thirst"] * run)
         if p.hunger <= 0:
             p.health -= C.STARVE_DAMAGE * dt
             p.last_damage = "Açlık"
@@ -303,11 +327,15 @@ class Game:
     def _die(self):
         self.dead = True
         self.death_cause = self.player.last_damage or "Bilinmeyen"
+        self.game_over = bool(self.rules["permadeath"])   # Acımasız: macera biter
+        self.journal_event("Öldün (%s)" % self.death_cause)
         self.open_chest = None
         self.interact_held = False
 
     def respawn(self):
         """Infinite Survival: aynı dünyada doğ, envanter ve dünya korunur."""
+        if self.game_over:
+            return False
         p = self.player
         p.x, p.y = self.respawn_point()
         self.world.ensure_chunks(p.x, p.y, C.CHUNK_LOAD_R, C.CHUNK_KEEP_R, budget=99)
@@ -654,7 +682,8 @@ class Game:
             self.msg("Buraya yerleştirilemez.", 1.5)
             return False
         it = self.selected_item()
-        self.inventory.remove_from_slot(self.hotbar_index, 1)
+        if not self.rules["creative"]:
+            self.inventory.remove_from_slot(self.hotbar_index, 1)
         self.world.place(kind, tx, ty)
         self.burst((tx + 0.5) * TILE, (ty + 0.5) * TILE, (0.7, 0.55, 0.35), 5)
         self.msg("%s yerleştirildi." % item_name(it), 1.5)
@@ -690,6 +719,8 @@ class Game:
     def craft_status(self, rid):
         """'ok', 'materials', 'station' veya 'queue'."""
         r = RECIPE_BY_ID[rid]
+        if self.rules["creative"]:
+            return "queue" if len(self.craft_queue) >= MAX_QUEUE else "ok"
         if not self.near_station(r["station"]):
             return "station"
         if not self.inventory.has_all(r["needs"]):
@@ -711,9 +742,10 @@ class Game:
                       "queue": "Üretim kuyruğu dolu."}[st], 1.8)
             return False
         r = RECIPE_BY_ID[rid]
-        for item_id, n in r["needs"].items():
-            self.inventory.remove(item_id, n)
-        self.craft_queue.append([rid, float(r.get("time", 1.0))])
+        if not self.rules["creative"]:
+            for item_id, n in r["needs"].items():
+                self.inventory.remove(item_id, n)
+        self.craft_queue.append([rid, 0.2 if self.rules["creative"] else float(r.get("time", 1.0))])
         self.sound("craft")
         return True
 
@@ -722,6 +754,8 @@ class Game:
             return False
         rid, _ = self.craft_queue.pop(index)
         p = self.player
+        if self.rules["creative"]:
+            return True
         for item_id, n in RECIPE_BY_ID[rid]["needs"].items():
             left = self.inventory.add(item_id, n)
             if left:
@@ -946,6 +980,8 @@ class Game:
 
     def build_cost(self, item_id):
         """Önce hazır parça, yoksa tarif malzemeleri (adet başına). Karşılanamıyorsa None."""
+        if self.rules["creative"]:
+            return {}
         if self.inventory.count(item_id) > 0:
             return {item_id: 1}
         r = RECIPE_BY_ID.get(item_id)
@@ -981,6 +1017,8 @@ class Game:
         for it, n in cost.items():
             self.inventory.remove(it, n)
         self.world.place(kind, tx, ty, rot)
+        if not any(e[2].startswith("İlk yapı") for e in self.journal["events"]):
+            self.journal_event("İlk yapı kuruldu: %s" % item_name(self.build["piece"]))
         self.burst((tx + 0.5) * TILE, (ty + 0.5) * TILE, (0.7, 0.55, 0.35), 5)
         self.sound("place")
         return True
@@ -1020,6 +1058,68 @@ class Game:
         self.sound("crumble")
         return True
 
+    # ================================================================ 0.0.6 Beta
+    def _init_beta(self):
+        self.running = False
+        self.game_over = False
+        if not hasattr(self, "journal"):
+            self.journal = {"biomes": {}, "creatures": {}, "items": {}, "events": []}
+        self._journal_t = 0.0
+
+    def set_option(self, key, value):
+        """Yaratıcı modda açlık/tehdit anahtarları."""
+        if self.mode != "creative":
+            return False
+        self.options[key] = bool(value)
+        self.rules = rules_for(self.mode, self.options)
+        return True
+
+    def creative_supply(self):
+        """Yaratıcı: temel malzemelerden birer yığın verir."""
+        if not self.rules["creative"]:
+            return False
+        for it in ("wood", "stone", "fiber", "rope", "berry", "cooked_meat"):
+            self.inventory.add(it, 50)
+        return True
+
+    # --- keşif günlüğü ve koleksiyon
+    def journal_event(self, text):
+        ev = self.journal["events"]
+        ev.append([self.day, self.clock_text().split("  ")[-1], text])
+        if len(ev) > 200:
+            del ev[: len(ev) - 200]
+
+    def _journal_mark(self, kind, key, label=None):
+        book = self.journal[kind]
+        if key not in book:
+            book[key] = self.day
+            if label:
+                self.journal_event(label)
+                self.msg("Günlüğe eklendi: %s" % label.split(": ")[-1], 2.5)
+            return True
+        return False
+
+    def update_journal(self):
+        p = self.player
+        b = self.world.biome_at(int(p.x // TILE), int(p.y // TILE))
+        self._journal_mark("biomes", b, "Yeni bölge keşfedildi: %s" % BIOMES[b]["name"])
+        for a in self.animals.animals:
+            if (a.x - p.x) ** 2 + (a.y - p.y) ** 2 < 320 ** 2:
+                self._journal_mark("creatures", a.kind, "Yeni canlı görüldü: %s" % SPECS[a.kind]["name"])
+        for s in self.inventory.slots:
+            if s:
+                self._journal_mark("items", s[0])
+
+    def journal_dump(self):
+        return self.journal
+
+    def journal_load(self, data):
+        j = {"biomes": {}, "creatures": {}, "items": {}, "events": []}
+        for k in j:
+            if isinstance(data.get(k), type(j[k])):
+                j[k] = data[k]
+        self.journal = j
+
     # ================================================================ kayıt
     def to_save(self):
         return {
@@ -1030,7 +1130,10 @@ class Game:
             "time": self.time,
             "day": self.day,
             "play_time": self.play_time,
-            "mode": "infinite_survival",
+            "mode": self.mode,
+            "options": self.options,
+            "world_name": self.world_name,
+            "journal": self.journal_dump(),
             "player": self.player.to_dict(),
             "inventory": self.inventory.to_list(),
             "hotbar_index": self.hotbar_index,
@@ -1060,8 +1163,14 @@ class Game:
     def from_save(cls, data):
         g = cls.__new__(cls)
         g.seed = int(data["seed"])
+        g.mode = data.get("mode", "infinite")
+        if g.mode not in MODES:
+            g.mode = "infinite"          # v0.1.0 ve öncesi: "infinite_survival"
+        g.options = dict(data.get("options", {}))
+        g.rules = rules_for(g.mode, g.options)
+        g.world_name = data.get("world_name") or "Dünya %d" % (g.seed % 10000)
         g.rng = random.Random(g.seed ^ 0x5EED ^ int(data.get("play_time", 0)))
-        g.world = World(g.seed, data.get("worldgen_version", 1))
+        g.world = World(g.seed, data.get("worldgen_version", 1), scarcity=g.rules["scarcity"])
         g.world_info = data.get("world_info", {})
         g.world.apply_save(data.get("world", {}))
         g.player = Player(*g.world.spawn_px)
@@ -1089,6 +1198,8 @@ class Game:
         g.spawn_bed = data.get("spawn_bed")
         g.health = Health(g)
         g.health.load(data.get("health", {}))
+        g._init_beta()
+        g.journal_load(data.get("journal", {}))
         if data.get("_rebuild_regrow"):
             g._rebuild_regrow()
         if g.player.health <= 0:

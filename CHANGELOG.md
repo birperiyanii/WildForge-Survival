@@ -1,5 +1,24 @@
 # Değişiklik Günlüğü
 
+## 0.0.6 Beta — Görsel kimlik ve mod altyapısı
+
+### Eklenenler
+- Yeni görsel kimlik: el çizimi pixel art, 3/4 üstten bakış. Tüm sprite'lar, zemin karoları ve arayüz panelleri kendi üretim aracımızla (tools/make_sprites.py) çiziliyor; dışarıdan lisanslı içerik yok.
+- 5 oyun modu: Sonsuz Hayatta Kalma, Acımasız (kalıcı ölüm, dünya silinir), Barışçıl Keşif, Kıyamet (güçlü düşman, uzun gece, kıt kaynak, giderek zorlaşma), Yaratıcı (sınırsız malzeme, bedava üretim/inşa, açlık/tehdit anahtarları).
+- Çoklu dünya yuvaları: Dünyalarım ekranı, Yeni Dünya ekranı (ad, seed, mod seçimi), silme onayı. Eski tek kayıt otomatik taşınır.
+- Harita paneli (keşfedilen bölgeler, işaretler), Keşif Günlüğü (olaylar, bölgeler, canlılar, koleksiyon), Ayarlar (ses, FPS, büyük düğmeler, sol el düzeni).
+- Koşma (joystick sonuna kadar / Shift), duraklatma menüsünde dünya bilgisi.
+
+### Düzeltilenler
+- v0.1.0 APK'sında Envanter ve Üretim panelleri açılırken çöküyordu — düzeltildi.
+- Durum çubukları joystick'in üstüne biniyordu — sol üste taşındı.
+- Ayarlar paneli Kivy'nin iç sınıfıyla isim çakışmasından çöküyordu — düzeltildi.
+
+### Bu sürümde YOK (ileriki sürümlere kaldı)
+- NPC/köyler, evcilleştirme, ekoloji/genetik, tarım, balıkçılık, müze.
+- Çok oyunculu (LAN / İnternet / Bluetooth) — ekranı da eklenmedi; gerçek ağ kodu yazılmadan sahte ekran koymadım.
+- Gerçek cihazda test yapılmadı: testler birim testleri + bulutta sanal ekranda (yazılım render) ekran görüntüsüyle yapıldı. Orada FPS ~17; telefonda GPU ile daha yüksek olması beklenir ama doğrulanmadı.
+
 ## v0.1.0 — 2026-12-14
 ### Eklendi
 - Teorik olarak sonsuz, 16×16 karoluk chunk tabanlı dünya; yükleme/boşaltma, bütçeli üretim

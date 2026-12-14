@@ -138,3 +138,6 @@ Kod tamamlandı. Oyun mantığı 30 otomatik testle doğrulandı. Kivy arayüzü
 | 17 | Uzun süre çalışma | ✅ 30 dk oyun süresi simülasyonu, çökme/sızıntı yok (çizim hariç) |
 
 Testleri çalıştırma: `python -m unittest -v` (proje klasöründe).
+
+## 0.0.6 Beta — tamamlandı
+Görsel kimlik, 5 mod, dünya yuvaları, harita, günlük, ayarlar. Eksikler CHANGELOG'da. Sıradaki: v0.1.1 biyomlar.

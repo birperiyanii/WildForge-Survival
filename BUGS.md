@@ -44,3 +44,9 @@
 - Ses efekti yok (v0.0.2).
 - Yapılar kaldırılamaz/döndürülemez (v0.0.4).
 - Yeni dünya üretimi telefonda birkaç saniye sürebilir (yükleme ekranı yalnızca yazı).
+
+## 0.0.6 Beta
+- [Düzeltildi] Envanter/Üretim paneli çökmesi (GameScreen.sprites eksikti).
+- [Düzeltildi] StatBars joystick üstünde.
+- [Düzeltildi] SettingsPanel isim çakışması.
+- [Açık] Bulut testinde FPS 9–20 (yazılım render); karanlık maskesi Python döngüsü — optimize edilecek.

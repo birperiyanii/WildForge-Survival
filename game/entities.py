@@ -172,7 +172,10 @@ class AnimalManager:
             opts = self._weights(w.biome_at(tx, ty), air)
             if not opts:
                 continue
-            r = rng.uniform(0, sum(x[1] for x in opts))
+            total = sum(x[1] for x in opts)
+            if air and rng.random() > total / 3.0:
+                return None                 # az uçan canlısı olan yerde (ör. gündüz baykuş) daha seyrek
+            r = rng.uniform(0, total)
             for kind, wgt in opts:
                 r -= wgt
                 if r <= 0:

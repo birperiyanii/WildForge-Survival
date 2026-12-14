@@ -1,5 +1,22 @@
 # Değişiklik Günlüğü
 
+## v0.1.1 — Biyom veri sistemi ve ilk yeni biyomlar
+
+### Eklenenler
+- Biyom veri sistemi: her biyom tek bir kayıt (kimlik, görsel tema, zemin türleri, arazi, bitki örtüsü, ağaç türleri, kaynaklar, canlılar, su yapısı, sıcaklık/nem, hava, özel yapılar, tehlike, nadir nesneler, etkiler).
+- **Çayır:** çiçekli zemin, seyrek ağaçlar, göletler; tavşan, geyik, kelebek, arı, tilki; rüzgârda salınan otlar.
+- **Sık Orman:** meşe, kayın, eğrelti otu, yosun, mantar; geyik, tavşan, tilki, kurt, baykuş, yaban domuzu; gölge ve sis.
+- **Sonbahar Ormanı:** kızıl/turuncu akçaağaç, sarı huş, yaprak örtülü zemin, düşen yapraklar; sincap, baykuş, yaban domuzu.
+- Yeni eşyalar: Kır Çiçeği, Yosun, Meşe Palamudu. Yeni tarifler: Yosunlu Bandaj, Çiçekli İyileştirici.
+- Canlılar artık bulundukları biyoma göre doğuyor (veri odaklı yapay zekâ: av, avcı, yırtıcı, savunmacı, uçuşan).
+- Doğal biyom geçişleri (dişli sınırlar), başlangıç bölgesi ılıman.
+
+### Eski kayıtlar
+- Biyom revizyonu: bir bölge ilk görüldüğü sürümün kurallarıyla saklanır. Eski dünyalarda **keşfedilmiş alanlar ve yapıların aynen kalır**, yeni biyomlar yalnızca keşfedilmemiş bölgelerde çıkar.
+
+### Testler
+- 14 yeni biyom testi (tests/test_biomes.py) + önceki 120 test: hepsi geçiyor.
+
 ## 0.0.6 Beta — Görsel kimlik ve mod altyapısı
 
 ### Eklenenler

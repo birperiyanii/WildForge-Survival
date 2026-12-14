@@ -141,3 +141,6 @@ Testleri çalıştırma: `python -m unittest -v` (proje klasöründe).
 
 ## 0.0.6 Beta — tamamlandı
 Görsel kimlik, 5 mod, dünya yuvaları, harita, günlük, ayarlar. Eksikler CHANGELOG'da. Sıradaki: v0.1.1 biyomlar.
+
+## v0.1.1 — tamamlandı
+Biyom veri sistemi + Çayır, Sık Orman, Sonbahar Ormanı. Sıradaki: v0.1.2 (Çöl, Karlı Orman, Karlı Dağlar).

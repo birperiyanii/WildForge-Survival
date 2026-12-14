@@ -183,3 +183,10 @@ Bu, v0.1.0 chunk kalıcılığının temelidir.
 - Alt seed'ler `derive_seed(seed, "elev"/"moist"/"objects")` ile ayrılmıştır.
 - Doğal nesne kimliği `g:tx:ty` → chunk yeniden yüklendiğinde değişiklik eşleştirmesi doğrudan yapılır.
 - Değişmesi gerekenler: `tiles` bytearray → chunk sözlüğü; `build_terrain` → chunk başına doku; dünya kenarı gölü kaldırılacak.
+
+## Biyom sistemi (v0.1.1)
+- `game/biomes.py`: tüm biyom kayıtları, karo kimlikleri (TILE_INFO), BIOME_REV, classify/realized/flora_pick.
+- `game/nature.py`: biyom nesneleri (ağaç, toplanabilir, kaya, çalı, kaktüs, dekor) veri tablosu.
+- `World.chunk_rev`: chunk -> ilk üretildiği biyom revizyonu (kayıtta `chunk_rev`). rev 0 = v0.1.0 dünyası.
+- Biyom seçimi 4×4 karo hücrelerinde önbelleklenir; karo başına hash ile ±2 karo kaydırma doğal sınır verir.
+- Canlılar: `entities.SPECS[tür]["ai"]` = prey / hunter / predator / defensive / ambient.

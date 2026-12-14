@@ -28,6 +28,12 @@ jobs:
         with:
           path: ~/.buildozer
           key: buildozer-${{ hashFiles('buildozer.spec') }}
+      - name: Android SDK hazırla
+        run: |
+          yes | buildozer android debug || true   # SDK/NDK indirilir; build-tools eksik diye durabilir
+          SDK=$HOME/.buildozer/android/platform/android-sdk
+          yes | $SDK/tools/bin/sdkmanager --sdk_root=$SDK "build-tools;34.0.0" "platforms;android-34" "platform-tools"
+          ls $SDK/build-tools
       - name: APK derle
         run: yes | buildozer android debug
       - uses: actions/upload-artifact@v4

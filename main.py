@@ -32,7 +32,7 @@ from game.worlds import WorldStore
 from ui.hud import (Joystick, StatBars, SlotView, round_button, flat_button, panel_bg, TEXT_LIGHT)
 from ui.panels import (InventoryPanel, CraftPanel, ChestPanel, PauseMenu, DeathPanel, CampfirePanel,
                        HealthPanel, title_label, GOLD_TXT)
-from ui.panels2 import MapPanel, JournalPanel, SettingsPanel
+from ui.panels2 import MapPanel, JournalPanel, GameSettingsPanel
 from ui.build import BuildBar
 from ui.renderer import WorldView
 from ui.sprites import Sprites, PS, ui_path
@@ -627,9 +627,9 @@ class WildForgeApp(App):
 
     def open_settings_panel(self, screen):
         if screen is self.game_screen:
-            Clock.schedule_once(lambda dt: screen.open_panel(SettingsPanel(screen, self)), 0.1)
+            Clock.schedule_once(lambda dt: screen.open_panel(GameSettingsPanel(screen, self)), 0.1)
         else:
-            SettingsPanel(screen, self).open()
+            GameSettingsPanel(screen, self).open()
 
     def play_world(self, wid):
         data = self.store.load(wid)

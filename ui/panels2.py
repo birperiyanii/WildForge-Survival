@@ -67,8 +67,8 @@ class MapPanel(BasePanel):
             g.biome_name(), len(g.world.explored))))
         self.view = Widget()
         self.root_box.add_widget(self.view)
-        legend = Label(text="[color=ff5050]●[/color] Sen   [color=ffd040]●[/color] Başlangıç   "
-                            "[color=60b0ff]●[/color] Yatak   [color=f0a060]■[/color] Yapılar   "
+        legend = Label(text="[color=ff5050][b]o[/b][/color] Sen   [color=ffd040][b]o[/b][/color] Başlangıç   "
+                            "[color=60b0ff][b]o[/b][/color] Yatak   [color=f0a060][b]#[/b][/color] Yapılar   "
                             "Karanlık alanlar keşfedilmedi.", markup=True, font_size=sp(12),
                        size_hint_y=None, height=dp(22), color=TEXT_LIGHT)
         self.root_box.add_widget(legend)
@@ -208,7 +208,7 @@ class JournalPanel(BasePanel):
         return box
 
 
-class SettingsPanel(BasePanel):
+class GameSettingsPanel(BasePanel):
     def __init__(self, screen, app, **kw):
         kw.setdefault("size_hint", (0.6, 0.8))
         self.app = app

@@ -12,6 +12,9 @@ from kivy.uix.widget import Widget
 from game.config import TILE, CAMPFIRE_LIGHT
 from game.entities import SPECS
 from game.world import STRUCTURES
+from game.biomes import BIOMES
+from game.nature import TREE_KINDS
+SWAY = {"tall_grass", "flower_red", "flower_yellow", "flower_blue", "fern", "reeds"}
 from .sprites import build_chunk_texture, PS
 from game.config import CHUNK
 
@@ -94,6 +97,7 @@ class WorldView(Widget):
             cv.add(ins)
         self.rain_pool = SpritePool(self.rain_group)
         import random as _r
+        self._fx = {}
         self._drops = [(_r.random(), _r.random(), _r.uniform(0.7, 1.3)) for _ in range(90)]
         self.floor_pool = SpritePool(self.floor_group)
         self.obj_pool = SpritePool(self.obj_group)
@@ -316,7 +320,7 @@ class WorldView(Widget):
             cx += math.sin(shake * 90) * 2
         k = obj["kind"]
         rgba = (1, 1, 1, 1)
-        if k in ("tree", "rock", "boulder", "stump"):
+        if k in TREE_KINDS or k in ("rock", "boulder", "stump"):
             from game.world import OBJ_SPECS
             r = max(0.0, obj["hp"] / OBJ_SPECS[k]["hp"])
             if r < 1:   # hasar aldıkça koyulaşır
@@ -333,15 +337,24 @@ class WorldView(Widget):
                 self._put(pool, sp.tex["wall_h"], cx, by)
         elif k == "wood_door":
             self._put(pool, self._piece_tex(k, obj["tx"], obj["ty"], obj.get("rot", 0), obj["state"]), cx, by)
-        elif k == "tree":
+        elif k in TREE_KINDS:
             self._put(pool, tex, cx, by, rgba, lift=6)
+        elif k in SWAY:     # rüzgârda salınım (çayırda daha güçlü)
+            amp = 2.0 if g.biome == "meadow" else 1.0
+            off = round(math.sin(g.play_time * 2.2 + obj["tx"] * 0.9 + obj["ty"] * 0.4) * amp) * PS
+            self._put(pool, tex, cx + off, by + 2, rgba)
         else:
             self._put(pool, tex, cx, by + 2, rgba, lift=0)
 
     def _draw_animal(self, pool, a):
-        f = int(a.anim * 2) % 2 if abs(a.vx) + abs(a.vy) > 1 else 0
-        tex = self.sprites.tex["%s_%d" % (a.kind, f)]
+        f = int(a.anim * 2) % 2 if abs(a.vx) + abs(a.vy) > 1 or a.ambient else 0
+        tex = self.sprites.tex.get("%s_%d" % (a.kind, f)) or self.sprites.tex["rabbit_0"]
         rgba = (1, 0.5, 0.5, 1) if a.hurt > 0 else (1, 1, 1, 1)
+        if a.ambient:      # uçan canlı: yerde küçük gölge, kendisi havada
+            h = 14 + math.sin(a.bob) * 3
+            pool.draw(self.sprites.shadow, a.x - 4, a.y - 2, 8, 3, (1, 1, 1, 0.5))
+            self._put(pool, tex, a.x, a.y + h, rgba, flip=a.face_left)
+            return
         self._put(pool, tex, a.x, a.y - a.radius - 3, rgba, flip=a.face_left)
 
     def _draw_player(self, pool, p):
@@ -379,7 +392,53 @@ class WorldView(Widget):
                 y = (fy * H - t * 700 * sp_) % H
                 rp.draw(self.sprites.white, x, y, 1.5, 14 * sp_, (0.7, 0.8, 1.0, 0.35))
             rp.draw(self.sprites.white, 0, 0, W, H, (0.3, 0.35, 0.45, 0.18 * r))
+        self._draw_biome_fx(g, rp)
         rp.end()
+
+    def _draw_biome_fx(self, g, rp):
+        """Biyom atmosferi: sis, düşen yapraklar, gölge. Geçişler yumuşak (lerp)."""
+        b = BIOMES[g.biome]
+        wx = b["weather"]
+        fx = self._fx
+        tgt = {"fog": 1.0 if wx.get("fog") else 0.0, "leaves": 1.0 if wx.get("leaves") else 0.0,
+               "dark": b["effects"].get("dark", 0.0), "snow": 1.0 if wx.get("snow") else 0.0,
+               "sand": 1.0 if wx.get("sand") else 0.0}
+        for k, v in tgt.items():
+            fx[k] = fx.get(k, 0.0) + (v - fx.get(k, 0.0)) * 0.02
+        W, H = self.width, self.height
+        t = g.play_time
+        white = self.sprites.white
+        if fx["dark"] > 0.01:
+            rp.draw(white, 0, 0, W, H, (0.02, 0.08, 0.04, fx["dark"]))
+        if fx["fog"] > 0.01:
+            for i in range(4):
+                y = ((i * 0.27 + t * 0.006 * (i + 1)) % 1.2 - 0.1) * H
+                rp.draw(white, -W * 0.1, y, W * 1.2, H * 0.16, (0.85, 0.9, 0.88, 0.07 * fx["fog"]))
+        if fx["leaves"] > 0.01:
+            cols = ((0.86, 0.36, 0.12), (0.93, 0.62, 0.16), (0.74, 0.2, 0.1), (0.95, 0.8, 0.3))
+            n = int(28 * fx["leaves"])
+            for i in range(n):
+                fx_, fy_, sp_ = self._drops[i]
+                x = (fx_ * W + t * 40 * sp_ + math.sin(t * 1.5 + i) * 25) % W
+                y = (fy_ * H - t * 55 * sp_) % H
+                c = cols[i % 4]
+                s_ = 3 * self.zoom
+                rp.draw(white, x, y, s_ * 1.4, s_, (c[0], c[1], c[2], 0.9))
+        if fx["snow"] > 0.01:
+            n = int(70 * fx["snow"])
+            for i in range(n):
+                fx_, fy_, sp_ = self._drops[i]
+                x = (fx_ * W + math.sin(t * 0.8 + i * 1.7) * 18 - t * 12) % W
+                y = (fy_ * H - t * 60 * sp_) % H
+                s_ = 1.5 * self.zoom * sp_
+                rp.draw(white, x, y, s_, s_, (1, 1, 1, 0.85))
+        if fx["sand"] > 0.01:
+            rp.draw(white, 0, 0, W, H, (0.9, 0.7, 0.4, 0.08 * fx["sand"]))
+            for i in range(int(30 * fx["sand"])):
+                fx_, fy_, sp_ = self._drops[i]
+                x = (fx_ * W + t * 220 * sp_) % W
+                y = (fy_ * H + math.sin(t + i) * 10) % H
+                rp.draw(white, x, y, 10 * sp_, 1.2, (0.95, 0.85, 0.6, 0.4))
 
     def _draw_darkness(self, g):
         d = g.darkness()

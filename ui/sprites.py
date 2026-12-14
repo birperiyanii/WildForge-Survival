@@ -11,7 +11,9 @@ from kivy.core.image import Image as CoreImage
 from kivy.graphics.texture import Texture
 
 from game.config import CHUNK
-from game.world import DEEP, WATER, SAND, GRASS, FOREST, ROCKY, MOUNTAIN, hash2
+from game.world import hash2, BUSH_KINDS
+from game.biomes import (DEEP, WATER, SAND, GRASS, FOREST, ROCKY, MOUNTAIN, MEADOW, LEAVES, MOSS, SNOW, ICE,
+                         DUNE, DRY, MUD, MARSH, JUNGLE, CLIFF, PEAK, ASH, LAVA, BASALT, MYCEL)
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SPRITE_DIR = os.path.join(ROOT, "assets", "sprites")
@@ -19,9 +21,16 @@ PS = 2            # dünya birimi / sanat pikseli
 TPX = 16          # karo başına sanat pikseli
 
 TILE_NAMES = {DEEP: "deep", WATER: "water", SAND: "sand", GRASS: "grass", FOREST: "forest",
-              ROCKY: "rocky", MOUNTAIN: "mountain"}
+              ROCKY: "rocky", MOUNTAIN: "mountain", MEADOW: "meadow", LEAVES: "leaves", MOSS: "moss",
+              SNOW: "snow", ICE: "ice", DUNE: "dune", DRY: "dry", MUD: "mud", MARSH: "marsh", JUNGLE: "jungle",
+              CLIFF: "cliff", PEAK: "peak", ASH: "ash", LAVA: "lava", BASALT: "basalt", MYCEL: "mycel"}
 MAP_COLORS = {DEEP: (27, 56, 100), WATER: (45, 98, 160), SAND: (220, 194, 140), GRASS: (92, 154, 68),
-              FOREST: (53, 95, 49), ROCKY: (136, 144, 121), MOUNTAIN: (77, 76, 88)}
+              FOREST: (53, 95, 49), ROCKY: (136, 144, 121), MOUNTAIN: (77, 76, 88),
+              MEADOW: (128, 176, 78), LEAVES: (196, 110, 48), MOSS: (40, 92, 52), SNOW: (232, 238, 244),
+              ICE: (166, 206, 232), DUNE: (226, 190, 120), DRY: (168, 132, 92), MUD: (96, 80, 56),
+              MARSH: (70, 98, 82), JUNGLE: (36, 120, 60), CLIFF: (104, 92, 82), PEAK: (210, 216, 230),
+              ASH: (96, 92, 92), LAVA: (230, 90, 30), BASALT: (56, 50, 52), MYCEL: (118, 82, 128)}
+EDGE_OF = {WATER: "water_edge", MARSH: "marsh"}      # kıyı kenarı olan su türleri
 
 _TILES = None
 
@@ -44,6 +53,8 @@ def _load_tiles():
 def _tile_name(world, tx, ty, t):
     if t == MOUNTAIN and world.tile_at(tx, ty - 1) != MOUNTAIN:
         return "mountain_face"           # üç çeyrek bakış: dağın ön yüzü görünür
+    if t in (CLIFF, PEAK) and world.tile_at(tx, ty - 1) != t:
+        return TILE_NAMES[t] + "_face"
     if t == WATER and world.tile_at(tx, ty + 1) not in (WATER, DEEP):
         return "water_edge"              # kıyının ışıklı kenarı
     return TILE_NAMES.get(t, "grass")
@@ -113,8 +124,8 @@ class Sprites:
 
     def obj_texture(self, obj, t=0.0):
         k = obj["kind"]
-        if k == "bush":
-            return self.tex["bush_" + (obj["state"] or "berries")]
+        if k in BUSH_KINDS:
+            return self.tex.get(k + "_" + (obj["state"] or "berries")) or self.tex["bush_berries"]
         if k == "mushroom" and obj["data"].get("toxic"):
             return self.tex["mushroom_toxic"]
         if k == "campfire":

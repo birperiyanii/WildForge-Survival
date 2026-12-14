@@ -4,6 +4,8 @@ birinin açık bir tetikleyicisi ve tedavisi vardır (bkz. GAME_DESIGN.md)."""
 
 import zlib
 
+from .biomes import BIOMES
+
 from . import config as C
 
 # Durum tanımları. dur=None -> tedavi edilene kadar sürer.
@@ -195,6 +197,15 @@ class Health:
         return helped
 
     # ------------------------------------------------------------ zaman
+    @staticmethod
+    def _biome_rain(g):
+        """Yağış günlük ve deterministiktir; biyom onu güçlendirir, zayıflatır ya da tamamen keser."""
+        r = weather_rain(g.seed, g.day, g.time)
+        f = BIOMES[g.biome]["weather"].get("rain", 1.0)
+        if r <= 0 or f < 0.3:
+            return 0.0
+        return min(1.0, r * f)
+
     def update(self, dt, moving, sitting, sheltered, warm, near_water):
         g = self.game
         p = g.player
@@ -209,7 +220,7 @@ class Health:
             self.stamina = min(100.0, self.stamina + 6.0 * dt)
             p.max_health = 100.0
             return
-        self.rain = weather_rain(g.seed, g.day, g.time)
+        self.rain = self._biome_rain(g)
         roofed = sheltered or g.world.roof_at(int(p.x // 32), int(p.y // 32)) is not None
         # Islaklık
         if self.rain > 0 and not roofed:
@@ -217,8 +228,9 @@ class Health:
         else:
             self.wet = max(0.0, self.wet - (5.0 if warm else 0.5) * dt)
         # Ortam sıcaklığı (°C)
-        night = g.darkness()
-        amb = 22.0 - 15.0 * (night / 0.82)
+        night = min(1.0, g.darkness() / 0.82)
+        b = BIOMES[g.biome]
+        amb = b["temp"] + 4.0 - (15.0 - b["night_temp"]) * night
         amb -= 5.0 * self.rain if not roofed else 0.0
         if near_water:
             amb -= 1.0

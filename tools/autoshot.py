@@ -167,6 +167,37 @@ class ShotApp(main.WildForgeApp):
             gg.world.place("lamp", cx + 1, cy - 1)
             gs.view.chunk_tex.clear()
         yield ("14_house", day_build, 1.5)
+        def goto_biome(bid):
+            import math as _m
+            from game.biomes import LAND_WALK
+            gg = g()
+            w = gg.world
+            for r in range(0, 4000, 24):
+                n = max(8, r // 6)
+                for k in range(n):
+                    x = int(_m.cos(k / n * 6.283) * r)
+                    y = int(_m.sin(k / n * 6.283) * r)
+                    if w.biome_at(x, y) == bid and all(w.biome_at(x + dx, y + dy) == bid for dx, dy in
+                                                       ((14, 0), (-14, 0), (0, 14), (0, -14))) \
+                            and w.gen_tile(x, y) in LAND_WALK:
+                        gg.player.x, gg.player.y = (x + 0.5) * 32, (y + 0.5) * 32
+                        w.ensure_chunks(gg.player.x, gg.player.y, 2, 3, budget=99)
+                        o = w.obj_at(x, y)
+                        if o:
+                            w.remove_object(o)
+                        gg.time = 0.45
+                        gg.animals.animals = []
+                        for _ in range(40):
+                            gg.animals.spawn_random(False, min_dist=120)
+                            gg.animals.spawn_random(True, min_dist=40)
+                        gg.update_status()
+                        log("biome", bid, x, y)
+                        return
+            log("biome not found", bid)
+
+        from game.biomes import available
+        for i, bid in enumerate(b for b in available() if b != "green_forest"):
+            yield ("2%d_%s" % (i, bid), lambda bid=bid: goto_biome(bid), 3.0)
         yield ("15_death", lambda: setattr(g().player, "health", -5), 2.0)
         yield (None, close, 0.5)
         for extra in getattr(self, "extra_steps", lambda: [])():

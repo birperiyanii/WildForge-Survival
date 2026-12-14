@@ -12,9 +12,15 @@ import zlib
 
 from .config import TILE, WORLD_W, WORLD_H, CHUNK
 
-DEEP, WATER, SAND, GRASS, FOREST, ROCKY, MOUNTAIN = range(7)
-BLOCKING_TILES = {DEEP, WATER, MOUNTAIN}
-WATER_TILES = {DEEP, WATER}
+from .biomes import (DEEP, WATER, SAND, GRASS, FOREST, ROCKY, MOUNTAIN, MEADOW, LEAVES, MOSS, SNOW, ICE,
+                     DUNE, DRY, MUD, MARSH, JUNGLE, CLIFF, PEAK, ASH, LAVA, BASALT, MYCEL,
+                     BLOCKING, BIOMES, BIOME_REV, START_CALM_R, TILE_INFO, classify, realized, flora_pick)
+from .nature import NATURE
+
+BUSH_KINDS = {"bush"} | {k for k, v in NATURE.items() if v["type"] == "bush"}
+
+BLOCKING_TILES = set(BLOCKING)
+WATER_TILES = {DEEP, WATER, MARSH}     # içilebilir su (bataklık suyu kirli)
 
 # Nesne özellikleri: hp, engel olup olmadığı, etkileşim türü
 OBJ_SPECS = {
@@ -39,6 +45,8 @@ OBJ_SPECS = {
     "shelf":      {"hp": 10, "block": True},
     "lamp":       {"hp": 8, "block": True},
 }
+for _k, _n in NATURE.items():
+    OBJ_SPECS.setdefault(_k, {"hp": _n["hp"], "block": _n.get("block", False)})
 STRUCTURES = {"campfire", "wood_floor", "wood_wall", "wood_door", "chest", "workbench",
               "wood_roof", "bed", "table", "chair", "shelf", "lamp"}
 ROTATABLE = {"wood_wall", "wood_door", "bed"}
@@ -48,6 +56,9 @@ LAMP_LIGHT = 170.0
 # Yenilenme süreleri (sn, oyun süresi). Büyük kayalar yenilenmez.
 REGROW = {"tree": 600.0, "bush": 240.0, "bush_bare": 360.0,
           "tall_grass": 300.0, "mushroom": 420.0, "pebble": 600.0}
+for _k, _n in NATURE.items():
+    if _n.get("regrow"):
+        REGROW.setdefault(_k, _n["regrow"])
 MAX_DROPS = 1000
 
 
@@ -101,7 +112,7 @@ class World:
     çevresinde yüklenir, uzaklaşınca bellekten atılır. Oyuncu değişiklikleri (modified,
     removed, placed, drops, regrow) her zaman bellekte kalır ve kayda yazılır."""
 
-    def __init__(self, seed, gen_version=None, scarcity=0.0):
+    def __init__(self, seed, gen_version=None, scarcity=0.0, saved=None):
         from .config import WORLDGEN_VERSION
         self.seed = seed
         self.scarcity = float(scarcity)
@@ -115,6 +126,13 @@ class World:
         self.s_river = derive_seed(seed, "river")
         self.s_temp = derive_seed(seed, "temperature")
         self.s_rare = derive_seed(seed, "rare")
+        self.s_humid = derive_seed(seed, "humidity")
+        self.s_jit = derive_seed(seed, "biome-jitter")
+        self.s_cliff = derive_seed(seed, "cliff")
+        self.s_pass = derive_seed(seed, "pass")
+        self.s_oasis = derive_seed(seed, "oasis")
+        self.chunk_rev = {}      # (cx, cy) -> biyom revizyonu (ilk üretildiği sürüm)
+        self._bcache = {}        # biyom hücresi önbelleği (4×4 karo)
         self.chunks = {}         # (cx, cy) -> bytearray(CHUNK*CHUNK)
         self.chunk_objs = {}     # (cx, cy) -> o chunk'ın yüklü doğal nesne kimlikleri
         self.explored = set()
@@ -131,14 +149,78 @@ class World:
         self.drops = []          # yerdeki eşyalar
         self.next_drop_id = 1
         self.regrow = []         # [zaman, nesne id, eylem]
+        if saved is not None:
+            # Eski kayıt: chunk revizyonları ve başlangıç noktası, üretimden ÖNCE bilinmeli
+            self.load_revisions(saved)
+            st = saved.get("spawn_tile") if self.gen_version != 1 else None
+            if st:
+                self.spawn_tile = (int(st[0]), int(st[1]))
+                self._memo = None
+                return
         self._memo = {}          # yalnızca başlangıç aramasında kullanılan önbellek
         self.spawn_tile = self._find_spawn()
         self._memo = None
         self.ensure_chunks(*self.spawn_px, budget=99)
 
+    def load_revisions(self, saved):
+        revs = saved.get("chunk_rev")
+        if isinstance(revs, dict):
+            for rev, lst in revs.items():
+                for c in lst:
+                    self.chunk_rev[(int(c[0]), int(c[1]))] = int(rev)
+        # v0.1.0 kayıtları: keşfedilmiş her chunk eski (rev 0) dünyadır
+        for c in saved.get("explored", []):
+            self.chunk_rev.setdefault((int(c[0]), int(c[1])), 0)
+
+    def rev_at(self, tx, ty):
+        return self.chunk_rev.get((tx >> 4, ty >> 4), BIOME_REV)
+
     # ------------------------------------------------------------ arazi üretimi
     def gen_tile(self, tx, ty):
         return self._gen_tile_v1(tx, ty) if self.gen_version == 1 else self._gen_tile_v2(tx, ty)
+
+    # ------------------------------------------------------------ biyomlar
+    @staticmethod
+    def _stretch(v):
+        v = (v - 0.5) * 1.7 + 0.5
+        return 0.0 if v < 0 else (1.0 if v > 1 else v)
+
+    def biome_climate(self, tx, ty):
+        """Biyom ölçeğinde (sıcaklık, nem, yükseklik, nadirlik), 0..1."""
+        t = self._stretch(fbm(self.s_temp, tx, ty, 320.0, 2))
+        h = self._stretch(fbm(self.s_humid, tx, ty, 260.0, 2))
+        e = self._stretch(fbm(self.s_cont, tx, ty, 240.0, 3))
+        rare = self._stretch(fbm(self.s_rare, tx, ty, 180.0, 2))
+        d = math.hypot(tx, ty)
+        if d < START_CALM_R:          # başlangıç bölgesi ılıman ve tanıdık
+            f = (1.0 - d / START_CALM_R) ** 0.7
+            t += (0.50 - t) * f
+            h += (0.58 - h) * f
+            e += (0.50 - e) * f
+            rare *= 1.0 - f
+        return t, h, e, rare
+
+    def _planned_cell(self, bx, by):
+        key = (bx, by)
+        b = self._bcache.get(key)
+        if b is None:
+            if len(self._bcache) > 30000:
+                self._bcache.clear()
+            b = classify(*self.biome_climate(bx * 4 + 2, by * 4 + 2))
+            self._bcache[key] = b
+        return b
+
+    def planned_biome_at(self, tx, ty):
+        h = int(hash2(self.s_jit, tx, ty) * 25)       # sınırları doğal, dişli yapar
+        return self._planned_cell((tx + h % 5 - 2) >> 2, (ty + h // 5 - 2) >> 2)
+
+    def biome_at(self, tx, ty):
+        if self.gen_version == 1:
+            return "green_forest"
+        rev = self.rev_at(tx, ty)
+        if rev == 0:
+            return "green_forest"
+        return realized(self.planned_biome_at(tx, ty), rev)
 
     def _gen_tile_v1(self, tx, ty):
         if not (0 <= tx < self.w and 0 <= ty < self.h):
@@ -179,7 +261,10 @@ class World:
         local = fbm(self.s_elev, tx, ty, 34.0, 4)
         cont = fbm(self.s_cont, tx, ty, 240.0, 3)
         elev = local * 0.55 + cont * 0.65 - 0.10
-        t = self._classify_v2(tx, ty, elev, local)
+        if self.rev_at(tx, ty) == 0:
+            t = self._classify_v2(tx, ty, elev, local)
+        else:
+            t = self._classify_v3(tx, ty, elev, local, self.biome_at(tx, ty))
         if memo is not None:
             memo[(tx, ty)] = t
         return t
@@ -210,21 +295,81 @@ class World:
             return FOREST
         return GRASS
 
-    def biome_at(self, tx, ty):
-        from .biomes import classify, realized
-        if self.gen_version == 1:
-            return "green_forest"
-        elev, moist, temp, river, _ = self.climate(tx, ty)
-        rare = fbm(self.s_rare, tx, ty, 180.0, 2)
-        return realized(classify(temp, moist, elev, rare))
-
-    def planned_biome_at(self, tx, ty):
-        from .biomes import classify
-        elev, moist, temp, river, _ = self.climate(tx, ty)
-        return classify(temp, moist, elev, fbm(self.s_rare, tx, ty, 180.0, 2))
+    def _classify_v3(self, tx, ty, elev, local, bid):
+        """v0.1.1+ arazi: yükseklik/su aynı mantık, zemin ve su yapısı biyoma göre."""
+        water = BIOMES[bid]["water"]
+        if elev < 0.30:
+            return DEEP
+        if elev < 0.335:
+            return ICE if water == "frozen" else (MARSH if water == "marsh" else WATER)
+        if elev < 0.36:
+            return SNOW if water == "frozen" else (MUD if water == "marsh" else SAND)
+        if elev < 0.66:
+            river = fbm(self.s_river, tx, ty, 95.0, 3)
+            width = 0.008 + max(0.0, 0.62 - elev) * 0.06
+            if abs(river - 0.5) < width:
+                return {"dry": DRY, "frozen": ICE, "marsh": MARSH}.get(water, WATER)
+            if abs(river - 0.5) < width + 0.004 and elev < 0.45:
+                return {"frozen": SNOW, "marsh": MUD}.get(water, SAND)
+        if local < 0.29 and elev < 0.6:
+            if water == "dry":
+                if hash2(self.s_oasis, tx >> 5, ty >> 5) < 0.35:     # vaha
+                    return WATER if local < 0.245 else GRASS
+                return DRY
+            return {"frozen": ICE, "marsh": MARSH}.get(water, WATER)
+        if water == "marsh" and elev < 0.6:
+            if local < 0.40:
+                return MARSH
+            if local < 0.44:
+                return MUD
+        if water == "ponds" and local < 0.315 and elev < 0.6:
+            return WATER
+        moist = fbm(self.s_moist, tx, ty, 26.0, 3)
+        if bid == "snowy_mountains":
+            if elev > 0.70:
+                return PEAK
+            if elev > 0.6:
+                return ROCKY if moist > 0.6 else SNOW
+            return SNOW
+        if bid == "rocky_mountains":
+            if elev > 0.76:
+                return MOUNTAIN
+            if elev > 0.5 and abs(fbm(self.s_cliff, tx, ty, 40.0, 2) - 0.5) < 0.018 \
+                    and fbm(self.s_pass, tx, ty, 14.0, 2) > 0.42:
+                return CLIFF                 # sarp kayalık sırtı, aralarında geçitler kalır
+            return ROCKY if elev > 0.56 or moist > 0.62 else GRASS
+        if bid == "volcanic":
+            if elev > 0.78:
+                return MOUNTAIN
+            if abs(fbm(self.s_cliff, tx, ty, 30.0, 2) - 0.5) < 0.022:
+                return LAVA
+            return ASH if moist > 0.55 else BASALT
+        if elev > 0.74:
+            return MOUNTAIN
+        if elev > BIOMES[bid].get("rocky_at", 0.64):
+            return ROCKY
+        if bid == "meadow":
+            return GRASS if moist > 0.66 else MEADOW
+        if bid == "dense_forest":
+            return MOSS if moist > 0.58 else (GRASS if moist < 0.30 else FOREST)
+        if bid == "autumn_forest":
+            return GRASS if moist < 0.32 else LEAVES
+        if bid == "desert":
+            return SAND if moist > 0.62 else (DRY if moist < 0.28 else DUNE)
+        if bid == "snowy_forest":
+            return SNOW
+        if bid == "swamp":
+            return MUD if moist > 0.5 else GRASS
+        if bid == "tropical_forest":
+            return GRASS if moist < 0.3 else JUNGLE
+        if bid == "mushroom_forest":
+            return MYCEL
+        return FOREST if moist > 0.53 else GRASS
 
     def gen_object_kind(self, tx, ty, tile):
         r = hash2(self.s_obj, tx, ty)
+        if self.gen_version != 1 and self.rev_at(tx, ty) > 0:
+            return flora_pick(self.biome_at(tx, ty), tile, r)
         if tile == FOREST:
             if r < 0.15: return "tree"
             if r < 0.18: return "bush"
@@ -279,7 +424,7 @@ class World:
                 if oid in self.removed or oid in self.objects:
                     continue
                 obj = self._new_obj(oid, kind, tx, ty)
-                if kind == "bush":
+                if kind in BUSH_KINDS:
                     obj["state"] = "berries"
                 self._variant(obj)
                 self.objects[oid] = obj
@@ -288,6 +433,7 @@ class World:
         self.chunks[key] = tiles
         self.chunk_objs[key] = ids
         self.explored.add(key)
+        self.chunk_rev.setdefault(key, BIOME_REV)
         return True
 
     def unload_chunk(self, cx, cy):
@@ -383,7 +529,7 @@ class World:
         if not kind:
             return None
         obj = self._new_obj("g:%d:%d" % (tx, ty), kind, tx, ty)
-        if kind == "bush":
+        if kind in BUSH_KINDS:
             obj["state"] = "berries"
         self._variant(obj)
         return obj
@@ -620,9 +766,9 @@ class World:
                         entry[0] = now + 30.0
                         keep.append(entry)
                         continue
-                    self.change_kind(obj, "tree")
+                    self.change_kind(obj, obj["data"].pop("was", "tree"))
                     grown.append(obj)
-                elif action == "bush" and obj["kind"] == "bush" and obj["state"] != "berries":
+                elif action == "bush" and obj["kind"] in BUSH_KINDS and obj["state"] != "berries":
                     obj["state"] = "berries"
                     self.mark_changed(obj)
                     grown.append(obj)
@@ -665,11 +811,18 @@ class World:
         return {"seed": self.seed, "next_id": self.next_id, "gen_version": self.gen_version,
                 "spawn_tile": list(self.spawn_tile),
                 "explored": sorted(list(c) for c in self.explored),
+                "chunk_rev": self._revs_dump(),
                 "tile_over": [[k[0], k[1], v] for k, v in self.tile_over.items()],
                 "modified": modified, "removed": sorted(self.removed),
                 "placed": placed,
                 "drops": [{k: d[k] for k in ("item", "n", "x", "y", "dur") if k in d} for d in self.drops],
                 "regrow": self.regrow}
+
+    def _revs_dump(self):
+        out = {}
+        for c in self.explored:
+            out.setdefault(str(self.chunk_rev.get(c, BIOME_REV)), []).append(list(c))
+        return out
 
     def apply_save(self, data):
         for x, y, t in data.get("tile_over", []):

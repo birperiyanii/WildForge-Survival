@@ -877,6 +877,208 @@ def _(c):
 
 
 # =====================================================================  YAZMA
+
+# =====================================================================  v0.1.1 BİYOMLARI
+MEADOW_G = ramp("3b6a2c", "4f8436", "64a03e", "7cb848", "98cc58", "b6dc72")
+LEAVES_G = ramp("5a2c14", "7e3e18", "a4561e", "c47428", "dc9634", "ecbc5a")
+MOSS_G = ramp("17301c", "1f4222", "2a5628", "37692e", "4a7e36", "64983e")
+LEAF_OAK = ramp("16301e", "214526", "2e5c2c", "3f7432", "568c3a", "73a64a")
+LEAF_BEECH = ramp("1f4424", "2e6230", "43823a", "5ea044", "80bc52", "a8d468")
+LEAF_RED = ramp("3e0e0e", "6c1812", "9c2618", "c63c1e", "e2602a", "f49048")
+LEAF_ORANGE = ramp("4a1e08", "7e3410", "b05418", "d87822", "f09c34", "fcc45a")
+LEAF_YELLOW = ramp("5a420c", "8a6a14", "b8961e", "dcba32", "f0d650", "fcec8a")
+BARK_GREY = ramp("2a2a2c", "45444a", "64626a", "85838a", "a9a6ac", "cfccd0")
+BIRCH = ramp("3a3634", "8e8a84", "c8c4bc", "e8e4dc", "f8f6f0")
+FERN_G = ramp("173a1c", "22562a", "317434", "48923e", "6cb04e")
+FLOWER_RED = ramp("5a0a10", "a0141c", "d8262c", "f25a4a", "ff9a86")
+FLOWER_YEL = ramp("6a4a06", "b08a10", "e8c21c", "f8e050", "fff2a0")
+FLOWER_BLU = ramp("1a1e5a", "2c3a96", "4a62cc", "78a0ee", "b4d4ff")
+BOAR = ramp("1e1410", "33241a", "4a3424", "644630", "7e5a3e", "9a7452")
+SQUIRREL = ramp("3a1808", "6a2e10", "9c481a", "c46a2a", "e0924a", "f4be7e")
+OWL = ramp("2a1c12", "4a3220", "6e4c30", "927048", "b89468", "dcc09a")
+
+
+def more_tiles():
+    for v in range(4):
+        def meadow(c, v=v):
+            ground(c, MEADOW_G, 0.6, 0.35, clumps=3, specks=[(MEADOW_G[5], 4), (MEADOW_G[1], 3)])
+            cols = (FLOWER_YEL[3], hexc("f4f4f0"), FLOWER_RED[3], FLOWER_BLU[3])
+            for k in range(2 + v % 2):
+                c.put(c.rng.randint(1, 14), c.rng.randint(1, 14), cols[(k + v) % 4])
+        TILES.setdefault("meadow", []).append(tile(meadow, 110 + v))
+
+        def leaves(c, v=v):
+            ground(c, LEAVES_G, 0.55, 0.45, clumps=4, clump_r=LEAF_RED,
+                   specks=[(LEAF_YELLOW[3], 5), (LEAVES_G[0], 4), (LEAF_ORANGE[4], 3)])
+            for _ in range(3):
+                x, y = c.rng.randint(1, 13), c.rng.randint(1, 14)
+                c.put(x, y, LEAF_RED[3]); c.put(x + 1, y, LEAF_RED[2])
+        TILES.setdefault("leaves", []).append(tile(leaves, 120 + v))
+
+        def moss(c, v=v):
+            ground(c, MOSS_G, 0.5, 0.4, clumps=5, clump_r=MOSS_G,
+                   specks=[(MOSS_G[5], 6), (hexc("6b4a2a"), 2), (MOSS_G[0], 4)])
+        TILES.setdefault("moss", []).append(tile(moss, 130 + v))
+
+
+def leafy_tree(c, leaves, bark=BARK, trunk_w=5, crown=(13, 16, 11.5, 9), tall=0, birch=False):
+    W = c.w
+    cx = W // 2
+    c.shadow(cx, c.h - 4, crown[2] - 1, 3, 80)
+    x0 = cx - trunk_w // 2
+    c.box(x0, 22 + tall, x0 + trunk_w, c.h - 3, bark, top=0.6, front=0.5 if not birch else 0.8, top_h=0)
+    if birch:
+        for y in range(23 + tall, c.h - 3, 3):
+            c.hline(x0 + (y % 2), x0 + 2 + (y % 2), y, hexc("2a2624"))
+    c.put(x0 - 1, c.h - 3, bark[2]); c.put(x0 + trunk_w + 1, c.h - 3, bark[2])
+    ccx, ccy, rx, ry = crown
+    c.blob(ccx, ccy, rx, ry, leaves, light=0.3)
+    c.blob(ccx - rx * 0.45, ccy - ry * 0.4, rx * 0.6, ry * 0.65, leaves, light=0.46)
+    c.blob(ccx + rx * 0.45, ccy - ry * 0.4, rx * 0.55, ry * 0.65, leaves, light=0.4)
+    c.blob(ccx - 1, ccy - ry * 0.95, rx * 0.6, ry * 0.55, leaves, light=0.6)
+    c.speckle(ccx - rx, ccy - ry * 1.3, ccx + rx, ccy + ry * 0.3, [leaves[5], leaves[4]], 14)
+    c.speckle(ccx - rx, ccy, ccx + rx, ccy + ry, [leaves[0], leaves[1]], 10)
+    c.outline(0.55)
+
+
+_c = Canvas(30, 42, 201); leafy_tree(_c, LEAF_OAK, BARK, 6, (15, 17, 13.5, 10.5)); put_sprite("oak", _c)
+_c = Canvas(24, 42, 202); leafy_tree(_c, LEAF_BEECH, BARK_GREY, 4, (12, 14, 10, 11), tall=2); put_sprite("beech", _c)
+_c = Canvas(26, 38, 203); leafy_tree(_c, LEAF_RED, BARK, 5, (13, 16, 11.5, 9)); put_sprite("maple_red", _c)
+_c = Canvas(26, 38, 204); leafy_tree(_c, LEAF_ORANGE, BARK, 5, (13, 16, 11.5, 9)); put_sprite("maple_orange", _c)
+_c = Canvas(22, 40, 205); leafy_tree(_c, LEAF_YELLOW, BIRCH, 3, (11, 15, 9, 9.5), tall=1, birch=True)
+put_sprite("birch_yellow", _c)
+
+
+@sprite("fern", 18, 15)
+def _fern(c):
+    c.shadow(9, 13, 7, 1.6)
+    for k, (ex, ey) in enumerate(((1, 6), (4, 2), (9, 0), (14, 2), (17, 6), (6, 5), (12, 5))):
+        n = 9
+        for i in range(n + 1):
+            t = i / n
+            x = 9 + (ex - 9) * t
+            y = 13 + (ey - 13) * t - math.sin(t * 3.1) * 1.5
+            col = FERN_G[min(4, 1 + int(t * 4))]
+            c.put(int(x), int(y), col)
+            if 0.2 < t < 0.9 and i % 2 == 0:       # yaprakçıklar
+                c.put(int(x) + 1, int(y) - 1, FERN_G[min(4, 2 + int(t * 3))])
+                c.put(int(x) - 1, int(y) - 1, FERN_G[min(4, 1 + int(t * 3))])
+    c.outline(0.6)
+
+
+@sprite("moss_patch", 16, 9)
+def _moss(c):
+    c.blob(8, 5, 7, 3.4, MOSS_G, light=0.55)
+    c.blob(5, 4, 3.5, 2.2, MOSS_G, light=0.75)
+    c.speckle(2, 2, 14, 7, [MOSS_G[5], hexc("9cc860")], 8)
+    c.outline(0.55)
+
+
+def flower(r):
+    def fn(c):
+        for x, y, h in ((3, 10, 5), (8, 11, 7), (12, 10, 5)):
+            c.vline(x, y - h, y, GRASS_BLADE[2])
+            c.put(x + 1, y - 2, GRASS_BLADE[3])
+            c.blob(x + 0.5, y - h - 0.5, 1.8, 1.6, r, light=0.7, noise=0)
+            c.put(x, y - h - 1, FLOWER_YEL[4] if r is not FLOWER_YEL else hexc("8a5a14"))
+        c.outline(0.6)
+    return fn
+
+
+for _n, _r in (("flower_red", FLOWER_RED), ("flower_yellow", FLOWER_YEL), ("flower_blue", FLOWER_BLU)):
+    _c = Canvas(16, 12, len(_n)); flower(_r)(_c); put_sprite(_n, _c)
+
+
+@sprite("fallen_log", 26, 13)
+def _log(c):
+    c.shadow(13, 11, 12, 2)
+    c.box(2, 3, 22, 10, BARK, top=0.65, front=0.4, top_h=3)
+    c.blob(22.5, 6.5, 3, 3.6, WOOD, light=0.75, noise=0)
+    c.blob(22.5, 6.5, 1.5, 1.8, WOOD, light=0.45, noise=0)
+    c.speckle(3, 3, 18, 5, [MOSS_G[4], MOSS_G[3]], 9)
+    c.outline(0.5)
+
+
+@sprite("leaf_pile", 18, 10)
+def _lpile(c):
+    c.shadow(9, 8, 8, 1.6)
+    c.blob(9, 5.5, 8, 3.8, LEAF_ORANGE, light=0.5)
+    c.blob(6, 4.5, 4, 2.5, LEAF_RED, light=0.6)
+    c.speckle(2, 2, 16, 8, [LEAF_YELLOW[3], LEAF_RED[3], LEAF_ORANGE[4]], 16)
+    c.outline(0.55)
+
+
+def critter(kind, frame):
+    if kind == "boar":
+        c = Canvas(24, 15, 11)
+        quad(c, BOAR, (11, 7.5, 7, 4), (18.5, 7.5, 3.4), (6, 8, 14, 16), 3, frame,
+             tail=lambda c: c.line(4, 6, 2, 8, BOAR[2]),
+             ears=lambda c: (c.put(17, 3, BOAR[1]), c.put(19, 3, BOAR[1])),
+             extra=lambda c: (c.rect(21, 7, 23, 9, hexc("8a6250")), c.put(23, 8, hexc("15151c")),
+                              c.put(21, 10, WHITE[3]), c.put(22, 10, WHITE[2]), c.put(20, 6, hexc("15151c")),
+                              c.hline(7, 15, 4, BOAR[0])))
+    elif kind == "squirrel":
+        c = Canvas(14, 13, 12)
+        quad(c, SQUIRREL, (7, 8.5, 3.2, 2.4), (10.5, 7, 2.2), (6, 8), 2, frame,
+             tail=lambda c: (c.blob(3, 5, 2.6, 4.2, SQUIRREL, light=0.65), c.blob(3.5, 2.5, 2, 2, SQUIRREL, light=0.8)),
+             ears=lambda c: (c.put(10, 4, SQUIRREL[2]), c.put(11, 4, SQUIRREL[3])),
+             extra=lambda c: (c.put(11, 6, hexc("15151c")), c.put(12, 8, WHITE[2])))
+    elif kind == "butterfly":
+        c = Canvas(10, 8, 13 + frame)
+        cols = (FLOWER_BLU, FLOWER_YEL, FLOWER_RED)
+        r = cols[frame % 3]
+        if frame == 0:
+            c.blob(3, 3, 2.6, 2.6, r, light=0.7, noise=0); c.blob(7, 3, 2.6, 2.6, r, light=0.7, noise=0)
+            c.blob(3.5, 6, 1.6, 1.5, r, light=0.5, noise=0); c.blob(6.5, 6, 1.6, 1.5, r, light=0.5, noise=0)
+        else:
+            c.blob(4, 3.5, 1.6, 3, r, light=0.6, noise=0); c.blob(6, 3.5, 1.6, 3, r, light=0.6, noise=0)
+        c.vline(5, 2, 6, hexc("1a1410"))
+        c.outline(0.5)
+    elif kind == "bee":
+        c = Canvas(8, 6, 15)
+        c.blob(4, 3.5, 3, 2, FLOWER_YEL, light=0.65, noise=0)
+        c.vline(3, 2, 5, hexc("1a1410")); c.vline(5, 2, 5, hexc("1a1410"))
+        wing = WHITE[3] if frame == 0 else WHITE[2]
+        c.put(3, 0 + frame, wing); c.put(4, 0 + frame, wing); c.put(5, 1, wing)
+        c.put(7, 3, hexc("1a1410"))
+        c.outline(0.6)
+    elif kind == "owl":
+        c = Canvas(14, 12, 16)
+        c.blob(7, 6.5, 3.4, 4, OWL, light=0.6)
+        if frame == 0:
+            c.blob(2.5, 5, 2.5, 3.5, OWL, light=0.4); c.blob(11.5, 5, 2.5, 3.5, OWL, light=0.4)
+        else:
+            c.blob(3, 8, 2.5, 2, OWL, light=0.4); c.blob(11, 8, 2.5, 2, OWL, light=0.4)
+        c.put(6, 5, GOLD[3]); c.put(8, 5, GOLD[3]); c.put(7, 6, hexc("3a2a10"))
+        c.put(5, 2, OWL[1]); c.put(9, 2, OWL[1])
+        c.outline(0.5)
+    return c
+
+
+for _k in ("boar", "squirrel", "butterfly", "bee", "owl"):
+    for _f in (0, 1):
+        put_sprite("%s_%d" % (_k, _f), critter(_k, _f))
+
+
+@icon("flower")
+def _(c):
+    flower(FLOWER_RED)(c)
+
+
+@icon("moss")
+def _(c):
+    c.blob(8, 9, 6.5, 4.5, MOSS_G, light=0.55); c.blob(6, 7, 3.5, 2.5, MOSS_G, light=0.8)
+    c.speckle(3, 5, 13, 12, [MOSS_G[5], hexc("9cc860")], 7)
+
+
+@icon("acorn")
+def _(c):
+    for ox, oy in ((5, 9), (11, 7)):
+        c.blob(ox, oy + 1.5, 2.6, 3.2, ramp("5a3a14", "8a5a20", "b47e34", "d8a650", "f0c878"), light=0.6, noise=0)
+        c.rect(ox - 3, oy - 2, ox + 3, oy - 1, BARK[2]); c.hline(ox - 2, ox + 2, oy - 3, BARK[3])
+        c.put(ox, oy - 4, BARK[1])
+
+
 def write_all():
     os.makedirs(OUT, exist_ok=True)
     for name, c in SPRITES.items():
@@ -923,6 +1125,7 @@ def preview(path, scale=4):
 
 if __name__ == "__main__":
     make_tiles()
+    more_tiles()
     write_all()
     if len(sys.argv) > 1:
         preview(sys.argv[1])

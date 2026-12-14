@@ -1,0 +1,297 @@
+"""v0.1.1+ biyom testleri. Çalıştır: python -m unittest tests.test_biomes"""
+
+import math
+import os
+import sys
+import time
+import unittest
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+from game import config as C
+from game.biomes import (BIOMES, BIOME_REV, available, MEADOW, LEAVES, MOSS, FOREST, GRASS, WATER, TILE_INFO,
+                         LAND_WALK)
+from game.config import TILE, CHUNK
+from game.entities import SPECS, Animal
+from game.game_state import Game
+from game.nature import NATURE
+from game.world import World, OBJ_SPECS
+
+REQUIRED = ("name", "theme", "ground", "terrain", "flora", "trees", "resources", "fauna", "water", "temp",
+            "humidity", "weather", "structures", "danger", "rare", "effects")
+_FOUND = {}
+
+
+def find_biome(w, biome, step=24, limit=4000):
+    """Başlangıçtan dışa doğru tarayıp biyomun içinde (çevresi de aynı biyom) bir karo bulur."""
+    key = (w.seed, biome)
+    if key in _FOUND:
+        return _FOUND[key]
+    for r in range(0, limit, step):
+        n = max(8, int(r / 6))
+        for k in range(n):
+            a = k / n * math.tau
+            x, y = int(math.cos(a) * r), int(math.sin(a) * r)
+            if w.biome_at(x, y) == biome and all(w.biome_at(x + dx, y + dy) == biome
+                                                  for dx, dy in ((12, 0), (-12, 0), (0, 12), (0, -12))):
+                _FOUND[key] = (x, y)
+                return x, y
+    return None
+
+
+def sample(w, cx, cy, r=14):
+    tiles, objs = {}, {}
+    for y in range(cy - r, cy + r):
+        for x in range(cx - r, cx + r):
+            t = w.gen_tile(x, y)
+            tiles[t] = tiles.get(t, 0) + 1
+            k = w.gen_object_kind(x, y, t)
+            if k:
+                objs[k] = objs.get(k, 0) + 1
+    return tiles, objs
+
+
+def game_at(seed, biome, mode="infinite"):
+    g = Game(seed=seed, mode=mode)
+    g.animals.animals = []
+    pos = find_biome(g.world, biome)
+    x, y = pos
+    for dx in range(0, 40):
+        if g.world.tile_at(x + dx, y) in LAND_WALK and not g.world.tile_blocked(x + dx, y):
+            x += dx
+            break
+    g.player.x, g.player.y = (x + 0.5) * TILE, (y + 0.5) * TILE
+    g.world.ensure_chunks(g.player.x, g.player.y, 2, 3, budget=99)
+    for dy in range(-3, 4):                 # testler için çevreyi temizle (engel ve su yok)
+        for dx in range(-3, 4):
+            o = g.world.obj_at(x + dx, y + dy)
+            if o:
+                g.world.remove_object(o)
+            if g.world.tile_at(x + dx, y + dy) not in LAND_WALK:
+                g.world.set_tile(x + dx, y + dy, GRASS)
+    g.update_status()
+    return g
+
+
+class TestV011Biomes(unittest.TestCase):
+    SEED = 1
+
+    @classmethod
+    def setUpClass(cls):
+        cls.w = World(cls.SEED)
+
+    def test_01_biome_data_complete(self):
+        self.assertGreaterEqual(BIOME_REV, 1)
+        for bid in ("green_forest", "meadow", "dense_forest", "autumn_forest"):
+            self.assertIn(bid, available())
+            b = BIOMES[bid]
+            for f in REQUIRED:
+                self.assertIn(f, b, (bid, f))
+            for tile, rows in b["flora"].items():
+                self.assertIn(tile, TILE_INFO)
+                for kind, p in rows:
+                    self.assertIn(kind, OBJ_SPECS, kind)
+                self.assertLess(sum(p for _, p in rows), 0.6)
+            for kind, wgt in b["fauna"]:
+                self.assertIn(kind, SPECS, kind)
+        for k, n in NATURE.items():          # tüm doğal nesnelerin verisi tutarlı
+            self.assertIn(n["type"], ("tree", "pick", "log", "rock", "bush", "cactus", "decor"), k)
+
+    def test_02_new_biomes_exist(self):
+        for b in ("meadow", "dense_forest", "autumn_forest", "green_forest"):
+            self.assertIsNotNone(find_biome(self.w, b), b)
+
+    def test_03_meadow_content(self):
+        tiles, objs = sample(self.w, *find_biome(self.w, "meadow"), r=20)
+        self.assertGreater(tiles.get(MEADOW, 0), 200)
+        self.assertTrue({"flower_red", "flower_yellow", "flower_blue"} & set(objs))
+        self.assertIn("tall_grass", objs)
+        trees = sum(v for k, v in objs.items() if k in ("tree", "oak", "beech"))
+        self.assertLess(trees / max(1, sum(tiles.values())), 0.03)        # seyrek ağaç
+
+    def test_04_dense_forest_content(self):
+        tiles, objs = sample(self.w, *find_biome(self.w, "dense_forest"), r=20)
+        self.assertGreater(tiles.get(FOREST, 0) + tiles.get(MOSS, 0), 250)
+        self.assertIn("oak", objs)
+        self.assertIn("beech", objs)
+        self.assertIn("fern", objs)
+        trees = sum(v for k, v in objs.items() if k in ("tree", "oak", "beech"))
+        self.assertGreater(trees / sum(tiles.values()), 0.08)               # sık
+
+    def test_05_autumn_content(self):
+        tiles, objs = sample(self.w, *find_biome(self.w, "autumn_forest"), r=20)
+        self.assertGreater(tiles.get(LEAVES, 0), 300)
+        self.assertTrue({"maple_red", "maple_orange"} & set(objs))
+        self.assertIn("birch_yellow", objs)
+        self.assertIn("leaf_pile", objs)
+
+    def test_06_transitions_are_natural(self):
+        w = self.w
+        x0, y0 = find_biome(w, "meadow")
+        changes = isolated = 0
+        for y in range(y0 - 300, y0 + 300, 5):
+            row = [w.biome_at(x, y) for x in range(x0 - 300, x0 + 300)]
+            for i in range(1, len(row) - 1):
+                if row[i] != row[i - 1]:
+                    changes += 1
+                if row[i] != row[i - 1] and row[i] != row[i + 1]:
+                    isolated += 1
+        self.assertGreater(changes, 0)
+        self.assertLess(isolated / changes, 0.5)        # sınırlar dişli ama gürültü değil
+        self.assertLess(changes / (120 * 600), 0.02)    # biyomlar geniş bölgeler
+
+    def test_07_seed_determinism(self):
+        a, b, c = World(42), World(42), World(43)
+        pts = [(x * 37, y * 41) for x in range(-20, 20) for y in range(-20, 20)]
+        self.assertEqual([a.biome_at(*p) for p in pts], [b.biome_at(*p) for p in pts])
+        self.assertEqual([a.gen_tile(*p) for p in pts], [b.gen_tile(*p) for p in pts])
+        self.assertEqual([a.gen_object_kind(x, y, a.gen_tile(x, y)) for x, y in pts],
+                         [b.gen_object_kind(x, y, b.gen_tile(x, y)) for x, y in pts])
+        self.assertNotEqual([a.gen_tile(*p) for p in pts], [c.gen_tile(*p) for p in pts])
+
+    def test_08_chunk_order_independent(self):
+        a, b = World(9), World(9)
+        cx, cy = find_biome(a, "autumn_forest")
+        keys = [((cx >> 4) + dx, (cy >> 4) + dy) for dx in range(-1, 2) for dy in range(-1, 2)]
+        for k in keys:
+            a.load_chunk(*k)
+        for k in reversed(keys):
+            b.load_chunk(*k)
+        for k in keys:
+            self.assertEqual(a.chunks[k], b.chunks[k])
+            self.assertEqual(sorted(o for o in a.chunk_objs[k]), sorted(o for o in b.chunk_objs[k]))
+
+    def test_09_old_save_keeps_explored_area(self):
+        """v0.1.0 kaydı: keşfedilmiş chunk'lar eski üretimle aynı kalır, yeniler yeni biyomlarla üretilir."""
+        g = Game(seed=1)
+        data = g.to_save()
+        w = data["world"]
+        w.pop("chunk_rev", None)                      # v0.1.0'da bu alan yoktu
+        data["worldgen_version"] = 2
+        x0, y0 = find_biome(g.world, "autumn_forest")
+        far = ((x0 >> 4), (y0 >> 4))
+        w["explored"].append(list(far))              # eski oyuncu bu bölgeyi görmüştü
+        g2 = Game.from_save(data)
+        self.assertEqual(g2.world.biome_at(x0, y0), "green_forest")   # eski hali korunur
+        self.assertEqual(g2.world.biome_at(x0 + 40, y0 + 40) in BIOMES, True)
+        self.assertEqual(g2.world.spawn_tile, g.world.spawn_tile)
+        # keşfedilmemiş komşu bölge yeni biyomu alır
+        nx = x0 + 3 * CHUNK
+        if g.world.biome_at(nx, y0) == "autumn_forest":
+            self.assertEqual(g2.world.biome_at(nx, y0), "autumn_forest")
+
+    def test_10_revisions_persist(self):
+        g = Game(seed=3)
+        g.world.load_chunk(50, 50)
+        g.world.chunk_rev[(50, 50)] = 0              # eski revizyonlu bölge
+        data = g.to_save()
+        g2 = Game.from_save(data)
+        self.assertEqual(g2.world.chunk_rev[(50, 50)], 0)
+        self.assertEqual(g2.world.biome_at(50 * 16 + 3, 50 * 16 + 3), "green_forest")
+        for c in g.world.explored:
+            self.assertIn(c, g2.world.chunk_rev)
+
+    def test_11_gather_new_resources(self):
+        g = game_at(1, "dense_forest")
+        p = g.player
+        tx, ty = int(p.x // TILE), int(p.y // TILE)
+        front = (tx, ty - 1)
+        p.dir, p.facing = "down", (0, -1)
+        for kind, item in (("oak", "wood"), ("fern", "fiber"), ("moss_patch", "moss"), ("flower_blue", "flower")):
+            o = g.world.obj_at(*front)
+            if o:
+                g.world.remove_object(o)
+            oid = "g:%d:%d" % front
+            g.world.removed.discard(oid)
+            obj = g.world._new_obj(oid, kind, *front)
+            g.world.objects[oid] = obj
+            g.world.tile_obj[front] = oid
+            before = g.inventory.count(item)
+            for _ in range(30):
+                p.action_cd = 0
+                g._interact_object(obj)
+                if obj["kind"] != kind or oid not in g.world.objects:
+                    break
+            for _ in range(60):
+                g.update(0.05)
+            self.assertGreater(g.inventory.count(item), before, kind)
+            if kind == "oak":
+                self.assertEqual(obj["kind"], "stump")
+                g.world.update_regrowth(g.play_time + 5000, lambda *a: False)
+                self.assertEqual(obj["kind"], "oak")              # kütük yine meşe olur
+        g.inventory.add("moss", 2)
+        g.inventory.add("fiber", 1)
+        self.assertEqual(g.craft_status("moss_bandage"), "ok")
+
+    def test_12_fauna_matches_biome(self):
+        for biome in ("meadow", "dense_forest", "autumn_forest"):
+            g = game_at(1, biome)
+            allowed = {k for k, _ in BIOMES[biome]["fauna"]}
+            for _ in range(25):
+                g.animals.spawn_random(False, min_dist=200)
+                g.animals.spawn_random(True, min_dist=100)
+            kinds = {a.kind for a in g.animals.animals}
+            self.assertTrue(kinds, biome)
+            # sınırlar dişli olduğundan komşu biyomdan da gelebilir; çoğunluk bu biyomun olmalı
+            own = sum(1 for a in g.animals.animals if a.kind in allowed)
+            self.assertGreater(own / len(g.animals.animals), 0.6, biome)
+        g = game_at(1, "meadow", mode="peaceful")
+        for _ in range(40):
+            g.animals.spawn_random(False, min_dist=200)
+        self.assertFalse(any(SPECS[a.kind]["ai"] == "predator" for a in g.animals.animals))
+
+    def test_13_boar_and_ambient_behaviour(self):
+        g = game_at(1, "dense_forest")
+        p = g.player
+        boar = Animal("boar", p.x + 40, p.y, g.rng)
+        g.animals.animals = [boar]
+        g.time = 0.5
+        h0 = p.health
+        for _ in range(80):
+            g.update(0.05)
+        self.assertLess(p.health, h0)                 # yaklaşan oyuncuya saldırır
+        g2 = game_at(1, "dense_forest", mode="peaceful")
+        p2 = g2.player
+        g2.animals.animals = [Animal("boar", p2.x + 40, p2.y, g2.rng)]
+        h0 = p2.health
+        for _ in range(80):
+            g2.update(0.05)
+        self.assertEqual(p2.health, h0)
+        bf = Animal("butterfly", p2.x + 10, p2.y, g2.rng)
+        g2.animals.animals = [bf]
+        self.assertIsNone(g2.animals.nearest_to_point(bf.x, bf.y, 50))   # vurulamaz
+        x0, y0 = bf.x, bf.y
+        for _ in range(100):
+            g2.update(0.05)
+        self.assertLess(math.hypot(bf.x - x0, bf.y - y0), 400)            # merkezinden uzaklaşmaz
+
+    def test_14_effects_journal_and_performance(self):
+        g = game_at(1, "meadow")
+        self.assertEqual(g.biome, "meadow")
+        self.assertEqual(g.biome_name(), "Çayır")
+        g.update_journal()
+        self.assertIn("meadow", g.journal["biomes"])
+        # Çayır: susuzluk biraz daha hızlı
+        g.player.thirst = 100
+        for _ in range(200):
+            g.update(0.05)
+        meadow_drop = 100 - g.player.thirst
+        g2 = game_at(1, "green_forest")
+        g2.player.thirst = 100
+        for _ in range(200):
+            g2.update(0.05)
+        self.assertGreater(meadow_drop, 100 - g2.player.thirst)
+        # başlangıç ılıman bir yerde
+        w = World(777)
+        self.assertIn(w.biome_at(*w.spawn_tile), ("green_forest", "meadow"))
+        # chunk üretimi hızlı (masaüstü; telefonda birkaç kat yavaş olabilir)
+        w = World(5)
+        t0 = time.time()
+        for i in range(20):
+            w.load_chunk(100 + i, -40)
+        per = (time.time() - t0) / 20
+        self.assertLess(per, 0.06, per)
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)

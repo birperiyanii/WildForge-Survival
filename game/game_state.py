@@ -8,12 +8,13 @@ from . import config as C
 from .config import TILE
 from .entities import Player, AnimalManager, SPECS
 from .health import Health
-from .biomes import WORLD_SETTINGS, BIOMES
+from .biomes import WORLD_SETTINGS, BIOMES, TILE_INFO
 from .modes import MODES, rules_for
 from .inventory import Inventory
 from .items import ITEMS, name as item_name, is_consumable
 from .recipes import RECIPE_BY_ID, STATIONS, MAX_QUEUE
-from .world import World, OBJ_SPECS, REGROW, STRUCTURES, STORAGE, ROTATABLE
+from .world import World, OBJ_SPECS, REGROW, STRUCTURES, STORAGE, ROTATABLE, BUSH_KINDS
+from .nature import NATURE
 
 
 HOTBAR = 6
@@ -96,8 +97,15 @@ class Game:
         return 0.82
 
     def biome_name(self):
-        p = self.player
-        return BIOMES[self.world.biome_at(int(p.x // TILE), int(p.y // TILE))]["name"]
+        return BIOMES[self.biome]["name"]
+
+    @property
+    def biome(self):
+        b = getattr(self, "_biome", None)
+        if b is None:
+            p = self.player
+            b = self._biome = self.world.biome_at(int(p.x // TILE), int(p.y // TILE))
+        return b
 
     def clock_text(self):
         minutes = int(self.time * 24 * 60)
@@ -203,6 +211,8 @@ class Game:
             mx /= mag
             my /= mag
         speed = C.PLAYER_SPEED * self.health.effects["speed"]
+        tile = self.world.tile_at(int(p.x // TILE), int(p.y // TILE))
+        speed *= TILE_INFO.get(tile, TILE_INFO[3])[3]      # kar, çamur, bataklık yavaşlatır
         h = self.health
         self.running = bool(getattr(self, "_run_req", False)) and h.stamina > 8 and "tired" not in h.derived()
         if self.running:
@@ -231,8 +241,9 @@ class Game:
                 p.health = min(p.max_health, p.health + C.REGEN_RATE * dt)
             return
         run = 1.6 if self.running else 1.0
-        p.hunger = max(0.0, p.hunger - C.HUNGER_DECAY * dt * e["hunger"] * self.rules["hunger"] * run)
-        p.thirst = max(0.0, p.thirst - C.THIRST_DECAY * dt * e["thirst"] * self.rules["thirst"] * run)
+        be = BIOMES[self.biome]["effects"]
+        p.hunger = max(0.0, p.hunger - C.HUNGER_DECAY * dt * e["hunger"] * self.rules["hunger"] * run * be.get("hunger", 1.0))
+        p.thirst = max(0.0, p.thirst - C.THIRST_DECAY * dt * e["thirst"] * self.rules["thirst"] * run * be.get("thirst", 1.0))
         if p.hunger <= 0:
             p.health -= C.STARVE_DAMAGE * dt
             p.last_damage = "Açlık"
@@ -430,7 +441,10 @@ class Game:
         self.sound("hit")
         if killed:
             self.msg("%s avlandı." % SPECS[a.kind]["name"], 1.8)
-            self.drop_items(dict(SPECS[a.kind]["drops"]), a.x, a.y)
+            drops = dict(SPECS[a.kind]["drops"])
+            for k, n in SPECS[a.kind].get("bonus", {}).items():
+                drops[k] = drops.get(k, 0) + n
+            self.drop_items(drops, a.x, a.y)
 
     # ---------------------------------------------------------------- araçlar
     def current_tool(self):
@@ -480,11 +494,91 @@ class Game:
             self.msg(wrong_msg, 1.8)
         return True
 
+    def _roll(self, spec):
+        out = dict(spec.get("drops", {}))
+        for item_id, (p, n) in spec.get("bonus", {}).items():
+            if self.rng.random() < p:
+                out[item_id] = out.get(item_id, 0) + n
+        return out
+
+    def _interact_nature(self, obj, spec, cx, cy):
+        """Biyom nesneleri (nature.py) için ortak etkileşim."""
+        k = obj["kind"]
+        w = self.world
+        now = self.play_time
+        t = spec["type"]
+        if t in ("tree", "log"):
+            if self._hit_resource(obj, "axe", True, "Balta ile çok daha hızlı kesersin."):
+                self.burst(cx, cy + 12, (0.45, 0.3, 0.15), 3)
+                self.sound("chop")
+                if obj["hp"] <= 0:
+                    self.drop_items(self._roll(spec), cx, cy)
+                    if t == "tree":
+                        obj["data"]["was"] = k
+                        w.change_kind(obj, "stump")
+                        w.schedule(now, spec["regrow"], obj["id"], "tree")
+                        self.sound("fall")
+                    else:
+                        w.remove_object(obj)
+                        w.schedule(now, spec["regrow"], obj["id"], "respawn")
+        elif t == "rock":
+            if self._hit_resource(obj, "pickaxe", False, "Bunu kırmak için kazma gerekli."):
+                self.burst(cx, cy, (0.6, 0.6, 0.62), 4)
+                self.sound("mine")
+                if obj["hp"] <= 0:
+                    self.drop_items(self._roll(spec), cx, cy)
+                    w.remove_object(obj)
+                    self.sound("crumble")
+        elif t == "pick":
+            if self.give(self._roll(spec), cx, cy):
+                self.burst(cx, cy, (0.4, 0.7, 0.3), 3)
+                w.remove_object(obj)
+                w.schedule(now, spec["regrow"], obj["id"], "respawn")
+                self.sound("gather")
+                if spec.get("touch_poison") and self.rules["needs"] and self.rng.random() < spec["touch_poison"]:
+                    self.health.add("poison")
+                    self.msg("Zehirli bitkiye çıplak elle dokundun!", 2.5)
+        elif t == "bush":
+            if obj["state"] == "berries":
+                if self.give({spec["fruit"]: 3}, cx, cy):
+                    obj["state"] = "picked"
+                    w.mark_changed(obj)
+                    w.schedule(now, spec["regrow"], obj["id"], "bush")
+                    self.sound("gather")
+            elif obj["state"] == "picked":
+                if self.give({"fiber": 2}, cx, cy):
+                    obj["state"] = "bare"
+                    w.mark_changed(obj)
+                    w.regrow = [e for e in w.regrow if e[1] != obj["id"]]
+                    w.schedule(now, spec["regrow"] * 1.5, obj["id"], "bush")
+                    self.sound("gather")
+            else:
+                self.msg("Bu çalı yeniden meyve verecek, biraz bekle.", 1.5)
+        elif t == "cactus":
+            power, slot = self._tool_power("axe")
+            if slot is None and self.rules["needs"]:
+                self.player.damage(3, "Kaktüs dikeni")
+                if self.rng.random() < 0.3:
+                    self.health.add("cut")
+                self.msg("Dikenler battı! Baltayla kesmek daha güvenli.", 2)
+            if self._hit_resource(obj, "axe", True, ""):
+                self.sound("chop")
+                if obj["hp"] <= 0:
+                    self.drop_items(self._roll(spec), cx, cy)
+                    w.remove_object(obj)
+                    w.schedule(now, spec["regrow"], obj["id"], "respawn")
+        else:
+            self.msg(spec.get("info", spec["name"]), 2.5)
+
     def _interact_object(self, obj):
         k = obj["kind"]
         w = self.world
         now = self.play_time
         cx, cy = (obj["tx"] + 0.5) * TILE, (obj["ty"] + 0.5) * TILE
+        spec = NATURE.get(k)
+        if spec:
+            self._interact_nature(obj, spec, cx, cy)
+            return
         if k == "tree":
             if self._hit_resource(obj, "axe", True, "Balta ile çok daha hızlı kesersin."):
                 self.burst(cx, cy + 12, (0.45, 0.3, 0.15), 3)
@@ -818,6 +912,7 @@ class Game:
     def update_status(self):
         """Saniyede bir: ısınma ve barınak durumu."""
         p = self.player
+        self._biome = self.world.biome_at(int(p.x // TILE), int(p.y // TILE))
         self._near_water = self.world.water_near(p.x, p.y, 64)
         was_warm = self.warm
         self.warm = self.near_kind("campfire", 3.0) is not None
@@ -1156,7 +1251,7 @@ class Game:
         for obj in w.objects.values():
             if obj["kind"] == "stump" and obj["id"].startswith("g:"):
                 w.schedule(now, REGROW["tree"], obj["id"], "tree")
-            elif obj["kind"] == "bush" and obj["state"] in ("picked", "bare"):
+            elif obj["kind"] in BUSH_KINDS and obj["state"] in ("picked", "bare"):
                 w.schedule(now, REGROW["bush"], obj["id"], "bush")
 
     @classmethod
@@ -1170,7 +1265,8 @@ class Game:
         g.rules = rules_for(g.mode, g.options)
         g.world_name = data.get("world_name") or "Dünya %d" % (g.seed % 10000)
         g.rng = random.Random(g.seed ^ 0x5EED ^ int(data.get("play_time", 0)))
-        g.world = World(g.seed, data.get("worldgen_version", 1), scarcity=g.rules["scarcity"])
+        g.world = World(g.seed, data.get("worldgen_version", 1), scarcity=g.rules["scarcity"],
+                        saved=data.get("world", {}))
         g.world_info = data.get("world_info", {})
         g.world.apply_save(data.get("world", {}))
         g.player = Player(*g.world.spawn_px)

@@ -3,9 +3,8 @@
 import math
 import random
 
-from .config import (PLAYER_RADIUS, TILE, SIM_RADIUS, POPULATION,
-                     NIGHT_EXTRA_WOLVES, DESPAWN_DIST)
-from .world import GRASS, FOREST, ROCKY
+from .config import PLAYER_RADIUS, TILE, SIM_RADIUS, DESPAWN_DIST
+from .biomes import LAND_WALK
 
 
 class Player:
@@ -50,16 +49,32 @@ class Player:
         self.thirst = float(d.get("thirst", 100))
 
 
+# ai: prey (kaçar) · hunter (oyuncudan kaçar, küçük avları avlar) · predator (saldırır)
+#     defensive (yaklaşılırsa/saldırılırsa saldırır) · ambient (uçuşan zararsız canlılar)
+# habitat: land / air · night: gece ağırlık çarpanı · fears: [(tür, menzil)] · prey: av türleri
 SPECS = {
-    "rabbit": {"name": "Tavşan", "hp": 4, "speed": 60, "run": 170, "radius": 7,
-               "flee_r": 115, "drops": {"raw_meat": 1}},
-    "deer":   {"name": "Geyik", "hp": 12, "speed": 50, "run": 155, "radius": 12,
-               "flee_r": 175, "drops": {"raw_meat": 3}},
-    "fox":    {"name": "Tilki", "hp": 8, "speed": 70, "run": 150, "radius": 9,
-               "flee_r": 75, "hunt_r": 190, "drops": {"raw_meat": 1}},
-    "wolf":   {"name": "Kurt", "hp": 22, "speed": 65, "run": 138, "radius": 11,
-               "aggro_r": 165, "night_aggro_r": 290, "damage": 9, "drops": {"raw_meat": 2}},
+    "rabbit": {"name": "Tavşan", "ai": "prey", "hp": 4, "speed": 60, "run": 170, "radius": 7,
+               "flee_r": 115, "fears": [("fox", 100), ("wolf", 120)], "drops": {"raw_meat": 1}},
+    "deer":   {"name": "Geyik", "ai": "prey", "hp": 12, "speed": 50, "run": 155, "radius": 12,
+               "flee_r": 175, "fears": [("wolf", 200)], "drops": {"raw_meat": 3}},
+    "fox":    {"name": "Tilki", "ai": "hunter", "hp": 8, "speed": 70, "run": 150, "radius": 9,
+               "flee_r": 75, "hunt_r": 190, "prey": ["rabbit", "squirrel"], "drops": {"raw_meat": 1}},
+    "wolf":   {"name": "Kurt", "ai": "predator", "hp": 22, "speed": 65, "run": 138, "radius": 11,
+               "aggro_r": 165, "night_aggro_r": 290, "damage": 9, "prey": ["deer", "rabbit"], "night": 2.5,
+               "attack": "Kurt saldırısı", "drops": {"raw_meat": 2}},
+    # v0.1.1
+    "boar":   {"name": "Yaban Domuzu", "ai": "defensive", "hp": 18, "speed": 45, "run": 150, "radius": 11,
+               "guard_r": 70, "damage": 7, "attack": "Yaban domuzu hücumu", "drops": {"raw_meat": 3}},
+    "squirrel": {"name": "Sincap", "ai": "prey", "hp": 2, "speed": 75, "run": 185, "radius": 6,
+                 "flee_r": 100, "fears": [("fox", 110)], "drops": {"raw_meat": 1}, "bonus": {"acorn": 1}},
+    "butterfly": {"name": "Kelebek", "ai": "ambient", "habitat": "air", "hp": 1, "speed": 38, "radius": 4,
+                  "night": 0.0, "drops": {}},
+    "bee":    {"name": "Arı", "ai": "ambient", "habitat": "air", "hp": 1, "speed": 55, "radius": 3,
+               "night": 0.0, "drops": {}},
+    "owl":    {"name": "Baykuş", "ai": "ambient", "habitat": "air", "hp": 1, "speed": 70, "radius": 6,
+               "night": 3.0, "day": 0.25, "drops": {}},
 }
+HOSTILE_AI = ("predator", "defensive")
 
 
 class Animal:
@@ -81,6 +96,12 @@ class Animal:
         self.anim = rng.random()
         self.face_left = False
         self.alive = True
+        self.ax, self.ay = x, y          # uçuşan canlıların dolaştığı merkez
+        self.bob = rng.random() * 6.28
+
+    @property
+    def ambient(self):
+        return self.spec["ai"] == "ambient"
 
     def to_dict(self):
         return {"kind": self.kind, "x": round(self.x, 1), "y": round(self.y, 1), "hp": self.hp}
@@ -97,41 +118,103 @@ class AnimalManager:
         self.respawn_timer = 10.0
 
     # ----------------------------------------------------------- doğurma
-    def populate(self):
-        for kind, n in POPULATION.items():
-            if kind == "wolf" and not self.game.rules["hostile"]:
-                continue
-            n += self.game.rules["extra_wolves"] if kind == "wolf" else 0
-            for _ in range(n):
-                self.spawn(kind, min_dist=380 if kind != "wolf" else 750)
+    LAND_TARGET = 30
+    AIR_TARGET = 8
 
-    def spawn(self, kind, min_dist=500):
+    def populate(self):
+        for _ in range(80):
+            if self.count_group(False) >= self.LAND_TARGET:
+                break
+            self.spawn_random(False, min_dist=380)
+        for _ in range(30):
+            if self.count_group(True) >= self.AIR_TARGET:
+                break
+            self.spawn_random(True, min_dist=150)
+
+    def count_group(self, air):
+        return sum(1 for a in self.animals if a.alive and a.ambient == air)
+
+    def _weights(self, biome, air):
+        g = self.game
+        night = g.is_night()
+        out = []
+        from .biomes import BIOMES
+        for kind, wgt in BIOMES[biome]["fauna"]:
+            spec = SPECS.get(kind)
+            if spec is None or (spec["ai"] == "ambient") != air:
+                continue
+            if spec["ai"] == "predator" and not g.rules["hostile"]:
+                continue
+            if night:
+                wgt *= spec.get("night", 1.0)
+            else:
+                wgt *= spec.get("day", 1.0)
+            if spec["ai"] == "predator":
+                wgt *= 1.0 + g.rules["extra_wolves"] / 4.0
+            if wgt > 0:
+                out.append((kind, wgt))
+        return out
+
+    def spawn_random(self, air=False, min_dist=500):
+        """Oyuncunun çevresinde, o noktanın biyomuna uygun bir canlı doğurur."""
         g = self.game
         w = g.world
         rng = g.rng
         px, py = g.player.x, g.player.y
-        sx, sy = w.spawn_px
         ptx, pty = int(px // TILE), int(py // TILE)
+        for _ in range(12):
+            ang = rng.uniform(0, 6.2832)
+            dist = rng.uniform(max(min_dist / TILE, 6 if air else 12), 30)
+            tx = ptx + int(math.cos(ang) * dist)
+            ty = pty + int(math.sin(ang) * dist)
+            if (tx >> 4, ty >> 4) not in w.chunks or w.tile_at(tx, ty) not in LAND_WALK or w.tile_blocked(tx, ty):
+                continue
+            opts = self._weights(w.biome_at(tx, ty), air)
+            if not opts:
+                continue
+            r = rng.uniform(0, sum(x[1] for x in opts))
+            for kind, wgt in opts:
+                r -= wgt
+                if r <= 0:
+                    break
+            return self.spawn_at(kind, tx, ty, min_dist)
+        return None
+
+    def spawn(self, kind, min_dist=500):
+        """Belirli bir türü yakında uygun bir kara karosuna doğurur."""
+        g = self.game
+        w = g.world
+        rng = g.rng
+        ptx, pty = int(g.player.x // TILE), int(g.player.y // TILE)
         for _ in range(60):
             ang = rng.uniform(0, 6.2832)
             dist = rng.uniform(max(min_dist / TILE, 12), 32)
             tx = ptx + int(math.cos(ang) * dist)
             ty = pty + int(math.sin(ang) * dist)
-            if not w.in_bounds(tx, ty) or (tx >> 4, ty >> 4) not in w.chunks:
+            if (tx >> 4, ty >> 4) not in w.chunks or w.tile_at(tx, ty) not in LAND_WALK or w.tile_blocked(tx, ty):
                 continue
-            if w.tile_at(tx, ty) not in (GRASS, FOREST, ROCKY) or w.tile_blocked(tx, ty):
-                continue
-            x, y = (tx + 0.5) * TILE, (ty + 0.5) * TILE
-            if _dist2(x, y, px, py) < min_dist ** 2:
-                continue
-            if kind == "wolf" and _dist2(x, y, sx, sy) < 650 ** 2:
-                continue  # güvenli başlangıç alanı
-            a = Animal(kind, x, y, rng)
-            if kind == "wolf":
-                a.hp *= self.game.rules["enemy_hp"] * self.power()
-            self.animals.append(a)
-            return a
+            a = self.spawn_at(kind, tx, ty, min_dist)
+            if a:
+                return a
         return None
+
+    def spawn_at(self, kind, tx, ty, min_dist):
+        g = self.game
+        spec = SPECS[kind]
+        x, y = (tx + 0.5) * TILE, (ty + 0.5) * TILE
+        px, py = g.player.x, g.player.y
+        if spec["ai"] == "predator":
+            min_dist = max(min_dist, 750)
+            sx, sy = g.world.spawn_px
+            if _dist2(x, y, sx, sy) < 650 ** 2:
+                return None                 # güvenli başlangıç alanı
+        if _dist2(x, y, px, py) < min_dist ** 2:
+            return None
+        a = Animal(kind, x, y, g.rng)
+        if spec["ai"] in HOSTILE_AI:
+            a.hp *= g.rules["enemy_hp"] * self.power()
+        self.animals.append(a)
+        return a
 
     def power(self):
         """Kıyamet: düşmanlar her gün biraz güçlenir (en fazla 2 kat)."""
@@ -155,19 +238,25 @@ class AnimalManager:
             a.hurt = max(0.0, a.hurt - dt)
             a.angry = max(0.0, a.angry - dt)
             a.flee_timer = max(0.0, a.flee_timer - dt)
-            getattr(self, "_ai_" + a.kind)(a, dt)
-            self._move(a, dt)
+            getattr(self, "_ai_" + a.spec["ai"])(a, dt)
+            if a.ambient:
+                a.x += a.vx * dt
+                a.y += a.vy * dt
+                a.bob += dt * 6
+                if abs(a.vx) > 1:
+                    a.face_left = a.vx < 0
+                a.anim += dt * 8
+            else:
+                self._move(a, dt)
         far2 = DESPAWN_DIST ** 2
         self.animals = [a for a in self.animals if a.alive and _dist2(a.x, a.y, p.x, p.y) < far2]
         self.respawn_timer -= dt
         if self.respawn_timer <= 0:
-            self.respawn_timer = 12.0
-            for kind, n in POPULATION.items():
-                if kind == "wolf" and not g.rules["hostile"]:
-                    continue
-                target = n + (NIGHT_EXTRA_WOLVES + g.rules["extra_wolves"] if kind == "wolf" and g.is_night() else 0)
-                if self.count(kind) < target:
-                    self.spawn(kind)
+            self.respawn_timer = 4.0
+            if self.count_group(False) < self.LAND_TARGET:
+                self.spawn_random(False)
+            if self.count_group(True) < self.AIR_TARGET:
+                self.spawn_random(True, min_dist=300)
 
     def _move(self, a, dt):
         w = self.game.world
@@ -230,47 +319,51 @@ class AnimalManager:
         p = self.game.player
         return p.health > 0 and _dist2(a.x, a.y, p.x, p.y) < r * r
 
-    # --- türlere özel davranışlar
-    def _ai_rabbit(self, a, dt):
+    # --- davranış türleri (SPECS["ai"])
+    def _ai_prey(self, a, dt):
         p = self.game.player
         if self._player_threat(a, a.spec["flee_r"]) or a.flee_timer > 0:
             self._flee_from(a, p.x, p.y)
             return
-        fox = self._nearest(a, "fox", 100)
-        if fox:
-            self._flee_from(a, fox.x, fox.y)
-            return
+        for kind, r in a.spec.get("fears", ()):
+            o = self._nearest(a, kind, r)
+            if o:
+                self._flee_from(a, o.x, o.y)
+                return
         self._wander(a, dt)
 
-    def _ai_deer(self, a, dt):
+    def _ai_hunter(self, a, dt):
         p = self.game.player
         if self._player_threat(a, a.spec["flee_r"]) or a.flee_timer > 0:
             self._flee_from(a, p.x, p.y)
             return
-        wolf = self._nearest(a, "wolf", 200)
-        if wolf:
-            self._flee_from(a, wolf.x, wolf.y)
-            return
+        for kind in a.spec.get("prey", ()):
+            prey = self._nearest(a, kind, a.spec["hunt_r"])
+            if prey:
+                a.state = "hunt"
+                self._set_vel(a, prey.x - a.x, prey.y - a.y, a.spec["run"])
+                if _dist2(a.x, a.y, prey.x, prey.y) < (a.radius + prey.radius + 3) ** 2:
+                    prey.alive = False          # av yakalandı
+                    a.state = "idle"
+                    a.vx = a.vy = 0
+                    a.timer = 4.0
+                return
         self._wander(a, dt)
 
-    def _ai_fox(self, a, dt):
-        p = self.game.player
-        if self._player_threat(a, a.spec["flee_r"]) or a.flee_timer > 0:
-            self._flee_from(a, p.x, p.y)
-            return
-        prey = self._nearest(a, "rabbit", a.spec["hunt_r"])
-        if prey:
-            a.state = "hunt"
-            self._set_vel(a, prey.x - a.x, prey.y - a.y, a.spec["run"])
-            if _dist2(a.x, a.y, prey.x, prey.y) < (a.radius + prey.radius + 3) ** 2:
-                prey.alive = False  # tilki tavşanı avladı
-                a.state = "idle"
-                a.vx = a.vy = 0
-                a.timer = 4.0
-            return
-        self._wander(a, dt)
+    def _bite(self, a):
+        g = self.game
+        p = g.player
+        a.state = "chase"
+        self._set_vel(a, p.x - a.x, p.y - a.y, a.spec["run"])
+        reach = a.radius + p.radius + 6
+        if _dist2(a.x, a.y, p.x, p.y) < reach * reach:
+            a.vx *= 0.2
+            a.vy *= 0.2
+            if a.attack_cd <= 0:
+                p.damage(a.spec["damage"] * g.rules["enemy_dmg"] * self.power(), a.spec.get("attack", "Hayvan saldırısı"))
+                a.attack_cd = 1.3
 
-    def _ai_wolf(self, a, dt):
+    def _ai_predator(self, a, dt):
         g = self.game
         p = g.player
         if a.flee_timer > 0:
@@ -282,34 +375,60 @@ class AnimalManager:
         if not g.rules["hostile"]:
             r = 0                         # Barışçıl / Yaratıcı: oyuncuya saldırmaz
         if p.health > 0 and p.invuln <= 0 and _dist2(a.x, a.y, p.x, p.y) < r * r:
-            a.state = "chase"
-            self._set_vel(a, p.x - a.x, p.y - a.y, a.spec["run"])
-            reach = a.radius + p.radius + 6
-            if _dist2(a.x, a.y, p.x, p.y) < reach * reach:
-                a.vx *= 0.2
-                a.vy *= 0.2
-                if a.attack_cd <= 0:
-                    p.damage(a.spec["damage"] * g.rules["enemy_dmg"] * self.power(), "Kurt saldırısı")
-                    a.attack_cd = 1.3
+            self._bite(a)
             return
-        prey = self._nearest(a, "deer", 160) or self._nearest(a, "rabbit", 120)
-        if prey:
-            a.state = "hunt"
-            self._set_vel(a, prey.x - a.x, prey.y - a.y, a.spec["run"] * 0.9)
-            if _dist2(a.x, a.y, prey.x, prey.y) < (a.radius + prey.radius + 4) ** 2 and a.attack_cd <= 0:
-                prey.hp -= 6
-                prey.flee_timer = 2.0
-                a.attack_cd = 1.2
-                if prey.hp <= 0:
-                    prey.alive = False
+        for kind, rr in zip(a.spec.get("prey", ()), (160, 120, 120)):
+            prey = self._nearest(a, kind, rr)
+            if prey:
+                a.state = "hunt"
+                self._set_vel(a, prey.x - a.x, prey.y - a.y, a.spec["run"] * 0.9)
+                if _dist2(a.x, a.y, prey.x, prey.y) < (a.radius + prey.radius + 4) ** 2 and a.attack_cd <= 0:
+                    prey.hp -= 6
+                    prey.flee_timer = 2.0
+                    a.attack_cd = 1.2
+                    if prey.hp <= 0:
+                        prey.alive = False
+                return
+        self._wander(a, dt)
+
+    def _ai_defensive(self, a, dt):
+        g = self.game
+        p = g.player
+        if a.flee_timer > 0:
+            self._flee_from(a, p.x, p.y)
+            return
+        if g.rules["hostile"] and p.health > 0 and p.invuln <= 0:
+            r = a.spec["guard_r"] * g.rules["detect"]
+            if a.angry > 0:
+                r = max(r, 300)
+            if _dist2(a.x, a.y, p.x, p.y) < r * r:
+                self._bite(a)
+                return
+        elif a.angry > 0:
+            self._flee_from(a, p.x, p.y)
             return
         self._wander(a, dt)
+
+    def _ai_ambient(self, a, dt):
+        """Kelebek, arı, baykuş: merkez çevresinde süzülür; oyuncu yaklaşınca uzaklaşır."""
+        a.timer -= dt
+        p = self.game.player
+        if _dist2(a.x, a.y, p.x, p.y) < 40 * 40:
+            self._set_vel(a, a.x - p.x, a.y - p.y, a.spec["speed"] * 1.8)
+            a.timer = 0.5
+            return
+        if a.timer <= 0:
+            rng = self.game.rng
+            a.timer = rng.uniform(0.4, 1.6)
+            ang = rng.uniform(0, math.tau)
+            tx, ty = a.ax + math.cos(ang) * 70, a.ay + math.sin(ang) * 50
+            self._set_vel(a, tx - a.x, ty - a.y, a.spec["speed"] * rng.uniform(0.6, 1.0))
 
     # ----------------------------------------------------------- oyuncu etkileşimi
     def nearest_to_point(self, x, y, r):
         best, bd = None, r * r
         for a in self.animals:
-            if not a.alive:
+            if not a.alive or a.ambient:
                 continue
             d = _dist2(a.x, a.y, x, y) - a.radius * a.radius
             if d < bd:
@@ -320,7 +439,7 @@ class AnimalManager:
         a.hp -= dmg
         a.hurt = 0.25
         p = self.game.player
-        if a.kind == "wolf":
+        if a.spec["ai"] in HOSTILE_AI:
             a.angry = 15.0
             if a.hp < a.spec["hp"] * 0.3:
                 a.flee_timer = 4.0

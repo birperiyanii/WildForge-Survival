@@ -1,9 +1,9 @@
 """Merkezi oyun sabitleri. Denge ayarları tek yerden yönetilir."""
 
-VERSION = "0.0.6-beta"
-VERSION_LABEL = "0.0.6 Beta"
+VERSION = "0.1.1"
+VERSION_LABEL = "0.1.1"
 SAVE_VERSION = 6          # Kayıt formatı sürümü (geçişler için)
-WORLDGEN_VERSION = 2      # Yeni dünyalar: sonsuz chunk üretimi (1 = v0.0.x sonlu dünya)
+WORLDGEN_VERSION = 3      # Yeni dünyalar: sonsuz chunk üretimi (1 = v0.0.x sonlu dünya)
 
 TILE = 32                 # Dünya pikseli cinsinden karo boyutu
 WORLD_W = 160             # Karo cinsinden dünya genişliği (5120 px)

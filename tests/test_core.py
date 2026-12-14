@@ -1225,6 +1225,7 @@ class TestV005(unittest.TestCase):
         g.update_status()
         self.run_for(60)
         inside = h.ambient
+        g.world.biome_at = lambda *a: "green_forest"     # aynı biyomda karşılaştır
         g.player.x += 20 * TILE
         g.update_status()
         g.update(0.1)
@@ -1392,7 +1393,7 @@ class TestV010(unittest.TestCase):
         self.walk_to(g, g.player.x + 7000, g.player.y)
         data = g.to_save()
         g2 = Game.from_save(data)
-        self.assertEqual(g2.world.gen_version, 2)
+        self.assertEqual(g2.world.gen_version, C.WORLDGEN_VERSION)
         self.walk_to(g2, *g.world.spawn_px)
         self.assertEqual(g2.world.objects[tree["id"]]["kind"], "stump")
         self.assertNotIn(mush["id"], g2.world.objects)
@@ -1447,7 +1448,7 @@ class TestV010(unittest.TestCase):
     def test_biome_registry_and_rarity(self):
         from game.biomes import BIOMES
         self.assertEqual(sum(1 for b in BIOMES.values() if not b["special"]), 12)
-        self.assertEqual(sum(1 for b in BIOMES.values() if b["special"]), 12)
+        self.assertEqual(sum(1 for b in BIOMES.values() if b["special"]), 14)
         w = World(55)
         counts = {}
         for x in range(-6000, 6000, 61):

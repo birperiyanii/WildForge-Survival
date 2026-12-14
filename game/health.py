@@ -1,0 +1,302 @@
+"""v0.0.5 — Birbirine bağlı sağlık sistemi: enerji, beslenme, vücut sıcaklığı,
+ıslaklık, hastalıklar ve yaralanmalar. Hiçbir durum rastgele ortaya çıkmaz; her
+birinin açık bir tetikleyicisi ve tedavisi vardır (bkz. GAME_DESIGN.md)."""
+
+import zlib
+
+from . import config as C
+
+# Durum tanımları. dur=None -> tedavi edilene kadar sürer.
+CONDITIONS = {
+    "cut":            {"name": "Kesik", "kind": "injury", "dur": 150, "drain": 0.12, "regen": 0.5,
+                       "desc": "Kanıyor. Bandajla sar; 2 dakika sarılmazsa enfekte olur.", "cure": ["bandage"]},
+    "bruise":         {"name": "Ezilme", "kind": "injury", "dur": 120, "speed": 0.8,
+                       "desc": "Yorgunken aldığın darbe. Bandaj iyileşmeyi hızlandırır.", "cure": ["bandage"]},
+    "trauma":         {"name": "Hafif Travma", "kind": "injury", "dur": 90, "cd": 1.4,
+                       "desc": "Kısa sürede çok hasar aldın. Dinlenmek (oturmak/uyumak) hızlandırır.", "cure": []},
+    "infected_wound": {"name": "Enfekte Yara", "kind": "injury", "dur": None, "drain": 0.05, "regen": 0.0,
+                       "desc": "Sarılmamış kesik enfekte oldu. Temel ilaç gerekir.", "cure": ["medicine"]},
+    "cold":           {"name": "Soğuk Algınlığı", "kind": "disease", "dur": 240, "regen": 0.0, "stamina": 0.5,
+                       "desc": "Uzun süre üşüdün. Sıcak kalınca geçer; bitkisel iyileştirici hızlandırır.",
+                       "cure": ["herbal_remedy"]},
+    "infection":      {"name": "Enfeksiyon", "kind": "disease", "dur": None, "drain": 0.12, "regen": 0.0,
+                       "stamina": 0.5, "desc": "Enfekte yaradan yayıldı. Temel ilaç gerekir.", "cure": ["medicine"]},
+    "stomach":        {"name": "Mide Rahatsızlığı", "kind": "disease", "dur": 180, "drain": 0.04,
+                       "hunger": 1.6, "thirst": 1.6,
+                       "desc": "Kaynatılmamış su ve çiğ et. Bitkisel iyileştirici ile geçer.", "cure": ["herbal_remedy"]},
+    "poison":         {"name": "Zehirlenme", "kind": "disease", "dur": 45, "drain": 0.45, "stamina": 0.3,
+                       "desc": "Zehirli mantar yedin. Panzehir hemen durdurur.", "cure": ["antidote"]},
+}
+
+# Otomatik (türetilmiş) durumlar: kaydedilmez, değerlerden hesaplanır
+DERIVED = {
+    "malnutrition": "Yetersiz Beslenme",
+    "cold_body": "Üşüyor",
+    "hypothermia": "Hipotermi",
+    "hot": "Aşırı Sıcak",
+    "wet": "Islak",
+    "tired": "Yorgun",
+}
+
+CONTAMINATION_LIMIT = 60.0
+
+
+def weather_rain(seed, day, t):
+    """Deterministik yağmur: her gün seed'e bağlı en fazla bir yağış dönemi. 0..1 şiddet."""
+    h = zlib.crc32(("%d:rain:%d" % (seed, day)).encode()) & 0xFFFFFFFF
+    if (h % 1000) / 1000.0 > 0.45:
+        return 0.0
+    start = 0.30 + ((h >> 10) % 500) / 1000.0           # 07:12 – 19:12
+    length = 0.06 + ((h >> 20) % 70) / 1000.0           # ~1.4 – 3 saat
+    if start <= t <= start + length:
+        edge = min(t - start, start + length - t) / 0.015
+        return max(0.2, min(1.0, edge))
+    return 0.0
+
+
+class Health:
+    def __init__(self, game):
+        self.game = game
+        self.stamina = 100.0
+        self.nutrition = 70.0
+        self.body_temp = 37.0
+        self.ambient = 20.0
+        self.wet = 0.0
+        self.contamination = 0.0
+        self.conditions = {}       # id -> {"t": kalan/geçen, "age": sn, "treated": bool}
+        self.cold_exposure = 0.0
+        self.recent_damage = []    # (zaman, miktar)
+        self.rain = 0.0
+        self.effects = self._effects()
+
+    # ------------------------------------------------------------ durum yönetimi
+    def add(self, cid, announce=True):
+        if cid in self.conditions:
+            spec = CONDITIONS[cid]
+            if spec["dur"]:
+                self.conditions[cid]["t"] = spec["dur"]   # süre yenilenir
+            return
+        self.conditions[cid] = {"t": CONDITIONS[cid]["dur"] or 0, "age": 0.0, "treated": False}
+        self.effects = self._effects()
+        if announce:
+            self.game.msg("Yeni durum: %s — %s" % (CONDITIONS[cid]["name"], CONDITIONS[cid]["desc"]), 4.5)
+
+    def has(self, cid):
+        return cid in self.conditions
+
+    def remove(self, cid):
+        self.conditions.pop(cid, None)
+        self.effects = self._effects()
+
+    def derived(self):
+        out = []
+        if self.nutrition < 20:
+            out.append("malnutrition")
+        if self.body_temp < 34.6:
+            out.append("hypothermia")
+        elif self.body_temp < 35.6:
+            out.append("cold_body")
+        if self.body_temp > 38.3:
+            out.append("hot")
+        if self.wet > 30:
+            out.append("wet")
+        if self.stamina < 15:
+            out.append("tired")
+        return out
+
+    def _effects(self):
+        e = {"drain": 0.0, "regen": 1.0, "hunger": 1.0, "thirst": 1.0, "stamina": 1.0,
+             "speed": 1.0, "cd": 1.0, "max_health": 100.0}
+        for cid, st in getattr(self, "conditions", {}).items():
+            spec = CONDITIONS[cid]
+            drain = spec.get("drain", 0.0)
+            if cid == "cut" and st["treated"]:
+                drain = 0.0
+            e["drain"] += drain
+            e["regen"] *= spec.get("regen", 1.0)
+            e["hunger"] *= spec.get("hunger", 1.0)
+            e["thirst"] *= spec.get("thirst", 1.0)
+            e["stamina"] *= spec.get("stamina", 1.0)
+            e["speed"] *= spec.get("speed", 1.0)
+            e["cd"] *= spec.get("cd", 1.0)
+        d = self.derived() if hasattr(self, "nutrition") else []
+        if "malnutrition" in d:
+            e["max_health"] = 80.0
+            e["regen"] *= 0.5
+        if "cold_body" in d:
+            e["stamina"] *= 0.6
+            e["drain"] += 0.1
+        if "hypothermia" in d:
+            e["stamina"] *= 0.3
+            e["drain"] += 0.6
+            e["speed"] *= 0.85
+        if "hot" in d:
+            e["thirst"] *= 1.5
+        if "tired" in d:
+            e["speed"] *= 0.85
+            e["cd"] *= 1.5
+        return e
+
+    # ------------------------------------------------------------ olaylar
+    def on_damage(self, amount, cause):
+        g = self.game
+        now = g.play_time
+        self.recent_damage = [(t, a) for t, a in self.recent_damage if now - t < 5.0]
+        self.recent_damage.append((now, amount))
+        if cause == "Kurt saldırısı":
+            self.add("cut")
+            if self.stamina < 30:
+                self.add("bruise")
+        if sum(a for _, a in self.recent_damage) >= 15 and not self.has("trauma"):
+            self.add("trauma")
+
+    def on_eat(self, info):
+        self.nutrition = min(100.0, self.nutrition + info.get("nutr", 0))
+        if info.get("contam"):
+            self.add_contamination(info["contam"])
+        if info.get("poison"):
+            self.add("poison")
+
+    def add_contamination(self, amount):
+        self.contamination += amount
+        if self.contamination >= CONTAMINATION_LIMIT and not self.has("stomach"):
+            self.contamination = 0.0
+            self.add("stomach")
+        elif amount > 0:
+            self.game.msg("Mide riski arttı (%d/%d). Suyu kaynatmayı dene." %
+                          (self.contamination, CONTAMINATION_LIMIT), 2.5)
+
+    def spend(self, amount):
+        self.stamina = max(0.0, self.stamina - amount)
+
+    def treat(self, item_id):
+        """Tedavi eşyası kullanır. Uygun durum yoksa False (eşya harcanmaz)."""
+        from .items import ITEMS
+        info = ITEMS[item_id]
+        helped = False
+        for cid in list(self.conditions):
+            if item_id in CONDITIONS[cid]["cure"]:
+                if cid == "cut":
+                    self.conditions[cid]["treated"] = True
+                    self.conditions[cid]["t"] = min(self.conditions[cid]["t"], 40)
+                elif cid == "bruise":
+                    self.conditions[cid]["t"] *= 0.5
+                elif cid == "cold":
+                    self.conditions[cid]["t"] = min(self.conditions[cid]["t"], 20)
+                else:
+                    self.remove(cid)
+                helped = True
+        if item_id == "medicine" and self.has("cut"):
+            self.conditions["cut"]["treated"] = True
+        self.effects = self._effects()
+        if helped and info.get("heal"):
+            p = self.game.player
+            p.health = min(self.effects["max_health"], p.health + info["heal"])
+        return helped
+
+    # ------------------------------------------------------------ zaman
+    def update(self, dt, moving, sitting, sheltered, warm, near_water):
+        g = self.game
+        p = g.player
+        self.rain = weather_rain(g.seed, g.day, g.time)
+        roofed = sheltered or g.world.roof_at(int(p.x // 32), int(p.y // 32)) is not None
+        # Islaklık
+        if self.rain > 0 and not roofed:
+            self.wet = min(100.0, self.wet + 6.0 * self.rain * dt)
+        else:
+            self.wet = max(0.0, self.wet - (5.0 if warm else 0.5) * dt)
+        # Ortam sıcaklığı (°C)
+        night = g.darkness()
+        amb = 22.0 - 15.0 * (night / 0.82)
+        amb -= 5.0 * self.rain if not roofed else 0.0
+        if near_water:
+            amb -= 1.0
+        if sheltered:
+            amb += 6.0
+        if warm:
+            amb += 16.0
+        amb -= self.wet * 0.06
+        self.ambient = amb
+        target = max(33.0, min(39.5, 37.0 + (amb - 20.0) * 0.085))
+        rate = 0.02 if target < self.body_temp else 0.05
+        self.body_temp += (target - self.body_temp) * min(1.0, rate * dt)
+        # Soğuk algınlığı: uzun süre üşümek
+        if self.body_temp < 35.8:
+            self.cold_exposure += dt
+            if self.cold_exposure > 90 and not self.has("cold"):
+                self.add("cold")
+                self.cold_exposure = 0.0
+        else:
+            self.cold_exposure = max(0.0, self.cold_exposure - dt * 0.5)
+        # Beslenme yavaşça azalır
+        self.nutrition = max(0.0, self.nutrition - dt * 100.0 / 1800.0)
+        self.contamination = max(0.0, self.contamination - dt * 0.08)
+        # Durumların ilerleyişi
+        rest = 3.0 if sitting else 1.0
+        for cid in list(self.conditions):
+            st = self.conditions[cid]
+            st["age"] += dt
+            spec = CONDITIONS[cid]
+            if cid == "cut" and not st["treated"] and st["age"] > 120:
+                self.remove("cut")
+                self.add("infected_wound")
+                continue
+            if cid == "infected_wound" and st["age"] > 60:
+                self.add("infection")
+            if spec["dur"] is None:
+                continue
+            speed = rest if cid == "trauma" else 1.0
+            if cid == "cold" and self.body_temp < 36.3:
+                speed = 0.0          # üşümeye devam ederken geçmez
+            st["t"] -= dt * speed
+            if st["t"] <= 0:
+                self.remove(cid)
+                g.msg("%s geçti." % spec["name"], 2)
+        # Enerji
+        self.effects = self._effects()
+        e = self.effects
+        regen = (1.5 if moving else 4.0) * (3.0 if sitting else 1.0) * e["stamina"]
+        cap = 70.0 if "malnutrition" in self.derived() else 100.0
+        self.stamina = min(cap, self.stamina + regen * dt)
+        if moving:
+            self.stamina = max(0.0, self.stamina - 0.6 * dt)
+        # Sağlık kaybı
+        if e["drain"] > 0:
+            p.health -= e["drain"] * dt
+            worst = None
+            for cid in self.conditions:
+                if CONDITIONS[cid].get("drain") and not (cid == "cut" and self.conditions[cid]["treated"]):
+                    worst = CONDITIONS[cid]["name"]
+            if "hypothermia" in self.derived() or "cold_body" in self.derived():
+                worst = worst or "Soğuk"
+            if not any(g.play_time - t < 2.0 for t, _ in self.recent_damage):
+                p.last_damage = worst or p.last_damage   # doğrudan hasar yeniyse sebep o kalır
+        p.max_health = e["max_health"]
+        p.health = min(p.health, p.max_health)
+
+    def sleep_progress(self, secs):
+        """Uyku: durumlar 1.5 kat hızlı ilerler (yaralar iyileşir, travma geçer)."""
+        for cid in list(self.conditions):
+            spec = CONDITIONS[cid]
+            if spec["dur"] is not None and cid != "cold":
+                self.conditions[cid]["t"] -= secs * 1.5
+                if self.conditions[cid]["t"] <= 0:
+                    self.remove(cid)
+        self.stamina = 100.0
+        self.nutrition = max(0.0, self.nutrition - secs * 100.0 / 3600.0)
+
+    # ------------------------------------------------------------ kayıt
+    def to_dict(self):
+        return {"stamina": self.stamina, "nutrition": self.nutrition, "body_temp": self.body_temp,
+                "wet": self.wet, "contamination": self.contamination, "cold_exposure": self.cold_exposure,
+                "conditions": self.conditions}
+
+    def load(self, d):
+        self.stamina = float(d.get("stamina", 100))
+        self.nutrition = float(d.get("nutrition", 70))
+        self.body_temp = float(d.get("body_temp", 37))
+        self.wet = float(d.get("wet", 0))
+        self.contamination = float(d.get("contamination", 0))
+        self.cold_exposure = float(d.get("cold_exposure", 0))
+        self.conditions = {k: dict(v) for k, v in d.get("conditions", {}).items() if k in CONDITIONS}
+        self.effects = self._effects()

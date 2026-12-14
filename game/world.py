@@ -1,0 +1,712 @@
+"""Yeşil Orman dünyası: deterministik karo üretimi + dünya nesneleri.
+
+Tasarım notu (v0.1.0 hazırlığı):
+- Her karo ve her doğal nesne yalnızca (seed, tx, ty) ile hesaplanır. Bu yüzden
+  ileride chunk chunk üretmek için aynı fonksiyonlar kullanılabilir.
+- Kayıtta doğal nesnelerin tamamı değil, yalnızca oyuncunun değiştirdikleri
+  (modified) ve yerleştirdiği yapılar (placed) saklanır.
+"""
+
+import math
+import zlib
+
+from .config import TILE, WORLD_W, WORLD_H, CHUNK
+
+DEEP, WATER, SAND, GRASS, FOREST, ROCKY, MOUNTAIN = range(7)
+BLOCKING_TILES = {DEEP, WATER, MOUNTAIN}
+WATER_TILES = {DEEP, WATER}
+
+# Nesne özellikleri: hp, engel olup olmadığı, etkileşim türü
+OBJ_SPECS = {
+    "tree":       {"hp": 6, "block": True},
+    "stump":      {"hp": 2, "block": False},
+    "rock":       {"hp": 9, "block": True},
+    "boulder":    {"hp": 16, "block": True},
+    "pebble":     {"hp": 1, "block": False},
+    "bush":       {"hp": 1, "block": False},
+    "tall_grass": {"hp": 1, "block": False},
+    "mushroom":   {"hp": 1, "block": False},
+    "campfire":   {"hp": 10, "block": True},
+    "wood_floor": {"hp": 10, "block": False, "floor": True},
+    "wood_wall":  {"hp": 20, "block": True},
+    "wood_door":  {"hp": 15, "block": True},
+    "chest":      {"hp": 10, "block": True},
+    "workbench":  {"hp": 15, "block": True},
+    "wood_roof":  {"hp": 10, "block": False, "roof": True},
+    "bed":        {"hp": 10, "block": True},
+    "table":      {"hp": 10, "block": True},
+    "chair":      {"hp": 8, "block": False},
+    "shelf":      {"hp": 10, "block": True},
+    "lamp":       {"hp": 8, "block": True},
+}
+STRUCTURES = {"campfire", "wood_floor", "wood_wall", "wood_door", "chest", "workbench",
+              "wood_roof", "bed", "table", "chair", "shelf", "lamp"}
+ROTATABLE = {"wood_wall", "wood_door", "bed"}
+STORAGE = {"chest": 12, "shelf": 4}
+LAMP_LIGHT = 170.0
+
+# Yenilenme süreleri (sn, oyun süresi). Büyük kayalar yenilenmez.
+REGROW = {"tree": 600.0, "bush": 240.0, "bush_bare": 360.0,
+          "tall_grass": 300.0, "mushroom": 420.0, "pebble": 600.0}
+MAX_DROPS = 1000
+
+
+def derive_seed(seed, name):
+    """Ana seed'den bağımsız alt seed'ler (arazi, nem, nesne...)."""
+    return zlib.crc32(("%d:%s" % (seed, name)).encode()) & 0x7FFFFFFF
+
+
+def hash2(seed, x, y):
+    h = (x * 374761393 + y * 668265263 + seed * 2246822519) & 0xFFFFFFFF
+    h = ((h ^ (h >> 13)) * 1274126177) & 0xFFFFFFFF
+    h ^= h >> 16
+    return h / 4294967295.0
+
+
+def value_noise(seed, x, y):
+    x0 = math.floor(x)
+    y0 = math.floor(y)
+    fx = x - x0
+    fy = y - y0
+    sx = fx * fx * (3 - 2 * fx)
+    sy = fy * fy * (3 - 2 * fy)
+    a = hash2(seed, x0, y0)
+    b = hash2(seed, x0 + 1, y0)
+    c = hash2(seed, x0, y0 + 1)
+    d = hash2(seed, x0 + 1, y0 + 1)
+    top = a + (b - a) * sx
+    bot = c + (d - c) * sx
+    return top + (bot - top) * sy
+
+
+def fbm(seed, x, y, scale, octaves=4):
+    total = 0.0
+    amp = 1.0
+    norm = 0.0
+    freq = 1.0 / scale
+    for i in range(octaves):
+        total += value_noise(seed + i * 1013, x * freq, y * freq) * amp
+        norm += amp
+        amp *= 0.5
+        freq *= 2.0
+    return total / norm
+
+
+class World:
+    """Chunk tabanlı, teorik olarak sonsuz dünya.
+
+    gen_version 1: v0.0.x'in 160×160 sonlu dünyası (eski kayıtlar birebir korunur).
+    gen_version 2: v0.1.0 sonsuz prosedürel dünya.
+    Karolar ve doğal nesneler yalnızca (seed, tx, ty) ile hesaplanır; chunk'lar oyuncunun
+    çevresinde yüklenir, uzaklaşınca bellekten atılır. Oyuncu değişiklikleri (modified,
+    removed, placed, drops, regrow) her zaman bellekte kalır ve kayda yazılır."""
+
+    def __init__(self, seed, gen_version=None):
+        from .config import WORLDGEN_VERSION
+        self.seed = seed
+        self.gen_version = WORLDGEN_VERSION if gen_version is None else int(gen_version)
+        self.w = WORLD_W            # yalnızca gen_version 1 sınırları için
+        self.h = WORLD_H
+        self.s_elev = derive_seed(seed, "elev")
+        self.s_moist = derive_seed(seed, "moist")
+        self.s_obj = derive_seed(seed, "objects")
+        self.s_cont = derive_seed(seed, "continent")
+        self.s_river = derive_seed(seed, "river")
+        self.s_temp = derive_seed(seed, "temperature")
+        self.s_rare = derive_seed(seed, "rare")
+        self.chunks = {}         # (cx, cy) -> bytearray(CHUNK*CHUNK)
+        self.chunk_objs = {}     # (cx, cy) -> o chunk'ın yüklü doğal nesne kimlikleri
+        self.explored = set()
+        self.tile_over = {}      # (tx, ty) -> karo (oyuncu/araç arazi değişiklikleri)
+        self.objects = {}        # id -> nesne sözlüğü
+        self.tile_obj = {}       # (tx,ty) -> id (zemin dışındaki nesneler)
+        self.floors = {}         # (tx,ty) -> id
+        self.roofs = {}          # (tx,ty) -> id (çatı katmanı)
+        self.modified = set()    # değişen doğal nesne kimlikleri (hiç boşaltılmaz)
+        self.removed = set()     # kaldırılan doğal nesne kimlikleri
+        self.next_id = 1
+        self.lit_campfires = set()
+        self.lamps = set()
+        self.drops = []          # yerdeki eşyalar
+        self.next_drop_id = 1
+        self.regrow = []         # [zaman, nesne id, eylem]
+        self._memo = {}          # yalnızca başlangıç aramasında kullanılan önbellek
+        self.spawn_tile = self._find_spawn()
+        self._memo = None
+        self.ensure_chunks(*self.spawn_px, budget=99)
+
+    # ------------------------------------------------------------ arazi üretimi
+    def gen_tile(self, tx, ty):
+        return self._gen_tile_v1(tx, ty) if self.gen_version == 1 else self._gen_tile_v2(tx, ty)
+
+    def _gen_tile_v1(self, tx, ty):
+        if not (0 <= tx < self.w and 0 <= ty < self.h):
+            return DEEP
+        e = fbm(self.s_elev, tx, ty, 30.0, 4)
+        edge = min(tx, ty, self.w - 1 - tx, self.h - 1 - ty)
+        if edge < 7:  # dünya kenarı doğal bir göl kıyısına dönüşür
+            e -= (7 - edge) * 0.07
+        m = fbm(self.s_moist, tx, ty, 22.0, 3)
+        if e < 0.27:
+            return DEEP
+        if e < 0.32:
+            return WATER
+        if e < 0.345:
+            return SAND
+        if e > 0.68:
+            return ROCKY
+        if m > 0.53:
+            return FOREST
+        return GRASS
+
+    def climate(self, tx, ty):
+        """(yükseklik, nem, sıcaklık, nehir, nadirlik) — biyom ve arazi kararlarının girdisi."""
+        local = fbm(self.s_elev, tx, ty, 34.0, 4)
+        cont = fbm(self.s_cont, tx, ty, 240.0, 3)
+        elev = local * 0.55 + cont * 0.65 - 0.10
+        moist = fbm(self.s_moist, tx, ty, 26.0, 3)
+        temp = fbm(self.s_temp, tx, ty, 320.0, 2)
+        river = fbm(self.s_river, tx, ty, 95.0, 3)
+        return elev, moist, temp, river, local
+
+    def _gen_tile_v2(self, tx, ty):
+        memo = self._memo
+        if memo is not None:
+            t = memo.get((tx, ty))
+            if t is not None:
+                return t
+        local = fbm(self.s_elev, tx, ty, 34.0, 4)
+        cont = fbm(self.s_cont, tx, ty, 240.0, 3)
+        elev = local * 0.55 + cont * 0.65 - 0.10
+        t = self._classify_v2(tx, ty, elev, local)
+        if memo is not None:
+            memo[(tx, ty)] = t
+        return t
+
+    def _classify_v2(self, tx, ty, elev, local):
+        if elev < 0.30:
+            return DEEP                      # okyanus / büyük göl
+        if elev < 0.335:
+            return WATER                     # sığ kıyı suyu
+        if elev < 0.36:
+            return SAND                      # sahil
+        # Nehir: sırt gürültüsünün orta çizgisi; alçak arazide genişler, dağlara çıkmaz
+        if elev < 0.66:
+            river = fbm(self.s_river, tx, ty, 95.0, 3)
+            width = 0.008 + max(0.0, 0.62 - elev) * 0.06
+            if abs(river - 0.5) < width:
+                return WATER
+            if abs(river - 0.5) < width + 0.004 and elev < 0.45:
+                return SAND
+        # İç göller: yerel çukurlar
+        if local < 0.29 and elev < 0.6:
+            return WATER
+        if elev > 0.74:
+            return MOUNTAIN                  # geçilmez dağ zirvesi
+        if elev > 0.64:
+            return ROCKY                     # tepe / kayalık
+        if fbm(self.s_moist, tx, ty, 26.0, 3) > 0.53:
+            return FOREST
+        return GRASS
+
+    def biome_at(self, tx, ty):
+        from .biomes import classify, realized
+        if self.gen_version == 1:
+            return "green_forest"
+        elev, moist, temp, river, _ = self.climate(tx, ty)
+        rare = fbm(self.s_rare, tx, ty, 180.0, 2)
+        return realized(classify(temp, moist, elev, rare))
+
+    def planned_biome_at(self, tx, ty):
+        from .biomes import classify
+        elev, moist, temp, river, _ = self.climate(tx, ty)
+        return classify(temp, moist, elev, fbm(self.s_rare, tx, ty, 180.0, 2))
+
+    def gen_object_kind(self, tx, ty, tile):
+        r = hash2(self.s_obj, tx, ty)
+        if tile == FOREST:
+            if r < 0.15: return "tree"
+            if r < 0.18: return "bush"
+            if r < 0.196: return "mushroom"
+            if r < 0.24: return "tall_grass"
+            if r < 0.25: return "rock"
+            if r < 0.258: return "pebble"
+        elif tile == GRASS:
+            if r < 0.03: return "tree"
+            if r < 0.052: return "bush"
+            if r < 0.11: return "tall_grass"
+            if r < 0.122: return "rock"
+            if r < 0.125: return "mushroom"
+            if r < 0.137: return "pebble"
+        elif tile == ROCKY:
+            if r < 0.11: return "rock"
+            if r < 0.14: return "tree"
+            if r < 0.17: return "tall_grass"
+            if r < 0.205: return "boulder"
+            if r < 0.23: return "pebble"
+        elif tile == SAND:
+            if r < 0.02: return "rock"
+            if r < 0.04: return "pebble"
+        return None
+
+    # ------------------------------------------------------------ chunk yönetimi
+    @staticmethod
+    def chunk_of(tx, ty):
+        return tx >> 4, ty >> 4   # CHUNK = 16; negatif koordinatlarda da doğru
+
+    def load_chunk(self, cx, cy):
+        key = (cx, cy)
+        if key in self.chunks:
+            return False
+        tiles = bytearray(CHUNK * CHUNK)
+        ids = []
+        sx, sy = self.spawn_tile if hasattr(self, "spawn_tile") else (10 ** 9, 10 ** 9)
+        x0, y0 = cx * CHUNK, cy * CHUNK
+        for ly in range(CHUNK):
+            for lx in range(CHUNK):
+                tx, ty = x0 + lx, y0 + ly
+                t = self.tile_over.get((tx, ty))
+                if t is None:
+                    t = self.gen_tile(tx, ty)
+                tiles[ly * CHUNK + lx] = t
+                kind = self.gen_object_kind(tx, ty, t)
+                if not kind or (abs(tx - sx) <= 2 and abs(ty - sy) <= 2):
+                    continue
+                oid = "g:%d:%d" % (tx, ty)
+                if oid in self.removed or oid in self.objects:
+                    continue
+                obj = self._new_obj(oid, kind, tx, ty)
+                if kind == "bush":
+                    obj["state"] = "berries"
+                self._variant(obj)
+                self.objects[oid] = obj
+                self.tile_obj[(tx, ty)] = oid
+                ids.append(oid)
+        self.chunks[key] = tiles
+        self.chunk_objs[key] = ids
+        self.explored.add(key)
+        return True
+
+    def unload_chunk(self, cx, cy):
+        key = (cx, cy)
+        if key not in self.chunks:
+            return
+        for oid in self.chunk_objs.pop(key, []):
+            if oid in self.modified:
+                continue      # değişmiş doğal nesneler bellekte kalır
+            obj = self.objects.get(oid)
+            if obj is not None:
+                del self.objects[oid]
+                k = (obj["tx"], obj["ty"])
+                if self.tile_obj.get(k) == oid:
+                    del self.tile_obj[k]
+        del self.chunks[key]
+
+    def ensure_chunks(self, px, py, load_r=2, keep_r=3, budget=1):
+        """Oyuncu çevresini yükler. Yakın 3×3 hemen, dış halka kare başına `budget` chunk."""
+        if self.gen_version == 1:
+            load_r = max(load_r, 0)
+        pcx, pcy = self.chunk_of(int(px // TILE), int(py // TILE))
+        loaded = []
+        for dy in (-1, 0, 1):
+            for dx in (-1, 0, 1):
+                if self.load_chunk(pcx + dx, pcy + dy):
+                    loaded.append((pcx + dx, pcy + dy))
+        need = [(pcx + dx, pcy + dy) for dy in range(-load_r, load_r + 1) for dx in range(-load_r, load_r + 1)
+                if (pcx + dx, pcy + dy) not in self.chunks]
+        need.sort(key=lambda c: (c[0] - pcx) ** 2 + (c[1] - pcy) ** 2)
+        for c in need[:budget]:
+            self.load_chunk(*c)
+            loaded.append(c)
+        for c in list(self.chunks):
+            if max(abs(c[0] - pcx), abs(c[1] - pcy)) > keep_r:
+                self.unload_chunk(*c)
+        return loaded
+
+    def set_tile(self, tx, ty, t):
+        """Kalıcı arazi değişikliği (kayda yazılır)."""
+        self.tile_over[(tx, ty)] = t
+        c = self.chunk_of(tx, ty)
+        ch = self.chunks.get(c)
+        if ch is not None:
+            ch[(ty & 15) * CHUNK + (tx & 15)] = t
+
+    # ------------------------------------------------------------ başlangıç noktası
+    def _find_spawn(self):
+        cx, cy = (self.w // 2, self.h // 2) if self.gen_version == 1 else (0, 0)
+        best = None
+        limit = 60 if self.gen_version == 1 else 400
+        for radius in range(0, limit):
+            step = 1 if radius < 60 else 4
+            for dy in range(-radius, radius + 1, step):
+                for dx in range(-radius, radius + 1, step):
+                    if max(abs(dx), abs(dy)) != radius:
+                        continue
+                    tx, ty = cx + dx, cy + dy
+                    if self.gen_tile(tx, ty) not in (GRASS, FOREST):
+                        continue
+                    if best is None:
+                        best = (tx, ty)
+                    if self._spawn_ok(tx, ty):
+                        return (tx, ty)
+        tx, ty = best or (cx, cy)
+        for dy in range(-1, 2):           # son çare: yakına küçük gölet
+            for dx in range(-1, 2):
+                self.tile_over[(tx + 5 + dx, ty + 5 + dy)] = WATER
+        return (tx, ty)
+
+    def _spawn_ok(self, tx, ty):
+        if not (self._near_tile(tx, ty, WATER_TILES, 9) and self._near_tile(tx, ty, {FOREST}, 12)):
+            return False
+        if self.gen_version == 1:
+            return True
+        if self._near_tile(tx, ty, {MOUNTAIN}, 6):
+            return False
+        # Küçük adada başlama: 12 karo çevresinin çoğu kara olmalı
+        land = sum(1 for dy in range(-12, 13, 3) for dx in range(-12, 13, 3)
+                   if self.gen_tile(tx + dx, ty + dy) not in (DEEP, WATER, MOUNTAIN))
+        return land >= 60
+
+    def _near_tile(self, tx, ty, kinds, r):
+        for dy in range(-r, r + 1):
+            for dx in range(-r, r + 1):
+                if dx * dx + dy * dy <= r * r and self.gen_tile(tx + dx, ty + dy) in kinds:
+                    return True
+        return False
+
+    def gen_object(self, tx, ty):
+        """Bir doğal nesneyi seed'den yeniden üretir (yenilenme için)."""
+        kind = self.gen_object_kind(tx, ty, self.tile_at(tx, ty))
+        if not kind:
+            return None
+        obj = self._new_obj("g:%d:%d" % (tx, ty), kind, tx, ty)
+        if kind == "bush":
+            obj["state"] = "berries"
+        self._variant(obj)
+        return obj
+
+    def _variant(self, obj):
+        """Deterministik tür varyasyonu (v0.0.5): mantarların ~%25'i zehirli."""
+        if obj["kind"] == "mushroom" and hash2(self.s_obj + 5, obj["tx"], obj["ty"]) < 0.25:
+            obj["data"]["toxic"] = True
+
+    def _new_obj(self, oid, kind, tx, ty):
+        return {"id": oid, "kind": kind, "tx": tx, "ty": ty,
+                "hp": OBJ_SPECS[kind]["hp"], "state": "", "data": {}}
+
+    # ------------------------------------------------------------ sorgular
+    @property
+    def spawn_px(self):
+        return ((self.spawn_tile[0] + 0.5) * TILE, (self.spawn_tile[1] + 0.5) * TILE)
+
+    def in_bounds(self, tx, ty):
+        if self.gen_version == 1:
+            return 0 <= tx < self.w and 0 <= ty < self.h
+        return True
+
+    def tile_at(self, tx, ty):
+        ch = self.chunks.get((tx >> 4, ty >> 4))
+        if ch is not None:
+            return ch[(ty & 15) * CHUNK + (tx & 15)]
+        t = self.tile_over.get((tx, ty))
+        return self.gen_tile(tx, ty) if t is None else t
+
+    def obj_at(self, tx, ty):
+        oid = self.tile_obj.get((tx, ty))
+        return self.objects.get(oid) if oid else None
+
+    def floor_at(self, tx, ty):
+        oid = self.floors.get((tx, ty))
+        return self.objects.get(oid) if oid else None
+
+    def roof_at(self, tx, ty):
+        oid = self.roofs.get((tx, ty))
+        return self.objects.get(oid) if oid else None
+
+    def layer_of(self, kind):
+        spec = OBJ_SPECS[kind]
+        if spec.get("floor"):
+            return self.floors
+        if spec.get("roof"):
+            return self.roofs
+        return self.tile_obj
+
+    def obj_blocks(self, obj):
+        if not OBJ_SPECS[obj["kind"]]["block"]:
+            return False
+        if obj["kind"] == "wood_door" and obj["state"] == "open":
+            return False
+        return True
+
+    def tile_blocked(self, tx, ty):
+        if self.tile_at(tx, ty) in BLOCKING_TILES:
+            return True
+        obj = self.obj_at(tx, ty)
+        return bool(obj and self.obj_blocks(obj))
+
+    def collides(self, px, py, r):
+        t = TILE
+        x0 = int((px - r) // t)
+        x1 = int((px + r - 0.001) // t)
+        y0 = int((py - r) // t)
+        y1 = int((py + r - 0.001) // t)
+        for ty in range(y0, y1 + 1):
+            for tx in range(x0, x1 + 1):
+                if self.tile_blocked(tx, ty):
+                    return True
+        return False
+
+    def water_near(self, px, py, dist):
+        t = TILE
+        for ty in range(int((py - dist) // t), int((py + dist) // t) + 1):
+            for tx in range(int((px - dist) // t), int((px + dist) // t) + 1):
+                if self.tile_at(tx, ty) in WATER_TILES:
+                    cx = min(max(px, tx * t), tx * t + t)
+                    cy = min(max(py, ty * t), ty * t + t)
+                    if (cx - px) ** 2 + (cy - py) ** 2 <= dist * dist:
+                        return True
+        return False
+
+    # ------------------------------------------------------------ değişiklik
+    def mark_changed(self, obj):
+        if obj["id"].startswith("g:"):
+            self.modified.add(obj["id"])
+
+    def remove_object(self, obj):
+        oid = obj["id"]
+        self.objects.pop(oid, None)
+        key = (obj["tx"], obj["ty"])
+        layer = self.layer_of(obj["kind"])
+        if layer.get(key) == oid:
+            del layer[key]
+        self.lit_campfires.discard(oid)
+        self.lamps.discard(oid)
+        if oid.startswith("g:"):
+            self.modified.discard(oid)
+            self.removed.add(oid)
+
+    def change_kind(self, obj, kind):
+        obj["kind"] = kind
+        obj["hp"] = OBJ_SPECS[kind]["hp"]
+        self.mark_changed(obj)
+
+    def can_place(self, kind, tx, ty):
+        if not self.in_bounds(tx, ty) or self.tile_at(tx, ty) in BLOCKING_TILES:
+            return False
+        if OBJ_SPECS[kind].get("floor"):
+            return (tx, ty) not in self.floors and not self._blocking_natural(tx, ty)
+        if OBJ_SPECS[kind].get("roof"):
+            return (tx, ty) not in self.roofs and not self._blocking_natural(tx, ty)
+        return (tx, ty) not in self.tile_obj
+
+    def _blocking_natural(self, tx, ty):
+        obj = self.obj_at(tx, ty)
+        return bool(obj and obj["kind"] not in STRUCTURES and self.obj_blocks(obj))
+
+    def place(self, kind, tx, ty, rot=0):
+        oid = "p%d" % self.next_id
+        self.next_id += 1
+        obj = self._new_obj(oid, kind, tx, ty)
+        if kind in ROTATABLE:
+            obj["rot"] = rot % 2
+        if kind == "wood_door":
+            obj["state"] = "closed"
+        if kind in STORAGE:
+            obj["data"]["items"] = [None] * STORAGE[kind]
+        if kind == "campfire":
+            obj["data"]["fuel"] = 0.0
+        self.objects[oid] = obj
+        self.layer_of(kind)[(tx, ty)] = oid
+        if kind == "lamp":
+            self.lamps.add(oid)
+        return obj
+
+    def wall_mask(self, tx, ty):
+        """Duvar/kapı komşuları: (sol, sağ, alt, üst) birleşimi için."""
+        def is_wall(x, y):
+            o = self.obj_at(x, y)
+            return bool(o and o["kind"] in ("wood_wall", "wood_door"))
+        return (is_wall(tx - 1, ty), is_wall(tx + 1, ty), is_wall(tx, ty - 1), is_wall(tx, ty + 1))
+
+    def enclosed(self, tx, ty, limit=150):
+        """Oyuncunun bulunduğu alan duvarlarla çevrili mi? (taşma dolgusu, en fazla limit karo)"""
+        seen = {(tx, ty)}
+        stack = [(tx, ty)]
+        while stack:
+            x, y = stack.pop()
+            for nx, ny in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)):
+                if (nx, ny) in seen:
+                    continue
+                o = self.obj_at(nx, ny)
+                if o and o["kind"] in ("wood_wall", "wood_door") and self.obj_blocks(o):
+                    continue
+                if self.tile_at(nx, ny) in BLOCKING_TILES:
+                    return False, len(seen)   # su kenarı kapalı alan sayılmaz
+                seen.add((nx, ny))
+                if len(seen) > limit:
+                    return False, len(seen)
+                stack.append((nx, ny))
+        return True, seen
+
+    def roof_coverage(self, tiles):
+        if not tiles:
+            return 0.0
+        return sum(1 for t in tiles if t in self.roofs) / float(len(tiles))
+
+    def update_campfires(self, dt):
+        for oid in list(self.lit_campfires):
+            obj = self.objects.get(oid)
+            if not obj:
+                self.lit_campfires.discard(oid)
+                continue
+            obj["data"]["fuel"] = max(0.0, obj["data"].get("fuel", 0.0) - dt)
+            if obj["data"]["fuel"] <= 0:
+                obj["state"] = ""
+                self.lit_campfires.discard(oid)
+
+    def light_sources(self):
+        """(x, y, yarıçap) — kamp ateşleri ve fenerler."""
+        from .config import CAMPFIRE_LIGHT
+        for oid in self.lit_campfires:
+            obj = self.objects[oid]
+            yield (obj["tx"] + 0.5) * TILE, (obj["ty"] + 0.5) * TILE, CAMPFIRE_LIGHT
+        for oid in self.lamps:
+            obj = self.objects.get(oid)
+            if obj:
+                yield (obj["tx"] + 0.5) * TILE, (obj["ty"] + 0.8) * TILE, LAMP_LIGHT
+
+    # ------------------------------------------------------------ yenilenme
+    def schedule(self, now, delay, oid, action):
+        self.regrow.append([now + delay, oid, action])
+
+    def update_regrowth(self, now, occupied):
+        """occupied(tx, ty) -> oyuncu/canlı orada mı. Zamanı gelen kaynakları yeniler."""
+        if not self.regrow:
+            return []
+        done, keep, grown = [], [], []
+        for entry in self.regrow:
+            (done if entry[0] <= now else keep).append(entry)
+        for entry in done:
+            due, oid, action = entry
+            if action == "respawn":
+                if oid not in self.removed:
+                    continue
+                _, tx, ty = oid.split(":")
+                tx, ty = int(tx), int(ty)
+                if (tx, ty) in self.tile_obj or (tx, ty) in self.floors or occupied(tx, ty):
+                    entry[0] = now + 30.0   # yer müsait değil, sonra tekrar dene
+                    keep.append(entry)
+                    continue
+                obj = self.gen_object(tx, ty)
+                if obj:
+                    self.removed.discard(oid)
+                    self.objects[oid] = obj
+                    self.tile_obj[(tx, ty)] = oid
+                    ids = self.chunk_objs.get(self.chunk_of(tx, ty))
+                    if ids is not None:
+                        ids.append(oid)
+                    else:
+                        self.modified.add(oid)   # yüklü değilse bellekte tut
+                    grown.append(obj)
+            else:
+                obj = self.objects.get(oid)
+                if not obj:
+                    continue
+                if action == "tree" and obj["kind"] == "stump":
+                    if occupied(obj["tx"], obj["ty"]):
+                        entry[0] = now + 30.0
+                        keep.append(entry)
+                        continue
+                    self.change_kind(obj, "tree")
+                    grown.append(obj)
+                elif action == "bush" and obj["kind"] == "bush" and obj["state"] != "berries":
+                    obj["state"] = "berries"
+                    self.mark_changed(obj)
+                    grown.append(obj)
+        self.regrow = keep
+        return grown
+
+    # ------------------------------------------------------------ yerdeki eşyalar
+    def spawn_drop(self, slot, x, y, delay=0.4, vx=0.0, vy=0.0):
+        item_id, n = slot[0], slot[1]
+        if len(slot) < 3:
+            for d in self.drops:   # yakındaki aynı eşyayla birleştir
+                if (d["item"] == item_id and "dur" not in d and d["pop"] <= 0 and
+                        (d["x"] - x) ** 2 + (d["y"] - y) ** 2 < 24 ** 2):
+                    d["n"] += n
+                    return d
+        d = {"id": self.next_drop_id, "item": item_id, "n": n, "x": x, "y": y,
+             "delay": delay, "pop": 0.35, "vx": vx, "vy": vy}
+        if len(slot) > 2:
+            d["dur"] = slot[2]
+        self.next_drop_id += 1
+        self.drops.append(d)
+        if len(self.drops) > MAX_DROPS:   # en eski küçük yığın birleşir değil, kaldırılır
+            self.drops.pop(0)
+        return d
+
+    def update_drops(self, dt):
+        for d in self.drops:
+            if d["delay"] > 0:
+                d["delay"] -= dt
+            if d["pop"] > 0:
+                d["pop"] -= dt
+                nx, ny = d["x"] + d["vx"] * dt, d["y"] + d["vy"] * dt
+                if not self.collides(nx, ny, 4):
+                    d["x"], d["y"] = nx, ny
+
+    # ------------------------------------------------------------ kayıt
+    def to_save(self):
+        modified = {oid: self.objects[oid] for oid in self.modified if oid in self.objects}
+        placed = [o for oid, o in self.objects.items() if oid.startswith("p")]
+        return {"seed": self.seed, "next_id": self.next_id, "gen_version": self.gen_version,
+                "spawn_tile": list(self.spawn_tile),
+                "explored": sorted(list(c) for c in self.explored),
+                "tile_over": [[k[0], k[1], v] for k, v in self.tile_over.items()],
+                "modified": modified, "removed": sorted(self.removed),
+                "placed": placed,
+                "drops": [{k: d[k] for k in ("item", "n", "x", "y", "dur") if k in d} for d in self.drops],
+                "regrow": self.regrow}
+
+    def apply_save(self, data):
+        for x, y, t in data.get("tile_over", []):
+            self.set_tile(int(x), int(y), int(t))
+        self.explored.update(tuple(c) for c in data.get("explored", []))
+        for oid in data.get("removed", []):
+            obj = self.objects.get(oid)
+            if obj:
+                self.remove_object(obj)
+            self.removed.add(oid)
+        for oid, saved in data.get("modified", {}).items():
+            if saved.get("kind") not in OBJ_SPECS:
+                continue
+            obj = self.objects.get(oid)
+            if obj:
+                obj.update(saved)
+            else:                      # yüklü olmayan chunk'taki değişmiş nesne
+                obj = dict(saved)
+                obj.setdefault("data", {})
+                self.objects[oid] = obj
+                self.tile_obj[(obj["tx"], obj["ty"])] = oid
+            self.modified.add(oid)
+        for saved in data.get("placed", []):
+            kind = saved.get("kind")
+            if kind not in OBJ_SPECS:
+                continue
+            obj = dict(saved)
+            obj.setdefault("data", {})
+            self.objects[obj["id"]] = obj
+            key = (obj["tx"], obj["ty"])
+            self.layer_of(kind)[key] = obj["id"]
+            if kind == "lamp":
+                self.lamps.add(obj["id"])
+            if kind == "campfire" and obj["state"] == "lit":
+                self.lit_campfires.add(obj["id"])
+        self.next_id = max(self.next_id, int(data.get("next_id", 1)))
+        from .items import ITEMS
+        for d in data.get("drops", []):
+            if d.get("item") in ITEMS and int(d.get("n", 0)) > 0:
+                slot = [d["item"], int(d["n"])] + ([int(d["dur"])] if "dur" in d else [])
+                self.spawn_drop(slot, float(d["x"]), float(d["y"]), delay=0.0)
+                self.drops[-1]["pop"] = 0
+        self.regrow = [list(e) for e in data.get("regrow", []) if len(e) == 3]

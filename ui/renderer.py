@@ -1,0 +1,408 @@
+"""Dünya çizimi. Arazi tek doku, nesneler havuzlanmış dikdörtgenler, gece
+karanlığı düşük çözünürlüklü bir ışık maskesi dokusu ile çizilir."""
+
+import math
+
+from kivy.core.text import Label as CoreLabel
+from kivy.graphics import (Color, Rectangle, PushMatrix, PopMatrix, Scale,
+                           Translate, InstructionGroup)
+from kivy.graphics.texture import Texture
+from kivy.uix.widget import Widget
+
+from game.config import TILE, CAMPFIRE_LIGHT
+from game.entities import SPECS
+from game.world import STRUCTURES
+from .sprites import build_chunk_texture
+from game.config import CHUNK
+
+DARK_W, DARK_H = 64, 36
+
+
+class SpritePool:
+    """Her kare yeni grafik nesnesi üretmek yerine sabit bir havuzu yeniden kullanır."""
+
+    def __init__(self, group):
+        self.group = group
+        self.items = []
+        self.used = 0
+
+    def begin(self):
+        self.used = 0
+
+    def draw(self, tex, x, y, w, h, rgba=(1, 1, 1, 1), flip=False):
+        if self.used >= len(self.items):
+            c = Color(1, 1, 1, 1)
+            r = Rectangle()
+            self.group.add(c)
+            self.group.add(r)
+            self.items.append((c, r))
+        c, r = self.items[self.used]
+        self.used += 1
+        c.rgba = rgba
+        if r.texture is not tex:
+            r.texture = tex
+        if tex is not None:
+            u0, v0, u1, _, _, v1 = tex.tex_coords[0], tex.tex_coords[1], tex.tex_coords[2], 0, 0, tex.tex_coords[5]
+            r.tex_coords = (u1, v0, u0, v0, u0, v1, u1, v1) if flip else (u0, v0, u1, v0, u1, v1, u0, v1)
+        r.pos = (x, y)
+        r.size = (w, h)
+
+    def end(self):
+        for c, r in self.items[self.used:]:
+            if r.size != (0, 0):
+                r.size = (0, 0)
+
+
+class WorldView(Widget):
+    def __init__(self, sprites, **kw):
+        super().__init__(**kw)
+        self.sprites = sprites
+        self.game = None
+        self.zoom = 2.0
+        self.cam_x = self.cam_y = 0.0
+        self._label_cache = {}
+        self._dark_buf = bytearray(DARK_W * DARK_H * 4)
+        self.dark_tex = Texture.create(size=(DARK_W, DARK_H), colorfmt="rgba")
+        self.dark_tex.mag_filter = "linear"
+        cv = self.canvas
+        cv.add(Color(0.13, 0.29, 0.47, 1))
+        self.bg = Rectangle(pos=(0, 0))
+        cv.add(self.bg)
+        cv.add(PushMatrix())
+        self.scale = Scale(1, 1, 1)
+        self.trans = Translate(0, 0)
+        cv.add(self.scale)
+        cv.add(self.trans)
+        cv.add(Color(1, 1, 1, 1))
+        self.terrain_group = InstructionGroup()
+        cv.add(self.terrain_group)
+        self.terrain_pool = SpritePool(self.terrain_group)
+        self.chunk_tex = {}
+        self.floor_group = InstructionGroup()
+        self.obj_group = InstructionGroup()
+        self.fx_group = InstructionGroup()
+        cv.add(self.floor_group)
+        cv.add(self.obj_group)
+        cv.add(self.fx_group)
+        cv.add(PopMatrix())
+        self.dark_color = Color(1, 1, 1, 0)
+        self.dark_rect = Rectangle(texture=self.dark_tex)
+        self.flash_color = Color(0.8, 0, 0, 0)
+        self.flash_rect = Rectangle()
+        self.rain_group = InstructionGroup()
+        for ins in (self.dark_color, self.dark_rect, self.rain_group, self.flash_color, self.flash_rect):
+            cv.add(ins)
+        self.rain_pool = SpritePool(self.rain_group)
+        import random as _r
+        self._drops = [(_r.random(), _r.random(), _r.uniform(0.7, 1.3)) for _ in range(90)]
+        self.floor_pool = SpritePool(self.floor_group)
+        self.obj_pool = SpritePool(self.obj_group)
+        self.fx_pool = SpritePool(self.fx_group)
+        self._frame = 0
+        self.bind(size=self._resize)
+
+    def on_touch_down(self, touch):
+        g = self.game
+        if g is not None and g.build is not None and self.collide_point(*touch.pos):
+            wx, wy = self.screen_to_world(*touch.pos)
+            g.build_set_cursor(int(wx // TILE), int(wy // TILE))
+            return True
+        return super().on_touch_down(touch)
+
+    def set_game(self, game):
+        self.game = game
+        self.chunk_tex = {}
+
+    def _draw_terrain(self, w, vw, vh):
+        """Görünen chunk dokularını çizer; eksik dokuları kare başına en fazla 2 tane üretir."""
+        cs = CHUNK * TILE
+        cx0, cx1 = int(self.cam_x // cs), int((self.cam_x + vw) // cs)
+        cy0, cy1 = int(self.cam_y // cs), int((self.cam_y + vh) // cs)
+        tp = self.terrain_pool
+        tp.begin()
+        built = 0
+        for cy in range(cy0, cy1 + 1):
+            for cx in range(cx0, cx1 + 1):
+                key = (cx, cy)
+                tex = self.chunk_tex.get(key)
+                if tex is None and built < 2:
+                    tex = build_chunk_texture(w, cx, cy)
+                    self.chunk_tex[key] = tex
+                    built += 1
+                if tex is not None:
+                    tp.draw(tex, cx * cs, cy * cs, cs, cs)
+                else:
+                    tp.draw(self.sprites.white, cx * cs, cy * cs, cs, cs, (0.3, 0.45, 0.25, 1))
+        tp.end()
+        if len(self.chunk_tex) > 80:      # bellek: uzaktaki dokuları bırak
+            pcx, pcy = (cx0 + cx1) // 2, (cy0 + cy1) // 2
+            for k in [k for k in self.chunk_tex if max(abs(k[0] - pcx), abs(k[1] - pcy)) > 4]:
+                del self.chunk_tex[k]
+
+    def _resize(self, *a):
+        # Küçük ekranda da yaklaşık 13 karo yükseklik görünür
+        self.zoom = max(1.0, self.height / (TILE * 13.0))
+        self.bg.size = self.size
+        self.dark_rect.size = self.size
+        self.flash_rect.size = self.size
+
+    def screen_to_world(self, sx, sy):
+        return sx / self.zoom + self.cam_x, sy / self.zoom + self.cam_y
+
+    def _text_tex(self, text, size=13, color=(1, 1, 1, 1)):
+        key = (text, size, color)
+        tex = self._label_cache.get(key)
+        if tex is None:
+            if len(self._label_cache) > 200:
+                self._label_cache.clear()
+            lbl = CoreLabel(text=text, font_size=size * 2, color=color, bold=True,
+                            outline_width=2, outline_color=(0, 0, 0))
+            lbl.refresh()
+            tex = lbl.texture
+            self._label_cache[key] = tex
+        return tex
+
+    # ------------------------------------------------------------------ çizim
+    def render(self):
+        g = self.game
+        if g is None:
+            return
+        p = g.player
+        z = self.zoom
+        vw, vh = self.width / z, self.height / z
+        self.cam_x = p.x - vw / 2
+        self.cam_y = p.y - vh / 2
+        self.scale.x = self.scale.y = z
+        self.trans.x = -self.cam_x
+        self.trans.y = -self.cam_y
+        w = g.world
+        sp = self.sprites
+        if w.tile_over and getattr(self, "_over_n", 0) != len(w.tile_over):
+            self._over_n = len(w.tile_over)
+            self.chunk_tex.clear()       # arazi değiştiyse dokuları yenile
+        self._draw_terrain(w, vw, vh)
+        tx0, tx1 = int(self.cam_x // TILE) - 1, int((self.cam_x + vw) // TILE) + 2
+        ptx, pty = int(p.x // TILE), int(p.y // TILE)
+        under_roof = w.roof_at(ptx, pty) is not None
+        ty0, ty1 = int(self.cam_y // TILE) - 2, int((self.cam_y + vh) // TILE) + 2
+
+        # 1) Zeminler
+        fp = self.floor_pool
+        fp.begin()
+        drawables = []   # (sıralama y'si, çizim fonksiyonu argümanları)
+        for ty in range(ty0, ty1):
+            for tx in range(tx0, tx1):
+                fl = w.floor_at(tx, ty)
+                if fl:
+                    x0, y0 = tx * TILE, ty * TILE
+                    fp.draw(sp.tex["floor_inner"], x0, y0, TILE, TILE)
+                    edge = (0.3, 0.19, 0.1, 1)   # komşusu olmayan kenarlara çerçeve: zeminler kesintisiz birleşir
+                    if not w.floor_at(tx - 1, ty): fp.draw(sp.white, x0, y0, 2, TILE, edge)
+                    if not w.floor_at(tx + 1, ty): fp.draw(sp.white, x0 + TILE - 2, y0, 2, TILE, edge)
+                    if not w.floor_at(tx, ty - 1): fp.draw(sp.white, x0, y0, TILE, 2, edge)
+                    if not w.floor_at(tx, ty + 1): fp.draw(sp.white, x0, y0 + TILE - 2, TILE, 2, edge)
+                obj = w.obj_at(tx, ty)
+                if obj:
+                    drawables.append((ty * TILE, 0, obj))
+        fp.end()
+
+        for a in g.animals.animals:
+            if self.cam_x - 40 < a.x < self.cam_x + vw + 40 and self.cam_y - 40 < a.y < self.cam_y + vh + 40:
+                drawables.append((a.y - a.radius, 1, a))
+        drawables.append((p.y - p.radius, 2, p))
+        drawables.sort(key=lambda d: -d[0])
+
+        # 2) Nesneler, canlılar ve oyuncu (aşağıdakiler önde)
+        op = self.obj_pool
+        op.begin()
+        for _, kind, ent in drawables:
+            if kind == 0:
+                self._draw_obj(op, ent)
+            elif kind == 1:
+                self._draw_animal(op, ent)
+            else:
+                self._draw_player(op, ent)
+        # Çatılar (içerideyken saydam)
+        for ty in range(ty0, ty1):
+            for tx in range(tx0, tx1):
+                rf = w.roof_at(tx, ty)
+                if rf:
+                    near = under_roof and abs(tx - ptx) <= 8 and abs(ty - pty) <= 8
+                    op.draw(sp.tex["wood_roof"], tx * TILE, ty * TILE + 8, TILE, TILE, (1, 1, 1, 0.22 if near else 1))
+        if not g.dead:
+            if g.build is not None:
+                if g.build["remove"]:
+                    tx, ty = g.build_target()
+                    tgt = g.build_remove_target()
+                    col = (1, 0.25, 0.25, 0.45) if tgt else (1, 1, 1, 0.2)
+                    op.draw(sp.white, tx * TILE, ty * TILE, TILE, TILE, col)
+                    op.draw(sp.white, tx * TILE, ty * TILE, TILE, 2, (1, 0.2, 0.2, 0.9))
+                    op.draw(sp.white, tx * TILE, ty * TILE + TILE - 2, TILE, 2, (1, 0.2, 0.2, 0.9))
+                else:
+                    prev = g.build_preview()
+                    if prev:
+                        k, tx, ty, ok, _, rot = prev
+                        self._ghost(op, k, tx, ty, ok, rot)
+            else:
+                prev = g.placement_preview()
+                if prev:
+                    k, tx, ty, ok = prev
+                    self._ghost(op, k, tx, ty, ok, 0)
+        op.end()
+
+        # 3) Efektler: yerdeki eşyalar, parçacıklar, yüzen yazılar
+        xp = self.fx_pool
+        xp.begin()
+        bob_t = g.play_time
+        for d in w.drops:
+            if not (self.cam_x - 20 < d["x"] < self.cam_x + vw + 20 and self.cam_y - 20 < d["y"] < self.cam_y + vh + 20):
+                continue
+            hop = math.sin(max(0.0, d["pop"]) / 0.35 * math.pi) * 10 if d["pop"] > 0 else 0
+            bob = math.sin(bob_t * 3 + d["id"]) * 1.5
+            xp.draw(sp.shadow, d["x"] - 7, d["y"] - 4, 14, 5, (1, 1, 1, 1))
+            xp.draw(sp.icons[d["item"]], d["x"] - 8, d["y"] - 2 + hop + bob, 16, 16)
+            if d["n"] > 1:
+                tex = self._text_tex(str(d["n"]), 10)
+                xp.draw(tex, d["x"] + 2, d["y"] - 6 + hop + bob, tex.width / 2, tex.height / 2)
+        for x, y, _, _, life, col in g.particles:
+            xp.draw(sp.white, x - 1.5, y - 1.5, 3, 3, (col[0], col[1], col[2], min(1, life * 3)))
+        for x, y, text, ttl in g.floaters:
+            tex = self._text_tex(text)
+            tw, th = tex.width / 2, tex.height / 2
+            xp.draw(tex, x - tw / 2, y, tw, th, (1, 1, 1, min(1, ttl * 2)))
+        xp.end()
+
+        self._draw_darkness(g)
+        self._draw_rain(g)
+        self.flash_color.a = p.hurt_flash * 0.8
+
+    def _ghost(self, pool, kind, tx, ty, ok, rot):
+        sp = self.sprites
+        tex = self._piece_tex(kind, tx, ty, rot)
+        rgba = (0.4, 1, 0.4, 0.65) if ok else (1, 0.3, 0.3, 0.65)
+        pool.draw(sp.white, tx * TILE, ty * TILE, TILE, TILE, (rgba[0], rgba[1], rgba[2], 0.25))
+        pool.draw(tex, tx * TILE, ty * TILE, TILE, tex.height / 2, rgba)
+
+    def _piece_tex(self, kind, tx, ty, rot, state=""):
+        """Duvar/kapı için komşulara göre yatay/dikey görünüm seçer."""
+        sp = self.sprites
+        if kind in ("wood_wall", "wood_door"):
+            l, r, d, u = self.game.world.wall_mask(tx, ty)
+            if kind == "wood_door":
+                vert = (u or d) and not (l or r) if (l or r or u or d) else rot == 1
+                name = "wood_door_v" if vert else "wood_door"
+                return sp.tex[name + ("_open" if state == "open" else "")]
+            return sp.tex["wall_v" if ((u or d) and not (l or r)) or (not (l or r or u or d) and rot == 1) else "wall_h"]
+        if kind == "bed":
+            return sp.tex["bed_v" if rot else "bed"]
+        return sp.tex[kind]
+
+    def _draw_obj(self, pool, obj):
+        sp = self.sprites
+        tex = sp.obj_texture(obj)
+        x, y = obj["tx"] * TILE, obj["ty"] * TILE
+        shake = self.game.hit_fx.get(obj["id"], 0)
+        if shake:
+            x += math.sin(shake * 90) * 2
+        k = obj["kind"]
+        rgba = (1, 1, 1, 1)
+        if k in ("tree", "rock", "boulder", "stump"):
+            from game.world import OBJ_SPECS
+            r = max(0.0, obj["hp"] / OBJ_SPECS[k]["hp"])
+            if r < 1:   # hasar aldıkça koyulaşır
+                v = 0.6 + 0.4 * r
+                rgba = (v + 0.1 * (1 - r), v, v, 1)
+        if k == "tree":
+            pool.draw(tex, x, y - 4, TILE, 48, rgba)
+        elif k == "wood_wall":
+            l, r, d, u = self.game.world.wall_mask(obj["tx"], obj["ty"])
+            rot = obj.get("rot", 0)
+            hor = l or r or (not (u or d) and rot == 0)
+            ver = u or d or (not (l or r) and rot == 1)
+            if hor:
+                pool.draw(sp.tex["wall_h"], x, y, TILE, 40)
+            if ver:
+                pool.draw(sp.tex["wall_v"], x, y, TILE, 40)
+        elif k == "wood_door":
+            t = self._piece_tex(k, obj["tx"], obj["ty"], obj.get("rot", 0), obj["state"])
+            pool.draw(t, x, y, TILE, 40)
+        elif k == "lamp":
+            pool.draw(tex, x, y, TILE, 40)
+        else:
+            pool.draw(tex, x, y, TILE, TILE, rgba)
+
+    def _draw_animal(self, pool, a):
+        f = int(a.anim * 2) % 2 if abs(a.vx) + abs(a.vy) > 1 else 0
+        tex = self.sprites.tex["%s_%d" % (a.kind, f)]
+        s = {"rabbit": 26, "deer": 40, "fox": 30, "wolf": 38}[a.kind]
+        rgba = (1, 0.5, 0.5, 1) if a.hurt > 0 else (1, 1, 1, 1)
+        pool.draw(tex, a.x - s / 2, a.y - a.radius - 2, s, s, rgba, flip=a.face_left)
+
+    def _draw_player(self, pool, p):
+        f = int(p.anim) % 2 if p.moving else 0
+        tex = self.sprites.tex["player_%s_%d" % (p.dir, f)]
+        blink = p.invuln > 0 and int(p.invuln * 8) % 2 == 0
+        rgba = (1, 1, 1, 0.5 if blink else 1)
+        pool.draw(tex, p.x - 16, p.y - p.radius - 3, 32, 36, rgba)
+        it = self.game.selected_item()
+        if it and self.game.selected_item() in self.sprites.icons and it in ("axe", "pickaxe", "club", "spear"):
+            fx, fy = p.facing
+            swing = 1.0 if p.action_cd > 0.2 else 0.0
+            pool.draw(self.sprites.icons[it], p.x + fx * (10 + swing * 6) - 8 + (8 if fx == 0 else 0),
+                      p.y + fy * (6 + swing * 6) - 2, 16, 16, flip=(p.dir == "left"))
+
+    def _draw_rain(self, g):
+        rp = self.rain_pool
+        rp.begin()
+        r = g.health.rain
+        if r > 0:
+            t = g.play_time
+            W, H = self.width, self.height
+            n = int(len(self._drops) * r)
+            for i in range(n):
+                fx, fy, sp_ = self._drops[i]
+                x = (fx * W - t * 120 * sp_ + self.cam_x * self.zoom * 0.0) % W
+                y = (fy * H - t * 700 * sp_) % H
+                rp.draw(self.sprites.white, x, y, 1.5, 14 * sp_, (0.7, 0.8, 1.0, 0.35))
+            rp.draw(self.sprites.white, 0, 0, W, H, (0.3, 0.35, 0.45, 0.18 * r))
+        rp.end()
+
+    def _draw_darkness(self, g):
+        d = g.darkness()
+        if d <= 0.01:
+            self.dark_color.a = 0
+            return
+        self._frame += 1
+        if self._frame % 2 and self.dark_color.a > 0:
+            return  # ışık maskesi her iki karede bir yenilenir
+        self.dark_color.rgba = (1, 1, 1, 1)
+        lights = []
+        z = self.zoom
+        sx = self.width / DARK_W
+        sy = self.height / DARK_H
+        for lx, ly, lr in g.world.light_sources():
+            px, py = (lx - self.cam_x) * z / sx, (ly - self.cam_y) * z / sy
+            rx, ry = lr * z / sx, lr * z / sy
+            if -rx < px < DARK_W + rx and -ry < py < DARK_H + ry:
+                lights.append((px, py, rx, ry))
+        p = g.player
+        lights.append(((p.x - self.cam_x) * z / sx, (p.y - self.cam_y) * z / sy, 70 * z / sx, 70 * z / sy))
+        buf = self._dark_buf
+        base = int(d * 255)
+        i = 0
+        for y in range(DARK_H):
+            for x in range(DARK_W):
+                lit = 0.0
+                for lx, ly, rx, ry in lights:
+                    dx = (x + 0.5 - lx) / rx
+                    dy = (y + 0.5 - ly) / ry
+                    q = dx * dx + dy * dy
+                    if q < 1.0:
+                        v = 1.0 - q
+                        if v > lit:
+                            lit = v
+                a = int(base * (1.0 - lit))
+                buf[i] = 5; buf[i + 1] = 8; buf[i + 2] = 28; buf[i + 3] = a
+                i += 4
+        self.dark_tex.blit_buffer(bytes(buf), colorfmt="rgba", bufferfmt="ubyte")
+        self.dark_rect.texture = self.dark_tex

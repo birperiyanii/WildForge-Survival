@@ -1,0 +1,84 @@
+# Değişiklik Günlüğü
+
+## v0.1.0 — 2026-12-14
+### Eklendi
+- Teorik olarak sonsuz, 16×16 karoluk chunk tabanlı dünya; yükleme/boşaltma, bütçeli üretim
+- Dünya üretimi v2: kıta, okyanus, sahil, nehir, iç göl, tepe, geçilmez dağ, orman/çayır
+- Metin veya sayı seed, seed'in menüde görünmesi, dünya kimliği ve ayarları
+- 24 biyomluk kayıt altyapısı (12 ana + 12 özel), iklim tabanlı sınıflandırma, Balanced nadirlik
+- Güvenli başlangıç bölgesi doğrulaması
+- Chunk başına arazi dokuları
+- Değişiklik odaklı kayıt: keşfedilen chunk'lar, arazi değişiklikleri; yüklü olmayan bölgelerdeki değişikliklerin korunması
+- Kayıt formatı v6; eski kayıtlar kendi sonlu dünyalarında aynen açılır
+### Değişti
+- Canlılar oyuncu çevresinde doğar ve uzaklaşınca kaldırılır
+
+## v0.0.5 — 2026-12-14
+### Eklendi
+- Enerji ve beslenme değerleri, yetersiz beslenme
+- Vücut sıcaklığı, ortam sıcaklığı, ıslaklık ve seed'e bağlı yağmur (görsel efektli)
+- Hastalıklar: soğuk algınlığı, enfeksiyon, mide rahatsızlığı, zehirlenme
+- Yaralanmalar: kesik (kanama), ezilme, hafif travma, enfekte yara
+- Tedavi: Basit Bandaj, Bitkisel İyileştirici, Temel İlaç, Panzehir
+- Zehirli mantar türü, kaynamış su ve kamp ateşinde su kaynatma
+- HUD'da enerji ve sıcaklık çubukları, durum satırı, Sağlık Durumu paneli, hasar kaynağı yazıları
+- Kayıt formatı v5 ve v4'ten geçiş
+### Değişti
+- Barınaksız uyku 03:00'te soğuktan uyanmayla biter
+- Göl suyu, kase su ve çiğ et mide riski taşır
+
+## v0.0.4 — 2026-12-14
+### Eklendi
+- İnşa modu: parça çubuğu, dokunarak hedef seçme, yeşil/kırmızı önizleme ve sebep, döndürme, onay
+- Doğrudan malzemeden inşa (hazır parça yoksa)
+- Kaldırma modu, tek seferlik iade, depolama içeriğinin yere dökülmesi
+- Duvar/kapı otomatik birleşimi, kesintisiz zeminler, yatay/dikey kapı
+- Ahşap çatı katmanı ve içerideyken saydamlaşma
+- Mobilyalar: yatak (doğma noktası, uyku), masa, sandalye, raf (4 yuva), fener direği
+- Kamp ateşi menüsü (odun ekle / pişir / söndür) ve ısınma
+- Kapalı alan + çatı ile barınak tespiti, HUD durum etiketleri
+- Kayıt formatı v4 ve v3'ten geçiş
+
+## v0.0.3 — 2026-12-14
+### Eklendi
+- Belgelenmiş merkezi eşya veri şeması ve 8 kategori (içecek, üretim malzemesi, diğer yeni)
+- Yeni eşyalar: Halat, Ahşap Kase, Kase Su, Çalışma Tezgâhı
+- Üretim istasyonu sistemi ve çalışma tezgâhı
+- Üretim süresi, 5 işlik kuyruk, iptal ve tam iade
+- Yığın bölme ve kategoriye göre sıralama
+- Üretim penceresinde sekmeler (Tümü / Üretilebilir / El ile / Tezgâh), istasyon durumu ve kuyruk ilerlemesi
+- Kayıt formatı v3 ve v2'den geçiş
+### Değişti
+- Duvar (artık 2 adet), kapı, sandık ve mızrak tarifleri tezgâh ve halat istiyor
+
+## v0.0.2 — 2026-12-14
+### Eklendi
+- Araç dayanıklılığı (hızlı erişim ve envanterde çubuk), kırılan araç uyarısı
+- Kaynağa özgü araç kuralları: kaya için kazma şartı, yanlış araçta düşük verim
+- Yeni doğal nesneler: büyük kaya (16 can, 8 taş) ve elle toplanan çakıl
+- Yere düşen eşyalar: zıplama animasyonu, mıknatısla toplama, birleşme, kayıtta korunma
+- Kaynak yenilenmesi: ağaç, çalı, uzun ot, mantar, çakıl (kalıcı oyuncu değişikliklerine saygılı)
+- Hasar görünümü, parçacıklar ve 14 özgün ses efekti
+- Kayıt formatı v2 ve v1'den otomatik geçiş
+### Değişti
+- Ağaç, kaya ve av ganimeti artık doğrudan envantere değil yere düşer
+- Envanterden "Bırak" eşyayı önündeki yere bırakır
+### Düzeltildi
+- Aynı türden iki araç yer değiştirmiyordu
+- Dolu envanterde av eti kayboluyordu
+
+## v0.0.1 — 2026-12-14
+### Eklendi
+- Seed'li, deterministik Yeşil Orman dünyası (göletler, kıyı, çayır, orman, kayalık) ve güvenli başlangıç alanı
+- 8 yönlü hareket, çarpışma, takip eden kamera, 4 yönlü animasyonlu karakter
+- Odun, taş, lif, meyve, mantar toplama; su içme
+- Tavşan, geyik, tilki, kurt ve yapay zekâları; avlanma
+- Sağlık, açlık, susuzluk ve uyarılar
+- 24 yuvalık envanter, 6 yuvalık hızlı erişim, istifleme, taşıma, bırakma
+- 9 üretim tarifi (balta, kazma, sopa, mızrak, kamp ateşi, zemin, duvar, kapı, sandık)
+- Yerleştirme önizlemesi; duvar, zemin, kapı, sandık, kamp ateşi
+- Kamp ateşi yakıtı, ışığı ve et pişirme; 12 yuvalık sandık
+- 12 dakikalık gece-gündüz döngüsü ve dinamik ışık maskesi
+- Infinite Survival ölüm/yeniden doğma
+- Atomik kayıt + yedekten kurtarma, otomatik kayıt
+- Dokunmatik arayüz, masaüstü klavye desteği, buildozer.spec

@@ -1,0 +1,46 @@
+# Bilinen Sorunlar ve Sınırlamalar
+
+## v0.1.0
+- **Doğrulanmadı:** Oyun hiçbir sürümde gerçek Kivy penceresinde/Android'de açılmadı (geliştirme ortamında Kivy kurulamadı). Tüm mantık testli; arayüz yalnızca sahte Kivy ile çalıştırıldı.
+- 60 FPS iddia edilmiyor: chunk üretimi masaüstünde ~5 ms; telefonda 20–30 ms olabilir (0.1 sn'de bir chunk ile sınırlı ama kısa takılmalar mümkün). Gerekirse üretim satır satır bölünebilir.
+- Nehirler gerçek akış simülasyonu değil; gürültü tabanlı, alçakta genişleyen kanallar. Nadiren göle bağlanmadan bitebilir.
+- Biyomlar yalnızca altyapı: Yeşil Orman dışındakiler henüz farklı görünmez/davranmaz.
+- Canlılar kalıcı değil (uzaklaşınca kaldırılır, yakında yeniden doğar). Evcil/kalıcı canlılar ileride kayıt alanına eklenecek.
+- Eski (gen 1) dünyalarda başlangıçta "acil gölet" kazılmış nadir seed'ler farklı açılabilir.
+
+## v0.0.5
+- **Doğrulanmadı:** Yeni HUD (5 çubuk + durum satırı), sağlık paneli ve yağmur efekti gerçek ekranda denenmedi; küçük ekranlarda çubuk paneli kalabalık olabilir.
+- Denge değerleri yalnızca simülasyonla ayarlandı; gerçek oynanışla ince ayar gerekebilir (özellikle gece sıcaklığı ve mide riski).
+- Yağmur sesi yok.
+- Ölünce tüm hastalık ve yaralar sıfırlanır (bilinçli tasarım; tartışmaya açık).
+- v0.0.4'teki "ısınma yalnızca ek iyileşme" sınırlaması **giderildi** (vücut sıcaklığına bağlandı).
+
+## v0.0.4
+- **Doğrulanmadı:** İnşa çubuğu ve dünyaya dokunarak hedef seçme gerçek dokunmatik ekranda denenmedi.
+- Duvarlar her yönde karonun tamamını engeller (ince duvar çarpışması yok).
+- Yatak tek karo; çift karolu yatak ileride.
+- Uyurken üretim kuyruğu ilerlemez.
+- Kamp ateşinde ısınma şimdilik yalnızca ek iyileşme verir (sıcaklık sistemi v0.0.5).
+- v0.0.1'deki "yapılar kaldırılamaz/döndürülemez" sınırlaması **giderildi**.
+
+## v0.0.3
+- **Doğrulanmadı:** Yeni üretim penceresi (sekme, kuyruk, iptal) gerçek ekranda denenmedi.
+- Tarif değişikliği: Duvar, kapı, sandık ve mızrak artık çalışma tezgâhı istiyor; eski kayıtlarda envanterdeki eşyalar etkilenmez.
+- Sürükle-bırak yok; taşıma "seç ve dokun" ile yapılıyor.
+
+## v0.0.2
+- **Doğrulanmadı:** Sesler ve yerdeki eşya animasyonu gerçek cihazda denenmedi.
+- Yerde 1000'den fazla eşya yığını birikirse en eskisi silinir (pratikte yakındaki aynı eşyalar birleştiği için ulaşılması zor).
+- Kırık araç tamir edilemez (tamir/yeniden kullanım sonraki sürümlere).
+- v0.0.1'deki "envanter doluyken et kaybolur" ve "Bırak eşyayı siler" sorunları **düzeltildi**.
+- v0.0.1'deki "kaynaklar yenilenmez" ve "dayanıklılık yok" sınırlamaları **giderildi**.
+
+## v0.0.1
+- **Doğrulanmadı:** Kivy arayüzü gerçek ekranda/Android'de henüz çalıştırılmadı. İlk açılışta arayüz hatası çıkabilir; FPS ölçümü yapılmadı.
+- Envanter doluyken avlanan hayvanın eti kaybolur (yere düşen eşya sistemi v0.0.2'de).
+- "Bırak" eşyayı siler; eşyaların yere düşmesi v0.0.2'de.
+- Toplanan çalı, ot ve mantarlar yeniden büyümez (yenilenme v0.0.2'de). Dünya büyük olduğu için uzun süre yeterli.
+- Araçların dayanıklılığı yok (v0.0.2).
+- Ses efekti yok (v0.0.2).
+- Yapılar kaldırılamaz/döndürülemez (v0.0.4).
+- Yeni dünya üretimi telefonda birkaç saniye sürebilir (yükleme ekranı yalnızca yazı).

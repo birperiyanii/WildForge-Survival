@@ -1,0 +1,75 @@
+"""Oyunun özgün ses efektlerini sentezler (yalnızca standart kütüphane).
+Çalıştırma: python tools/make_sounds.py  ->  assets/sounds/*.wav"""
+
+import math
+import os
+import random
+import struct
+import wave
+
+RATE = 22050
+OUT = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "assets", "sounds")
+
+
+def env(i, n, attack=0.01, decay=6.0):
+    t = i / RATE
+    a = min(1.0, t / attack) if attack > 0 else 1.0
+    return a * math.exp(-decay * t / (n / RATE))
+
+
+def write(name, samples):
+    os.makedirs(OUT, exist_ok=True)
+    peak = max(1e-6, max(abs(x) for x in samples))
+    with wave.open(os.path.join(OUT, name + ".wav"), "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(RATE)
+        w.writeframes(b"".join(struct.pack("<h", int(x / peak * 0.8 * 32767)) for x in samples))
+
+
+def noise_burst(dur, lp=0.5, decay=8, seed=1, tone=0.0, freq=0):
+    rng = random.Random(seed)
+    n = int(dur * RATE)
+    out, prev = [], 0.0
+    for i in range(n):
+        prev = prev + lp * (rng.uniform(-1, 1) - prev)
+        s = prev + tone * math.sin(2 * math.pi * freq * i / RATE)
+        out.append(s * env(i, n, 0.002, decay))
+    return out
+
+
+def sweep(dur, f0, f1, decay=5, wave_="sine"):
+    n = int(dur * RATE)
+    out, ph = [], 0.0
+    for i in range(n):
+        f = f0 + (f1 - f0) * i / n
+        ph += 2 * math.pi * f / RATE
+        v = math.sin(ph) if wave_ == "sine" else (1 if math.sin(ph) > 0 else -1) * 0.5
+        out.append(v * env(i, n, 0.004, decay))
+    return out
+
+
+def mix(*parts):
+    n = max(len(p) for p in parts)
+    return [sum(p[i] for p in parts if i < len(p)) for i in range(n)]
+
+
+def main():
+    write("chop", mix(noise_burst(0.16, 0.35, 9, 1), sweep(0.12, 180, 90, 7)))
+    write("mine", mix(noise_burst(0.14, 0.9, 10, 2), sweep(0.1, 1200, 900, 9)))
+    write("crumble", noise_burst(0.45, 0.25, 4, 3))
+    write("fall", mix(noise_burst(0.6, 0.15, 3, 4), sweep(0.5, 120, 50, 3)))
+    write("gather", noise_burst(0.18, 0.7, 7, 5))
+    write("pickup", sweep(0.09, 600, 1100, 4))
+    write("hit", mix(noise_burst(0.12, 0.5, 9, 6), sweep(0.1, 220, 120, 8)))
+    write("drink", mix(sweep(0.08, 400, 700, 5), [0] * 1800 + sweep(0.08, 450, 800, 5)))
+    write("eat", mix(noise_burst(0.07, 0.6, 8, 7), [0] * 2400 + noise_burst(0.07, 0.6, 8, 8)))
+    write("craft", mix(sweep(0.1, 500, 500, 5, "square"), [0] * 2000 + sweep(0.12, 750, 750, 5, "square")))
+    write("place", mix(noise_burst(0.1, 0.3, 10, 9), sweep(0.08, 160, 120, 9)))
+    write("open", sweep(0.15, 260, 200, 5, "square"))
+    write("fire", noise_burst(0.5, 0.8, 3, 10))
+    write("break", mix(noise_burst(0.25, 0.9, 6, 11), sweep(0.2, 900, 300, 5)))
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,140 @@
+# İlerleme
+
+## v0.1.0 — Sonsuz dünya ve prosedürel üretim
+Kod tamamlandı, **110 mantık testinin tamamı geçiyor** (v0.0.1–v0.0.5 testleri dahil). Çizim kodu sahte Kivy ile 300 karelik uzun bir yürüyüşte hatasız çalıştı. Gerçek ekran ve Android ölçümü yapılmadı.
+
+| # | Kontrol | Durum |
+|---|---|---|
+| 1 | Yeni dünya oluşturma | ✅ |
+| 2 | Rastgele seed | ✅ |
+| 3 | Kullanıcı seed'i (sayı ve kelime) | ✅ |
+| 4 | Aynı seed → aynı dünya | ✅ (arazi, biyom, nesneler, başlangıç) |
+| 5 | Farklı seed → farklı dünya | ✅ |
+| 6 | Her yönde yeni chunk | ✅ |
+| 7 | Chunk sınırında boşluk/çarpışma hatası | ✅ yok (sınır karoları ve sınırdan yürüyüş testli) |
+| 8 | Yeniden yüklemede değişiklikler | ✅ |
+| 9 | Yapılar kaybolmuyor | ✅ |
+| 10 | Sandık içerikleri | ✅ |
+| 11 | Toplanan kaynak yanlışlıkla geri gelmiyor | ✅ |
+| 12 | Güvenli başlangıç | ✅ 6 seed'de (kaynak çeşitliliği, su, dağ yok, kurt uzak) |
+| 13 | Biyom/arazi geçişleri tutarlı | ✅ (tek karoluk gürültü < %6, biyomlar iklimden) |
+| 14 | Kamera takibi | Test edilmedi (görsel) |
+| 15 | Hareket takılması | ✅ mantıkta en kötü kare ~11–15 ms (masaüstü); telefonda ölçülmedi |
+| 16 | Kayıt/yükleme | ✅ (yüklü olmayan chunk'lardaki değişiklikler dahil) |
+| 17 | Önceki özellikler | ✅ tüm eski testler geçiyor; eski kayıt dünyası birebir aynı |
+| 18 | Uzun keşifte bellek | ✅ 340 chunk keşfi sonrası ≤ 49 chunk bellekte |
+| 19 | Android yatay ekran / dokunmatik | Test edilmedi (cihaz yok) |
+| 20 | Oyun açılıyor ve oynanabiliyor mu | Test edilmedi (Kivy yok) — **ilk iş bilgisayarda `python main.py` ile doğrulanmalı** |
+
+
+## v0.0.5 — Gelişmiş hayatta kalma ve sağlık
+Kod tamamlandı, 97 mantık testinin tamamı geçiyor. Yeni göstergeler ve sağlık paneli gerçek ekranda henüz denenmedi.
+
+| # | Kontrol | Durum |
+|---|---|---|
+| 1 | Sağlık sistemi | ✅ |
+| 2 | Açlık/susuzluk dengesi | ✅ (5 dk gündüz oynanışı: can > 90, durum yok) |
+| 3 | Yiyecek etkileri | ✅ (besin, zehir, çiğ et riski, masa bonusu) |
+| 4 | Vücut sıcaklığı çevreye göre | ✅ (gece, ateş, barınak, yağmur, ıslaklık) |
+| 5 | Ateş ve barınak sıcaklığı | ✅ |
+| 6 | Hastalık koşulları | ✅ (soğuk algınlığı, mide, zehir, enfeksiyon) |
+| 7 | Hastalık etkileri | ✅ |
+| 8 | Yaralanmalar | ✅ (kesik, ezilme, travma, enfekte yara) |
+| 9 | Tedavi eşyaları | ✅ (yanlış tedavi harcanmaz) |
+| 10 | Dinlenme | ✅ (sandalye, barınaklı/barınaksız uyku) |
+| 11 | Durum bildirimleri | ✅ mantık; HUD/panel ekranda görülmedi |
+| 12 | Kayıt/yükleme | ✅ |
+| 13 | Önceki sürümler | ✅ |
+| 14 | Android performansı | Ölçülmedi (cihaz yok) |
+
+
+## v0.0.4 — İnşa ve barınak sistemi
+Kod tamamlandı, 78 mantık testinin tamamı geçiyor. İnşa arayüzü gerçek dokunmatik ekranda henüz denenmedi.
+
+| # | Kontrol | Durum |
+|---|---|---|
+| 1 | İnşa modu aç/kapa | ✅ mantık; buton cihazda denenmedi |
+| 2 | Yapı seçimi | ✅ |
+| 3 | Önizleme doğruluğu | ✅ (uygunluk + sebep); görsel stub ile |
+| 4 | Izgara hizalama | ✅ |
+| 5 | Çakışma kontrolü | ✅ (yapı, kaynak, oyuncu, canlı, su) |
+| 6 | Malzeme düşümü | ✅ |
+| 7 | Duvar çarpışması | ✅ (kurt barınağa giremiyor) |
+| 8 | Kapı aç/kapa | ✅ |
+| 9 | Çatı/zemin görünümü | Çizim kodu stub ile çalıştı; ekranda görülmedi |
+| 10 | Kaldırma | ✅ |
+| 11 | Doğru iade (tek sefer) | ✅ |
+| 12 | Mobilyalar | ✅ yatak, masa, sandalye, raf, fener |
+| 13 | Yatak ve kamp ateşi | ✅ uyku, doğma noktası, yakıt/pişir/söndür, ısınma |
+| 14 | Sandık içeriği | ✅ (kaldırınca yere dökülür) |
+| 15 | Kayıt/yükleme | ✅ (yön, kapı durumu, çatı, yatak) |
+| 16 | Önceki sürümler | ✅ |
+| 17 | Android dokunmatik | Test edilmedi (cihaz yok) |
+
+
+## v0.0.3 — Gelişmiş envanter ve üretim
+Kod tamamlandı, 59 mantık testinin tamamı geçiyor. Arayüz gerçek cihazda henüz denenmedi.
+
+| # | Kontrol | Durum |
+|---|---|---|
+| 1 | Eşya ekleme | ✅ |
+| 2 | İstifleme | ✅ |
+| 3 | İstif sınırı | ✅ (rastgele işlem testi dahil) |
+| 4 | Yuvalar arası taşıma | ✅ |
+| 5 | Bırakma | ✅ |
+| 6 | Hızlı erişim çubuğu | ✅ mantık; dokunmatik test edilmedi |
+| 7 | Eşya kullanım işlevleri | ✅ (yiyecek, içecek, kase, araç, yapı) |
+| 8 | Malzeme kontrolü | ✅ |
+| 9 | Eksik malzemeyle üretim engeli | ✅ |
+| 10 | Doğru tüketim | ✅ |
+| 11 | Doğru ürün miktarı | ✅ |
+| 12 | Sandık aktarımı | ✅ (dayanıklılık korunuyor) |
+| 13 | Kayıt sonrası eşya verisi | ✅ (kuyruk dahil) |
+| 14 | v0.0.1–v0.0.2 sistemleri | ✅ tüm eski testler geçiyor |
+| 15 | Android dokunmatik arayüz | Test edilmedi (cihaz yok) |
+
+
+## v0.0.2 — Kaynak toplama ve dünya etkileşimleri
+Kod tamamlandı, 46 mantık testinin tamamı geçiyor. Arayüz/ses gerçek cihazda henüz denenmedi.
+
+| # | Kontrol | Durum |
+|---|---|---|
+| 1 | Ağaç kesme | ✅ |
+| 2 | Taş kırma (kazma şartı, büyük kaya) | ✅ |
+| 3 | Bitki/çalı toplama | ✅ |
+| 4 | Araç–kaynak uyumu | ✅ |
+| 5 | Araç dayanıklılığı ve kırılma | ✅ |
+| 6 | Doğru miktarlar | ✅ |
+| 7 | Yerdeki eşyalar görünüyor mu | ✅ mantık + çizim kodu (stub); ekranda görülmedi |
+| 8 | Envanter doluyken kayıp yok | ✅ |
+| 9 | Kaynak yenilenmesi | ✅ |
+| 10 | Dünya durumları kaydediliyor | ✅ |
+| 11 | Yükleme sonrası dünya doğru | ✅ |
+| 12 | v0.0.1 özellikleri | ✅ (eski testler güncellenip geçiyor, v1 kayıt geçişi testli) |
+| 13 | Android performansı | Ölçülmedi (cihaz yok). Mantık: 30 dk simülasyon 1.2 sn |
+
+
+## v0.0.1 — İlk oynanabilir sürüm
+Kod tamamlandı. Oyun mantığı 30 otomatik testle doğrulandı. Kivy arayüzü geliştirme ortamında Kivy bulunmadığından **gerçek ekranda çalıştırılamadı**; yalnızca çizim kodu sahte Kivy modülleriyle hatasız çalıştırıldı.
+
+| # | Kontrol | Durum |
+|---|---|---|
+| 1 | Oyun açılıyor mu? | Test edilmedi (Kivy yok) |
+| 2 | Karakter hareket ediyor mu? | ✅ mantık testi |
+| 3 | Kamera takibi | Test edilmedi (görsel) |
+| 4 | Çarpışma | ✅ |
+| 5 | Kaynak toplama | ✅ |
+| 6 | Envanter miktarları | ✅ |
+| 7 | Üretim tarifleri | ✅ |
+| 8 | Yapı yerleştirme | ✅ |
+| 9 | Canlı davranışları | ✅ (kaçma, avlanma, saldırı) |
+| 10 | Canlı–oyuncu etkileşimi | ✅ (av, kurt saldırısı) |
+| 11 | Açlık/susuzluk | ✅ |
+| 12 | Gece-gündüz | ✅ mantık; görsel test edilmedi |
+| 13 | Kamp ateşi ve sandık | ✅ |
+| 14 | Kayıt/yükleme | ✅ (yedekten kurtarma dahil) |
+| 15 | Ölüm ve yeniden doğma | ✅ |
+| 16 | Dokunmatik kontroller | Test edilmedi (cihaz yok) |
+| 17 | Uzun süre çalışma | ✅ 30 dk oyun süresi simülasyonu, çökme/sızıntı yok (çizim hariç) |
+
+Testleri çalıştırma: `python -m unittest -v` (proje klasöründe).

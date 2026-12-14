@@ -106,6 +106,14 @@ NATURE.update({
 })
 
 
+# ---------------------------------------------------------------- v0.3.0 boss karşılaşma noktaları
+NATURE.update({
+    "golem_altar": {"name": "Golem Sunağı", "type": "shrine", "hp": 99, "block": True},
+    "spider_nest": {"name": "Örümcek Yuvası", "type": "shrine", "hp": 99, "block": True},
+    "fire_shrine": {"name": "Ateş Sunağı", "type": "shrine", "hp": 99, "block": True, "light": 80.0},
+})
+
+
 def _ores():
     from .ores import ORES, ORE_KIND
     for oid, o in ORES.items():

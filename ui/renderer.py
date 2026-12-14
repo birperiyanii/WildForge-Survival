@@ -236,6 +236,9 @@ class WorldView(Widget):
         for a in g.animals.animals:
             if self.cam_x - 40 < a.x < self.cam_x + vw + 40 and self.cam_y - 40 < a.y < self.cam_y + vh + 40:
                 drawables.append((a.y - a.radius, 1, a))
+        for b in getattr(g, "bosses", []):
+            if b.alive:
+                drawables.append((b.y - b.radius, 3, b))
         drawables.append((p.y - p.radius, 2, p))
         drawables.sort(key=lambda d: -d[0])
 
@@ -250,6 +253,8 @@ class WorldView(Widget):
                 self._draw_obj(op, ent)
             elif kind == 1:
                 self._draw_animal(op, ent)
+            elif kind == 3:
+                self._draw_boss(op, ent)
             else:
                 self._draw_player(op, ent)
                 if riding:      # araba önde: oyuncu içinde oturuyor gibi
@@ -296,6 +301,29 @@ class WorldView(Widget):
             if d["n"] > 1:
                 tex = self._text_tex(str(d["n"]), 10)
                 xp.draw(tex, d["x"] + 2, d["y"] - 6 + hop + bob, tex.width / 2, tex.height / 2)
+        circ = sp.tex.get("zone_circle")
+        for b in getattr(g, "bosses", []):            # boss saldırı uyarıları (kırmızı alanlar)
+            for z in b.zones:
+                k = 1 - max(0.0, z["t"]) / max(0.01, z["T"])
+                col = (1, 0.85, 0.2, 0.25 + 0.35 * k) if z.get("warn") else (1, 0.15, 0.1, 0.18 + 0.45 * k)
+                if z["shape"] == "circle":
+                    xp.draw(circ, z["x"] - z["r"], z["y"] - z["r"], z["r"] * 2, z["r"] * 2, col)
+                else:
+                    n = 5
+                    for i in range(n):
+                        t_ = (i + 0.5) / n - 0.5
+                        cx_, cy_ = z["x"] + z["fx"] * z["len"] * t_, z["y"] + z["fy"] * z["len"] * t_
+                        rr = z["w"] / 2
+                        xp.draw(circ, cx_ - rr, cy_ - rr, rr * 2, rr * 2, col)
+        for a in g.animals.animals:                    # ağır/alan saldırısı hazırlığı
+            if getattr(a, "windup", 0) > 0:
+                rr = (a.radius + 22) if a.spec.get("style") == "heavy" else 72
+                xp.draw(circ, a.x - rr, a.y - rr, rr * 2, rr * 2, (1, 0.2, 0.1, 0.5 - a.windup * 0.4))
+        for pr in getattr(g, "projectiles", []):
+            tex = sp.tex.get("proj_" + pr["kind"]) or sp.tex.get("proj_rock")
+            if tex is not None:
+                w_, h_ = tex.width * PS, tex.height * PS
+                xp.draw(tex, pr["x"] - w_ / 2, pr["y"] - h_ / 2, w_, h_, (1, 1, 1, 1), flip=pr["vx"] < 0)
         for x, y, _, _, life, col in g.particles:
             xp.draw(sp.white, x - 1.5, y - 1.5, 3, 3, (col[0], col[1], col[2], min(1, life * 3)))
         for x, y, text, ttl in g.floaters:
@@ -393,7 +421,10 @@ class WorldView(Widget):
         rgba = (1, 0.6, 0.6, 1) if p.hurt_flash > 0 else (1, 1, 1, 0.5 if blink else 1)
         g = self.game
         it = g.selected_item()
-        tool_tex = self.sprites.icons.get(it) if it in ("axe", "pickaxe", "club", "spear") else None
+        from game.items import ITEMS as _IT
+        held = it and (it in ("axe", "pickaxe", "club", "spear", "torch", "miner_lantern") or
+                       _IT[it]["cat"] in ("weapon", "tool"))
+        tool_tex = self.sprites.icons.get(it) if held else None
         fx, fy = p.facing
         swing = 1.0 if p.action_cd > 0.15 else 0.0
         def tool():
@@ -404,8 +435,39 @@ class WorldView(Widget):
         if p.dir == "up":
             tool()
         self._put(pool, tex, p.x, p.y - p.radius - 2, rgba)
+        # v0.3.0: kuşanılan zırh karakterde görünür (miğfer, göğüslük, kalkan)
+        eq = getattr(g, "equipment", {})
+        for slot, lift in (("chest", 0), ("head", 0)):
+            it2 = eq.get(slot)
+            if it2:
+                mat = _IT[it2[0]].get("material", "leather")
+                ov = self.sprites.tex.get("ov_%s_%s" % (slot, mat))
+                if ov is not None:
+                    self._put(pool, ov, p.x, p.y - p.radius - 2 + lift, rgba, flip=(p.dir == "left"))
+        sh = eq.get("offhand")
+        if sh and p.dir != "up":
+            stex = self.sprites.icons.get(sh[0])
+            if stex is not None:
+                a_ = 1.0 if g.blocking else 0.9
+                ox = -10 if p.dir != "left" else 10
+                pool.draw(stex, round(p.x + ox - 9), round(p.y - 4 + (6 if g.blocking else 0)), 18, 18, (1, 1, 1, a_))
         if p.dir != "up":
             tool()
+        if getattr(g, "attack_anim", 0) > 0:          # vuruş yayı
+            st = self.sprites.tex.get("fx_slash")
+            if st is not None:
+                pool.draw(st, round(p.x + fx * 26 - 14), round(p.y + fy * 22 - 6), 28, 28,
+                          (1, 1, 1, g.attack_anim / 0.18), flip=(fx < 0))
+
+    def _draw_boss(self, pool, b):
+        f = int(b.anim * 3) % 2
+        tex = self.sprites.tex.get("%s_%d" % ({"stone_golem": "boss_golem", "spider_queen": "boss_spider",
+                                               "ember_wyrm": "boss_wyrm"}[b.bid], f))
+        if tex is None:
+            return
+        rgba = (1, 0.55, 0.55, 1) if b.hurt > 0 else (1, 1, 1, 1)
+        pool.draw(self.sprites.shadow, b.x - b.radius, b.y - b.radius * 0.45, b.radius * 2, b.radius * 0.7, (1, 1, 1, 0.7))
+        self._put(pool, tex, b.x, b.y - b.radius * 0.5, rgba, flip=b.face[0] < 0)
 
     def _draw_rain(self, g):
         rp = self.rain_pool

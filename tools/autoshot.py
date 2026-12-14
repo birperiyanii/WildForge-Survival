@@ -298,6 +298,89 @@ class ShotApp(main.WildForgeApp):
         yield ("36_minecart", rails, 1.2)
         yield ("37_map_underground", lambda: gs.open_panel(main.MapPanel(gs)), 1.5)
         yield (None, close, 0.5)
+        # ---------------- v0.3.0 üretim, ekipman, savaş, boss
+        def forge_setup():
+            gg = g()
+            if gg.depth:
+                gg.ride = None
+                gg.world, gg.depth = gg.surface, 0
+            w = gg.world
+            sx, sy = w.spawn_tile
+            gg.player.x, gg.player.y = (sx + 0.5) * 32, (sy + 0.5) * 32
+            w.ensure_chunks(gg.player.x, gg.player.y, 2, 3, budget=99)
+            gg.time = 0.45
+            gg.animals.animals = []
+            from game.biomes import GRASS
+            for y in range(sy - 4, sy + 5):
+                for x in range(sx - 6, sx + 7):
+                    o = w.obj_at(x, y)
+                    if o:
+                        w.remove_object(o)
+                    w.set_tile(x, y, GRASS)
+            for k, (dx, dy) in zip(("anvil", "furnace", "weapon_bench", "armor_bench", "alchemy", "jewelry"),
+                                   ((-2, 2), (0, 2), (2, 2), (-4, 2), (4, 2), (-2, -2))):
+                w.place(k, sx + dx, sy + dy)
+            from game.equipment import new_meta
+            for it, r in (("steel_chest", 2), ("steel_helmet", 1), ("steel_shield", 0), ("crystal_sword", 3)):
+                gg.inventory.add(it, 1, meta=new_meta(it, rarity=r))
+            for it in ("steel_chest", "steel_helmet", "steel_shield"):
+                gg.equip([i for i, s_ in enumerate(gg.inventory.slots) if s_ and s_[0] == it][0])
+            idx = [i for i, s_ in enumerate(gg.inventory.slots) if s_ and s_[0] == "crystal_sword"][0]
+            gg.inventory.swap(idx, 0)
+            gg.hotbar_index = 0
+            for k, n in (("iron_ore", 6), ("coal", 8), ("copper_ore", 4), ("tin_ore", 2), ("steel_ingot", 6),
+                         ("ruby", 1), ("gold_alloy", 1), ("berry", 4), ("flower", 3), ("wooden_bowl", 2)):
+                gg.inventory.add(k, n)
+            gg.player.dir = "up"
+        yield ("40_stations", forge_setup, 1.5)
+        yield ("41_anvil_panel", lambda: gs.open_panel(main.CraftPanel(gs, station="furnace")), 1.2)
+        yield (None, close, 0.5)
+        yield ("42_forge_panel", lambda: gs.open_panel(main.ForgePanel(gs, "anvil")), 1.2)
+        yield (None, close, 0.5)
+        yield ("43_equipment", lambda: gs.open_panel(main.EquipPanel(gs)), 1.2)
+        yield (None, close, 0.5)
+
+        def fight():
+            gg = g()
+            from game.entities import Animal
+            p = gg.player
+            gg.animals.animals = [Animal("wolf", p.x + 60, p.y + 10, gg.rng), Animal("bear", p.x - 70, p.y, gg.rng)]
+            gg.player.health = 1e6
+            gg.player.max_health = 1e6
+            p.dir, p.facing = "right", (1, 0)
+            p.action_cd = 0
+            gg.interact()
+        yield ("44_combat", fight, 0.6)
+
+        def boss(bid, layer=0):
+            gg = g()
+            from game.bosses import BOSSES
+            p = gg.player
+            gg.animals.animals = []
+            sh = gg.world.place(BOSSES[bid]["shrine"], int(p.x // 32), int(p.y // 32) + 4)
+            for k, n in BOSSES[bid]["summon"].items():
+                gg.inventory.add(k, n)
+            gg.play_time += 5
+            gg.try_summon(sh)
+            b = gg.bosses[-1]
+            b.x, b.y = p.x + 90, p.y + 60
+            gg.player.health = 1e6
+            gg.player.max_health = 1e6
+        yield ("45_boss_golem", lambda: boss("stone_golem"), 2.6)
+        def kill_bosses():
+            gg = g()
+            for b in gg.bosses:
+                b.alive = False
+            gg.bosses = []
+        yield (None, kill_bosses, 0.3)
+        yield ("46_boss_wyrm", lambda: boss("ember_wyrm"), 2.2)
+        yield (None, kill_bosses, 0.3)
+        yield ("47_boss_spider", lambda: boss("spider_queen"), 2.4)
+        def restore():
+            kill_bosses()
+            g().player.max_health = 100
+            g().player.health = 100
+        yield (None, restore, 0.3)
         yield ("15_death", lambda: setattr(g().player, "health", -5), 2.0)
         yield (None, close, 0.5)
         for extra in getattr(self, "extra_steps", lambda: [])():

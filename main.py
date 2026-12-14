@@ -33,6 +33,8 @@ from ui.hud import (Joystick, StatBars, SlotView, round_button, flat_button, pan
 from ui.panels import (InventoryPanel, CraftPanel, ChestPanel, PauseMenu, DeathPanel, CampfirePanel,
                        HealthPanel, title_label, GOLD_TXT)
 from ui.panels2 import MapPanel, JournalPanel, GameSettingsPanel
+from ui.panels3 import EquipPanel, ForgePanel
+from ui.hud import HoldButton
 from ui.build import BuildBar
 from ui.renderer import WorldView
 from ui.sprites import Sprites, PS, ui_path
@@ -93,9 +95,10 @@ class GameScreen(Screen):
                              pos_hint={"right": 0.99, "y": 0.0}, outline_width=1, outline_color=(0, 0, 0, 1))
         root.add_widget(self.fps_lbl)
 
-        top = BoxLayout(size_hint=(None, None), size=(dp(176), dp(44)), spacing=dp(4),
+        top = BoxLayout(size_hint=(None, None), size=(dp(256), dp(44)), spacing=dp(4),
                         pos_hint={"right": 0.992, "top": 0.985})
-        for text, fn in (("Harita", lambda *a: self.open_panel(MapPanel(self))),
+        for text, fn in (("Ekipman", lambda *a: self.open_panel(EquipPanel(self))),
+                         ("Harita", lambda *a: self.open_panel(MapPanel(self))),
                          ("Günlük", lambda *a: self.open_panel(JournalPanel(self))),
                          ("II", lambda *a: self.open_panel(PauseMenu(self)))):
             b = flat_button(text, style="wood", font_size=sp(13))
@@ -115,6 +118,28 @@ class GameScreen(Screen):
         self.btn_use = round_button("Kullan", size_hint=(None, None), size=(s2, s2), pos_hint=dict(side(0.86), y=0.035))
         self.btn_use.bind(on_release=lambda *a: self.game and self.game.use_selected())
         root.add_widget(self.btn_use)
+        # v0.3.0 savaş: Kaçın (atılma) ve Savun (kalkanla, basılı tut)
+        self.btn_dodge = round_button("Kaçın", size_hint=(None, None), size=(s2 * 0.9, s2 * 0.9),
+                                      pos_hint=dict(side(0.755), y=0.035), font_size=sp(12))
+        self.btn_dodge.bind(on_release=lambda *a: self.game and self.game.dodge(*self.joy.vec))
+        root.add_widget(self.btn_dodge)
+        self.btn_block = round_button("Savun", size_hint=(None, None), size=(s2 * 0.9, s2 * 0.9),
+                                      pos_hint=dict(side(0.86), y=0.2), font_size=sp(12))
+        root.add_widget(self.btn_block)
+        from kivy.uix.widget import Widget as _W
+        self.boss_bar = BoxLayout(orientation="vertical", size_hint=(0.42, None), height=dp(40),
+                                  pos_hint={"center_x": 0.5, "top": 0.885}, opacity=0)
+        self.boss_lbl = Label(text="", font_size=sp(14), bold=True, markup=True, outline_width=2,
+                              outline_color=(0, 0, 0, 1), size_hint_y=None, height=dp(20))
+        self.boss_bar.add_widget(self.boss_lbl)
+        self.boss_hp = _W(size_hint_y=None, height=dp(12))
+        self.boss_bar.add_widget(self.boss_hp)
+        with self.boss_hp.canvas:
+            Color(0.1, 0.05, 0.05, 0.9)
+            self._bhp_bg = Rectangle()
+            Color(0.85, 0.15, 0.2, 1)
+            self._bhp = Rectangle()
+        root.add_widget(self.boss_bar)
         s3 = dp(60) * big
         for text, y, fn in (("İnşa", 0.48, lambda *a: self.toggle_build()),
                             ("Üret", 0.375, lambda *a: self.open_panel(CraftPanel(self))),
@@ -217,6 +242,7 @@ class GameScreen(Screen):
             run = (mx * mx + my * my) > 0.95 ** 2 and self.joy._touch is not None or "shift" in self.keys \
                 or "lshift" in self.keys or "rshift" in self.keys
             g.interact_held = self.btn_act.held or "e" in self.keys or "spacebar" in self.keys
+            g.set_blocking(self.btn_block.held or "q" in self.keys)
             g.update(dt, mx, my, run=run)
             if g.dead:
                 if g.build is not None:
@@ -230,8 +256,9 @@ class GameScreen(Screen):
             elif g.open_chest is not None:
                 self.open_panel(ChestPanel(self, g.open_chest))
             elif g.open_craft:
+                st = g.open_craft if isinstance(g.open_craft, str) else None
                 g.open_craft = False
-                self.open_panel(CraftPanel(self))
+                self.open_panel(CraftPanel(self, station=st))
             self.autosave_t += dt
             if self.autosave_t >= C.AUTOSAVE_INTERVAL and not g.dead:
                 self.save_game(quiet=True)
@@ -265,6 +292,23 @@ class GameScreen(Screen):
             tags.append("Koşuyor")
         if g.ride:
             tags.append("Arabada")
+        if g.blocking:
+            tags.append("Savunuyor")
+        for k, v in g.buffs.items():
+            tags.append("[color=c0a0ff]%s %ds[/color]" % ({"dmg": "Güç", "def": "Demir Deri", "res_cold": "Sıcaklık",
+                                                           "res_heat": "Serinlik", "res_poison": "Panzehir",
+                                                           "light": "Görüş", "stamina_regen": "Enerji"}.get(k, k), v[1]))
+        boss = next((b for b in g.bosses if b.alive), None)
+        if boss:
+            from game.bosses import BOSSES
+            self.boss_bar.opacity = 1
+            self.boss_lbl.text = "%s  [size=12]%d. aşama[/size]" % (BOSSES[boss.bid]["name"], boss.phase + 1)
+            w = self.boss_hp
+            self._bhp_bg.pos, self._bhp_bg.size = w.pos, w.size
+            self._bhp.pos = w.pos
+            self._bhp.size = (w.width * max(0, boss.hp) / boss.max_hp, w.height)
+        else:
+            self.boss_bar.opacity = 0
         if g.depth > 0:
             from game.biomes import GAS_FLOOR
             if g.world.tile_at(int(g.player.x // 32), int(g.player.y // 32)) == GAS_FLOOR:
@@ -313,7 +357,8 @@ class GameScreen(Screen):
             act = {"f": lambda: self.game.use_selected(), "i": lambda: self.open_panel(InventoryPanel(self)),
                    "c": lambda: self.open_panel(CraftPanel(self)), "h": lambda: self.open_panel(HealthPanel(self)),
                    "m": lambda: self.open_panel(MapPanel(self)), "j": lambda: self.open_panel(JournalPanel(self)),
-                   "b": lambda: self.toggle_build()}
+                   "b": lambda: self.toggle_build(), "k": lambda: self.open_panel(EquipPanel(self)),
+                   "x": lambda: self.game.dodge(*self.joy.vec)}
             if name in "123456" and len(name) == 1:
                 self.game.hotbar_index = int(name) - 1
             elif name in act:

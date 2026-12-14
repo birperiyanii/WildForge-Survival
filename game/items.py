@@ -187,4 +187,4 @@ def max_durability(item_id):
 
 
 def is_consumable(item_id):
-    return ITEMS[item_id]["cat"] in ("food", "drink", "medical")
+    return ITEMS[item_id]["cat"] in ("food", "drink", "medical", "potion")

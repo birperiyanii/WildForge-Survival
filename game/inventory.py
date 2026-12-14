@@ -1,6 +1,7 @@
 """Yuva tabanlı envanter. Oyuncu ve sandık aynı sınıfı kullanır.
 
-Yuva biçimi: [item_id, miktar] veya dayanıklı eşyalarda [item_id, 1, dayanıklılık]."""
+Yuva biçimi: [item_id, miktar] veya dayanıklı eşyalarda [item_id, 1, dayanıklılık] ya da
+v0.3.0 ekipmanlarında [item_id, 1, dayanıklılık, meta] (meta: nadirlik, seviye, nitelikler)."""
 
 from .items import stack_size, ITEMS, max_durability
 
@@ -47,7 +48,7 @@ class Inventory:
         return True
 
     # --- değişiklikler ---
-    def add(self, item_id, n, dur=None):
+    def add(self, item_id, n, dur=None, meta=None):
         """Ekler, sığmayan miktarı döndürür."""
         if item_id not in ITEMS or n <= 0:
             return n
@@ -66,13 +67,19 @@ class Inventory:
                 break
             if s is None:
                 take = min(st, n)
-                self.slots[i] = [item_id, take] if maxd is None else [item_id, 1, maxd if dur is None else dur]
+                if maxd is None:
+                    self.slots[i] = [item_id, take]
+                else:
+                    md = meta.get("md", maxd) if meta else maxd
+                    self.slots[i] = [item_id, 1, md if dur is None else dur] + ([dict(meta)] if meta else [])
                 n -= take
         self._changed()
         return n
 
     def add_slot(self, slot):
         """Bir yuva içeriğini (dayanıklılığı koruyarak) ekler. Sığmayan miktarı döndürür."""
+        if len(slot) > 3 and isinstance(slot[3], dict):
+            return self.add(slot[0], slot[1], dur=slot[2], meta=slot[3])
         if len(slot) > 2:
             return self.add(slot[0], slot[1], dur=slot[2])
         return self.add(slot[0], slot[1])
@@ -182,7 +189,7 @@ class Inventory:
 
     # --- kayıt ---
     def to_list(self):
-        return [list(s) if s else None for s in self.slots]
+        return [[x if not isinstance(x, dict) else dict(x) for x in s] if s else None for s in self.slots]
 
     def load_list(self, data):
         self.slots = [None] * self.size
@@ -194,5 +201,7 @@ class Inventory:
                 self.slots[i] = [s[0], min(int(s[1]), stack_size(s[0]))]
             else:
                 dur = int(s[2]) if len(s) > 2 else maxd   # v1 kayıtları: tam dayanıklılık
-                self.slots[i] = [s[0], 1, max(0, min(dur, maxd))]
+                meta = dict(s[3]) if len(s) > 3 and isinstance(s[3], dict) else None
+                cap = int(meta.get("md", maxd)) if meta else maxd
+                self.slots[i] = [s[0], 1, max(0, min(dur, cap))] + ([meta] if meta else [])
         self._changed()

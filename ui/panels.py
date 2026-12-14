@@ -11,6 +11,7 @@ from kivy.uix.widget import Widget
 
 from game.items import ITEMS, CATEGORY_NAMES
 from game.recipes import RECIPES, RECIPE_BY_ID, STATIONS
+from game.equipment import RARITY
 from game.game_state import HOTBAR
 from .hud import SlotView, flat_button, PANEL_BORDER, TEXT_LIGHT
 from .sprites import ui_path
@@ -156,17 +157,24 @@ class InventoryPanel(BasePanel):
 
 # ---------------------------------------------------------------- üretim
 class CraftPanel(BasePanel):
-    def __init__(self, screen, **kw):
+    """Üretim. Bir istasyonla etkileşince o istasyonun tarifleri açılır (v0.3.0)."""
+    FORGE = ("anvil", "leather_bench", "crystal_table")
+
+    def __init__(self, screen, station=None, **kw):
         super().__init__(screen, **kw)
-        self.filter = "all"
+        self.station = station if station in STATIONS else None
+        self.filter = self.station if self.station else "ok"
         head = BoxLayout(size_hint_y=None, height=dp(34), spacing=dp(6))
-        self.title = Label(text="Üretim", font_size=sp(18), bold=True, markup=True, size_hint_x=0.45,
+        self.title = Label(text="Üretim", font_size=sp(17), bold=True, markup=True, size_hint_x=0.42,
                            halign="left", valign="middle")
         self.title.bind(size=lambda l, s: setattr(l, "text_size", s))
         head.add_widget(self.title)
         self.tabs = {}
-        for key, text in (("all", "Tümü"), ("ok", "Üretilebilir"), (None, "El ile"), ("workbench", "Tezgâh")):
-            b = flat_button(text, style="wood", font_size=sp(13))
+        tabs = [("ok", "Üretilebilir"), (None, "El ile"), ("near", "Yakındakiler"), ("all", "Tümü")]
+        if self.station:
+            tabs.insert(0, (self.station, STATIONS[self.station]["name"]))
+        for key, text in tabs:
+            b = flat_button(text, style="wood", font_size=sp(12))
             b.bind(on_release=lambda btn, k=key: self._set_filter(k))
             head.add_widget(b)
             self.tabs[key] = b
@@ -177,23 +185,34 @@ class CraftPanel(BasePanel):
         self.list.bind(minimum_height=self.list.setter("height"))
         sv.add_widget(self.list)
         body.add_widget(sv)
-        qbox = BoxLayout(orientation="vertical", size_hint_x=0.3, spacing=dp(4))
+        qbox = BoxLayout(orientation="vertical", size_hint_x=0.28, spacing=dp(4))
         qbox.add_widget(Label(text="[b]Üretim kuyruğu[/b]", markup=True, size_hint_y=None, height=dp(24)))
         self.queue_box = BoxLayout(orientation="vertical", spacing=dp(4))
         qbox.add_widget(self.queue_box)
         body.add_widget(qbox)
         self.root_box.add_widget(body)
-        extra = ()
+        extra = []
         if self.game.rules["creative"]:
             sup = flat_button("Malzeme Kutusu", style="wood")
             sup.bind(on_release=lambda *a: (self.game.creative_supply(), self.refresh()))
-            extra = (sup,)
-        self.root_box.add_widget(self.close_row(extra))
+            extra.append(sup)
+        if self.station in self.FORGE:
+            fb = flat_button("Geliştir / Tamir", style="green")
+            fb.bind(on_release=lambda *a: self._forge())
+            extra.append(fb)
+        self.root_box.add_widget(self.close_row(tuple(extra)))
         self._qsig = None
         self.refresh()
         from kivy.clock import Clock
         self._ev = Clock.schedule_interval(self._tick, 0.2)
         self.bind(on_dismiss=lambda *a: self._ev.cancel())
+
+    def _forge(self):
+        screen, st = self.screen, self.station
+        self.dismiss()
+        from kivy.clock import Clock
+        from .panels3 import ForgePanel
+        Clock.schedule_once(lambda dt: screen.open_panel(ForgePanel(screen, st)), 0.05)
 
     def _set_filter(self, key):
         self.filter = key
@@ -208,25 +227,38 @@ class CraftPanel(BasePanel):
 
     def refresh(self):
         g = self.game
-        bench = g.near_station("workbench")
-        self.title.text = "Üretim  [size=13][color=%s]%s[/color][/size]" % (
-            ("88ee88", "Tezgâh yakında") if bench else ("aaaaaa", "Tezgâh uzakta"))
+        here = self.station and g.near_station(self.station)
+        name = STATIONS[self.station]["name"] if self.station else "Üretim"
+        self.title.text = "%s  [size=12][color=%s]%s[/color][/size]" % (
+            name, "88ee88" if (here or not self.station) else "aaaaaa",
+            "" if not self.station else ("yakında" if here else "uzakta"))
         for k, b in self.tabs.items():
             nm = "ui_btn" if k == self.filter else "ui_btn_wood"
             b.background_normal = ui_path(nm)
             b.background_down = ui_path(nm + "_down")
         self.list.clear_widgets()
         inv = g.inventory
-        recipes = sorted(RECIPES, key=lambda r: ({"ok": 0, "queue": 1, "materials": 2, "station": 3, "locked": 9}[
-            g.craft_status(r["id"])], r["station"] is not None))
-        for r in recipes:
+        order = {"ok": 0, "queue": 1, "materials": 2, "station": 3, "locked": 9}
+        rows = []
+        near_cache = {}
+        for r in RECIPES:
             status = g.craft_status(r["id"])
             if status == "locked":
-                continue                 # gizli tarif: parşömenle öğrenilir
-            if self.filter == "ok" and status != "ok":
+                continue                 # gizli tarif: keşif, parşömen ya da boss ile öğrenilir
+            f = self.filter
+            if f == "ok" and status != "ok":
                 continue
-            if self.filter in (None, "workbench") and r["station"] != self.filter:
+            if f == "near":
+                st = r["station"]
+                if st not in near_cache:
+                    near_cache[st] = g.near_station(st)
+                if st is None or not near_cache[st]:
+                    continue
+            elif f not in ("ok", "all") and r["station"] != f:
                 continue
+            rows.append((order[status], r, status))
+        rows.sort(key=lambda x: (x[0], x[1]["station"] or ""))
+        for _, r, status in rows[:70]:          # mobil bellek/performans sınırı
             row = BoxLayout(size_hint_y=None, height=dp(58), spacing=dp(8), padding=(dp(4), dp(2)))
             icon = SlotView(self.screen.sprites, size_hint_x=None, width=dp(52))
             icon.set([r["out"], r["n"]], highlight=(status == "ok"))
@@ -238,18 +270,29 @@ class CraftPanel(BasePanel):
                 parts.append("[color=%s]%s %d/%d[/color]" % (col, ITEMS[it]["name"], have, n))
             station = STATIONS[r["station"]]["name"]
             st_col = "88ee88" if g.near_station(r["station"]) else "ff9955"
-            lbl = Label(text="[b]%s[/b]%s  [size=12][color=%s]%s[/color] · %.1f sn[/size]\n%s" % (
-                ITEMS[r["out"]]["name"], " x%d" % r["n"] if r["n"] > 1 else "", st_col, station,
-                r.get("time", 1), "   ".join(parts)),
-                markup=True, font_size=sp(14), halign="left", valign="middle")
+            info = ITEMS[r["out"]]
+            rar = RARITY[info.get("rarity", 0)]
+            rc = "%02x%02x%02x" % tuple(int(c * 255) for c in rar["color"])
+            stat = ""
+            if info.get("damage") and info["cat"] == "weapon":
+                stat = " · Hasar %g" % info["damage"]
+            elif info.get("defense"):
+                stat = " · Savunma %g" % info["defense"]
+            lbl = Label(text="[b][color=%s]%s[/color][/b]%s  [size=12][color=%s]%s[/color] · %.1f sn%s[/size]\n%s" % (
+                rc, info["name"], " x%d" % r["n"] if r["n"] > 1 else "", st_col, station,
+                r.get("time", 1), stat, "   ".join(parts)),
+                markup=True, font_size=sp(13), halign="left", valign="middle")
             lbl.bind(size=lambda l, s: setattr(l, "text_size", s))
             lbl.color = (1, 1, 1, 1) if status == "ok" else (0.75, 0.75, 0.75, 1)
             row.add_widget(lbl)
-            b = flat_button("Üret", size_hint_x=None, width=dp(90))
+            b = flat_button("Üret", size_hint_x=None, width=dp(84))
             b.disabled = status != "ok"
             b.bind(on_release=lambda btn, rid=r["id"]: self._craft(rid))
             row.add_widget(b)
             self.list.add_widget(row)
+        if not rows:
+            self.list.add_widget(Label(text="Bu sekmede tarif yok. Malzemeleri ya da istasyonu kontrol et.",
+                                       size_hint_y=None, height=dp(40), color=(0.8, 0.8, 0.8, 1)))
         self._qsig = tuple(r for r, _ in g.craft_queue)
         self._build_queue()
 

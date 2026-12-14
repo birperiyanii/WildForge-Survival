@@ -16,6 +16,9 @@ from .recipes import RECIPE_BY_ID, STATIONS, MAX_QUEUE
 from .world import World, OBJ_SPECS, REGROW, STRUCTURES, STORAGE, ROTATABLE, BUSH_KINDS
 from .nature import NATURE
 from .underground_play import UndergroundMixin
+from .equipment import new_meta, RARITY, POTIONS
+from .combat import CombatMixin
+from .bosses import BossMixin
 
 
 HOTBAR = 6
@@ -38,7 +41,7 @@ BUILD_PIECES = ["wood_floor", "wood_wall", "wood_door", "wood_roof", "bed", "tab
 DIRS = {"up": (0, 1), "down": (0, -1), "left": (-1, 0), "right": (1, 0)}
 
 
-class Game(UndergroundMixin):
+class Game(CombatMixin, BossMixin, UndergroundMixin):
     def __init__(self, seed=None, mode="infinite", name=None, options=None):
         self.seed = parse_seed(seed)
         self.mode = mode if mode in MODES else "infinite"
@@ -76,6 +79,8 @@ class Game(UndergroundMixin):
         self.health = Health(self)
         self._init_beta()
         self._init_underground()
+        self._init_combat()
+        self._init_bosses()
 
     def sound(self, name):
         if len(self.sounds) < 8:
@@ -208,8 +213,72 @@ class Game(UndergroundMixin):
         self._update_fx(dt)
         self._lava_check(dt)
         self._update_underground(dt)
+        self.update_combat(dt)
+        self.update_bosses(dt)
+        self._update_mechanics(dt)
         if p.health <= 0:
             self._die()
+
+    def _update_mechanics(self, dt):
+        """v0.3.0 basit mekanik: tuzaklar, basınç plakası, kendiliğinden açılan kilitli kapı."""
+        self._mech_t = getattr(self, "_mech_t", 0.0) - dt
+        if self._mech_t > 0:
+            return
+        self._mech_t = 0.1
+        w = self.world
+        p = self.player
+        ptx, pty = int(p.x // TILE), int(p.y // TILE)
+        for dy in range(-2, 3):
+            for dx in range(-2, 3):
+                o = w.obj_at(ptx + dx, pty + dy)
+                if o and o["kind"] == "mech_door":
+                    if o["data"].get("lock", 0) > 0:
+                        o["data"]["lock"] -= 0.1
+                    want = "open" if (abs(dx) <= 1 and abs(dy) <= 1 and o["data"].get("lock", 0) <= 0) else "closed"
+                    if o["state"] != want and not (want == "closed" and w.tile_blocked(ptx, pty)):
+                        o["state"] = want
+        for a in self.animals.animals:
+            if not a.alive or a.ambient:
+                continue
+            o = w.obj_at(int(a.x // TILE), int(a.y // TILE))
+            if not o:
+                continue
+            hostile = a.spec["ai"] in ("predator", "defensive")
+            if o["kind"] == "spike_trap" and hostile and o["data"].get("uses", 8) > 0 and \
+                    o["data"].get("cd", 0) <= self.play_time:
+                o["data"]["uses"] = o["data"].get("uses", 8) - 1
+                o["data"]["cd"] = self.play_time + 1.0
+                w.mark_changed(o) if o["id"].startswith("g:") else None
+                if self.animals.hit(a, 10):
+                    self._loot_animal(a)
+                self.sound("trap")
+            elif o["kind"] == "bear_trap" and hostile and not o["data"].get("sprung"):
+                o["data"]["sprung"] = True
+                a.flee_timer = 0
+                a.windup = 0
+                a.recover = 4.0                 # kapana kısıldı: 4 sn kıpırdayamaz
+                a.vx = a.vy = 0
+                if self.animals.hit(a, 8):
+                    self._loot_animal(a)
+                self.msg("%s kapana yakalandı!" % a.spec["name"], 2)
+                self.sound("trap")
+            elif o["kind"] == "pressure_plate" and hostile and o["data"].get("cd", 0) <= self.play_time:
+                o["data"]["cd"] = self.play_time + 5.0
+                self.msg("Basınç plakası tetiklendi: yakın tuzaklar kuruldu, kapılar kilitlendi!", 2.5)
+                self.sound("warn")
+                for yy in range(o["ty"] - 3, o["ty"] + 4):
+                    for xx in range(o["tx"] - 3, o["tx"] + 4):
+                        t = w.obj_at(xx, yy)
+                        if t and t["kind"] == "bear_trap":
+                            t["data"]["sprung"] = False
+                        elif t and t["kind"] == "spike_trap":
+                            t["data"]["uses"] = max(t["data"].get("uses", 8), 8)
+                        elif t and t["kind"] == "mech_door":
+                            t["data"]["lock"] = 5.0
+                            t["state"] = "closed"
+        for a in self.animals.animals:
+            if a.recover > 1.0:
+                a.vx = a.vy = 0.0
 
     def _lava_check(self, dt):
         """Lavın yanı çok sıcak: bitişikte durmak yakar (Barışçıl/Yaratıcı hariç)."""
@@ -240,7 +309,7 @@ class Game(UndergroundMixin):
         if mag > 1.0:  # çapraz hareket dengelemesi
             mx /= mag
             my /= mag
-        speed = C.PLAYER_SPEED * self.health.effects["speed"]
+        speed = C.PLAYER_SPEED * self.health.effects["speed"] * (1 + self.move_bonus())
         tile = self.world.tile_at(int(p.x // TILE), int(p.y // TILE))
         speed *= TILE_INFO.get(tile, TILE_INFO[3])[3]      # kar, çamur, bataklık yavaşlatır
         h = self.health
@@ -333,7 +402,8 @@ class Game(UndergroundMixin):
                 d["x"] += dx / dist * step
                 d["y"] += dy / dist * step
                 continue
-            slot = [d["item"], d["n"]] + ([d["dur"]] if "dur" in d else [])
+            slot = [d["item"], d["n"]] + ([d["dur"]] if "dur" in d else []) + \
+                ([d["meta"]] if "meta" in d and "dur" in d else [])
             left = inv.add_slot(slot)
             got = d["n"] - left
             if got > 0:
@@ -451,6 +521,8 @@ class Game(UndergroundMixin):
         if self.ride:
             self.stop_ride()
             return
+        if self.try_weapon_attack():
+            return
         dmg, reach = self._weapon_damage()
         fx, fy = self.front_point(20 + reach)
         a = self.animals.nearest_to_point(fx, fy, 30 + reach)
@@ -481,11 +553,7 @@ class Game(UndergroundMixin):
         self.burst(a.x, a.y, (0.75, 0.1, 0.1), 4)
         self.sound("hit")
         if killed:
-            self.msg("%s avlandı." % SPECS[a.kind]["name"], 1.8)
-            drops = dict(SPECS[a.kind]["drops"])
-            for k, n in SPECS[a.kind].get("bonus", {}).items():
-                drops[k] = drops.get(k, 0) + n
-            self.drop_items(drops, a.x, a.y)
+            self._loot_animal(a)
 
     # ---------------------------------------------------------------- araçlar
     def current_tool(self):
@@ -612,6 +680,8 @@ class Game(UndergroundMixin):
                     w.schedule(now, spec["regrow"], obj["id"], "respawn")
         elif t == "portal":
             self._interact_portal(obj)
+        elif t == "shrine":
+            self.try_summon(obj)
         elif t == "ore":
             self._interact_ore(obj, cx, cy)
         elif t == "container":
@@ -707,9 +777,15 @@ class Game(UndergroundMixin):
         elif k == "wood_door":
             self.toggle_door(obj)
             self.sound("open")
-        elif k == "workbench":
-            self.open_craft = True
+        elif k in STATIONS and k is not None:
+            self.open_craft = k            # istasyonun kendi üretim arayüzü açılır
             self.interact_held = False
+            if self.near_station(k) is False:
+                pass
+        elif k == "mech_door":
+            self.msg("Mekanik kapı: sen yaklaşınca kendiliğinden açılır.", 2)
+        elif k in ("spike_trap", "bear_trap", "pressure_plate"):
+            self.msg("%s. Saldırgan canlılar üstüne basınca çalışır." % ITEMS[k]["name"], 2)
         elif k == "wood_wall":
             self.msg("Ahşap duvar.", 1.2)
 
@@ -747,7 +823,9 @@ class Game(UndergroundMixin):
             self.interact()
             return
         info = ITEMS[it]
-        if is_consumable(it):
+        if info.get("potion"):
+            self.drink_potion(self.hotbar_index)
+        elif is_consumable(it):
             self.eat(self.hotbar_index)
         elif info.get("scroll"):
             self.use_scroll(self.hotbar_index)
@@ -931,10 +1009,22 @@ class Game(UndergroundMixin):
             return
         self.craft_queue.pop(0)
         r = RECIPE_BY_ID[job[0]]
-        left = self.inventory.add(r["out"], r["n"])
+        info = ITEMS[r["out"]]
+        if info["cat"] in ("weapon", "armor", "accessory") or (info.get("durability") and info.get("material")):
+            meta = new_meta(r["out"], rng=self.rng)        # nadirlik ve nitelikler
+            left = 0
+            for _ in range(r["n"]):
+                left += self.inventory.add(r["out"], 1, meta=meta)
+            if meta["r"] >= 2:
+                self.journal_event("%s üretildi: %s" % (RARITY[meta["r"]]["name"], info["name"]))
+            drop = [r["out"], 1, meta.get("md", info.get("durability") or 0), meta] if info.get("durability") else \
+                [r["out"], left]
+        else:
+            left = self.inventory.add(r["out"], r["n"])
+            drop = [r["out"], left]
         if left:
             p = self.player
-            self.world.spawn_drop([r["out"], left], p.x, p.y, delay=2.5)
+            self.world.spawn_drop(drop, p.x, p.y, delay=2.5)
             self.msg("Envanter dolu: %s yere bırakıldı." % item_name(r["out"]), 2.5)
         else:
             self.msg("%s üretildi." % item_name(r["out"]), 1.5)
@@ -1306,6 +1396,8 @@ class Game(UndergroundMixin):
             "hotbar_index": self.hotbar_index,
             "world": self.surface.to_save(),
             "underground": self.underground_dump(),
+            "combat": self.combat_dump(),
+            "bosses": self.boss_dump(),
             "animals": self.animals.to_list(),
             "craft_queue": self.craft_queue,
             "spawn_bed": self.spawn_bed if self.spawn_bed in self.surface.objects else None,
@@ -1370,6 +1462,8 @@ class Game(UndergroundMixin):
         g._init_beta()
         g.journal_load(data.get("journal", {}))
         g._init_underground(data.get("underground", {}))
+        g._init_combat(data.get("combat", {}))
+        g._init_bosses(data.get("bosses", {}))
         if data.get("_rebuild_regrow"):
             g._rebuild_regrow()
         if g.player.health <= 0:

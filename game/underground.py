@@ -230,6 +230,15 @@ class CaveLayer(World):
         hy = cy * cs + 3 + int(hash2(self.c_hole + 2, cx, cy) * (cs - 6))
         return (tx, ty) == (hx, hy)
 
+    def nest_at(self, tx, ty):
+        cs = 64
+        cx, cy = tx // cs, ty // cs
+        if hash2(self.c_hole + 7, cx, cy) > 0.4:
+            return False
+        nx = cx * cs + 8 + int(hash2(self.c_hole + 8, cx, cy) * (cs - 16))
+        ny = cy * cs + 8 + int(hash2(self.c_hole + 9, cx, cy) * (cs - 16))
+        return (tx, ty) == (nx, ny)
+
     def gen_object_kind(self, tx, ty, tile):
         if tile in (CAVE_WALL, ANCIENT_WALL, SECRET_WALL, WATER, DEEP, LAVA, RUBBLE):
             return None
@@ -239,9 +248,13 @@ class CaveLayer(World):
         if c is not None:
             if (tx, ty) == c:
                 return "old_chest"                 # gizli odanın hazinesi
+            if (tx, ty) == (c[0] - 2, c[1]) and self.depth >= 4 and hash2(self.c_secret + 9, c[0], c[1]) < 0.6:
+                return "golem_altar"               # boss: Taş Golem'in sunağı
             if (tx, ty) == (c[0] + 1, c[1]) and self.depth >= 4:
                 return "artifact_pile"
             return None
+        if self.depth == 3 and self.nest_at(tx, ty):
+            return "spider_nest"                   # boss: Kraliçe Örümcek'in yuvası
         ore = self._vein(tx, ty)
         if ore and hash2(self.c_obj, tx, ty) < 0.62:
             return ORE_KIND[ore]

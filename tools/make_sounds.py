@@ -77,6 +77,20 @@ def main():
     write("cave", mix(sweep(0.6, 220, 140, 3), [0] * 3000 + [x * 0.4 for x in sweep(0.6, 220, 140, 3)]))
     write("cart", mix(noise_burst(0.35, 0.6, 4, 14), sweep(0.3, 300, 340, 4, "square")))
     write("crystal", mix(sweep(0.5, 1500, 1500, 4), sweep(0.5, 2250, 2250, 5)))
+    # v0.3.0 savaş ve üretim
+    write("swing", noise_burst(0.12, 0.85, 10, 20))
+    write("crit", mix(noise_burst(0.15, 0.5, 8, 21), sweep(0.15, 900, 400, 6), sweep(0.1, 1400, 1400, 8)))
+    write("block", mix(sweep(0.15, 700, 650, 8, "square"), noise_burst(0.1, 0.9, 12, 22)))
+    write("dodge", noise_burst(0.18, 0.3, 6, 23))
+    write("shoot", mix(sweep(0.12, 300, 180, 8), noise_burst(0.08, 0.95, 14, 24)))
+    write("zap", mix(sweep(0.25, 1600, 600, 5), sweep(0.25, 800, 300, 5)))
+    write("anvil", mix(sweep(0.4, 1800, 1780, 6), sweep(0.4, 2700, 2650, 7), noise_burst(0.05, 0.9, 20, 25)))
+    write("warn", sweep(0.25, 500, 500, 3, "square"))
+    write("roar", mix(noise_burst(1.0, 0.12, 2.2, 26), sweep(1.0, 120, 70, 2.2, "square")))
+    write("slam", mix(noise_burst(0.5, 0.08, 3.5, 27), sweep(0.4, 80, 40, 3)))
+    write("victory", mix(sweep(0.2, 523, 523, 3, "square"), [0] * 4400 + sweep(0.2, 659, 659, 3, "square"),
+                         [0] * 8800 + sweep(0.4, 784, 784, 2.5, "square")))
+    write("trap", mix(sweep(0.1, 900, 300, 9, "square"), noise_burst(0.15, 0.8, 9, 28)))
 
 
 if __name__ == "__main__":

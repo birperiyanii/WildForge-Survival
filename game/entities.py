@@ -31,6 +31,11 @@ class Player:
     def damage(self, amount, cause):
         if self.invuln > 0 or self.health <= 0:
             return False
+        mit = getattr(self, "mitigate", None)
+        if mit is not None:
+            amount = mit(amount, cause)              # zırh, kalkan, kaçınma, dirençler (v0.3.0)
+            if amount <= 0.01:
+                return False
         self.health = max(0.0, self.health - amount)
         self.hurt_flash = 0.3
         self.last_damage = cause
@@ -58,15 +63,15 @@ SPECS = {
     "rabbit": {"name": "Tavşan", "ai": "prey", "hp": 4, "speed": 60, "run": 170, "radius": 7,
                "flee_r": 115, "fears": [("fox", 100), ("wolf", 120)], "drops": {"raw_meat": 1}},
     "deer":   {"name": "Geyik", "ai": "prey", "hp": 12, "speed": 50, "run": 155, "radius": 12,
-               "flee_r": 175, "fears": [("wolf", 200)], "drops": {"raw_meat": 3}},
+               "flee_r": 175, "fears": [("wolf", 200)], "drops": {"raw_meat": 3}, "hide": 0.6},
     "fox":    {"name": "Tilki", "ai": "hunter", "hp": 8, "speed": 70, "run": 150, "radius": 9,
-               "flee_r": 75, "hunt_r": 190, "prey": ["rabbit", "squirrel"], "drops": {"raw_meat": 1}},
+               "flee_r": 75, "hunt_r": 190, "prey": ["rabbit", "squirrel"], "drops": {"raw_meat": 1}, "hide": 0.4},
     "wolf":   {"name": "Kurt", "ai": "predator", "hp": 22, "speed": 65, "run": 138, "radius": 11,
                "aggro_r": 165, "night_aggro_r": 290, "damage": 9, "prey": ["deer", "rabbit"], "night": 2.5,
-               "attack": "Kurt saldırısı", "drops": {"raw_meat": 2}},
+               "attack": "Kurt saldırısı", "drops": {"raw_meat": 2}, "hide": 0.7, "style": "charge"},
     # v0.1.1
     "boar":   {"name": "Yaban Domuzu", "ai": "defensive", "hp": 18, "speed": 45, "run": 150, "radius": 11,
-               "guard_r": 70, "damage": 7, "attack": "Yaban domuzu hücumu", "drops": {"raw_meat": 3}},
+               "guard_r": 70, "damage": 7, "attack": "Yaban domuzu hücumu", "drops": {"raw_meat": 3}, "hide": 0.8, "style": "charge", "armor": 1},
     "squirrel": {"name": "Sincap", "ai": "prey", "hp": 2, "speed": 75, "run": 185, "radius": 6,
                  "flee_r": 100, "fears": [("fox", 110)], "drops": {"raw_meat": 1}, "bonus": {"acorn": 1}},
     "butterfly": {"name": "Kelebek", "ai": "ambient", "habitat": "air", "hp": 1, "speed": 38, "radius": 4,
@@ -75,13 +80,13 @@ SPECS = {
                "night": 0.0, "drops": {}},
     # v0.1.2
     "desert_fox": {"name": "Çöl Tilkisi", "ai": "hunter", "hp": 7, "speed": 72, "run": 160, "radius": 8,
-                   "flee_r": 80, "hunt_r": 180, "prey": ["desert_hare", "lizard"], "drops": {"raw_meat": 1}},
+                   "flee_r": 80, "hunt_r": 180, "prey": ["desert_hare", "lizard"], "drops": {"raw_meat": 1}, "hide": 0.4},
     "snake":  {"name": "Yılan", "ai": "predator", "hp": 6, "speed": 30, "run": 95, "radius": 7,
                "aggro_r": 60, "night_aggro_r": 70, "damage": 5, "venom": 0.45, "night": 0.6,
                "attack": "Yılan ısırığı", "drops": {"raw_meat": 1}},
     "scorpion": {"name": "Akrep", "ai": "predator", "hp": 5, "speed": 28, "run": 80, "radius": 6,
                  "aggro_r": 45, "night_aggro_r": 70, "damage": 4, "venom": 0.55, "night": 1.6,
-                 "attack": "Akrep sokması", "drops": {}},
+                 "attack": "Akrep sokması", "drops": {}, "armor": 1},
     "lizard": {"name": "Kertenkele", "ai": "prey", "hp": 2, "speed": 60, "run": 190, "radius": 6,
                "flee_r": 90, "fears": [("desert_fox", 110)], "drops": {"raw_meat": 1}},
     "desert_hare": {"name": "Çöl Tavşanı", "ai": "prey", "hp": 4, "speed": 62, "run": 180, "radius": 7,
@@ -89,19 +94,19 @@ SPECS = {
     "snow_hare": {"name": "Kar Tavşanı", "ai": "prey", "hp": 4, "speed": 60, "run": 175, "radius": 7,
                   "flee_r": 120, "fears": [("arctic_fox", 110), ("wolf", 130)], "drops": {"raw_meat": 1}},
     "arctic_fox": {"name": "Kar Tilkisi", "ai": "hunter", "hp": 8, "speed": 70, "run": 150, "radius": 9,
-                   "flee_r": 75, "hunt_r": 190, "prey": ["snow_hare"], "drops": {"raw_meat": 1}},
+                   "flee_r": 75, "hunt_r": 190, "prey": ["snow_hare"], "drops": {"raw_meat": 1}, "hide": 0.5},
     "mountain_goat": {"name": "Dağ Keçisi", "ai": "prey", "hp": 14, "speed": 55, "run": 165, "radius": 11,
-                      "flee_r": 150, "fears": [("wolf", 200), ("bear", 160)], "drops": {"raw_meat": 3}},
+                      "flee_r": 150, "fears": [("wolf", 200), ("bear", 160)], "drops": {"raw_meat": 3}, "hide": 0.7},
     "eagle":  {"name": "Kartal", "ai": "ambient", "habitat": "air", "hp": 1, "speed": 95, "radius": 7,
                "night": 0.0, "drops": {}},
     "bear":   {"name": "Ayı", "ai": "defensive", "hp": 40, "speed": 42, "run": 140, "radius": 15,
-               "guard_r": 95, "damage": 14, "attack": "Ayı saldırısı", "drops": {"raw_meat": 5}},
+               "guard_r": 95, "damage": 14, "attack": "Ayı saldırısı", "drops": {"raw_meat": 5}, "hide": 1.0, "style": "heavy", "armor": 2, "weak": {"pierce": 1.2}},
     # v0.1.3
     "frog":   {"name": "Kurbağa", "ai": "prey", "hp": 2, "speed": 40, "run": 120, "radius": 6, "habitat": "waterside",
                "flee_r": 70, "drops": {"raw_meat": 1}},
     "crocodile": {"name": "Timsah", "ai": "predator", "hp": 34, "speed": 28, "run": 120, "radius": 14,
                   "habitat": "waterside", "aggro_r": 95, "night_aggro_r": 130, "damage": 16, "night": 1.3,
-                  "attack": "Timsah saldırısı", "drops": {"raw_meat": 4}},
+                  "attack": "Timsah saldırısı", "drops": {"raw_meat": 4}, "hide": 0.9, "style": "heavy", "armor": 3, "weak": {"pierce": 1.3}},
     "mosquito": {"name": "Sivrisinek", "ai": "ambient", "habitat": "air", "hp": 1, "speed": 60, "radius": 2,
                  "bite": 3.0, "night": 2.0, "drops": {}},
     "heron":  {"name": "Balıkçıl", "ai": "ambient", "habitat": "air", "hp": 1, "speed": 50, "radius": 7,
@@ -116,10 +121,10 @@ SPECS = {
                "night": 0.1, "drops": {}},
     "jaguar": {"name": "Jaguar", "ai": "predator", "hp": 28, "speed": 60, "run": 165, "radius": 12,
                "aggro_r": 140, "night_aggro_r": 240, "damage": 12, "prey": ["monkey", "frog"], "night": 2.0,
-               "attack": "Jaguar saldırısı", "drops": {"raw_meat": 3}},
+               "attack": "Jaguar saldırısı", "drops": {"raw_meat": 3}, "hide": 0.8, "style": "charge"},
     # v0.1.4
     "ember_lizard": {"name": "Kor Kertenkelesi", "ai": "defensive", "hp": 10, "speed": 40, "run": 130, "radius": 8,
-                     "guard_r": 55, "damage": 5, "attack": "Kor kertenkelesi ısırığı", "drops": {"raw_meat": 1}},
+                     "guard_r": 55, "damage": 5, "attack": "Kor kertenkelesi ısırığı", "drops": {"raw_meat": 1}, "armor": 2, "weak": {"blunt": 1.2}},
     "glow_bug": {"name": "Işıl Böcek", "ai": "ambient", "habitat": "air", "hp": 1, "speed": 30, "radius": 3,
                  "night": 3.0, "day": 0.4, "glow": True, "drops": {}},
     # v0.2.0 yeraltı (pasif / nötr / agresif)
@@ -133,14 +138,14 @@ SPECS = {
                          "habitat": "waterside", "flee_r": 30, "drops": {"raw_meat": 1}},
     "cave_spider": {"name": "Mağara Örümceği", "ai": "predator", "hp": 12, "speed": 45, "run": 125, "radius": 9,
                     "aggro_r": 110, "night_aggro_r": 110, "damage": 6, "venom": 0.35, "prey": ["cave_rat", "cave_beetle"],
-                    "attack": "Örümcek ısırığı", "drops": {"fiber": 2}},
+                    "attack": "Örümcek ısırığı", "drops": {"fiber": 2}, "style": "ranged"},
     "cave_lurker": {"name": "Derinlik Gezgini", "ai": "predator", "hp": 48, "speed": 40, "run": 135, "radius": 14,
                     "aggro_r": 150, "night_aggro_r": 150, "damage": 15, "attack": "Derinlik gezgini saldırısı",
-                    "drops": {"raw_meat": 3}, "bonus": {"amethyst": 1}},
+                    "drops": {"raw_meat": 3}, "bonus": {"amethyst": 1}, "style": "heavy", "armor": 3, "weak": {"pierce": 1.3, "blunt": 0.9}},
     "crystal_crawler": {"name": "Kristal Sürüngen", "ai": "defensive", "hp": 18, "speed": 35, "run": 120, "radius": 10,
-                        "guard_r": 60, "damage": 7, "attack": "Kristal sürüngen ısırığı", "drops": {"crystal_shard": 1}},
+                        "guard_r": 60, "damage": 7, "attack": "Kristal sürüngen ısırığı", "drops": {"crystal_shard": 1}, "style": "area", "armor": 4, "weak": {"blunt": 1.5, "slash": 0.7}},
     "ice_beetle": {"name": "Buz Böceği", "ai": "defensive", "hp": 14, "speed": 32, "run": 110, "radius": 9,
-                   "guard_r": 55, "damage": 6, "attack": "Buz böceği ısırığı", "drops": {"raw_meat": 1}},
+                   "guard_r": 55, "damage": 6, "attack": "Buz böceği ısırığı", "drops": {"raw_meat": 1}, "armor": 3, "weak": {"blunt": 1.4}},
     "owl":    {"name": "Baykuş", "ai": "ambient", "habitat": "air", "hp": 1, "speed": 70, "radius": 6,
                "night": 3.0, "day": 0.25, "drops": {}},
 }
@@ -168,6 +173,11 @@ class Animal:
         self.alive = True
         self.ax, self.ay = x, y          # uçuşan canlıların dolaştığı merkez
         self.bob = rng.random() * 6.28
+        self.windup = 0.0                # v0.3.0: ağır/alan saldırısı hazırlığı (uyarı)
+        self.charge = 0.0
+        self.charge_cd = 0.0
+        self.recover = 0.0
+        self.poison = 0.0
 
     @property
     def ambient(self):
@@ -327,6 +337,11 @@ class AnimalManager:
             a.hurt = max(0.0, a.hurt - dt)
             a.angry = max(0.0, a.angry - dt)
             a.flee_timer = max(0.0, a.flee_timer - dt)
+            a.recover = max(0.0, a.recover - dt)
+            a.charge = max(0.0, a.charge - dt)
+            a.charge_cd = max(0.0, a.charge_cd - dt)
+            if a.windup > 0:
+                self._resolve_windup(a, dt)
             getattr(self, "_ai_" + a.spec["ai"])(a, dt)
             if a.ambient:
                 nx, ny = a.x + a.vx * dt, a.y + a.vy * dt
@@ -451,6 +466,8 @@ class AnimalManager:
         g = self.game
         p = g.player
         a.state = "chase"
+        if self._styled(a, p):
+            return
         self._set_vel(a, p.x - a.x, p.y - a.y, a.spec["run"])
         reach = a.radius + p.radius + 6
         if _dist2(a.x, a.y, p.x, p.y) < reach * reach:
@@ -459,9 +476,71 @@ class AnimalManager:
             if a.attack_cd <= 0:
                 hit = p.damage(a.spec["damage"] * g.rules["enemy_dmg"] * self.power(), a.spec.get("attack", "Hayvan saldırısı"))
                 a.attack_cd = 1.3
+                a.recover = 0.35                    # vuruştan sonra kısa toparlanma (geri çekilir)
                 if hit and a.spec.get("venom") and g.rules["needs"] and g.rng.random() < a.spec["venom"]:
                     g.health.add("poison")          # zehirli ısırık / sokma
                     g.msg("Zehirlendin! Panzehir gerekli.", 3)
+
+    def _styled(self, a, p):
+        """v0.3.0 savaş davranışları: heavy (uyarılı ağır darbe), charge (hücum), ranged (uzaktan ağ),
+        area (alan saldırısı). True dönerse hareket/saldırı bu kare burada çözüldü."""
+        g = self.game
+        style = a.spec.get("style")
+        dist = math.sqrt(_dist2(a.x, a.y, p.x, p.y))
+        dmg = a.spec["damage"] * g.rules["enemy_dmg"] * self.power()
+        cause = a.spec.get("attack", "Hayvan saldırısı")
+        if a.recover > 0:
+            self._set_vel(a, a.x - p.x, a.y - p.y, a.spec["speed"])
+            return True
+        if style in ("heavy", "area"):
+            reach = (a.radius + p.radius + 10) if style == "heavy" else 70
+            if a.windup > 0:
+                a.vx = a.vy = 0.0
+                return True
+            if a.attack_cd <= 0 and dist < reach + (6 if style == "heavy" else 0):
+                a.windup = 0.65                     # uyarı: kırmızı halka; oyuncu kaçabilir
+                a.attack_cd = 2.2
+                a.vx = a.vy = 0.0
+                g.sound("warn")
+                return True
+            return False
+        if style == "charge":
+            if a.charge > 0:
+                return True
+            if a.charge_cd <= 0 and 60 < dist < 160:
+                a.charge = 0.45
+                a.charge_cd = 3.0
+                self._set_vel(a, p.x - a.x, p.y - a.y, a.spec["run"] * 1.9)
+                return True
+            return False
+        if style == "ranged":
+            if dist < 130:
+                self._set_vel(a, a.x - p.x, a.y - p.y, a.spec["run"] * 0.8)
+            elif dist > 240:
+                self._set_vel(a, p.x - a.x, p.y - a.y, a.spec["run"])
+            else:
+                a.vx = a.vy = 0.0
+            if a.attack_cd <= 0 and dist < 280:
+                g.enemy_projectile(a.x, a.y, p.x, p.y, dmg * 0.6, "web", cause, speed=240, effect="slow")
+                a.attack_cd = 2.2
+            return True
+        return False
+
+    def _resolve_windup(self, a, dt):
+        a.windup -= dt
+        if a.windup > 0:
+            return
+        g = self.game
+        p = g.player
+        style = a.spec.get("style")
+        reach = (a.radius + p.radius + 12) if style == "heavy" else 72
+        if _dist2(a.x, a.y, p.x, p.y) < reach * reach and p.health > 0:
+            mult = 1.6 if style == "heavy" else 1.0
+            if p.damage(a.spec["damage"] * mult * g.rules["enemy_dmg"] * self.power(), a.spec.get("attack", "Saldırı")):
+                if style == "heavy":
+                    g.health.add("bruise")
+        g.burst(a.x, a.y, (0.9, 0.6, 0.3), 6)
+        a.recover = 0.5
 
     def _ai_predator(self, a, dt):
         g = self.game

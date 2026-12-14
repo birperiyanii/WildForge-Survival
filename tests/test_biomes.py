@@ -98,7 +98,7 @@ class TestV011Biomes(unittest.TestCase):
                 self.assertIn(kind, SPECS, kind)
         for k, n in NATURE.items():          # tüm doğal nesnelerin verisi tutarlı
             self.assertIn(n["type"], ("tree", "pick", "log", "rock", "bush", "cactus", "decor", "portal", "ore",
-                                      "container", "crate"), k)
+                                      "container", "crate", "shrine"), k)
 
     def test_02_new_biomes_exist(self):
         for b in ("meadow", "dense_forest", "autumn_forest", "green_forest"):

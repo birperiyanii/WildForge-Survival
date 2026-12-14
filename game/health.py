@@ -74,6 +74,10 @@ class Health:
 
     # ------------------------------------------------------------ durum yönetimi
     def add(self, cid, announce=True):
+        g = self.game
+        if cid == "poison" and hasattr(g, "resist") and cid not in self.conditions:
+            if g.rng.random() < g.resist("res_poison"):
+                return                    # zehir direnci: zehirlenmeyi önleyebilir
         if cid in self.conditions:
             spec = CONDITIONS[cid]
             if spec["dur"]:
@@ -251,6 +255,11 @@ class Health:
         if warm:
             amb += 16.0
         amb -= self.wet * 0.06
+        if hasattr(g, "resist"):          # v0.3.0: zırh, takı ve iksir dirençleri
+            if amb < 20.0:
+                amb += (20.0 - amb) * g.resist("res_cold")
+            elif amb > 24.0:
+                amb -= (amb - 24.0) * g.resist("res_heat")
         self.ambient = amb
         target = max(33.0, min(39.5, 37.0 + (amb - 20.0) * 0.085))
         rate = 0.02 if target < self.body_temp else 0.05

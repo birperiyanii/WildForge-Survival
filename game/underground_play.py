@@ -217,10 +217,12 @@ class UndergroundMixin:
 
     # ================================================================ gizli tarifler
     def use_scroll(self, slot_idx):
-        hidden = [r for r in RECIPES if r.get("hidden") and r["id"] not in self.unlocked]
+        hidden = [r for r in RECIPES if r.get("hidden") and not r.get("boss") and r["id"] not in self.unlocked]
         if not hidden:
             self.msg("Bu parşömendeki tarifi zaten biliyorsun.", 2)
             return False
+        low = min(r.get("tier", 0) for r in hidden)          # önce erken aşama tarifler öğrenilir
+        hidden = [r for r in hidden if r.get("tier", 0) == low]
         r = hidden[self.rng.randrange(len(hidden))]
         self.unlocked.add(r["id"])
         self.inventory.remove_from_slot(slot_idx, 1)

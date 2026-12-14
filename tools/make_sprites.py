@@ -2260,6 +2260,494 @@ def _(c):
     c.put(7, 4, GOLD[4]); c.put(9, 4, GOLD[4]); c.hline(5, 11, 10, GOLD[2])
 
 
+
+# =====================================================================  v0.3.0 ÜRETİM, EKİPMAN, BOSS
+MAT_R = {
+    "bronze": ramp("4a2a10", "7a4a1c", "a8702c", "cc9440", "e8b860", "f8d890"),
+    "steel": ramp("2a2e38", "4a505e", "707888", "98a0b0", "c0c8d4", "e4e8f0"),
+    "silver": ramp("4a4e58", "7a808c", "a8aeb8", "cdd2da", "e8ecf0", "ffffff"),
+    "gold": ramp("5a3b0c", "8e6214", "c79a2a", "f0cc52", "fff0a0", "fffbe0"),
+    "crystal": ramp("1a3a6a", "2a5a9a", "3e82c8", "62a8e8", "9acaf8", "dcf0ff"),
+    "star": ramp("3a1a5a", "6a3a9a", "a070d8", "d0a8f8", "f0d8ff", "fff8ff"),
+    "leather": ramp("2e1a0e", "4a2c18", "6a4024", "8a5834", "a87448", "c8966a"),
+    "wood": WOOD,
+    "obsidian": ramp("08060e", "141022", "221a36", "32284c", "483a66", "6a5a8c"),
+    "copper": ramp("4a1e0c", "7a3414", "a8521e", "cc7430", "e89a4c", "f6c07a"),
+    "tin": ramp("4a4e52", "74787e", "a0a4aa", "c4c8cc", "dee2e6", "f4f6f8"),
+    "iron": ramp("2e2a2a", "4e4848", "706a68", "948c88", "b8b0aa", "d8d0ca"),
+}
+
+
+def ingot(c, R):
+    for y in range(6, 13):
+        inset = (12 - y) // 2
+        for x in range(2 + inset, 14 - inset):
+            v = 0.75 if y < 8 else 0.45 + 0.2 * (x < 8)
+            c.put(x, y, c._shade(R, x, y, v))
+    c.hline(4, 11, 6, R[5])
+
+
+def wpn(c, kind, R, handle=WOOD):
+    """16×16 silah ikonları: kabza sol altta, uç sağ üstte."""
+    if kind == "sword":
+        c.line(2, 14, 4, 12, handle[2]); c.line(3, 14, 5, 12, handle[1])
+        c.line(3, 10, 7, 14, R[2]); c.line(4, 10, 7, 13, R[3])
+        for k in range(8):
+            c.put(5 + k, 10 - k, R[4]); c.put(6 + k, 10 - k, R[2]); c.put(5 + k, 9 - k, R[5] if k % 2 else R[4])
+    elif kind == "war_axe":
+        c.line(2, 14, 11, 5, handle[2]); c.line(3, 14, 12, 5, handle[1])
+        c.blob(11, 4.5, 3.8, 3.4, R, light=0.6, noise=0)
+        c.line(13, 2, 14, 7, R[5])
+    elif kind == "dagger":
+        c.line(3, 13, 5, 11, handle[2]); c.hline(4, 7, 11, R[1])
+        for k in range(5):
+            c.put(6 + k, 10 - k, R[4]); c.put(7 + k, 10 - k, R[2])
+    elif kind == "spear":
+        c.line(1, 15, 11, 5, handle[2]); c.line(2, 15, 12, 5, handle[1])
+        c.blob(12.5, 3.5, 2.2, 2.2, R, light=0.7, noise=0); c.put(14, 1, R[5])
+    elif kind == "hammer":
+        c.line(2, 14, 9, 7, handle[2]); c.line(3, 14, 10, 7, handle[1])
+        c.box(8, 2, 14, 8, R, top=0.75, front=0.5, top_h=2)
+    elif kind == "bow":
+        for k in range(13):
+            a = k / 12 * 3.1
+            c.put(int(3 + math.sin(a) * 6), 2 + k, handle[2 + (k % 2)])
+        c.vline(3, 2, 14, CLOTH[2])
+    elif kind == "crossbow":
+        c.line(2, 13, 12, 3, handle[2]); c.line(3, 13, 13, 3, handle[1])
+        c.line(5, 4, 11, 10, R[3]); c.line(5, 5, 10, 10, R[2])
+        c.line(5, 4, 11, 10, R[4])
+    elif kind == "staff":
+        c.line(2, 15, 10, 5, handle[2]); c.line(3, 15, 11, 5, handle[1])
+        c.blob(11.5, 3.5, 2.8, 2.8, R, light=0.8, noise=0); c.put(11, 2, hexc("ffffff"))
+    elif kind in ("pickaxe", "axe"):
+        c.line(3, 14, 11, 6, handle[2]); c.line(4, 14, 12, 6, handle[1])
+        if kind == "pickaxe":
+            for k in range(-5, 6):
+                y = int(5 - (25 - k * k) * 0.12)
+                c.put(11 + k // 2 + k // 3, y + abs(k) // 2, R[3 + (k < 0)])
+            c.line(6, 3, 15, 9, R[3]); c.line(6, 4, 14, 9, R[2])
+        else:
+            c.blob(12, 5, 3.2, 3, R, light=0.6, noise=0)
+
+
+def armor_icon(c, piece, R):
+    if piece == "helmet":
+        c.blob(8, 8, 6, 5.5, R, light=0.6, noise=0, flat_bottom=11)
+        c.hline(2, 13, 11, R[1]); c.hline(5, 10, 9, R[0])
+    elif piece == "chest":
+        c.box(3, 3, 12, 14, R, top=0.75, front=0.55, top_h=2)
+        c.rect(1, 4, 2, 9, R[2]); c.rect(13, 4, 14, 9, R[2]); c.vline(7, 5, 13, R[1])
+    elif piece == "gloves":
+        for ox in (2, 9):
+            c.box(ox, 5, ox + 4, 13, R, top=0.7, front=0.5, top_h=1)
+            c.rect(ox, 3, ox + 1, 5, R[3])
+    elif piece == "pants":
+        c.box(3, 2, 12, 5, R, top=0.7, front=0.5, top_h=1)
+        c.box(3, 5, 6, 14, R, top=0.6, front=0.45, top_h=0); c.box(9, 5, 12, 14, R, top=0.6, front=0.45, top_h=0)
+    elif piece == "boots":
+        for ox in (2, 9):
+            c.box(ox, 4, ox + 3, 12, R, top=0.6, front=0.5, top_h=0)
+            c.box(ox, 11, ox + 5, 14, R, top=0.65, front=0.5, top_h=1)
+    elif piece == "shield":
+        c.blob(8, 8, 6.2, 6.6, R, light=0.6, noise=0)
+        c.blob(8, 8, 2, 2, GOLD, light=0.7, noise=0)
+
+
+def potion(c, col):
+    L = ramp(*col)
+    c.box(6, 1, 9, 4, CLOTH, top=0.8, front=0.6, top_h=0)
+    c.rect(6, 1, 9, 2, WOOD[2])
+    c.blob(8, 10, 5.2, 4.8, ramp("a8c8d8", "d0e4ee", "eef6fa"), light=0.8, noise=0)
+    c.blob(8, 11, 4.2, 3.6, L, light=0.6, noise=0)
+    c.put(6, 8, hexc("ffffff"))
+
+
+def acc(c, kind, R, gem=None):
+    if kind == "ring":
+        for k in range(20):
+            a = k / 20 * 6.283
+            c.put(int(8 + math.cos(a) * 4.5), int(10 + math.sin(a) * 3.5), R[3 if math.sin(a) < 0 else 2])
+        if gem:
+            c.blob(8, 5.5, 2.2, 2, ramp(*gem), light=0.7, noise=0); c.put(7, 5, hexc("ffffff"))
+    elif kind == "neck":
+        for k in range(16):
+            a = 3.14 * k / 15
+            c.put(int(8 + math.cos(a) * 6), int(3 + math.sin(a) * 6), R[3])
+        c.blob(8, 11, 2.6, 2.8, ramp(*gem) if gem else R, light=0.7, noise=0)
+    elif kind == "wrist":
+        c.blob(8, 8, 6, 4, R, light=0.6, noise=0); c.blob(8, 8, 4, 2.2, ramp("000000", "101010"), light=0.1, noise=0)
+        c.blob(8, 8, 4, 2.2, (0, 0, 0, 0)) if False else None
+    elif kind == "charm":
+        c.line(8, 1, 8, 5, CLOTH[2])
+        c.blob(8, 10, 4.2, 4.6, R, light=0.6, noise=0)
+        if gem:
+            c.blob(8, 10, 1.8, 2, ramp(*gem), light=0.8, noise=0)
+
+
+GEMS = {"ruby": ("6a0a14", "b01c30", "ff5a6a", "ffb0b8"), "sapphire": ("101a6a", "2236b8", "6a8aff", "c0d0ff"),
+        "emerald": ("0a4a28", "1c9a50", "5ef09a", "b8ffd8"), "diamond": ("3a8aa8", "6ad0e8", "c8f6ff", "ffffff"),
+        "amethyst": ("3a1a6a", "7a3ac8", "c88aff", "ecd8ff"), "crystal": ("2a5a9a", "62a8e8", "dcf0ff", "ffffff"),
+        "star": ("6a3a9a", "d0a8f8", "fff6b0", "ffffff")}
+
+
+def station_draw(kind, c):
+    W, H = c.w, c.h
+    sx = W / 24.0
+    sy = H / 24.0
+
+    def X(v):
+        return int(round(v * sx))
+
+    def Y(v):
+        return int(round(v * sy))
+    big = W > 16
+    if big:
+        c.shadow(W / 2, H - 2, W / 2 - 1, 2)
+    st = STONE
+    if kind == "stonecutter":
+        c.box(X(2), Y(9), X(21), Y(21), WOOD, top=0.7, front=0.5, top_h=Y(4))
+        c.blob(X(12), Y(8), X(5), Y(5), st, light=0.6, noise=0)
+        c.put(X(12), Y(4), hexc("ffffff"))
+    elif kind == "furnace":
+        c.box(X(3), Y(4), X(20), Y(22), st, top=0.6, front=0.5, top_h=Y(4))
+        c.blob(X(11.5), Y(16), X(4), Y(3.4), ramp("6a0e04", "d8400e", "f47018", "ffa830", "ffe070"), light=0.7, noise=0.05)
+        c.rect(X(8), Y(1), X(11), Y(4), st[1])
+    elif kind == "anvil":
+        R = MAT_R["iron"]
+        c.box(X(8), Y(14), X(15), Y(21), R, top=0.6, front=0.4, top_h=0)
+        c.box(X(3), Y(9), X(20), Y(14), R, top=0.8, front=0.55, top_h=Y(3))
+        c.rect(X(1), Y(10), X(3), Y(12), R[3])
+    elif kind in ("weapon_bench", "armor_bench", "leather_bench", "jewelry", "mechanic", "crystal_table", "alchemy", "loom"):
+        top_col = {"weapon_bench": WOOD, "armor_bench": WOOD, "leather_bench": MAT_R["leather"], "jewelry": WOOD,
+                   "mechanic": MAT_R["iron"], "crystal_table": ramp("2a2a3a", "4a4a62", "6a6a8a", "9a9ab8", "c8c8e0"),
+                   "alchemy": WOOD, "loom": WOOD}[kind]
+        c.box(X(2), Y(10), X(21), Y(21), top_col, top=0.75, front=0.5, top_h=Y(4))
+        if kind == "weapon_bench":
+            wpn_c = Canvas(16, 16, 3)
+            c.line(X(5), Y(9), X(14), Y(3), MAT_R["steel"][4]); c.line(X(6), Y(9), X(15), Y(3), MAT_R["steel"][2])
+            c.rect(X(15), Y(6), X(18), Y(9), MAT_R["steel"][3])
+        elif kind == "armor_bench":
+            c.blob(X(12), Y(6), X(4), Y(4), MAT_R["steel"], light=0.6, noise=0)
+        elif kind == "leather_bench":
+            c.blob(X(12), Y(9), X(6), Y(2.5), MAT_R["leather"], light=0.6, noise=0)
+        elif kind == "jewelry":
+            c.blob(X(8), Y(8), X(2), Y(2), ramp(*GEMS["ruby"]), light=0.8, noise=0)
+            c.blob(X(15), Y(8), X(2), Y(2), ramp(*GEMS["sapphire"]), light=0.8, noise=0)
+        elif kind == "mechanic":
+            for gx in (8, 15):
+                c.blob(X(gx), Y(7), X(3), Y(3), MAT_R["iron"], light=0.6, noise=0)
+                c.put(X(gx), Y(7), MAT_R["iron"][0])
+        elif kind == "crystal_table":
+            for bx, h in ((9, 7), (12, 9), (15, 6)):
+                c.vline(X(bx), Y(10) - Y(h), Y(10), MAT_R["crystal"][4]); c.put(X(bx), Y(10) - Y(h), hexc("ffffff"))
+        elif kind == "alchemy":
+            c.blob(X(8), Y(7), X(2.5), Y(3), ramp("2a6a2a", "4ac04a", "a0ffa0"), light=0.7, noise=0)
+            c.blob(X(15), Y(7), X(2.5), Y(3), ramp("6a0a3a", "c04a8a", "ffa0d0"), light=0.7, noise=0)
+        elif kind == "loom":
+            for x in range(X(5), X(19), 2):
+                c.vline(x, Y(2), Y(10), CLOTH[1 + (x % 3 == 0)])
+            c.hline(X(4), X(19), Y(2), WOOD[1])
+    if big:
+        c.outline(0.5)
+
+
+for _k in ("stonecutter", "furnace", "anvil", "weapon_bench", "armor_bench", "loom", "leather_bench", "alchemy",
+           "jewelry", "mechanic", "crystal_table"):
+    _c = Canvas(26, 26, 900 + len(_k)); station_draw(_k, _c); put_sprite(_k, _c)
+    _c = Canvas(16, 16, 950 + len(_k)); station_draw(_k, _c); _c.outline(0.5); put_sprite("icon_" + _k, _c)
+
+
+@sprite("golem_altar", 28, 26)
+def _altar(c):
+    c.shadow(14, 24, 12, 2)
+    c.box(3, 12, 24, 24, ANC_G, top=0.75, front=0.5, top_h=4)
+    c.box(8, 4, 19, 12, ANC_G, top=0.8, front=0.55, top_h=3)
+    for x in (10, 13, 16):
+        c.put(x, 8, hexc("ffa830")); c.put(x, 18, hexc("ffa830"))
+    c.outline(0.5)
+
+
+@sprite("spider_nest", 32, 22)
+def _nest(c):
+    c.blob(16, 13, 15, 8, ramp("1a1418", "2e2430", "463a48", "5e5262"), light=0.5)
+    for k in range(9):
+        a = k / 9 * 3.14
+        c.line(16, 12, int(16 + math.cos(a) * 15), int(12 - math.sin(a) * 8), CLOTH[2])
+    c.blob(16, 14, 4, 3, ramp("000000", "0a0a0e"), light=0.2, noise=0)
+    c.outline(0.5)
+
+
+@sprite("fire_shrine", 22, 34)
+def _fshr(c):
+    c.shadow(11, 32, 9, 2)
+    c.box(5, 12, 16, 32, MAT_R["obsidian"], top=0.7, front=0.5, top_h=3)
+    c.blob(10.5, 7, 4, 6, ramp("6a0e04", "d8400e", "f47018", "ffa830", "ffe070"), light=0.75, noise=0.05)
+    c.speckle(5, 14, 16, 30, [hexc("f47018")], 6)
+    c.outline(0.5)
+
+
+@sprite("spike_trap", 16, 12)
+def _spike(c):
+    c.box(1, 5, 14, 11, MAT_R["iron"], top=0.6, front=0.45, top_h=2)
+    for x in range(2, 14, 3):
+        c.vline(x, 1, 5, MAT_R["steel"][4]); c.put(x, 0, hexc("ffffff"))
+
+
+@sprite("bear_trap", 16, 10)
+def _btrap(c):
+    c.blob(8, 6, 7, 3.4, MAT_R["iron"], light=0.55, noise=0)
+    for x in range(3, 14, 2):
+        c.put(x, 3, MAT_R["steel"][5]); c.put(x, 8, MAT_R["steel"][4])
+    c.blob(8, 6, 2, 1.4, MAT_R["iron"], light=0.3, noise=0)
+
+
+@sprite("pressure_plate", 16, 8)
+def _plate(c):
+    c.box(1, 2, 14, 7, STONE, top=0.7, front=0.45, top_h=2)
+    c.hline(3, 12, 3, MAT_R["iron"][3])
+
+
+def mech_door(open_):
+    def fn(c):
+        R = MAT_R["iron"]
+        if open_:
+            c.box(0, 2, 3, 22, WOOD, top=0.6, front=0.5, top_h=0)
+            c.box(13, 2, 16, 22, WOOD, top=0.6, front=0.5, top_h=0)
+        else:
+            c.box(0, 2, 16, 22, WOOD, top=0.7, front=0.5, top_h=2)
+            c.blob(8, 12, 3, 3, R, light=0.6, noise=0); c.put(8, 12, R[0])
+            c.hline(0, 16, 6, R[2]); c.hline(0, 16, 18, R[2])
+        c.outline(0.5)
+    return fn
+
+
+for _o in (False, True):
+    _c = Canvas(17, 23, 960); mech_door(_o)(_c); put_sprite("mech_door_open" if _o else "mech_door", _c)
+
+
+def boss_golem(frame):
+    c = Canvas(44, 50, 970)
+    c.shadow(22, 48, 18, 3)
+    st = ramp("2a2622", "403a34", "5a524a", "766c62", "948a7e", "b4aa9c")
+    c.blob(14, 41 + frame, 5, 6, st, light=0.5); c.blob(30, 41 - frame, 5, 6, st, light=0.5)
+    c.blob(22, 26, 14, 13, st, light=0.55)
+    c.blob(5, 25 - frame, 5, 9, st, light=0.5); c.blob(39, 25 + frame, 5, 9, st, light=0.5)
+    c.blob(22, 10, 8, 7, st, light=0.6)
+    c.put(19, 10, hexc("ffa830")); c.put(25, 10, hexc("ffa830")); c.put(20, 10, hexc("ffe070")); c.put(24, 10, hexc("ffe070"))
+    c.blob(22, 26, 3.5, 3.5, ramp("6a0e04", "d8400e", "f47018", "ffa830", "ffe070"), light=0.8, noise=0)
+    for x, y in ((12, 20), (30, 22), (18, 32), (28, 33)):
+        c.line(x, y, x + 3, y + 3, st[0])
+    c.speckle(8, 14, 36, 38, [MOSS_G[3]], 8)
+    c.outline(0.5)
+    return c
+
+
+def boss_spider(frame):
+    c = Canvas(52, 34, 971)
+    c.shadow(26, 30, 22, 3)
+    R = ramp("0e0a10", "1e1622", "2e2236", "44344e", "5e4a6a", "7a6488")
+    for k, (ex, ey) in enumerate(((2, 6), (0, 16), (2, 28), (6, 33), (50, 6), (52, 16), (50, 28), (46, 33))):
+        off = frame * (1 if k % 2 else -1)
+        c.line(26, 18, ex, ey + off, R[1]); c.line(26, 19, ex, ey + 1 + off, R[2])
+    c.blob(26, 13, 11, 9, R, light=0.5)
+    c.blob(26, 24, 7, 5.5, R, light=0.55)
+    for x in (22, 25, 28, 31):
+        c.put(x - 1, 24, BERRY[3]); c.put(x, 23, BERRY[4])
+    c.hline(20, 32, 10, hexc("6a0a3a")); c.line(26, 5, 26, 18, hexc("6a0a3a"))
+    c.outline(0.5)
+    return c
+
+
+def boss_wyrm(frame):
+    c = Canvas(60, 38, 972)
+    c.shadow(30, 35, 26, 3)
+    R = ramp("3a0a06", "6a160a", "a02a10", "d04a18", "f07a2a", "ffb060")
+    for k in range(9):
+        x = 6 + k * 5
+        y = 26 + int(math.sin(k * 0.9 + frame * 1.2) * 3)
+        c.blob(x, y, 5 - k * 0.15, 4.5 - k * 0.1, R, light=0.55, noise=0.03)
+        c.put(x, y - 4, R[5])
+    c.blob(50, 16, 7, 6, R, light=0.6)
+    c.line(48, 10, 44, 3, MAT_R["obsidian"][3]); c.line(52, 10, 54, 2, MAT_R["obsidian"][3])
+    c.put(53, 15, hexc("ffe070")); c.put(54, 15, hexc("ffffff"))
+    c.hline(52, 57, 19, hexc("2a0a06"))
+    c.speckle(4, 20, 50, 32, [hexc("ffe070"), hexc("f47018")], 10)
+    c.outline(0.5)
+    return c
+
+
+for _f in (0, 1):
+    put_sprite("boss_golem_%d" % _f, boss_golem(_f))
+    put_sprite("boss_spider_%d" % _f, boss_spider(_f))
+    put_sprite("boss_wyrm_%d" % _f, boss_wyrm(_f))
+
+
+@sprite("proj_bow", 11, 3)
+def _(c):
+    c.hline(0, 8, 1, WOOD[3]); c.put(9, 1, STONE[4]); c.put(10, 1, STONE[5]); c.put(0, 0, CLOTH[3]); c.put(0, 2, CLOTH[3])
+
+
+@sprite("proj_crossbow", 10, 3)
+def _(c):
+    c.hline(0, 7, 1, MAT_R["iron"][3]); c.rect(7, 0, 9, 2, MAT_R["steel"][4])
+
+
+@sprite("proj_staff", 8, 8)
+def _(c):
+    c.blob(4, 4, 3.5, 3.5, MAT_R["crystal"], light=0.9, noise=0); c.put(3, 3, hexc("ffffff"))
+
+
+@sprite("proj_web", 8, 8)
+def _(c):
+    c.blob(4, 4, 3.6, 3.6, CLOTH, light=0.8, noise=0.1)
+    c.line(0, 4, 7, 4, CLOTH[0]); c.line(4, 0, 4, 7, CLOTH[0])
+
+
+@sprite("proj_rock_throw", 9, 9)
+def _(c):
+    c.blob(4.5, 4.5, 4, 3.6, STONE, light=0.55)
+    c.outline(0.5)
+
+
+@sprite("proj_poison_spit", 6, 6)
+def _(c):
+    c.blob(3, 3, 2.6, 2.6, ramp("2a5a0a", "5aa01c", "a8e83c", "e0ff90"), light=0.8, noise=0)
+
+
+@sprite("zone_circle", 32, 32)
+def _(c):
+    for y in range(32):
+        for x in range(32):
+            d = math.hypot(x - 15.5, y - 15.5) / 16.0
+            if d < 1:
+                a = int(255 * (0.35 + 0.65 * d ** 3))
+                c.px[x, y] = (255, 255, 255, a)
+
+
+@sprite("fx_slash", 14, 14)
+def _(c):
+    for k in range(18):
+        a = -0.4 + k / 17 * 2.2
+        for rr in (5, 6):
+            x, y = 7 + math.cos(a) * rr, 7 - math.sin(a) * rr
+            c.px[int(x), int(y)] = (255, 255, 255, 220 if rr == 6 else 140)
+
+
+def overlay(slot, mat):
+    R = MAT_R[mat]
+    c = Canvas(16, 24, 980)
+    if slot == "head":
+        c.blob(8, 4.3, 5.6, 3.6, R, light=0.65, noise=0)
+        c.hline(3, 13, 6, R[1])
+        if mat in ("steel", "bronze", "crystal", "star"):
+            c.vline(8, 1, 5, R[5])
+    else:
+        c.box(4, 11, 11, 16, R, top=0.7, front=0.55, top_h=2)
+        c.vline(7, 12, 15, R[1])
+    return c
+
+
+for _m in ("leather", "bronze", "steel", "crystal", "star"):
+    for _s in ("head", "chest"):
+        put_sprite("ov_%s_%s" % (_s, _m), overlay(_s, _m))
+
+
+def _icon_any(name, fn):
+    c = Canvas(16, 16, 990 + len(name))
+    fn(c)
+    c.outline(0.5)
+    put_sprite("icon_" + name, c)
+
+
+# --- işlenmiş malzemeler
+for _n, _r in (("copper_ingot", "copper"), ("tin_ingot", "tin"), ("iron_ingot", "iron"), ("silver_ingot", "silver"),
+               ("gold_ingot", "gold"), ("bronze_ingot", "bronze"), ("steel_ingot", "steel"), ("silver_alloy", "silver"),
+               ("gold_alloy", "gold"), ("crystal_alloy", "crystal"), ("star_alloy", "star")):
+    _icon_any(_n, lambda c, r=MAT_R[_r], alloy=("alloy" in _n): (ingot(c, r), c.speckle(4, 7, 11, 11, [r[5]], 4) if alloy else None))
+_icon_any("stone_brick", lambda c: (c.box(2, 4, 13, 12, STONE, top=0.7, front=0.5, top_h=2), c.hline(2, 13, 8, STONE[1])))
+_icon_any("polished_obsidian", lambda c: c.blob(8, 8, 5, 6, MAT_R["obsidian"], light=0.75, noise=0))
+_icon_any("refined_crystal", lambda c: [c.put(x, y, MAT_R["crystal"][min(5, 2 + (x < 8) + (y < 6))])
+                                       for y in range(2, 15) for x in range(16) if abs(x - 8) <= 5 - abs(y - 7) * 0.6])
+_icon_any("cloth", lambda c: (c.box(2, 5, 13, 12, CLOTH, top=0.85, front=0.6, top_h=2), c.hline(2, 13, 8, CLOTH[1])))
+_icon_any("hide", lambda c: (c.blob(8, 8, 6.5, 5.5, FUR_BROWN if "FUR_BROWN" in globals() else MAT_R["leather"], light=0.55),
+                             c.speckle(3, 4, 13, 12, [MAT_R["leather"][4]], 6)))
+_icon_any("leather", lambda c: (c.box(2, 4, 13, 12, MAT_R["leather"], top=0.75, front=0.55, top_h=1),
+                                c.hline(3, 12, 7, MAT_R["leather"][1])))
+_icon_any("golem_core", lambda c: (c.blob(8, 8, 6, 6, STONE, light=0.5),
+                                   c.blob(8, 8, 3, 3, ramp("6a0e04", "f47018", "ffe070"), light=0.8, noise=0)))
+_icon_any("venom_gland", lambda c: c.blob(8, 9, 5, 5.5, ramp("1a3a0a", "3a7a14", "7ac02a", "c0f070"), light=0.7, noise=0))
+_icon_any("spider_silk", lambda c: (c.blob(8, 8, 5, 6, CLOTH, light=0.8, noise=0),
+                                    [c.hline(3, 12, y, CLOTH[1]) for y in (5, 8, 11)]))
+_icon_any("wyrm_scale", lambda c: [c.put(x, y, ramp("3a0a06", "a02a10", "f07a2a", "ffb060")[min(3, (16 - y) // 4)])
+                                   for y in range(2, 15) for x in range(16) if abs(x - 8) <= (y - 2) * 0.5 + 1 and y < 14])
+_icon_any("arrow", lambda c: (c.line(2, 13, 12, 3, WOOD[3]), c.put(13, 2, STONE[5]), c.put(12, 2, STONE[4]),
+                              c.put(2, 12, CLOTH[3]), c.put(3, 14, CLOTH[3])))
+_icon_any("bolt", lambda c: (c.line(3, 12, 11, 4, MAT_R["iron"][3]), c.rect(11, 2, 13, 4, MAT_R["steel"][4])))
+_icon_any("gear", lambda c: ([c.put(int(8 + math.cos(k / 12 * 6.283) * 6.5), int(8 + math.sin(k / 12 * 6.283) * 6.5),
+                                    MAT_R["iron"][3]) for k in range(12)],
+                             c.blob(8, 8, 5, 5, MAT_R["iron"], light=0.6, noise=0), c.blob(8, 8, 1.6, 1.6, MAT_R["iron"], light=0.1, noise=0)))
+_icon_any("spring", lambda c: [c.put(int(8 + math.cos(k * 0.8) * 4), 2 + k // 2, MAT_R["steel"][3 + (k % 2)]) for k in range(24)])
+_icon_any("spike_trap", lambda c: _spike(c))
+_icon_any("bear_trap", lambda c: _btrap(c))
+_icon_any("pressure_plate", lambda c: _plate(c))
+_icon_any("mech_door", lambda c: (c.box(3, 1, 12, 14, WOOD, top=0.7, front=0.5, top_h=1),
+                                  c.blob(8, 8, 2.4, 2.4, MAT_R["iron"], light=0.6, noise=0)))
+
+# --- silahlar
+_mats = {"bronze": "bronze", "steel": "steel", "silver": "silver", "crystal": "crystal", "star": "star"}
+for _m in _mats:
+    for _w in ("sword", "war_axe", "dagger", "spear", "hammer"):
+        _icon_any("%s_%s" % (_m, _w), lambda c, w=_w, m=_m: wpn(c, w, MAT_R[m],
+                                                                 MAT_R["leather"] if m in ("crystal", "star") else WOOD))
+_icon_any("obsidian_dagger", lambda c: wpn(c, "dagger", MAT_R["obsidian"], MAT_R["leather"]))
+_icon_any("wood_bow", lambda c: wpn(c, "bow", WOOD))
+_icon_any("composite_bow", lambda c: wpn(c, "bow", MAT_R["steel"], MAT_R["steel"]))
+_icon_any("steel_crossbow", lambda c: wpn(c, "crossbow", MAT_R["steel"]))
+_icon_any("crystal_staff", lambda c: wpn(c, "staff", MAT_R["crystal"]))
+_icon_any("star_staff", lambda c: wpn(c, "staff", MAT_R["star"], MAT_R["gold"]))
+_icon_any("golem_hammer", lambda c: (wpn(c, "hammer", ramp("2a2622", "403a34", "5a524a", "766c62", "948a7e", "b4aa9c")),
+                                     c.put(11, 5, hexc("ffa830"))))
+_icon_any("venom_dagger", lambda c: wpn(c, "dagger", ramp("1a3a0a", "3a7a14", "7ac02a", "a8e050", "c0f070", "e8ffc0"),
+                                        MAT_R["silver"]))
+for _m in ("bronze", "steel"):
+    for _t in ("pickaxe", "axe"):
+        _icon_any("%s_%s" % (_m, _t), lambda c, t=_t, m=_m: wpn(c, t, MAT_R[m]))
+
+# --- zırhlar
+for _m in ("leather", "bronze", "steel", "crystal", "star"):
+    for _p in ("helmet", "chest", "gloves", "pants", "boots"):
+        _icon_any("%s_%s" % (_m, _p), lambda c, p=_p, m=_m: armor_icon(c, p, MAT_R[m]))
+for _n, _m in (("wood_shield", "wood"), ("bronze_shield", "bronze"), ("steel_shield", "steel"),
+               ("crystal_shield", "crystal")):
+    _icon_any(_n, lambda c, m=_m: armor_icon(c, "shield", MAT_R[m]))
+_icon_any("wyrm_scale_chest", lambda c: armor_icon(c, "chest", ramp("3a0a06", "6a160a", "a02a10", "d04a18", "f07a2a", "ffb060")))
+
+# --- takılar
+_icon_any("copper_ring", lambda c: acc(c, "ring", MAT_R["copper"]))
+_icon_any("ruby_ring", lambda c: acc(c, "ring", MAT_R["gold"], GEMS["ruby"]))
+_icon_any("sapphire_ring", lambda c: acc(c, "ring", MAT_R["silver"], GEMS["sapphire"]))
+_icon_any("emerald_ring", lambda c: acc(c, "ring", MAT_R["gold"], GEMS["emerald"]))
+_icon_any("diamond_ring", lambda c: acc(c, "ring", MAT_R["gold"], GEMS["diamond"]))
+_icon_any("amethyst_necklace", lambda c: acc(c, "neck", MAT_R["silver"], GEMS["amethyst"]))
+_icon_any("explorer_amulet", lambda c: acc(c, "neck", MAT_R["gold"], GEMS["crystal"]))
+_icon_any("silver_bracelet", lambda c: acc(c, "wrist", MAT_R["silver"]))
+_icon_any("star_charm", lambda c: acc(c, "charm", MAT_R["star"], GEMS["star"]))
+_icon_any("bone_charm", lambda c: acc(c, "charm", CLOTH))
+
+# --- iksirler
+for _n, _col in (("health_potion", ("5a0a10", "a0141c", "e8302c", "ff8a7a")),
+                 ("stamina_tonic", ("6a5008", "b08a10", "f0d040", "fff0a0")),
+                 ("strong_antidote", ("0a4a28", "1c9a50", "5ef09a", "c0ffe0")),
+                 ("cure_potion", ("2a5a8a", "5a9ac8", "a8d8f8", "ffffff")),
+                 ("warmth_potion", ("6a2a06", "c05a10", "f09030", "ffd090")),
+                 ("cooling_potion", ("0a4a5a", "1c8aa0", "5ad8ec", "c8f8ff")),
+                 ("ironskin_potion", ("2e2a2a", "5e5858", "9a9490", "d8d0ca")),
+                 ("strength_potion", ("3a0606", "7a0c0c", "c01a1a", "ff6050")),
+                 ("vision_potion", ("3a1a6a", "7a3ac8", "c88aff", "ecd8ff"))):
+    _icon_any(_n, lambda c, col=_col: potion(c, col))
+
+
 def write_all():
     os.makedirs(OUT, exist_ok=True)
     for name, c in SPRITES.items():

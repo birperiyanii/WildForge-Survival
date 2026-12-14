@@ -16,6 +16,7 @@ from .biomes import (DEEP, WATER, SAND, GRASS, FOREST, ROCKY, MOUNTAIN, MEADOW, 
                      DUNE, DRY, MUD, MARSH, JUNGLE, CLIFF, PEAK, ASH, LAVA, BASALT, MYCEL,
                      BLOCKING, BIOMES, BIOME_REV, START_CALM_R, TILE_INFO, classify, realized, flora_pick)
 from .nature import NATURE
+from . import equipment as _equipment     # v0.3.0 eşya/tarif verisini kaydeder
 
 # v0.2.0: biyoma göre mağara girişi olasılığı (hücre başına) ve görünümü
 ENTRANCE_P = {"green_forest": 0.22, "meadow": 0.12, "dense_forest": 0.3, "autumn_forest": 0.25, "desert": 0.35,
@@ -57,11 +58,19 @@ OBJ_SPECS = {
     "rail":       {"hp": 6, "block": False, "floor": True},
     "minecart":   {"hp": 10, "block": False},
     "rail_stop":  {"hp": 8, "block": False},
+    # v0.3.0 mekanik
+    "spike_trap": {"hp": 8, "block": False},
+    "bear_trap":  {"hp": 8, "block": False},
+    "pressure_plate": {"hp": 6, "block": False},
+    "mech_door":  {"hp": 30, "block": True},
 }
+for _sid in _equipment.STATION_DEFS:
+    OBJ_SPECS.setdefault(_sid, {"hp": 15, "block": True})
 for _k, _n in NATURE.items():
     OBJ_SPECS.setdefault(_k, {"hp": _n["hp"], "block": _n.get("block", False)})
 STRUCTURES = {"campfire", "wood_floor", "wood_wall", "wood_door", "chest", "workbench",
-              "wood_roof", "bed", "table", "chair", "shelf", "lamp", "rail", "minecart", "rail_stop"}
+              "wood_roof", "bed", "table", "chair", "shelf", "lamp", "rail", "minecart", "rail_stop",
+              "spike_trap", "bear_trap", "pressure_plate", "mech_door"} | set(_equipment.STATION_DEFS)
 ROTATABLE = {"wood_wall", "wood_door", "bed"}
 STORAGE = {"chest": 12, "shelf": 4}
 LAMP_LIGHT = 170.0
@@ -398,11 +407,25 @@ class World:
         p = ENTRANCE_P.get(self.biome_at(tx, ty), 0.2)
         return hash2(self.s_cave + 2, cx, cy) < p
 
+    def shrine_at(self, tx, ty, tile):
+        """v0.3.0: Volkanik Bölge'de ateş sunakları (Kor Yılanı karşılaşması)."""
+        if tile not in (ASH, BASALT):
+            return False
+        cs = 50
+        cx, cy = tx // cs, ty // cs
+        if hash2(self.s_cave + 5, cx, cy) > 0.7:
+            return False
+        hx = cx * cs + 6 + int(hash2(self.s_cave + 6, cx, cy) * (cs - 12))
+        hy = cy * cs + 6 + int(hash2(self.s_cave + 7, cx, cy) * (cs - 12))
+        return (tx, ty) == (hx, hy) and self.biome_at(tx, ty) == "volcanic"
+
     def gen_object_kind(self, tx, ty, tile):
         r = hash2(self.s_obj, tx, ty)
         if self.gen_version != 1 and self.rev_at(tx, ty) > 0:
             if self.rev_at(tx, ty) >= 5 and self.entrance_at(tx, ty, tile):
                 return "cave_entrance"
+            if self.rev_at(tx, ty) >= 6 and self.shrine_at(tx, ty, tile):
+                return "fire_shrine"
             return flora_pick(self.biome_at(tx, ty), tile, r)
         if tile == FOREST:
             if r < 0.15: return "tree"
@@ -626,7 +649,7 @@ class World:
     def obj_blocks(self, obj):
         if not OBJ_SPECS[obj["kind"]]["block"]:
             return False
-        if obj["kind"] == "wood_door" and obj["state"] == "open":
+        if obj["kind"] in ("wood_door", "mech_door") and obj["state"] == "open":
             return False
         return True
 
@@ -716,7 +739,7 @@ class World:
         obj = self._new_obj(oid, kind, tx, ty)
         if kind in ROTATABLE:
             obj["rot"] = rot % 2
-        if kind == "wood_door":
+        if kind in ("wood_door", "mech_door"):
             obj["state"] = "closed"
         if kind in STORAGE:
             obj["data"]["items"] = [None] * STORAGE[kind]
@@ -867,6 +890,8 @@ class World:
              "delay": delay, "pop": 0.35, "vx": vx, "vy": vy}
         if len(slot) > 2:
             d["dur"] = slot[2]
+        if len(slot) > 3 and isinstance(slot[3], dict):
+            d["meta"] = dict(slot[3])
         self.next_drop_id += 1
         self.drops.append(d)
         if len(self.drops) > MAX_DROPS:   # en eski küçük yığın birleşir değil, kaldırılır
@@ -894,7 +919,7 @@ class World:
                 "tile_over": [[k[0], k[1], v] for k, v in self.tile_over.items()],
                 "modified": modified, "removed": sorted(self.removed),
                 "placed": placed,
-                "drops": [{k: d[k] for k in ("item", "n", "x", "y", "dur") if k in d} for d in self.drops],
+                "drops": [{k: d[k] for k in ("item", "n", "x", "y", "dur", "meta") if k in d} for d in self.drops],
                 "regrow": self.regrow}
 
     def _revs_dump(self):
@@ -941,7 +966,8 @@ class World:
         from .items import ITEMS
         for d in data.get("drops", []):
             if d.get("item") in ITEMS and int(d.get("n", 0)) > 0:
-                slot = [d["item"], int(d["n"])] + ([int(d["dur"])] if "dur" in d else [])
+                slot = [d["item"], int(d["n"])] + ([int(d["dur"])] if "dur" in d else []) + \
+                    ([dict(d["meta"])] if isinstance(d.get("meta"), dict) and "dur" in d else [])
                 self.spawn_drop(slot, float(d["x"]), float(d["y"]), delay=0.0)
                 self.drops[-1]["pop"] = 0
         self.regrow = [list(e) for e in data.get("regrow", []) if len(e) == 3]

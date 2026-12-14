@@ -229,6 +229,8 @@ class SlotView(ButtonBehavior, FloatLayout):
             self._durbg = Rectangle()
             self._durc = Color(0.3, 0.9, 0.3, 0)
             self._dur = Rectangle()
+            self._rarc = Color(1, 1, 1, 0)        # v0.3.0: nadirlik şeridi
+            self._rar = Rectangle()
         self.count_lbl = Label(font_size=sp(12), bold=True, halign="right", valign="bottom",
                                outline_width=2, outline_color=(0, 0, 0, 1))
         self.add_widget(self.count_lbl)
@@ -248,6 +250,8 @@ class SlotView(ButtonBehavior, FloatLayout):
     def _dur_layout(self):
         m = self.width * 0.16
         w = self.width - 2 * m
+        self._rar.pos = (self.x + m, self.y + self.height - m * 0.8)
+        self._rar.size = (self.width - 2 * m, dp(3))
         self._durbg.pos = (self.x + m, self.y + dp(5))
         self._durbg.size = (w, dp(3))
         self._dur.pos = self._durbg.pos
@@ -255,8 +259,16 @@ class SlotView(ButtonBehavior, FloatLayout):
 
     def set(self, slot, selected=False, highlight=False):
         from game.items import max_durability
+        meta = slot[3] if slot and len(slot) > 3 and isinstance(slot[3], dict) else {}
+        rar = meta.get("r", 0)
+        if rar >= 1:
+            from game.equipment import RARITY
+            c = RARITY[rar]["color"]
+            self._rarc.rgba = (c[0], c[1], c[2], 1)
+        else:
+            self._rarc.a = 0
         if slot and len(slot) > 2 and max_durability(slot[0]):
-            r = slot[2] / float(max_durability(slot[0]))
+            r = min(1.0, slot[2] / float(meta.get("md") or max_durability(slot[0])))
             self._dur_ratio = r if r > 0 else 1.0
             self._durbgc.a = 0.8
             self._durc.rgba = (1 - r, 0.3 + 0.6 * r, 0.25, 1) if r > 0 else (0.9, 0.1, 0.1, 1)

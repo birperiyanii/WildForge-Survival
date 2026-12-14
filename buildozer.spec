@@ -3,7 +3,7 @@ title = WildForge Survival
 package.name = wildforgesurvival
 package.domain = org.wildforge
 source.dir = .
-source.include_exts = py,png,jpg,kv,atlas,json,wav
+source.include_exts = py,png,jpg,kv,atlas,json,wav,bin,ttf,otf
 source.exclude_dirs = tests,bin,.buildozer,tools,.github,shots
 version = 0.3.0
 requirements = python3,kivy==2.3.0
@@ -13,7 +13,7 @@ android.api = 34
 android.minapi = 24
 android.ndk = 25b
 p4a.branch = v2024.01.21
-android.archs = arm64-v8a
+android.archs = arm64-v8a, x86_64
 android.allow_backup = True
 android.accept_sdk_license = True
 

@@ -396,20 +396,22 @@ class LoadingScreen(Screen):
                 self._lay()
                 Clock.schedule_once(step, 0)
             except StopIteration as e:
+                val = e.value
                 self.frac = 1
                 self._lay()
-                Clock.schedule_once(lambda dt: done(e.value), 0.05)
+                Clock.schedule_once(lambda dt: done(val), 0.05)
             except Exception as e:     # yükleme hatası oyunu kapatmasın
                 import traceback
+                err = e
                 self.app.log_crash(traceback.format_exc())
-                self.lbl.text = "Yüklenemedi: %s" % e
+                self.lbl.text = "Yüklenemedi: %s" % err
                 if fail:
-                    Clock.schedule_once(lambda dt: fail(e), 2.5)
+                    Clock.schedule_once(lambda dt: fail(err), 2.5)
         Clock.schedule_once(step, 0.05)
 
 
 # ---------------------------------------------------------------------- ayarlar (menü ve oyunda aynı)
-class SettingsPanel(ModalView):
+class OptionsPanel(ModalView):
     TABS = (("sound", "Ses", "sound"), ("video", "Görüntü", "sun"), ("controls", "Kontroller", "layout"))
 
     def __init__(self, app, screen=None, **kw):

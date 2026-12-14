@@ -35,7 +35,7 @@ def default_layout(W, H, left=False):
     put("use", W - 0.43 * h, 0.115 * h)
     put("craft", W - 0.15 * h, 0.46 * h)
     put("block", W - 0.395 * h, 0.335 * h)
-    put("dodge", W - 0.62 * h, 0.30 * h)
+    put("dodge", W - 0.37 * h, 0.575 * h)
     put("joy", 0.21 * h, 0.21 * h)
     avail_l, avail_r = 0.38 * h, W - 0.54 * h
     avail = avail_r - avail_l

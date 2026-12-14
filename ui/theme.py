@@ -67,17 +67,28 @@ class IconButton(ButtonBehavior, Widget):
         self.kind = kind
         self.icon = icon
         self.text = text
+        from kivy.graphics import BorderImage
         with self.canvas:
             self._bgc = Color(1, 1, 1, 1)
-            self._bg = Rectangle(source=ui_path(self.BG[kind][0]))
+            if kind in self.FLAT or kind == "square":
+                self._bg = BorderImage(source=ui_path(self.BG[kind][0]), border=(12, 12, 12, 12),
+                                       display_border=[dp(9)] * 4)
+            else:
+                self._bg = Rectangle(source=ui_path(self.BG[kind][0]))
             self._icc = Color(1, 1, 1, 1)
             self._ic = Rectangle(source=ui_path("ui_ic_" + icon) if icon else None)
         self.lbl = Label(text=text, bold=True, color=CREAM, outline_width=2, outline_color=(0, 0, 0, 1),
                          halign="center", valign="middle")
         self.add_widget(self.lbl)
-        self.bind(pos=self._lay, size=self._lay, state=self._state, text=self._lay, icon=self._seticon)
+        self.bind(pos=self._lay, size=self._lay, state=self._state, text=self._text, icon=self._seticon)
+
+    def _text(self, *a):
+        self.lbl.text = self.text
+        self._lay()
 
     def restyle(self, kind):
+        if (kind in self.FLAT) != (self.kind in self.FLAT):
+            return
         self.kind = kind
         self._bg.source = ui_path(self.BG[kind][0])
 

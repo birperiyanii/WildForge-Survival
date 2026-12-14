@@ -65,8 +65,11 @@ def panel(name, size=24, b=8, fill=(W2, W3), trim=GOLD_D, dark=False):
     if dark:
         d.rectangle((3, 3, size - 4, size - 4), fill=(44, 30, 20, 255))
         d.rectangle((4, 4, size - 5, size - 5), fill=(36, 24, 16, 240))
+        d.rectangle((b, b, size - 1 - b, size - 1 - b), fill=(36, 24, 16, 240))
     else:
         wood_fill(d, 3, 3, size - 4, size - 4, fill[0], fill[1])
+        # orta bölge 9 dilimde esner: düz renk (çizgiler bant gibi büyümesin)
+        d.rectangle((b, b, size - 1 - b, size - 1 - b), fill=fill[0])
     d.rectangle((3, 3, size - 4, size - 4), outline=trim)
     corner_bracket(d, 1, 1, 1, 1)
     corner_bracket(d, size - 2, 1, -1, 1)
@@ -137,7 +140,6 @@ def square_button(name, size=22):
     wood_fill(d, 1, 1, size - 2, size - 2, W3, W2, W1, plank=5)
     d.rectangle((3, 3, size - 4, size - 4), fill=K)
     d.rectangle((4, 4, size - 5, size - 5), fill=(52, 36, 24, 230))
-    d.line((4, 4, size - 5, 4), fill=(36, 24, 14, 255))
     for x, y in ((1, 1), (size - 2, 1), (1, size - 2), (size - 2, size - 2)):
         d.point((x, y), GOLD)
     save(up(im, 3), name)

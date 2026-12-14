@@ -43,7 +43,7 @@ from ui.renderer import WorldView
 from ui.sprites import Sprites, PS, ui_path
 from ui.theme import register_fonts, IconButton, Plate
 from ui.hud2 import StatIcons, MiniMap, DpadJoystick, LayoutEditor, default_layout, BASE_SIZE
-from ui.frontend import MenuScreen, EnterScreen, AboutScreen, LoadingScreen, SettingsPanel
+from ui.frontend import MenuScreen, EnterScreen, AboutScreen, LoadingScreen, OptionsPanel
 
 KEYNAMES = {v: k for k, v in Keyboard.keycodes.items()}
 KEYS_MOVE = {"w": (0, 1), "up": (0, 1), "s": (0, -1), "down": (0, -1),
@@ -604,7 +604,7 @@ class WildForgeApp(App):
             pass
 
     def open_settings(self, screen):
-        p = SettingsPanel(self, screen)
+        p = OptionsPanel(self, screen)
         if screen is self.game_screen:
             p.bind(on_dismiss=lambda *a: self.game_screen.apply_settings())
         p.open()

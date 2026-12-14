@@ -1,5 +1,60 @@
 # Değişiklik Günlüğü
 
+## v0.3.1 Beta — Arayüz yenilemesi, açılmama hatası düzeltmesi, Çok Oyunculu (Beta)
+
+### Kritik düzeltme: yeni sürümler telefonda açılmıyordu
+- **Neden:** 0.0.6 Beta'dan beri zemin görselleri `assets/sprites/tiles.bin` dosyasında. `buildozer.spec` içindeki `source.include_exts` listesinde `bin` yoktu. Bu yüzden dosya APK'ya hiç girmedi ve oyun açılırken "Loading…" ekranında kapanıyordu. 0.0.6 Beta, v0.1.1–v0.1.4, v0.2.0 ve v0.3.0 APK'larının hepsi bundan etkilendi. v0.1.0 bu dosyayı kullanmadığı için açılıyordu.
+- **Düzeltme:** `bin`, `ttf` ve `txt` uzantıları eklendi. APK derlemesine bir **paket içeriği denetimi** eklendi: oyunun ihtiyaç duyduğu bir dosya uzantısı pakete girmeyecekse derleme durur.
+- **Doğrulama:** APK iş akışına **Android emülatöründe açılış testi** eklendi (API 30, x86_64). Testte APK kuruluyor, açılıyor, menü, dünya oluşturma, envanter, üretim ve harita deneniyor, uygulama kapatılıp yeniden açılıyor. Emülatör testi gerçek cihaz testi değildir.
+- APK artık arm64 ve x86_64 için derleniyor. İmzalama anahtarı derlemeler arasında önbellekte korunuyor (depoya eklenmiyor). Bu sayede sonraki sürümler eskisinin üzerine kurulabilecek. **Bu seferlik** eski sürümü kaldırıp yenisini kurman gerekebilir.
+
+### Arayüz yenilemesi
+- Oyun logosu, uygulama ikonu ve yeni açılış (presplash) ekranı. Kivy'nin varsayılan "Loading" ekranı artık görünmüyor.
+- **Ana menü:** Giriş · Çok Oyunculu (Beta) · Ayarlar · Oyun Hakkında.
+- **Giriş ekranı:** dünya adı, seed (boş = rastgele), oyun modları (ikonlu kartlar) ve aynı ekranda Kayıtlı Dünyalar sekmesi.
+- **Yükleme ekranı:** dünya oluşturulurken ve yüklenirken logo, ilerleme çubuğu ve ipuçları.
+- **Ahşap/altın pixel art tema:** paneller, düğmeler, yuvalar, kaydırıcılar. Yazı tipleri Bitter ve Fira Sans (SIL OFL). Tema bütün ekranlarda ve oyun içi pencerelerde geçerli.
+- **Yeni HUD (referans görsellere göre):** kalp, but, damla ve şimşek satırları (yarım değerler dahil), sıcaklık çubuğu, durum plakası; sağ üstte Ekipman · Günlük · Duraklat ve gün/saat/biyom plakası.
+- **Sağ üstte gerçek zamanlı, yuvarlak mini harita:** pusula harfleri (K/D/G/B), oyuncu oku, ağaçlar, yapılar, düşmanlar ve diğer oyuncu gösteriliyor. Dokununca büyük harita açılıyor.
+- **Koordinat sistemi:** mini haritanın altında başlangıç noktasına göre X / Y (yeraltında derinlik de). Ayarlardan kapatılabiliyor.
+- **Büyük ikonlu düğmeler:** Vur/Topla (kılıç), Kullan (el), Üret (çekiç), Savun (kalkan), Kaçın (atılma), İnşa Et (ev), Çanta. Hızlı erişim çubuğu büyüdü. Yön çubuğu D-pad görünümünde.
+- **Tuş yerleşimi düzenleyici:** her tuşu sürükle, seçtiğini büyüt/küçült, sıfırla, kaydet. Ayrıca sol el düzeni ve genel tuş boyutu ayarı var.
+- **Ayarlar (menüde ve oyunda aynı pencere):** Ses (düzey, açık/kapalı, savaş efektleri), Görüntü (kalite Düşük/Orta/Yüksek, parlaklık, görüş alanı/FOV, koordinatlar, FPS), Kontroller (tuş boyutu, sol el, yerleşim düzenleyici, varsayılana dön).
+- **Hata yakalayıcı:** beklenmeyen bir hata artık oyunu kapatmıyor. Hata `crash.log`a yazılıyor, oyunda kısa bir mesaj çıkıyor ve son kayıt "Oyun Hakkında" ekranında görünüyor.
+
+### Çok Oyunculu (Beta) — en fazla 2 oyuncu
+- Ayrıntılar: `docs/MULTIPLAYER_SYSTEM.md` ve diğer `docs/` belgeleri.
+- **Host yetkili mimari:** dünyanın tek gerçek kopyası Host'ta. Misafirin bütün dünya işlemleri Host'ta, aynı oyun kurallarıyla doğrulanıp çalıştırılıyor.
+- **LAN (aynı Wi-Fi):** dünya otomatik bulunuyor (UDP yayın). Ayrıca IP ve port ile elle bağlanılabiliyor. Host bağlantı kabulünü açıp kapatabiliyor ve istekleri onaylıyor ya da reddediyor.
+- **İnternet:** bir aracı sunucu (`tools/relay_server.py`) ve oda kodu ile. **Herkese açık bir aracı sunucu çalışmıyor**; bir sunucuda kendin çalıştırman gerekiyor. Host port yönlendirdiyse genel IP ile doğrudan bağlanılabilir.
+- **Bluetooth:** bu Beta'da **kapalı**. Gerçek cihazda denenemedi; nedeni oyunda yazıyor.
+- Lobi, hazır durumu, oyuncu izinleri, sohbet (hızlı mesajlar dahil), bağlantı göstergesi (ad, mesafe, gecikme), bağlantı geçmişi, kayıtlı arkadaşlar.
+- Kopan misafirin durumu Host dünyasında korunuyor ve yeniden bağlanınca geri geliyor. Host kapanırsa oturum bitiyor (Host devri yok).
+- Destekleyen modlar: Sonsuz Hayatta Kalma, Barışçıl Keşif, Yaratıcı. Acımasız ve Kıyamet'te kapalı.
+
+### Testler
+- 22 yeni çok oyunculu testi (`tests/test_multiplayer.py`). Bu testlerde aynı makinede iki oyun örneği gerçek TCP soketleriyle konuşuyor. Toplam 260 test, hepsi geçiyor.
+- İki gerçek Android cihaz arasında **test yapılmadı** (bkz. `docs/MULTIPLAYER_TEST_REPORT.md`).
+
+## v0.3.0 — Gelişmiş üretim, ekipman, simya, savaş ve bosslar
+
+### Eklenenler
+- **12 üretim istasyonu:** Tezgâh, Ocak, Örs, Silah Tezgâhı, Zırh Tezgâhı, Deri Tezgâhı, Dokuma Tezgâhı, Taş Kesici, Mücevher Tezgâhı, Simya Masası, Mekanik Tezgâhı, Kristal Masası. Her istasyonun kendi üretim penceresi var.
+- **Maden işleme ve alaşımlar:** külçeler; Bronz, Çelik, Gümüş Alaşımı, Altın Alaşımı, Kristal Alaşımı, Yıldız Alaşımı. Her maden en az bir tarifte kullanılıyor.
+- **Silahlar:** kılıç, savaş baltası, hançer, mızrak, çekiç, yay, arbalet, asa. Her birinin hızı, menzili, hasar türü ve kritik şansı farklı.
+- **Zırh:** miğfer, göğüslük, eldiven, pantolon, bot, kalkan (savunma tuşuyla engelleme) ve aksesuarlar (yüzük ×2, kolye, bilezik, tılsım). Zırh karakterin üzerinde görünüyor.
+- **Nadirlik:** Sıradan, Yaygın, Nadir, Destansı, Efsanevi.
+- **Geliştirme:** Örs'te her seviyede 3 nitelikten biri seçiliyor. **Tamir:** eksik dayanıklılığa göre malzeme harcanıyor; eşyanın kimliği ve nitelikleri korunuyor.
+- **Simya:** 9 iksir. Süreli etkileri var, aynı gruptan iksirler üst üste binmiyor, en fazla 3 etki aynı anda.
+- **Mekanik:** diken tuzağı, ayı kapanı, basınç plakası, mekanik kapı, ray parçaları (otomasyon yok).
+- **Savaş:** saldırı yönü ve menzili, bekleme süresi, kritik vuruş, zırh indirimi, kaçınma (dokunulmazlık anı), kalkanla savunma, zayıflıklar, ok/cıvata mermileri.
+- **Düşman yapay zekâsı:** hücum eden, ağır vuran (önce uyarı), uzaktan saldıran, alan saldırısı yapan düşmanlar. Zayıflayınca geri çekiliyorlar.
+- **3 boss:** Taş Golem, Örümcek Kraliçe, Kor Ejderi. Fazları, uyarı alanları, zayıflıkları, ganimetleri ve özel tarifleri var. Sunağa adak bırakınca savaş başlıyor, belirli gün sonra yeniden doğuyorlar. Gücü oyuncu sayısına göre merkezi olarak ölçekleniyor.
+- Tarif keşfi kaydediliyor. Üretim penceresinde eksik malzeme ve nadirlik renkleri görünüyor; Geliştir/Tamir ve Ekipman pencereleri eklendi.
+
+### Testler
+- 32 yeni test (`tests/test_v030.py`, PDF'teki 32 madde).
+
 ## v0.2.0 — Yeraltı Dünyası, Mağaralar ve Madencilik
 
 ### Eklenenler

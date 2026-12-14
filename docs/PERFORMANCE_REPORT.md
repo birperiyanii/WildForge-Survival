@@ -1,0 +1,13 @@
+# Performans Raporu — v0.3.1
+
+- **Ölçüm ortamı:** masaüstü (CI, yazılımsal OpenGL) ve Android emülatörü (x86_64, SwiftShader). **Telefonda ölçüm yapılmadı.**
+- **Oyun mantığı:** tek oyunculu `update` ~0.04 ms. İki oyunculu Host `update` ~0.08 ms (masaüstü, hayvansız ölçüm). Ağ işlemleri ayrı iş parçacıklarında; render döngüsü ağı beklemiyor.
+- **Ağ:** Host → misafir ~5 KB/sn, misafir → Host ~1.3 KB/sn. Durum 15 Hz, dünya farkı 2.5 Hz.
+  - Değişiklik yoksa dünya verisi gönderilmiyor.
+  - 2 KB'tan büyük mesajlar zlib ile sıkıştırılıyor.
+  - Tıkanmada önemsiz durum mesajları atılıyor.
+- **Görüntü kalitesi ayarı:**
+  - Düşük: 30 FPS sınırı, en fazla 6 ışık, karanlık maskesi 3 karede bir, yağmur %40.
+  - Orta: 60 FPS, 10 ışık.
+  - Yüksek: 60 FPS, 14 ışık.
+- **CI ekran görüntüsü ortamında FPS:** ~10–20. Bu ortam yazılımsal render kullandığı için gerçek cihaz performansını göstermiyor.

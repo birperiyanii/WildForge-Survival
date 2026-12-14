@@ -156,3 +156,12 @@ Bataklık, Kayalık Dağlar, Tropikal Orman. Sıradaki: v0.1.4 (özel biyomlar).
 
 ## v0.2.0 — tamamlandı
 Yeraltı (5 katman), mağaralar, 14 maden, tehlikeler, hazineler, raylar, katmanlı harita. Sıradaki: v0.3.0.
+
+## v0.3.0 — tamamlandı
+Üretim istasyonları, alaşımlar, silah/zırh/aksesuar, nadirlik, geliştirme/tamir, simya, mekanik, savaş, düşman yapay zekâsı, 3 boss. 32 test.
+
+## v0.3.1 Beta — tamamlandı (Beta)
+- Telefonda açılmama hatası bulundu (`tiles.bin` APK'ya girmiyordu) ve düzeltildi. Emülatörde açılış testi eklendi.
+- Arayüz yenilemesi tamamlandı: logo, açılış, ana menü, Giriş, yükleme ekranı, tema, HUD, mini harita, koordinatlar, tuş düzenleyici, ayarlar.
+- Çok Oyunculu Beta: LAN ve IP ile bağlantı **çalışıyor** (aynı makinedeki iki örnekle test edildi). İnternet bağlantısı aracı sunucu ile **çalışıyor**, ama herkese açık bir sunucu yok. Bluetooth **yapılmadı**.
+- Henüz yapılmayanlar: iki gerçek cihazda test, Bluetooth, Host devri, misafirin tek başına katman değiştirmesi, misafirin maden arabası kullanması.

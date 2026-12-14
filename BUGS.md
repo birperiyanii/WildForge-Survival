@@ -55,3 +55,20 @@
 - [Bilinen sınır] Asansör yok (yalnızca genişletilebilir altyapı); katmanlar çukur/ip ile bağlı.
 - [Bilinen sınır] Canlılar engellerin etrafından yol bulmaz (önceki sürümlerden), dar mağaralarda takılabilirler.
 - [Açık] Bulut testinde (yazılım render) yeraltında FPS 10-20; katman geçişindeki ilk karede kısa takılma (chunk üretimi).
+
+## v0.3.1 Beta
+
+### Düzeltildi
+- **[Kritik]** 0.0.6 Beta'dan v0.3.0'a kadar bütün APK'lar telefonda "Loading" ekranında kapanıyordu: `tiles.bin` APK'ya girmiyordu (`source.include_exts`). Düzeltildi ve emülatörde açılış testiyle doğrulandı.
+- Kivy'nin yerleşik `SettingsPanel` sınıfıyla ad çakışması, ayarlar penceresinin açılmasını engelliyordu (yeni pencere `OptionsPanel`).
+- Ayarlar (ses, büyük düğme, sol el) yalnızca pencere kapanınca uygulanıyordu; artık anında uygulanıyor.
+- Herhangi bir tuştaki beklenmeyen hata oyunu kapatıyordu; artık yakalanıp kaydediliyor ve oyun devam ediyor.
+
+### Bilinen (açık)
+- Bluetooth çok oyunculu yok.
+- Herkese açık bir internet aracı sunucusu yok.
+- Host devri yok: Host kapanınca oturum bitiyor.
+- Misafir katmanı tek başına değiştiremiyor ve maden arabasına binemiyor (Beta sınırı).
+- Ağ trafiği şifreli değil.
+- Boss savaşının ortasında kaydedip yüklenince boss sunağına çekiliyor (v0.3.0'dan beri).
+- Telefonda gerçek cihaz testi yapılmadı.

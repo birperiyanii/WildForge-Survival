@@ -13,7 +13,9 @@ from kivy.graphics.texture import Texture
 from game.config import CHUNK
 from game.world import hash2, BUSH_KINDS
 from game.biomes import (DEEP, WATER, SAND, GRASS, FOREST, ROCKY, MOUNTAIN, MEADOW, LEAVES, MOSS, SNOW, ICE,
-                         DUNE, DRY, MUD, MARSH, JUNGLE, CLIFF, PEAK, ASH, LAVA, BASALT, MYCEL)
+                         DUNE, DRY, MUD, MARSH, JUNGLE, CLIFF, PEAK, ASH, LAVA, BASALT, MYCEL,
+                         CAVE_FLOOR, CAVE_WALL, DIRT_FLOOR, CRYSTAL_FLOOR, ANCIENT_FLOOR, ANCIENT_WALL, SECRET_WALL,
+                         GAS_FLOOR, CRACKED, RUBBLE, DEEP_FLOOR, CAVE_WALLS)
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SPRITE_DIR = os.path.join(ROOT, "assets", "sprites")
@@ -31,6 +33,15 @@ MAP_COLORS = {DEEP: (27, 56, 100), WATER: (45, 98, 160), SAND: (220, 194, 140), 
               MARSH: (70, 98, 82), JUNGLE: (36, 120, 60), CLIFF: (104, 92, 82), PEAK: (210, 216, 230),
               ASH: (96, 92, 92), LAVA: (230, 90, 30), BASALT: (56, 50, 52), MYCEL: (118, 82, 128)}
 EDGE_OF = {WATER: "water_edge", MARSH: "marsh"}      # kıyı kenarı olan su türleri
+TILE_NAMES.update({CAVE_FLOOR: "cave_floor", CAVE_WALL: "cave_wall", DIRT_FLOOR: "dirt_floor",
+                   CRYSTAL_FLOOR: "crystal_floor", ANCIENT_FLOOR: "ancient_floor", ANCIENT_WALL: "ancient_wall",
+                   SECRET_WALL: "secret_wall", GAS_FLOOR: "gas_floor", CRACKED: "cracked", RUBBLE: "rubble",
+                   DEEP_FLOOR: "deep_floor"})
+MAP_COLORS.update({CAVE_FLOOR: (92, 90, 100), CAVE_WALL: (30, 28, 34), DIRT_FLOOR: (110, 84, 58),
+                   CRYSTAL_FLOOR: (90, 150, 220), ANCIENT_FLOOR: (150, 136, 110), ANCIENT_WALL: (70, 62, 50),
+                   SECRET_WALL: (70, 62, 50), GAS_FLOOR: (110, 150, 60), CRACKED: (80, 76, 90), RUBBLE: (60, 58, 64),
+                   DEEP_FLOOR: (66, 76, 100)})
+FACED = {CAVE_WALL: "cave_wall_face", ANCIENT_WALL: "ancient_wall_face", SECRET_WALL: "secret_wall_face"}
 
 _TILES = None
 
@@ -55,6 +66,8 @@ def _tile_name(world, tx, ty, t):
         return "mountain_face"           # üç çeyrek bakış: dağın ön yüzü görünür
     if t in (CLIFF, PEAK) and world.tile_at(tx, ty - 1) != t:
         return TILE_NAMES[t] + "_face"
+    if t in FACED and world.tile_at(tx, ty - 1) not in CAVE_WALLS:
+        return FACED[t]                  # mağara duvarının görünen ön yüzü
     if t == WATER and world.tile_at(tx, ty + 1) not in (WATER, DEEP):
         return "water_edge"              # kıyının ışıklı kenarı
     return TILE_NAMES.get(t, "grass")
@@ -134,4 +147,6 @@ class Sprites:
             return self.tex["campfire"]
         if k == "bed":
             return self.tex["bed_v" if obj.get("rot") else "bed"]
+        if k == "cave_entrance" and obj["data"].get("v"):
+            return self.tex.get("cave_entrance_" + obj["data"]["v"]) or self.tex["cave_entrance"]
         return self.tex.get(k) or self.tex["rock"]

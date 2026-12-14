@@ -22,7 +22,7 @@ jobs:
           sudo apt-get install -y -qq xvfb libgl1-mesa-dri libgl1 libmtdev1 > /dev/null
           pip install -q "kivy[base]==2.3.0" pillow
       - name: Testler
-        run: python -m unittest tests.test_core tests.test_biomes 2>&1 | tail -5
+        run: python -m unittest tests.test_core tests.test_biomes tests.test_underground 2>&1 | tail -5
       - name: Oyunu aç ve ekran görüntüsü al
         env:
           SDL_AUDIODRIVER: dummy

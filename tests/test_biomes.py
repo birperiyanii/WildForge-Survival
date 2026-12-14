@@ -97,7 +97,8 @@ class TestV011Biomes(unittest.TestCase):
             for kind, wgt in b["fauna"]:
                 self.assertIn(kind, SPECS, kind)
         for k, n in NATURE.items():          # tüm doğal nesnelerin verisi tutarlı
-            self.assertIn(n["type"], ("tree", "pick", "log", "rock", "bush", "cactus", "decor"), k)
+            self.assertIn(n["type"], ("tree", "pick", "log", "rock", "bush", "cactus", "decor", "portal", "ore",
+                                      "container", "crate"), k)
 
     def test_02_new_biomes_exist(self):
         for b in ("meadow", "dense_forest", "autumn_forest", "green_forest"):
@@ -436,7 +437,7 @@ class TestV012Biomes(unittest.TestCase):
                 if w.biome_at(x, y) == "snowy_mountains" and w.gen_object_kind(x, y, w.gen_tile(x, y)) == "cave_entrance":
                     caves += 1
         self.assertGreater(caves, 0)                                  # yalnızca küçük girişler
-        self.assertEqual(NATURE["cave_entrance"]["type"], "decor")
+        self.assertIn(NATURE["cave_entrance"]["type"], ("decor", "portal"))   # v0.2.0'da gerçek geçit
 
     def test_11_fauna_per_biome(self):
         for biome in ("desert", "snowy_forest", "snowy_mountains"):
@@ -829,14 +830,14 @@ class TestV014Special(unittest.TestCase):
 
     def test_01_special_infrastructure(self):
         self.assertGreaterEqual(BIOME_REV, 4)
-        impl = special_biomes(implemented_only=True)
+        impl = [b for b in special_biomes(implemented_only=True) if not BIOMES[b].get("underground")]
         self.assertEqual(set(impl), {"volcanic", "mushroom_forest"})
         for bid in impl:
             for f in SPECIAL_FIELDS + REQUIRED:
                 self.assertIn(f, BIOMES[bid], (bid, f))
 
     def test_02_future_special_registered_not_active(self):
-        future = ["crystal_caverns", "ancient_forest", "luminous_forest", "ashlands", "frozen_caverns",
+        future = ["ancient_forest", "luminous_forest", "ashlands",       # kristal/donmuş mağaralar v0.2.0'da yeraltında
                   "blossom_valley", "red_canyon", "coral_shores", "deep_mire", "forgotten_ruins",
                   "waterfall_valley", "starfall_fields"]
         allsp = special_biomes()

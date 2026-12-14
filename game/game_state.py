@@ -15,6 +15,7 @@ from .items import ITEMS, name as item_name, is_consumable
 from .recipes import RECIPE_BY_ID, STATIONS, MAX_QUEUE
 from .world import World, OBJ_SPECS, REGROW, STRUCTURES, STORAGE, ROTATABLE, BUSH_KINDS
 from .nature import NATURE
+from .underground_play import UndergroundMixin
 
 
 HOTBAR = 6
@@ -37,7 +38,7 @@ BUILD_PIECES = ["wood_floor", "wood_wall", "wood_door", "wood_roof", "bed", "tab
 DIRS = {"up": (0, 1), "down": (0, -1), "left": (-1, 0), "right": (1, 0)}
 
 
-class Game:
+class Game(UndergroundMixin):
     def __init__(self, seed=None, mode="infinite", name=None, options=None):
         self.seed = parse_seed(seed)
         self.mode = mode if mode in MODES else "infinite"
@@ -74,6 +75,7 @@ class Game:
         self._init_v004()
         self.health = Health(self)
         self._init_beta()
+        self._init_underground()
 
     def sound(self, name):
         if len(self.sounds) < 8:
@@ -86,6 +88,8 @@ class Game:
 
     def darkness(self):
         """0 = tam aydınlık, ~0.82 = en karanlık. Kıyamet modunda gece uzar."""
+        if getattr(self, "depth", 0) > 0:
+            return 0.9                    # yeraltı: güneş yok (ekran yine de tam karartılmaz)
         t = self.time
         e = self.rules["night_ext"]
         if 0.30 + e <= t <= 0.70 - e:
@@ -169,7 +173,13 @@ class Game:
         p.invuln = max(0.0, p.invuln - dt)
         p.hurt_flash = max(0.0, p.hurt_flash - dt)
         self._run_req = run
-        self._move_player(dt, mx, my)
+        if self.ride:
+            self._update_ride(dt, mx, my)
+        elif self.world.tile_at(int(p.x // TILE), int(p.y // TILE)) == ICE:
+            self._move_on_ice(dt, mx, my)
+        else:
+            self._slide = [0.0, 0.0]
+            self._move_player(dt, mx, my)
         self._chunk_t = getattr(self, "_chunk_t", 0.0) - dt
         # Yakın 3×3 her kare garanti; dış halka 0.1 sn'de en fazla bir chunk (ana döngüyü bloke etmez)
         budget = 0
@@ -194,8 +204,10 @@ class Game:
             self.world.update_regrowth(self.play_time, self._tile_occupied)
             self.update_status()
             self.update_journal()
+            self._scan_markers()
         self._update_fx(dt)
         self._lava_check(dt)
+        self._update_underground(dt)
         if p.health <= 0:
             self._die()
 
@@ -366,6 +378,12 @@ class Game:
         if self.game_over:
             return False
         p = self.player
+        if getattr(self, "depth", 0) > 0:          # yeraltında ölünce yüzeyde doğarsın
+            self.ride = None
+            self.world = self.surface
+            self.depth = 0
+            self.layer_changed = True
+            self.animals.animals = []
         p.x, p.y = self.respawn_point()
         self.world.ensure_chunks(p.x, p.y, C.CHUNK_LOAD_R, C.CHUNK_KEEP_R, budget=99)
         p.health = 70.0
@@ -430,6 +448,9 @@ class Game:
         if self.dead or p.action_cd > 0:
             return
         p.action_cd = C.ACTION_COOLDOWN * self.health.effects["cd"]
+        if self.ride:
+            self.stop_ride()
+            return
         dmg, reach = self._weapon_damage()
         fx, fy = self.front_point(20 + reach)
         a = self.animals.nearest_to_point(fx, fy, 30 + reach)
@@ -441,6 +462,8 @@ class Game:
         obj = self.find_target_object()
         if obj:
             self._interact_object(obj)
+            return
+        if self.dig_wall(*self.front_tile()):
             return
         if self.world.water_near(p.x, p.y, C.INTERACT_RANGE * 0.8):
             self.drink()
@@ -538,7 +561,8 @@ class Game:
                         self.sound("fall")
                     else:
                         w.remove_object(obj)
-                        w.schedule(now, spec["regrow"], obj["id"], "respawn")
+                        if spec.get("regrow"):
+                            w.schedule(now, spec["regrow"], obj["id"], "respawn")
         elif t == "rock":
             if self._hit_resource(obj, "pickaxe", False, "Bunu kırmak için kazma gerekli."):
                 self.burst(cx, cy, (0.6, 0.6, 0.62), 4)
@@ -551,7 +575,8 @@ class Game:
             if self.give(self._roll(spec), cx, cy):
                 self.burst(cx, cy, (0.4, 0.7, 0.3), 3)
                 w.remove_object(obj)
-                w.schedule(now, spec["regrow"], obj["id"], "respawn")
+                if spec.get("regrow"):
+                    w.schedule(now, spec["regrow"], obj["id"], "respawn")
                 self.sound("gather")
                 if spec.get("touch_poison") and self.rules["needs"] and self.rng.random() < spec["touch_poison"]:
                     self.health.add("poison")
@@ -585,6 +610,14 @@ class Game:
                     self.drop_items(self._roll(spec), cx, cy)
                     w.remove_object(obj)
                     w.schedule(now, spec["regrow"], obj["id"], "respawn")
+        elif t == "portal":
+            self._interact_portal(obj)
+        elif t == "ore":
+            self._interact_ore(obj, cx, cy)
+        elif t == "container":
+            self._open_container(obj)
+        elif t == "crate":
+            self._break_crate(obj, cx, cy)
         else:
             self.msg(spec.get("info", spec["name"]), 2.5)
 
@@ -593,6 +626,9 @@ class Game:
         w = self.world
         now = self.play_time
         cx, cy = (obj["tx"] + 0.5) * TILE, (obj["ty"] + 0.5) * TILE
+        if k == "minecart":
+            self.start_ride(obj)
+            return
         spec = NATURE.get(k)
         if spec:
             self._interact_nature(obj, spec, cx, cy)
@@ -713,6 +749,8 @@ class Game:
         info = ITEMS[it]
         if is_consumable(it):
             self.eat(self.hotbar_index)
+        elif info.get("scroll"):
+            self.use_scroll(self.hotbar_index)
         elif info.get("use") == "fill_water":
             self.fill_bowl(self.hotbar_index)
         elif info["cat"] == "placeable":
@@ -837,6 +875,8 @@ class Game:
     def craft_status(self, rid):
         """'ok', 'materials', 'station' veya 'queue'."""
         r = RECIPE_BY_ID[rid]
+        if r.get("hidden") and r["id"] not in getattr(self, "unlocked", ()):
+            return "locked"
         if self.rules["creative"]:
             return "queue" if len(self.craft_queue) >= MAX_QUEUE else "ok"
         if not self.near_station(r["station"]):
@@ -952,13 +992,14 @@ class Game:
 
     # --- yatak / sandalye / kamp ateşi
     def respawn_point(self):
-        bed = self.world.objects.get(self.spawn_bed) if self.spawn_bed else None
+        surf = getattr(self, "surface", self.world)
+        bed = surf.objects.get(self.spawn_bed) if self.spawn_bed else None
         if bed:
             for dx, dy in ((0, -1), (1, 0), (-1, 0), (0, 1), (1, -1), (-1, -1), (1, 1), (-1, 1)):
                 x, y = (bed["tx"] + dx + 0.5) * TILE, (bed["ty"] + dy + 0.5) * TILE
-                if not self.world.collides(x, y, self.player.radius):
+                if not surf.collides(x, y, self.player.radius):
                     return x, y
-        return self.world.spawn_px
+        return surf.spawn_px
 
     def use_bed(self, bed):
         self.spawn_bed = bed["id"]
@@ -1007,14 +1048,16 @@ class Game:
     def campfire_action(self, obj, action):
         """action: 'fuel' | 'cook' | 'extinguish'"""
         if action == "fuel":
-            if self.inventory.count("wood") <= 0:
-                self.msg("Odun yok.", 1.5)
+            fuel = "coal" if self.inventory.count("coal") > 0 else "wood"
+            if self.inventory.count(fuel) <= 0:
+                self.msg("Odun ya da kömür yok.", 1.5)
                 return False
-            if obj["data"].get("fuel", 0) > C.MAX_FUEL - C.FUEL_PER_WOOD:
+            amount = C.FUEL_PER_WOOD * (2 if fuel == "coal" else 1)       # kömür iki kat uzun yanar
+            if obj["data"].get("fuel", 0) > C.MAX_FUEL - amount:
                 self.msg("Ateş zaten dolu.", 1.5)
                 return False
-            self.inventory.remove("wood", 1)
-            obj["data"]["fuel"] = obj["data"].get("fuel", 0) + C.FUEL_PER_WOOD
+            self.inventory.remove(fuel, 1)
+            obj["data"]["fuel"] = obj["data"].get("fuel", 0) + amount
             obj["state"] = "lit"
             self.world.lit_campfires.add(obj["id"])
             self.sound("fire")
@@ -1182,7 +1225,7 @@ class Game:
         self.running = False
         self.game_over = False
         if not hasattr(self, "journal"):
-            self.journal = {"biomes": {}, "creatures": {}, "items": {}, "events": []}
+            self.journal = {"biomes": {}, "creatures": {}, "items": {}, "events": [], "depths": {}}
         self._journal_t = 0.0
 
     def set_option(self, key, value):
@@ -1238,7 +1281,7 @@ class Game:
         return self.journal
 
     def journal_load(self, data):
-        j = {"biomes": {}, "creatures": {}, "items": {}, "events": []}
+        j = {"biomes": {}, "creatures": {}, "items": {}, "events": [], "depths": {}}
         for k in j:
             if isinstance(data.get(k), type(j[k])):
                 j[k] = data[k]
@@ -1248,7 +1291,7 @@ class Game:
     def to_save(self):
         return {
             "game_version": C.VERSION,
-            "worldgen_version": self.world.gen_version,
+            "worldgen_version": self.surface.gen_version,
             "world_info": self.world_info,
             "seed": self.seed,
             "time": self.time,
@@ -1261,10 +1304,11 @@ class Game:
             "player": self.player.to_dict(),
             "inventory": self.inventory.to_list(),
             "hotbar_index": self.hotbar_index,
-            "world": self.world.to_save(),
+            "world": self.surface.to_save(),
+            "underground": self.underground_dump(),
             "animals": self.animals.to_list(),
             "craft_queue": self.craft_queue,
-            "spawn_bed": self.spawn_bed if self.spawn_bed in self.world.objects else None,
+            "spawn_bed": self.spawn_bed if self.spawn_bed in self.surface.objects else None,
             "health": self.health.to_dict(),
         }
 
@@ -1325,6 +1369,7 @@ class Game:
         g.health.load(data.get("health", {}))
         g._init_beta()
         g.journal_load(data.get("journal", {}))
+        g._init_underground(data.get("underground", {}))
         if data.get("_rebuild_regrow"):
             g._rebuild_regrow()
         if g.player.health <= 0:

@@ -11,6 +11,7 @@ import unittest
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from game import config as C
+from game.items import ITEMS
 from game.config import TILE
 from game.game_state import Game
 from game.inventory import Inventory
@@ -464,7 +465,7 @@ class TestV002(unittest.TestCase):
         tree = place_next_to(g, "tree")
         g.interact()
         self.assertEqual(tree["hp"], 5)
-        self.assertEqual(g.inventory.slots[idx][2], 60)     # yanlış araç aşınmaz
+        self.assertEqual(g.inventory.slots[idx][2], ITEMS["pickaxe"]["durability"])     # yanlış araç aşınmaz
 
     def test_boulder_needs_more_hits(self):
         g = self.g
@@ -1447,7 +1448,8 @@ class TestV010(unittest.TestCase):
 
     def test_biome_registry_and_rarity(self):
         from game.biomes import BIOMES
-        self.assertEqual(sum(1 for b in BIOMES.values() if not b["special"]), 12)
+        surface = [b for b in BIOMES.values() if not b.get("underground")]
+        self.assertEqual(sum(1 for b in surface if not b["special"]), 12)
         self.assertEqual(sum(1 for b in BIOMES.values() if b["special"]), 14)
         w = World(55)
         counts = {}

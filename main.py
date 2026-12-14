@@ -263,7 +263,16 @@ class GameScreen(Screen):
             tags.append("Oturuyor")
         if g.running:
             tags.append("Koşuyor")
-        head = "%s  [color=c8e0a0]%s[/color]" % (g.clock_text() + (" · Gece" if g.is_night() else ""), g.biome_name())
+        if g.ride:
+            tags.append("Arabada")
+        if g.depth > 0:
+            from game.biomes import GAS_FLOOR
+            if g.world.tile_at(int(g.player.x // 32), int(g.player.y // 32)) == GAS_FLOOR:
+                tags.append("[color=b8f070]Zehirli gaz![/color]")
+            head = "%s  [color=e0c070]%d. Katman[/color] · [color=c8e0a0]%s[/color]" % (g.clock_text(), g.depth,
+                                                                                          g.biome_name())
+        else:
+            head = "%s  [color=c8e0a0]%s[/color]" % (g.clock_text() + (" · Gece" if g.is_night() else ""), g.biome_name())
         self.clock.text = head + ("\n[size=13]" + " · ".join(tags) + "[/size]" if tags else "")
         if g.build is not None:
             self.build_bar.update()

@@ -17,6 +17,15 @@ from .biomes import (DEEP, WATER, SAND, GRASS, FOREST, ROCKY, MOUNTAIN, MEADOW, 
                      BLOCKING, BIOMES, BIOME_REV, START_CALM_R, TILE_INFO, classify, realized, flora_pick)
 from .nature import NATURE
 
+# v0.2.0: biyoma göre mağara girişi olasılığı (hücre başına) ve görünümü
+ENTRANCE_P = {"green_forest": 0.22, "meadow": 0.12, "dense_forest": 0.3, "autumn_forest": 0.25, "desert": 0.35,
+              "snowy_forest": 0.25, "snowy_mountains": 0.6, "swamp": 0.3, "rocky_mountains": 0.65,
+              "tropical_forest": 0.28, "volcanic": 0.55, "mushroom_forest": 0.45}
+ENTRANCE_STYLE = {"desert": "sand", "snowy_forest": "snow", "snowy_mountains": "snow", "swamp": "swamp",
+                  "volcanic": "volcanic", "mushroom_forest": "mushroom", "dense_forest": "forest",
+                  "green_forest": "forest", "autumn_forest": "forest", "tropical_forest": "forest", "meadow": "forest"}
+ENTRANCE_TILES = {GRASS, FOREST, ROCKY, MEADOW, LEAVES, MOSS, SNOW, DUNE, SAND, DRY, MUD, JUNGLE, ASH, BASALT, MYCEL}
+
 BUSH_KINDS = {"bush"} | {k for k, v in NATURE.items() if v["type"] == "bush"}
 GLOW_KINDS = {k for k, v in NATURE.items() if v.get("light")}
 
@@ -45,11 +54,14 @@ OBJ_SPECS = {
     "chair":      {"hp": 8, "block": False},
     "shelf":      {"hp": 10, "block": True},
     "lamp":       {"hp": 8, "block": True},
+    "rail":       {"hp": 6, "block": False, "floor": True},
+    "minecart":   {"hp": 10, "block": False},
+    "rail_stop":  {"hp": 8, "block": False},
 }
 for _k, _n in NATURE.items():
     OBJ_SPECS.setdefault(_k, {"hp": _n["hp"], "block": _n.get("block", False)})
 STRUCTURES = {"campfire", "wood_floor", "wood_wall", "wood_door", "chest", "workbench",
-              "wood_roof", "bed", "table", "chair", "shelf", "lamp"}
+              "wood_roof", "bed", "table", "chair", "shelf", "lamp", "rail", "minecart", "rail_stop"}
 ROTATABLE = {"wood_wall", "wood_door", "bed"}
 STORAGE = {"chest": 12, "shelf": 4}
 LAMP_LIGHT = 170.0
@@ -132,6 +144,7 @@ class World:
         self.s_cliff = derive_seed(seed, "cliff")
         self.s_pass = derive_seed(seed, "pass")
         self.s_oasis = derive_seed(seed, "oasis")
+        self.s_cave = derive_seed(seed, "cave-entrances")
         self.chunk_rev = {}      # (cx, cy) -> biyom revizyonu (ilk üretildiği sürüm)
         self._bcache = {}        # biyom hücresi önbelleği (4×4 karo)
         self.chunks = {}         # (cx, cy) -> bytearray(CHUNK*CHUNK)
@@ -369,9 +382,27 @@ class World:
             return MYCEL
         return FOREST if moist > 0.53 else GRASS
 
+    def entrance_at(self, tx, ty, tile):
+        """v0.2.0: biyoma uygun doğal mağara girişleri (40×40 karo hücre başına en fazla bir)."""
+        if tile not in ENTRANCE_TILES:
+            return False
+        cs = 40
+        cx, cy = tx // cs, ty // cs
+        hx = cx * cs + 4 + int(hash2(self.s_cave, cx, cy) * (cs - 8))
+        hy = cy * cs + 4 + int(hash2(self.s_cave + 1, cx, cy) * (cs - 8))
+        if (tx, ty) != (hx, hy):
+            return False
+        sx, sy = self.spawn_tile if hasattr(self, "spawn_tile") else (10 ** 9, 10 ** 9)
+        if abs(tx - sx) < 6 and abs(ty - sy) < 6:
+            return False
+        p = ENTRANCE_P.get(self.biome_at(tx, ty), 0.2)
+        return hash2(self.s_cave + 2, cx, cy) < p
+
     def gen_object_kind(self, tx, ty, tile):
         r = hash2(self.s_obj, tx, ty)
         if self.gen_version != 1 and self.rev_at(tx, ty) > 0:
+            if self.rev_at(tx, ty) >= 5 and self.entrance_at(tx, ty, tile):
+                return "cave_entrance"
             return flora_pick(self.biome_at(tx, ty), tile, r)
         if tile == FOREST:
             if r < 0.15: return "tree"
@@ -485,6 +516,10 @@ class World:
         ch = self.chunks.get(c)
         if ch is not None:
             ch[(ty & 15) * CHUNK + (tx & 15)] = t
+        # çizim önbelleği: bu chunk ve komşuları (duvar ön yüzü komşuya bağlı) yeniden çizilmeli
+        d = self.__dict__.setdefault("dirty_chunks", set())
+        d.add(c)
+        d.add(self.chunk_of(tx, ty + 1))
 
     # ------------------------------------------------------------ başlangıç noktası
     def _find_spawn(self):
@@ -544,6 +579,8 @@ class World:
         """Deterministik tür varyasyonu (v0.0.5): mantarların ~%25'i zehirli."""
         if obj["kind"] == "mushroom" and hash2(self.s_obj + 5, obj["tx"], obj["ty"]) < 0.25:
             obj["data"]["toxic"] = True
+        elif obj["kind"] == "cave_entrance" and getattr(self, "depth", 0) == 0:
+            obj["data"]["v"] = ENTRANCE_STYLE.get(self.biome_at(obj["tx"], obj["ty"]), "rock")
 
     def _new_obj(self, oid, kind, tx, ty):
         return {"id": oid, "kind": kind, "tx": tx, "ty": ty,
@@ -660,6 +697,9 @@ class World:
     def can_place(self, kind, tx, ty):
         if not self.in_bounds(tx, ty) or self.tile_at(tx, ty) in BLOCKING_TILES:
             return False
+        if kind in ("minecart", "rail_stop"):
+            f = self.floor_at(tx, ty)
+            return bool(f and f["kind"] == "rail") and (tx, ty) not in self.tile_obj
         if OBJ_SPECS[kind].get("floor"):
             return (tx, ty) not in self.floors and not self._blocking_natural(tx, ty)
         if OBJ_SPECS[kind].get("roof"):
@@ -687,6 +727,21 @@ class World:
         if kind == "lamp":
             self.lamps.add(oid)
         return obj
+
+    def is_rail(self, tx, ty):
+        f = self.floor_at(tx, ty)
+        return bool(f and f["kind"] == "rail")
+
+    def rail_mask(self, tx, ty):
+        """(sol, sağ, alt, üst) ray komşuları."""
+        return (self.is_rail(tx - 1, ty), self.is_rail(tx + 1, ty), self.is_rail(tx, ty - 1), self.is_rail(tx, ty + 1))
+
+    def move_object(self, obj, tx, ty):
+        layer = self.layer_of(obj["kind"])
+        if layer.get((obj["tx"], obj["ty"])) == obj["id"]:
+            del layer[(obj["tx"], obj["ty"])]
+        obj["tx"], obj["ty"] = tx, ty
+        layer[(tx, ty)] = obj["id"]
 
     def wall_mask(self, tx, ty):
         """Duvar/kapı komşuları: (sol, sağ, alt, üst) birleşimi için."""

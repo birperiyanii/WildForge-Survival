@@ -76,4 +76,45 @@ NATURE = {
     "mushroom_purple": {"name": "Mor Mantar", "type": "pick", "hp": 1, "regrow": 450.0, "drops": {"purple_mushroom": 1}},
 }
 
+# ---------------------------------------------------------------- v0.2.0 yeraltı
+NATURE.update({
+    "cave_entrance": {"name": "Mağara Girişi", "type": "portal", "hp": 99, "block": True, "to": 1,
+                      "info": "Karanlık bir mağara girişi."},
+    "cave_hole": {"name": "Derin Çukur", "type": "portal", "hp": 99, "block": False, "to": "+1",
+                  "info": "Aşağıya inen doğal bir çukur."},
+    "cave_up": {"name": "Tırmanma İpi", "type": "portal", "hp": 99, "block": False, "to": "-1",
+                "info": "Yukarı çıkan ip."},
+    "stalagmite": {"name": "Sarkıt", "type": "rock", "hp": 6, "block": True, "drops": {"stone": 2}},
+    "cave_roots": {"name": "Yeraltı Kökleri", "type": "pick", "hp": 1, "regrow": 900.0, "drops": {"fiber": 2}},
+    "toxic_shroom": {"name": "Zehirli Mağara Mantarı", "type": "pick", "hp": 1, "regrow": 900.0,
+                     "drops": {"toxic_mushroom": 1}, "touch_poison": 0.3},
+    "supply_crate": {"name": "Eski Maden Sandığı", "type": "crate", "hp": 3, "block": True},
+    "mine_support": {"name": "Eski Maden Desteği", "type": "log", "hp": 4, "block": True, "regrow": None,
+                     "drops": {"wood": 2}},
+    "ancient_pillar": {"name": "Antik Sütun", "type": "decor", "hp": 99, "block": True,
+                       "info": "Üzerinde silinmiş yazılar olan eski bir sütun."},
+    "ruin_statue": {"name": "Unutulmuş Heykel", "type": "decor", "hp": 99, "block": True,
+                    "info": "Kim olduğu bilinmeyen bir figür. Taşı binlerce yıllık."},
+    "artifact_pile": {"name": "Antik Kalıntı", "type": "pick", "hp": 1, "regrow": None,
+                      "drops": {"ancient_coin": 2}, "bonus": {"relic": (0.35, 1)}},
+    "crystal_cluster": {"name": "Büyük Kristal", "type": "rock", "hp": 18, "block": True,
+                        "drops": {"crystal_ore": 1, "crystal_shard": 2}, "light": 90.0},
+    "ice_pillar": {"name": "Buz Sütunu", "type": "rock", "hp": 8, "block": True, "drops": {"stone": 1}},
+    "ice_crystal": {"name": "Buz Kristali", "type": "pick", "hp": 1, "regrow": None,
+                    "drops": {"crystal_shard": 1}, "light": 40.0},
+    "old_chest": {"name": "Terk Edilmiş Sandık", "type": "container", "hp": 99, "block": True},
+})
+
+
+def _ores():
+    from .ores import ORES, ORE_KIND
+    for oid, o in ORES.items():
+        NATURE[ORE_KIND[oid]] = {"name": o["name"] + " Damarı", "type": "ore", "hp": o["hp"], "block": True,
+                                 "ore": oid, "regrow": o["regrow"]}
+
+
+TREE_KINDS = {"tree"} | {k for k, v in NATURE.items() if v["type"] == "tree"}
+
+
+_ores()
 TREE_KINDS = {"tree"} | {k for k, v in NATURE.items() if v["type"] == "tree"}

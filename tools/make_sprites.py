@@ -1775,6 +1775,491 @@ def _(c):
     mush(PURP, [(3, 3), (7, 2), (5, 5)])(c)
 
 
+
+# =====================================================================  v0.2.0 YERALTI
+CAVE_G = ramp("1e1c22", "2c2a32", "3c3a44", "4e4c56", "64626c", "7e7c86")
+DIRT_G = ramp("2a1c12", "3c2a1a", "503a24", "644a30", "7a5c3e", "927254")
+DEEPF_G = ramp("141824", "1c2232", "262e42", "323c52", "424e64", "566278")
+ANC_G = ramp("3a3226", "524636", "6a5c48", "84745c", "9c8c72", "b8a88c")
+ROCKW = ramp("15141a", "201f26", "2e2c35", "3e3c46", "504e58", "66646e")
+GAS_G = ramp("1e2a14", "2c3c1c", "3e5226", "526a30", "6c8a3e", "8eaa54")
+ORE_COL = {"copper_ore": ("e8904c", "a8521e"), "tin_ore": ("d8dce0", "8a9096"), "coal": ("1a1a1e", "0a0a0c"),
+           "iron_ore": ("d89a78", "8a5a44"), "silver_ore": ("eef2f6", "a8b0bc"), "gold_ore": ("ffd84a", "c8981c"),
+           "diamond": ("c8f6ff", "6ad0e8"), "emerald": ("5ef09a", "1c9a50"), "ruby": ("ff5a6a", "b01c30"),
+           "sapphire": ("6a8aff", "2236b8"), "amethyst": ("c88aff", "7a3ac8"), "obsidian": ("6a5a8c", "221a36"),
+           "crystal_ore": ("a8e8ff", "3e82c8"), "starstone": ("fff6b0", "e0a0ff")}
+
+
+def cave_tiles():
+    for v in range(4):
+        def cfloor(c, v=v):
+            ground(c, CAVE_G, 0.55, 0.3, clumps=2, clump_r=CAVE_G, specks=[(CAVE_G[5], 4), (CAVE_G[0], 5)])
+        TILES.setdefault("cave_floor", []).append(tile(cfloor, 300 + v))
+
+        def dirt(c, v=v):
+            ground(c, DIRT_G, 0.55, 0.35, clumps=3, clump_r=DIRT_G, specks=[(DIRT_G[5], 4), (CAVE_G[3], 3)])
+            if v == 1:
+                c.line(2, 12, 7, 10, ramp("3a2a14", "5a4020", "7a5a30")[1])
+        TILES.setdefault("dirt_floor", []).append(tile(dirt, 310 + v))
+
+        def deepf(c, v=v):
+            ground(c, DEEPF_G, 0.5, 0.3, clumps=2, clump_r=DEEPF_G, specks=[(DEEPF_G[5], 4), (DEEPF_G[0], 4)])
+        TILES.setdefault("deep_floor", []).append(tile(deepf, 320 + v))
+
+        def wall(c, v=v):
+            ground(c, ROCKW, 0.45, 0.35, specks=[(ROCKW[5], 4), (ROCKW[0], 6)])
+        TILES.setdefault("cave_wall", []).append(tile(wall, 330 + v))
+
+        def wall_face(c, v=v, R=ROCKW):
+            for y in range(16):
+                for x in range(16):
+                    t = y / 15.0
+                    base = 0.7 - 0.45 * t + (0.1 if (x + v * 3) % 7 == 0 else 0)
+                    c.put(x, y, c._shade(R, x, y, base + (c.rng.random() - 0.5) * 0.16))
+            c.hline(0, 15, 0, R[5])
+            for x in range(2, 16, 6):
+                c.vline(x + v % 3, 3, 15, R[0])
+        TILES.setdefault("cave_wall_face", []).append(tile(wall_face, 340 + v))
+
+        def crys(c, v=v):
+            ground(c, ramp("142a48", "1c3a62", "26507e", "326898", "4a86b4", "6aa8d0"), 0.5, 0.3,
+                   specks=[(hexc("bfefff"), 5), (hexc("0c1a30"), 4)])
+        TILES.setdefault("crystal_floor", []).append(tile(crys, 350 + v))
+
+        def anc(c, v=v):
+            for y in range(16):
+                for x in range(16):
+                    edge = x % 8 == 0 or (y % 8 == 0)
+                    val = 0.25 if edge else 0.55 + (c.rng.random() - 0.5) * 0.15 + 0.05 * ((x // 8 + y // 8) % 2)
+                    c.put(x, y, c._shade(ANC_G, x, y, val))
+            if v == 2:
+                c.line(3, 3, 6, 9, ANC_G[0])
+        TILES.setdefault("ancient_floor", []).append(tile(anc, 360 + v))
+
+        def awall(c, v=v):
+            for y in range(16):
+                for x in range(16):
+                    row = y // 4
+                    edge = y % 4 == 0 or (x + row * 4) % 8 == 0
+                    c.put(x, y, c._shade(ANC_G, x, y, 0.2 if edge else 0.42 + (c.rng.random() - 0.5) * 0.1))
+        TILES.setdefault("ancient_wall", []).append(tile(awall, 370 + v))
+
+        def awall_face(c, v=v):
+            for y in range(16):
+                for x in range(16):
+                    row = y // 4
+                    edge = y % 4 == 0 or (x + row * 4) % 8 == 0
+                    t = y / 15.0
+                    c.put(x, y, c._shade(ANC_G, x, y, (0.18 if edge else 0.62 - 0.3 * t) + (c.rng.random() - 0.5) * 0.08))
+        TILES.setdefault("ancient_wall_face", []).append(tile(awall_face, 380 + v))
+
+        def secret(c, v=v):
+            awall(c)
+            c.line(4, 2, 7, 8, ANC_G[0]); c.line(7, 8, 5, 14, ANC_G[0]); c.line(7, 8, 11, 10, ANC_G[0])
+        TILES.setdefault("secret_wall", []).append(tile(secret, 390 + v))
+
+        def secret_face(c, v=v):
+            awall_face(c)
+            c.line(4, 2, 7, 8, ANC_G[0]); c.line(7, 8, 5, 14, ANC_G[0]); c.line(7, 8, 11, 10, ANC_G[0])
+        TILES.setdefault("secret_wall_face", []).append(tile(secret_face, 400 + v))
+
+        def gas(c, v=v):
+            ground(c, GAS_G, 0.5, 0.3, specks=[(GAS_G[5], 6), (hexc("c8e86a"), 2)])
+            for _ in range(2):
+                x, y = c.rng.randint(2, 12), c.rng.randint(2, 12)
+                c.blob(x + 1, y + 1, 1.5, 1.5, GAS_G, light=0.9, noise=0)
+        TILES.setdefault("gas_floor", []).append(tile(gas, 410 + v))
+
+        def cracked(c, v=v):
+            ground(c, DEEPF_G, 0.52, 0.3, specks=[(DEEPF_G[5], 3)])
+            x, y = 3 + v, 2
+            for _ in range(5):
+                nx, ny = x + c.rng.randint(-2, 3), y + c.rng.randint(2, 4)
+                c.line(x, y, nx, ny, hexc("05060a"))
+                x, y = nx, ny
+            c.line(2, 8, 13, 6, hexc("05060a"))
+        TILES.setdefault("cracked", []).append(tile(cracked, 420 + v))
+
+        def rubble(c, v=v):
+            ground(c, CAVE_G, 0.35, 0.2)
+            for _ in range(6):
+                c.blob(c.rng.randint(2, 13), c.rng.randint(2, 13), c.rng.uniform(1.5, 3), c.rng.uniform(1.2, 2.4),
+                       STONE, light=0.55)
+        TILES.setdefault("rubble", []).append(tile(rubble, 430 + v))
+
+
+def entrance(style):
+    pal = {"rock": STONE, "snow": STONE, "sand": ramp("6a4a2c", "8a6440", "a88054", "c49c6c", "dcb888", "eed4a8"),
+           "swamp": ramp("1e2418", "2e3624", "3e4a32", "52603e", "68784c", "829460"),
+           "volcanic": ramp("16121a", "221c24", "2e2730", "3c343e", "4c434e", "5e5560"),
+           "mushroom": ramp("2e1e36", "3e2a48", "523a5c", "664a70", "7c5e84", "947698"),
+           "forest": ramp("2a2420", "3e3630", "564c42", "6e6456", "887e6e", "a49a88")}[style]
+
+    def fn(c):
+        c.blob(15, 13, 14, 9, pal, light=0.5, flat_bottom=20)
+        c.blob(15, 16, 8, 6, ramp("05050a", "0c0c14", "16161e"), light=0.2, noise=0.02, flat_bottom=21)
+        c.speckle(3, 8, 27, 18, [pal[4], pal[1]], 10)
+        if style == "snow":
+            c.blob(14, 5, 10, 3, ramp("8c9cb4", "c4d2e2", "eef4fa", "ffffff"), light=0.85, noise=0.04)
+        elif style == "forest":
+            for x in (5, 9, 21, 25):
+                c.line(x, 6, x + 1, 12, LEAF[2]); c.put(x, 5, LEAF[4])
+        elif style == "swamp":
+            c.speckle(4, 4, 26, 10, [hexc("4e7a3a"), hexc("6a9a4a")], 14)
+        elif style == "volcanic":
+            c.speckle(9, 14, 21, 20, [hexc("f47018"), hexc("ffa830")], 6)
+        elif style == "mushroom":
+            c.blob(6, 6, 3, 2, ramp("2a0a3a", "6a2088", "b05ac8", "d494e4"), light=0.6)
+            c.blob(24, 7, 2.5, 1.8, ramp("0e3a3a", "1e9090", "80ecd8"), light=0.7)
+        c.outline(0.5)
+    return fn
+
+
+for _st in ("rock", "snow", "sand", "swamp", "volcanic", "mushroom", "forest"):
+    _c = Canvas(30, 22, 500 + len(_st)); entrance(_st)(_c)
+    put_sprite("cave_entrance" if _st == "rock" else "cave_entrance_" + _st, _c)
+
+
+@sprite("cave_hole", 24, 16)
+def _hole(c):
+    c.blob(12, 8, 11, 7, ROCKW, light=0.45)
+    c.blob(12, 8.5, 8, 5, ramp("000000", "050508", "0a0a10"), light=0.2, noise=0)
+    c.speckle(2, 2, 22, 14, [ROCKW[5], ROCKW[4]], 8)
+    c.outline(0.5)
+
+
+@sprite("cave_up", 14, 30)
+def _rope(c):
+    c.blob(7, 26, 6, 3, ROCKW, light=0.5)
+    for y in range(0, 25):
+        x = 7 + int(math.sin(y * 0.5) * 1)
+        c.put(x, y, WOOD[3 + (y % 3 == 0)]); c.put(x + 1, y, WOOD[2])
+    for y in range(4, 24, 5):
+        c.hline(5, 9, y, WOOD[1])
+    c.outline(0.6)
+
+
+@sprite("stalagmite", 12, 18)
+def _stal(c):
+    c.shadow(6, 16, 5, 1.4)
+    for y in range(17):
+        hw = 1 + y * 0.28
+        for x in range(int(6 - hw), int(6 + hw) + 1):
+            c.put(x, y, c._shade(STONE, x, y, 0.35 + 0.4 * (1 - (x - (6 - hw)) / (2 * hw + 0.01))))
+    c.outline(0.55)
+
+
+@sprite("cave_roots", 16, 10)
+def _roots(c):
+    for x0 in (3, 7, 11):
+        x = x0
+        for y in range(10):
+            c.put(x, y, WOOD[1 + (y % 2)])
+            if y % 3 == 2:
+                x += c.rng.choice((-1, 1))
+    c.outline(0.6)
+
+
+@sprite("toxic_shroom", 12, 12)
+def _tox(c):
+    mush(ramp("2a3a0a", "4a6a14", "7aa020", "a8cc3c", "d4ec78"), [(3, 3), (7, 2), (5, 5)])(c)
+
+
+@sprite("supply_crate", 18, 16)
+def _crate(c):
+    c.shadow(9, 15, 8, 1.6)
+    c.box(2, 3, 15, 14, WOOD, top=0.75, front=0.5, top_h=4)
+    c.line(3, 7, 14, 13, WOOD[1]); c.hline(2, 15, 10, WOOD[1])
+    c.outline(0.5)
+
+
+@sprite("mine_support", 22, 26)
+def _support(c):
+    c.box(2, 3, 5, 25, WOOD, top=0.7, front=0.5, top_h=0)
+    c.box(16, 3, 19, 25, WOOD, top=0.7, front=0.5, top_h=0)
+    c.box(1, 1, 20, 5, WOOD, top=0.75, front=0.55, top_h=2)
+    c.outline(0.5)
+
+
+@sprite("ancient_pillar", 14, 30)
+def _pillar(c):
+    c.shadow(7, 28, 6, 1.6)
+    c.box(3, 4, 10, 28, ANC_G, top=0.7, front=0.5, top_h=0)
+    c.box(1, 1, 12, 5, ANC_G, top=0.8, front=0.6, top_h=2)
+    c.box(1, 26, 12, 29, ANC_G, top=0.7, front=0.5, top_h=1)
+    for y in range(8, 26, 4):
+        c.put(5, y, ANC_G[1]); c.put(8, y + 2, ANC_G[1])
+    c.outline(0.5)
+
+
+@sprite("ruin_statue", 16, 30)
+def _statue(c):
+    c.shadow(8, 28, 6, 1.6)
+    c.box(3, 22, 12, 29, ANC_G, top=0.7, front=0.5, top_h=2)
+    c.blob(8, 15, 4, 7, ANC_G, light=0.55)
+    c.blob(8, 6, 3, 3, ANC_G, light=0.6)
+    c.line(5, 12, 3, 17, ANC_G[2]); c.line(11, 12, 13, 17, ANC_G[2])
+    c.outline(0.5)
+
+
+@sprite("artifact_pile", 16, 10)
+def _artp(c):
+    c.blob(8, 6, 7, 3.4, ANC_G, light=0.5, flat_bottom=9)
+    for x, y in ((4, 4), (9, 3), (12, 5), (6, 6)):
+        c.put(x, y, GOLD[4]); c.put(x + 1, y, GOLD[3])
+    c.outline(0.5)
+
+
+@sprite("crystal_cluster", 24, 30)
+def _ccl(c):
+    R = ramp("1a3a6a", "2a5a9a", "3e82c8", "62a8e8", "9acaf8", "dcf0ff")
+    c.shadow(12, 28, 10, 2)
+    for bx, h, w in ((6, 18, 3), (12, 26, 4), (18, 16, 3), (9, 12, 2), (16, 10, 2)):
+        for y in range(h):
+            for x in range(bx - w, bx + w + 1):
+                if abs(x - bx) <= w * (1 - y / (h + 1)) + 0.3:
+                    c.put(x, 27 - y, R[min(5, 2 + (x < bx) * 2 + (y > h * 0.7))])
+    c.outline(0.5)
+
+
+@sprite("ice_pillar", 12, 26)
+def _icep(c):
+    R = ramp("4a7ea8", "6a9cc4", "8cbad8", "aed2e8", "cce4f2", "eaf6fc")
+    c.shadow(6, 24, 5, 1.4)
+    c.box(3, 2, 8, 24, R, top=0.85, front=0.55, top_h=2)
+    c.vline(4, 4, 22, R[5])
+    c.outline(0.5)
+
+
+@sprite("ice_crystal", 12, 12)
+def _icec(c):
+    R = ramp("4a7ea8", "8cbad8", "cce4f2", "ffffff")
+    for bx, h in ((4, 8), (7, 10), (9, 6)):
+        c.vline(bx, 11 - h, 11, R[2]); c.put(bx, 11 - h, R[3]); c.put(bx - 1, 11 - h // 2, R[1])
+    c.outline(0.6)
+
+
+@sprite("old_chest", 18, 15)
+def _ochest(c):
+    c.shadow(9, 14, 8, 1.6)
+    R = ramp("2a1a10", "40281a", "5a3a24", "744e30", "8e6440", "a87c52")
+    c.box(2, 4, 15, 13, R, top=0.7, front=0.5, top_h=4)
+    c.hline(2, 15, 8, GOLD[1]); c.rect(8, 7, 9, 10, GOLD[3])
+    c.speckle(2, 4, 15, 13, [MOSS_G[3]], 4)
+    c.outline(0.5)
+
+
+def ore_sprite(oid):
+    hi, lo = ORE_COL[oid]
+
+    def fn(c):
+        c.shadow(9, 13, 8, 2)
+        c.blob(9, 8, 7.5, 5.5, CAVE_G, light=0.55, flat_bottom=12)
+        pts = ((5, 6), (10, 5), (12, 9), (7, 10), (9, 8), (4, 9))
+        n = {"diamond": 3, "emerald": 3, "ruby": 3, "sapphire": 3, "starstone": 2, "crystal_ore": 4}.get(oid, 6)
+        for x, y in pts[:n]:
+            c.put(x, y, hexc(hi)); c.put(x + 1, y, hexc(lo)); c.put(x, y + 1, hexc(lo))
+            if n <= 4:
+                c.put(x - 1, y, hexc(hi)); c.put(x, y - 1, hexc("ffffff"))
+        c.outline(0.5)
+    return fn
+
+
+for _o in ORE_COL:
+    _c = Canvas(18, 15, 600 + len(_o)); ore_sprite(_o)(_c); put_sprite("ore_" + _o, _c)
+
+
+def rail_piece(name):
+    def fn(c):
+        tie = WOOD
+        steel = ramp("2a2a30", "55555e", "8a8a94", "c0c0c8")
+        conn = {"h": "lr", "v": "ud", "ne": "ur", "nw": "ul", "se": "dr", "sw": "dl", "x": "lrud"}[name]
+        for k in ("l", "r", "u", "d"):
+            if k not in conn:
+                continue
+            if k in "lr":
+                x0, x1 = (0, 8) if k == "l" else (8, 16)
+                for x in range(x0, x1, 4):
+                    c.rect(x, 4, x + 1, 11, tie[2])
+                c.hline(x0, x1 - 1, 5, steel[3]); c.hline(x0, x1 - 1, 10, steel[3])
+                c.hline(x0, x1 - 1, 6, steel[1]); c.hline(x0, x1 - 1, 11, steel[1])
+            else:
+                y0, y1 = (0, 8) if k == "u" else (8, 16)          # PNG yukarıdan aşağı: üst = dünyada kuzey
+                for y in range(y0, y1, 4):
+                    c.rect(4, y, 11, y + 1, tie[2])
+                c.vline(5, y0, y1 - 1, steel[3]); c.vline(10, y0, y1 - 1, steel[3])
+    return fn
+
+
+for _r in ("h", "v", "ne", "nw", "se", "sw", "x"):
+    _c = Canvas(16, 16, 700); rail_piece(_r)(_c)
+    # Canvas y aşağı; dünya y yukarı: "u" üst kenar → kaydederken ters çevrilir (put_sprite yukarıdan aşağı)
+    put_sprite("rail_" + _r, _c)
+
+
+@sprite("minecart", 18, 14)
+def _cart(c):
+    c.shadow(9, 13, 8, 1.4)
+    c.box(2, 2, 15, 10, STONE, top=0.6, front=0.45, top_h=3)
+    c.hline(2, 15, 5, ramp("4a2a14", "6a3a1c")[1])
+    for x in (4, 13):
+        c.blob(x, 11, 1.6, 1.6, ramp("15151c", "2a2a32", "4a4a52"), light=0.5, noise=0)
+    c.outline(0.5)
+
+
+@sprite("rail_stop", 16, 12)
+def _rstop(c):
+    c.box(3, 2, 12, 10, WOOD, top=0.7, front=0.5, top_h=3)
+    c.rect(4, 5, 11, 6, BERRY[3])
+    c.outline(0.5)
+
+
+def critter5(kind, frame):
+    if kind == "bat":
+        c = Canvas(16, 8, 51)
+        R = ramp("140e14", "241a26", "362838", "4a3a4e")
+        c.blob(8, 4, 2, 2, R, light=0.5, noise=0)
+        if frame == 0:
+            c.line(1, 1, 6, 4, R[2]); c.line(15, 1, 10, 4, R[2]); c.line(1, 1, 4, 5, R[1]); c.line(15, 1, 12, 5, R[1])
+        else:
+            c.line(1, 6, 6, 4, R[2]); c.line(15, 6, 10, 4, R[2])
+        c.put(7, 3, BERRY[3]); c.put(9, 3, BERRY[3])
+        c.outline(0.5)
+    elif kind in ("cave_beetle", "ice_beetle"):
+        R = ramp("101418", "1c242c", "2a3640", "3a4a56", "50626e") if kind == "cave_beetle" else \
+            ramp("2a4a6a", "4a7ea8", "8cbad8", "cce4f2", "eaf6fc")
+        c = Canvas(12 if kind == "cave_beetle" else 16, 9, 52)
+        w = c.w
+        c.shadow(w / 2, 8, w / 2 - 1, 1)
+        c.blob(w / 2, 4.5, w / 2 - 2, 2.8, R, light=0.65)
+        c.vline(int(w / 2), 2, 7, R[0])
+        for x in range(2, w - 2, 3):
+            c.put(x - frame, 8, R[0]); c.put(x + frame, 1, R[0])
+        c.outline(0.55)
+    elif kind == "cave_rat":
+        c = Canvas(14, 9, 53)
+        R = ramp("2a2420", "443a32", "5e5248", "786a5e", "948678")
+        c.shadow(7, 8, 5, 1)
+        c.blob(6, 5, 4, 2.4, R, light=0.6); c.blob(10.5, 4.5, 2, 1.8, R, light=0.7)
+        c.line(2, 5, 0, 7 - frame, hexc("c8a0a0")); c.put(11, 3, hexc("15151c")); c.put(12, 2, R[4])
+        c.outline(0.55)
+    elif kind == "blind_salamander":
+        c = Canvas(16, 7, 54)
+        R = ramp("8a6a6a", "b48e8a", "d8b0aa", "f0d0c8", "fff0ea")
+        c.blob(8, 3.5, 4.5, 1.6, R, light=0.65); c.blob(13, 3.2, 2, 1.4, R, light=0.7)
+        c.line(4, 4, 0, 4 + frame, R[2])
+        for lx in (6, 10):
+            c.put(lx - frame, 6, R[1]); c.put(lx + frame, 1, R[1])
+        c.outline(0.55)
+    elif kind == "cave_spider":
+        c = Canvas(16, 12, 55)
+        R = ramp("0e0a0e", "1e1620", "2e2232", "403246", "56465e")
+        c.shadow(8, 11, 6, 1)
+        c.blob(8, 6, 3.5, 3, R, light=0.55); c.blob(8, 3, 2, 1.6, R, light=0.6)
+        for k, (ex, ey) in enumerate(((1, 2), (0, 7), (2, 11), (15, 2), (16, 7), (14, 11))):
+            c.line(8, 6, ex + (frame if k % 2 else -frame), ey, R[1])
+        c.put(7, 2, BERRY[4]); c.put(9, 2, BERRY[4])
+        c.outline(0.5)
+    elif kind == "cave_lurker":
+        c = Canvas(28, 22, 56)
+        R = ramp("140e1e", "22182e", "322444", "44345a", "5a4872", "74608e")
+        quad(c, R, (13, 11, 9, 6), (22, 9, 4.5), (7, 10, 17, 19), 4, frame,
+             tail=lambda c: c.line(4, 9, 0, 14, R[2]),
+             extra=lambda c: (c.put(22, 8, hexc("80ecd8")), c.put(24, 8, hexc("80ecd8")),
+                              [c.put(x, 5, R[5]) for x in range(8, 18, 2)]))
+    elif kind == "crystal_crawler":
+        c = Canvas(20, 13, 57)
+        R = ramp("1a3a6a", "2a5a9a", "3e82c8", "62a8e8", "9acaf8", "dcf0ff")
+        c.shadow(10, 12, 8, 1.2)
+        c.blob(10, 7.5, 7, 3, CAVE_G, light=0.55)
+        for x in range(5, 16, 3):
+            c.vline(x, 2, 6, R[3]); c.put(x, 1, R[5])
+        for x in range(4, 17, 4):
+            c.put(x - frame, 11, CAVE_G[1]); c.put(x + frame, 11, CAVE_G[1])
+        c.put(17, 7, hexc("80ecd8"))
+        c.outline(0.5)
+    return c
+
+
+for _k in ("bat", "cave_beetle", "ice_beetle", "cave_rat", "blind_salamander", "cave_spider", "cave_lurker",
+           "crystal_crawler"):
+    for _f in (0, 1):
+        put_sprite("%s_%d" % (_k, _f), critter5(_k, _f))
+
+
+def ore_icon(oid):
+    hi, lo = ORE_COL[oid]
+    gem = oid in ("diamond", "emerald", "ruby", "sapphire", "amethyst", "starstone", "crystal_ore")
+
+    def fn(c):
+        if gem:
+            R = ramp("101010", lo, lo, hi, hi, "ffffff")
+            for y in range(12):
+                hw = 5 - abs(y - 4) * (5 / 8 if y > 4 else 1.2)
+                for x in range(int(8 - hw), int(8 + hw) + 1):
+                    c.put(x, y + 2, R[2 + (x < 8) + (y < 4)])
+            c.put(6, 4, hexc("ffffff"))
+        else:
+            c.blob(8, 9, 6, 5, STONE, light=0.5)
+            for x, y in ((5, 8), (9, 6), (10, 10), (7, 11), (6, 6)):
+                c.put(x, y, hexc(hi)); c.put(x + 1, y, hexc(lo)); c.put(x, y + 1, hexc(lo))
+    return fn
+
+
+for _o in ORE_COL:
+    if _o in ("copper_ore", "obsidian"):
+        continue                     # bu ikonlar önceki sürümlerden
+    _c = Canvas(16, 16, 800 + len(_o)); ore_icon(_o)(_c); _c.outline(0.5); put_sprite("icon_" + _o, _c)
+
+
+@icon("torch")
+def _(c):
+    c.line(5, 14, 10, 5, WOOD[3]); c.line(6, 14, 11, 5, WOOD[2])
+    c.blob(11, 4, 2.6, 3, ramp("6a0e04", "d8400e", "f47018", "ffa830", "ffe070"), light=0.8, noise=0)
+
+
+@icon("miner_lantern")
+def _(c):
+    c.box(4, 5, 11, 14, ramp("2a2a30", "55555e", "8a8a94", "c0c0c8"), top=0.6, front=0.5, top_h=2)
+    c.rect(6, 8, 9, 12, ramp("d8400e", "ffa830", "ffe070")[2]); c.hline(6, 9, 3, STONE[2]); c.put(5, 4, STONE[2])
+
+
+@icon("recipe_scroll")
+def _(c):
+    c.box(3, 4, 12, 12, CLOTH, top=0.9, front=0.7, top_h=0)
+    c.blob(3, 8, 1.5, 4.5, CLOTH, light=0.5, noise=0); c.blob(12, 8, 1.5, 4.5, CLOTH, light=0.5, noise=0)
+    for y in (6, 8, 10):
+        c.hline(5, 10, y, WOOD[1])
+    c.put(10, 11, BERRY[3])
+
+
+@icon("rail")
+def _(c):
+    rail_piece("h")(c)
+
+
+@icon("minecart")
+def _(c):
+    _cart(c)
+
+
+@icon("rail_stop")
+def _(c):
+    _rstop(c)
+
+
+@icon("ancient_coin")
+def _(c):
+    c.blob(7, 9, 5, 5, GOLD, light=0.65, noise=0); c.blob(7, 9, 3, 3, GOLD, light=0.4, noise=0)
+    c.put(7, 9, GOLD[4])
+
+
+@icon("relic")
+def _(c):
+    c.blob(8, 10, 4, 5, ANC_G, light=0.55); c.blob(8, 4, 2.5, 2.5, ANC_G, light=0.6)
+    c.put(7, 4, GOLD[4]); c.put(9, 4, GOLD[4]); c.hline(5, 11, 10, GOLD[2])
+
+
 def write_all():
     os.makedirs(OUT, exist_ok=True)
     for name, c in SPRITES.items():
@@ -1825,6 +2310,7 @@ if __name__ == "__main__":
     snow_tiles()
     swamp_tiles()
     special_tiles()
+    cave_tiles()
     write_all()
     if len(sys.argv) > 1:
         preview(sys.argv[1])

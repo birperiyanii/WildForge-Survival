@@ -20,7 +20,7 @@ eski kayıtların keşfedilmiş alanları, üstündeki yapılar ve değişiklikl
 WORLD_SETTINGS = {"size": "infinite", "distribution": "natural",
                   "variety": "regional", "rare_frequency": "balanced"}
 
-BIOME_REV = 4          # bu sürümde açık olan en yüksek revizyon
+BIOME_REV = 5          # bu sürümde açık olan en yüksek revizyon
 START_BIOME = "green_forest"
 RARE_GATE = 0.66       # Balanced: özel biyomlar yalnızca nadirlik gürültüsü bu eşiğin üstündeyken aday olur
 START_CALM_R = 260     # başlangıç çevresi (karo) ılıman iklime çekilir (ilk 90 karo tamamen)
@@ -28,6 +28,10 @@ START_CALM_R = 260     # başlangıç çevresi (karo) ılıman iklime çekilir (
 # Zemin karo kimlikleri (world.py ile ortak). 0-6 eski karolar.
 DEEP, WATER, SAND, GRASS, FOREST, ROCKY, MOUNTAIN = range(7)
 MEADOW, LEAVES, MOSS, SNOW, ICE, DUNE, DRY, MUD, MARSH, JUNGLE, CLIFF, PEAK, ASH, LAVA, BASALT, MYCEL = range(7, 23)
+# v0.2.0 yeraltı karoları
+(CAVE_FLOOR, CAVE_WALL, DIRT_FLOOR, CRYSTAL_FLOOR, ANCIENT_FLOOR, ANCIENT_WALL, SECRET_WALL, GAS_FLOOR,
+ CRACKED, RUBBLE, DEEP_FLOOR) = range(23, 34)
+CAVE_WALLS = {CAVE_WALL, ANCIENT_WALL, SECRET_WALL, RUBBLE}      # kazma ile kazılabilen engeller
 
 TILE_INFO = {
     # id: (ad, engel mi, su mu, hareket çarpanı)
@@ -42,6 +46,12 @@ TILE_INFO = {
     CLIFF: ("Uçurum", True, False, 1.0), PEAK: ("Karlı Zirve", True, False, 1.0),
     ASH: ("Kül", False, False, 0.92), LAVA: ("Lav", True, False, 1.0),
     BASALT: ("Volkanik Taş", False, False, 1.0), MYCEL: ("Miselyum", False, False, 0.97),
+    CAVE_FLOOR: ("Mağara Zemini", False, False, 1.0), CAVE_WALL: ("Kaya Duvar", True, False, 1.0),
+    DIRT_FLOOR: ("Toprak Geçit", False, False, 1.0), CRYSTAL_FLOOR: ("Kristal Zemin", False, False, 1.0),
+    ANCIENT_FLOOR: ("Antik Taş Döşeme", False, False, 1.0), ANCIENT_WALL: ("Antik Duvar", True, False, 1.0),
+    SECRET_WALL: ("Çatlak Duvar", True, False, 1.0), GAS_FLOOR: ("Gazlı Zemin", False, False, 0.95),
+    CRACKED: ("Çatlak Zemin", False, False, 1.0), RUBBLE: ("Moloz", True, False, 1.0),
+    DEEP_FLOOR: ("Derin Mağara Zemini", False, False, 1.0),
 }
 BLOCKING = {k for k, v in TILE_INFO.items() if v[1]}
 WATERY = {k for k, v in TILE_INFO.items() if v[2]}          # içilebilir su (bataklık: kirli)
@@ -231,6 +241,49 @@ BIOMES = {
     },
 }
 
+# ================================================================ YERALTI (v0.2.0)
+# night_temp = 15 → gece/gündüz farkı yok (yeraltı sabit sıcaklık); weather rain 0 → yağış yok
+_UG = {"special": False, "underground": True, "since": 5, "night_temp": 15, "weather": {"rain": 0.0},
+       "water": "normal", "trees": [], "structures": [], "humidity": 0.7}
+_UNDER = {
+    "cave_1": {"name": "Yüzey Altı", "depth": 1, "theme": (110, 84, 58), "ground": [DIRT_FLOOR, CAVE_FLOOR],
+               "terrain": "Doğal mağaralar, toprak ve taş geçitler, kökler, küçük su birikintileri",
+               "flora": {DIRT_FLOOR: [("cave_roots", 0.05), ("stalagmite", 0.02), ("mushroom", 0.015), ("pebble", 0.02)],
+                         CAVE_FLOOR: [("stalagmite", 0.03), ("pebble", 0.02), ("cave_roots", 0.02)]},
+               "resources": ["copper_ore", "tin_ore", "coal", "iron_ore", "stone", "fiber"],
+               "fauna": [("bat", 3), ("cave_beetle", 3), ("cave_rat", 3), ("cave_spider", 0.6)],
+               "temp": 10, "danger": 1, "rare": ["Terk edilmiş sandık"], "effects": {}},
+    "cave_2": {"name": "Sığ Madenler", "depth": 2, "theme": (96, 96, 100), "ground": [CAVE_FLOOR],
+               "terrain": "Geniş mağaralar, cevher damarları, kaya sütunları, göletler, eski kazı alanları",
+               "flora": {CAVE_FLOOR: [("stalagmite", 0.03), ("pebble", 0.02), ("supply_crate", 0.002),
+                                      ("mine_support", 0.004)]},
+               "resources": ["iron_ore", "coal", "silver_ore", "gold_ore", "copper_ore", "tin_ore"],
+               "fauna": [("bat", 3), ("cave_beetle", 2), ("cave_rat", 2), ("cave_spider", 1.5), ("blind_salamander", 2)],
+               "temp": 12, "danger": 2, "rare": ["Eski maden deposu"], "effects": {}},
+    "cave_3": {"name": "Derin Mağaralar", "depth": 3, "theme": (60, 66, 84), "ground": [DEEP_FLOOR, GAS_FLOOR],
+               "terrain": "Büyük boşluklar, gaz cepleri, derin göller, gizli geçitler",
+               "flora": {DEEP_FLOOR: [("stalagmite", 0.035), ("glow_mushroom", 0.012), ("crystal_rock", 0.003)],
+                         GAS_FLOOR: [("toxic_shroom", 0.05)]},
+               "resources": ["silver_ore", "gold_ore", "amethyst", "emerald", "ruby", "sapphire", "obsidian"],
+               "fauna": [("bat", 2), ("cave_spider", 2.5), ("blind_salamander", 2), ("cave_lurker", 0.6)],
+               "temp": 16, "danger": 3, "rare": ["Gizli oda", "Nadir cevher"], "effects": {}},
+    "cave_4": {"name": "Antik Yeraltı", "depth": 4, "theme": (110, 100, 80), "ground": [ANCIENT_FLOOR, DEEP_FLOOR],
+               "terrain": "Eski taş yapılar, terk edilmiş kompleksler, gizli odalar",
+               "flora": {ANCIENT_FLOOR: [("ancient_pillar", 0.03), ("ruin_statue", 0.006), ("artifact_pile", 0.006),
+                                         ("pebble", 0.02)],
+                         DEEP_FLOOR: [("stalagmite", 0.03), ("glow_mushroom", 0.01)]},
+               "resources": ["gold_ore", "silver_ore", "diamond", "emerald", "ruby", "sapphire", "amethyst"],
+               "fauna": [("bat", 2), ("cave_spider", 2), ("cave_lurker", 1), ("cave_rat", 2)],
+               "temp": 17, "danger": 4, "rare": ["Arkeolojik eser", "Gizli oda"], "effects": {}},
+    "cave_5": {"name": "Özel Derinlik Bölgesi", "depth": 5, "theme": (70, 50, 90), "ground": [DEEP_FLOOR],
+               "terrain": "Nadir mineral bölgeleri, olağan dışı oluşumlar",
+               "flora": {DEEP_FLOOR: [("crystal_rock", 0.01), ("stalagmite", 0.03), ("glow_mushroom", 0.02)]},
+               "resources": ["diamond", "emerald", "ruby", "sapphire", "starstone"],
+               "fauna": [("cave_lurker", 1.2), ("cave_spider", 2), ("bat", 2)],
+               "temp": 20, "danger": 5, "rare": ["Yıldız Taşı"], "effects": {}},
+}
+for _id, _b in _UNDER.items():
+    BIOMES[_id] = dict(_UG, **_b)
 # Gelecek özel biyomlar: yalnızca kayıtlı; uygulanmadıkları için üretimde komşu biyoma düşerler
 _FUTURE_SPECIAL = [
     ("crystal_caverns", "Kristal Mağaralar", 0.30, 0.40, 0.75), ("ancient_forest", "Kadim Orman", 0.45, 0.82, 0.52),
@@ -243,6 +296,23 @@ _FUTURE_SPECIAL = [
 for _id, _nm, _t, _h, _e in _FUTURE_SPECIAL:
     BIOMES[_id] = {"name": _nm, "since": None, "special": True, "climate": (_t, _h, _e), "weight": 0.1,
                    "theme": (150, 150, 150)}
+
+BIOMES["crystal_caverns"] = dict(_UG, special=True, depth=3, **{
+    "name": "Kristal Mağaraları", "theme": (90, 150, 220), "ground": [CRYSTAL_FLOOR],
+    "climate": (0.30, 0.40, 0.75), "weight": 0.1, "conditions": "Derin katmanlarda (3-5), nadir bölgeler",
+    "rarity": "Nadir", "terrain": "Büyük kristal oluşumları, kristal kaplı duvarlar, biyolüminesans",
+    "flora": {CRYSTAL_FLOOR: [("crystal_rock", 0.05), ("crystal_cluster", 0.02), ("glow_mushroom", 0.02)]},
+    "resources": ["crystal_ore", "amethyst", "starstone"], "rewards": ["crystal_ore", "starstone"],
+    "fauna": [("crystal_crawler", 3), ("glow_bug", 3), ("bat", 1)],
+    "temp": 14, "danger": 3, "rare": ["Yıldız Taşı damarı"], "effects": {}})
+BIOMES["frozen_caverns"] = dict(_UG, special=True, depth=3, **{
+    "name": "Donmuş Mağaralar", "theme": (170, 210, 236), "ground": [ICE],
+    "climate": (0.04, 0.40, 0.70), "weight": 0.1, "conditions": "Derin katmanlarda (3-5), nadir bölgeler",
+    "rarity": "Nadir", "terrain": "Buz kaplı zemin, buz sütunları, donmuş göller", "water": "frozen",
+    "flora": {ICE: [("ice_pillar", 0.04), ("snow_rock", 0.02), ("ice_crystal", 0.015)]},
+    "resources": ["sapphire", "silver_ore", "crystal_ore"], "rewards": ["sapphire"],
+    "fauna": [("ice_beetle", 3), ("bat", 1), ("cave_lurker", 0.4)],
+    "temp": -12, "danger": 4, "rare": ["Buz kristali"], "effects": {"hunger": 1.3}})
 
 for _b in BIOMES.values():
     _b.setdefault("flora", {})
@@ -292,6 +362,8 @@ def classify(temp, humid, elev, rare):
     """İklim değerlerinden planlanan biyomu seçer (uygulanmış olsun ya da olmasın)."""
     best, bd = None, 1e9
     for bid, b in BIOMES.items():
+        if b.get("underground"):
+            continue
         if b["special"] and rare < RARE_GATE:
             continue
         d = _dist(b, temp, humid, elev) / (6.0 if b["special"] else 1.0)
@@ -313,7 +385,8 @@ def realized(biome_id, rev=BIOME_REV):
             r = biome_id
         else:
             t, h, e = b["climate"]
-            opts = [x for x in available(rev) if not BIOMES[x]["special"]] or [START_BIOME]
+            opts = [x for x in available(rev) if not BIOMES[x]["special"] and not BIOMES[x].get("underground")] \
+                or [START_BIOME]
             r = min(opts, key=lambda x: _dist(BIOMES[x], t, h, e) * BIOMES[x]["weight"])
         _REALIZE[key] = r
     return r

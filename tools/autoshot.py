@@ -1,3 +1,4 @@
+import math
 """Otomatik ekran görüntüsü senaryosu (CI'da xvfb + gerçek Kivy ile çalışır).
 
 Oyunu gerçekten açar, birkaç sahneyi oynatır, her sahnenin ekran görüntüsünü
@@ -198,6 +199,104 @@ class ShotApp(main.WildForgeApp):
         from game.biomes import available
         for i, bid in enumerate(b for b in available() if b != "green_forest"):
             yield ("2%d_%s" % (i, bid), lambda bid=bid: goto_biome(bid), 3.0)
+        # ---------------- v0.2.0 yeraltı
+        def to_entrance():
+            gg = g()
+            from game.biomes import LAND_WALK
+            w = gg.surface
+            if gg.depth:
+                gg.world, gg.depth = w, 0
+            sx, sy = w.spawn_tile
+            for r in range(4, 400, 3):
+                hit = None
+                for x in range(sx - r, sx + r + 1):
+                    for y in (sy - r, sy + r):
+                        if w.gen_object_kind(x, y, w.gen_tile(x, y)) == "cave_entrance":
+                            hit = (x, y)
+                if hit:
+                    break
+            ex, ey = hit
+            state["ent"] = hit
+            gg.player.x, gg.player.y = (ex + 0.5) * 32, (ey - 1.5) * 32
+            w.ensure_chunks(gg.player.x, gg.player.y, 2, 3, budget=99)
+            gg.time = 0.45
+            gg.player.dir = "up"
+            log("entrance", hit, w.biome_at(*hit))
+        yield ("30_cave_entrance", to_entrance, 2.0)
+
+        def go_down(d):
+            gg = g()
+            gg.play_time += 5
+            tx, ty = int(gg.player.x // 32), int(gg.player.y // 32)
+            if d == 1:
+                tx, ty = state["ent"]
+            gg.change_depth(d, tx, ty)
+            if gg.inventory.count("torch") == 0:
+                gg.inventory.add("torch", 1)
+            gg.hotbar_index = [i for i, s_ in enumerate(gg.inventory.slots) if s_ and s_[0] == "torch"][0] \
+                if any(s_ and s_[0] == "torch" for s_ in gg.inventory.slots[:6]) else gg.hotbar_index
+            gg.animals.animals = []
+            for _ in range(30):
+                gg.animals.spawn_random(False, min_dist=100)
+                gg.animals.spawn_random(True, min_dist=40)
+            log("depth", d, gg.biome)
+        yield ("31_layer1", lambda: go_down(1), 2.5)
+        yield ("32_layer2", lambda: go_down(2), 2.5)
+        yield ("33_layer3", lambda: go_down(3), 2.5)
+
+        def special_region(bid):
+            gg = g()
+            L = gg.get_layer(5)
+            for r in range(0, 3000, 30):
+                for k in range(16):
+                    x = int(math.cos(k / 16 * 6.283) * r)
+                    y = int(math.sin(k / 16 * 6.283) * r)
+                    if L.biome_at(x, y) == bid and L.biome_at(x + 12, y) == bid and L.biome_at(x - 12, y) == bid:
+                        gg.play_time += 5
+                        if gg.depth != 5:
+                            gg.change_depth(5, x, y)
+                        else:
+                            gg.player.x, gg.player.y = (x + 0.5) * 32, (y + 0.5) * 32
+                            L.ensure_chunks(gg.player.x, gg.player.y, 2, 3, budget=99)
+                            L.carve_landing(x, y, 2)
+                        gg.animals.animals = []
+                        for _ in range(30):
+                            gg.animals.spawn_random(False, min_dist=100)
+                            gg.animals.spawn_random(True, min_dist=40)
+                        log("special", bid, x, y)
+                        return
+        yield ("34_crystal_caverns", lambda: special_region("crystal_caverns"), 2.5)
+        yield ("35_frozen_caverns", lambda: special_region("frozen_caverns"), 2.5)
+
+        def rails():
+            gg = g()
+            gg.play_time += 5
+            gg.change_depth(2, int(gg.player.x // 32), int(gg.player.y // 32))
+            w = gg.world
+            tx, ty = int(gg.player.x // 32), int(gg.player.y // 32)
+            from game.biomes import CAVE_FLOOR
+            for y in range(ty - 3, ty + 4):
+                for x in range(tx - 6, tx + 7):
+                    o = w.obj_at(x, y)
+                    if o and o["kind"] not in ("cave_up",):
+                        w.remove_object(o)
+                    w.set_tile(x, y, CAVE_FLOOR)
+            for x in range(tx - 5, tx + 5):
+                w.place("rail", x, ty - 2)
+            for y in range(ty - 2, ty + 3):
+                w.place("rail", tx + 5, y)
+            w.place("rail_stop", tx + 5, ty + 2)
+            cart = w.place("minecart", tx - 5, ty - 2)
+            for k, dx in enumerate((-3, -1, 1, 3)):
+                ore = ("gold_ore", "ruby", "silver_ore", "emerald")[k]
+                o = w._new_obj("g:%d:%d" % (tx + dx, ty + 1), "ore_" + ore, tx + dx, ty + 1)
+                w.objects[o["id"]] = o
+                w.tile_obj[(tx + dx, ty + 1)] = o["id"]
+            gg.start_ride(cart)
+            gg._update_ride(0.05, 1.0, 0.0)
+        yield ("36_minecart", rails, 1.2)
+        yield ("37_map_underground", lambda: gs.open_panel(main.MapPanel(gs)), 1.5)
+        yield (None, close, 0.5)
         yield ("15_death", lambda: setattr(g().player, "health", -5), 2.0)
         yield (None, close, 0.5)
         for extra in getattr(self, "extra_steps", lambda: [])():

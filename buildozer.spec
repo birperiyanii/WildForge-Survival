@@ -5,7 +5,7 @@ package.domain = org.wildforge
 source.dir = .
 source.include_exts = py,png,jpg,kv,atlas,json,wav
 source.exclude_dirs = tests,bin,.buildozer,tools,.github,shots
-version = 0.1.4
+version = 0.2.0
 requirements = python3,kivy==2.3.0
 orientation = landscape
 fullscreen = 1

@@ -69,6 +69,14 @@ def main():
     write("open", sweep(0.15, 260, 200, 5, "square"))
     write("fire", noise_burst(0.5, 0.8, 3, 10))
     write("break", mix(noise_burst(0.25, 0.9, 6, 11), sweep(0.2, 900, 300, 5)))
+    # v0.2.0 yeraltı
+    drip = sweep(0.12, 1800, 900, 9)
+    write("drip", mix(drip, [0] * 1200 + [x * 0.35 for x in drip], [0] * 2600 + [x * 0.15 for x in drip]))   # yankılı damla
+    write("rumble", mix(noise_burst(1.0, 0.05, 2.5, 12), sweep(0.9, 60, 35, 2.5)))
+    write("gas", noise_burst(0.7, 0.95, 2, 13))
+    write("cave", mix(sweep(0.6, 220, 140, 3), [0] * 3000 + [x * 0.4 for x in sweep(0.6, 220, 140, 3)]))
+    write("cart", mix(noise_burst(0.35, 0.6, 4, 14), sweep(0.3, 300, 340, 4, "square")))
+    write("crystal", mix(sweep(0.5, 1500, 1500, 4), sweep(0.5, 2250, 2250, 5)))
 
 
 if __name__ == "__main__":

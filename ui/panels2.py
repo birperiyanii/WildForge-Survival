@@ -33,19 +33,75 @@ def chunk_map_pixels(world, cx, cy):
     return bytes(out)
 
 
+MARKER_COLORS = {"cave_entrance": (0.75, 0.55, 0.3, 1), "cave_hole": (0.55, 0.4, 0.8, 1), "cave_up": (0.6, 0.85, 0.5, 1),
+                 "ore": (0.4, 0.9, 1, 1), "chest": (1, 0.85, 0.3, 1), "secret": (1, 0.5, 0.9, 1),
+                 "custom": (1, 1, 1, 1)}
+
+
 class MapPanel(BasePanel):
+    """Yüzey ve yeraltı katmanlarının keşif haritası; işaretler ve özel işaret bırakma."""
+
     def __init__(self, screen, **kw):
         super().__init__(screen, **kw)
         g = self.game
-        cache = screen.app.map_cache.setdefault(g.world_name + str(g.seed), {})
-        explored = list(g.world.explored)
-        p = g.player
-        pc = (int(p.x // TILE) >> 4, int(p.y // TILE) >> 4)
+        self.title = title_label("Harita")
+        self.root_box.add_widget(self.title)
+        self.view = Widget()
+        self.root_box.add_widget(self.view)
+        row = BoxLayout(size_hint_y=None, height=dp(40), spacing=dp(4))
+        self.layer_btns = {}
+        for d in range(0, 6):
+            if d == 0 or d in g.layers or d in g._layer_saves:
+                b = flat_button("Yüzey" if d == 0 else "%d. Katman" % d, style="wood", font_size=sp(12))
+                b.bind(on_release=lambda btn, d=d: self._build(d))
+                row.add_widget(b)
+                self.layer_btns[d] = b
+        mark = flat_button("İşaret Bırak", font_size=sp(12))
+        mark.bind(on_release=lambda *a: self._mark())
+        row.add_widget(mark)
+        self.root_box.add_widget(row)
+        legend = Label(text="[color=ff5050][b]o[/b][/color] Sen  [color=ffd040][b]o[/b][/color] Başlangıç  "
+                            "[color=60b0ff][b]o[/b][/color] Yatak  [color=c08c4c][b]#[/b][/color] Giriş  "
+                            "[color=8c66cc][b]#[/b][/color] Çukur  [color=99d980][b]#[/b][/color] İp  "
+                            "[color=66e6ff][b]#[/b][/color] Cevher  [color=ffd94d][b]#[/b][/color] Sandık  "
+                            "[color=ffffff][b]#[/b][/color] İşaret", markup=True, font_size=sp(11),
+                       size_hint_y=None, height=dp(20), color=TEXT_LIGHT)
+        self.root_box.add_widget(legend)
+        self.root_box.add_widget(self.close_row())
+        self.view.bind(pos=self._draw, size=self._draw)
+        self._build(g.depth)
+
+    def _world(self, d):
+        g = self.game
+        return g.surface if d == 0 else g.get_layer(d)
+
+    def _mark(self):
+        g = self.game
+        g.add_custom_marker()
+        if self.layer != g.depth:
+            self._build(g.depth)
+        else:
+            self._draw()
+
+    def _build(self, layer):
+        g = self.game
+        self.layer = layer
+        world = self._world(layer)
+        for d, b in self.layer_btns.items():
+            nm = "ui_btn" if d == layer else "ui_btn_wood"
+            b.background_normal = ui_path(nm)
+        cache = self.screen.app.map_cache.setdefault("%s%d:%d" % (g.world_name, g.seed, layer), {})
+        explored = list(world.explored)
+        if layer == g.depth:
+            p = g.player
+            pc = (int(p.x // TILE) >> 4, int(p.y // TILE) >> 4)
+        else:
+            pc = explored[0] if explored else (0, 0)
         explored.sort(key=lambda c: (c[0] - pc[0]) ** 2 + (c[1] - pc[1]) ** 2)
         explored = explored[:900]
         for c in explored:
             if c not in cache:
-                cache[c] = chunk_map_pixels(g.world, *c)
+                cache[c] = chunk_map_pixels(world, *c)
         xs = [c[0] for c in explored] or [pc[0]]
         ys = [c[1] for c in explored] or [pc[1]]
         self.x0, self.y0 = min(xs), min(ys)
@@ -63,17 +119,11 @@ class MapPanel(BasePanel):
         self.tex.blit_buffer(bytes(buf), colorfmt="rgba", bufferfmt="ubyte")
         self.tex.mag_filter = "nearest"
         self.tw, self.th = w, h
-        self.root_box.add_widget(title_label("Harita  [size=13][color=e8dcc0]· %s · %d bölge keşfedildi[/color][/size]" % (
-            g.biome_name(), len(g.world.explored))))
-        self.view = Widget()
-        self.root_box.add_widget(self.view)
-        legend = Label(text="[color=ff5050][b]o[/b][/color] Sen   [color=ffd040][b]o[/b][/color] Başlangıç   "
-                            "[color=60b0ff][b]o[/b][/color] Yatak   [color=f0a060][b]#[/b][/color] Yapılar   "
-                            "Karanlık alanlar keşfedilmedi.", markup=True, font_size=sp(12),
-                       size_hint_y=None, height=dp(22), color=TEXT_LIGHT)
-        self.root_box.add_widget(legend)
-        self.root_box.add_widget(self.close_row())
-        self.view.bind(pos=self._draw, size=self._draw)
+        where = "Yüzey" if layer == 0 else "%d. Katman" % layer
+        here = "  · buradasın" if layer == g.depth else ""
+        self.title.text = "Harita  [size=13][color=e8dcc0]· %s%s · %d bölge keşfedildi[/color][/size]" % (
+            where, here, len(world.explored))
+        self._draw()
 
     def _to_map(self, wx, wy, ox, oy, sc):
         mx = (wx / TILE / MAP_STEP) - self.x0 * MAP_PX
@@ -81,6 +131,8 @@ class MapPanel(BasePanel):
         return ox + mx * sc, oy + my * sc
 
     def _draw(self, *a):
+        if not hasattr(self, "tex"):
+            return
         v = self.view
         v.canvas.clear()
         sc = min(v.width / max(1, self.tw), v.height / max(1, self.th))
@@ -88,29 +140,40 @@ class MapPanel(BasePanel):
         dw, dh = self.tw * sc, self.th * sc
         ox, oy = v.x + (v.width - dw) / 2, v.y + (v.height - dh) / 2
         g = self.game
+        world = self._world(self.layer)
         with v.canvas:
             Color(0.06, 0.05, 0.04, 1)
             Rectangle(pos=(ox - dp(3), oy - dp(3)), size=(dw + dp(6), dh + dp(6)))
             Color(1, 1, 1, 1)
             Rectangle(texture=self.tex, pos=(ox, oy), size=(dw, dh))
             Color(0.94, 0.63, 0.38, 1)
-            for o in g.world.objects.values():
-                if o["id"].startswith("p"):
+            for o in world.objects.values():
+                if o["id"].startswith("p") and o["kind"] not in ("cave_up", "cave_hole"):
                     x, y = self._to_map((o["tx"] + 0.5) * TILE, (o["ty"] + 0.5) * TILE, ox, oy, sc)
                     Rectangle(pos=(x - dp(1.5), y - dp(1.5)), size=(dp(3), dp(3)))
-            sx, sy = self._to_map(*g.world.spawn_px, ox, oy, sc)
-            Color(1, 0.82, 0.25, 1)
-            Rectangle(pos=(sx - dp(4), sy - dp(4)), size=(dp(8), dp(8)))
-            bed = g.world.objects.get(g.spawn_bed) if g.spawn_bed else None
-            if bed:
-                bx, by = self._to_map((bed["tx"] + 0.5) * TILE, (bed["ty"] + 0.5) * TILE, ox, oy, sc)
-                Color(0.38, 0.69, 1, 1)
-                Rectangle(pos=(bx - dp(4), by - dp(4)), size=(dp(8), dp(8)))
-            px, py = self._to_map(g.player.x, g.player.y, ox, oy, sc)
-            Color(0, 0, 0, 1)
-            Rectangle(pos=(px - dp(6), py - dp(6)), size=(dp(12), dp(12)))
-            Color(1, 0.3, 0.3, 1)
-            Rectangle(pos=(px - dp(4), py - dp(4)), size=(dp(8), dp(8)))
+            for m in g.map_markers:
+                if m["layer"] != self.layer:
+                    continue
+                x, y = self._to_map((m["tx"] + 0.5) * TILE, (m["ty"] + 0.5) * TILE, ox, oy, sc)
+                Color(0, 0, 0, 1)
+                Rectangle(pos=(x - dp(5), y - dp(5)), size=(dp(10), dp(10)))
+                Color(*MARKER_COLORS.get(m["kind"], (1, 1, 1, 1)))
+                Rectangle(pos=(x - dp(3.5), y - dp(3.5)), size=(dp(7), dp(7)))
+            if self.layer == 0:
+                sx, sy = self._to_map(*world.spawn_px, ox, oy, sc)
+                Color(1, 0.82, 0.25, 1)
+                Rectangle(pos=(sx - dp(4), sy - dp(4)), size=(dp(8), dp(8)))
+                bed = world.objects.get(g.spawn_bed) if g.spawn_bed else None
+                if bed:
+                    bx, by = self._to_map((bed["tx"] + 0.5) * TILE, (bed["ty"] + 0.5) * TILE, ox, oy, sc)
+                    Color(0.38, 0.69, 1, 1)
+                    Rectangle(pos=(bx - dp(4), by - dp(4)), size=(dp(8), dp(8)))
+            if self.layer == g.depth:
+                px, py = self._to_map(g.player.x, g.player.y, ox, oy, sc)
+                Color(0, 0, 0, 1)
+                Rectangle(pos=(px - dp(6), py - dp(6)), size=(dp(12), dp(12)))
+                Color(1, 0.3, 0.3, 1)
+                Rectangle(pos=(px - dp(4), py - dp(4)), size=(dp(8), dp(8)))
 
 
 class JournalPanel(BasePanel):

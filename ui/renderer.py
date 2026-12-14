@@ -116,6 +116,7 @@ class WorldView(Widget):
     def set_game(self, game):
         self.game = game
         self.chunk_tex = {}
+        self._world_ref = game.world if game else None
 
     def _draw_terrain(self, w, vw, vh):
         """Görünen chunk dokularını çizer; eksik dokuları kare başına en fazla 2 tane üretir."""
@@ -182,6 +183,14 @@ class WorldView(Widget):
         self.trans.x = -self.cam_x
         self.trans.y = -self.cam_y
         w = g.world
+        if w is not getattr(self, "_world_ref", None):      # katman değişti: dokular yeniden
+            self.chunk_tex = {}
+            self._world_ref = w
+        dirty = getattr(w, "dirty_chunks", None)
+        if dirty:
+            for k in dirty:
+                self.chunk_tex.pop(k, None)
+            dirty.clear()
         sp = self.sprites
         if w.tile_over and getattr(self, "_over_n", 0) != len(w.tile_over):
             self._over_n = len(w.tile_over)
@@ -199,7 +208,19 @@ class WorldView(Widget):
         for ty in range(ty0, ty1):
             for tx in range(tx0, tx1):
                 fl = w.floor_at(tx, ty)
-                if fl:
+                if fl and fl["kind"] == "rail":
+                    l, r_, d, u = w.rail_mask(tx, ty)
+                    n = l + r_ + d + u
+                    if n >= 3:
+                        name = "rail_x"
+                    elif (l or r_) and (u or d):
+                        name = "rail_" + ("n" if u else "s") + ("e" if r_ else "w")
+                    elif u or d:
+                        name = "rail_v"
+                    else:
+                        name = "rail_h"
+                    fp.draw(sp.tex[name], tx * TILE, ty * TILE, TILE, TILE)
+                elif fl:
                     x0, y0 = tx * TILE, ty * TILE
                     fp.draw(sp.tex["floor_inner"], x0, y0, TILE, TILE)
                     edge = (0.3, 0.19, 0.1, 1)   # komşusu olmayan kenarlara çerçeve: zeminler kesintisiz birleşir
@@ -221,12 +242,17 @@ class WorldView(Widget):
         # 2) Nesneler, canlılar ve oyuncu (aşağıdakiler önde)
         op = self.obj_pool
         op.begin()
+        riding = g.ride["oid"] if getattr(g, "ride", None) else None
         for _, kind, ent in drawables:
             if kind == 0:
+                if ent["id"] == riding:
+                    continue                 # binilen araba oyuncuyla birlikte çizilir
                 self._draw_obj(op, ent)
             elif kind == 1:
                 self._draw_animal(op, ent)
             else:
+                if riding:
+                    self._put(op, sp.tex["minecart"], ent.x, ent.y - 12)
                 self._draw_player(op, ent)
         # Çatılar (içerideyken saydam)
         for ty in range(ty0, ty1):
@@ -414,6 +440,12 @@ class WorldView(Widget):
         white = self.sprites.white
         if fx["dark"] > 0.01:
             rp.draw(white, 0, 0, W, H, (0.02, 0.08, 0.04, fx["dark"]))
+        if getattr(g, "depth", 0) > 0:
+            from game.biomes import GAS_FLOOR
+            p = g.player
+            if g.world.tile_at(int(p.x // 32), int(p.y // 32)) == GAS_FLOOR:     # gazın içinde: yeşil pus
+                pulse = 0.12 + 0.05 * math.sin(t * 3)
+                rp.draw(white, 0, 0, W, H, (0.45, 0.7, 0.15, pulse))
         if fx["fog"] > 0.01:
             for i in range(4):
                 y = ((i * 0.27 + t * 0.006 * (i + 1)) % 1.2 - 0.1) * H
@@ -483,7 +515,7 @@ class WorldView(Widget):
                 px, py = (a.x - self.cam_x) * z / sx, (a.y + 14 - self.cam_y) * z / sy
                 if 0 <= px < DARK_W and 0 <= py < DARK_H:
                     lights.append((px, py, 22 * z / sx, 22 * z / sy))
-        if g.biome == "volcanic":                   # lav kendi ışığını verir
+        if g.biome == "volcanic" or getattr(g, "depth", 0) >= 3:      # lav kendi ışığını verir
             from game.biomes import LAVA
             w = g.world
             vw, vh = self.width / z, self.height / z
@@ -493,7 +525,14 @@ class WorldView(Widget):
                         lights.append((((tx + 0.5) * 32 - self.cam_x) * z / sx, ((ty + 0.5) * 32 - self.cam_y) * z / sy,
                                        60 * z / sx, 60 * z / sy))
         p = g.player
-        lights.append(((p.x - self.cam_x) * z / sx, (p.y - self.cam_y) * z / sy, 70 * z / sx, 70 * z / sy))
+        pl = g.player_light()
+        pp = ((p.x - self.cam_x) * z / sx, (p.y - self.cam_y) * z / sy)
+        if len(lights) > 14:                         # performans: yalnızca oyuncuya en yakın ışıklar
+            lights.sort(key=lambda l: (l[0] - pp[0]) ** 2 + (l[1] - pp[1]) ** 2)
+            lights = lights[:14]
+        lights.append((pp[0], pp[1], pl * z / sx, pl * z / sy))
+        under = getattr(g, "depth", 0) > 0
+        cr, cg, cb = (8, 6, 4) if under else (5, 8, 28)
         buf = self._dark_buf
         base = int(d * 255)
         i = 0
@@ -509,7 +548,7 @@ class WorldView(Widget):
                         if v > lit:
                             lit = v
                 a = int(base * (1.0 - lit))
-                buf[i] = 5; buf[i + 1] = 8; buf[i + 2] = 28; buf[i + 3] = a
+                buf[i] = cr; buf[i + 1] = cg; buf[i + 2] = cb; buf[i + 3] = a
                 i += 4
         self.dark_tex.blit_buffer(bytes(buf), colorfmt="rgba", bufferfmt="ubyte")
         self.dark_rect.texture = self.dark_tex

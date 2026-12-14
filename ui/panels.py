@@ -217,10 +217,12 @@ class CraftPanel(BasePanel):
             b.background_down = ui_path(nm + "_down")
         self.list.clear_widgets()
         inv = g.inventory
-        recipes = sorted(RECIPES, key=lambda r: ({"ok": 0, "queue": 1, "materials": 2, "station": 3}[g.craft_status(r["id"])],
-                                                 r["station"] is not None))
+        recipes = sorted(RECIPES, key=lambda r: ({"ok": 0, "queue": 1, "materials": 2, "station": 3, "locked": 9}[
+            g.craft_status(r["id"])], r["station"] is not None))
         for r in recipes:
             status = g.craft_status(r["id"])
+            if status == "locked":
+                continue                 # gizli tarif: parşömenle öğrenilir
             if self.filter == "ok" and status != "ok":
                 continue
             if self.filter in (None, "workbench") and r["station"] != self.filter:

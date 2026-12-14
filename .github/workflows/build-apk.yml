@@ -56,12 +56,12 @@ jobs:
           git config user.name "github-actions"
           git config user.email "actions@github.com"
           # 1) Önce APK dalı (Release başarısız olsa bile APK kaybolmasın)
-          git checkout --orphan apk
+          git checkout --orphan "apk-$VER"
           git rm -rf --cached . > /dev/null
           cp "/tmp/out/$NAME" .
           git add -f "$NAME"
           git commit -m "APK $VER"
-          git push -f origin apk
+          git push -f origin "apk-$VER"
           # 2) Release
           gh release delete "$TAG" -y --cleanup-tag || true
           if gh release create "$TAG" "/tmp/out/$NAME" --target "$GITHUB_SHA" --title "WildForge Survival $VER" \

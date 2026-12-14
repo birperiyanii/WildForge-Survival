@@ -1,0 +1,1207 @@
+"""Oyunun tüm durumu ve kuralları. Kivy'ye bağlı değildir; testlerde doğrudan
+kullanılabilir. Arayüz yalnızca bu sınıfı okur ve komut gönderir."""
+
+import math
+import random
+
+from . import config as C
+from .config import TILE
+from .entities import Player, AnimalManager, SPECS
+from .health import Health
+from .biomes import WORLD_SETTINGS, BIOMES
+from .modes import MODES, rules_for
+from .inventory import Inventory
+from .items import ITEMS, name as item_name, is_consumable
+from .recipes import RECIPE_BY_ID, STATIONS, MAX_QUEUE
+from .world import World, OBJ_SPECS, REGROW, STRUCTURES, STORAGE, ROTATABLE
+
+
+HOTBAR = 6
+
+
+def parse_seed(seed):
+    """Boş -> rastgele; sayı -> kendisi; metin -> deterministik sayı."""
+    if seed is None or (isinstance(seed, str) and not seed.strip()):
+        return random.randrange(1, 2 ** 31 - 1)
+    if isinstance(seed, int):
+        return seed
+    s = str(seed).strip()
+    if s.lstrip("-").isdigit():
+        return int(s)
+    import zlib
+    return zlib.crc32(s.encode("utf-8")) & 0x7FFFFFFF
+BUILD_RANGE = 4.5 * TILE
+BUILD_PIECES = ["wood_floor", "wood_wall", "wood_door", "wood_roof", "bed", "table", "chair",
+                "shelf", "chest", "lamp", "campfire", "workbench"]
+DIRS = {"up": (0, 1), "down": (0, -1), "left": (-1, 0), "right": (1, 0)}
+
+
+class Game:
+    def __init__(self, seed=None, mode="infinite", name=None, options=None):
+        self.seed = parse_seed(seed)
+        self.mode = mode if mode in MODES else "infinite"
+        self.options = dict(options or {})
+        self.rules = rules_for(self.mode, self.options)
+        self.world_name = name or "Dünya %d" % (self.seed % 10000)
+        self.rng = random.Random(self.seed ^ 0x5EED)
+        self.world = World(self.seed, scarcity=self.rules["scarcity"])
+        import time as _t
+        self.world_info = {"id": "%08x-%d" % (self.seed, int(_t.time())), "created": _t.strftime("%Y-%m-%d %H:%M"),
+                           "settings": dict(WORLD_SETTINGS)}
+        sx, sy = self.world.spawn_px
+        self.player = Player(sx, sy)
+        self.inventory = Inventory(24)
+        self.hotbar_index = 0
+        self.time = C.START_TIME
+        self.day = 1
+        self.play_time = 0.0
+        self.animals = AnimalManager(self)
+        self.animals.populate()
+        self.messages = []          # [metin, kalan süre]
+        self.floaters = []          # [x, y, metin, kalan süre]
+        self.particles = []         # [x, y, vx, vy, ömür, renk]
+        self.hit_fx = {}            # nesne id -> sarsılma süresi
+        self.dead = False
+        self.death_cause = ""
+        self.open_chest = None
+        self.interact_held = False
+        self._warned = set()
+        self.sounds = []
+        self._regrow_t = 0.0
+        self.craft_queue = []       # [tarif id, kalan süre]
+        self.open_craft = False
+        self._init_v004()
+        self.health = Health(self)
+        self._init_beta()
+
+    def sound(self, name):
+        if len(self.sounds) < 8:
+            self.sounds.append(name)
+
+    # ================================================================ zaman
+    def is_night(self):
+        e = self.rules["night_ext"]
+        return self.time < 0.22 + e or self.time > 0.80 - e
+
+    def darkness(self):
+        """0 = tam aydınlık, ~0.82 = en karanlık. Kıyamet modunda gece uzar."""
+        t = self.time
+        e = self.rules["night_ext"]
+        if 0.30 + e <= t <= 0.70 - e:
+            return 0.0
+        if 0.70 - e < t < 0.85 - e:
+            return (t - 0.70 + e) / 0.15 * 0.82
+        if 0.15 + e < t < 0.30 + e:
+            return (0.30 + e - t) / 0.15 * 0.82
+        return 0.82
+
+    def biome_name(self):
+        p = self.player
+        return BIOMES[self.world.biome_at(int(p.x // TILE), int(p.y // TILE))]["name"]
+
+    def clock_text(self):
+        minutes = int(self.time * 24 * 60)
+        return "Gün %d  %02d:%02d" % (self.day, minutes // 60, minutes % 60)
+
+    # ================================================================ mesajlar
+    def msg(self, text, ttl=2.5):
+        if self.messages and self.messages[-1][0] == text:
+            self.messages[-1][1] = ttl
+            return
+        self.messages.append([text, ttl])
+        if len(self.messages) > 4:
+            self.messages.pop(0)
+
+    def floater(self, x, y, text):
+        self.floaters.append([x, y, text, 1.2])
+
+    def burst(self, x, y, color, n=5):
+        for _ in range(n):
+            ang = self.rng.uniform(0, math.tau)
+            sp = self.rng.uniform(30, 90)
+            self.particles.append([x, y, math.cos(ang) * sp, math.sin(ang) * sp + 40,
+                                   self.rng.uniform(0.3, 0.6), color])
+        if len(self.particles) > 80:
+            del self.particles[: len(self.particles) - 80]
+
+    # ================================================================ envanter
+    def selected_item(self):
+        s = self.inventory.slots[self.hotbar_index]
+        return s[0] if s else None
+
+    def give(self, items, x=None, y=None):
+        """Eşyaları ekler. Hepsi sığmıyorsa hiçbirini eklemez ve False döner."""
+        if not self.inventory.can_add_all(items):
+            self.msg("Envanter dolu!")
+            return False
+        parts = []
+        for item_id, n in items.items():
+            if n > 0:
+                self.inventory.add(item_id, n)
+                parts.append("+%d %s" % (n, item_name(item_id)))
+        if parts and x is not None:
+            self.floater(x, y, "  ".join(parts))
+        return True
+
+    # ================================================================ güncelleme
+    def update(self, dt, mx=0.0, my=0.0, run=False):
+        dt = min(dt, 0.1)
+        if self.dead:
+            return
+        self.play_time += dt
+        self.time += dt / C.DAY_LENGTH
+        if self.time >= 1.0:
+            self.time -= 1.0
+            self.day += 1
+            self.msg("Yeni bir gün başladı: Gün %d" % self.day)
+            if self.day in (2, 3, 5, 7, 10, 15, 20, 30, 50, 100):
+                self.journal_event("%d. güne ulaştın" % self.day)
+        p = self.player
+        p.action_cd = max(0.0, p.action_cd - dt)
+        p.invuln = max(0.0, p.invuln - dt)
+        p.hurt_flash = max(0.0, p.hurt_flash - dt)
+        self._run_req = run
+        self._move_player(dt, mx, my)
+        self._chunk_t = getattr(self, "_chunk_t", 0.0) - dt
+        # Yakın 3×3 her kare garanti; dış halka 0.1 sn'de en fazla bir chunk (ana döngüyü bloke etmez)
+        budget = 0
+        if self._chunk_t <= 0:
+            self._chunk_t = 0.1
+            budget = 1
+        self.world.ensure_chunks(p.x, p.y, C.CHUNK_LOAD_R, C.CHUNK_KEEP_R, budget=budget)
+        if self.interact_held and p.action_cd <= 0 and self.open_chest is None:
+            self.interact()
+        self._update_survival(dt)
+        self.animals.update(dt)
+        self._process_damage()
+        self.health.update(dt, p.moving, bool(self.sitting), self.shelter["sheltered"], self.warm,
+                           self._near_water)
+        self.world.update_campfires(dt)
+        self.update_crafting(dt)
+        self.world.update_drops(dt)
+        self._pickup_drops(dt)
+        self._regrow_t -= dt
+        if self._regrow_t <= 0:
+            self._regrow_t = 1.0
+            self.world.update_regrowth(self.play_time, self._tile_occupied)
+            self.update_status()
+            self.update_journal()
+        self._update_fx(dt)
+        if p.health <= 0:
+            self._die()
+
+    def _move_player(self, dt, mx, my):
+        p = self.player
+        mag = math.hypot(mx, my)
+        if mag < 0.12:
+            p.moving = False
+            self.running = False
+            return
+        if self.sitting:
+            self.sitting = None
+        if mag > 1.0:  # çapraz hareket dengelemesi
+            mx /= mag
+            my /= mag
+        speed = C.PLAYER_SPEED * self.health.effects["speed"]
+        h = self.health
+        self.running = bool(getattr(self, "_run_req", False)) and h.stamina > 8 and "tired" not in h.derived()
+        if self.running:
+            speed *= 1.45                     # koşma: tam itilmiş joystick
+            h.spend(5.0 * dt)
+        nx = p.x + mx * speed * dt
+        if not self.world.collides(nx, p.y, p.radius):
+            p.x = nx
+        ny = p.y + my * speed * dt
+        if not self.world.collides(p.x, ny, p.radius):
+            p.y = ny
+        if abs(mx) > abs(my):
+            p.dir = "right" if mx > 0 else "left"
+        else:
+            p.dir = "up" if my > 0 else "down"
+        p.facing = DIRS[p.dir]
+        p.moving = True
+        p.anim += dt * 8 * min(1.0, mag)
+
+    def _update_survival(self, dt):
+        p = self.player
+        e = self.health.effects
+        if not self.rules["needs"]:
+            p.hunger = p.thirst = 100.0   # Barışçıl / Yaratıcı: ihtiyaç baskısı yok
+            if p.health < p.max_health:
+                p.health = min(p.max_health, p.health + C.REGEN_RATE * dt)
+            return
+        run = 1.6 if self.running else 1.0
+        p.hunger = max(0.0, p.hunger - C.HUNGER_DECAY * dt * e["hunger"] * self.rules["hunger"] * run)
+        p.thirst = max(0.0, p.thirst - C.THIRST_DECAY * dt * e["thirst"] * self.rules["thirst"] * run)
+        if p.hunger <= 0:
+            p.health -= C.STARVE_DAMAGE * dt
+            p.last_damage = "Açlık"
+        if p.thirst <= 0:
+            p.health -= C.DEHYDRATE_DAMAGE * dt
+            p.last_damage = "Susuzluk"
+        if p.hunger > C.REGEN_THRESHOLD and p.thirst > C.REGEN_THRESHOLD:
+            rate = C.REGEN_RATE * e["regen"]
+            if self.sitting:
+                rate *= 3
+            if self.warm:
+                rate += 0.3
+            if e["regen"] > 0:
+                p.health = min(p.max_health, p.health + rate * dt)
+        for key, val, text in (("hunger", p.hunger, "Çok acıktın! Bir şeyler ye."),
+                               ("thirst", p.thirst, "Çok susadın! Su iç.")):
+            if val < 20 and key not in self._warned:
+                self._warned.add(key)
+                self.msg(text, 4)
+            elif val > 30:
+                self._warned.discard(key)
+
+    def _process_damage(self):
+        p = self.player
+        for amount, cause in p.damage_log:
+            self.floater(p.x, p.y + 26, "-%d %s" % (amount, cause))
+            self.health.on_damage(amount, cause)
+        p.damage_log.clear()
+
+    def _tile_occupied(self, tx, ty):
+        x0, y0 = tx * TILE, ty * TILE
+        p = self.player
+        if x0 - 20 < p.x < x0 + TILE + 20 and y0 - 20 < p.y < y0 + TILE + 20:
+            return True
+        return any(x0 - a.radius < a.x < x0 + TILE + a.radius and y0 - a.radius < a.y < y0 + TILE + a.radius
+                   for a in self.animals.animals)
+
+    def _pickup_drops(self, dt):
+        p = self.player
+        inv = self.inventory
+        picked = False
+        for d in self.world.drops:
+            if d["delay"] > 0 or d["n"] <= 0:
+                continue
+            dx, dy = p.x - d["x"], p.y - d["y"]
+            dist2 = dx * dx + dy * dy
+            if dist2 > 80 * 80:
+                continue
+            if inv.space_for(d["item"]) <= 0 or ("dur" in d and inv.free_slots() == 0):
+                if dist2 < 26 * 26 and not d.get("warned"):
+                    d["warned"] = True
+                    self.msg("Envanter dolu! Eşya yerde bekliyor.", 2)
+                continue
+            if dist2 > 22 * 22:   # mıknatıs etkisi
+                dist = math.sqrt(dist2)
+                step = min(dist, 160 * dt)
+                d["x"] += dx / dist * step
+                d["y"] += dy / dist * step
+                continue
+            slot = [d["item"], d["n"]] + ([d["dur"]] if "dur" in d else [])
+            left = inv.add_slot(slot)
+            got = d["n"] - left
+            if got > 0:
+                picked = True
+                self.floater(p.x, p.y + 22, "+%d %s" % (got, item_name(d["item"])))
+            d["n"] = left
+            d["warned"] = False
+        if picked:
+            self.sound("pickup")
+            self.world.drops = [d for d in self.world.drops if d["n"] > 0]
+
+    def _update_fx(self, dt):
+        for m in self.messages:
+            m[1] -= dt
+        self.messages = [m for m in self.messages if m[1] > 0]
+        for f in self.floaters:
+            f[1] += 22 * dt
+            f[3] -= dt
+        self.floaters = [f for f in self.floaters if f[3] > 0]
+        for pt in self.particles:
+            pt[0] += pt[2] * dt
+            pt[1] += pt[3] * dt
+            pt[3] -= 220 * dt
+            pt[4] -= dt
+        self.particles = [pt for pt in self.particles if pt[4] > 0]
+        for k in list(self.hit_fx):
+            self.hit_fx[k] -= dt
+            if self.hit_fx[k] <= 0:
+                del self.hit_fx[k]
+
+    # ================================================================ ölüm
+    def _die(self):
+        self.dead = True
+        self.death_cause = self.player.last_damage or "Bilinmeyen"
+        self.game_over = bool(self.rules["permadeath"])   # Acımasız: macera biter
+        self.journal_event("Öldün (%s)" % self.death_cause)
+        self.open_chest = None
+        self.interact_held = False
+
+    def respawn(self):
+        """Infinite Survival: aynı dünyada doğ, envanter ve dünya korunur."""
+        if self.game_over:
+            return False
+        p = self.player
+        p.x, p.y = self.respawn_point()
+        self.world.ensure_chunks(p.x, p.y, C.CHUNK_LOAD_R, C.CHUNK_KEEP_R, budget=99)
+        p.health = 70.0
+        p.hunger = max(p.hunger, 60.0)
+        p.thirst = max(p.thirst, 60.0)
+        p.invuln = 5.0
+        p.last_damage = ""
+        self.health.conditions.clear()
+        self.health.body_temp = 37.0
+        self.health.wet = 0.0
+        self.health.stamina = 100.0
+        self.dead = False
+        for a in self.animals.animals:
+            if a.kind == "wolf":
+                a.angry = 0
+                a.flee_timer = 3.0
+        self.msg("Yatağının yanında yeniden doğdun." if self.spawn_bed in self.world.objects
+                 else "Başlangıç noktasında yeniden doğdun.", 4)
+
+    # ================================================================ etkileşim
+    def front_point(self, dist=26):
+        p = self.player
+        return p.x + p.facing[0] * dist, p.y + p.facing[1] * dist
+
+    def front_tile(self):
+        fx, fy = self.front_point(TILE * 0.9)
+        return int(fx // TILE), int(fy // TILE)
+
+    def _weapon_damage(self):
+        it = self.selected_item()
+        if it and ITEMS[it].get("damage"):
+            return ITEMS[it]["damage"], ITEMS[it].get("reach", 0)
+        return 1, 0
+
+    def find_target_object(self):
+        p = self.player
+        ftx, fty = self.front_tile()
+        cands = []
+        for ty in range(int(p.y // TILE) - 1, int(p.y // TILE) + 2):
+            for tx in range(int(p.x // TILE) - 1, int(p.x // TILE) + 2):
+                for obj in (self.world.obj_at(tx, ty),):
+                    if not obj:
+                        continue
+                    cx, cy = (tx + 0.5) * TILE, (ty + 0.5) * TILE
+                    d = math.hypot(cx - p.x, cy - p.y)
+                    if d > C.INTERACT_RANGE + 6:
+                        continue
+                    bonus = -40 if (tx, ty) == (ftx, fty) else 0
+                    cands.append((d + bonus, obj))
+        if (ftx, fty) not in [(o["tx"], o["ty"]) for _, o in cands]:
+            obj = self.world.obj_at(ftx, fty)
+            if obj:
+                cands.append((0, obj))
+        if not cands:
+            return None
+        cands.sort(key=lambda c: c[0])
+        return cands[0][1]
+
+    def interact(self):
+        """Etkileşim / vuruş butonu."""
+        p = self.player
+        if self.dead or p.action_cd > 0:
+            return
+        p.action_cd = C.ACTION_COOLDOWN * self.health.effects["cd"]
+        dmg, reach = self._weapon_damage()
+        fx, fy = self.front_point(20 + reach)
+        a = self.animals.nearest_to_point(fx, fy, 30 + reach)
+        if a is None:
+            a = self.animals.nearest_to_point(p.x, p.y, 26 + reach)
+        if a:
+            self._attack(a, dmg)
+            return
+        obj = self.find_target_object()
+        if obj:
+            self._interact_object(obj)
+            return
+        if self.world.water_near(p.x, p.y, C.INTERACT_RANGE * 0.8):
+            self.drink()
+            return
+        p.action_cd = 0.15
+        if not self.interact_held:
+            self.msg("Yakında etkileşilecek bir şey yok.", 1.5)
+
+    def _attack(self, a, dmg):
+        tool = self.current_tool()
+        if tool and tool[2] and ITEMS[tool[0]].get("damage", 0) > 1:
+            self._wear(tool[1])
+        self.health.spend(2.5)
+        killed = self.animals.hit(a, dmg)
+        self.burst(a.x, a.y, (0.75, 0.1, 0.1), 4)
+        self.sound("hit")
+        if killed:
+            self.msg("%s avlandı." % SPECS[a.kind]["name"], 1.8)
+            self.drop_items(dict(SPECS[a.kind]["drops"]), a.x, a.y)
+
+    # ---------------------------------------------------------------- araçlar
+    def current_tool(self):
+        """(item_id, yuva, kullanılabilir mi) — elde dayanıklı eşya yoksa None."""
+        s = self.inventory.slots[self.hotbar_index]
+        if not s or len(s) < 3:
+            return None
+        return s[0], self.hotbar_index, s[2] > 0
+
+    def _wear(self, idx):
+        if self.inventory.use_durability(idx):
+            self.msg("%s kırıldı! Yenisini üretmen gerekiyor." % item_name(self.inventory.slots[idx][0]), 3)
+            self.sound("break")
+
+    def _tool_power(self, needed):
+        """Uygun araç → (güç, yuva); yanlış/kırık araç veya el → (1, None)."""
+        t = self.current_tool()
+        if t and t[2] and ITEMS[t[0]].get("tool") == needed:
+            return ITEMS[t[0]]["power"], t[1]
+        return 1, None
+
+    def drop_items(self, items, x, y):
+        """Kaynakları dünyaya düşürür; oyuncu yaklaşınca toplanır."""
+        for item_id, n in items.items():
+            if n <= 0:
+                continue
+            ang = self.rng.uniform(0, math.tau)
+            sp = self.rng.uniform(25, 55)
+            self.world.spawn_drop([item_id, n], x, y, 0.45, math.cos(ang) * sp, math.sin(ang) * sp)
+
+    def _hit_resource(self, obj, needed, allow_hand, wrong_msg):
+        power, slot = self._tool_power(needed)
+        if slot is None and not allow_hand:
+            self.msg(wrong_msg, 1.8)
+            self.player.action_cd = 0.5
+            return False
+        obj["hp"] -= power
+        self.health.spend(3.0 if needed == "pickaxe" else 2.0)
+        if obj["kind"] == "boulder" and self.health.stamina < 10:
+            self.player.damage(5, "Yorgunken ağır kaya")
+            self.health.add("bruise")
+        self.hit_fx[obj["id"]] = 0.15
+        self.world.mark_changed(obj)
+        if slot is not None:
+            self._wear(slot)
+        elif not self.interact_held and wrong_msg:
+            self.msg(wrong_msg, 1.8)
+        return True
+
+    def _interact_object(self, obj):
+        k = obj["kind"]
+        w = self.world
+        now = self.play_time
+        cx, cy = (obj["tx"] + 0.5) * TILE, (obj["ty"] + 0.5) * TILE
+        if k == "tree":
+            if self._hit_resource(obj, "axe", True, "Balta ile çok daha hızlı kesersin."):
+                self.burst(cx, cy + 12, (0.45, 0.3, 0.15), 3)
+                self.burst(cx, cy + 30, (0.2, 0.5, 0.2), 2)
+                self.sound("chop")
+                if obj["hp"] <= 0:
+                    self.drop_items({"wood": 4, "fiber": 1}, cx, cy)
+                    w.change_kind(obj, "stump")
+                    w.schedule(now, REGROW["tree"], obj["id"], "tree")
+                    self.sound("fall")
+        elif k == "stump":
+            if self._hit_resource(obj, "axe", True, ""):
+                self.sound("chop")
+                if obj["hp"] <= 0:
+                    self.drop_items({"wood": 1}, cx, cy)
+                    w.remove_object(obj)   # kütük sökülürse ağaç geri gelmez
+        elif k in ("rock", "boulder"):
+            if self._hit_resource(obj, "pickaxe", False, "Bu kayayı kırmak için kazma gerekli."):
+                self.burst(cx, cy, (0.6, 0.6, 0.62), 4)
+                self.sound("mine")
+                if obj["hp"] <= 0:
+                    self.drop_items({"stone": 4 if k == "rock" else 8}, cx, cy)
+                    w.remove_object(obj)   # büyük kayalar yenilenmez
+                    self.sound("crumble")
+        elif k == "pebble":
+            if self.give({"stone": 1}, cx, cy):
+                w.remove_object(obj)
+                w.schedule(now, REGROW["pebble"], obj["id"], "respawn")
+                self.sound("pickup")
+        elif k == "bush":
+            if obj["state"] == "berries":
+                if self.give({"berry": 3}, cx, cy):
+                    obj["state"] = "picked"
+                    w.mark_changed(obj)
+                    w.schedule(now, REGROW["bush"], obj["id"], "bush")
+                    self.sound("gather")
+            elif obj["state"] == "picked":
+                if self.give({"fiber": 2}, cx, cy):
+                    obj["state"] = "bare"
+                    w.mark_changed(obj)
+                    w.regrow = [e for e in w.regrow if e[1] != obj["id"]]
+                    w.schedule(now, REGROW["bush_bare"], obj["id"], "bush")
+                    self.sound("gather")
+            else:
+                self.msg("Bu çalı yeniden meyve verecek, biraz bekle.", 1.5)
+        elif k == "tall_grass":
+            if self.give({"fiber": 2}, cx, cy):
+                self.burst(cx, cy, (0.4, 0.7, 0.3), 3)
+                w.remove_object(obj)
+                w.schedule(now, REGROW["tall_grass"], obj["id"], "respawn")
+                self.sound("gather")
+        elif k == "mushroom":
+            if self.give({"toxic_mushroom" if obj["data"].get("toxic") else "mushroom": 1}, cx, cy):
+                w.remove_object(obj)
+                w.schedule(now, REGROW["mushroom"], obj["id"], "respawn")
+                self.sound("gather")
+        elif k == "campfire":
+            self.open_campfire = obj
+            self.interact_held = False
+        elif k == "bed":
+            self.use_bed(obj)
+        elif k == "chair":
+            self.sit(obj)
+        elif k == "table":
+            self.msg("Masa: yanında yediğin yemekler %25 daha doyurucu.", 2)
+        elif k == "lamp":
+            self.msg("Fener direği: yakıt gerektirmeden ışık verir.", 2)
+        elif k in STORAGE:
+            self.open_chest = obj
+            self.interact_held = False
+            self.sound("open")
+        elif k == "wood_door":
+            self.toggle_door(obj)
+            self.sound("open")
+        elif k == "workbench":
+            self.open_craft = True
+            self.interact_held = False
+        elif k == "wood_wall":
+            self.msg("Ahşap duvar.", 1.2)
+
+    def toggle_door(self, obj):
+        if obj["state"] == "open":
+            p = self.player
+            dx0, dy0 = obj["tx"] * TILE, obj["ty"] * TILE
+            if (dx0 - p.radius < p.x < dx0 + TILE + p.radius and
+                    dy0 - p.radius < p.y < dy0 + TILE + p.radius):
+                self.msg("Kapının önünden çekil.", 1.5)
+                return
+            obj["state"] = "closed"
+        else:
+            obj["state"] = "open"
+        self.world.mark_changed(obj)
+
+    def drink(self):
+        p = self.player
+        p.thirst = min(100.0, p.thirst + C.DRINK_AMOUNT)
+        self.health.add_contamination(12)      # kaynatılmamış göl suyu
+        fx, fy = self.front_point()
+        self.burst(fx, fy, (0.4, 0.6, 1.0), 4)
+        self.floater(p.x, p.y + 20, "Su içtin")
+        self.sound("drink")
+
+    # ================================================================ kullanma
+    def use_selected(self):
+        """'Kullan' butonu: yiyecek ye, yapı yerleştir, araçla vur."""
+        it = self.selected_item()
+        if it is None:
+            self.interact()
+            return
+        info = ITEMS[it]
+        if is_consumable(it):
+            self.eat(self.hotbar_index)
+        elif info.get("use") == "fill_water":
+            self.fill_bowl(self.hotbar_index)
+        elif info["cat"] == "placeable":
+            self.place_selected()
+        else:
+            self.interact()
+
+    def fill_bowl(self, slot_idx):
+        p = self.player
+        if not self.world.water_near(p.x, p.y, C.INTERACT_RANGE * 0.8):
+            self.msg("Kaseyi doldurmak için suya yaklaş.", 1.8)
+            return False
+        self.inventory.remove_from_slot(slot_idx, 1)
+        left = self.inventory.add("bowl_water", 1)
+        if left:
+            self.world.spawn_drop(["bowl_water", 1], p.x, p.y, delay=2.5)
+        self.sound("drink")
+        self.floater(p.x, p.y + 20, "Kase dolduruldu")
+        return True
+
+    def eat(self, slot_idx):
+        s = self.inventory.slots[slot_idx]
+        if not s or not is_consumable(s[0]):
+            return False
+        info = ITEMS[s[0]]
+        p = self.player
+        if info.get("treat"):
+            if not self.health.treat(s[0]):
+                self.msg("%s şu anki durumuna iyi gelmez." % info["name"], 2.5)
+                return False
+            self.inventory.remove_from_slot(slot_idx, 1)
+            self.floater(p.x, p.y + 20, "%s kullanıldı" % info["name"])
+            self.sound("eat")
+            return True
+        if p.hunger >= 99 and not info.get("water"):
+            self.msg("Şu an tokum.", 1.5)
+            return False
+        if info["cat"] == "drink" and p.thirst >= 99:
+            self.msg("Şu an susamadım.", 1.5)
+            return False
+        self.inventory.remove_from_slot(slot_idx, 1)
+        self.health.on_eat(info)
+        if info.get("returns"):
+            if self.inventory.add(info["returns"], 1):
+                self.world.spawn_drop([info["returns"], 1], p.x, p.y, delay=2.5)
+        bonus = 1.25 if info.get("food") and self.near_kind("table", 1.6) else 1.0
+        p.hunger = min(100.0, p.hunger + info.get("food", 0) * bonus)
+        p.thirst = min(100.0, p.thirst + info.get("water", 0))
+        if info.get("harm"):
+            p.damage(info["harm"], "Çiğ et")
+            self.msg("Çiğ et midene dokundu. Pişirmeyi dene.", 2.5)
+        self.floater(p.x, p.y + 20, ("%s içtin" if info["cat"] == "drink" else "%s yedin") % info["name"])
+        self.sound("eat")
+        return True
+
+    def placement_preview(self):
+        it = self.selected_item()
+        if not it or ITEMS[it]["cat"] != "placeable":
+            return None
+        kind = ITEMS[it]["place"]
+        tx, ty = self.front_tile()
+        return kind, tx, ty, self._placement_ok(kind, tx, ty)
+
+    def _placement_ok(self, kind, tx, ty):
+        if not self.world.can_place(kind, tx, ty):
+            return False
+        if OBJ_SPECS[kind]["block"]:
+            x0, y0 = tx * TILE, ty * TILE
+            p = self.player
+            if x0 - p.radius < p.x < x0 + TILE + p.radius and y0 - p.radius < p.y < y0 + TILE + p.radius:
+                return False
+            for a in self.animals.animals:
+                if x0 - a.radius < a.x < x0 + TILE + a.radius and y0 - a.radius < a.y < y0 + TILE + a.radius:
+                    return False
+        return True
+
+    def place_selected(self):
+        prev = self.placement_preview()
+        if not prev:
+            return False
+        kind, tx, ty, ok = prev
+        if not ok:
+            self.msg("Buraya yerleştirilemez.", 1.5)
+            return False
+        it = self.selected_item()
+        if not self.rules["creative"]:
+            self.inventory.remove_from_slot(self.hotbar_index, 1)
+        self.world.place(kind, tx, ty)
+        self.burst((tx + 0.5) * TILE, (ty + 0.5) * TILE, (0.7, 0.55, 0.35), 5)
+        self.msg("%s yerleştirildi." % item_name(it), 1.5)
+        self.sound("place")
+        return True
+
+    def drop_slot(self, idx, n=1):
+        res = self.inventory.remove_from_slot(idx, n)
+        if res:
+            fx, fy = self.front_point(22)
+            if self.world.collides(fx, fy, 4):
+                fx, fy = self.player.x, self.player.y
+            self.world.spawn_drop(res, fx, fy, delay=2.5)
+            self.msg("%d %s yere bırakıldı." % (res[1], item_name(res[0])), 1.5)
+
+    # ================================================================ üretim
+    def near_station(self, station):
+        if station is None:
+            return True
+        st = STATIONS[station]
+        p = self.player
+        r = st["range"] * TILE
+        tx0, ty0 = int(p.x // TILE), int(p.y // TILE)
+        rr = int(st["range"]) + 1
+        for ty in range(ty0 - rr, ty0 + rr + 1):
+            for tx in range(tx0 - rr, tx0 + rr + 1):
+                obj = self.world.obj_at(tx, ty)
+                if obj and obj["kind"] == st["object"]:
+                    if math.hypot((tx + 0.5) * TILE - p.x, (ty + 0.5) * TILE - p.y) <= r:
+                        return True
+        return False
+
+    def craft_status(self, rid):
+        """'ok', 'materials', 'station' veya 'queue'."""
+        r = RECIPE_BY_ID[rid]
+        if self.rules["creative"]:
+            return "queue" if len(self.craft_queue) >= MAX_QUEUE else "ok"
+        if not self.near_station(r["station"]):
+            return "station"
+        if not self.inventory.has_all(r["needs"]):
+            return "materials"
+        if len(self.craft_queue) >= MAX_QUEUE:
+            return "queue"
+        return "ok"
+
+    def can_craft(self, rid):
+        return self.craft_status(rid) == "ok"
+
+    def craft(self, rid):
+        """Malzemeleri hemen düşer ve tarifi üretim kuyruğuna ekler."""
+        st = self.craft_status(rid)
+        if st != "ok":
+            self.msg({"station": "Bu tarif için %s yanında olmalısın." % STATIONS[RECIPE_BY_ID[rid]["station"]]["name"]
+                      if RECIPE_BY_ID[rid]["station"] else "",
+                      "materials": "Malzemeler yetersiz.",
+                      "queue": "Üretim kuyruğu dolu."}[st], 1.8)
+            return False
+        r = RECIPE_BY_ID[rid]
+        if not self.rules["creative"]:
+            for item_id, n in r["needs"].items():
+                self.inventory.remove(item_id, n)
+        self.craft_queue.append([rid, 0.2 if self.rules["creative"] else float(r.get("time", 1.0))])
+        self.sound("craft")
+        return True
+
+    def cancel_craft(self, index):
+        if not 0 <= index < len(self.craft_queue):
+            return False
+        rid, _ = self.craft_queue.pop(index)
+        p = self.player
+        if self.rules["creative"]:
+            return True
+        for item_id, n in RECIPE_BY_ID[rid]["needs"].items():
+            left = self.inventory.add(item_id, n)
+            if left:
+                self.world.spawn_drop([item_id, left], p.x, p.y, delay=2.5)
+        self.msg("Üretim iptal edildi, malzemeler iade edildi.", 1.8)
+        return True
+
+    def update_crafting(self, dt):
+        """Panel açıkken de çağrılır: üretim oyun duraklasa da sürer."""
+        if not self.craft_queue:
+            return
+        job = self.craft_queue[0]
+        job[1] -= dt
+        if job[1] > 0:
+            return
+        self.craft_queue.pop(0)
+        r = RECIPE_BY_ID[job[0]]
+        left = self.inventory.add(r["out"], r["n"])
+        if left:
+            p = self.player
+            self.world.spawn_drop([r["out"], left], p.x, p.y, delay=2.5)
+            self.msg("Envanter dolu: %s yere bırakıldı." % item_name(r["out"]), 2.5)
+        else:
+            self.msg("%s üretildi." % item_name(r["out"]), 1.5)
+        self.sound("place")
+
+    # ================================================================ sandık
+    def chest_inventory(self, obj):
+        inv = Inventory(STORAGE.get(obj["kind"], 12))
+        inv.load_list(obj["data"].get("items", []))
+        return inv
+
+    def store_chest(self, obj, inv):
+        obj["data"]["items"] = inv.to_list()
+        self.world.mark_changed(obj)
+
+    # ================================================================ v0.0.4: inşa ve barınak
+    def _init_v004(self):
+        self.build = None            # {"piece", "rot", "cursor", "remove"}
+        self.open_campfire = None
+        self.sitting = None
+        self.warm = False
+        self.shelter = {"enclosed": False, "roof": 0.0, "sheltered": False}
+        self._near_water = False
+        self.spawn_bed = None
+
+    def near_kind(self, kind, tiles):
+        p = self.player
+        r = int(tiles) + 1
+        tx0, ty0 = int(p.x // TILE), int(p.y // TILE)
+        for ty in range(ty0 - r, ty0 + r + 1):
+            for tx in range(tx0 - r, tx0 + r + 1):
+                o = self.world.obj_at(tx, ty)
+                if o and o["kind"] == kind and \
+                        math.hypot((tx + 0.5) * TILE - p.x, (ty + 0.5) * TILE - p.y) <= tiles * TILE:
+                    if kind != "campfire" or o["state"] == "lit":
+                        return o
+        return None
+
+    def update_status(self):
+        """Saniyede bir: ısınma ve barınak durumu."""
+        p = self.player
+        self._near_water = self.world.water_near(p.x, p.y, 64)
+        was_warm = self.warm
+        self.warm = self.near_kind("campfire", 3.0) is not None
+        if self.warm and not was_warm:
+            self.msg("Ateşin yanında ısınıyorsun.", 1.5)
+        tx, ty = int(p.x // TILE), int(p.y // TILE)
+        closed, tiles = self.world.enclosed(tx, ty)
+        roof = self.world.roof_coverage(tiles) if closed else 0.0
+        sheltered = closed and roof >= 0.6
+        if sheltered and not self.shelter["sheltered"]:
+            self.msg("Barınaktasın.", 1.5)
+        self.shelter = {"enclosed": closed, "roof": roof, "sheltered": sheltered}
+
+    # --- yatak / sandalye / kamp ateşi
+    def respawn_point(self):
+        bed = self.world.objects.get(self.spawn_bed) if self.spawn_bed else None
+        if bed:
+            for dx, dy in ((0, -1), (1, 0), (-1, 0), (0, 1), (1, -1), (-1, -1), (1, 1), (-1, 1)):
+                x, y = (bed["tx"] + dx + 0.5) * TILE, (bed["ty"] + dy + 0.5) * TILE
+                if not self.world.collides(x, y, self.player.radius):
+                    return x, y
+        return self.world.spawn_px
+
+    def use_bed(self, bed):
+        self.spawn_bed = bed["id"]
+        if not self.is_night():
+            self.msg("Doğma noktan bu yatak oldu. Geceleri burada uyuyabilirsin.", 2.5)
+            return False
+        return self.sleep(bed)
+
+    def sleep(self, bed):
+        p = self.player
+        for a in self.animals.animals:
+            if a.kind == "wolf" and math.hypot(a.x - p.x, a.y - p.y) < 350:
+                self.msg("Yakında tehlike varken uyuyamazsın!", 2.5)
+                return False
+        self.update_status()
+        target = 0.27
+        cold_wake = not self.shelter["sheltered"] and (self.time > 0.6 or self.time < 0.13)
+        if cold_wake:
+            target = 0.13                   # barınaksız uyku: gece 03:00'te soğuktan uyanılır
+        frac = (target - self.time) % 1.0
+        secs = frac * C.DAY_LENGTH
+        if self.time > target and target > 0.2 or (target <= 0.2 and self.time > 0.5):
+            self.day += 1
+        self.time = target
+        self.play_time += secs          # yenilenme zamanlayıcıları ilerler
+        p.hunger = max(10.0, p.hunger - C.HUNGER_DECAY * secs * 0.4)
+        p.thirst = max(10.0, p.thirst - C.THIRST_DECAY * secs * 0.4)
+        p.health = min(p.max_health, p.health + (10 if cold_wake else 30))
+        self.world.update_campfires(secs)
+        self.health.sleep_progress(secs)
+        if cold_wake:
+            self.health.body_temp = min(self.health.body_temp, 35.4)
+            self.health.cold_exposure += 45
+            self.msg("Soğuktan uyandın! Çatılı, kapalı bir barınakta daha iyi uyursun.", 4)
+        else:
+            self.msg("Uyudun. Gün %d sabahı." % self.day, 3)
+        self.sound("open")
+        return True
+
+    def sit(self, chair):
+        p = self.player
+        p.x, p.y = (chair["tx"] + 0.5) * TILE, (chair["ty"] + 0.5) * TILE
+        self.sitting = chair["id"]
+        self.msg("Oturdun. Hareket edince kalkarsın.", 1.8)
+
+    def campfire_action(self, obj, action):
+        """action: 'fuel' | 'cook' | 'extinguish'"""
+        if action == "fuel":
+            if self.inventory.count("wood") <= 0:
+                self.msg("Odun yok.", 1.5)
+                return False
+            if obj["data"].get("fuel", 0) > C.MAX_FUEL - C.FUEL_PER_WOOD:
+                self.msg("Ateş zaten dolu.", 1.5)
+                return False
+            self.inventory.remove("wood", 1)
+            obj["data"]["fuel"] = obj["data"].get("fuel", 0) + C.FUEL_PER_WOOD
+            obj["state"] = "lit"
+            self.world.lit_campfires.add(obj["id"])
+            self.sound("fire")
+            return True
+        if action == "cook":
+            if obj["state"] != "lit":
+                self.msg("Önce ateşi yak.", 1.5)
+                return False
+            if self.inventory.count("raw_meat") <= 0:
+                self.msg("Pişirecek çiğ et yok.", 1.5)
+                return False
+            self.inventory.remove("raw_meat", 1)
+            if self.inventory.add("cooked_meat", 1):
+                self.world.spawn_drop(["cooked_meat", 1], self.player.x, self.player.y, delay=2.5)
+            self.floater((obj["tx"] + 0.5) * TILE, (obj["ty"] + 1) * TILE, "Et pişti!")
+            self.sound("fire")
+            return True
+        if action == "boil":
+            if obj["state"] != "lit":
+                self.msg("Önce ateşi yak.", 1.5)
+                return False
+            if self.inventory.count("bowl_water") <= 0:
+                self.msg("Kaynatacak kase su yok.", 1.5)
+                return False
+            self.inventory.remove("bowl_water", 1)
+            if self.inventory.add("boiled_water", 1):
+                self.world.spawn_drop(["boiled_water", 1], self.player.x, self.player.y, delay=2.5)
+            self.floater((obj["tx"] + 0.5) * TILE, (obj["ty"] + 1) * TILE, "Su kaynadı")
+            self.sound("fire")
+            return True
+        if action == "extinguish":
+            if obj["state"] != "lit":
+                return False
+            obj["state"] = ""
+            obj["data"]["fuel"] = 0.0
+            self.world.lit_campfires.discard(obj["id"])
+            self.msg("Ateş söndürüldü.", 1.5)
+            return True
+        return False
+
+    # --- inşa modu
+    def build_toggle(self, on=None):
+        on = (self.build is None) if on is None else on
+        self.build = {"piece": None, "rot": 0, "cursor": None, "remove": False} if on else None
+        if on:
+            for it in BUILD_PIECES:
+                if self.build_cost(it) is not None:
+                    self.build["piece"] = it
+                    break
+            if self.build["piece"] is None:
+                self.build["piece"] = BUILD_PIECES[0]
+
+    def build_select(self, item_id):
+        if self.build is not None:
+            self.build["piece"] = item_id
+            self.build["remove"] = False
+
+    def build_rotate(self):
+        if self.build is not None:
+            self.build["rot"] = (self.build["rot"] + 1) % 2
+
+    def build_set_remove(self, on):
+        if self.build is not None:
+            self.build["remove"] = on
+
+    def build_set_cursor(self, tx, ty):
+        if self.build is None:
+            return False
+        p = self.player
+        if math.hypot((tx + 0.5) * TILE - p.x, (ty + 0.5) * TILE - p.y) > BUILD_RANGE:
+            self.msg("Çok uzak. Yaklaş.", 1.2)
+            return False
+        self.build["cursor"] = (tx, ty)
+        return True
+
+    def build_target(self):
+        cur = self.build and self.build.get("cursor")
+        p = self.player
+        if cur and math.hypot((cur[0] + 0.5) * TILE - p.x, (cur[1] + 0.5) * TILE - p.y) <= BUILD_RANGE:
+            return cur
+        return self.front_tile()
+
+    def build_cost(self, item_id):
+        """Önce hazır parça, yoksa tarif malzemeleri (adet başına). Karşılanamıyorsa None."""
+        if self.rules["creative"]:
+            return {}
+        if self.inventory.count(item_id) > 0:
+            return {item_id: 1}
+        r = RECIPE_BY_ID.get(item_id)
+        if not r:
+            return None
+        need = {k: -(-v // r["n"]) for k, v in r["needs"].items()}
+        return need if self.inventory.has_all(need) else None
+
+    def build_full_cost(self, item_id):
+        r = RECIPE_BY_ID.get(item_id)
+        return {k: -(-v // r["n"]) for k, v in r["needs"].items()} if r else {}
+
+    def build_preview(self):
+        if self.build is None or self.build["remove"]:
+            return None
+        kind = ITEMS[self.build["piece"]]["place"]
+        tx, ty = self.build_target()
+        ok = self._placement_ok(kind, tx, ty)
+        reason = "" if ok else "Burası uygun değil"
+        if ok and self.build_cost(self.build["piece"]) is None:
+            ok, reason = False, "Malzeme yetersiz"
+        return kind, tx, ty, ok, reason, self.build["rot"]
+
+    def build_confirm(self):
+        prev = self.build_preview()
+        if not prev:
+            return False
+        kind, tx, ty, ok, reason, rot = prev
+        if not ok:
+            self.msg(reason + ".", 1.5)
+            return False
+        cost = self.build_cost(self.build["piece"])
+        for it, n in cost.items():
+            self.inventory.remove(it, n)
+        self.world.place(kind, tx, ty, rot)
+        if not any(e[2].startswith("İlk yapı") for e in self.journal["events"]):
+            self.journal_event("İlk yapı kuruldu: %s" % item_name(self.build["piece"]))
+        self.burst((tx + 0.5) * TILE, (ty + 0.5) * TILE, (0.7, 0.55, 0.35), 5)
+        self.sound("place")
+        return True
+
+    def build_remove_target(self):
+        tx, ty = self.build_target()
+        w = self.world
+        for getter in (w.obj_at, w.roof_at, w.floor_at):
+            o = getter(tx, ty)
+            if o and o["kind"] in STRUCTURES:
+                return o
+        return None
+
+    def build_remove(self):
+        obj = self.build_remove_target()
+        if obj is None:
+            self.msg("Burada kaldırılabilecek bir yapı yok.", 1.5)
+            return False
+        cx, cy = (obj["tx"] + 0.5) * TILE, (obj["ty"] + 0.5) * TILE
+        if obj["kind"] in STORAGE:
+            for s in obj["data"].get("items", []):
+                if s:
+                    self.world.spawn_drop(list(s), cx, cy, delay=0.6,
+                                          vx=self.rng.uniform(-40, 40), vy=self.rng.uniform(-40, 40))
+        if obj["id"] == self.spawn_bed:
+            self.spawn_bed = None
+        if self.sitting == obj["id"]:
+            self.sitting = None
+        if self.open_chest is obj:
+            self.open_chest = None
+        self.world.remove_object(obj)   # nesne silindiği için ikinci kez iade imkânsız
+        item_id = obj["kind"]
+        if self.inventory.add(item_id, 1):
+            self.world.spawn_drop([item_id, 1], cx, cy, delay=0.4)
+        self.burst(cx, cy, (0.6, 0.45, 0.3), 6)
+        self.msg("%s kaldırıldı, parça iade edildi." % item_name(item_id), 1.5)
+        self.sound("crumble")
+        return True
+
+    # ================================================================ 0.0.6 Beta
+    def _init_beta(self):
+        self.running = False
+        self.game_over = False
+        if not hasattr(self, "journal"):
+            self.journal = {"biomes": {}, "creatures": {}, "items": {}, "events": []}
+        self._journal_t = 0.0
+
+    def set_option(self, key, value):
+        """Yaratıcı modda açlık/tehdit anahtarları."""
+        if self.mode != "creative":
+            return False
+        self.options[key] = bool(value)
+        self.rules = rules_for(self.mode, self.options)
+        return True
+
+    def creative_supply(self):
+        """Yaratıcı: temel malzemelerden birer yığın verir."""
+        if not self.rules["creative"]:
+            return False
+        for it in ("wood", "stone", "fiber", "rope", "berry", "cooked_meat"):
+            self.inventory.add(it, 50)
+        return True
+
+    # --- keşif günlüğü ve koleksiyon
+    def journal_event(self, text):
+        ev = self.journal["events"]
+        ev.append([self.day, self.clock_text().split("  ")[-1], text])
+        if len(ev) > 200:
+            del ev[: len(ev) - 200]
+
+    def _journal_mark(self, kind, key, label=None):
+        book = self.journal[kind]
+        if key not in book:
+            book[key] = self.day
+            if label:
+                self.journal_event(label)
+                self.msg("Günlüğe eklendi: %s" % label.split(": ")[-1], 2.5)
+            return True
+        return False
+
+    def update_journal(self):
+        p = self.player
+        b = self.world.biome_at(int(p.x // TILE), int(p.y // TILE))
+        self._journal_mark("biomes", b, "Yeni bölge keşfedildi: %s" % BIOMES[b]["name"])
+        for a in self.animals.animals:
+            if (a.x - p.x) ** 2 + (a.y - p.y) ** 2 < 320 ** 2:
+                self._journal_mark("creatures", a.kind, "Yeni canlı görüldü: %s" % SPECS[a.kind]["name"])
+        for s in self.inventory.slots:
+            if s:
+                self._journal_mark("items", s[0])
+
+    def journal_dump(self):
+        return self.journal
+
+    def journal_load(self, data):
+        j = {"biomes": {}, "creatures": {}, "items": {}, "events": []}
+        for k in j:
+            if isinstance(data.get(k), type(j[k])):
+                j[k] = data[k]
+        self.journal = j
+
+    # ================================================================ kayıt
+    def to_save(self):
+        return {
+            "game_version": C.VERSION,
+            "worldgen_version": self.world.gen_version,
+            "world_info": self.world_info,
+            "seed": self.seed,
+            "time": self.time,
+            "day": self.day,
+            "play_time": self.play_time,
+            "mode": self.mode,
+            "options": self.options,
+            "world_name": self.world_name,
+            "journal": self.journal_dump(),
+            "player": self.player.to_dict(),
+            "inventory": self.inventory.to_list(),
+            "hotbar_index": self.hotbar_index,
+            "world": self.world.to_save(),
+            "animals": self.animals.to_list(),
+            "craft_queue": self.craft_queue,
+            "spawn_bed": self.spawn_bed if self.spawn_bed in self.world.objects else None,
+            "health": self.health.to_dict(),
+        }
+
+    def _rebuild_regrow(self):
+        """v0.0.1 kayıtlarında toplanmış kaynaklar için yenilenme kuyruğu oluşturur."""
+        w = self.world
+        now = self.play_time
+        for oid in list(w.removed):
+            _, tx, ty = oid.split(":")
+            kind = w.gen_object_kind(int(tx), int(ty), w.tile_at(int(tx), int(ty)))
+            if kind in ("tall_grass", "mushroom", "pebble"):
+                w.schedule(now, REGROW[kind], oid, "respawn")
+        for obj in w.objects.values():
+            if obj["kind"] == "stump" and obj["id"].startswith("g:"):
+                w.schedule(now, REGROW["tree"], obj["id"], "tree")
+            elif obj["kind"] == "bush" and obj["state"] in ("picked", "bare"):
+                w.schedule(now, REGROW["bush"], obj["id"], "bush")
+
+    @classmethod
+    def from_save(cls, data):
+        g = cls.__new__(cls)
+        g.seed = int(data["seed"])
+        g.mode = data.get("mode", "infinite")
+        if g.mode not in MODES:
+            g.mode = "infinite"          # v0.1.0 ve öncesi: "infinite_survival"
+        g.options = dict(data.get("options", {}))
+        g.rules = rules_for(g.mode, g.options)
+        g.world_name = data.get("world_name") or "Dünya %d" % (g.seed % 10000)
+        g.rng = random.Random(g.seed ^ 0x5EED ^ int(data.get("play_time", 0)))
+        g.world = World(g.seed, data.get("worldgen_version", 1), scarcity=g.rules["scarcity"])
+        g.world_info = data.get("world_info", {})
+        g.world.apply_save(data.get("world", {}))
+        g.player = Player(*g.world.spawn_px)
+        g.player.load(data["player"])
+        g.world.ensure_chunks(g.player.x, g.player.y, C.CHUNK_LOAD_R, C.CHUNK_KEEP_R, budget=99)
+        g.inventory = Inventory(24)
+        g.inventory.load_list(data.get("inventory", []))
+        g.hotbar_index = int(data.get("hotbar_index", 0)) % HOTBAR
+        g.time = float(data.get("time", C.START_TIME)) % 1.0
+        g.day = int(data.get("day", 1))
+        g.play_time = float(data.get("play_time", 0))
+        g.animals = AnimalManager(g)
+        g.animals.load_list(data.get("animals", []))
+        g.messages, g.floaters, g.particles, g.hit_fx = [], [], [], {}
+        g.dead = False
+        g.death_cause = ""
+        g.open_chest = None
+        g.interact_held = False
+        g._warned = set()
+        g.sounds = []
+        g._regrow_t = 0.0
+        g.open_craft = False
+        g.craft_queue = [[r, float(t)] for r, t in data.get("craft_queue", []) if r in RECIPE_BY_ID]
+        g._init_v004()
+        g.spawn_bed = data.get("spawn_bed")
+        g.health = Health(g)
+        g.health.load(data.get("health", {}))
+        g._init_beta()
+        g.journal_load(data.get("journal", {}))
+        if data.get("_rebuild_regrow"):
+            g._rebuild_regrow()
+        if g.player.health <= 0:
+            g.respawn()
+        return g

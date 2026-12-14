@@ -319,9 +319,9 @@ class World:
                 return DRY
             return {"frozen": ICE, "marsh": MARSH}.get(water, WATER)
         if water == "marsh" and elev < 0.6:
-            if local < 0.40:
+            if local < 0.43:
                 return MARSH
-            if local < 0.44:
+            if local < 0.47:
                 return MUD
         if water == "ponds" and local < 0.315 and elev < 0.6:
             return WATER
@@ -335,8 +335,8 @@ class World:
         if bid == "rocky_mountains":
             if elev > 0.76:
                 return MOUNTAIN
-            if elev > 0.5 and abs(fbm(self.s_cliff, tx, ty, 40.0, 2) - 0.5) < 0.018 \
-                    and fbm(self.s_pass, tx, ty, 14.0, 2) > 0.42:
+            if elev > 0.5 and abs(fbm(self.s_cliff, tx, ty, 40.0, 2) - 0.5) < 0.024 \
+                    and fbm(self.s_pass, tx, ty, 14.0, 2) > 0.40:
                 return CLIFF                 # sarp kayalık sırtı, aralarında geçitler kalır
             return ROCKY if elev > 0.56 or moist > 0.62 else GRASS
         if bid == "volcanic":
@@ -360,7 +360,7 @@ class World:
         if bid == "snowy_forest":
             return SNOW
         if bid == "swamp":
-            return MUD if moist > 0.5 else GRASS
+            return MUD if moist > 0.4 else GRASS
         if bid == "tropical_forest":
             return GRASS if moist < 0.3 else JUNGLE
         if bid == "mushroom_forest":
@@ -611,6 +611,17 @@ class World:
         for ty in range(int((py - dist) // t), int((py + dist) // t) + 1):
             for tx in range(int((px - dist) // t), int((px + dist) // t) + 1):
                 if self.tile_at(tx, ty) in WATER_TILES:
+                    cx = min(max(px, tx * t), tx * t + t)
+                    cy = min(max(py, ty * t), ty * t + t)
+                    if (cx - px) ** 2 + (cy - py) ** 2 <= dist * dist:
+                        return True
+        return False
+
+    def tile_near(self, px, py, dist, kinds):
+        t = TILE
+        for ty in range(int((py - dist) // t), int((py + dist) // t) + 1):
+            for tx in range(int((px - dist) // t), int((px + dist) // t) + 1):
+                if self.tile_at(tx, ty) in kinds:
                     cx = min(max(px, tx * t), tx * t + t)
                     cy = min(max(py, ty * t), ty * t + t)
                     if (cx - px) ** 2 + (cy - py) ** 2 <= dist * dist:

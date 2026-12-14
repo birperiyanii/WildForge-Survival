@@ -350,6 +350,9 @@ class WorldView(Widget):
         f = int(a.anim * 2) % 2 if abs(a.vx) + abs(a.vy) > 1 or a.ambient else 0
         tex = self.sprites.tex.get("%s_%d" % (a.kind, f)) or self.sprites.tex["rabbit_0"]
         rgba = (1, 0.5, 0.5, 1) if a.hurt > 0 else (1, 1, 1, 1)
+        if a.ambient and a.spec.get("habitat") == "water":     # balık: su yüzeyinin altında
+            self._put(pool, tex, a.x, a.y - 4, (0.8, 0.9, 1, 0.75), flip=a.face_left)
+            return
         if a.ambient:      # uçan canlı: yerde küçük gölge, kendisi havada
             h = 14 + math.sin(a.bob) * 3
             pool.draw(self.sprites.shadow, a.x - 4, a.y - 2, 8, 3, (1, 1, 1, 0.5))

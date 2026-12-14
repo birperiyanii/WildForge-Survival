@@ -4,7 +4,9 @@ import math
 import random
 
 from .config import PLAYER_RADIUS, TILE, SIM_RADIUS, DESPAWN_DIST
-from .biomes import LAND_WALK
+from .biomes import LAND_WALK, WATER, DEEP, MARSH, MUD
+
+SWIM = {WATER, DEEP, MARSH}
 
 
 class Player:
@@ -94,6 +96,27 @@ SPECS = {
                "night": 0.0, "drops": {}},
     "bear":   {"name": "Ayı", "ai": "defensive", "hp": 40, "speed": 42, "run": 140, "radius": 15,
                "guard_r": 95, "damage": 14, "attack": "Ayı saldırısı", "drops": {"raw_meat": 5}},
+    # v0.1.3
+    "frog":   {"name": "Kurbağa", "ai": "prey", "hp": 2, "speed": 40, "run": 120, "radius": 6, "habitat": "waterside",
+               "flee_r": 70, "drops": {"raw_meat": 1}},
+    "crocodile": {"name": "Timsah", "ai": "predator", "hp": 34, "speed": 28, "run": 120, "radius": 14,
+                  "habitat": "waterside", "aggro_r": 95, "night_aggro_r": 130, "damage": 16, "night": 1.3,
+                  "attack": "Timsah saldırısı", "drops": {"raw_meat": 4}},
+    "mosquito": {"name": "Sivrisinek", "ai": "ambient", "habitat": "air", "hp": 1, "speed": 60, "radius": 2,
+                 "bite": 3.0, "night": 2.0, "drops": {}},
+    "heron":  {"name": "Balıkçıl", "ai": "ambient", "habitat": "air", "hp": 1, "speed": 50, "radius": 7,
+               "night": 0.2, "drops": {}},
+    "swamp_fish": {"name": "Bataklık Balığı", "ai": "ambient", "habitat": "water", "hp": 1, "speed": 30,
+                   "radius": 5, "drops": {}},
+    "monkey": {"name": "Maymun", "ai": "prey", "hp": 8, "speed": 65, "run": 175, "radius": 9,
+               "flee_r": 110, "fears": [("jaguar", 220)], "drops": {"raw_meat": 2}},
+    "parrot": {"name": "Papağan", "ai": "ambient", "habitat": "air", "hp": 1, "speed": 70, "radius": 5,
+               "night": 0.1, "drops": {}},
+    "toucan": {"name": "Tukan", "ai": "ambient", "habitat": "air", "hp": 1, "speed": 65, "radius": 5,
+               "night": 0.1, "drops": {}},
+    "jaguar": {"name": "Jaguar", "ai": "predator", "hp": 28, "speed": 60, "run": 165, "radius": 12,
+               "aggro_r": 140, "night_aggro_r": 240, "damage": 12, "prey": ["monkey", "frog"], "night": 2.0,
+               "attack": "Jaguar saldırısı", "drops": {"raw_meat": 3}},
     "owl":    {"name": "Baykuş", "ai": "ambient", "habitat": "air", "hp": 1, "speed": 70, "radius": 6,
                "night": 3.0, "day": 0.25, "drops": {}},
 }
@@ -190,9 +213,13 @@ class AnimalManager:
             dist = rng.uniform(max(min_dist / TILE, 6 if air else 12), 30)
             tx = ptx + int(math.cos(ang) * dist)
             ty = pty + int(math.sin(ang) * dist)
-            if (tx >> 4, ty >> 4) not in w.chunks or w.tile_at(tx, ty) not in LAND_WALK or w.tile_blocked(tx, ty):
+            if (tx >> 4, ty >> 4) not in w.chunks:
                 continue
-            opts = self._weights(w.biome_at(tx, ty), air)
+            tile = w.tile_at(tx, ty)
+            wet = tile in SWIM
+            if (not wet and tile not in LAND_WALK) or w.tile_blocked(tx, ty) and not wet:
+                continue
+            opts = [o for o in self._weights(w.biome_at(tx, ty), air) if self._habitat_ok(o[0], tile, w, tx, ty)]
             if not opts:
                 continue
             total = sum(x[1] for x in opts)
@@ -205,6 +232,18 @@ class AnimalManager:
                     break
             return self.spawn_at(kind, tx, ty, min_dist)
         return None
+
+    @staticmethod
+    def _habitat_ok(kind, tile, w, tx, ty):
+        hab = SPECS[kind].get("habitat", "land")
+        if hab == "water":
+            return tile in SWIM
+        if tile in SWIM and tile != MARSH:
+            return False                     # açık suda yalnızca balıklar
+        if hab == "waterside":
+            return tile in (MARSH, MUD) or any(w.tile_at(tx + dx, ty + dy) in SWIM
+                                               for dx, dy in ((2, 0), (-2, 0), (0, 2), (0, -2)))
+        return True
 
     def spawn(self, kind, min_dist=500):
         """Belirli bir türü yakında uygun bir kara karosuna doğurur."""
@@ -266,8 +305,16 @@ class AnimalManager:
             a.flee_timer = max(0.0, a.flee_timer - dt)
             getattr(self, "_ai_" + a.spec["ai"])(a, dt)
             if a.ambient:
-                a.x += a.vx * dt
-                a.y += a.vy * dt
+                nx, ny = a.x + a.vx * dt, a.y + a.vy * dt
+                if a.spec.get("habitat") == "water" and g.world.tile_at(int(nx // TILE), int(ny // TILE)) not in SWIM:
+                    a.vx, a.vy = -a.vx, -a.vy        # balık sudan çıkmaz
+                    a.timer = 0.3
+                    nx, ny = a.x, a.y
+                a.x, a.y = nx, ny
+                if a.spec.get("bite") and g.rules["needs"] and _dist2(a.x, a.y, p.x, p.y) < 30 * 30 \
+                        and g.rng.random() < dt * 0.4:
+                    g.health.add_contamination(a.spec["bite"])     # sivrisinek: hastalık riski
+                    g.floater(p.x, p.y + 30, "Sivrisinek ısırdı")
                 a.bob += dt * 6
                 if abs(a.vx) > 1:
                     a.face_left = a.vx < 0
@@ -442,6 +489,10 @@ class AnimalManager:
         """Kelebek, arı, baykuş: merkez çevresinde süzülür; oyuncu yaklaşınca uzaklaşır."""
         a.timer -= dt
         p = self.game.player
+        if a.spec.get("bite") and _dist2(a.x, a.y, p.x, p.y) < 160 * 160:
+            ang = a.anim * 2.3                  # sivrisinek: oyuncunun çevresinde vızıldar
+            self._set_vel(a, p.x + math.cos(ang) * 14 - a.x, p.y + 10 + math.sin(ang) * 10 - a.y, a.spec["speed"])
+            return
         if _dist2(a.x, a.y, p.x, p.y) < 40 * 40:
             self._set_vel(a, a.x - p.x, a.y - p.y, a.spec["speed"] * 1.8)
             a.timer = 0.5

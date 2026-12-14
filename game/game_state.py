@@ -8,7 +8,7 @@ from . import config as C
 from .config import TILE
 from .entities import Player, AnimalManager, SPECS
 from .health import Health
-from .biomes import WORLD_SETTINGS, BIOMES, TILE_INFO
+from .biomes import WORLD_SETTINGS, BIOMES, TILE_INFO, MARSH, WATER, DEEP, ICE
 from .modes import MODES, rules_for
 from .inventory import Inventory
 from .items import ITEMS, name as item_name, is_consumable
@@ -675,7 +675,11 @@ class Game:
     def drink(self):
         p = self.player
         p.thirst = min(100.0, p.thirst + C.DRINK_AMOUNT)
-        self.health.add_contamination(12)      # kaynatılmamış göl suyu
+        marsh = self.world.tile_near(p.x, p.y, C.INTERACT_RANGE * 0.8, {MARSH}) and \
+            not self.world.tile_near(p.x, p.y, C.INTERACT_RANGE * 0.8, {WATER, DEEP, ICE})
+        self.health.add_contamination(32 if marsh else 12)      # kaynatılmamış su; bataklık suyu çok kirli
+        if marsh:
+            self.msg("Bataklık suyu çok kirli! Kaynatmadan içmek hastalık riski.", 2.5)
         fx, fy = self.front_point()
         self.burst(fx, fy, (0.4, 0.6, 1.0), 4)
         self.floater(p.x, p.y + 20, "Su içtin")

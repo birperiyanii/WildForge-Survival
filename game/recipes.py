@@ -35,6 +35,7 @@ RECIPES = [
     {"id": "antidote", "out": "antidote", "n": 1, "needs": {"berry": 4, "stone": 1, "fiber": 2}, "station": "workbench", "time": 2.5},
     {"id": "moss_bandage", "out": "bandage", "n": 1, "needs": {"moss": 2, "fiber": 1}, "station": None, "time": 1.5},
     {"id": "flower_remedy", "out": "herbal_remedy", "n": 1, "needs": {"flower": 3, "mushroom": 1}, "station": None, "time": 2.0},
+    {"id": "herb_antidote", "out": "antidote", "n": 1, "needs": {"poison_herb": 1, "berry": 2}, "station": "workbench", "time": 2.5},
     {"id": "wooden_bowl", "out": "wooden_bowl", "n": 1, "needs": {"wood": 2}, "station": "workbench", "time": 1.5},
 ]
 

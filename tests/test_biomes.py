@@ -10,7 +10,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from game import config as C
 from game.biomes import (BIOMES, BIOME_REV, available, MEADOW, LEAVES, MOSS, FOREST, GRASS, WATER, TILE_INFO,
-                         LAND_WALK, SAND, DUNE, DRY, SNOW, ICE, PEAK)
+                         LAND_WALK, SAND, DUNE, DRY, SNOW, ICE, PEAK, MUD, MARSH, CLIFF, JUNGLE, DEEP)
 from game.config import TILE, CHUNK
 from game.entities import SPECS, Animal
 from game.game_state import Game
@@ -520,6 +520,275 @@ class TestV012Biomes(unittest.TestCase):
         self.assertFalse(any(a.kind in ("snake", "scorpion") for a in g.animals.animals))
         g2 = game_at(1, "snowy_mountains", mode="peaceful")
         self.assertGreater(self._temp_after(g2, 200, 0.0), 36.5)
+
+
+class TestV013Biomes(unittest.TestCase):
+    """v0.1.3: Bataklık, Kayalık Dağlar, Tropikal Orman."""
+    SEED = 1
+
+    @classmethod
+    def setUpClass(cls):
+        cls.w = World(cls.SEED)
+
+    def _region(self, biome, r=18):
+        return sample(self.w, *find_biome(self.w, biome), r=r)
+
+    def _put(self, g, kind, dx=0, dy=-1):
+        p = g.player
+        tx, ty = int(p.x // TILE) + dx, int(p.y // TILE) + dy
+        o = g.world.obj_at(tx, ty)
+        if o:
+            g.world.remove_object(o)
+        oid = "g:%d:%d" % (tx, ty)
+        g.world.removed.discard(oid)
+        obj = g.world._new_obj(oid, kind, tx, ty)
+        g.world.objects[oid] = obj
+        g.world.tile_obj[(tx, ty)] = oid
+        return obj
+
+    def test_01_data_complete(self):
+        self.assertGreaterEqual(BIOME_REV, 3)
+        for bid in ("swamp", "rocky_mountains", "tropical_forest"):
+            self.assertIn(bid, available())
+            for f in REQUIRED:
+                self.assertIn(f, BIOMES[bid], (bid, f))
+            for kind, _ in BIOMES[bid]["fauna"]:
+                self.assertIn(kind, SPECS)
+            for rows in BIOMES[bid]["flora"].values():
+                for kind, _ in rows:
+                    self.assertIn(kind, OBJ_SPECS)
+
+    def test_02_swamp_terrain(self):
+        tiles, objs = self._region("swamp", 22)
+        self.assertGreater(tiles.get(MARSH, 0), 50)
+        self.assertGreater(tiles.get(MUD, 0), 50)
+        for k in ("reeds", "swamp_tree"):
+            self.assertIn(k, objs)
+        self.assertTrue({"lily", "clay_deposit"} & set(objs))
+
+    def test_03_mud_and_marsh_slow(self):
+        def dist_on(tile):
+            g = game_at(1, "swamp")
+            p = g.player
+            tx, ty = int(p.x // TILE), int(p.y // TILE)
+            for dx in range(-1, 12):
+                g.world.set_tile(tx + dx, ty, tile)
+                o = g.world.obj_at(tx + dx, ty)
+                if o:
+                    g.world.remove_object(o)
+            x0 = p.x
+            for _ in range(10):
+                g.update(0.05, 1.0, 0.0)
+            return p.x - x0
+        grass = dist_on(GRASS)
+        self.assertLess(dist_on(MUD), grass * 0.8)
+        marsh = dist_on(MARSH)
+        self.assertGreater(marsh, 0)                       # sığ bataklıkta yürünür
+        self.assertLess(marsh, grass * 0.7)
+
+    def test_04_marsh_water_wet_and_dirty(self):
+        g = game_at(1, "swamp")
+        p = g.player
+        tx, ty = int(p.x // TILE), int(p.y // TILE)
+        g.world.set_tile(tx, ty, MARSH)
+        for _ in range(50):
+            g.update(0.1)
+        self.assertGreater(g.health.wet, 20)               # bataklıkta yürümek ıslatır
+        g.health.contamination = 0
+        g.drink()
+        marsh_c = g.health.contamination
+        g2 = game_at(1, "green_forest")
+        p2 = g2.player
+        g2.world.set_tile(int(p2.x // TILE) + 1, int(p2.y // TILE), WATER)
+        g2.health.contamination = 0
+        g2.drink()
+        self.assertGreater(marsh_c, g2.health.contamination * 2)
+
+    def test_05_mosquitoes_spread_disease(self):
+        g = game_at(1, "swamp")
+        p = g.player
+        g.health.contamination = 0
+        g.animals.animals = [Animal("mosquito", p.x + 5, p.y + 5, g.rng) for _ in range(4)]
+        for _ in range(200):
+            for a in g.animals.animals:
+                a.ax, a.ay = p.x, p.y
+            g.update(0.05)
+        self.assertGreater(g.health.contamination, 0)
+
+    def test_06_wounds_infect_faster_in_swamp(self):
+        res = {}
+        for biome in ("swamp", "green_forest"):
+            g = game_at(1, biome)
+            g.health.add("cut")
+            g.player.health = 100
+            for _ in range(800):                           # 80 sn
+                g.player.health = 100
+                g.update(0.1)
+            res[biome] = g.health.has("infected_wound")
+        self.assertTrue(res["swamp"])
+        self.assertFalse(res["green_forest"])
+
+    def test_07_crocodile_habitat_and_attack(self):
+        g = game_at(1, "swamp")
+        w = g.world
+        for _ in range(200):
+            g.animals.spawn_at("crocodile", 0, 0, 0) if False else None
+        g.animals.animals = []
+        for _ in range(80):
+            g.animals.spawn_random(False, min_dist=200)
+        crocs = [a for a in g.animals.animals if a.kind == "crocodile"]
+        for a in crocs:
+            tx, ty = int(a.x // TILE), int(a.y // TILE)
+            self.assertTrue(w.tile_at(tx, ty) in (MARSH, MUD) or any(
+                w.tile_at(tx + dx, ty + dy) in (WATER, MARSH) for dx in range(-2, 3) for dy in range(-2, 3)))
+        p = g.player
+        g.animals.animals = [Animal("crocodile", p.x + 40, p.y, g.rng)]
+        h0 = p.health
+        for _ in range(80):
+            g.update(0.05)
+        self.assertLess(p.health, h0 - 10)
+
+    def test_08_fish_stay_in_water(self):
+        g = game_at(1, "swamp")
+        p = g.player
+        tx, ty = int(p.x // TILE), int(p.y // TILE)
+        for dy in range(2, 6):
+            for dx in range(-3, 4):
+                g.world.set_tile(tx + dx, ty + dy, MARSH)
+        fish = Animal("swamp_fish", (tx + 0.5) * TILE, (ty + 3.5) * TILE, g.rng)
+        g.animals.animals = [fish]
+        for _ in range(300):
+            g.update(0.05)
+            self.assertIn(g.world.tile_at(int(fish.x // TILE), int(fish.y // TILE)), (MARSH, WATER, DEEP))
+
+    def test_09_rocky_cliffs_block_but_passes_exist(self):
+        w = self.w
+        x0, y0 = find_biome(w, "rocky_mountains")
+        tiles, _ = sample(w, x0, y0, 40)
+        self.assertGreater(tiles.get(CLIFF, 0), 10)
+        self.assertTrue(TILE_INFO[CLIFF][1])
+        # geçitler: bölgedeki yürünebilir alanın büyük kısmı birbirine bağlı
+        R = 40
+        walk = {(x, y) for y in range(y0 - R, y0 + R) for x in range(x0 - R, x0 + R)
+                if w.gen_tile(x, y) in LAND_WALK}
+        start = max(walk, key=lambda c: -abs(c[0] - x0) - abs(c[1] - y0))
+        seen, stack = {start}, [start]
+        while stack:
+            x, y = stack.pop()
+            for n in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)):
+                if n in walk and n not in seen:
+                    seen.add(n)
+                    stack.append(n)
+        self.assertGreater(len(seen) / len(walk), 0.6)
+        # oyuncu uçurumdan geçemez
+        g = game_at(1, "rocky_mountains")
+        p = g.player
+        tx, ty = int(p.x // TILE), int(p.y // TILE)
+        for dy in range(-3, 4):
+            g.world.set_tile(tx + 2, ty + dy, CLIFF)
+        for _ in range(60):
+            g.update(0.05, 1.0, 0.0)
+        self.assertLess(p.x, (tx + 2) * TILE)
+
+    def test_10_minerals_and_clay(self):
+        g = game_at(1, "rocky_mountains")
+        g.inventory.add("pickaxe", 1)
+        g.hotbar_index = [i for i, s_ in enumerate(g.inventory.slots) if s_ and s_[0] == "pickaxe"][0]
+        obj = self._put(g, "mineral_rock")
+        for _ in range(20):
+            g.player.action_cd = 0
+            g._interact_object(obj)
+        clay = self._put(g, "clay_deposit", dx=1, dy=0)
+        g._interact_object(clay)
+        for _ in range(60):
+            g.update(0.05)
+        self.assertGreater(g.inventory.count("copper_ore"), 0)
+        self.assertGreater(g.inventory.count("clay"), 0)
+
+    def test_11_tropical_terrain(self):
+        tiles, objs = self._region("tropical_forest", 22)
+        self.assertGreater(tiles.get(JUNGLE, 0), 500)
+        for k in ("jungle_tree", "banana_tree", "palm", "fruit_bush", "poison_plant"):
+            self.assertIn(k, objs)
+
+    def test_12_tropical_rains_often(self):
+        def rainy_hours(biome):
+            g = game_at(1, biome)
+            n = 0
+            for day in range(1, 11):
+                g.day = day
+                for hour in range(24):
+                    g.time = (hour + 0.5) / 24
+                    n += g.health._biome_rain(g) > 0
+            return n
+        self.assertGreater(rainy_hours("tropical_forest"), rainy_hours("green_forest") * 2)
+        self.assertEqual(rainy_hours("desert"), 0)
+
+    def test_13_poison_plant_and_antidote(self):
+        g = game_at(1, "tropical_forest")
+        poisoned = False
+        for _ in range(10):
+            g.health.conditions.clear()
+            obj = self._put(g, "poison_plant")
+            g._interact_object(obj)
+            if g.health.has("poison"):
+                poisoned = True
+                break
+        self.assertTrue(poisoned)
+        for _ in range(40):
+            g.update(0.05)
+        self.assertGreater(g.inventory.count("poison_herb"), 0)
+        g.inventory.add("berry", 2)
+        g.world.place("workbench", int(g.player.x // TILE) - 1, int(g.player.y // TILE))
+        self.assertEqual(g.craft_status("herb_antidote"), "ok")
+
+    def test_14_jaguar_and_monkeys(self):
+        g = game_at(1, "tropical_forest")
+        p = g.player
+        g.animals.animals = [Animal("jaguar", p.x + 60, p.y, g.rng)]
+        h0 = p.health
+        for _ in range(60):
+            g.update(0.05)
+        self.assertLess(p.health, h0)
+        self.assertTrue(g.health.has("cut"))
+        g2 = game_at(1, "tropical_forest", mode="peaceful")
+        p2 = g2.player
+        m = Animal("monkey", p2.x + 300, p2.y, g2.rng)
+        j = Animal("jaguar", p2.x + 420, p2.y, g2.rng)
+        g2.animals.animals = [m, j]
+        x0 = m.x
+        for _ in range(10):
+            g2.update(0.05)
+        self.assertLess(m.x, x0)                           # maymun jaguardan kaçar
+
+    def test_15_fauna_per_biome(self):
+        for biome in ("swamp", "rocky_mountains", "tropical_forest"):
+            g = game_at(1, biome)
+            allowed = {k for k, _ in BIOMES[biome]["fauna"]}
+            for _ in range(40):
+                g.animals.spawn_random(False, min_dist=200)
+                g.animals.spawn_random(True, min_dist=100)
+            self.assertTrue(g.animals.animals, biome)
+            own = sum(1 for a in g.animals.animals if a.kind in allowed)
+            self.assertGreater(own / len(g.animals.animals), 0.6, biome)
+
+    def test_16_tropical_food_and_old_regions(self):
+        g = game_at(1, "tropical_forest")
+        p = g.player
+        for item in ("banana", "coconut", "tropical_fruit"):
+            g.inventory.add(item, 1)
+            p.hunger, p.thirst = 50, 50
+            g.hotbar_index = [i for i, s_ in enumerate(g.inventory.slots) if s_ and s_[0] == item][0]
+            g.use_selected()
+            self.assertGreater(p.hunger + p.thirst, 105, item)
+        g = Game(seed=1)
+        x0, y0 = find_biome(g.world, "swamp")
+        key = (x0 >> 4, y0 >> 4)
+        data = g.to_save()
+        data["world"]["chunk_rev"] = {"2": [list(key)]}
+        data["world"]["explored"].append(list(key))
+        g2 = Game.from_save(data)
+        self.assertNotEqual(g2.world.biome_at(x0, y0), "swamp")    # v0.1.2'de görülmüş bölge değişmez
 
 
 if __name__ == "__main__":

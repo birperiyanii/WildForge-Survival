@@ -20,7 +20,7 @@ eski kayıtların keşfedilmiş alanları, üstündeki yapılar ve değişiklikl
 WORLD_SETTINGS = {"size": "infinite", "distribution": "natural",
                   "variety": "regional", "rare_frequency": "balanced"}
 
-BIOME_REV = 2          # bu sürümde açık olan en yüksek revizyon
+BIOME_REV = 3          # bu sürümde açık olan en yüksek revizyon
 START_BIOME = "green_forest"
 RARE_GATE = 0.66       # Balanced: özel biyomlar yalnızca nadirlik gürültüsü bu eşiğin üstündeyken aday olur
 START_CALM_R = 260     # başlangıç çevresi (karo) ılıman iklime çekilir (ilk 90 karo tamamen)
@@ -144,7 +144,7 @@ BIOMES = {
         "effects": {"hunger": 1.25},
     },
     "snowy_mountains": {
-        "name": "Karlı Dağlar", "since": 2, "special": False, "climate": (0.10, 0.40, 0.82), "weight": 0.6,
+        "name": "Karlı Dağlar", "since": 2, "special": False, "climate": (0.10, 0.40, 0.82), "weight": 0.8,
         "theme": (200, 212, 226), "ground": [SNOW, ROCKY, PEAK, ICE], "terrain": "Yüksek zirveler, buzullar, sarp yamaçlar",
         "flora": {
             SNOW: [("snow_rock", 0.05), ("pine_snow", 0.025), ("boulder", 0.02), ("pebble", 0.01), ("cave_entrance", 0.0006)],
@@ -171,7 +171,7 @@ BIOMES = {
         "effects": {"disease": 1.0},
     },
     "rocky_mountains": {
-        "name": "Kayalık Dağlar", "since": 3, "special": False, "climate": (0.42, 0.30, 0.82), "weight": 0.9,
+        "name": "Kayalık Dağlar", "since": 3, "special": False, "climate": (0.45, 0.30, 0.82), "weight": 0.8,
         "theme": (138, 128, 112), "ground": [ROCKY, CLIFF, GRASS], "terrain": "Sarp kayalıklar, vadiler, geçitler",
         "flora": {
             ROCKY: [("rock", 0.08), ("boulder", 0.05), ("mineral_rock", 0.015), ("clay_deposit", 0.008),

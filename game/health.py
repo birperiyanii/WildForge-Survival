@@ -4,7 +4,7 @@ birinin açık bir tetikleyicisi ve tedavisi vardır (bkz. GAME_DESIGN.md)."""
 
 import zlib
 
-from .biomes import BIOMES
+from .biomes import BIOMES, MARSH
 
 from . import config as C
 
@@ -203,7 +203,14 @@ class Health:
         """Yağış günlük ve deterministiktir; biyom onu güçlendirir, zayıflatır ya da tamamen keser."""
         r = weather_rain(g.seed, g.day, g.time)
         f = BIOMES[g.biome]["weather"].get("rain", 1.0)
-        if r <= 0 or f < 0.3:
+        if f < 0.3:
+            return 0.0
+        if f >= 1.5:     # tropikal / bataklık: sık sağanaklar (saatlik, deterministik)
+            hour = int(g.time * 24)
+            h = zlib.crc32(("%d:shower:%d:%d" % (g.seed, g.day, hour)).encode()) & 0xFFFF
+            if (h % 100) < 22 * (f - 1.0):
+                r = max(r, 0.65)
+        if r <= 0:
             return 0.0
         return min(1.0, r * f)
 
@@ -224,13 +231,17 @@ class Health:
         self.rain = self._biome_rain(g)
         roofed = sheltered or g.world.roof_at(int(p.x // 32), int(p.y // 32)) is not None
         # Islaklık
-        if self.rain > 0 and not roofed:
-            self.wet = min(100.0, self.wet + 6.0 * self.rain * dt)
+        b = BIOMES[g.biome]
+        wading = g.world.tile_at(int(p.x // 32), int(p.y // 32)) == MARSH
+        if (self.rain > 0 and not roofed) or wading:
+            self.wet = min(100.0, self.wet + (12.0 if wading else 6.0 * self.rain) * dt)
         else:
-            self.wet = max(0.0, self.wet - (5.0 if warm else 0.5) * dt)
+            dry = 5.0 if warm else 0.5
+            if b.get("humidity", 0.5) > 0.9:
+                dry *= 0.5                     # nemli havada geç kurur
+            self.wet = max(0.0, self.wet - dry * dt)
         # Ortam sıcaklığı (°C)
         night = min(1.0, g.darkness() / 0.82)
-        b = BIOMES[g.biome]
         amb = b["temp"] + 4.0 - (15.0 - b["night_temp"]) * night
         amb -= 5.0 * self.rain if not roofed else 0.0
         if near_water:
@@ -261,6 +272,8 @@ class Health:
             st = self.conditions[cid]
             st["age"] += dt
             spec = CONDITIONS[cid]
+            if cid == "cut" and not st["treated"] and BIOMES[g.biome]["effects"].get("disease"):
+                st["age"] += dt               # bataklıkta açık yara çok daha hızlı enfekte olur
             if cid == "cut" and not st["treated"] and st["age"] > 120:
                 self.remove("cut")
                 self.add("infected_wound")

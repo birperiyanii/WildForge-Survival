@@ -1,5 +1,34 @@
 # Değişiklik Günlüğü
 
+## v0.2.0 — Yeraltı Dünyası, Mağaralar ve Madencilik
+
+### Eklenenler
+- **5 derinlik katmanı:** Yüzey Altı, Sığ Madenler, Derin Mağaralar, Antik Yeraltı, Özel Derinlik Bölgeleri. Her katmanın kendi arazisi, kaynakları, canlıları ve tehlikeleri var. Yeraltı 2D üstten bakışla devam ediyor.
+- **Prosedürel mağaralar:** dar tüneller, geniş odalar, dallanan ağlar, kaya sütunları, yeraltı gölleri, çıkmaz yollar. Seed ile tutarlı, chunk sınırlarında kopukluk yok.
+- **Mağara girişleri:** her biyomda kendi görünümüyle (orman, kar, kum, bataklık, volkanik, mantar, kaya). Girişten inilir, aynı geçitten geri çıkılır. Varış noktası her zaman açılır. Katmanlar arasında doğal çukurlar ve tırmanma ipleri var.
+- **Kristal Mağaraları** ve **Donmuş Mağaralar** (derin katmanlarda nadir özel bölgeler). Donmuş mağaralar vücut sıcaklığını düşürür, buz kaygandır.
+- **14 maden kaynağı:** Bakır, Kalay, Demir, Kömür, Gümüş, Altın, Elmas, Zümrüt, Yakut, Safir, Ametist, Obsidyen, Kristal Cevheri, Yıldız Taşı. Her birinin derinliği, yüzey biyomuna göre sıklığı, nadirliği ve dayanıklılığı var.
+- **Cevher damarları:** küçük, orta ve büyük kümeler. Çıkarılan damar kayda geçer, chunk yeniden yüklense de geri gelmez. Yalnızca yaygın cevherler (bakır, kalay, kömür, demir) çok yavaş yenilenir.
+- Kazma ile kaya duvarı ve moloz kazılabilir; kazma dayanıklılığı 120'ye çıktı.
+- **Tehlikeler:** zehirli gaz cepleri (yeşil pus), çatlak zeminde uyarıdan sonra sınırlı çökme (moloz kazılabilir), derin su, kaygan buz, karanlık, lav havuzları.
+- **Işık:** yeraltı karanlık ama ekran tamamen kararmaz. Meşale, Madenci Feneri, kamp ateşi, fener, parlayan kristaller, parlayan mantarlar ve lav ışık verir.
+- **Yeraltı canlıları:** yarasa, mağara böceği, mağara faresi, kör semender (pasif); kristal sürüngen, buz böceği (nötr); mağara örümceği, derinlik gezgini (agresif).
+- **Hazineler:** terk edilmiş sandıklar (derinliğe uygun ganimet), eski maden depoları, çatlak duvarlı gizli odalar, antik kalıntılar (Antik Sikke, Antik Eser), gizli tarif parşömenleri (Madenci Feneri).
+- **Maden arabası ve raylar:** raylar kendiliğinden birleşir ve köşe yapar; arabaya bin/in, joystick ile yön seç, durakta dur.
+- **Harita:** her katmanın ayrı keşif haritası, katmanlar arası geçiş, otomatik işaretler (giriş, çukur, ip, nadir cevher, sandık, gizli oda) ve özel işaret bırakma.
+- Kömür kamp ateşinde odunun iki katı yanar. Yeni sesler: su damlası, çökme gürültüsü, gaz, mağara yankısı, maden arabası.
+
+### Eski kayıtlar
+- Önceki dünyalar bozulmaz. Mağara girişleri yalnızca keşfedilmemiş yüzey bölgelerinde çıkar. Eski kayıtlarda yeraltı ilk inişte üretilir.
+
+### Testler
+- 25 yeni test (tests/test_underground.py, toplam 206): hepsi geçiyor.
+
+### Bilinen sınırlar
+- Asansör / dikey geçiş makinesi için yalnızca altyapı var. Şimdilik katmanlar arasında çukur ve iplerle geçiliyor.
+- Üstten bakışta yokuş/eğim olmadığı için raylarda eğim yok.
+- Oyun gerçek bir telefonda test edilmedi.
+
 ## v0.1.4 — Özel biyom altyapısı, Volkanik Bölge, Mantar Ormanı
 
 ### Eklenenler

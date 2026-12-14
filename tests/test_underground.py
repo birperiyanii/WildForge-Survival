@@ -372,9 +372,9 @@ class TestHazardsAndLife(unittest.TestCase):
 
     def test_16_light(self):
         g = game_in_cave(1)
-        self.assertAlmostEqual(g.darkness(), 0.9)
+        self.assertAlmostEqual(g.darkness(), 0.8)
         g.time = 0.5
-        self.assertAlmostEqual(g.darkness(), 0.9)                     # yeraltında gündüz yok
+        self.assertAlmostEqual(g.darkness(), 0.8)                     # yeraltında gündüz yok
         base = g.player_light()
         equip(g, "torch")
         self.assertGreater(g.player_light(), base * 2)

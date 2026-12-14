@@ -197,7 +197,8 @@ class ShotApp(main.WildForgeApp):
             log("biome not found", bid)
 
         from game.biomes import available
-        for i, bid in enumerate(b for b in available() if b != "green_forest"):
+        from game.biomes import BIOMES as _B
+        for i, bid in enumerate(b for b in available() if b != "green_forest" and not _B[b].get("underground")):
             yield ("2%d_%s" % (i, bid), lambda bid=bid: goto_biome(bid), 3.0)
         # ---------------- v0.2.0 yeraltı
         def to_entrance():

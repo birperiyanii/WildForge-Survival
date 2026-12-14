@@ -50,3 +50,8 @@
 - [Düzeltildi] StatBars joystick üstünde.
 - [Düzeltildi] SettingsPanel isim çakışması.
 - [Açık] Bulut testinde FPS 9–20 (yazılım render); karanlık maskesi Python döngüsü — optimize edilecek.
+
+## v0.2.0
+- [Bilinen sınır] Asansör yok (yalnızca genişletilebilir altyapı); katmanlar çukur/ip ile bağlı.
+- [Bilinen sınır] Canlılar engellerin etrafından yol bulmaz (önceki sürümlerden), dar mağaralarda takılabilirler.
+- [Açık] Bulut testinde (yazılım render) yeraltında FPS 10-20; katman geçişindeki ilk karede kısa takılma (chunk üretimi).

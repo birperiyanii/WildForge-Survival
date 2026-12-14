@@ -190,3 +190,11 @@ Bu, v0.1.0 chunk kalıcılığının temelidir.
 - `World.chunk_rev`: chunk -> ilk üretildiği biyom revizyonu (kayıtta `chunk_rev`). rev 0 = v0.1.0 dünyası.
 - Biyom seçimi 4×4 karo hücrelerinde önbelleklenir; karo başına hash ile ±2 karo kaydırma doğal sınır verir.
 - Canlılar: `entities.SPECS[tür]["ai"]` = prey / hunter / predator / defensive / ambient.
+
+## Yeraltı (v0.2.0)
+- `game/underground.py`: `CaveLayer(World)` — her katman ayrı bir World alt sınıfı; aynı (tx, ty) koordinatları. Mağara karoları: iki sırt gürültüsü (tünel) + oda gürültüsü; derinlikle genişler. Gizli odalar 48×48 hücre başına; çukurlar 24×24 hücre başına.
+- `game/ores.py`: 14 kaynak verisi (derinlik ağırlıkları, yüzey biyomu çarpanları, özel bölge ağırlıkları, dayanıklılık, düşürme, yenilenme).
+- Damarlar: 10×10 hücre başına bir merkez; cevher türü hücre başına önbelleklenir.
+- `game/underground_play.py`: Game karışımı — `change_depth`, madencilik, duvar kazma, gaz/çökme/buz, ışık, maden arabası, harita işaretleri.
+- Kayıt: `underground` = {depth, layers{d: world.to_save()}, unlocked, map_markers}. Yüklenmemiş katmanların kayıtları da korunur.
+- `World.dirty_chunks`: set_tile sonrası çizim dokusu yenilenir.

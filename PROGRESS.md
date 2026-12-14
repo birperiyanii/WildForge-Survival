@@ -153,3 +153,6 @@ Bataklık, Kayalık Dağlar, Tropikal Orman. Sıradaki: v0.1.4 (özel biyomlar).
 
 ## v0.1.4 — tamamlandı
 Özel biyom altyapısı + Volkanik Bölge, Mantar Ormanı. Sıradaki: v0.2.0 (yeraltı).
+
+## v0.2.0 — tamamlandı
+Yeraltı (5 katman), mağaralar, 14 maden, tehlikeler, hazineler, raylar, katmanlı harita. Sıradaki: v0.3.0.

@@ -253,13 +253,18 @@ class CaveLayer(World):
     # ------------------------------------------------------------ geçiş noktası açma
     def carve_landing(self, tx, ty, r=2):
         """Varış noktasını açar (oyuncu taşa gömülmez); değişiklik kayda geçer."""
+        ground = BIOMES[self.biome_at(tx, ty)].get("ground", [CAVE_FLOOR])[0]
+        if ground in (ICE,):
+            ground = CAVE_FLOOR
+        if self.depth == 1:
+            ground = DIRT_FLOOR
         for y in range(ty - r, ty + r + 1):
             for x in range(tx - r, tx + r + 1):
                 if (x - tx) ** 2 + (y - ty) ** 2 > r * r + 1:
                     continue
                 if self.tile_at(x, y) in (CAVE_WALL, WATER, DEEP, LAVA, RUBBLE, GAS_FLOOR, CRACKED, ANCIENT_WALL,
                                           SECRET_WALL):
-                    self.set_tile(x, y, CAVE_FLOOR if self.depth != 1 else DIRT_FLOOR)
+                    self.set_tile(x, y, ground)
                 o = self.obj_at(x, y)
                 if o and o["kind"] not in ("cave_up",):
                     self.remove_object(o)

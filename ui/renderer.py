@@ -251,9 +251,9 @@ class WorldView(Widget):
             elif kind == 1:
                 self._draw_animal(op, ent)
             else:
-                if riding:
-                    self._put(op, sp.tex["minecart"], ent.x, ent.y - 12)
                 self._draw_player(op, ent)
+                if riding:      # araba önde: oyuncu içinde oturuyor gibi
+                    self._put(op, sp.tex["minecart"], ent.x, ent.y - 14)
         # Çatılar (içerideyken saydam)
         for ty in range(ty0, ty1):
             for tx in range(tx0, tx1):

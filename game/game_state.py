@@ -89,7 +89,7 @@ class Game(UndergroundMixin):
     def darkness(self):
         """0 = tam aydınlık, ~0.82 = en karanlık. Kıyamet modunda gece uzar."""
         if getattr(self, "depth", 0) > 0:
-            return 0.9                    # yeraltı: güneş yok (ekran yine de tam karartılmaz)
+            return 0.8                    # yeraltı: güneş yok (ekran yine de tam karartılmaz)
         t = self.time
         e = self.rules["night_ext"]
         if 0.30 + e <= t <= 0.70 - e:

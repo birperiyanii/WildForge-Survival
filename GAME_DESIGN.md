@@ -169,3 +169,13 @@ Infinite Survival: başlangıç noktasında 70 can ile doğ, 5 sn dokunulmazlık
 ## Kontroller
 Sol yarı: sanal joystick (dokunulan yerde belirir). Sağ: Vur/Topla (basılı tutulabilir), Kullan, Çanta, Üret, İnşa. Alt orta: 6 yuvalık hızlı erişim. Sağ üst: duraklat. Android geri tuşu = duraklat/pencereyi kapat.
 Masaüstü: WASD, E/Space, F, 1–6, I, C, B (inşa), R (döndür), Enter (onay), Esc.
+
+## Yeraltı ve madencilik (v0.2.0)
+| Katman | Ad | Başlıca kaynaklar | Tehlikeler |
+|---|---|---|---|
+| 1 | Yüzey Altı | Bakır, Kalay, Kömür, Demir | Az; örümcek nadir |
+| 2 | Sığ Madenler | Demir, Kömür, Gümüş, Altın | Gaz, çatlak zemin |
+| 3 | Derin Mağaralar | Gümüş, Altın, Ametist, değerli taşlar, Obsidyen | Gaz, çökme, derin su, lav, derinlik gezgini |
+| 4 | Antik Yeraltı | Altın, Elmas, değerli taşlar | Gizli odalar, güçlü canlılar |
+| 5 | Özel Derinlik | Elmas, değerli taşlar, Yıldız Taşı | Kristal/Donmuş Mağaralar |
+Yüzey biyomu altındaki dağılımı etkiler: çöl → altın, volkanik → yakut/obsidyen/elmas, karlı → gümüş/safir.

@@ -840,6 +840,9 @@ class Tester(main.WildForgeApp):
         yield 0.4
         self.ok("Eylem tuşu > binekten in", g.mount is None, gs.btn_act.text)
         # evcil hayvana dokunarak (eylem tuşu) pencere
+        horse.x, horse.y = p.x - 160, p.y      # yalnızca tavşan önde olsun
+        horse.pet["cmd"] = "stay"
+        horse.pet["spot"] = [horse.x, horse.y]
         rab.x, rab.y = p.x + 24, p.y
         rab.pet["cmd"] = "stay"
         rab.pet["spot"] = [rab.x, rab.y]

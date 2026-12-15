@@ -397,23 +397,33 @@ class PetsPanel(BasePanel):
         if a is None or a not in pets:
             return
         e = eco(a.kind)
-        head = BoxLayout(size_hint_y=None, height=dp(70), spacing=dp(8))
         sp_ = self.screen.sprites
         tex = sp_.tex.get("%s@%s_0" % (a.kind, a.variant)) if a.variant else None
-        head.add_widget(tex_image(tex or sp_.tex.get("%s_0" % a.kind), (dp(80), dp(64))))
-        self.head_lbl = wrap_label("", 14, h=dp(66))
-        head.add_widget(self.head_lbl)
-        self.detail.add_widget(head)
+        if self.mode in ("pack", "rename"):
+            head = BoxLayout(size_hint_y=None, height=dp(70), spacing=dp(8))
+            head.add_widget(tex_image(tex or sp_.tex.get("%s_0" % a.kind), (dp(80), dp(64))))
+            self.head_lbl = wrap_label("", 14, h=dp(66))
+            head.add_widget(self.head_lbl)
+            self.detail.add_widget(head)
+            self.bar_box = BoxLayout(orientation="vertical", size_hint_y=None, height=0)
+            self._bars(bars=False)
+            if self.mode == "pack":
+                self._pack_view(a)
+            else:
+                self._rename_view(a)
+            return
+        # yatay ekran: solda bilgi + göstergeler, sağda (kaydırılabilir) eylem ve komut düğmeleri
+        row = BoxLayout(spacing=dp(10))
+        info = BoxLayout(orientation="vertical", size_hint_x=0.46, spacing=dp(4))
+        info.add_widget(tex_image(tex or sp_.tex.get("%s_0" % a.kind), (dp(80), dp(60))))
+        self.head_lbl = wrap_label("", 13, h=dp(84))
+        info.add_widget(self.head_lbl)
         self.bar_box = BoxLayout(orientation="vertical", size_hint_y=None, height=dp(110))
-        self.detail.add_widget(self.bar_box)
+        info.add_widget(self.bar_box)
+        info.add_widget(Widget())
+        row.add_widget(info)
         self._bars()
-        if self.mode == "pack":
-            self._pack_view(a)
-            return
-        if self.mode == "rename":
-            self._rename_view(a)
-            return
-        grid = GridLayout(cols=4, spacing=dp(5), size_hint_y=None)
+        grid = GridLayout(cols=2, spacing=dp(5), size_hint_y=None)
         grid.bind(minimum_height=grid.setter("height"))
 
         def btn(text, fn, style="wood", *args):
@@ -443,13 +453,14 @@ class PetsPanel(BasePanel):
         grid.add_widget(b)
         sv = ScrollView()
         sv.add_widget(grid)
-        self.detail.add_widget(sv)
+        row.add_widget(sv)
+        self.detail.add_widget(row)
 
     def _mode(self, m):
         self.mode = m
         self.refresh()
 
-    def _bars(self):
+    def _bars(self, bars=True):
         a = self.sel
         g = self.game
         if a is None or not hasattr(self, "bar_box"):
@@ -464,6 +475,8 @@ class PetsPanel(BasePanel):
         self.head_lbl.text = "[b]%s[/b] · %s%s · %s\n%s\n[color=a0a0a0]Yetenekler: %s[/color]" % (
             a.pet["name"], a.spec["name"], v, "Yavru" if a.age == "baby" else "Yetişkin", g.pet_status(a), helpers)
         self.bar_box.clear_widgets()
+        if not bars:
+            return
         self.bar_box.add_widget(stat_bar("Sağlık", a.hp / max(1.0, g.pet_max_hp(a)), (0.85, 0.25, 0.25)))
         self.bar_box.add_widget(stat_bar("Sadakat", a.pet["loyalty"] / 100.0, (0.95, 0.5, 0.7)))
         self.bar_box.add_widget(stat_bar("Tokluk", a.hunger / 100.0, (0.9, 0.65, 0.3)))

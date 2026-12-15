@@ -336,8 +336,7 @@ class JournalPanel(RefPanel):
         put(Box("ui_pause_inset", border=12, disp=6), (42, 220, 1473, 85))
         self.bar = put(BoxLayout(spacing=dp(8), padding=(dp(10), dp(4))), (52, 224, 1453, 77))
         self.summary = Label()                    # eski adla uyumluluk (metin özet çubuğunda)
-        self.sv = put(ScrollView(do_scroll_x=False, bar_width=dp(5), bar_color=(0.55, 0.38, 0.22, 1),
-                                 bar_inactive_color=(0.45, 0.3, 0.18, 0.8)), (50, 320, 1455, 432))
+        self.sv = put(self._new_sv(), (50, 320, 1455, 432))
         bk = put(PButton("wood", "book2", "Keşif Günlüğü", 30, 46), (39, 767, 296, 65))
         bk.bind(on_release=lambda *a: self._set("events"))
         close = put(PButton("red", "door", "Kapat", 34, 40), (1299, 762, 223, 76))
@@ -354,9 +353,7 @@ class JournalPanel(RefPanel):
         if abs(k - self.k) > 0.01:
             self.k = k
             self._fill(keep_bar=False)
-        else:
-            from kivy.clock import Clock as _Ck
-            _Ck.schedule_once(lambda dt: self.sv.update_from_scroll(), 0)
+
 
     # ------------------------------------------------------------------ çubuk
     def _bar(self, icon, text, frac=None, extra=None):
@@ -399,22 +396,41 @@ class JournalPanel(RefPanel):
         self._fill()
 
     # ------------------------------------------------------------------ içerik
-    def _fill(self, keep_bar=False):
-        self.sv.clear_widgets()
-        getattr(self, "_t_" + self.tab)(keep_bar)
-        self.sv.scroll_y = 1                  # yeni liste her zaman baştan görünsün (eski kaydırma konumu boş gösteriyordu)
-        self.sv.update_from_scroll()          # içerik ScrollView'a göre yeniden konumlanır (yoksa (0,0)'da kalıyordu)
-        from kivy.clock import Clock as _Ck
+    def _new_sv(self):
+        return ScrollView(do_scroll_x=False, bar_width=dp(5), bar_color=(0.55, 0.38, 0.22, 1),
+                          bar_inactive_color=(0.45, 0.3, 0.18, 0.8))
 
-        def again(dt):
-            self.sv.scroll_y = 1
-            self.sv.update_from_scroll()
-            for w in (self.bar,) + tuple(self.bar.children):
-                if hasattr(w, "do_layout"):
-                    w.do_layout()
-            self.bar.size = (self.bar.width + 0.01, self.bar.height)
-            self.bar.size = (self.bar.width - 0.01, self.bar.height)
-        _Ck.schedule_once(again, 0)
+    def _fill(self, keep_bar=False):
+        # v0.5.1: her sekmede yeni bir ScrollView (eskisinin kaydırma/konum durumu bazı ekran oranlarında
+        # yeni listeyi görünmez bırakıyordu)
+        old = self.sv
+        new = self._new_sv()
+        for i, (w, rect, fs) in enumerate(self.items):
+            if w is old:
+                self.items[i] = (new, rect, fs)
+                break
+        idx = self.design.children.index(old) if old in self.design.children else 0
+        self.design.remove_widget(old)
+        self.design.add_widget(new, index=idx)
+        self.sv = new
+        getattr(self, "_t_" + self.tab)(keep_bar)
+        self._place_sv()
+        from kivy.clock import Clock as _Ck
+        _Ck.schedule_once(lambda dt: self._place_sv(), 0)
+
+    def _place_sv(self):
+        d = self.design
+        if d.width < 10:
+            return
+        k = min(d.width / self.DW, d.height / self.DH)
+        ox = d.x + (d.width - self.DW * k) / 2.0
+        oy = d.y + (d.height - self.DH * k) / 2.0
+        for w, (x, y, ww, hh), fs in self.items:
+            if w is self.sv:
+                w.size_hint = (None, None)
+                w.size = (ww * k, hh * k)
+                w.pos = (ox + x * k, oy + (self.DH - y - hh) * k)
+        self.sv.scroll_y = 1
 
     def _grid(self, cols):
         g_ = GridLayout(cols=cols, spacing=dp(8), size_hint_y=None, padding=dp(4))

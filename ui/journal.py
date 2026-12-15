@@ -387,7 +387,7 @@ class JournalPanel(BasePanel):
         for bid in live + planned:
             b = BIOMES[bid]
             found = bid in j["biomes"]
-            col = MAP_COLORS.get(b["ground"][0], (80, 120, 60))
+            col = MAP_COLORS.get((b.get("ground") or [None])[0], (80, 120, 60))
             tex = sp_.tex.get(b["trees"][0]) if b.get("trees") else None
             if bid in planned:
                 grid.add_widget(Card(None, "???", "", False, thumb_col=(40, 30, 24), height=dp(150)))

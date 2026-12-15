@@ -2,6 +2,11 @@ name: Dokunuş Testi
 
 on:
   workflow_dispatch:
+    inputs:
+      quick:
+        description: "Yalnızca çanta ekran görüntüsü (hızlı)"
+        required: false
+        default: ""
 
 permissions:
   contents: write
@@ -26,6 +31,7 @@ jobs:
         run: |
           set +e
           mkdir -p uitest
+          export WF_QUICK="${{ github.event.inputs.quick }}"
           WF_W=1600 WF_H=900 WF_TAG=_169 timeout -k 10 600 xvfb-run -a -s "-screen 0 1600x900x24" timeout --foreground -k 5 580 python tools/uitest.py > uitest/log_169.txt 2>&1; A=$?
           WF_W=1280 WF_H=800 WF_TAG=_1610 timeout -k 10 600 xvfb-run -a -s "-screen 0 1280x800x24" timeout --foreground -k 5 580 python tools/uitest.py > uitest/log_1610.txt 2>&1; B=$?
           WF_W=1560 WF_H=720 WF_TAG=_209 timeout -k 10 600 xvfb-run -a -s "-screen 0 1560x720x24" timeout --foreground -k 5 580 python tools/uitest.py > uitest/log_209.txt 2>&1; D=$?

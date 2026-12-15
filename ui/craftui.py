@@ -45,9 +45,9 @@ def search_input(hint="Ara..."):
         r = Rectangle(source=ui_path("ui_ic_search"))
 
     def upd(*a):
-        s = dp(20)
+        s = min(dp(22), ti.height * 0.5)
         r.size = (s, s)
-        r.pos = (ti.x + dp(10), ti.center_y - s / 2)
+        r.pos = (ti.x + ti.height * 0.3, ti.center_y - s / 2)
     ti.bind(pos=upd, size=upd)
     return ti
 
@@ -101,8 +101,10 @@ class RecipeRow(ButtonBehavior, BoxLayout):
         with ic.canvas:
             Color(1, 1, 1, 1 if status == "ok" else 0.55)
             rr = Rectangle(texture=tex)
-        ic.bind(pos=lambda w, v, rr=rr: setattr(rr, "pos", (w.x + dp(3), w.center_y - isz / 2)),
-                size=lambda w, v, rr=rr: setattr(rr, "size", (isz, isz)))
+        def lay_ic(w, v, rr=rr):
+            rr.size = (isz, isz)
+            rr.pos = (w.x + dp(3), w.center_y - isz / 2)
+        ic.bind(pos=lay_ic, size=lay_ic)
         self.add_widget(ic)
         info = ITEMS[r["out"]]
         g = browser.game
@@ -115,7 +117,7 @@ class RecipeRow(ButtonBehavior, BoxLayout):
         sub = int(14 * k) if k else int(sp(12))
         lbl = Label(text="[b]%s[/b]%s\n[size=%d]%s%s[/size]" % (
             info["name"], (" x%d" % r["n"]) if r["n"] > 1 else "", sub, ", ".join(parts), more),
-            markup=True, font_size=18 * k if k else sp(15), halign="left", valign="middle", shorten=True, shorten_from="right",
+            markup=True, font_size=18 * k if k else sp(15), halign="left", valign="middle",
             color=TEXT_LIGHT if status == "ok" else (0.78, 0.74, 0.66, 1))
         lbl.bind(size=lambda l, s_: setattr(l, "text_size", s_))
         self.add_widget(lbl)
@@ -217,10 +219,11 @@ class CraftBrowser(BoxLayout):
         self._k = round(k, 3)
         self.spacing = 6 * k
         self._top.height = 44 * k
+        self.search.height = 44 * k
         self._gap.height = 6 * k
         self._tabs.height = 72 * k
         self.search.font_size = 18 * k
-        self.search.padding = (40 * k, 12 * k, 10 * k, 8 * k)
+        self.search.padding = (44 * k, (44 * k - 18 * k * 1.25) / 2, 10 * k, 0)
         for t in self.tabs.values():
             t.fs = 15 * k
             t._lay()
@@ -322,8 +325,12 @@ class CraftBrowser(BoxLayout):
             with ic.canvas:
                 Color(1, 1, 1, 1)
                 rr = Rectangle(texture=self.sprites.icon(it))
-            ic.bind(pos=lambda w, v, rr=rr: setattr(rr, "pos", (w.x, w.center_y - dp(10))),
-                    size=lambda w, v, rr=rr: setattr(rr, "size", (dp(20), dp(20))))
+            isz = 22 * k if k else dp(20)
+
+            def lay_n(w, v, rr=rr, isz=isz):
+                rr.size = (isz, isz)
+                rr.pos = (w.x, w.center_y - isz / 2)
+            ic.bind(pos=lay_n, size=lay_n)
             row.add_widget(ic)
             lb = Label(text="[color=%s]%s: %d/%d[/color]" % ("8fe08f" if have >= n else "ff8f80", ITEMS[it]["name"],
                                                             have, n), markup=True,

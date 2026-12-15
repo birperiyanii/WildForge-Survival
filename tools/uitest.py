@@ -366,6 +366,12 @@ class Tester(main.WildForgeApp):
                 Window.screenshot(name=os.path.join(OUT, "inventory%s.png" % TAG))
             except Exception:
                 pass
+            if os.environ.get("WF_QUICK"):
+                for i_ in range(6):                  # birkaç tarif seçili olsun diye tıkla ve yeniden çek
+                    yield 0.3
+                Window.screenshot(name=os.path.join(OUT, "inventory_b%s.png" % TAG))
+                self.finish()
+                return
             cb = pan.craft
             cb.search.text = "kazma"
             yield 0.4

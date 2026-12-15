@@ -87,8 +87,8 @@ class InventoryPanel(BasePanel):
             return w
         self.eq_lbl = put(Label(text="", markup=True, color=GOLD_TXT, halign="left", valign="middle", bold=True),
                           (26, 14, 420, 40), 22)
-        self.status = put(Label(text="", markup=True, color=(1, 0.88, 0.6, 1), halign="right", valign="middle",
-                                shorten=True, shorten_from="left"), (380, 14, 370, 40), 14)
+        # geri bildirim satırı görselde yok: nesne korunur (testler/iç durum) ama ekranda gösterilmez
+        self.status = Label(text="", markup=True)
         self.info = self.status
         self.eq_slots = {}
         for i, k in enumerate(EQUIP_SLOTS):
@@ -108,7 +108,8 @@ class InventoryPanel(BasePanel):
             sv.bind(on_release=self._tap)
             put(sv, (self.X0 + c * self.PITCH, self.INV_Y[r], self.SLOT, self.SLOT))
             self.slots.append(sv)
-        self.bar_lbl = put(Label(text="Hızlı erişim çubuğu", color=(0.95, 0.86, 0.62, 1), bold=True),
+        self.bar_lbl = put(Label(text="Hızlı erişim çubuğu", color=(0.95, 0.86, 0.62, 1), bold=True,
+                                 halign="center", valign="middle"),
                            (self.X0, self.BAR_LY - 14, 9 * self.PITCH - 9, 28), 19)
         for i in range(HOTBAR):
             sv = SlotView(screen.sprites, index=i)
@@ -116,7 +117,8 @@ class InventoryPanel(BasePanel):
             put(sv, (self.X0 + i * self.PITCH, self.BAR_Y, self.SLOT, self.SLOT))
             self.slots.append(sv)
         self.grid = type("G", (), {"cols": 9})()   # eski testlerle uyum: çanta ızgarası 9 sütun
-        put(Label(text="[b]Üretim[/b]", markup=True, color=GOLD_TXT), (868, 12, 262, 44), 28)
+        put(Label(text="[b]Üretim[/b]", markup=True, color=GOLD_TXT, halign="center", valign="middle"),
+            (868, 12, 262, 44), 28)
         from .craftui import CraftBrowser
         self.craft = put(CraftBrowser(self, compact=True), (768, 62, 463, 468))
         self.btn_use = flat_button("Kullan")
@@ -166,6 +168,9 @@ class InventoryPanel(BasePanel):
                 w.font_size = fs * k * ts
             if isinstance(w, Label):
                 w.text_size = w.size
+                w.valign = "middle"
+                if isinstance(w, Button):
+                    w.halign = "center"
             if hasattr(w, "font_scale") and not isinstance(w, Label):
                 w.font_scale = ts
         self.craft.apply_scale(k * ts)

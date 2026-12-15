@@ -122,6 +122,14 @@ class IconButton(ButtonBehavior, Widget):
             self.lbl.pos = (self.x + (s + dp(14) if self.icon else 0), self.y)
             self.lbl.size = (w - (s + dp(18) if self.icon else 0), h)
             self.lbl.font_size = max(sp(11), min(h * 0.36, sp(17))) * self.font_scale
+            # v0.5.1: yazı tek satıra sığmıyorsa önce küçülür (en çok %35); yine sığmazsa iki satıra kayar
+            if self.text and self.lbl.width > 10:
+                self.lbl.text_size = (None, None)
+                self.lbl.texture_update()
+                avail = self.lbl.width - dp(10)
+                tw = self.lbl.texture_size[0]
+                if tw > avail > 0:
+                    self.lbl.font_size = max(self.lbl.font_size * 0.65, self.lbl.font_size * avail / tw)
         else:
             s = min(w, h) * (0.42 if has_text else 0.52)
             iy = self.y + h * (0.42 if has_text else 0.5) - (0 if has_text else s / 2)

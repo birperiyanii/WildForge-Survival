@@ -165,15 +165,16 @@ class MultiplayerScreen(Screen):
             if s.pending_start is not None:
                 self._client_enter(s)
                 return
+            # v0.5.1: hata, bağlantının yapıldığı bölümde gösterilir (Bluetooth hatası IP ile Katıl'da görünmesin)
+            back = {"bt": "bt", "relay": "net"}.get((s.addr or ("ip",))[0], "join")
             if s.ended:
                 msg = s.end_reason or s.error
                 self.lobby_session = None
-                self.show("join", note="[color=ff9a88]%s[/color]" % msg)
+                self.show(back, note="[color=ff9a88]%s[/color]" % msg)
                 return
             if s.error and s.conn is None and s.status == "Bağlantı başarısız":
                 self.lobby_session = None
-                self.show(self.section if self.section != "lobby" else "join",
-                          note="[color=ff9a88]%s[/color]" % s.error)
+                self.show(back, note="[color=ff9a88]%s[/color]" % s.error)
                 return
             if self.section == "lobby":
                 self._refresh_lobby()

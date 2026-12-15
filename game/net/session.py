@@ -591,7 +591,8 @@ class HostSession:
            "unequip": (str,), "drop_slot": (int, int), "fill_bowl": (int,), "eat": (int,), "use_scroll": (int,),
            "campfire_action": (str, str), "upgrade": (list, str), "repair": (list,), "dodge": (float, float),
            "respawn": (), "close_ui": (), "creative_supply": (), "build": (str, int, int, int),
-           "build_remove": (int, int), "set_hotbar": (int,), "use_slot": (int,), "destroy_slot": (int,)}
+           "build_remove": (int, int), "set_hotbar": (int,), "use_slot": (int,), "destroy_slot": (int,),
+           "equip_to": (int, str)}
 
     def _rpc(self, name, args):
         g = self.g
@@ -640,6 +641,10 @@ class HostSession:
                 i = conv[0]
                 if 0 <= i < inv_n and g.inventory.slots[i]:
                     getattr(g, name)(i)
+            elif name == "equip_to":
+                i, slot = conv
+                if 0 <= i < inv_n and g.inventory.slots[i] and slot in g.equipment:
+                    g.equip(i, slot)
             elif name == "unequip":
                 if conv[0] in g.equipment:
                     g.unequip(conv[0])

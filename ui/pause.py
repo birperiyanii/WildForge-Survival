@@ -373,9 +373,15 @@ class PauseMenu(RefPanel):
             self.btn_pets = ev
         # ---- sol: Arkadaşını Davet Et (Wi-Fi) [+ Bluetooth / Sohbet]
         from game.net.session import mp_allowed
-        if client:
-            b = put(PButton("blue", "chat", "Sohbet", 23, 40, align="left"), (38, 402, 406, 72))
+        if client:                       # misafir: boşluk kalmasın, iki satır da dolu
+            b = put(PButton("wood", "chat", "Sohbet", 25, 38, align="left"), (38, 331, 406, 60))
             b.bind(on_release=lambda *a: self._run(later(screen.open_chat)))
+            sess_ = getattr(g, "session", None)
+            host = ((getattr(sess_, "welcome", None) or {}).get("host") or "Host")
+            kind = getattr(getattr(sess_, "conn", None), "label", "") or ""
+            via = "Bluetooth" if kind == "bluetooth" else ("İnternet" if kind == "relay" else "Wi-Fi")
+            put(PButton("blue", "handshake", "Bağlı: %s" % host, 21, 46, align="left",
+                        sub="%s · Misafir" % via, sub_fs=18), (38, 402, 406, 72))
         elif sess is not None:
             n = len(getattr(sess, "players", {}) or {})
             b = put(PButton("blue", "handshake", "Çok Oyunculu (Host)", 21, 46, align="left",
@@ -412,10 +418,12 @@ class PauseMenu(RefPanel):
         put(Deco("vline"), (465, 188, 4, 424))
 
         # ---- sağ sütun
-        cont = put(PButton("green", "play2", "Devam Et", 34, 44), (491, 186, 406, 122))
+        cont = put(PButton("green", "play2", "Devam Et", 34, 44),
+                   (491, 186, 406, 155) if client else (491, 186, 406, 122))
         cont.bind(on_release=lambda *a: self.dismiss())
         self.btn_continue = cont
-        st_ = put(PButton("wood", "gear2", "Ayarlar", 27, 34), (491, 324, 406, 72))
+        st_ = put(PButton("wood", "gear2", "Ayarlar", 27, 34),
+                  (491, 357, 406, 115) if client else (491, 324, 406, 72))
         st_.bind(on_release=lambda *a: self._run(lambda: screen.app.open_settings_panel(screen)))
         if not client:
             can_load = g.mode != "brutal" and sess is None
@@ -426,7 +434,7 @@ class PauseMenu(RefPanel):
                 ld = put(PButton("wood", "reload2", "Son Kaydı Yükle", 21, 36, lay="stack"), (701, 416, 196, 96))
                 ld.bind(on_release=lambda *a: self._run(screen.load_game))
         ex = put(PButton("red", "door", "Kaydet ve Ana Menü" if not client else "Dünyadan Ayrıl", 26, 36),
-                 (491, 527, 406, 76))
+                 (491, 488, 406, 115) if client else (491, 527, 406, 76))
         ex.bind(on_release=lambda *a: self._run(screen.to_menu))
         self.start_fit()
 

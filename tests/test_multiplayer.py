@@ -273,6 +273,16 @@ class TestSync(unittest.TestCase):
         self.assertEqual(mp.g.inventory.count("stone"), 0)         # Host'un envanterine değil
         self.assertNotIn(oid, mp.cg.world.objects)                 # kaynak iki tarafta da yok
 
+    def test_guest_equip_to_slot(self):
+        """v0.5.1: misafir eşyayı belirli bir ekipman yuvasına (yedek yuva dahil) takabilir."""
+        mp = self.mp
+        mp.gstate("inventory").add("leather_belt", 1)
+        mp.until(lambda: mp.cg.inventory.count("leather_belt") == 1)
+        i = [k for k, s_ in enumerate(mp.cg.inventory.slots) if s_ and s_[0] == "leather_belt"][0]
+        mp.cg.equip(i, "spare1")
+        self.assertTrue(mp.until(lambda: (mp.cg.equipment.get("spare1") or [None])[0] == "leather_belt"))
+        self.assertEqual(mp.gstate("inventory").count("leather_belt"), 0)
+
     def test_inventory_conservation(self):
         mp = self.mp
         mp.gstate("inventory").add("wood", 10)

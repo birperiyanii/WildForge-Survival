@@ -53,6 +53,22 @@ def search_input(hint="Ara..."):
     return ti
 
 
+def refresh_input(ti):
+    """Kivy TextInput boyut/dolgu değişince ipucu yazısını eski yerinde bırakabiliyor (kutunun üstünde görünür):
+    yazı ve çizim yeniden hesaplatılır."""
+    from kivy.clock import Clock as _Ck
+
+    def go(dt):
+        for name in ("_trigger_refresh_text", "_trigger_update_graphics"):
+            f = getattr(ti, name, None)
+            if f:
+                f()
+        t = ti.text
+        ti.text = t + " "
+        ti.text = t
+    _Ck.schedule_once(go, 0)
+
+
 class IconTab(ButtonBehavior, Widget):
     """Simgeli sekme: üstte simge, altta yazı (görsel 1'deki üretim sekmeleri)."""
 
@@ -219,6 +235,7 @@ class CraftBrowser(BoxLayout):
         self._tabs.height = 72 * k
         self.search.font_size = 18 * k
         self.search.padding = (44 * k, (44 * k - 18 * k * 1.25) / 2, 10 * k, 0)
+        refresh_input(self.search)
         for t in self.tabs.values():
             t.fs = 15 * k
             t._lay()

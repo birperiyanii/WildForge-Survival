@@ -338,7 +338,9 @@ class ClientGame(Game):
     def cancel_craft(self, index):
         return self._rpc("cancel_craft", int(index))
 
-    def equip(self, inv_idx):
+    def equip(self, inv_idx, target=None):
+        if target:                       # v0.5.1: belirli yuvaya (18 yuvalı ekipman, sürükle-bırak)
+            return self._rpc("equip_to", int(inv_idx), str(target))
         return self._rpc("equip", int(inv_idx))
 
     def unequip(self, slot):

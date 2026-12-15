@@ -399,6 +399,17 @@ class JournalPanel(RefPanel):
     def _fill(self, keep_bar=False):
         self.sv.clear_widgets()
         getattr(self, "_t_" + self.tab)(keep_bar)
+        self.sv.scroll_y = 1                  # yeni liste her zaman baştan görünsün (eski kaydırma konumu boş gösteriyordu)
+        from kivy.clock import Clock as _Ck
+
+        def again(dt):
+            self.sv.scroll_y = 1
+            for w in (self.bar,) + tuple(self.bar.children):
+                if hasattr(w, "do_layout"):
+                    w.do_layout()
+            self.bar.size = (self.bar.width + 0.01, self.bar.height)
+            self.bar.size = (self.bar.width - 0.01, self.bar.height)
+        _Ck.schedule_once(again, 0)
 
     def _grid(self, cols):
         g_ = GridLayout(cols=cols, spacing=dp(8), size_hint_y=None, padding=dp(4))

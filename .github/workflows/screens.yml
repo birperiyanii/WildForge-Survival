@@ -1,0 +1,56 @@
+name: Ekran Görüntüleri
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  shots:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Paketler
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq xvfb libgl1-mesa-dri libgl1 libmtdev1 > /dev/null
+          pip install -q "kivy[base]==2.3.0" pillow pytest
+      - name: Testler
+        run: python -m unittest tests.test_core tests.test_biomes tests.test_underground tests.test_v030 tests.test_multiplayer 2>&1 | tail -5
+      - name: Oyunu aç ve ekran görüntüsü al
+        env:
+          SDL_AUDIODRIVER: dummy
+          KIVY_NO_ARGS: "1"
+        run: |
+          timeout 300 xvfb-run -a -s "-screen 0 1280x720x24" python tools/autoshot.py || true
+          ls -la shots
+          cat shots/log.txt | tail -60
+      - name: Dokunuş testi (her tuşa tek dokunuş)
+        env:
+          SDL_AUDIODRIVER: dummy
+          KIVY_NO_ARGS: "1"
+        run: |
+          set +e
+          WF_W=1600 WF_H=900 WF_TAG=_169 timeout -k 10 300 xvfb-run -a -s "-screen 0 1600x900x24" timeout --foreground -k 5 280 python tools/uitest.py; A=$?
+          WF_W=1280 WF_H=800 WF_TAG=_1610 timeout -k 10 300 xvfb-run -a -s "-screen 0 1280x800x24" timeout --foreground -k 5 280 python tools/uitest.py; B=$?
+          WF_W=1560 WF_H=720 WF_TAG=_209 timeout -k 10 300 xvfb-run -a -s "-screen 0 1560x720x24" timeout --foreground -k 5 280 python tools/uitest.py; D=$?
+          cat uitest/report_169.txt | grep -E "KALDI|SONUÇ|HATASI" ; cat uitest/report_1610.txt | grep -E "KALDI|SONUÇ|HATASI"; cat uitest/report_209.txt | grep -E "KALDI|SONUÇ|HATASI"
+          mkdir -p shots && cp uitest/* shots/ 2>/dev/null
+          echo "$A $B $D" > shots/uitest_exit.txt
+      - name: Görüntüleri screens dalına yaz
+        run: |
+          mkdir -p /tmp/s && cp -r shots/* /tmp/s/
+          git config user.name "github-actions"
+          git config user.email "actions@github.com"
+          git checkout --orphan screens
+          git rm -rf . > /dev/null
+          cp /tmp/s/* .
+          git add -f *.png *.txt
+          git commit -m "Ekran görüntüleri ${GITHUB_SHA::7}"
+          git push -f origin screens

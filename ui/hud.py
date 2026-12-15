@@ -226,6 +226,40 @@ class StatBars(BoxLayout):
             self.temp_lbl.text = "%.1f°" % t
 
 
+class BagSlot(ButtonBehavior, Widget):
+    """v0.5.1 düzeltme: hızlı erişim çubuğunun 10. yuvası (Çanta). Diğer yuvalarla aynı yuva zemini, ortada
+    büyük çanta simgesi, altta yuvanın içine sığan "Çanta" yazısı (çerçeveye taşmaz)."""
+
+    def __init__(self, sprites, **kw):
+        super().__init__(**kw)
+        with self.canvas.before:
+            Color(1, 1, 1, 1)
+            self._bg = Rectangle(texture=sprites.ui["ui_slot"])
+            self._ic = Rectangle(source=ui_path("ui_ic_bag"))
+            self._dc = Color(0, 0, 0, 0)
+            self._dn = Rectangle()
+        self.lbl = Label(text="Çanta", bold=True, color=(0.96, 0.92, 0.84, 1), halign="center", valign="middle",
+                         outline_width=1, outline_color=(0, 0, 0, 1))
+        self.add_widget(self.lbl)
+        self.text = "Çanta"
+        self.bind(pos=self._lay, size=self._lay, state=self._st)
+
+    def _st(self, *a):
+        self._dc.rgba = (0, 0, 0, 0.25 if self.state == "down" else 0)
+
+    def _lay(self, *a):
+        w, h = self.size
+        self._bg.pos, self._bg.size = self.pos, self.size
+        self._dn.pos, self._dn.size = self.pos, self.size
+        s = h * 0.44
+        self._ic.size = (s, s)
+        self._ic.pos = (self.center_x - s / 2.0, self.y + h * 0.36)
+        self.lbl.size = (w * 0.86, h * 0.26)
+        self.lbl.pos = (self.center_x - w * 0.43, self.y + h * 0.1)
+        self.lbl.font_size = max(1, min(h * 0.2, w * 0.86 / 4.2))
+        self.lbl.text_size = self.lbl.size
+
+
 class SlotView(ButtonBehavior, FloatLayout):
     """Tek bir eşya yuvası (ikon + miktar + dayanıklılık)."""
     index = NumericProperty(0)

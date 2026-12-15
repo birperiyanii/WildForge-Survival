@@ -238,6 +238,10 @@ class HostSession:
 
         def st(t):
             self.bt_status = t
+            try:
+                self.g.msg(t, 6)
+            except Exception:
+                pass
         self.bt_server = BTServer(got, st)
         self.status = "Açık (Bluetooth)"
 

@@ -146,10 +146,11 @@ class GameScreen(Screen):
         self.btn_dodge.bind(on_release=lambda *a: self.game and self.game.dodge(*self.joy.vec))
         self.btn_build = IconButton("build", "İnşa Et", kind="square", size_hint=(None, None))
         self.btn_build.bind(on_release=lambda *a: self.toggle_build())
-        self.btn_bag = IconButton("bag", "Çanta", kind="square", size_hint=(None, None))
+        from ui.hud import BagSlot
+        self.btn_bag = BagSlot(app.sprites, size_hint=(None, None))
         self.btn_bag.bind(on_release=lambda *a: self.open_panel(InventoryPanel(self)))
-        bar = BoxLayout(size_hint=(None, None), padding=dp(4), spacing=dp(2))
-        panel_bg(bar, "ui_panel_dark", border=(24, 24, 24, 24))
+        bar = BoxLayout(size_hint=(None, None), padding=dp(6), spacing=dp(2))
+        panel_bg(bar, "ui_panel_dark", border=(24, 24, 24, 24)).display_border = [dp(7)] * 4
         self.hotbar = []
         for i in range(HOTBAR):
             sv = SlotView(app.sprites, index=i)
@@ -258,7 +259,7 @@ class GameScreen(Screen):
                 continue
             if k == "hotbar":
                 slot = lay["_slot"] * H * sc * bs
-                pad = dp(4)
+                pad = dp(6)
                 n = HOTBAR + 1
                 w.size = (slot * n + dp(2) * (n - 1) + 2 * pad, slot + 2 * pad)
                 w.center = (cx * W, cy * H)

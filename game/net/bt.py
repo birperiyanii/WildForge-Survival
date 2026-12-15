@@ -8,7 +8,8 @@ DİKKAT: Bu katman gerçek iki telefonda denenmedi (geliştirme ortamında Bluet
 
 import threading
 
-APP_UUID = "6e3f2a10-5b1c-4e6a-9c1e-77f0f1a5d0b5"      # WildForge'a özgü hizmet kimliği
+APP_UUID = "6e3f2a10-5b1c-4e6a-9c1e-77f0f1a5d0b5"      # WildForge'a özgü hizmet kimliği (şifreli)
+APP_UUID_INSECURE = "6e3f2a11-5b1c-4e6a-9c1e-77f0f1a5d0b5"  # şifresiz dinleyici
 SERVICE_NAME = "WildForgeSurvival"
 
 
@@ -110,53 +111,119 @@ class BTSock:
 
 
 class BTServer:
-    """Host: tek misafir için RFCOMM dinler; bağlanınca on_conn(Conn) çağrılır."""
+    """Host: eşleşmiş bir telefonun bağlanmasını bekler. v0.5.1 düzeltme: iki dinleyici birden açılır
+    (şifresiz/insecure ve şifreli/secure RFCOMM, ayrı hizmet kimlikleriyle) — bazı telefonlar yalnızca birinde
+    bağlanabiliyor ("read failed, socket might closed" hatası). İlk bağlanan kabul edilir; dinleme, oturum
+    kapanana kadar sürer (bir bağlantı koparsa yeniden bağlanılabilir)."""
 
     def __init__(self, on_conn, on_status):
         self.on_conn = on_conn
         self.on_status = on_status
         self.closed = False
-        self.ss = None
-        threading.Thread(target=self._run, daemon=True).start()
+        self.socks = []
+        self.lock = threading.Lock()
+        for secure in (False, True):
+            threading.Thread(target=self._run, args=(secure,), daemon=True).start()
 
-    def _run(self):
-        from .transport import Conn
-        try:
-            autoclass = _jni()
-            UUID = autoclass("java.util.UUID")
-            a = autoclass("android.bluetooth.BluetoothAdapter").getDefaultAdapter()
-            self.ss = a.listenUsingRfcommWithServiceRecord(SERVICE_NAME, UUID.fromString(APP_UUID))
-            self.on_status("Bluetooth açık: arkadaşın eşleşmiş cihazlardan seni seçsin.")
-            js = self.ss.accept()
-            if self.closed:
-                js.close()
-                return
-            self.on_status("Bluetooth ile bağlandı: %s" % js.getRemoteDevice().getName())
-            self.on_conn(Conn(BTSock(js), "bluetooth"))
-        except Exception as e:
-            if not self.closed:
-                self.on_status("Bluetooth hatası: %s" % e)
-
-    def close(self):
-        self.closed = True
-        try:
-            if self.ss is not None:
-                self.ss.close()
-        except Exception:
-            pass
-
-
-def connect_bt(address):
-    """Misafir: eşleşmiş cihaza RFCOMM ile bağlanır (bekletir; arka plan iş parçacığında çağrılmalı)."""
-    from .transport import Conn
-    try:
+    def _listen(self, secure):
         autoclass = _jni()
         UUID = autoclass("java.util.UUID")
         a = autoclass("android.bluetooth.BluetoothAdapter").getDefaultAdapter()
-        a.cancelDiscovery()
-        dev = a.getRemoteDevice(address)
-        js = dev.createRfcommSocketToServiceRecord(UUID.fromString(APP_UUID))
-        js.connect()
-        return Conn(BTSock(js), "bluetooth")
-    except Exception as e:
-        raise OSError("Bluetooth bağlantısı kurulamadı: %s" % e)
+        if secure:
+            return a.listenUsingRfcommWithServiceRecord(SERVICE_NAME, UUID.fromString(APP_UUID))
+        return a.listenUsingInsecureRfcommWithServiceRecord(SERVICE_NAME + "I", UUID.fromString(APP_UUID_INSECURE))
+
+    def _run(self, secure):
+        from .transport import Conn
+        try:
+            ss = self._listen(secure)
+        except Exception as e:
+            if not secure:
+                self.on_status("Bluetooth dinlenemedi: %s" % _short(e))
+            return
+        with self.lock:
+            self.socks.append(ss)
+        if not secure:
+            self.on_status("Bluetooth açık: arkadaşın Çok Oyunculu > Bluetooth'tan seni seçsin.")
+        while not self.closed:
+            try:
+                js = ss.accept()
+            except Exception as e:
+                if not self.closed:
+                    self.on_status("Bluetooth dinleme durdu: %s" % _short(e))
+                break
+            if self.closed:
+                try:
+                    js.close()
+                except Exception:
+                    pass
+                break
+            try:
+                name = js.getRemoteDevice().getName()
+            except Exception:
+                name = "?"
+            self.on_status("Bluetooth ile bağlandı: %s" % name)
+            self.on_conn(Conn(BTSock(js), "bluetooth"))
+        _detach()
+
+    def close(self):
+        self.closed = True
+        with self.lock:
+            for ss in self.socks:
+                try:
+                    ss.close()
+                except Exception:
+                    pass
+
+
+def _short(e):
+    t = str(e)
+    return t.split("\n")[0][:120]
+
+
+def _detach():
+    try:
+        import jnius
+        jnius.detach()
+    except Exception:
+        pass
+
+
+def connect_bt(address, tries=3):
+    """Misafir: eşleşmiş cihaza bağlanır. Sırayla şifresiz ve şifreli RFCOMM denenir;
+    her biri birkaç kez (Host dinlemeye yeni başladıysa ilk deneme düşebilir). Arka plan iş parçacığında çağrılır."""
+    import time
+    from .transport import Conn
+    autoclass = _jni()
+    UUID = autoclass("java.util.UUID")
+    a = autoclass("android.bluetooth.BluetoothAdapter").getDefaultAdapter()
+    if a is None or not a.isEnabled():
+        raise OSError("Bluetooth kapalı.")
+    dev = a.getRemoteDevice(address)
+
+    def insecure():
+        return dev.createInsecureRfcommSocketToServiceRecord(UUID.fromString(APP_UUID_INSECURE))
+
+    def secure():
+        return dev.createRfcommSocketToServiceRecord(UUID.fromString(APP_UUID))
+
+    last = None
+    for attempt in range(tries):
+        for make in (insecure, secure):
+            js = None
+            try:
+                a.cancelDiscovery()
+                js = make()
+                js.connect()
+                return Conn(BTSock(js), "bluetooth")
+            except Exception as e:
+                last = e
+                try:
+                    if js is not None:
+                        js.close()
+                except Exception:
+                    pass
+                time.sleep(0.4)
+        time.sleep(1.0)
+    raise OSError("Bluetooth bağlantısı kurulamadı. Host'un telefonunda dünya Bluetooth'a açık mı "
+                  "(Duraklat > Bluetooth)? İki telefon eşleşmiş ve Bluetooth açık olmalı. (%s)" % _short(last))

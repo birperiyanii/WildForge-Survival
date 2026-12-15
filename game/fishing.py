@@ -52,11 +52,11 @@ def water_env(game, tx, ty):
     if t == MARSH:
         return "swamp"
     b = w.biome_at(tx, ty)
-    if b in ("snowy_forest", "snowy_mountains"):
+    if b in ("snowy_forest", "snowy_mountains", "tundra"):
         return "cold"
-    if b in ("tropical_forest",):
+    if b in ("tropical_forest", "coral_shores"):
         return "tropical"
-    if b in ("swamp", "mushroom_forest"):
+    if b in ("swamp", "mushroom_forest", "deep_mire", "luminous_forest"):
         return "swamp"
     return "fresh"
 

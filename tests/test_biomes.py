@@ -843,7 +843,8 @@ class TestV014Special(unittest.TestCase):
     def test_01_special_infrastructure(self):
         self.assertGreaterEqual(BIOME_REV, 4)
         impl = [b for b in special_biomes(implemented_only=True) if not BIOMES[b].get("underground")]
-        self.assertEqual(set(impl), {"volcanic", "mushroom_forest"})
+        self.assertTrue({"volcanic", "mushroom_forest"} <= set(impl))
+        self.assertEqual(len(impl), 12)                       # v0.5.1: +10 yüzey özel biyomu
         for bid in impl:
             for f in SPECIAL_FIELDS + REQUIRED:
                 self.assertIn(f, BIOMES[bid], (bid, f))
@@ -853,13 +854,15 @@ class TestV014Special(unittest.TestCase):
                   "blossom_valley", "red_canyon", "coral_shores", "deep_mire", "forgotten_ruins",
                   "waterfall_valley", "starfall_fields"]
         allsp = special_biomes()
-        for b in future:
+        for b in future:                                   # v0.5.1 (rev 9) ile açıldılar; eski bölgeler bozulmaz
             self.assertIn(b, allsp)
-            self.assertNotIn(b, available())
-            self.assertIn(realized(b), available())          # henüz yoksa açık bir biyoma düşer
+            self.assertNotIn(b, available(8))
+            self.assertIn(b, available())
+            self.assertIn(realized(b, 8), available(8))     # rev 8 bölgelerinde açık bir biyoma düşer
+            self.assertEqual(realized(b), b)
         w = self.w
         seen = {w.biome_at(x, y) for x in range(-6000, 6000, 120) for y in range(-6000, 6000, 120)}
-        self.assertFalse(seen & set(future))
+        self.assertTrue(seen & set(future))
 
     def test_03_rarity_balanced(self):
         w = self.w

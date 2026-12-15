@@ -176,6 +176,76 @@ class Tester(main.WildForgeApp):
         # kaydırılabilir listelerde Kivy dokunuşu parmak kalktıktan 0.2 sn sonra iletir
         Clock.schedule_once(self.step, max(0.45, wait if wait is not None else 0.45))
 
+    def guest_join(self):
+        """Wi-Fi/IP ile katılma: aynı süreçte bir Host dünyası açılır (gerçek TCP, 127.0.0.1), uygulama
+        Çok Oyunculu ekranından IP ile katılır; misafir oyun ekranı, Duraklat ve Çanta denetlenir."""
+        import socket as _so
+        from game.game_state import Game as _G
+        from game.net.session import HostSession as _HS
+        hg = _G(seed=4242, mode="infinite", name="Ortak Dünya")
+        hs = _HS(hg, "Kaan", accept="auto", lobby=False)
+        s_ = _so.socket()
+        s_.bind(("127.0.0.1", 0))
+        port = s_.getsockname()[1]
+        s_.close()
+        hs.open_lan(port=port)
+
+        def pump(dt):
+            try:
+                hg.update(0.05)
+                hs.poll(0.05)
+            except Exception as e:
+                log("HOST HATASI: %r" % e)
+        ev = Clock.schedule_interval(pump, 0.05)
+        gs = self.game_screen
+        m0 = modal()
+        if m0 is not None:
+            m0.dismiss()
+        yield 0.3
+        self.sm.current = "mp"
+        yield 0.6
+        self.mp._join_ip("127.0.0.1", str(port))
+        for _ in range(60):
+            yield 0.2
+            if self.sm.current == "game" and getattr(gs.game, "is_client", False):
+                break
+        ok_ = self.sm.current == "game" and getattr(gs.game, "is_client", False)
+        note = ""
+        if not ok_:
+            try:
+                sec = self.mp.section
+                from kivy.uix.label import Label as _Lb
+                lbls = [w.text for w in walk(self.mp) if isinstance(w, _Lb) and w.get_root_window() is not None]
+                note = "bölüm=%s | %s" % (sec, " / ".join(t for t in lbls if "color" in t or "Bağlan" in t)[:400])
+            except Exception as e:
+                note = repr(e)
+        Window.screenshot(name=os.path.join(OUT, "guest_b%s.png" % TAG))
+        self.ok("Wi-Fi/IP ile katılma: misafir oyun ekranı açıldı", ok_, note)
+        if ok_:
+            yield 1.0
+            yield from self.T(gs.btn_pause)
+            yield 0.8
+            pm = modal()
+            self.ok("Misafir: Duraklat açıldı", pm is not None and pm.__class__.__name__ == "PauseMenu")
+            Window.screenshot(name=os.path.join(OUT, "guest_pause_b%s.png" % TAG))
+            if pm is not None:
+                yield from self.T(find(pm, text="Devam Et"))
+                yield 0.5
+            yield from self.T(gs.btn_bag)
+            yield 0.8
+            im = modal()
+            self.ok("Misafir: Çanta açıldı", im is not None and im.__class__.__name__ == "InventoryPanel")
+            if im is not None:
+                im.dismiss()
+                yield 0.4
+            self.ok("Misafir: Host'ta oyuncu görünüyor", len(getattr(hs, "players", {}) or {}) >= 1 or
+                    hs.conn is not None)
+        ev.cancel()
+        try:
+            hs.close()
+        except Exception:
+            pass
+
     def finish(self):
         if getattr(self, "_done", False):
             return
@@ -435,8 +505,26 @@ class Tester(main.WildForgeApp):
                     yield from self.T(find(jm_, text="Kapat"))
                     yield 0.5
                     self.ok("Günlük > Kapat", modal() is None)
+                yield from self.guest_join()
                 self.finish()
                 return
+            # v0.5.1: sürükle-bırak (gerçek dokunuş: bas, sürükle, bırak)
+            a_, b_ = sl[9], sl[15]
+            ax, ay = a_.to_window(*a_.center)
+            bx_, by_ = b_.to_window(*b_.center)
+            t_ = UnitTestTouch(ax, ay)
+            t_.touch_down()
+            yield 0.1
+            for f_ in (0.25, 0.5, 0.75, 1.0):
+                t_.touch_move(ax + (bx_ - ax) * f_, ay + (by_ - ay) * f_)
+                yield 0.05
+            t_.touch_up()
+            yield 0.4
+            self.ok("Envanter: sürükle-bırak taşır", inv.slots[15] is not None and inv.slots[15][0] == "wood"
+                    and inv.slots[9] is None, str(inv.slots[9]) + " " + str(inv.slots[15]))
+            inv.swap(15, 9)
+            pan.refresh()
+            yield 0.2
             cb = pan.craft
             cb.search.text = "kazma"
             yield 0.4

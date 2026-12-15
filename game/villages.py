@@ -24,7 +24,11 @@ GUARD_R = 15                # tehdit algılama yarıçapı (karo)
 # Biyom -> köy tarzı
 STYLE_OF = {"green_forest": "wood", "meadow": "farm", "dense_forest": "tree", "autumn_forest": "autumn",
             "desert": "oasis", "snowy_forest": "cabin", "snowy_mountains": "mountain", "swamp": "stilt",
-            "rocky_mountains": "stone", "tropical_forest": "jungle", "volcanic": "ash", "mushroom_forest": "glow"}
+            "rocky_mountains": "stone", "tropical_forest": "jungle", "volcanic": "ash", "mushroom_forest": "glow",
+            # v0.5.1 (yalnızca rev 9 bölgelerinde)
+            "savanna": "farm", "tundra": "cabin", "blossom_valley": "farm", "waterfall_valley": "wood",
+            "ancient_forest": "tree", "deep_mire": "stilt", "coral_shores": "jungle", "red_canyon": "oasis",
+            "starfall_fields": "farm", "luminous_forest": "glow", "ashlands": "ash", "forgotten_ruins": "stone"}
 # Tarz verisi: ad, merkez yapı, meslekler (yerleşme sırası), özel topluluk
 STYLES = {
     "wood": {"name": "Ahşap Köy", "center": "v_well", "profs": ["merchant", "guard", "carpenter", "hunter",

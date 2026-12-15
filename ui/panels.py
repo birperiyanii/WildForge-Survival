@@ -196,6 +196,8 @@ class InventoryPanel(BasePanel):
         return self.game.messages[-1] if self.game.messages else None
 
     def _tap_eq(self, sv):
+        if getattr(self, "_suppress", False):
+            return
         g = self.game
         k = sv.eq
         before = self._last()
@@ -221,7 +223,93 @@ class InventoryPanel(BasePanel):
         self._note(before)
         self.refresh()
 
+    # ---------------------------------------------------------------- v0.5.1 sürükle-bırak
+    def _slot_at(self, x, y):
+        for sv in list(self.slots) + list(self.eq_slots.values()):
+            if sv.collide_point(x, y) and sv.get_root_window() is not None:
+                return sv
+        return None
+
+    def on_touch_down(self, t):
+        sv = self._slot_at(*t.pos)
+        self._drag = None
+        if sv is not None:
+            has = (self.game.inventory.slots[sv.index] if getattr(sv, "eq", None) is None
+                   else self.game.equipment.get(sv.eq))
+            if has:
+                self._drag = {"src": sv, "uid": t.uid, "x0": t.x, "y0": t.y, "on": False, "ghost": None}
+        return super().on_touch_down(t)
+
+    def on_touch_move(self, t):
+        d = getattr(self, "_drag", None)
+        if d and t.uid == d["uid"]:
+            if not d["on"] and abs(t.x - d["x0"]) + abs(t.y - d["y0"]) > dp(14):
+                d["on"] = True
+                src = d["src"]
+                src.state = "normal"
+                from kivy.graphics import Color as _C, Rectangle as _R
+                gh = Widget(size_hint=(None, None), size=src.size)
+                with gh.canvas:
+                    _C(1, 1, 1, 0.85)
+                    gh._r = _R(texture=src._icon.texture, size=(src.width * 0.8, src.height * 0.8))
+                gh.bind(pos=lambda w, v: setattr(w._r, "pos", (w.x + w.width * 0.1, w.y + w.height * 0.1)))
+                self.add_widget(gh)
+                d["ghost"] = gh
+            if d["on"]:
+                d["ghost"].center = t.pos
+                return True
+        return super().on_touch_move(t)
+
+    def on_touch_up(self, t):
+        d = getattr(self, "_drag", None)
+        if d and t.uid == d["uid"] and d["on"]:
+            self._drag = None
+            if d["ghost"] is not None:
+                self.remove_widget(d["ghost"])
+            self._suppress = True
+            Clock.schedule_once(lambda dt: setattr(self, "_suppress", False), 0)
+            self.drop_drag(d["src"], self._slot_at(*t.pos))
+            if t.grab_current is not None:
+                return True
+            super().on_touch_up(t)
+            return True
+        self._drag = None
+        return super().on_touch_up(t)
+
+    def drop_drag(self, src, dst):
+        """Sürüklenen eşyayı bırakır: çanta↔çanta (taşı/birleştir/yer değiştir), çanta→ekipman (kuşan),
+        ekipman→çanta (çıkar)."""
+        g = self.game
+        inv = g.inventory
+        self.sel = None
+        if dst is None or dst is src:
+            self.refresh()
+            return False
+        se, de = getattr(src, "eq", None), getattr(dst, "eq", None)
+        before = self._last()
+        if se is None and de is None:
+            inv.swap(src.index, dst.index)
+            self.screen.app.play("place")
+        elif se is None and de is not None:
+            it = inv.slots[src.index][0]
+            if g.equip_slot_for(it, de) is None:
+                from game.equipment import SLOT_NAMES
+                self.status.text = "%s, %s yuvasına takılamaz." % (ITEMS[it]["name"], SLOT_NAMES[de])
+                self.refresh()
+                return False
+            g.equip(src.index, de)
+        elif se is not None and de is None:
+            g.unequip(se)
+        else:
+            self.refresh()
+            return False
+        self._note(before)
+        self.refresh()
+        return True
+
     def _tap(self, slot):
+        if getattr(self, "_suppress", False):
+            return
         i = slot.index
         inv = self.game.inventory
         self.confirm_del = False

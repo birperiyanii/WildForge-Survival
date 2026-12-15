@@ -15,17 +15,25 @@ from .config import TILE, WORLD_W, WORLD_H, CHUNK
 from .biomes import (DEEP, WATER, SAND, GRASS, FOREST, ROCKY, MOUNTAIN, MEADOW, LEAVES, MOSS, SNOW, ICE,
                      DUNE, DRY, MUD, MARSH, JUNGLE, CLIFF, PEAK, ASH, LAVA, BASALT, MYCEL,
                      BLOCKING, BIOMES, BIOME_REV, START_CALM_R, TILE_INFO, classify, realized, flora_pick)
-from .biomes import LAND_WALK as _LW, DIRT_FLOOR  # noqa: E402
+from .biomes import LAND_WALK as _LW, DIRT_FLOOR, ANCIENT_FLOOR  # noqa: E402
 from .nature import NATURE
 from . import equipment as _equipment     # v0.3.0 eşya/tarif verisini kaydeder
 
 # v0.2.0: biyoma göre mağara girişi olasılığı (hücre başına) ve görünümü
 ENTRANCE_P = {"green_forest": 0.22, "meadow": 0.12, "dense_forest": 0.3, "autumn_forest": 0.25, "desert": 0.35,
               "snowy_forest": 0.25, "snowy_mountains": 0.6, "swamp": 0.3, "rocky_mountains": 0.65,
-              "tropical_forest": 0.28, "volcanic": 0.55, "mushroom_forest": 0.45}
+              "tropical_forest": 0.28, "volcanic": 0.55, "mushroom_forest": 0.45,
+              # v0.5.1 (rev 9)
+              "savanna": 0.2, "tundra": 0.3, "ancient_forest": 0.35, "luminous_forest": 0.4, "ashlands": 0.5,
+              "blossom_valley": 0.1, "red_canyon": 0.6, "coral_shores": 0.15, "deep_mire": 0.3,
+              "forgotten_ruins": 0.5, "waterfall_valley": 0.45, "starfall_fields": 0.25}
 ENTRANCE_STYLE = {"desert": "sand", "snowy_forest": "snow", "snowy_mountains": "snow", "swamp": "swamp",
                   "volcanic": "volcanic", "mushroom_forest": "mushroom", "dense_forest": "forest",
-                  "green_forest": "forest", "autumn_forest": "forest", "tropical_forest": "forest", "meadow": "forest"}
+                  "green_forest": "forest", "autumn_forest": "forest", "tropical_forest": "forest", "meadow": "forest",
+                  "savanna": "sand", "tundra": "snow", "ancient_forest": "forest", "luminous_forest": "mushroom",
+                  "ashlands": "volcanic", "blossom_valley": "forest", "red_canyon": "sand", "coral_shores": "sand",
+                  "deep_mire": "swamp", "forgotten_ruins": "forest", "waterfall_valley": "forest",
+                  "starfall_fields": "forest"}
 ENTRANCE_TILES = {GRASS, FOREST, ROCKY, MEADOW, LEAVES, MOSS, SNOW, DUNE, SAND, DRY, MUD, JUNGLE, ASH, BASALT, MYCEL}
 
 BUSH_KINDS = {"bush"} | {k for k, v in NATURE.items() if v["type"] == "bush"}
@@ -414,6 +422,39 @@ class World:
             return GRASS if moist < 0.3 else JUNGLE
         if bid == "mushroom_forest":
             return MYCEL
+        # ---- v0.5.1 (rev 9)
+        if bid == "savanna":
+            return GRASS if moist > 0.6 else DRY
+        if bid == "tundra":
+            return GRASS if moist > 0.62 else SNOW
+        if bid == "ancient_forest":
+            return FOREST if moist < 0.45 else MOSS
+        if bid == "luminous_forest":
+            return MOSS if moist < 0.42 else MYCEL
+        if bid == "ashlands":
+            return BASALT if moist > 0.6 else ASH
+        if bid == "blossom_valley":
+            return GRASS if moist > 0.68 else MEADOW
+        if bid == "red_canyon":
+            if elev > 0.5 and abs(fbm(self.s_cliff, tx, ty, 36.0, 2) - 0.5) < 0.03 \
+                    and fbm(self.s_pass, tx, ty, 14.0, 2) > 0.38:
+                return CLIFF
+            return ROCKY if moist > 0.6 else (DUNE if moist < 0.3 else DRY)
+        if bid == "coral_shores":
+            if local < 0.38 and elev < 0.6:
+                return WATER if local < 0.35 else SAND        # lagünler
+            return SAND if moist < 0.5 else GRASS
+        if bid == "deep_mire":
+            return MARSH if local < 0.5 else MUD
+        if bid == "forgotten_ruins":
+            g = hash2(self.s_oasis + 3, tx >> 3, ty >> 3)
+            return ANCIENT_FLOOR if g < 0.45 and moist < 0.6 else GRASS
+        if bid == "waterfall_valley":
+            if abs(fbm(self.s_cliff, tx, ty, 32.0, 2) - 0.5) < 0.022 and fbm(self.s_pass, tx, ty, 12.0, 2) > 0.42:
+                return CLIFF
+            return FOREST if moist > 0.55 else GRASS
+        if bid == "starfall_fields":
+            return GRASS if moist > 0.6 else MEADOW
         return FOREST if moist > 0.53 else GRASS
 
     def entrance_at(self, tx, ty, tile):

@@ -18,13 +18,14 @@ SITES = {
              "ancient_coin", "inscribed_tablet"]},
     "mine": {"name": "Terk Edilmiş Maden", "biomes": ("rocky_mountains", "snowy_mountains"), "loot": ["miner_lamp_old",
              "rusty_pick", "ore_map", "ancient_coin", "mech_gear_old"]},
-    "ruin": {"name": "Harabe", "biomes": ("dense_forest", "autumn_forest", "tropical_forest", "swamp"),
+    "ruin": {"name": "Harabe", "biomes": ("dense_forest", "autumn_forest", "tropical_forest", "swamp", "forgotten_ruins",
+                                     "ancient_forest", "deep_mire"),
              "loot": ["stone_idol", "inscribed_tablet", "jade_figurine", "old_map", "ancient_coin"]},
-    "ashsite": {"name": "Kül Altı Kalıntı", "biomes": ("volcanic",), "loot": ["obsidian_mask", "ember_relic",
+    "ashsite": {"name": "Kül Altı Kalıntı", "biomes": ("volcanic", "ashlands"), "loot": ["obsidian_mask", "ember_relic",
                 "ancient_coin", "inscribed_tablet"]},
-    "glowshrine": {"name": "Işık Tapınağı", "biomes": ("mushroom_forest",), "loot": ["spore_lantern", "glow_relic",
+    "glowshrine": {"name": "Işık Tapınağı", "biomes": ("mushroom_forest", "luminous_forest"), "loot": ["spore_lantern", "glow_relic",
                    "jade_figurine", "ancient_coin"]},
-    "frozen": {"name": "Buzul Kalıntısı", "biomes": ("snowy_forest",), "loot": ["frozen_horn", "old_map",
+    "frozen": {"name": "Buzul Kalıntısı", "biomes": ("snowy_forest", "tundra"), "loot": ["frozen_horn", "old_map",
                "bronze_brooch", "ancient_coin"]},
 }
 # eserler: ad, nadirlik (0-3), kategori, kısa hikâye

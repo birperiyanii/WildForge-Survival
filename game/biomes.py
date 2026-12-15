@@ -15,12 +15,13 @@ eski kayıtların keşfedilmiş alanları, üstündeki yapılar ve değişiklikl
   rev 2 = v0.1.2 (Çöl, Karlı Orman, Karlı Dağlar)
   rev 3 = v0.1.3 (Bataklık, Kayalık Dağlar, Tropikal Orman)
   rev 4 = v0.1.4 (Volkanik Bölge, Mantar Ormanı)
+  rev 9 = v0.5.1 (Savan, Tundra ve 10 yüzey özel biyomu)
 """
 
 WORLD_SETTINGS = {"size": "infinite", "distribution": "natural",
                   "variety": "regional", "rare_frequency": "balanced"}
 
-BIOME_REV = 8          # bu sürümde açık olan en yüksek revizyon (8: v0.5.0 kazı alanları)
+BIOME_REV = 9          # bu sürümde açık olan en yüksek revizyon (9: v0.5.1 Savan, Tundra, 10 özel biyom)
 START_BIOME = "green_forest"
 RARE_GATE = 0.66       # Balanced: özel biyomlar yalnızca nadirlik gürültüsü bu eşiğin üstündeyken aday olur
 START_CALM_R = 260     # başlangıç çevresi (karo) ılıman iklime çekilir (ilk 90 karo tamamen)
@@ -209,11 +210,35 @@ BIOMES = {
         "structures": [], "danger": 3, "rare": ["Zehirli bitki"],
         "effects": {"thirst": 1.2},
     },
-    # Planlanan (henüz açılmamış) ana biyomlar — açık bir komşuya düşer
-    "savanna": {"name": "Savan", "since": None, "special": False, "climate": (0.78, 0.30, 0.46), "weight": 0.8,
-                "theme": (196, 176, 96)},
-    "tundra": {"name": "Tundra", "since": None, "special": False, "climate": (0.06, 0.25, 0.50), "weight": 0.7,
-               "theme": (170, 180, 160)},
+    # ================================================================ v0.5.1 (rev 9)
+    "savanna": {
+        "name": "Savan", "since": 9, "special": False, "climate": (0.78, 0.30, 0.46), "weight": 0.8,
+        "theme": (196, 176, 96), "ground": [DRY, GRASS], "terrain": "Sarı otlaklar, seyrek ağaçlar, kuru dereler",
+        "flora": {
+            DRY: [("tall_grass", 0.09), ("dead_bush", 0.03), ("tree", 0.012), ("desert_rock", 0.012),
+                  ("pebble", 0.01), ("bush", 0.01)],
+            GRASS: [("tall_grass", 0.1), ("tree", 0.02), ("bush", 0.02), ("rock", 0.008), ("pebble", 0.01)],
+            ROCKY: [("desert_rock", 0.06), ("boulder", 0.03), ("dead_bush", 0.02)], SAND: _SAND_BITS},
+        "trees": ["tree"], "resources": ["fiber", "wood", "stone", "berry"],
+        "fauna": [("deer", 3), ("desert_hare", 3), ("horse", 1.2), ("vulture", 1.5), ("lizard", 2), ("snake", 1),
+                  ("wolf", 0.6)],
+        "water": "normal", "temp": 28, "humidity": 0.25, "weather": {"rain": 0.4, "wind": True},
+        "structures": ["Kuru dere yatağı"], "danger": 2, "rare": ["Yabani at sürüsü"],
+        "effects": {"thirst": 1.25},
+    },
+    "tundra": {
+        "name": "Tundra", "since": 9, "special": False, "climate": (0.06, 0.25, 0.50), "weight": 0.7,
+        "theme": (170, 180, 160), "ground": [SNOW, GRASS, ROCKY], "terrain": "Donmuş ova, alçak çalılar, buz gölcükleri",
+        "flora": {
+            SNOW: [("snow_rock", 0.03), ("winter_bush", 0.025), ("fir_snow", 0.01), ("pebble", 0.01)],
+            GRASS: [("tall_grass", 0.05), ("winter_bush", 0.03), ("moss_patch", 0.03), ("rock", 0.015)],
+            ROCKY: [("snow_rock", 0.06), ("boulder", 0.03), ("moss_patch", 0.02)], SAND: _SAND_BITS},
+        "trees": ["fir_snow"], "resources": ["stone", "fiber", "moss"],
+        "fauna": [("arctic_fox", 3), ("snow_hare", 3), ("wolf", 1.5), ("mountain_goat", 1), ("owl", 1)],
+        "water": "frozen", "temp": -6, "humidity": 0.3, "weather": {"rain": 0.5, "snow": True, "wind": True},
+        "structures": ["Buz gölcüğü"], "danger": 3, "rare": ["Buz kristali"],
+        "effects": {"hunger": 1.25},
+    },
 
     # ================================================================ ÖZEL BİYOMLAR (v0.1.4 altyapısı)
     "volcanic": {
@@ -284,18 +309,102 @@ _UNDER = {
 }
 for _id, _b in _UNDER.items():
     BIOMES[_id] = dict(_UG, **_b)
-# Gelecek özel biyomlar: yalnızca kayıtlı; uygulanmadıkları için üretimde komşu biyoma düşerler
-_FUTURE_SPECIAL = [
-    ("crystal_caverns", "Kristal Mağaralar", 0.30, 0.40, 0.75), ("ancient_forest", "Kadim Orman", 0.45, 0.82, 0.52),
-    ("luminous_forest", "Işıltılı Orman", 0.50, 0.75, 0.50), ("ashlands", "Kül Diyarı", 0.90, 0.20, 0.62),
-    ("frozen_caverns", "Donmuş Mağaralar", 0.04, 0.40, 0.70), ("blossom_valley", "Çiçek Vadisi", 0.55, 0.65, 0.48),
-    ("red_canyon", "Kızıl Kanyon", 0.88, 0.22, 0.64), ("coral_shores", "Mercan Kıyıları", 0.80, 0.70, 0.36),
-    ("deep_mire", "Derin Bataklık", 0.62, 0.98, 0.38), ("forgotten_ruins", "Unutulmuş Harabeler", 0.50, 0.45, 0.55),
-    ("waterfall_valley", "Şelale Vadisi", 0.50, 0.70, 0.60), ("starfall_fields", "Yıldız Düşen Ovalar", 0.40, 0.35, 0.50),
-]
-for _id, _nm, _t, _h, _e in _FUTURE_SPECIAL:
-    BIOMES[_id] = {"name": _nm, "since": None, "special": True, "climate": (_t, _h, _e), "weight": 0.1,
-                   "theme": (150, 150, 150)}
+# v0.5.1 (rev 9): yüzeyin 10 özel biyomu. Hepsi nadirdir (nadirlik eşiği), kendi zemin karışımı,
+# bitki örtüsü, canlıları, kaynakları ve etkileri vardır. Zemin kuralları world._classify_v3 içinde.
+def _sp(name, climate, theme, ground, terrain, flora, resources, fauna, temp, hum, danger, rare, rewards,
+        effects=None, water="normal", weather=None, conditions="", structures=()):
+    return {"name": name, "since": 9, "special": True, "climate": climate, "weight": 0.12, "theme": theme,
+            "ground": ground, "terrain": terrain, "flora": flora, "resources": resources, "fauna": fauna,
+            "temp": temp, "humidity": hum, "danger": danger, "rare": rare, "rewards": rewards,
+            "effects": effects or {}, "water": water, "weather": weather or {"rain": 1.0},
+            "conditions": conditions, "rarity": "Nadir", "structures": list(structures), "trees": []}
+
+
+BIOMES.update({
+    "ancient_forest": _sp(
+        "Kadim Orman", (0.45, 0.82, 0.52), (30, 70, 34), [MOSS, FOREST], "Dev yaşlı ağaçlar, devrik kütükler, yosun",
+        {MOSS: [("oak", 0.16), ("beech", 0.06), ("fallen_log", 0.025), ("fern", 0.08), ("moss_patch", 0.06),
+                ("mushroom", 0.03)],
+         FOREST: [("oak", 0.14), ("fern", 0.06), ("fallen_log", 0.02), ("mushroom", 0.03), ("ruin_statue", 0.0015)],
+         ROCKY: [("oak", 0.05), ("rock", 0.06), ("boulder", 0.03)], SAND: _SAND_BITS},
+        ["wood", "acorn", "moss", "mushroom"], [("deer", 2), ("owl", 3), ("bear", 1.2), ("boar", 2), ("squirrel", 3)],
+        13, 0.9, 3, ["Dev meşe", "Taş heykel"], ["acorn", "moss"], {}, "normal", {"rain": 1.3, "fog": True},
+        "Nemli ve serin, ormanlık iklim"),
+    "luminous_forest": _sp(
+        "Işıltılı Orman", (0.50, 0.75, 0.50), (60, 110, 120), [MYCEL, MOSS], "Geceleri parlayan mantarlar ve sporlar",
+        {MYCEL: [("glow_mushroom", 0.07), ("tree", 0.05), ("fern", 0.05), ("mushroom_purple", 0.03)],
+         MOSS: [("glow_mushroom", 0.05), ("tree", 0.06), ("moss_patch", 0.05), ("fern", 0.05)],
+         ROCKY: [("crystal_rock", 0.02), ("rock", 0.05)], SAND: _SAND_BITS},
+        ["glow_mushroom", "wood", "moss", "fiber"], [("glow_bug", 5), ("owl", 2), ("frog", 2), ("rabbit", 1.5)],
+        16, 0.8, 2, ["Parlayan mantar"], ["glow_mushroom"], {}, "normal", {"rain": 1.0, "spores": True},
+        "Ilıman ve nemli"),
+    "ashlands": _sp(
+        "Kül Diyarı", (0.90, 0.20, 0.62), (80, 72, 70), [ASH, BASALT], "Kül tepeleri, yanmış ağaçlar, obsidyen",
+        {ASH: [("ash_pile", 0.05), ("dead_tree", 0.03), ("obsidian_rock", 0.015)],
+         BASALT: [("obsidian_rock", 0.025), ("boulder", 0.03), ("dead_tree", 0.01)]},
+        ["ash", "obsidian", "stone"], [("ember_lizard", 2), ("vulture", 1.5), ("lava_crab", 1)],
+        34, 0.08, 4, ["Obsidyen"], ["obsidian", "ash"], {"thirst": 1.5}, "dry", {"rain": 0.1, "ash": True},
+        "Sıcak ve kuru"),
+    "blossom_valley": _sp(
+        "Çiçek Vadisi", (0.55, 0.65, 0.48), (150, 190, 110), [MEADOW, GRASS], "Rengârenk çiçek tarlaları, meyve çalıları",
+        {MEADOW: [("flower_red", 0.06), ("flower_yellow", 0.06), ("flower_blue", 0.05), ("fruit_bush", 0.02),
+                  ("tall_grass", 0.06), ("tree", 0.012)],
+         GRASS: [("flower_yellow", 0.04), ("fruit_bush", 0.02), ("tree", 0.03), ("tall_grass", 0.06)],
+         ROCKY: _TEMPERATE_ROCKY, SAND: _SAND_BITS},
+        ["flower", "berry", "fiber", "wood"], [("butterfly", 5), ("bee", 4), ("songbird", 3), ("deer", 2),
+                                               ("rabbit", 3)],
+        21, 0.6, 1, ["Mavi kır çiçeği"], ["flower"], {}, "ponds", {"rain": 0.9}, "Ilıman, hafif nemli"),
+    "red_canyon": _sp(
+        "Kızıl Kanyon", (0.88, 0.22, 0.64), (170, 90, 60), [DRY, DUNE, ROCKY], "Kızıl kayalıklar, sarp yarlar, kaktüs",
+        {DRY: [("cactus", 0.02), ("desert_rock", 0.04), ("dead_bush", 0.03), ("boulder", 0.015)],
+         DUNE: [("cactus", 0.02), ("dead_bush", 0.02)],
+         ROCKY: [("desert_rock", 0.07), ("boulder", 0.04), ("mineral_rock", 0.01)]},
+        ["stone", "copper_ore", "clay"], [("scorpion", 2), ("vulture", 2), ("lizard", 3), ("snake", 1.5),
+                                          ("desert_fox", 1.5)],
+        33, 0.15, 3, ["Bakır damarı"], ["copper_ore"], {"thirst": 1.4}, "dry", {"rain": 0.15, "wind": True},
+        "Sıcak, kuru ve yüksek"),
+    "coral_shores": _sp(
+        "Mercan Kıyıları", (0.80, 0.70, 0.36), (220, 200, 140), [SAND, GRASS], "Beyaz kumsallar, lagünler, palmiyeler",
+        {SAND: [("palm", 0.05), ("coconut", 0.012), ("pebble", 0.02)],
+         GRASS: [("palm", 0.04), ("fruit_bush", 0.015), ("tall_grass", 0.05)], ROCKY: _TEMPERATE_ROCKY},
+        ["coconut", "wood", "stone"], [("heron", 3), ("parrot", 3), ("crocodile", 0.6), ("frog", 1)],
+        28, 0.75, 2, ["Lagün"], ["coconut"], {"thirst": 1.1}, "ponds", {"rain": 1.4}, "Sıcak, nemli, alçak kıyı"),
+    "deep_mire": _sp(
+        "Derin Bataklık", (0.62, 0.98, 0.38), (60, 76, 48), [MARSH, MUD], "Geniş çamur ve sazlık, bataklık ağaçları",
+        {MUD: [("swamp_tree", 0.07), ("reeds", 0.06), ("toxic_shroom", 0.015), ("lily", 0.01)],
+         GRASS: [("swamp_tree", 0.05), ("reeds", 0.04), ("tall_grass", 0.05)],
+         MARSH: [("lily", 0.04), ("reeds", 0.03)]},
+        ["wood", "fiber", "clay", "mushroom"], [("crocodile", 1.5), ("mosquito", 4), ("frog", 4), ("heron", 2),
+                                                 ("snake", 2), ("swamp_fish", 1)],
+        22, 0.98, 4, ["Zehirli mantar"], ["clay"], {"thirst": 1.1}, "marsh", {"rain": 1.8, "fog": True},
+        "Çok nemli, alçak arazi"),
+    "forgotten_ruins": _sp(
+        "Unutulmuş Harabeler", (0.50, 0.45, 0.55), (140, 130, 110), [ANCIENT_FLOOR, GRASS],
+        "Yıkık taş döşemeler, sütunlar, heykeller",
+        {ANCIENT_FLOOR: [("ancient_pillar", 0.03), ("ruin_statue", 0.008), ("artifact_pile", 0.006), ("rock", 0.02)],
+         GRASS: [("tall_grass", 0.07), ("tree", 0.03), ("ancient_pillar", 0.008), ("bush", 0.02)],
+         ROCKY: _TEMPERATE_ROCKY, SAND: _SAND_BITS},
+        ["stone", "clay"], [("crow", 3), ("snake", 1.5), ("clockwork_beetle", 1), ("rabbit", 2)],
+        18, 0.45, 3, ["Antik heykel"], ["clay"], {}, "normal", {"rain": 0.9}, "Ilıman, orta yükseklik"),
+    "waterfall_valley": _sp(
+        "Şelale Vadisi", (0.50, 0.70, 0.60), (70, 140, 110), [GRASS, FOREST, ROCKY],
+        "Sarp yarlar arasında dereler ve gölcükler",
+        {GRASS: [("tree", 0.04), ("tall_grass", 0.07), ("flower_blue", 0.02), ("bush", 0.02), ("reeds", 0.01)],
+         FOREST: [("tree", 0.12), ("fern", 0.05), ("mushroom", 0.015)],
+         ROCKY: [("rock", 0.06), ("boulder", 0.03), ("moss_patch", 0.03)], SAND: _SAND_BITS},
+        ["wood", "stone", "fiber"], [("heron", 2), ("deer", 2), ("frog", 3), ("songbird", 3), ("otter", 0)],
+        16, 0.75, 2, ["Gizli şelale"], ["fiber"], {}, "ponds", {"rain": 1.4, "fog": True}, "Nemli ve yüksek"),
+    "starfall_fields": _sp(
+        "Yıldız Düşen Ovalar", (0.40, 0.35, 0.50), (90, 100, 150), [MEADOW, GRASS],
+        "Gökten düşmüş taşlar ve parlayan kristaller",
+        {MEADOW: [("crystal_rock", 0.012), ("flower_blue", 0.04), ("tall_grass", 0.06), ("rock", 0.01)],
+         GRASS: [("crystal_rock", 0.008), ("tall_grass", 0.07), ("tree", 0.01), ("boulder", 0.008)],
+         ROCKY: [("crystal_rock", 0.03), ("boulder", 0.03)], SAND: _SAND_BITS},
+        ["crystal_shard", "stone", "starstone"], [("glow_bug", 4), ("rabbit", 2), ("owl", 2), ("eagle", 0.6)],
+        12, 0.35, 2, ["Yıldız Taşı"], ["crystal_shard"], {}, "normal", {"rain": 0.6}, "Serin ve açık ova"),
+})
+for _b in BIOMES.values():           # olmayan tür adları güvenle atlanır
+    _b["fauna"] = [f for f in _b.get("fauna", []) if f[1] > 0]
 
 BIOMES["crystal_caverns"] = dict(_UG, special=True, depth=3, **{
     "name": "Kristal Mağaraları", "theme": (90, 150, 220), "ground": [CRYSTAL_FLOOR],

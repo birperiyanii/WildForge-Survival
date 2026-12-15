@@ -16,7 +16,12 @@ SEASON_NAMES = {"spring": "İlkbahar", "summer": "Yaz", "autumn": "Sonbahar", "w
 CLIMATE = {"green_forest": "temperate", "meadow": "temperate", "dense_forest": "temperate",
            "autumn_forest": "temperate", "rocky_mountains": "temperate", "desert": "hot", "volcanic": "hot",
            "snowy_forest": "cold", "snowy_mountains": "cold", "swamp": "tropical", "tropical_forest": "tropical",
-           "mushroom_forest": "tropical"}
+           "mushroom_forest": "tropical",
+           # v0.5.1
+           "savanna": "hot", "tundra": "cold", "ashlands": "hot", "red_canyon": "hot", "coral_shores": "tropical",
+           "deep_mire": "tropical", "luminous_forest": "tropical", "ancient_forest": "temperate",
+           "blossom_valley": "temperate", "forgotten_ruins": "temperate", "waterfall_valley": "temperate",
+           "starfall_fields": "temperate"}
 # iklim sınıfı × mevsim -> sıcaklık farkı (°C)
 TEMP_OFFSET = {"temperate": {"spring": 0, "summer": 6, "autumn": -3, "winter": -10},
                "cold": {"spring": 3, "summer": 8, "autumn": 0, "winter": -6},

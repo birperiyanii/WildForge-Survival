@@ -1,0 +1,14 @@
+FAIL
+
+Açılış (ana menü): uygulama önde, çalışıyor
+Giriş ekranı: uygulama önde, çalışıyor
+Dünya oluşturma ve oyun ekranı: uygulama önde, çalışıyor
+Envanter (I tuşu): uygulama önde, çalışıyor
+Üretim (C tuşu): UYGULAMA ÖNDE DEĞİL / KAPANDI
+Harita (M tuşu): UYGULAMA ÖNDE DEĞİL / KAPANDI
+Ekipman (K tuşu): UYGULAMA ÖNDE DEĞİL / KAPANDI
+Vur/Topla ve Kullan tuşları: UYGULAMA ÖNDE DEĞİL / KAPANDI
+Üret tuşu: UYGULAMA ÖNDE DEĞİL / KAPANDI
+Mini haritaya dokunma: UYGULAMA ÖNDE DEĞİL / KAPANDI
+Duraklat (Esc/geri): UYGULAMA ÖNDE DEĞİL / KAPANDI
+Yeniden açılış ve kayıtlı dünyalar: uygulama önde, çalışıyor

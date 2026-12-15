@@ -35,16 +35,31 @@ GitHub kullanıcı: birperiyanii
 3) SÜRÜM KURALI: Bu tur v0.5.0 Beta. game/config.py → VERSION_LABEL = "0.5.0 Beta"
    APK bittiğinde GitHub Releases'a yükle (aşağıya bak).
 
-4) DURUM (önceki oturumdan):
+4) DURUM (önceki oturumdan — son güncelleme):
    - Testler: `python -m unittest discover -s tests -v` (repo kökünde; `python -m unittest -v` 0 test bulur!)
      340 testten 338 geçiyor. 2 hata SADECE performans eşikleri (zayıf işlemci Celeron N3450):
        test_biomes.test_14_effects_journal_and_performance → 0.079 > 0.06
        test_core.test_long_exploration_memory_and_frame_time → 0.211 > 0.08
      Bu ikisi mantık hatası değil; eşikleri makine hızına göre yorumla, gerekirse
      ortam değişkeniyle ölçekle (testleri geçsin diye mantığı bozma).
-   - Faze 1 başladı: MenuScreen.rebuild() yapıldı (ui/frontend.py). Sırada: EnterScreen.rebuild()
-     + dünya ekranına Ayarlar butonu, AboutScreen.rebuild(), main.py'ye refresh_scale() ve
-     set_setting entegrasyonu, OptionsPanel'de current_tab + canlı yenileme → sonra tools/uitest.py ile doğrula.
+   - Faze 1 TAMAMLANDI (A1–A3 ✅): Menu/Enter/About ekranları + OptionsPanel rebuild(),
+     main.py refresh_scale(), dünya ekranına Ayarlar düğmesi, menu_layer saat olayı sızıntısı
+     düzeltmesi → tools/scale_test.py 14/14 geçiyor.
+   - APK: Release `v0.5.0` mevcut (WildForge-Survival-0.5.0.apk, emülatör smoke testi PASS).
+     Faze 1'den SONRA tetiklenen 2. derleme (run 49600267975) beklenebilir/izlenebilir;
+     her fazdan sonra yeni derleme tetiklenip kullanıcıya verilecek.
+   - UI_REQUISITES.md A1–A3 ✅, A4 ⚠️, A5–A7 ⬜ işaretli.
+
+   ⏳ ERTELENEN ÖZELLİKLER (yapılmadı, sonraki fazlara bırakıldı — kullanıcıya sözlü/şifahi
+   olarak "Faze 1 bitti" denirken bunlar HALA BEKLİYOR olarak belirtilecek):
+   - A4 EKSİK: "yazı tipi (font) ayarı" seçeneği hiç yok — kullanıcı onayı beklenecek
+     (Faze 1'e mi eklensin Faze 3'e mi bırakılsın soruldu, cevap bekleniyor).
+   - A5 FPS + chunk ayarı → Faze 3 (FPS sınırı sabit 30/60, chunk boyutu game/config.py:12-14 sabit)
+   - A6 Ekran güvenliği (butonlar ekran dışına taşınmasın) → Faze 3
+   - A7 Gizle/göster kapsamı (StatIcons/gösterge satırları dahil) → Faze 3
+   - B1–B2, C1–C8, D1–D5, E1 → Faze 2–6 (hiçbiri başlamadı; detay UI_REQUISITES.md'de)
+   - Kullanıcının ilk APK'da gördüğü tek uyarı: "metinden hiçbir şey uygulanmadı" →
+     Faze 1 değişiklikleri 2. APK'ya girdi; görünür Faze 2–6 işleri henüz yok.
 
 5) PLAN (fazlar, her faz bitince kullanıcıya göster/onay al):
    F1 Ayar tutarlılığı: ui_scale/text_scale tüm ekranlarda anında + eşzamanlı (rebuild deseni;
@@ -75,7 +90,9 @@ GitHub kullanıcı: birperiyanii
    - Kullanıcı Türkçe konuşuyor; adım özetlerini Türkçe ver
    - Kullanıcının test geri bildirimleri gelecek (özellikle Bluetooth ve APK) → düzeltmeleri buna göre yap
 
-Şimdi Faze 1'e kaldığın yerden devam et (EnterScreen.rebuild + Ayarlar butonu ile başla).
+Şimdi durumu UI_REQUISITES.md'den doğrula ve kullanıcıya "Faze 1 bitti, ertelenenler: A4 yazı
+tipi + A5-A7 (Faze 3), B-F grupları (Faze 2-6)" özetini ver; sıradaki faz için onay al
+(önce A4 yazı tipi sorusu cevaplansın).
 ```
 
 ---
@@ -84,5 +101,8 @@ GitHub kullanıcı: birperiyanii
 
 - PDF/makineye özel yollar (Temp/uploads/…) bu prompt'ta **bilinçli olarak yok**: her şey repoda
   (`UI_REQUISITES.md`, `docs/ui_references/`).
-- APK ilk istenen işti: kullanıcıya önce APK verilecek, sonra fazlara devam edilecek.
+- APK kullanıcıya verildi (Release v0.5.0). Bundan sonra HER FAZ SONUNDA yeni derleme
+  tetiklenip `Downloads\WildForge-Survival-0.5.0.apk` güncellenecek ve kullanıcıya haber verilecek.
+- Ertelemeler asla sessizce unutulmaz: her faz özetiyle birlikte "hâlâ bekleyenler" listelenir
+  (bkz. madde 4).
 - Tahmini süreler ve faz detayları için `UI_REQUISITES.md` + bu dosya yeterlidir.

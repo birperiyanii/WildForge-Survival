@@ -11,3 +11,14 @@
   - Orta: 60 FPS, 10 ışık.
   - Yüksek: 60 FPS, 14 ışık.
 - **CI ekran görüntüsü ortamında FPS:** ~10–20. Bu ortam yazılımsal render kullandığı için gerçek cihaz performansını göstermiyor.
+
+## v0.4.0 ölçümleri (masaüstü, yalnızca oyun mantığı, çizim hariç)
+| Durum | Kare başına mantık süresi |
+|---|---|
+| Köyde (3 NPC, ~37 canlı) | ~0,13 ms |
+| Yabanda (~37 canlı) | ~0,19 ms |
+
+Alınan önlemler: canlı ihtiyaçları 0,5 sn'de bir; oyuncudan 640 px uzaktaki canlılar seyrek güncelleniyor; sürü merkezi
+1,5 sn'de bir; NPC'ler yalnızca köy yakınındayken etkin, hedefleri saatlik rutinden seçiliyor; köy taraması 0,5 sn'de bir;
+köy yapıları chunk ile birlikte yüklenip boşaltılıyor (kayda yazılmıyor). Telefonda ölçüm yapılmadı (gerçek cihaz yok);
+emülatör açılış testi APK iş akışında.

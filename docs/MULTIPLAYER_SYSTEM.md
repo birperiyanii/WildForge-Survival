@@ -34,3 +34,9 @@ Ana menü > **Çok Oyunculu**: Dünya Oluştur ve Davet Et · Mevcut Dünyaya Ka
 
 ## Görev, NPC, çiftçilik, balıkçılık
 Bu sistemler oyunda henüz yok, bu yüzden senkronize edilecek bir şeyleri de yok. Eklendiklerinde aynı Host yetkili yapıya (aktör) bağlanacaklar.
+
+## v0.4.0 ile değişenler (Beta)
+- Durum mesajındaki canlı satırlarına varyant, yavru bilgisi, evcil hayvan adı ve saklanma eklendi (sona eklenen alanlar;
+  eski istemci yok sayar). Yakındaki NPC'ler (`np`) misafire çizim için gönderiliyor.
+- NPC ile konuşma, ticaret, görev ve evcilleştirme şimdilik yalnızca Host'ta. Misafir bunları denediğinde bilgi mesajı
+  görür. Evcil hayvanlar Host'a aittir.

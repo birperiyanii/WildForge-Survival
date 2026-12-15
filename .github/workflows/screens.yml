@@ -31,6 +31,18 @@ jobs:
           timeout 300 xvfb-run -a -s "-screen 0 1280x720x24" python tools/autoshot.py || true
           ls -la shots
           cat shots/log.txt | tail -60
+      - name: Dokunuş testi (her tuşa tek dokunuş)
+        env:
+          SDL_AUDIODRIVER: dummy
+          KIVY_NO_ARGS: "1"
+        run: |
+          set +e
+          WF_W=1600 WF_H=900 WF_TAG=_169 timeout 400 xvfb-run -a -s "-screen 0 1600x900x24" python tools/uitest.py; A=$?
+          WF_W=1280 WF_H=800 WF_TAG=_1610 timeout 400 xvfb-run -a -s "-screen 0 1280x800x24" python tools/uitest.py; B=$?
+          WF_W=1560 WF_H=720 WF_TAG=_209 timeout 400 xvfb-run -a -s "-screen 0 1560x720x24" python tools/uitest.py; D=$?
+          cat uitest/report_169.txt | grep -E "KALDI|SONUÇ|HATASI" ; cat uitest/report_1610.txt | grep -E "KALDI|SONUÇ|HATASI"; cat uitest/report_209.txt | grep -E "KALDI|SONUÇ|HATASI"
+          mkdir -p shots && cp uitest/* shots/ 2>/dev/null
+          echo "$A $B $D" > shots/uitest_exit.txt
       - name: Görüntüleri screens dalına yaz
         run: |
           mkdir -p /tmp/s && cp -r shots/* /tmp/s/
@@ -39,6 +51,6 @@ jobs:
           git checkout --orphan screens
           git rm -rf . > /dev/null
           cp /tmp/s/* .
-          git add -f *.png log.txt
+          git add -f *.png *.txt
           git commit -m "Ekran görüntüleri ${GITHUB_SHA::7}"
           git push -f origin screens

@@ -284,7 +284,7 @@ class TestSync(unittest.TestCase):
         mp.step(8)
         self.assertEqual(mp.gstate("inventory").slots[10][0], "wood")
         # sahte eşya (çoğaltma) reddedilir ve doğru envanter geri gelir
-        mp.client.conn.send({"t": "inv_set", "slots": [["diamond", 99]] + [None] * 23})
+        mp.client.conn.send({"t": "inv_set", "slots": [["diamond", 99]] + [None] * 44})
         mp.step(10)
         self.assertEqual(mp.gstate("inventory").count("diamond"), 0)
         self.assertEqual(mp.gstate("inventory").count("wood"), 10)
@@ -307,7 +307,7 @@ class TestSync(unittest.TestCase):
         self.assertEqual(sum(s[1] for s in chest["data"]["items"] if s), 0)
         # tekrar alma girişimi (sahte sandık içeriği): reddedilir
         mp.client.conn.send({"t": "chest_set", "id": chest["id"], "items": [None] * len(chest["data"]["items"]),
-                             "slots": [["iron_ingot", 5], ["iron_ingot", 5]] + [None] * 22})
+                             "slots": [["iron_ingot", 5], ["iron_ingot", 5]] + [None] * 43})
         mp.step(10)
         self.assertEqual(mp.gstate("inventory").count("iron_ingot"), 5)
         mp.cg.close_ui()

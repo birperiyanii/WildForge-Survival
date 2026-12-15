@@ -182,7 +182,7 @@ class TestGameplay(unittest.TestCase):
 
     def test_full_inventory_does_not_lose_items(self):
         g = self.g
-        for i in range(24):
+        for i in range(g.inventory.size):
             g.inventory.slots[i] = ["stone", 50]
         tree = place_next_to(g, "tree")
         for _ in range(10):
@@ -334,11 +334,24 @@ class TestAnimals(unittest.TestCase):
         return a
 
     def test_rabbit_flees(self):
-        a = self._animal("rabbit", 60)
+        a = self._animal("rabbit", 45)
+        a.temper = 1.0
         d0 = abs(a.x - self.g.player.x)
         for _ in range(10):
+            self.g.update(0.05, 0.3, 0.0)          # oyuncu tavşana doğru yürüyor
+        self.assertGreater(math.hypot(a.x - self.g.player.x, a.y - self.g.player.y), d0 - 5)
+        self.assertEqual(a.state, "flee")
+
+    def test_calm_animal_tolerates_still_player(self):
+        """v0.3.2: duran oyuncunun yanında sakin bir geyik kaçmaz; koşan oyuncudan kaçar."""
+        a = self._animal("deer", 110)
+        a.temper = 0.6
+        for _ in range(10):
             self.g.update(0.05)
-        self.assertGreater(math.hypot(a.x - self.g.player.x, a.y - self.g.player.y), d0)
+        self.assertNotEqual(a.state, "flee")
+        self.g.running = True
+        self.g.player.moving = True
+        self.assertTrue(self.g.animals._player_threat(a, a.spec["flee_r"]))
 
     def test_wolf_attacks(self):
         self._animal("wolf", 80)
@@ -689,7 +702,7 @@ class TestV003(unittest.TestCase):
         g = self.g
         g.inventory.add("fiber", 3)
         g.craft("rope")
-        for i in range(24):
+        for i in range(g.inventory.size):
             g.inventory.slots[i] = ["stone", 50]
         g.update_crafting(2)
         self.assertEqual(sum(d["n"] for d in g.world.drops if d["item"] == "rope"), 1)
@@ -1669,3 +1682,110 @@ class TestLongRun(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
+
+
+class TestV032(unittest.TestCase):
+    """v0.3.2 telefon geri bildirimi düzeltmeleri."""
+
+    def setUp(self):
+        from game.game_state import Game
+        self.g = Game(seed=5, mode="infinite")
+        self.g.animals.animals = []
+
+    def _front(self, kind):
+        g = self.g
+        p = g.player
+        p.dir, p.facing = "up", (0.0, 1.0)
+        tx, ty = g.front_tile()
+        o = g.world.obj_at(tx, ty)
+        if o:
+            g.world.remove_object(o)
+        from game.biomes import GRASS
+        g.world.set_tile(tx, ty, GRASS)
+        return g.world.place(kind, tx, ty), tx, ty
+
+    def test_inventory_size_and_hotbar(self):
+        from game.game_state import HOTBAR
+        self.assertEqual(HOTBAR, 9)
+        self.assertEqual(self.g.inventory.size, 45)          # 9 hızlı erişim + 6×6 çanta
+        old = {"slots": None}
+        data = self.g.to_save()
+        data["inventory"] = [["wood", 5]] * 24              # eski 24 yuvalı kayıt
+        from game.game_state import Game
+        g2 = Game.from_save(data)
+        self.assertEqual(g2.inventory.size, 45)
+        self.assertEqual(g2.inventory.count("wood"), 120)
+
+    def test_demolish_wall_with_axe_refunds(self):
+        g = self.g
+        wall, tx, ty = self._front("wood_wall")
+        g.inventory.slots[0] = ["axe", 1, 100]
+        g.hotbar_index = 0
+        for _ in range(3):
+            g.player.action_cd = 0
+            g.interact()
+        self.assertIsNone(g.world.obj_at(tx, ty))
+        self.assertGreaterEqual(g.inventory.count("wood_wall") + sum(1 for d in g.world.drops if d["item"] == "wood_wall"), 1)
+
+    def test_chest_opens_with_axe_not_demolished(self):
+        g = self.g
+        chest, tx, ty = self._front("chest")
+        g.inventory.slots[0] = ["axe", 1, 100]
+        g.hotbar_index = 0
+        g.player.action_cd = 0
+        g.interact()
+        self.assertIs(g.open_chest, chest)
+        self.assertIsNotNone(g.world.obj_at(tx, ty))
+
+    def test_build_mode_remove(self):
+        g = self.g
+        wall, tx, ty = self._front("wood_wall")
+        g.build_toggle(True)
+        g.build_set_remove(True)
+        g.build_set_cursor(tx, ty)
+        self.assertTrue(g.build_remove())
+        self.assertIsNone(g.world.obj_at(tx, ty))
+
+    def test_no_eating_when_full(self):
+        g = self.g
+        p = g.player
+        p.hunger, p.thirst = 95, 95
+        g.inventory.slots[0] = ["cooked_meat", 2]
+        self.assertFalse(g.eat(0))
+        self.assertEqual(g.inventory.count("cooked_meat"), 2)
+        g.inventory.slots[1] = ["bowl_water", 1]
+        self.assertFalse(g.eat(1))
+        p.hunger = 50
+        self.assertTrue(g.eat(0))
+        p.thirst = 95
+        self.assertFalse(g.drink())
+
+    def test_stamina_balance(self):
+        g = self.g
+        h = g.health
+        h.stamina = 50
+        for _ in range(20):
+            g.update(0.1, 0.5, 0.0)                         # 2 sn yürüyüş
+        self.assertGreater(h.stamina, 50)                   # yürürken de dolar
+        h.stamina = 100
+        for _ in range(30):
+            g.update(0.1, 1.0, 0.0, run=True)               # 3 sn koşu
+        self.assertGreater(h.stamina, 85)                   # koşu yavaş harcar (3/sn)
+        h.stamina = 20
+        for _ in range(30):
+            g.update(0.1)                                    # 3 sn dinlenme
+        self.assertGreater(h.stamina, 38)
+
+    def test_use_slot_and_destroy(self):
+        g = self.g
+        g.inventory.slots[20] = ["axe", 1, 100]
+        g.hotbar_index = 2
+        self.assertTrue(g.use_slot(20))                     # araç hızlı erişime alınır
+        self.assertEqual(g.inventory.slots[2][0], "axe")
+        g.inventory.slots[21] = ["stone", 10]
+        self.assertTrue(g.destroy_slot(21))
+        self.assertIsNone(g.inventory.slots[21])
+        g.player.health = 40
+        g.inventory.slots[22] = ["health_potion", 1]
+        self.assertTrue(g.use_slot(22))
+        self.assertGreater(g.player.health, 40)

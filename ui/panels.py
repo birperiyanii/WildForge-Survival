@@ -1,5 +1,6 @@
 """Envanter, üretim, sandık, duraklatma ve ölüm pencereleri."""
 
+from kivy.clock import Clock
 from kivy.metrics import dp, sp
 from kivy.uix.boxlayout import BoxLayout
 from kivy.uix.button import Button
@@ -49,42 +50,91 @@ class BasePanel(ModalView):
 
 # ---------------------------------------------------------------- envanter
 class InventoryPanel(BasePanel):
+    """v0.3.2 çanta: 6×6 ızgara + altta 9 yuvalı hızlı erişim çubuğu; kullan, böl, bırak, sil, sırala, üret.
+    Bir eşyaya dokun = seç; başka yuvaya dokun = taşı / birleştir / yer değiştir."""
+
     def __init__(self, screen, **kw):
+        kw.setdefault("size_hint", (0.94, 0.95))
         super().__init__(screen, **kw)
+        self.root_box.padding = (dp(16), dp(10))
+        self.root_box.spacing = dp(6)
         self.sel = None
-        self.root_box.add_widget(title_label("Envanter  (ilk satır = hızlı erişim çubuğu)"))
+        self.confirm_del = False
+        self.root_box.add_widget(title_label("Çanta"))
         body = BoxLayout(spacing=dp(10))
-        self.grid = GridLayout(cols=6, spacing=dp(6))
+        left = BoxLayout(orientation="vertical", spacing=dp(6), size_hint_x=None)
+        self.grid = GridLayout(cols=6, rows=6, spacing=dp(4))
+        self.bar = GridLayout(cols=HOTBAR, rows=1, spacing=dp(4), size_hint_y=None)
         self.slots = []
-        for i in range(self.game.inventory.size):
+        inv_n = self.game.inventory.size
+        for i in list(range(HOTBAR, inv_n)):
             s = SlotView(screen.sprites, index=i)
             s.bind(on_release=self._tap)
             self.grid.add_widget(s)
             self.slots.append(s)
-        body.add_widget(self.grid)
-        self.info = Label(text="", font_size=sp(14), size_hint_x=0.42, halign="left", valign="top", markup=True)
+        for i in range(HOTBAR):
+            s = SlotView(screen.sprites, index=i)
+            s.bind(on_release=self._tap)
+            self.bar.add_widget(s)
+            self.slots.append(s)
+        left.add_widget(self.grid)
+        self.bar_lbl = Label(text="Hızlı erişim çubuğu", font_size=sp(12), color=(0.9, 0.82, 0.6, 1),
+                             size_hint_y=None, height=dp(16))
+        left.add_widget(self.bar_lbl)
+        left.add_widget(self.bar)
+        body.add_widget(left)
+        right = BoxLayout(orientation="vertical", spacing=dp(5))
+        self.info = Label(text="", font_size=sp(13), halign="left", valign="top", markup=True)
         self.info.bind(size=lambda l, s: setattr(l, "text_size", s))
-        body.add_widget(self.info)
-        self.root_box.add_widget(body)
+        right.add_widget(self.info)
+        grid = GridLayout(cols=2, spacing=dp(5), size_hint_y=None, height=dp(4 * 44 + 15))
         self.btn_use = flat_button("Kullan")
         self.btn_use.bind(on_release=self._use)
-        self.btn_drop = flat_button("1 Bırak")
-        self.btn_drop.bind(on_release=lambda *a: self._drop(1))
-        self.btn_drop_all = flat_button("Hepsini Bırak")
-        self.btn_drop_all.bind(on_release=lambda *a: self._drop(999))
-        self.btn_split = flat_button("Böl")
+        self.btn_split = flat_button("Böl", style="wood")
         self.btn_split.bind(on_release=self._split)
-        btn_sort = flat_button("Sırala")
+        self.btn_drop = flat_button("1 Bırak", style="wood")
+        self.btn_drop.bind(on_release=lambda *a: self._drop(1))
+        self.btn_drop_all = flat_button("Hepsini Bırak", style="wood")
+        self.btn_drop_all.bind(on_release=lambda *a: self._drop(999))
+        self.btn_del = flat_button("Sil", style="red")
+        self.btn_del.bind(on_release=self._delete)
+        btn_sort = flat_button("Sırala", style="wood")
         btn_sort.bind(on_release=self._sort)
-        self.root_box.add_widget(self.close_row((self.btn_use, self.btn_split, self.btn_drop, self.btn_drop_all, btn_sort)))
+        btn_craft = flat_button("Üret")
+        btn_craft.bind(on_release=self._craft)
+        close = flat_button("Kapat", style="red")
+        close.bind(on_release=lambda *a: self.dismiss())
+        for b in (self.btn_use, self.btn_split, self.btn_drop, self.btn_drop_all, self.btn_del, btn_sort,
+                  btn_craft, close):
+            grid.add_widget(b)
+        right.add_widget(grid)
+        body.add_widget(right)
+        self.root_box.add_widget(body)
+        self.body = body
+        body.bind(size=self._fit)
         self.refresh()
+
+    def _fit(self, *a):
+        """Yuvaları kare tut: ızgara + çubuk yüksekliğe göre boyutlanır."""
+        h = self.body.height
+        s = min((h - dp(16) - dp(6) * 2 - dp(4) * 6) / 7.0, (self.body.width * 0.6 - dp(4) * 8) / 9.0)
+        s = max(dp(30), s)
+        self.grid.size_hint = (None, None)
+        self.grid.size = (6 * s + 5 * dp(4), 6 * s + 5 * dp(4))
+        self.bar.height = s
+        self.bar.size_hint_x = None
+        self.bar.width = HOTBAR * s + (HOTBAR - 1) * dp(4)
+        left = self.grid.parent
+        left.width = max(self.grid.width, self.bar.width)
 
     def _tap(self, slot):
         i = slot.index
         inv = self.game.inventory
+        self.confirm_del = False
         if self.sel is not None and self.sel != i:
-            inv.swap(self.sel, i)      # seçili eşyayı bu yuvaya taşı / birleştir
+            inv.swap(self.sel, i)      # seçili eşyayı bu yuvaya taşı / birleştir / yer değiştir
             self.sel = None
+            self.screen.app.play("place")
         elif self.sel == i:
             self.sel = None
         elif inv.slots[i]:
@@ -108,13 +158,7 @@ class InventoryPanel(BasePanel):
     def _use(self, *a):
         if self.sel is None:
             return
-        s = self.game.inventory.slots[self.sel]
-        if s and ITEMS[s[0]]["cat"] in ("food", "drink"):
-            self.game.eat(self.sel)
-        elif s and ITEMS[s[0]].get("use") == "fill_water":
-            self.game.fill_bowl(self.sel)
-        elif s:
-            self.game.msg("Bu eşyayı kullanmak için hızlı erişim çubuğuna taşı.", 2.5)
+        self.game.use_slot(self.sel)
         if not self.game.inventory.slots[self.sel]:
             self.sel = None
         self.refresh()
@@ -127,11 +171,29 @@ class InventoryPanel(BasePanel):
             self.sel = None
         self.refresh()
 
+    def _delete(self, *a):
+        if self.sel is None:
+            return
+        if not self.confirm_del:
+            self.confirm_del = True          # yanlışlıkla silmeye karşı ikinci dokunuş
+            self.refresh()
+            return
+        self.game.destroy_slot(self.sel)
+        self.sel = None
+        self.confirm_del = False
+        self.refresh()
+
+    def _craft(self, *a):
+        scr = self.screen
+        self.dismiss()
+        Clock.schedule_once(lambda dt: scr.open_panel(CraftPanel(scr)), 0.12)
+
     def refresh(self):
         inv = self.game.inventory
         for s in self.slots:
             s.set(inv.slots[s.index], selected=(s.index == self.sel),
                   highlight=(s.index == self.game.hotbar_index and self.sel is None))
+        self.btn_del.text = "Emin misin? Sil" if self.confirm_del else "Sil"
         if self.sel is not None and inv.slots[self.sel]:
             it, n = inv.slots[self.sel][:2]
             d = ITEMS[it]
@@ -147,12 +209,15 @@ class InventoryPanel(BasePanel):
             slot = inv.slots[self.sel]
             if len(slot) > 2:
                 extra += "\nDayanıklılık: %d/%d%s" % (slot[2], d["durability"], "  [color=ff6666](kırık)[/color]" if slot[2] == 0 else "")
-            self.info.text = "[b]%s[/b]  x%d\n[color=aaaaaa]%s[/color]\n\n%s%s\n\n[color=88ccff]Başka bir yuvaya dokunarak taşı.[/color]" % (
+            self.info.text = "[b]%s[/b]  x%d\n[color=aaaaaa]%s[/color]\n%s%s\n\n[color=88ccff]Başka bir yuvaya dokun: taşı.[/color]" % (
                 d["name"], n, CATEGORY_NAMES.get(d["cat"], ""), d.get("desc", ""), extra)
         else:
-            self.info.text = "Bir eşyaya dokun.\n\nSeçtikten sonra başka bir yuvaya dokunursan eşya oraya taşınır."
-        self.btn_use.disabled = self.btn_drop.disabled = self.btn_drop_all.disabled = self.sel is None
-        self.btn_split.disabled = self.sel is None or not inv.slots[self.sel] or inv.slots[self.sel][1] < 2
+            self.info.text = ("Bir eşyaya dokun, sonra başka bir yuvaya dokunarak taşı.\n\n"
+                              "[color=aaaaaa]Üretim için Üret düğmesine bas.[/color]")
+        none = self.sel is None or not inv.slots[self.sel]
+        for b in (self.btn_use, self.btn_drop, self.btn_drop_all, self.btn_del):
+            b.disabled = none
+        self.btn_split.disabled = none or inv.slots[self.sel][1] < 2
 
 
 # ---------------------------------------------------------------- üretim

@@ -70,9 +70,26 @@ class Joystick(Widget):
         self.knob.pos = (x - k, y - k)
         self.knob.size = (2 * k, 2 * k)
 
+    def _stale(self):
+        """Takip edilen parmak artık ekranda değilse (dokunuş başka pencereye gitti) bırak."""
+        if self._touch is None:
+            return False
+        from kivy.base import EventLoop
+        return not any(getattr(t, "uid", None) == self._touch for t in EventLoop.touches)
+
+    def reset(self):
+        """Çubuğu bırak: pencere açılınca ya da dokunuş kaybolunca takılı kalmasın."""
+        self._touch = None
+        self.vec = (0.0, 0.0)
+        self._c_base.a = 0.45
+        self._idle()
+
     def on_touch_down(self, t):
+        if self._touch is not None and self._stale():
+            self.reset()
         if self._touch is None and self.collide_point(*t.pos):
             self._touch = t.uid
+            t.grab(self)                      # parmak kalkınca pencere açık olsa bile haber al
             self._place(*t.pos)
             self._c_base.a = 0.7
             self._update(t)
@@ -87,10 +104,9 @@ class Joystick(Widget):
 
     def on_touch_up(self, t):
         if t.uid == self._touch:
-            self._touch = None
-            self.vec = (0.0, 0.0)
-            self._c_base.a = 0.45
-            self._idle()
+            if t.grab_current is self:
+                t.ungrab(self)
+            self.reset()
             return True
         return False
 

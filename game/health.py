@@ -301,11 +301,11 @@ class Health:
         # Enerji
         self.effects = self._effects()
         e = self.effects
-        regen = (1.5 if moving else 4.0) * (3.0 if sitting else 1.0) * e["stamina"]
+        # v0.3.2 dengesi: yürürken de dolar, dururken hızlı dolar (koşu ve eylemler harcar)
+        regen = (2.5 if moving else 7.0) * (2.0 if sitting else 1.0) * e["stamina"]
         cap = 70.0 if "malnutrition" in self.derived() else 100.0
-        self.stamina = min(cap, self.stamina + regen * dt)
-        if moving:
-            self.stamina = max(0.0, self.stamina - 0.6 * dt)
+        if not getattr(g, "running", False):
+            self.stamina = min(cap, self.stamina + regen * dt)
         # Sağlık kaybı
         if e["drain"] > 0:
             p.health -= e["drain"] * dt

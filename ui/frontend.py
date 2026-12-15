@@ -429,8 +429,11 @@ class OptionsPanel(ModalView):
             tabs.add_widget(b)
             self.tab_btns[key] = b
         root.add_widget(tabs)
-        self.body = BoxLayout(orientation="vertical", spacing=dp(4))
-        root.add_widget(self.body)
+        sv = ScrollView(do_scroll_x=False, bar_width=dp(5))
+        self.body = GridLayout(cols=1, spacing=dp(4), size_hint_y=None)
+        self.body.bind(minimum_height=self.body.setter("height"))
+        sv.add_widget(self.body)
+        root.add_widget(sv)
         close = IconButton("back", "Kapat", kind="green", size_hint_y=None, height=dp(50))
         close.bind(on_release=lambda *a: self.dismiss())
         root.add_widget(close)
@@ -471,10 +474,26 @@ class OptionsPanel(ModalView):
             row.add_widget(ed)
             row.add_widget(rs)
             add(setting_row("Yerleşim", row, "layout", height=54))
+            from ui.hud2 import HIDEABLE, EDIT_NAMES
+            add(Label(text="Ekranda göster", color=GOLD, bold=True, size_hint_y=None, height=dp(24)))
+            grid = GridLayout(cols=3, spacing=dp(5), size_hint_y=None, height=dp(3 * 42 + 10))
+            hidden = set(s.get("hud_hidden") or [])
+            for k in HIDEABLE:
+                on = k not in hidden
+                b = IconButton("", "%s: %s" % (EDIT_NAMES[k], "Açık" if on else "Kapalı"),
+                               kind="green" if on else "wood")
+                b.bind(on_release=lambda btn, kk=k: self._toggle_hud(kk))
+                grid.add_widget(b)
+            add(grid)
             msg = ("Düzenleme ekranında tuşları sürükle; seçtiğin tuşu Büyüt/Küçült ile ayarla."
                    if self._in_game() else "Tuş yerleşimi oyun içinde düzenlenir (Duraklat > Ayarlar > Kontroller).")
             add(Label(text=msg, font_size=sp(12), color=MUTED, size_hint_y=None, height=dp(22)))
-        add(Widget())
+
+    def _toggle_hud(self, key):
+        h = set(self.app.settings.get("hud_hidden") or [])
+        h ^= {key}
+        self.app.set_setting("hud_hidden", sorted(h))
+        self.show("controls")
 
     def _in_game(self):
         gs = getattr(self.app, "game_screen", None)

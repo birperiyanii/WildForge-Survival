@@ -43,7 +43,7 @@ from ui.build import BuildBar
 from ui.renderer import WorldView
 from ui.sprites import Sprites, PS, ui_path
 from ui.theme import register_fonts, IconButton, Plate
-from ui.hud2 import StatIcons, MiniMap, DpadJoystick, LayoutEditor, default_layout, BASE_SIZE
+from ui.hud2 import StatIcons, MiniMap, DpadJoystick, LayoutEditor, default_layout, BASE_SIZE, BOX_SIZE
 from ui.frontend import MenuScreen, EnterScreen, AboutScreen, LoadingScreen, OptionsPanel
 
 KEYNAMES = {v: k for k, v in Keyboard.keycodes.items()}
@@ -89,30 +89,27 @@ class GameScreen(Screen):
                              outline_width=1, outline_color=(0, 0, 0, 1))
         root.add_widget(self.fps_lbl)
         # sağ üst: düğmeler, gün/saat plakası, mini harita, koordinat
-        self.top_btns = []
-        for icon, text, fn in (("helmet", "Ekipman", lambda *a: self.open_panel(EquipPanel(self))),
-                               ("book", "Günlük", lambda *a: self.open_panel(JournalPanel(self))),
-                               ("pause", "", lambda *a: self.open_panel(PauseMenu(self)))):
-            b = IconButton(icon, text, kind="wood", size_hint=(None, None))
-            b.bind(on_release=fn)
-            root.add_widget(b)
-            self.top_btns.append(b)
+        self.btn_equip = IconButton("helmet", "Ekipman", kind="wood", size_hint=(None, None))
+        self.btn_equip.bind(on_release=lambda *a: self.open_panel(EquipPanel(self)))
+        self.btn_journal = IconButton("book", "Günlük", kind="wood", size_hint=(None, None))
+        self.btn_journal.bind(on_release=lambda *a: self.open_panel(JournalPanel(self)))
+        self.btn_pause = IconButton("pause", "", kind="wood", size_hint=(None, None))
+        self.btn_pause.bind(on_release=lambda *a: self.open_panel(PauseMenu(self)))
+        self.top_btns = [self.btn_equip, self.btn_journal, self.btn_pause]
         self.clock_plate = Plate(size_hint=(None, None))
-        root.add_widget(self.clock_plate)
         # çok oyunculu: bağlantı göstergesi ve sohbet
-        self.mp_plate = IconButton("globe", "", kind="wood", size_hint=(None, None), opacity=0, disabled=True)
+        self.mp_plate = IconButton("globe", "", kind="wood", size_hint=(None, None))
         self.mp_plate.lbl.markup = True
         self.mp_plate.bind(on_release=lambda *a: self.open_host_panel() if not getattr(self.game, "is_client", False)
                            else self.open_chat())
-        root.add_widget(self.mp_plate)
-        self.btn_chat = IconButton("chat", "", kind="square", size_hint=(None, None), opacity=0, disabled=True)
+        self.btn_chat = IconButton("chat", "", kind="square", size_hint=(None, None))
         self.btn_chat.bind(on_release=lambda *a: self.open_chat())
-        root.add_widget(self.btn_chat)
         self.minimap = MiniMap(size_hint=(None, None))
         self.minimap.bind(on_release=lambda *a: self.open_panel(MapPanel(self)))
-        root.add_widget(self.minimap)
         self.coord_plate = Plate(size_hint=(None, None))
-        root.add_widget(self.coord_plate)
+        for w in (self.btn_equip, self.btn_journal, self.btn_pause, self.clock_plate, self.mp_plate, self.btn_chat,
+                  self.minimap, self.coord_plate):
+            root.add_widget(w)
         self.tags_lbl = Label(text="", markup=True, size_hint=(None, None), halign="right", valign="top",
                               outline_width=2, outline_color=(0, 0, 0, 1))
         root.add_widget(self.tags_lbl)
@@ -129,14 +126,12 @@ class GameScreen(Screen):
             Color(0.85, 0.15, 0.2, 1)
             self._bhp = Rectangle()
         root.add_widget(self.boss_bar)
-        # düzenlenebilir denetimler
+        # düzenlenebilir denetimler (Üret düğmesi yok: üretim çantanın içinden)
         self.joy = DpadJoystick(size_hint=(None, None))
         root.add_widget(self.joy)
         self.btn_act = IconButton("sword", "Vur / Topla", kind="act", size_hint=(None, None))
         self.btn_use = IconButton("hand", "Kullan", kind="round", size_hint=(None, None))
         self.btn_use.bind(on_release=lambda *a: self.game and self.game.use_selected())
-        self.btn_craft = IconButton("hammer", "Üret", kind="round", size_hint=(None, None))
-        self.btn_craft.bind(on_release=lambda *a: self.open_panel(CraftPanel(self)))
         self.btn_block = IconButton("shield", "Savun", kind="round", size_hint=(None, None))
         self.btn_dodge = IconButton("dash", "Kaçın", kind="round", size_hint=(None, None))
         self.btn_dodge.bind(on_release=lambda *a: self.game and self.game.dodge(*self.joy.vec))
@@ -144,20 +139,21 @@ class GameScreen(Screen):
         self.btn_build.bind(on_release=lambda *a: self.toggle_build())
         self.btn_bag = IconButton("bag", "Çanta", kind="square", size_hint=(None, None))
         self.btn_bag.bind(on_release=lambda *a: self.open_panel(InventoryPanel(self)))
-        n = HOTBAR
-        bar = BoxLayout(size_hint=(None, None), padding=dp(5), spacing=dp(3))
+        bar = BoxLayout(size_hint=(None, None), padding=dp(4), spacing=dp(2))
         panel_bg(bar, "ui_panel_dark", border=(24, 24, 24, 24))
         self.hotbar = []
-        for i in range(n):
+        for i in range(HOTBAR):
             sv = SlotView(app.sprites, index=i)
             sv.bind(on_release=self._select_hotbar)
             bar.add_widget(sv)
             self.hotbar.append(sv)
         self.hotbar_box = bar
-        self.controls = {"joy": self.joy, "act": self.btn_act, "use": self.btn_use, "craft": self.btn_craft,
-                         "block": self.btn_block, "dodge": self.btn_dodge, "build": self.btn_build,
-                         "bag": self.btn_bag, "hotbar": bar}
-        for k in ("act", "use", "craft", "block", "dodge", "build", "bag", "hotbar"):
+        self.controls = {"joy": self.joy, "act": self.btn_act, "use": self.btn_use, "block": self.btn_block,
+                         "dodge": self.btn_dodge, "build": self.btn_build, "bag": self.btn_bag, "hotbar": bar,
+                         "msg": self.msg_lbl, "equip": self.btn_equip, "journal": self.btn_journal,
+                         "pause": self.btn_pause, "minimap": self.minimap, "coords": self.coord_plate,
+                         "mp": self.mp_plate, "clock": self.clock_plate, "chat": self.btn_chat}
+        for k in ("act", "use", "block", "dodge", "build", "bag", "hotbar"):
             root.add_widget(self.controls[k])
         self.hint = Label(text="", font_size=sp(12), size_hint=(None, None), size=(dp(460), dp(20)),
                           outline_width=2, outline_color=(0, 0, 0, 1))
@@ -180,50 +176,34 @@ class GameScreen(Screen):
                     lay[k] = list(v)
         return lay
 
+    def hidden_keys(self):
+        h = set(self.app.settings.get("hud_hidden") or [])
+        if getattr(self, "session", None) is None:
+            h |= {"mp", "chat"}                      # tek oyunculu: çok oyunculu öğeleri yok
+        if not self.app.settings.get("show_coords", True):
+            h.add("coords")
+        return h
+
+    def toggle_hidden(self, key):
+        h = set(self.app.settings.get("hud_hidden") or [])
+        h ^= {key}
+        self.app.set_setting("hud_hidden", sorted(h))
+        self.apply_layout(self.edit.layout if self.edit else self.layout)
+
     def relayout(self):
         """Ekran boyutu ya da ayar değişince bütün HUD'u yerleştirir."""
         W, H = self.root.size
         if W < 10:
             return
         m = 0.014 * H
-        # sol üst
         st_h = 0.255 * H
         self.stats.size = (0.52 * H, st_h)
         self.stats.pos = (m, H - m - st_h)
         self.cond_btn.size = (0.4 * H, 0.075 * H)
         self.cond_btn.pos = (m, self.stats.y - 0.08 * H)
-        # sağ üst
-        mm = 0.3 * H
-        self.minimap.size = (mm, mm)
-        self.minimap.pos = (W - m - mm, H - m - mm)
-        self.coord_plate.size = (mm * 0.86, 0.058 * H)
-        self.coord_plate.pos = (self.minimap.center_x - self.coord_plate.width / 2, self.minimap.y - 0.064 * H)
-        self.coord_plate.font_size = 0.03 * H
-        bh = 0.085 * H
-        x = self.minimap.x - 0.012 * H
-        for b, w in zip(reversed(self.top_btns), (bh, 0.25 * H, 0.27 * H)):
-            b.size = (w, bh)
-            x -= w
-            b.pos = (x, H - m - bh)
-            x -= 0.01 * H
-        self.clock_plate.size = (0.34 * H, 0.105 * H)
-        self.clock_plate.pos = (self.minimap.x - 0.012 * H - self.clock_plate.width, H - m - bh - 0.115 * H)
-        self.clock_plate.font_size = 0.034 * H
-        self.mp_plate.size = (0.5 * H, 0.075 * H)
-        self.mp_plate.pos = (m, self.cond_btn.y - 0.085 * H)
-        self.btn_chat.size = (0.1 * H, 0.1 * H)
-        self.btn_chat.pos = (self.top_btns[0].x - 0.11 * H, H - m - 0.1 * H)
-        self.tags_lbl.size = (0.6 * H, 0.2 * H)
-        self.tags_lbl.text_size = self.tags_lbl.size
-        self.tags_lbl.font_size = 0.03 * H
-        self.tags_lbl.pos = (self.clock_plate.right - self.tags_lbl.width, self.clock_plate.y - self.tags_lbl.height - dp(2))
-        # orta üst
-        self.msg_lbl.size = (W * 0.46, 0.2 * H)
-        self.msg_lbl.text_size = self.msg_lbl.size
-        self.msg_lbl.pos = (W * 0.27, H - 0.03 * H - self.msg_lbl.height)
         self.boss_bar.size = (W * 0.4, dp(40))
         self.boss_bar.pos = (W * 0.3, H * 0.74)
-        self.fps_lbl.pos = (W / 2 - dp(40), dp(2))
+        self.fps_lbl.pos = (W / 2 - dp(40), H - dp(20))
         self.apply_layout(self.layout)
 
     def apply_layout(self, lay):
@@ -231,27 +211,48 @@ class GameScreen(Screen):
         if W < 10:
             return
         bs = self.app.settings.get("button_scale", 1.0)
+        hidden = self.hidden_keys() if self.edit is None else set()
         for k, w in self.controls.items():
             cx, cy, sc = lay[k]
             if k == "joy":
                 w.home_frac = (cx, cy)
                 w.base_r = BASE_SIZE["joy"] * H / 2 * sc * bs
                 rx = min(W * 0.5, cx * W + w.base_r * 2.6)
-                w.pos, w.size = (0, 0), (rx, min(H * 0.7, cy * H + w.base_r * 2.4))
+                w.pos, w.size = (0, 0), (rx, min(H * 0.75, cy * H + w.base_r * 2.4))
                 w._idle()
                 continue
             if k == "hotbar":
                 slot = lay["_slot"] * H * sc * bs
-                pad = dp(5)
-                w.size = (slot * HOTBAR + dp(3) * (HOTBAR - 1) + 2 * pad, slot + 2 * pad)
+                pad = dp(4)
+                w.size = (slot * HOTBAR + dp(2) * (HOTBAR - 1) + 2 * pad, slot + 2 * pad)
                 w.center = (cx * W, cy * H)
                 w.y = max(0, w.y)
                 self.hint.center_x = w.center_x
                 self.hint.y = w.top + dp(2)
                 continue
+            if k in BOX_SIZE:
+                bw, bh = BOX_SIZE[k]
+                if k == "msg":
+                    bw = 0.46 * W / H
+                w.size = (bw * H * sc, bh * H * sc)
+                w.center = (cx * W, cy * H)
+                if k == "msg":
+                    w.text_size = w.size
+                    w.font_size = max(sp(11), 0.036 * H * sc)
+                elif k in ("clock", "coords"):
+                    w.font_size = (0.034 if k == "clock" else 0.03) * H * sc
+                vis = k not in hidden
+                w.opacity = 1 if vis else 0
+                w.disabled = not vis
+                continue
             s = BASE_SIZE[k] * H * sc * bs
             w.size = (s, s)
             w.center = (cx * W, cy * H)
+        cp = self.clock_plate
+        self.tags_lbl.size = (0.6 * H, 0.2 * H)
+        self.tags_lbl.text_size = self.tags_lbl.size
+        self.tags_lbl.font_size = 0.03 * H
+        self.tags_lbl.pos = (cp.right - self.tags_lbl.width, cp.y - self.tags_lbl.height - dp(2))
 
     def edit_layout(self):
         if self.edit is not None or self.game is None:
@@ -304,6 +305,10 @@ class GameScreen(Screen):
             return
         self.panel = panel
         self.game.interact_held = False
+        self.joy.reset()                          # yürürken açılan pencere çubuğu takılı bırakmasın
+        self.btn_act.held = False
+        self.btn_block.held = False
+        self.keys.clear()
         panel.bind(on_dismiss=self._panel_closed)
         panel.open()
         self.app.play("open")
@@ -463,9 +468,9 @@ class GameScreen(Screen):
         self.minimap.update(g, 1 / 30.0)
         sess = getattr(self, "session", None)
         on = sess is not None
-        for w in (self.mp_plate, self.btn_chat):
-            if w.disabled == on:
-                w.opacity, w.disabled = (1, False) if on else (0, True)
+        if on != getattr(self, "_mp_vis", None):
+            self._mp_vis = on
+            self.apply_layout(self.layout)
         if on:
             peers = list(g.remote_players.values())
             rtt = sess.rtt
@@ -542,7 +547,6 @@ class GameScreen(Screen):
                                      ("   Derinlik %d" % g.depth) if g.depth else "")
         else:
             ct = ""
-        self.coord_plate.opacity = 1 if ct else 0
         if self.coord_plate.text != ct:
             self.coord_plate.text = ct
         if g.build is not None:
@@ -640,7 +644,7 @@ class GameScreen(Screen):
 # ====================================================================== UYGULAMA
 DEFAULT_SETTINGS = {"volume": 0.6, "sound_on": True, "sfx_combat": True, "quality": "medium", "brightness": 1.0,
                     "fov": 1.0, "show_fps": False, "show_coords": True, "left_handed": False, "button_scale": 1.0,
-                    "layout": None, "player_name": "", "big_buttons": False}
+                    "layout": None, "player_name": "", "big_buttons": False, "hud_hidden": []}
 
 
 class WildForgeApp(App):
@@ -719,7 +723,8 @@ class WildForgeApp(App):
 
     def set_setting(self, key, value):
         self.settings[key] = value
-        if key in ("left_handed", "button_scale", "layout", "fov", "brightness", "quality"):
+        if key in ("left_handed", "button_scale", "layout", "fov", "brightness", "quality", "hud_hidden",
+                   "show_coords"):
             gs = self.game_screen
             if gs.panel is None and gs.game is not None:
                 gs.apply_settings()
@@ -732,6 +737,9 @@ class WildForgeApp(App):
             pass
 
     def open_settings(self, screen):
+        gs = self.game_screen
+        if getattr(gs, "joy", None) is not None:
+            gs.joy.reset()
         p = OptionsPanel(self, screen)
         if screen is self.game_screen:
             p.bind(on_dismiss=lambda *a: self.game_screen.apply_settings())

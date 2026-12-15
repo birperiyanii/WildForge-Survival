@@ -173,6 +173,8 @@ class Animal:
         self.hurt = 0.0
         self.angry = 0.0       # oyuncu saldırdığında artar
         self.flee_timer = 0.0
+        # v0.3.2: bireysel mizaç — her hayvan aynı mesafede kaçmaz (bazıları sakin, bazıları ürkek)
+        self.temper = 0.35 + 0.8 * (((self.uid * 2654435761) & 0xFFFF) / 65535.0)
         self.anim = rng.random()
         self.face_left = False
         self.alive = True
@@ -449,15 +451,41 @@ class AnimalManager:
                 best, bd = o, d
         return best
 
+    CALM = {"deer": 0.75, "mountain_goat": 0.8, "frog": 0.6, "monkey": 0.7, "cave_beetle": 0.5,
+            "blind_salamander": 0.55, "squirrel": 0.85}
+
     def _player_threat(self, a, r):
-        p = self.game.player
-        return p.health > 0 and _dist2(a.x, a.y, p.x, p.y) < r * r
+        """Oyuncu ne kadar yakında ürkütür: hayvanın mizacına ve oyuncunun hızına bağlı."""
+        g = self.game
+        p = g.player
+        if p.health <= 0:
+            return False
+        k = getattr(a, "temper", 1.0) * self.CALM.get(a.kind, 1.0)
+        if getattr(g, "running", False):
+            k *= 1.6                   # koşarak gelen oyuncu daha uzaktan ürkütür
+        elif not p.moving:
+            k *= 0.45                  # duran oyuncu: hayvan yaklaşabilir
+        if getattr(a, "angry", 0) > 0:
+            k = max(k, 1.4)            # saldırıya uğramış hayvan
+        d2 = _dist2(a.x, a.y, p.x, p.y)
+        rr = r * k
+        if d2 < rr * rr:
+            return True
+        if d2 < (rr * 1.7) ** 2 and a.state != "flee":
+            a.state = "alert"          # fark etti: durup bakar, henüz kaçmaz
+            a.vx = a.vy = 0.0
+            a.face_left = p.x < a.x
+            a.alert_t = 0.6
+        return False
 
     # --- davranış türleri (SPECS["ai"])
     def _ai_prey(self, a, dt):
         p = self.game.player
         if self._player_threat(a, a.spec["flee_r"]) or a.flee_timer > 0:
             self._flee_from(a, p.x, p.y)
+            return
+        if getattr(a, "alert_t", 0) > 0:
+            a.alert_t -= dt
             return
         for kind, r in a.spec.get("fears", ()):
             o = self._nearest(a, kind, r)

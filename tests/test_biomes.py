@@ -598,12 +598,14 @@ class TestV013Biomes(unittest.TestCase):
             g.update(0.1)
         self.assertGreater(g.health.wet, 20)               # bataklıkta yürümek ıslatır
         g.health.contamination = 0
+        p.thirst = 40
         g.drink()
         marsh_c = g.health.contamination
         g2 = game_at(1, "green_forest")
         p2 = g2.player
         g2.world.set_tile(int(p2.x // TILE) + 1, int(p2.y // TILE), WATER)
         g2.health.contamination = 0
+        p2.thirst = 40
         g2.drink()
         self.assertGreater(marsh_c, g2.health.contamination * 2)
 

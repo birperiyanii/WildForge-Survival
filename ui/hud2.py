@@ -17,50 +17,76 @@ from ui.hud import Joystick
 from ui.sprites import ui_path, MAP_COLORS
 from ui.theme import CREAM, IconButton, outline_rect
 
-EDITABLE = ("joy", "act", "use", "craft", "block", "dodge", "build", "bag", "hotbar")
-EDIT_NAMES = {"joy": "Hareket", "act": "Vur / Topla", "use": "Kullan", "craft": "Üret", "block": "Savun",
-              "dodge": "Kaçın", "build": "İnşa Et", "bag": "Çanta", "hotbar": "Hızlı erişim"}
-BASE_SIZE = {"joy": 0.34, "act": 0.27, "use": 0.185, "craft": 0.17, "block": 0.155, "dodge": 0.155,
-             "build": 0.15, "bag": 0.15}       # ekran yüksekliğinin kesri
+EDITABLE = ("joy", "act", "use", "block", "dodge", "build", "bag", "hotbar", "msg", "equip", "journal", "pause",
+            "minimap", "coords", "mp", "clock", "chat")
+EDIT_NAMES = {"joy": "Hareket", "act": "Vur / Topla", "use": "Kullan", "block": "Savun", "dodge": "Kaçın",
+              "build": "İnşa Et", "bag": "Çanta", "hotbar": "Hızlı erişim", "msg": "Mesaj kutusu",
+              "equip": "Ekipman", "journal": "Günlük", "pause": "Duraklat", "minimap": "Mini harita",
+              "coords": "Koordinatlar", "mp": "Çok oyunculu", "clock": "Gün / saat / biyom", "chat": "Sohbet"}
+HIDEABLE = ("msg", "equip", "journal", "pause", "minimap", "coords", "mp", "clock", "chat")
+BASE_SIZE = {"joy": 0.34, "act": 0.27, "use": 0.185, "block": 0.155, "dodge": 0.155,
+             "build": 0.135, "bag": 0.135}       # ekran yüksekliğinin kesri (kare/yuvarlak)
+BOX_SIZE = {"msg": (0.95, 0.2), "equip": (0.25, 0.085), "journal": (0.25, 0.085), "pause": (0.085, 0.085),
+            "minimap": (0.3, 0.3), "coords": (0.27, 0.058), "mp": (0.5, 0.075), "clock": (0.34, 0.105),
+            "chat": (0.1, 0.1)}                  # (genişlik, yükseklik), yükseklik biriminde
+HOTBAR_N = 9
 
 
 def default_layout(W, H, left=False):
-    """Varsayılan yerleşim: kesirli merkezler (cx, cy) ve ölçek. Dar ekranlarda inşa/çanta yukarı alınır."""
+    """Varsayılan yerleşim: kesirli merkezler (cx, cy) ve ölçek.
+    Alt sıra: [İnşa Et][9 yuvalı hızlı erişim][Çanta]. Yer yetmezse (tablet, 16:10) yön çubuğu ve eylem
+    tuşları bu sıranın üstüne alınır; sıra ekranın altında tam ortada kalır."""
     h = H
     L = {}
 
     def put(k, x_px, y_px, s=1.0):
         L[k] = [x_px / W, y_px / H, s]
-    put("act", W - 0.17 * h, 0.17 * h)
-    put("use", W - 0.43 * h, 0.115 * h)
-    put("craft", W - 0.15 * h, 0.46 * h)
-    put("block", W - 0.395 * h, 0.335 * h)
-    put("dodge", W - 0.37 * h, 0.575 * h)
-    put("joy", 0.21 * h, 0.21 * h)
-    avail_l, avail_r = 0.38 * h, W - 0.54 * h
-    avail = avail_r - avail_l
-    slot = min(0.13 * h, (avail - 0.33 * h) / 6.05)
-    narrow = slot < 0.095 * h
-    if narrow:
-        slot = min(0.13 * h, (avail - 0.02 * h) / 6.05)
-    bar_w = 6 * slot + 5 * 0.008 * h
-    if narrow:
-        bx = avail_l + (avail - bar_w) / 2
-        put("hotbar", bx + bar_w / 2, 0.015 * h + slot / 2, 1.0)
-        put("build", bx + 0.075 * h, slot + 0.12 * h)
-        put("bag", bx + bar_w - 0.075 * h, slot + 0.12 * h)
-    else:
-        total = 0.15 * h + 0.015 * h + bar_w + 0.015 * h + 0.15 * h
-        x0 = avail_l + (avail - total) / 2
-        put("build", x0 + 0.075 * h, 0.09 * h)
-        bx = x0 + 0.165 * h
-        put("hotbar", bx + bar_w / 2, 0.015 * h + slot / 2, 1.0)
-        put("bag", bx + bar_w + 0.09 * h, 0.09 * h)
+    gap, side, sq = 0.008 * h, 0.012 * h, 0.135 * h
+    extra = 2 * sq + 2 * side + (HOTBAR_N - 1) * gap
+    inline_space = W - 0.40 * h - 0.56 * h
+    slot = (inline_space - extra) / HOTBAR_N
+    lift = 0.0
+    if slot >= 0.085 * h:
+        slot = min(0.115 * h, slot)
+        left_edge = 0.40 * h
+        space = inline_space
+    else:                                       # dar ekran: alt sıra tam genişlikte, kontroller yukarıda
+        slot = max(0.075 * h, min(0.11 * h, (W - 0.06 * h - extra) / HOTBAR_N))
+        left_edge = 0.03 * h
+        space = W - 0.06 * h
+        lift = slot + 0.05 * h
+    bar_w = HOTBAR_N * slot + (HOTBAR_N - 1) * gap
+    row_w = bar_w + extra
+    x0 = left_edge + (space - row_w) / 2
+    cy_row = 0.012 * h + max(slot, sq) / 2 + 0.006 * h
+    put("build", x0 + sq / 2, cy_row)
+    put("hotbar", x0 + sq + side + bar_w / 2, cy_row)
+    put("bag", x0 + sq + 2 * side + bar_w + sq / 2, cy_row)
+    put("act", W - 0.17 * h, 0.17 * h + lift)
+    put("use", W - 0.43 * h, 0.115 * h + lift)
+    put("block", W - 0.395 * h, 0.335 * h + lift)
+    put("dodge", W - 0.16 * h, 0.44 * h + lift)
+    put("joy", 0.21 * h, 0.21 * h + lift)
     L["_slot"] = slot / h
-    if left:                                   # sol el: yatay ayna
-        for k, v in L.items():
-            if k != "_slot":
-                v[0] = 1 - v[0]
+    # üst öğeler
+    m = 0.014 * h
+    mm = BOX_SIZE["minimap"][0] * h
+    put("minimap", W - m - mm / 2, H - m - mm / 2)
+    put("coords", W - m - mm / 2, H - m - mm - 0.04 * h)
+    bh = 0.085 * h
+    x = W - m - mm - 0.012 * h
+    for k in ("pause", "journal", "equip"):
+        w = BOX_SIZE[k][0] * h
+        put(k, x - w / 2, H - m - bh / 2)
+        x -= w + 0.01 * h
+    put("chat", x - 0.05 * h, H - m - 0.05 * h)
+    cw, ch = BOX_SIZE["clock"][0] * h, BOX_SIZE["clock"][1] * h
+    put("clock", W - m - mm - 0.012 * h - cw / 2, H - m - bh - 0.012 * h - ch / 2)
+    put("mp", m + BOX_SIZE["mp"][0] * h / 2, H - 0.43 * h)
+    put("msg", W / 2, H - 0.13 * h)
+    if left:                                   # sol el: yatay ayna (yalnızca alt kontroller)
+        for k in ("act", "use", "block", "dodge", "joy"):
+            L[k][0] = 1 - L[k][0]
     return L
 
 
@@ -321,13 +347,14 @@ class LayoutEditor(FloatLayout):
             c, ln = outline_rect(m, (1, 0.85, 0.3, 0.9))
             self.marks[k] = (m, c)
             self.add_widget(m)
-        bar = BoxLayout(size_hint=(None, None), size=(dp(560), dp(52)), spacing=dp(6),
+        bar = BoxLayout(size_hint=(None, None), size=(dp(620), dp(52)), spacing=dp(6),
                         pos_hint={"center_x": 0.5, "center_y": 0.56})
         self.info = Label(text="Bir tuşu sürükle", size_hint=(None, None), size=(dp(560), dp(30)), bold=True,
                           pos_hint={"center_x": 0.5, "center_y": 0.66}, color=CREAM, outline_width=2,
                           outline_color=(0, 0, 0, 1))
         self.add_widget(self.info)
-        for txt, fn, kind in (("Küçült", lambda *a: self._scale(0.9), "wood"),
+        for txt, fn, kind in (("Gizle/Göster", lambda *a: self._toggle_hidden(), "wood"),
+                              ("Küçült", lambda *a: self._scale(0.9), "wood"),
                               ("Büyüt", lambda *a: self._scale(1.1), "wood"),
                               ("Sıfırla", lambda *a: self._reset(), "wood"),
                               ("Kaydet", lambda *a: self._done(True), "green"),
@@ -348,9 +375,11 @@ class LayoutEditor(FloatLayout):
                 m.pos, m.size = (cx - r, cy - r), (2 * r, 2 * r)
             else:
                 m.pos, m.size = w.pos, w.size
-            c.rgba = (0.4, 1, 0.4, 1) if k == self.sel else (1, 0.85, 0.3, 0.9)
-        self.info.text = ("Seçili: %s  ·  ölçek %%%d" % (EDIT_NAMES[self.sel], self.layout[self.sel][2] * 100)
-                          if self.sel else "Bir tuşu sürükle; büyütmek/küçültmek için seç")
+            hidden = k in self.screen.hidden_keys()
+            c.rgba = (0.4, 1, 0.4, 1) if k == self.sel else ((0.6, 0.6, 0.6, 0.6) if hidden else (1, 0.85, 0.3, 0.9))
+        self.info.text = ("Seçili: %s  ·  ölçek %%%d%s" % (EDIT_NAMES[self.sel], self.layout[self.sel][2] * 100,
+                                                         "  ·  gizli" if self.sel in self.screen.hidden_keys() else "")
+                          if self.sel else "Bir öğeyi sürükle; seçip Büyüt/Küçült ya da Gizle/Göster")
 
     def on_touch_down(self, t):
         if self.bar.collide_point(*t.pos):
@@ -385,6 +414,11 @@ class LayoutEditor(FloatLayout):
         v[2] = min(1.8, max(0.6, round(v[2] * f, 2)))
         self.screen.apply_layout(self.layout)
         Clock.schedule_once(lambda dt: self._sync(), 0)
+
+    def _toggle_hidden(self):
+        if self.sel in HIDEABLE:
+            self.screen.toggle_hidden(self.sel)
+            Clock.schedule_once(lambda dt: self._sync(), 0)
 
     def _reset(self):
         self.layout = self.screen.default_layout()

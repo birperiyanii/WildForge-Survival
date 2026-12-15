@@ -140,7 +140,8 @@ class ActorMixin:
             if hasattr(p, k) and isinstance(v, (int, float, str)):
                 setattr(p, k, v)
         st["inventory"].load_list(d.get("inventory", []))
-        st["hotbar_index"] = int(d.get("hotbar_index", 0)) % 6
+        from .game_state import HOTBAR
+        st["hotbar_index"] = int(d.get("hotbar_index", 0)) % HOTBAR
         cb = d.get("combat", {})
         from .items import ITEMS
         for s, v in cb.get("equipment", {}).items():

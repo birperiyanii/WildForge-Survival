@@ -22,7 +22,9 @@ from .bosses import BossMixin
 from .actors import ActorMixin
 
 
-HOTBAR = 6
+STRUCT_HITS = {"wood_wall": 3, "wood_floor": 2, "wood_door": 3, "stone_wall": 6, "chest": 3, "campfire": 2}
+HOTBAR = 9            # v0.3.2: 9 yuvalı hızlı erişim çubuğu
+INV_SIZE = HOTBAR + 36  # + 6×6 çanta
 
 
 def parse_seed(seed):
@@ -56,7 +58,7 @@ class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin):
                            "settings": dict(WORLD_SETTINGS)}
         sx, sy = self.world.spawn_px
         self.player = Player(sx, sy)
-        self.inventory = Inventory(24)
+        self.inventory = Inventory(INV_SIZE)
         self.hotbar_index = 0
         self.time = C.START_TIME
         self.day = 1
@@ -326,7 +328,7 @@ class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin):
         self.running = bool(getattr(self, "_run_req", False)) and h.stamina > 8 and "tired" not in h.derived()
         if self.running:
             speed *= 1.45                     # koşma: tam itilmiş joystick
-            h.spend(5.0 * dt)
+            h.spend(3.0 * dt)
         nx = p.x + mx * speed * dt
         if not self.world.collides(nx, p.y, p.radius):
             p.x = nx
@@ -558,7 +560,7 @@ class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin):
         tool = self.current_tool()
         if tool and tool[2] and ITEMS[tool[0]].get("damage", 0) > 1:
             self._wear(tool[1])
-        self.health.spend(2.5)
+        self.health.spend(1.5)
         killed = self.animals.hit(a, dmg)
         self.burst(a.x, a.y, (0.75, 0.1, 0.1), 4)
         self.sound("hit")
@@ -601,7 +603,7 @@ class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin):
             self.player.action_cd = 0.5
             return False
         obj["hp"] -= power
-        self.health.spend(3.0 if needed == "pickaxe" else 2.0)
+        self.health.spend(2.0 if needed == "pickaxe" else 1.2)
         if obj["kind"] == "boulder" and self.health.stamina < 10:
             self.player.damage(5, "Yorgunken ağır kaya")
             self.health.add("bruise")
@@ -701,11 +703,48 @@ class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin):
         else:
             self.msg(spec.get("info", spec["name"]), 2.5)
 
+    def _demolish_tool(self):
+        it = self.selected_item()
+        if not it:
+            return None
+        info = ITEMS[it]
+        if info.get("tool") in ("axe", "pickaxe") or info.get("sub") in ("hammer", "war_axe"):
+            return it
+        return None
+
+    def _try_demolish(self, obj):
+        """v0.3.2: balta, kazma ya da çekiçle vurulan oyuncu yapısı hasar alır ve yıkılınca parçası iade edilir."""
+        it = self._demolish_tool()
+        k = obj["kind"]
+        if k not in STRUCTURES or it is None:
+            return False
+        usable = k in STORAGE or k in STATIONS or k in ("campfire", "bed", "chair", "table", "lamp", "wood_door",
+                                                         "minecart")
+        if usable and ITEMS[it].get("sub") != "hammer":
+            return False          # kullanılabilir yapılar: balta/kazmayla açılır; yıkmak için çekiç ya da İnşa > Kaldır
+        full = STRUCT_HITS.get(obj["kind"], 4)
+        hp = obj.setdefault("bhp", full)
+        obj["bhp"] = hp - 1
+        cx, cy = (obj["tx"] + 0.5) * TILE, (obj["ty"] + 0.5) * TILE
+        self.hit_fx[obj["id"]] = 0.15
+        self.health.spend(1.0)
+        self.player.action_cd = 0.35
+        self.burst(cx, cy, (0.6, 0.45, 0.3), 3)
+        self.sound("chop")
+        self.world.mark_changed(obj)
+        if obj["bhp"] <= 0:
+            self._demolish(obj)
+        else:
+            self.floater(cx, cy + 16, "Yıkılıyor %d/%d" % (full - obj["bhp"], full))
+        return True
+
     def _interact_object(self, obj):
         k = obj["kind"]
         w = self.world
         now = self.play_time
         cx, cy = (obj["tx"] + 0.5) * TILE, (obj["ty"] + 0.5) * TILE
+        if self._try_demolish(obj):
+            return
         if k == "minecart":
             self.start_ride(obj)
             return
@@ -814,6 +853,9 @@ class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin):
 
     def drink(self):
         p = self.player
+        if p.thirst >= C.FULL_LEVEL:
+            self.msg("Susamadım; şimdi içmeme gerek yok.", 1.8)
+            return False
         p.thirst = min(100.0, p.thirst + C.DRINK_AMOUNT)
         marsh = self.world.tile_near(p.x, p.y, C.INTERACT_RANGE * 0.8, {MARSH}) and \
             not self.world.tile_near(p.x, p.y, C.INTERACT_RANGE * 0.8, {WATER, DEEP, ICE})
@@ -873,11 +915,15 @@ class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin):
             self.floater(p.x, p.y + 20, "%s kullanıldı" % info["name"])
             self.sound("eat")
             return True
-        if p.hunger >= 99 and not info.get("water"):
-            self.msg("Şu an tokum.", 1.5)
-            return False
-        if info["cat"] == "drink" and p.thirst >= 99:
-            self.msg("Şu an susamadım.", 1.5)
+        # v0.3.2: aç değilken yemek, susuz değilken içmek yok
+        hungry = p.hunger < C.FULL_LEVEL
+        thirsty = p.thirst < C.FULL_LEVEL
+        if info["cat"] == "drink" or (info.get("water", 0) and not info.get("food", 0)):
+            if not thirsty:
+                self.msg("Susamadım; şimdi içmeme gerek yok.", 1.8)
+                return False
+        elif info.get("food", 0) and not hungry and not (info.get("water", 0) and thirsty):
+            self.msg("Aç değilim; şimdi yemeğe gerek yok.", 1.8)
             return False
         self.inventory.remove_from_slot(slot_idx, 1)
         self.health.on_eat(info)
@@ -942,6 +988,43 @@ class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin):
                 fx, fy = self.player.x, self.player.y
             self.world.spawn_drop(res, fx, fy, delay=2.5)
             self.msg("%d %s yere bırakıldı." % (res[1], item_name(res[0])), 1.5)
+
+    def destroy_slot(self, idx):
+        """v0.3.2: eşyayı çantadan kalıcı olarak sil."""
+        if not (0 <= idx < self.inventory.size) or not self.inventory.slots[idx]:
+            return False
+        s = self.inventory.slots[idx]
+        self.inventory.slots[idx] = None
+        self.inventory._changed()
+        self.msg("%d %s silindi." % (s[1], item_name(s[0])), 1.5)
+        return True
+
+    def use_slot(self, idx):
+        """v0.3.2: çantadaki eşyayı türüne göre kullan (ye/iç, iksir, kuşan, parşömen, su doldur);
+        araç, silah ve yerleştirilebilirler hızlı erişim çubuğuna alınıp seçilir."""
+        inv = self.inventory
+        if not (0 <= idx < inv.size) or not inv.slots[idx]:
+            return False
+        it = inv.slots[idx][0]
+        info = ITEMS[it]
+        cat = info["cat"]
+        if cat == "potion":
+            return self.drink_potion(idx)
+        if is_consumable(it):
+            return self.eat(idx)
+        if info.get("use") == "fill_water":
+            return self.fill_bowl(idx)
+        if it == "recipe_scroll" and hasattr(self, "use_scroll"):
+            return self.use_scroll(idx)
+        if self.equip_slot_for(it) is not None:
+            return self.equip(idx)
+        if idx < HOTBAR:
+            self.hotbar_index = idx
+            return True
+        target = self.hotbar_index
+        inv.swap(idx, target)
+        self.msg("%s hızlı erişime alındı." % info["name"], 1.5)
+        return True
 
     # ================================================================ üretim
     def near_station(self, station):
@@ -1299,6 +1382,9 @@ class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin):
         if obj is None:
             self.msg("Burada kaldırılabilecek bir yapı yok.", 1.5)
             return False
+        return self._demolish(obj)
+
+    def _demolish(self, obj):
         cx, cy = (obj["tx"] + 0.5) * TILE, (obj["ty"] + 0.5) * TILE
         if obj["kind"] in STORAGE:
             for s in obj["data"].get("items", []):
@@ -1457,7 +1543,7 @@ class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin):
         g.player = Player(*g.world.spawn_px)
         g.player.load(data["player"])
         g.world.ensure_chunks(g.player.x, g.player.y, C.CHUNK_LOAD_R, C.CHUNK_KEEP_R, budget=99)
-        g.inventory = Inventory(24)
+        g.inventory = Inventory(INV_SIZE)
         g.inventory.load_list(data.get("inventory", []))
         g.hotbar_index = int(data.get("hotbar_index", 0)) % HOTBAR
         g.time = float(data.get("time", C.START_TIME)) % 1.0

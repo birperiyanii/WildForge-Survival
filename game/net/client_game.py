@@ -45,7 +45,8 @@ class ClientGame(Game):
                 setattr(p, k, v)
         self.inventory.load_list(me.get("inventory", []))
         self._inv_sent = self.inventory.to_list()
-        self.hotbar_index = int(me.get("hotbar_index", 0)) % 6
+        from ..game_state import HOTBAR
+        self.hotbar_index = int(me.get("hotbar_index", 0)) % HOTBAR
         cb = me.get("combat", {})
         self.equipment = {s: None for s in self.equipment}
         for s, v in cb.get("equipment", {}).items():
@@ -318,6 +319,12 @@ class ClientGame(Game):
 
     def drop_slot(self, idx, n=1):
         return self._rpc("drop_slot", int(idx), int(n))
+
+    def use_slot(self, idx):
+        return self._rpc("use_slot", int(idx))
+
+    def destroy_slot(self, idx):
+        return self._rpc("destroy_slot", int(idx))
 
     def fill_bowl(self, slot_idx):
         return self._rpc("fill_bowl", int(slot_idx))

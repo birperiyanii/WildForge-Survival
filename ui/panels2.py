@@ -18,7 +18,7 @@ from .hud import flat_button, TEXT_LIGHT
 from .panels import BasePanel, title_label
 from .sprites import MAP_COLORS, ui_path
 
-MAP_STEP = 4          # haritada 4×4 karo = 1 piksel
+MAP_STEP = 2          # haritada 2×2 karo = 1 piksel (v0.3.2: daha ayrıntılı)
 MAP_PX = 16 // MAP_STEP
 
 
@@ -38,59 +38,109 @@ MARKER_COLORS = {"cave_entrance": (0.75, 0.55, 0.3, 1), "cave_hole": (0.55, 0.4,
                  "custom": (1, 1, 1, 1)}
 
 
+class MapView(Widget):
+    """Kaydırılabilir, yakınlaştırılabilir harita yüzeyi. Dokunuş: sürükle = kaydır, dokun = işaret koy/sil."""
+
+    def __init__(self, panel, **kw):
+        super().__init__(**kw)
+        self.panel = panel
+        self._t = None
+
+    def on_touch_down(self, t):
+        if not self.collide_point(*t.pos):
+            return False
+        self._t = (t.uid, t.x, t.y, t.x, t.y, False)
+        t.grab(self)
+        return True
+
+    def on_touch_move(self, t):
+        if self._t and t.uid == self._t[0]:
+            uid, x0, y0, lx, ly, moved = self._t
+            if moved or abs(t.x - x0) + abs(t.y - y0) > dp(8):
+                self.panel.pan(t.x - lx, t.y - ly)
+                moved = True
+            self._t = (uid, x0, y0, t.x, t.y, moved)
+            return True
+        return False
+
+    def on_touch_up(self, t):
+        if self._t and t.uid == self._t[0]:
+            if t.grab_current is self:
+                t.ungrab(self)
+            moved = self._t[5]
+            self._t = None
+            if not moved:
+                self.panel.tap(t.x, t.y)
+            return True
+        return False
+
+
 class MapPanel(BasePanel):
-    """Yüzey ve yeraltı katmanlarının keşif haritası; işaretler ve özel işaret bırakma."""
+    """v0.3.2 harita: oyuncu oku (bakış yönü), diğer oyuncu, adlı işaretler, yakınlaştırma, kaydırma,
+    haritaya dokunarak özel işaret koyma/silme. Yüzey ve keşfedilen yeraltı katmanları."""
+    ZOOMS = (1.0, 2.0, 3.0, 4.0, 6.0, 8.0)          # ekran dp / harita pikseli
 
     def __init__(self, screen, **kw):
+        kw.setdefault("size_hint", (0.95, 0.95))
         super().__init__(screen, **kw)
         g = self.game
+        self.root_box.padding = (dp(14), dp(8))
+        self.root_box.spacing = dp(5)
         self.title = title_label("Harita")
         self.root_box.add_widget(self.title)
-        self.view = Widget()
+        self.status = Label(text="", markup=True, font_size=sp(12), size_hint_y=None, height=dp(18), color=TEXT_LIGHT)
+        self.root_box.add_widget(self.status)
+        self.view = MapView(self)
         self.root_box.add_widget(self.view)
-        row = BoxLayout(size_hint_y=None, height=dp(40), spacing=dp(4))
+        row = BoxLayout(size_hint_y=None, height=dp(42), spacing=dp(4))
         self.layer_btns = {}
         for d in range(0, 6):
             if d == 0 or d in g.layers or d in g._layer_saves:
-                b = flat_button("Yüzey" if d == 0 else "%d. Katman" % d, style="wood", font_size=sp(12))
+                b = flat_button("Yüzey" if d == 0 else "%d. Kat" % d, style="wood", font_size=sp(12))
                 b.bind(on_release=lambda btn, d=d: self._build(d))
                 row.add_widget(b)
                 self.layer_btns[d] = b
-        mark = flat_button("İşaret Bırak", font_size=sp(12))
-        mark.bind(on_release=lambda *a: self._mark())
-        row.add_widget(mark)
+        for text, fn in (("−", lambda *a: self.zoom_step(-1)), ("+", lambda *a: self.zoom_step(1)),
+                         ("Beni Göster", lambda *a: self.center_me())):
+            b = flat_button(text, style="wood", font_size=sp(13 if len(text) > 1 else 18))
+            b.bind(on_release=fn)
+            row.add_widget(b)
+        self.btn_mark = flat_button("İşaret Koy", font_size=sp(12))
+        self.btn_mark.bind(on_release=lambda *a: self.set_mode("mark"))
+        self.btn_erase = flat_button("İşaret Sil", style="wood", font_size=sp(12))
+        self.btn_erase.bind(on_release=lambda *a: self.set_mode("erase"))
+        close = flat_button("Kapat", style="red", font_size=sp(12))
+        close.bind(on_release=lambda *a: self.dismiss())
+        for b in (self.btn_mark, self.btn_erase, close):
+            row.add_widget(b)
         self.root_box.add_widget(row)
-        legend = Label(text="[color=ff5050][b]o[/b][/color] Sen  [color=ffd040][b]o[/b][/color] Başlangıç  "
-                            "[color=60b0ff][b]o[/b][/color] Yatak  [color=c08c4c][b]#[/b][/color] Giriş  "
-                            "[color=8c66cc][b]#[/b][/color] Çukur  [color=99d980][b]#[/b][/color] İp  "
-                            "[color=66e6ff][b]#[/b][/color] Cevher  [color=ffd94d][b]#[/b][/color] Sandık  "
-                            "[color=ffffff][b]#[/b][/color] İşaret", markup=True, font_size=sp(11),
-                       size_hint_y=None, height=dp(20), color=TEXT_LIGHT)
+        legend = Label(text="[color=ff5050]▲[/color] Sen (ok bakış yönü)  [color=60b0ff]▲[/color] Arkadaşın  "
+                            "[color=ffd040]■[/color] Başlangıç  [color=60b0ff]■[/color] Yatak  "
+                            "[color=c08c4c]■[/color] Mağara girişi  [color=8c66cc]■[/color] Çukur  "
+                            "[color=66e6ff]■[/color] Cevher  [color=ffd94d]■[/color] Sandık  "
+                            "[color=ffffff]■[/color] Senin işaretin  [color=f0a060]·[/color] Yapı",
+                       markup=True, font_size=sp(11), size_hint_y=None, height=dp(18), color=TEXT_LIGHT)
+        legend.text = legend.text.replace("▲", "^").replace("■", "#")
         self.root_box.add_widget(legend)
-        self.root_box.add_widget(self.close_row())
+        self.mode = None
+        self.zi = 2
+        self.cx = self.cy = None
+        self._labels = {}
         self.view.bind(pos=self._draw, size=self._draw)
         self._build(g.depth)
 
+    # ------------------------------------------------------------ veri
     def _world(self, d):
         g = self.game
         return g.surface if d == 0 else g.get_layer(d)
-
-    def _mark(self):
-        g = self.game
-        g.add_custom_marker()
-        if self.layer != g.depth:
-            self._build(g.depth)
-        else:
-            self._draw()
 
     def _build(self, layer):
         g = self.game
         self.layer = layer
         world = self._world(layer)
         for d, b in self.layer_btns.items():
-            nm = "ui_btn" if d == layer else "ui_btn_wood"
-            b.background_normal = ui_path(nm)
-        cache = self.screen.app.map_cache.setdefault("%s%d:%d" % (g.world_name, g.seed, layer), {})
+            b.background_normal = ui_path("ui_btn" if d == layer else "ui_btn_wood")
+        cache = self.screen.app.map_cache.setdefault("v2:%s%d:%d" % (g.world_name, g.seed, layer), {})
         explored = list(world.explored)
         if layer == g.depth:
             p = g.player
@@ -98,7 +148,7 @@ class MapPanel(BasePanel):
         else:
             pc = explored[0] if explored else (0, 0)
         explored.sort(key=lambda c: (c[0] - pc[0]) ** 2 + (c[1] - pc[1]) ** 2)
-        explored = explored[:900]
+        explored = explored[:500]
         for c in explored:
             if c not in cache:
                 cache[c] = chunk_map_pixels(world, *c)
@@ -123,57 +173,196 @@ class MapPanel(BasePanel):
         here = "  · buradasın" if layer == g.depth else ""
         self.title.text = "Harita  [size=13][color=e8dcc0]· %s%s · %d bölge keşfedildi[/color][/size]" % (
             where, here, len(world.explored))
+        self.center_me()
+
+    # ------------------------------------------------------------ dönüşümler (harita pikseli)
+    def _px(self, wx, wy):
+        return (wx / TILE / MAP_STEP) - self.x0 * MAP_PX, (wy / TILE / MAP_STEP) - self.y0 * MAP_PX
+
+    def _scale(self):
+        return dp(self.ZOOMS[self.zi])
+
+    def _to_screen(self, mx, my):
+        v = self.view
+        sc = self._scale()
+        return v.center_x + (mx - self.cx) * sc, v.center_y + (my - self.cy) * sc
+
+    def _to_tile(self, sx, sy):
+        v = self.view
+        sc = self._scale()
+        mx = self.cx + (sx - v.center_x) / sc
+        my = self.cy + (sy - v.center_y) / sc
+        return int((mx + self.x0 * MAP_PX) * MAP_STEP), int((my + self.y0 * MAP_PX) * MAP_STEP)
+
+    def center_me(self, *a):
+        g = self.game
+        if self.layer == g.depth:
+            self.cx, self.cy = self._px(g.player.x, g.player.y)
+        else:
+            self.cx, self.cy = self.tw / 2.0, self.th / 2.0
         self._draw()
 
-    def _to_map(self, wx, wy, ox, oy, sc):
-        mx = (wx / TILE / MAP_STEP) - self.x0 * MAP_PX
-        my = (wy / TILE / MAP_STEP) - self.y0 * MAP_PX
-        return ox + mx * sc, oy + my * sc
+    def zoom_step(self, d):
+        self.zi = max(0, min(len(self.ZOOMS) - 1, self.zi + d))
+        self._draw()
 
+    def pan(self, dx, dy):
+        sc = self._scale()
+        self.cx -= dx / sc
+        self.cy -= dy / sc
+        self._draw()
+
+    def set_mode(self, mode):
+        self.mode = None if self.mode == mode else mode
+        self.btn_mark.background_normal = ui_path("ui_btn_sel" if self.mode == "mark" else "ui_btn")
+        self.btn_erase.background_normal = ui_path("ui_btn_sel" if self.mode == "erase" else "ui_btn_wood")
+        self._draw()
+
+    def tap(self, sx, sy):
+        g = self.game
+        tx, ty = self._to_tile(sx, sy)
+        if self.mode == "mark":
+            n = sum(1 for m in g.map_markers if m["kind"] == "custom") + 1
+            if g.add_marker("İşaret %d" % n, "custom", tx, ty, layer=self.layer):
+                g.msg("Haritaya işaret bırakıldı (X %d, Y %d)." % self._rel(tx, ty), 2)
+            self.mode = None
+            self.set_mode(None) if False else self._refresh_mode()
+        elif self.mode == "erase":
+            best, bd = None, None
+            for m in g.map_markers:
+                if m["layer"] != self.layer or m["kind"] != "custom":
+                    continue
+                x, y = self._to_screen(*self._px((m["tx"] + 0.5) * TILE, (m["ty"] + 0.5) * TILE))
+                d = (x - sx) ** 2 + (y - sy) ** 2
+                if d < dp(26) ** 2 and (bd is None or d < bd):
+                    best, bd = m, d
+            if best is not None:
+                g.map_markers.remove(best)
+                g.msg("İşaret silindi.", 1.5)
+            self.mode = None
+            self._refresh_mode()
+        else:
+            self.status.text = "Dokunduğun yer: X %d, Y %d" % self._rel(tx, ty)
+        self._draw()
+
+    def _refresh_mode(self):
+        self.btn_mark.background_normal = ui_path("ui_btn")
+        self.btn_erase.background_normal = ui_path("ui_btn_wood")
+
+    def _rel(self, tx, ty):
+        sx, sy = self.game.surface.spawn_tile
+        return tx - sx, ty - sy
+
+    def _label_tex(self, text, color):
+        key = (text, color)
+        tex = self._labels.get(key)
+        if tex is None:
+            from kivy.core.text import Label as CoreLabel
+            lb = CoreLabel(text=text, font_size=sp(11), bold=True, color=color, outline_width=1,
+                           outline_color=(0, 0, 0, 1))
+            lb.refresh()
+            tex = lb.texture
+            self._labels[key] = tex
+        return tex
+
+    # ------------------------------------------------------------ çizim
     def _draw(self, *a):
-        if not hasattr(self, "tex"):
+        if not hasattr(self, "tex") or self.cx is None:
             return
+        from kivy.graphics import Triangle, PushMatrix, PopMatrix, Rotate, StencilPush, StencilUse, \
+            StencilUnUse, StencilPop
+        import math
         v = self.view
         v.canvas.clear()
-        sc = min(v.width / max(1, self.tw), v.height / max(1, self.th))
-        sc = max(1.0, int(sc)) if sc >= 1 else sc
-        dw, dh = self.tw * sc, self.th * sc
-        ox, oy = v.x + (v.width - dw) / 2, v.y + (v.height - dh) / 2
         g = self.game
         world = self._world(self.layer)
+        sc = self._scale()
+        ox, oy = self._to_screen(0, 0)
         with v.canvas:
             Color(0.06, 0.05, 0.04, 1)
-            Rectangle(pos=(ox - dp(3), oy - dp(3)), size=(dw + dp(6), dh + dp(6)))
+            Rectangle(pos=v.pos, size=v.size)
+            StencilPush()
+            Rectangle(pos=v.pos, size=v.size)
+            StencilUse()
             Color(1, 1, 1, 1)
-            Rectangle(texture=self.tex, pos=(ox, oy), size=(dw, dh))
+            Rectangle(texture=self.tex, pos=(ox, oy), size=(self.tw * sc, self.th * sc))
             Color(0.94, 0.63, 0.38, 1)
             for o in world.objects.values():
                 if o["id"].startswith("p") and o["kind"] not in ("cave_up", "cave_hole"):
-                    x, y = self._to_map((o["tx"] + 0.5) * TILE, (o["ty"] + 0.5) * TILE, ox, oy, sc)
-                    Rectangle(pos=(x - dp(1.5), y - dp(1.5)), size=(dp(3), dp(3)))
+                    x, y = self._to_screen(*self._px((o["tx"] + 0.5) * TILE, (o["ty"] + 0.5) * TILE))
+                    if v.x <= x <= v.right and v.y <= y <= v.top:
+                        Rectangle(pos=(x - dp(1.5), y - dp(1.5)), size=(dp(3), dp(3)))
             for m in g.map_markers:
                 if m["layer"] != self.layer:
                     continue
-                x, y = self._to_map((m["tx"] + 0.5) * TILE, (m["ty"] + 0.5) * TILE, ox, oy, sc)
+                x, y = self._to_screen(*self._px((m["tx"] + 0.5) * TILE, (m["ty"] + 0.5) * TILE))
+                if not (v.x - dp(40) <= x <= v.right + dp(40) and v.y - dp(20) <= y <= v.top + dp(20)):
+                    continue
                 Color(0, 0, 0, 1)
-                Rectangle(pos=(x - dp(5), y - dp(5)), size=(dp(10), dp(10)))
-                Color(*MARKER_COLORS.get(m["kind"], (1, 1, 1, 1)))
-                Rectangle(pos=(x - dp(3.5), y - dp(3.5)), size=(dp(7), dp(7)))
+                Rectangle(pos=(x - dp(6), y - dp(6)), size=(dp(12), dp(12)))
+                col = MARKER_COLORS.get(m["kind"], (1, 1, 1, 1))
+                Color(*col)
+                Rectangle(pos=(x - dp(4.5), y - dp(4.5)), size=(dp(9), dp(9)))
+                if m["kind"] == "custom" or self.zi >= 3:
+                    tex = self._label_tex(m.get("label", ""), (1, 1, 1, 1))
+                    Color(1, 1, 1, 1)
+                    Rectangle(texture=tex, pos=(x - tex.width / 2, y + dp(7)), size=tex.size)
             if self.layer == 0:
-                sx, sy = self._to_map(*world.spawn_px, ox, oy, sc)
+                sx_, sy_ = self._to_screen(*self._px(*world.spawn_px))
+                Color(0, 0, 0, 1)
+                Rectangle(pos=(sx_ - dp(6), sy_ - dp(6)), size=(dp(12), dp(12)))
                 Color(1, 0.82, 0.25, 1)
-                Rectangle(pos=(sx - dp(4), sy - dp(4)), size=(dp(8), dp(8)))
+                Rectangle(pos=(sx_ - dp(4.5), sy_ - dp(4.5)), size=(dp(9), dp(9)))
+                tex = self._label_tex("Başlangıç", (1, 0.9, 0.5, 1))
+                Color(1, 1, 1, 1)
+                Rectangle(texture=tex, pos=(sx_ - tex.width / 2, sy_ - dp(8) - tex.height), size=tex.size)
                 bed = world.objects.get(g.spawn_bed) if g.spawn_bed else None
                 if bed:
-                    bx, by = self._to_map((bed["tx"] + 0.5) * TILE, (bed["ty"] + 0.5) * TILE, ox, oy, sc)
+                    bx, by = self._to_screen(*self._px((bed["tx"] + 0.5) * TILE, (bed["ty"] + 0.5) * TILE))
                     Color(0.38, 0.69, 1, 1)
-                    Rectangle(pos=(bx - dp(4), by - dp(4)), size=(dp(8), dp(8)))
-            if self.layer == g.depth:
-                px, py = self._to_map(g.player.x, g.player.y, ox, oy, sc)
+                    Rectangle(pos=(bx - dp(4.5), by - dp(4.5)), size=(dp(9), dp(9)))
+
+            def arrow(px, py, fx, fy, col, name):
+                ang = math.degrees(math.atan2(-fx, fy)) if (fx or fy) else 0
+                k = dp(9)
+                PushMatrix()
+                Rotate(angle=ang, origin=(px, py))
                 Color(0, 0, 0, 1)
-                Rectangle(pos=(px - dp(6), py - dp(6)), size=(dp(12), dp(12)))
-                Color(1, 0.3, 0.3, 1)
-                Rectangle(pos=(px - dp(4), py - dp(4)), size=(dp(8), dp(8)))
+                Triangle(points=(px, py + k * 1.6, px - k * 1.15, py - k * 1.05, px + k * 1.15, py - k * 1.05))
+                Color(*col)
+                Triangle(points=(px, py + k * 1.15, px - k * 0.75, py - k * 0.7, px + k * 0.75, py - k * 0.7))
+                PopMatrix()
+                tex = self._label_tex(name, col)
+                Color(1, 1, 1, 1)
+                Rectangle(texture=tex, pos=(px - tex.width / 2, py + k * 1.8), size=tex.size)
+            for rp in getattr(g, "remote_players", {}).values():
+                if getattr(rp, "layer", 0) == self.layer:
+                    px, py = self._to_screen(*self._px(rp.x, rp.y))
+                    arrow(px, py, rp.facing[0], rp.facing[1], (0.4, 0.72, 1, 1), rp.name)
+            if self.layer == g.depth:
+                px, py = self._to_screen(*self._px(g.player.x, g.player.y))
+                fx, fy = g.player.facing
+                arrow(px, py, fx, fy, (1, 0.35, 0.3, 1), "Sen")
+            StencilUnUse()
+            Rectangle(pos=v.pos, size=v.size)
+            StencilPop()
+            # kuzey oku
+            tex = self._label_tex("K ^", (1, 0.92, 0.7, 1))
+            Color(1, 1, 1, 1)
+            Rectangle(texture=tex, pos=(v.right - tex.width - dp(8), v.top - tex.height - dp(6)), size=tex.size)
+        p = g.player
+        fx, fy = p.facing
+        dirs = ["Kuzey", "Kuzeydoğu", "Doğu", "Güneydoğu", "Güney", "Güneybatı", "Batı", "Kuzeybatı"]
+        ang = (math.degrees(math.atan2(fx, fy)) + 360 + 22.5) % 360
+        rx, ry = self._rel(int(p.x // TILE), int(p.y // TILE))
+        if self.mode == "mark":
+            hint = "[color=a8f0a0]İşaret koymak için haritada bir yere dokun.[/color]"
+        elif self.mode == "erase":
+            hint = "[color=ffb0a0]Silmek için beyaz işaretine dokun.[/color]"
+        else:
+            hint = "Sürükle: kaydır · +/−: yakınlaştır"
+        if not self.status.text.startswith("Dokunduğun") or self.mode:
+            self.status.text = "Sen: X %d, Y %d · %s yöne bakıyorsun · %s" % (rx, ry, dirs[int(ang // 45)], hint)
 
 
 class JournalPanel(BasePanel):
@@ -221,10 +410,12 @@ class JournalPanel(BasePanel):
         grid = GridLayout(cols=6, size_hint_y=None, spacing=dp(6), padding=dp(4))
         grid.bind(minimum_height=grid.setter("height"))
         if key == "biomes":
-            entries = [(b, BIOMES[b]["name"], None) for b in BIOMES if BIOMES[b]["enabled"]]
-            planned = [b for b in BIOMES if not BIOMES[b]["enabled"]]
+            from game.biomes import BIOME_REV
+            live = [b for b in BIOMES if BIOMES[b].get("since") is not None and BIOMES[b]["since"] <= BIOME_REV]
+            entries = [(b, BIOMES[b]["name"], None) for b in live]
+            planned = [b for b in BIOMES if b not in live]
             self.summary.text = "%d / %d bölge keşfedildi  ·  [color=a0a0a0]%d bölge sonraki güncellemelerde[/color]" % (
-                len([b for b in j["biomes"] if BIOMES.get(b, {}).get("enabled")]), len(entries), len(planned))
+                len([b for b in j["biomes"] if b in live]), len(entries), len(planned))
             grid.cols = 3
             for bid, name, _ in entries:
                 found = bid in j["biomes"]

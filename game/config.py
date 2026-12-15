@@ -1,7 +1,7 @@
 """Merkezi oyun sabitleri. Denge ayarları tek yerden yönetilir."""
 
-VERSION = "0.3.1"
-VERSION_LABEL = "0.3.1 Beta"
+VERSION = "0.3.2"
+VERSION_LABEL = "0.3.2 Beta"
 SAVE_VERSION = 6          # Kayıt formatı sürümü (geçişler için)
 WORLDGEN_VERSION = 3      # Yeni dünyalar: sonsuz chunk üretimi (1 = v0.0.x sonlu dünya)
 
@@ -43,3 +43,5 @@ POPULATION = {"rabbit": 16, "deer": 9, "fox": 5, "wolf": 4}
 NIGHT_EXTRA_WOLVES = 3
 
 AUTOSAVE_INTERVAL = 90.0
+
+FULL_LEVEL = 90.0          # v0.3.2: açlık/susuzluk bu değerin üstündeyse yenmez/içilmez

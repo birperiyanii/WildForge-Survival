@@ -531,7 +531,7 @@ class HostSession:
         a = self.guest
         st = a.state
         p = st["player"]
-        st["hotbar_index"] = max(0, min(5, int(m["hb"])))
+        st["hotbar_index"] = max(0, min(8, int(m["hb"])))
         st["interact_held"] = bool(m["held"])
         st["running"] = bool(m["run"])
         p.moving = bool(m["mv"])
@@ -565,7 +565,7 @@ class HostSession:
            "unequip": (str,), "drop_slot": (int, int), "fill_bowl": (int,), "eat": (int,), "use_scroll": (int,),
            "campfire_action": (str, str), "upgrade": (list, str), "repair": (list,), "dodge": (float, float),
            "respawn": (), "close_ui": (), "creative_supply": (), "build": (str, int, int, int),
-           "build_remove": (int, int), "set_hotbar": (int,)}
+           "build_remove": (int, int), "set_hotbar": (int,), "use_slot": (int,), "destroy_slot": (int,)}
 
     def _rpc(self, name, args):
         g = self.g
@@ -610,7 +610,7 @@ class HostSession:
             elif name == "cancel_craft":
                 if 0 <= conv[0] < len(g.craft_queue):
                     g.cancel_craft(conv[0])
-            elif name in ("equip", "fill_bowl", "eat", "use_scroll"):
+            elif name in ("equip", "fill_bowl", "eat", "use_scroll", "use_slot", "destroy_slot"):
                 i = conv[0]
                 if 0 <= i < inv_n and g.inventory.slots[i]:
                     getattr(g, name)(i)
@@ -666,7 +666,7 @@ class HostSession:
                         g.build_remove()
                     g.build = None
             elif name == "set_hotbar":
-                g.hotbar_index = max(0, min(5, conv[0]))
+                g.hotbar_index = max(0, min(8, conv[0]))
 
     def _where(self, w):
         if len(w) != 2:

@@ -196,6 +196,10 @@ class Tester(main.WildForgeApp):
         sm = self.sm
         yield 0.5
         # ---------------- ana menü
+        try:
+            Window.screenshot(name=os.path.join(OUT, "menu_b%s.png" % TAG))
+        except Exception:
+            pass
         yield from self.T(find(self.menu, contains="Giriş"))
         yield 0.4
         self.ok("Ana menü > Giriş", sm.current == "enter")

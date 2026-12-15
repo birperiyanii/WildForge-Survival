@@ -878,6 +878,60 @@ ICONS.update({
         "................"], {"K": K, "w": h("b8bcc0"), "y": h("c0a060")}),
 })
 
+ICONS.update({
+    "info2": ([
+        ".....KKKKKK.....",
+        "...KKbbbbbbKK...",
+        "..KbbbbwwbbbbK..",
+        ".KbbbbbwwbbbbbK.",
+        ".KbbbbbbbbbbbbK.",
+        "KbbbbbwwwbbbbbbK",
+        "KbbbbbbwwbbbbbbK",
+        "KbbbbbbwwbbbbbbK",
+        "KbbbbbbwwbbbbbbK",
+        "KbbbbbbwwbbbbbbK",
+        ".KbbbbbwwbbbbbK.",
+        ".KbbbbwwwwbbbbK.",
+        "..KbbbbbbbbbbK..",
+        "...KKbbbbbbKK...",
+        ".....KKKKKK.....",
+        "................"], {"K": h("0e2a4a"), "b": h("2f79d0"), "w": h("ffffff")}),
+})
+
+
+def menu_parts():
+    """Ana menü (görsel: ana menü): perçinli koyu ahşap çerçeve, ikon kutusu, damarlı renkli levhalar."""
+    n = 24
+    im = Image.new("RGBA", (n, n), (0, 0, 0, 0))
+    rect(im, 0, 0, n, n, h("241106"))
+    rect(im, 1, 1, n - 1, n - 1, h("5c3416"))
+    rect(im, 1, 1, n - 1, 2, h("8c5629"))
+    rect(im, 1, n - 2, n - 1, n - 1, h("3b200c"))
+    rect(im, 3, 3, n - 3, n - 3, h("3b200c"))
+    for cx, cy in ((2, 2), (n - 4, 2), (2, n - 4), (n - 4, n - 4)):
+        rect(im, cx, cy, cx + 2, cy + 2, h("d8a060"))
+        im.putpixel((cx + 1, cy + 1), h("8c5629"))
+    save("ui_menu_frame", im)
+    im = Image.new("RGBA", (16, 16), (0, 0, 0, 0))
+    rect(im, 0, 0, 16, 16, h("241106"))
+    rect(im, 1, 1, 15, 15, h("8c5629"))
+    rect(im, 2, 2, 14, 14, h("4a2a10"))
+    rect(im, 2, 2, 14, 3, h("2e1806"))
+    save("ui_menu_iconbox", im)
+    planks = {"green": ("1c4218", "58b34c", "3b8e34", "266321", "34802e"),
+              "blue": ("142d47", "4b88c4", "2f679e", "1e446b", "2a5d90"),
+              "wood": ("3b210b", "bd7c3e", "9e632b", "6e421b", "8e5826")}
+    for name, (fr, hi, mid, sh, gr) in planks.items():
+        w, hh = 24, 20
+        im = Image.new("RGBA", (w, hh), (0, 0, 0, 0))
+        rect(im, 0, 0, w, hh, h(fr))
+        rect(im, 1, 1, w - 1, hh - 1, h(mid))
+        rect(im, 1, 1, w - 1, 3, h(hi))
+        rect(im, 1, hh - 4, w - 1, hh - 1, h(sh))
+        for y, x0, x1 in ((6, 3, 14), (9, 8, 21), (12, 2, 10), (14, 12, 22)):
+            rect(im, x0, y, x1, y + 1, h(gr))
+        save("ui_plank_" + name, im)
+
 
 def main():
     pal = {
@@ -893,6 +947,7 @@ def main():
     inset("ui_pause_inset", h("4a2a12"), h("2f1808"), h("1e0e04"))
     banner()
     frame()
+    menu_parts()
     for name, (rows, p) in ICONS.items():
         icon(name, rows, p)
 

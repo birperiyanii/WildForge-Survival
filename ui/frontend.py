@@ -6,6 +6,8 @@ import time as _t
 
 from kivy.clock import Clock
 from kivy.graphics import Color, Rectangle
+from kivy.properties import StringProperty
+from kivy.uix.behaviors import ButtonBehavior
 from kivy.metrics import dp, sp
 from kivy.uix.boxlayout import BoxLayout
 from kivy.uix.floatlayout import FloatLayout
@@ -92,11 +94,18 @@ class MenuBackground(Widget):
             Rectangle(texture=self._grass, pos=self.pos, size=self.size,
                       tex_coords=(0, 0, self.width / (64 * s), 0, self.width / (64 * s), self.height / (16 * s),
                                   0, self.height / (16 * s)))
-            items = [("tree", 0.06, 0.62), ("tree", 0.16, 0.76), ("tree", 0.88, 0.72), ("tree", 0.96, 0.56),
-                     ("bush_berries", 0.27, 0.12), ("rock", 0.74, 0.1), ("tree", 0.02, 0.14), ("tree", 0.93, 0.06),
-                     ("boulder", 0.1, 0.4), ("tall_grass", 0.66, 0.26), ("mushroom", 0.38, 0.06),
-                     ("flower_patch" if "flower_patch" in tex else "tall_grass", 0.82, 0.4),
-                     ("campfire_lit" if self.t % 2 else "campfire_lit2", 0.84, 0.26), ("deer_0", 0.7, 0.5)]
+            fire = "campfire_lit" if self.t % 2 else "campfire_lit2"
+            if getattr(self, "layout", "") == "menu":     # v0.5.1: ana menü referans görseldeki yerleşim
+                items = [("tree", 0.059, 0.64), ("tree", 0.16, 0.775), ("tree", 0.879, 0.74), ("tree", 0.949, 0.575),
+                         ("tree", 0.02, 0.156), ("tree", 0.93, 0.11), ("boulder", 0.1, 0.42), ("rock", 0.74, 0.11),
+                         ("bush_berries", 0.27, 0.13), ("tall_grass", 0.824, 0.4), (fire, 0.834, 0.26),
+                         ("deer_0", 0.707, 0.5)]
+            else:
+                items = [("tree", 0.06, 0.62), ("tree", 0.16, 0.76), ("tree", 0.88, 0.72), ("tree", 0.96, 0.56),
+                         ("bush_berries", 0.27, 0.12), ("rock", 0.74, 0.1), ("tree", 0.02, 0.14), ("tree", 0.93, 0.06),
+                         ("boulder", 0.1, 0.4), ("tall_grass", 0.66, 0.26), ("mushroom", 0.38, 0.06),
+                         ("flower_patch" if "flower_patch" in tex else "tall_grass", 0.82, 0.4),
+                         (fire, 0.84, 0.26), ("deer_0", 0.7, 0.5)]
             items = [it for it in items if it[0] in tex]
             items.sort(key=lambda it: -it[2])
             for name, fx, fy in items:
@@ -121,30 +130,128 @@ def wood_box(**kw):
 
 
 # ---------------------------------------------------------------------- ana menü
+class MenuButton(ButtonBehavior, Widget):
+    """Ana menü düğmesi (referans görsel): perçinli koyu ahşap çerçeve, solda ikon kutusu, sağda renkli
+    damarlı levha ve ortalı yazı; istenirse kırmızı 'Beta' rozeti."""
+    text = StringProperty("")
+
+    def __init__(self, icon, text, plank, badge="", **kw):
+        super().__init__(**kw)
+        from kivy.graphics import BorderImage
+        self.text = text
+        self.k = 1.0
+        with self.canvas:
+            Color(1, 1, 1, 1)
+            self._fr = BorderImage(source=ui_path("ui_menu_frame"), border=(15, 15, 15, 15))
+            self._ib = BorderImage(source=ui_path("ui_menu_iconbox"), border=(9, 9, 9, 9))
+            self._pl = BorderImage(source=ui_path("ui_plank_" + plank), border=(15, 18, 15, 18))
+            self._ic = Rectangle(source=ui_path("ui_ic_" + icon))
+            self._bc = Color(0, 0, 0, 0)
+            self._shade = Rectangle()
+        self.lbl = Label(text=text, bold=True, color=(0.97, 0.95, 0.91, 1), outline_width=2,
+                         outline_color=(0.14, 0.07, 0.03, 1), halign="center", valign="middle")
+        self.add_widget(self.lbl)
+        self.badge = None
+        if badge:
+            self.badge = Label(text=badge, bold=True, color=(0.97, 0.95, 0.91, 1), halign="center", valign="middle")
+            with self.badge.canvas.before:
+                Color(0.43, 0.09, 0.07, 1)
+                self._bb = Rectangle()
+                Color(0.72, 0.2, 0.15, 1)
+                self._bf = Rectangle()
+            self.add_widget(self.badge)
+        self.bind(pos=self._lay, size=self._lay, state=self._st)
+
+    def _st(self, *a):
+        self._bc.rgba = (0, 0, 0, 0.22 if self.state == "down" else 0)
+
+    def _lay(self, *a):
+        k = self.k
+        x, y, w, h = self.x, self.y, self.width, self.height
+        self._fr.pos, self._fr.size = (x, y), (w, h)
+        self._fr.display_border = [12 * k] * 4
+        m = 8 * k
+        ib = h - 2 * m
+        self._ib.pos, self._ib.size = (x + m, y + m), (ib, ib)
+        self._ib.display_border = [6 * k] * 4
+        s = ib * 0.6
+        self._ic.pos, self._ic.size = (x + m + (ib - s) / 2, y + m + (ib - s) / 2), (s, s)
+        px = x + m + ib + 5 * k
+        pw = w - (px - x) - m
+        self._pl.pos, self._pl.size = (px, y + m), (pw, ib)
+        self._pl.display_border = [12 * k, 14 * k, 12 * k, 14 * k]
+        self._shade.pos, self._shade.size = (x, y), (w, h)
+        self.lbl.font_size = 24 * k
+        self.lbl.text_size = (None, None)
+        self.lbl.texture_update()
+        tw = self.lbl.texture_size[0]
+        bw = 46 * k if self.badge else 0
+        cx = px + pw / 2.0
+        self.lbl.size = (tw, ib)
+        self.lbl.pos = (cx - (tw + bw) / 2.0, y + m)
+        if self.badge:
+            self.badge.font_size = 13 * k
+            self.badge.size = (40 * k, 21 * k)
+            self.badge.pos = (self.lbl.right + 6 * k, self.center_y - 10.5 * k)
+            self.badge.text_size = self.badge.size
+            self._bb.pos, self._bb.size = self.badge.pos, self.badge.size
+            self._bf.pos = (self.badge.x + k, self.badge.y + k)
+            self._bf.size = (self.badge.width - 2 * k, self.badge.height - 2 * k)
+
+
 class MenuScreen(Screen):
+    """v0.5.1 ana menü — referans görsel (1280×800) birebir: logo + SURVIVAL şeridi, dört perçinli ahşap
+    düğme, sağ altta sürüm. Öğeler görsel pikseliyle verilir ve ekrana tek ölçekle (ortalı) sığar."""
+    RW, RH = 1280.0, 800.0
+
     def __init__(self, app, **kw):
         super().__init__(name="menu", **kw)
         self.app = app
         self.game = None
-        root = menu_layer(self, app.sprites, 0.25)
-        self.logo = Image(source=brand("logo"), size_hint=(0.62, 0.36), pos_hint={"center_x": 0.5, "top": 0.97},
-                          allow_stretch=True, keep_ratio=True)
+        root = menu_layer(self, app.sprites, 0.0)
+        root.children[-1].layout = "menu"
+        self.root_fl = root
+        self.items = []
+        self.logo = Image(source=brand("logo"), allow_stretch=True, keep_ratio=True, size_hint=(None, None))
         self.logo.texture and setattr(self.logo.texture, "mag_filter", "nearest")
-        root.add_widget(self.logo)
-        box = BoxLayout(orientation="vertical", size_hint=(0.36, 0.56), pos_hint={"center_x": 0.5, "y": 0.04},
-                        spacing=dp(8))
-        for text, icon, fn, kind in (("Giriş", "play", lambda *a: app.goto("enter"), "green"),
-                                     ("Market", "store", lambda *a: app.open_market_menu(), "wood"),
-                                     ("Çok Oyunculu  [size=12sp](Beta)[/size]", "globe", lambda *a: app.goto("mp"), "wood"),
-                                     ("Ayarlar", "gear", lambda *a: app.open_settings(self), "wood"),
-                                     ("Oyun Hakkında", "info", lambda *a: app.goto("about"), "wood")):
-            b = IconButton(icon, text, kind=kind)
-            b.lbl.markup = True
+        self._put(self.logo, (273, 23, 734, 288))
+        for i, (text, icon, fn, plank, badge) in enumerate((
+                ("Giriş", "play", lambda *a: app.goto("enter"), "green", ""),
+                ("Çok Oyunculu", "globe2", lambda *a: app.goto("mp"), "blue", "Beta"),
+                ("Ayarlar", "gear2", lambda *a: app.open_settings(self), "wood", ""),
+                ("Oyun Hakkında", "info2", lambda *a: app.goto("about"), "wood", ""))):
+            b = MenuButton(icon, text, plank, badge, size_hint=(None, None))
             b.bind(on_release=fn)
-            box.add_widget(b)
-        root.add_widget(box)
-        root.add_widget(Label(text="Sürüm %s" % C.VERSION_LABEL, font_size=sp(12), color=MUTED,
-                              size_hint=(None, None), size=(dp(160), dp(22)), pos_hint={"right": 0.99, "y": 0.01}))
+            self._put(b, (410, 345 + i * 104, 460, 86))
+        # sikke marketi (v0.5.1'de onaylandı): menü sütununu bozmamak için sol alt köşede küçük düğme
+        mk = MenuButton("store", "Market", "wood", size_hint=(None, None))
+        mk.bind(on_release=lambda *a: app.open_market_menu())
+        self._put(mk, (24, 722, 210, 62))
+        self.ver = Label(text="Sürüm %s" % C.VERSION_LABEL, color=(0.85, 0.87, 0.78, 0.9), bold=True,
+                         halign="right", valign="middle", size_hint=(None, None), outline_width=1,
+                         outline_color=(0.1, 0.1, 0.05, 0.6))
+        self._put(self.ver, (1000, 762, 260, 26), 15)
+        root.bind(pos=self._fit, size=self._fit)
+
+    def _put(self, w, rect, fs=None):
+        self.root_fl.add_widget(w)
+        self.items.append((w, rect, fs))
+
+    def _fit(self, *a):
+        W, H = self.root_fl.size
+        if W < 10:
+            return
+        k = min(W / self.RW, H / self.RH)
+        ox, oy = self.root_fl.x + (W - self.RW * k) / 2.0, self.root_fl.y + (H - self.RH * k) / 2.0
+        for w, (x, y, ww, hh), fs in self.items:
+            w.size = (ww * k, hh * k)
+            w.pos = (ox + x * k, oy + (self.RH - y - hh) * k)
+            if isinstance(w, MenuButton):
+                w.k = k
+                w._lay()
+            elif fs:
+                w.font_size = fs * k
+                w.text_size = w.size
 
 
 # ---------------------------------------------------------------------- Giriş: yeni dünya + kayıtlı dünyalar

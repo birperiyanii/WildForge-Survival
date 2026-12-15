@@ -360,7 +360,8 @@ class Tester(main.WildForgeApp):
                 pan.sel = None                 # oyuncunun "seçimi bırak" dokunuşu yerine
                 pan.refresh()
                 return self.T(sl[i])
-            self.ok("Envanter: 6×6 ızgara + 9 hızlı erişim", len(pan.slots) == 45 and pan.grid.cols == 6)
+            self.ok("Envanter: 9×4 ızgara + 9 hızlı erişim", len(pan.slots) == 45 and
+                    pan.grid.cols == 9 and pan.grid.rows == 4)
             yield from self.T(sl[9])
             yield 0.2
             yield from self.T(sl[30])
@@ -413,7 +414,7 @@ class Tester(main.WildForgeApp):
             yield 0.3
             self.ok("Çanta: seçim yokken Kullan açıklama verir", bool(pan.status.text) and not pan.btn_use.disabled)
             self.ok("Ekranda ayrı Ekipman tuşu yok", not hasattr(gs, "btn_equip") and "equip" not in gs.controls)
-            yield from self.T(find(pan, text="Üret"))
+            yield from self.T(pan.btn_craft)
             yield 0.8
             cp = modal()
             self.ok("Envanter > Üret > üretim penceresi", cp is not None and cp.__class__.__name__ == "CraftPanel")

@@ -643,7 +643,7 @@ class GameScreen(Screen):
             ev = g.event_id()
             if ev:
                 from game.seasons import EVENTS as _EV
-                tags.append("[color=f0c0f0]Etkinlik: %s[/color]" % _EV[ev]["name"])
+                tags.append("[color=f0c0f0]%s[/color]" % _EV[ev]["name"])
         if self.clock_plate.text != head:
             self.clock_plate.text = head
             self.clock_plate.fit()

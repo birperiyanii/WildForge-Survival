@@ -238,6 +238,30 @@ Bu, v0.1.0 chunk kalıcılığının temelidir.
 - Biyom revizyonu 7: köyler yalnızca rev 7 chunk'larında kurulur. Kayıt sürümü 7.
 - Ayrıntı: `docs/V040_SYSTEMS.md`.
 
+## Tarım, mevsimler ve yaşam (v0.5.0)
+- Yeni mixin'ler `Game` sınıfına eklenir:
+  - `SeasonMixin` (`seasons.py`)
+  - `FarmMixin` (`farming.py`)
+  - `FishingMixin` (`fishing.py`)
+  - `ExploreMixin` (`archaeology.py`)
+  - `ProgressMixin` (`progress.py`)
+  - `TransportMixin` (`transport.py`)
+- Eski `start_fishing` / `_update_fishing` `Game` sınıfından kaldırıldı. Sınıf yöntemi mixin'i ezdiği için balıkçılık
+  artık yalnızca `FishingMixin`'de.
+- Eşya, tarif, istasyon, fiyat ve meslek listeleri `items_v050.register()` ile merkezî tablolara eklenir.
+- Grup malzemeleri (`ITEMS[id]["group"]`) `Inventory.count/remove` içinde çözülür.
+- Tarla ve halı **zemin katmanı** nesneleridir (`OBJ_SPECS[...]["floor"]`). Renderer onları zemin geçişinde çizer;
+  ürün evresi ayrı bir çizilebilir olarak (y sırasıyla) eklenir.
+- Kazı alanı `gen_object_kind` içinde `site_at` ile (rev ≥ 8) üretilen bir `g:` nesnesidir. Kazıldığında chunk
+  değişikliği olarak saklanır.
+- Mevsim rengi arazi chunk dokularının çizim rengidir (yeniden doku üretilmez). Hava olayları mevcut biyom efekt
+  hedeflerini (sis/kum/kül/spor/kar) büyütür.
+- Karakter `_draw_body` ile katman katman çizilir (`pc_*` gri doku × renk). Uzak oyuncu eski dokuyla çizilir.
+- Yağmur sesi `App.rain_loop(level)` ile döngüde çalar; pencere açıkken, menüde ve `on_pause` sırasında durur.
+- Kayıt: `data["v050"]` (seasons, progress, transport.look, comfort_best, meteor_day). `SAVE_VERSION 8` ile eski
+  kayıtlara geçiş var.
+- Çok oyunculu: `boat` alanı `PER_PLAYER` listesine eklendi (her oyuncunun kendi teknesi).
+
 ## APK paketleme
 - `buildozer.spec`, `source.include_exts`: py, png, jpg, kv, atlas, json, wav, bin, ttf, otf, txt. APK iş akışı, oyunun kullandığı her uzantının bu listede olduğunu denetler.
 - Mimariler arm64-v8a ve x86_64 (emülatör testi için).

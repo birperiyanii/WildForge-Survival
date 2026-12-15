@@ -11,7 +11,7 @@
 ## v0.0.5
 - **Doğrulanmadı:** Yeni HUD (5 çubuk + durum satırı), sağlık paneli ve yağmur efekti gerçek ekranda denenmedi; küçük ekranlarda çubuk paneli kalabalık olabilir.
 - Denge değerleri yalnızca simülasyonla ayarlandı; gerçek oynanışla ince ayar gerekebilir (özellikle gece sıcaklığı ve mide riski).
-- Yağmur sesi yok.
+- ~~Yağmur sesi yok.~~ v0.5.0'da eklendi.
 - Ölünce tüm hastalık ve yaralar sıfırlanır (bilinçli tasarım; tartışmaya açık).
 - v0.0.4'teki "ısınma yalnızca ek iyileşme" sınırlaması **giderildi** (vücut sıcaklığına bağlandı).
 
@@ -56,6 +56,32 @@
 - [Bilinen sınır] Canlılar engellerin etrafından yol bulmaz (önceki sürümlerden), dar mağaralarda takılabilirler.
 - [Açık] Bulut testinde (yazılım render) yeraltında FPS 10-20; katman geçişindeki ilk karede kısa takılma (chunk üretimi).
 
+## v0.5.0
+
+### Bilinen (açık)
+- Çok oyunculu (Beta):
+  - Misafirin karakter görünümü ağ üzerinden gönderilmiyor; diğer oyuncular eski varsayılan görünümle çizilir.
+  - Misafirin sal/tekne ve olta kullanımı Host'ta çalışacak biçimde ayrı tutuluyor, ama iki cihazla denenmedi.
+  - İstatistik ve başarımlar yalnızca Host'a sayılıyor.
+- Mevsim arazinin rengini bütünüyle değiştirir (su dahil); kar örtüsü yalnızca hafif bir beyaz katman, karolar
+  gerçekten karla değişmez.
+- Hava olayı biyoma göre gün başında belirlenir. Biyom değiştirince o biyomun hava olayı geçerli olur.
+- Kazı alanları yalnızca v0.5.0'dan sonra keşfedilen bölgelerde çıkar (eski bölgeler bilinçli olarak değişmez).
+- Sal ve tekne karo karo ilerler; araç nesnesi oyuncunun bulunduğu karoya taşınır. Kıyıda inerken bazen bir kez
+  daha dokunmak gerekebilir.
+- Telefonda gerçek cihaz testi yapılmadı (emülatör açılışı ve 3 ekran boyutunda dokunuş testi yapıldı).
+
+### Düzeltildi
+- Kamp seti seçiliyken yerleştirme önizlemesi çöküyordu (dokunuş testinde yakalandı, düzeltildi).
+- Yağmur sesi yoktu (v0.0.5'ten beri açık): eklendi.
+- Dokunuş testinde köy ihtiyacı adımı gün dönümünde ihtiyaç listesi yenilenince kalabiliyordu (test düzeltildi).
+
+## v0.4.1
+
+### Düzeltildi
+- Android'de her dokunuş iki kez geliyordu (envanter tuşları çalışmıyordu).
+- Tuş düzenleyicide gizle/göster çalışmıyordu.
+
 ## v0.4.0
 
 ### Bilinen (açık)
@@ -65,8 +91,8 @@
   gelirse o yapı görünmez.
 - NPC'ler yalnızca köy yakınındayken (≈47 karo) yaşar; uzaktayken zaman durur (bilinçli performans kararı).
 - Evcil hayvan kalıcı ölümü kararlaştırılmadı; evcil hayvanlar yalnızca bayılır.
-- Tohum Kesesi tarım sistemi gelene kadar yalnızca ticaret malı.
-- Mevsim sistemi yok; göç yalnızca besin/av baskısına göre çalışıyor (mevsim kancası hazır).
+- ~~Tohum Kesesi tarım sistemi gelene kadar yalnızca ticaret malı.~~ v0.5.0'da tarım geldi.
+- ~~Mevsim sistemi yok.~~ v0.5.0'da mevsimler geldi.
 - Çok oyunculu (Beta): misafir NPC ile konuşamaz, ticaret yapamaz, evcilleştiremez; evcil hayvanlar Host'a aittir.
 - Telefonda gerçek cihaz testi yapılmadı (emülatör ve masaüstü testleri yapıldı).
 

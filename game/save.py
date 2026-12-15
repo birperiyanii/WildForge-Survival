@@ -82,6 +82,11 @@ def migrate(data):
         data.setdefault("pets", [])
         data.setdefault("eco", {"hunted": [], "rare": []})
         data["save_version"] = 7
+    if int(data.get("save_version", 1)) < 8:
+        # v0.4.x -> v0.5.0: mevsim, istatistik/başarım, karakter görünümü verisi (varsayılanla başlar).
+        # Mevsim gün sayısından hesaplanır; eski chunk'lar rev ≤ 7 kalır, kazı alanları yalnızca yeni bölgelerde.
+        data.setdefault("v050", {})
+        data["save_version"] = 8
     return data
 
 

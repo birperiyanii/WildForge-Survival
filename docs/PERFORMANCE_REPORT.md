@@ -22,3 +22,17 @@ Alınan önlemler: canlı ihtiyaçları 0,5 sn'de bir; oyuncudan 640 px uzaktaki
 1,5 sn'de bir; NPC'ler yalnızca köy yakınındayken etkin, hedefleri saatlik rutinden seçiliyor; köy taraması 0,5 sn'de bir;
 köy yapıları chunk ile birlikte yüklenip boşaltılıyor (kayda yazılmıyor). Telefonda ölçüm yapılmadı (gerçek cihaz yok);
 emülatör açılış testi APK iş akışında.
+
+## v0.5.0 ölçümleri (masaüstü, yalnızca oyun mantığı, çizim hariç)
+| Durum | Kare başına mantık süresi |
+|---|---|
+| Yabanda yürürken (mevsim, başarım, tarla taraması dahil) | ~0,27 ms |
+| 144 ekili tarla ile | ~0,15 ms |
+
+Alınan önlemler:
+- Tarlalar 2 saniyede bir, zaman damgasıyla güncellenir. Chunk yüklü olmasa da büyüme doğru hesaplanır.
+- Başarımlar 2 saniyede bir, konfor 3 saniyede bir denetlenir.
+- Mevsim rengi chunk dokusunu yeniden üretmez; çizim rengi olarak uygulanır.
+- Karakter 6–9 küçük katmanla çizilir (aynı sprite havuzu).
+
+Telefonda ölçüm yapılmadı.

@@ -160,6 +160,26 @@ Yeraltı (5 katman), mağaralar, 14 maden, tehlikeler, hazineler, raylar, katman
 ## v0.3.0 — tamamlandı
 Üretim istasyonları, alaşımlar, silah/zırh/aksesuar, nadirlik, geliştirme/tamir, simya, mekanik, savaş, düşman yapay zekâsı, 3 boss. 32 test.
 
+## v0.5.0 — tamamlandı (gerçek cihaz testi bekliyor)
+PDF'teki 36 maddelik kontrol listesi:
+
+| # | Kontrol | Durum |
+|---|---|---|
+| 1–6 | Tarla, ekim, büyüme, sulama/gübre, hasat/yeniden ekim, mevsim/biyom koşulları | ✅ birim + dokunuş testi |
+| 7–9 | Hayvan ürünleri, ihtiyaçlar, ağıl | ✅ birim + dokunuş testi (yumurta) |
+| 10–13 | Olta/yem, ortama göre türler, yakalama, koleksiyon | ✅ birim + dokunuş testi |
+| 14–16 | Tarifler, yemek etkileri, bölgesel yemekler | ✅ birim + dokunuş testi (ocak > çorba) |
+| 17–20 | Mevsim döngüsü, biyoma göre değişim, hava olayları, etkinlikler | ✅ birim testi; görsel ekran görüntüsünde |
+| 21–25 | Günlük, keşif ödülleri, kazı, eserler, müze | ✅ birim + dokunuş testi |
+| 26–30 | Kamp, konfor, kara bineği, sal/tekne, karakter kaydı | ✅ birim + dokunuş testi |
+| 31–33 | Başarım/istatistik, kayıt, chunk boşaltmada veri kaybı yok | ✅ birim testi |
+| 34 | Önceki sistemler | ✅ eski bütün test paketleri (340 test) geçiyor |
+| 35 | Android performansı | Emülatörde açılış testi; masaüstünde 60 tarlalı karede mantık < 8 ms. **Telefonda ölçülmedi** |
+| 36 | Oyun açılıyor ve oynanabiliyor | Emülatör açılış testi + 3 ekran boyutunda dokunuş testi. **Gerçek telefonda denenmedi** |
+
+## v0.4.1 — tamamlandı
+Kopya dokunuş süzgeci (envanter tuşları), çantada ekipman yuvaları, arayüz/yazı boyutu, gizle/göster düzeltmesi.
+
 ## v0.4.0 — tamamlandı
 - Ekosistem (merkezî veri modeli, 9 yeni tür, günlük davranışlar, besin zinciri, popülasyon, üreme, varyantlar,
   göç kancaları), evcilleştirme (3 sınıf, 6 yöntem), evcil hayvanlar (yönetim penceresi, 9 komut, yardımcı yetenekler,

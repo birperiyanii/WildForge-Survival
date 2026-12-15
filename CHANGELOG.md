@@ -1,5 +1,80 @@
 # Değişiklik Günlüğü
 
+## v0.5.0 — Tarım, Balıkçılık, Mevsimler, Keşif ve Yaşam
+
+Ayrıntılı kurallar ve tablolar: `docs/V050_SYSTEMS.md`.
+
+### Tarım ve hayvancılık
+- **Çapa** ile tarla sürme. Toprak türüne göre verim. **18 bitki**, her birinin mevsimi ve iklimi var.
+  Özel bitkiler: Işıl Mantar (miselyum) ve Kor Biberi (kül toprağı).
+- Büyüme 4 evrede ve yalnızca uygun mevsimde.
+- **Sulama kabı** (12 dolum, 3 tarlayı birden sular) ve yağmur bitkileri sular.
+- **Kompost/gübre** büyümeyi hızlandırır ve hasadı artırır.
+- Susuz kalan bitki hastalanır; **budama makası** iyileştirir.
+- **Orak** ile fazladan ürün alınır. Bazı bitkiler tekrar ürün verir.
+- Olgun ürüne bakınca eylem tuşu **Hasat** olur.
+- **Tavuk, İnek, Koyun** (ve nadir Kara Koyun) yeni türler. Evcilleştirilen hayvandan yumurta, tüy, süt, gübre ve
+  yün toplanır. Eylem tuşu **Ürün Topla** olur; Evcil Hayvanlar penceresinde de düğmesi var.
+
+### Balıkçılık
+- Olta ve **Usta Oltası**. **Solucan Yemi** balığın daha çabuk vurmasını, **Balık Yemi** nadir balığı sağlar.
+- Vurma anında eylem tuşu **Çek!** olur; erken çekilirse balık kaçar.
+- **17 balık türü**, 6 su ortamında: tatlı, bataklık, soğuk, tropik, deniz, mağara. Mevsim, gece/gündüz ve özel
+  biyom koşulları var.
+- Balık koleksiyonu tür başına yakalama sayısını ve en büyük boyu tutar.
+
+### Yemek
+- Yeni istasyonlar: **Basit Ocak, Mutfak Ocağı, Fırın, Kor Izgarası**. Kamp ateşi tarifleri de var.
+- **20 yemek**, bazıları süreli etki verir: soğuk/sıcak/zehir direnci, enerji, güç, karanlıkta görüş.
+- **7 bölgesel yemek** var; tadılınca günlüğe yazılır.
+- Tariflerde "herhangi bir balık / meyve" grup malzemeleri kullanılabilir.
+
+### Mevsimler, hava ve etkinlikler
+- Dört mevsim, her biri 5 gün sürer. Biyomun iklimine göre sıcaklık değişir.
+- Arazinin rengi mevsimle değişir: ılıman sonbahar turuncuya döner, kışın kırağı tutar, yağmur kar olarak yağar,
+  sonbaharda yaprak düşer.
+- **9 hava olayı:** fırtına, kar, sis, sıcak/soğuk dalga, kuraklık, kum fırtınası, kül yağmuru, spor bulutu.
+- **8 dünya etkinliği:** çiçeklenme, hasat şenliği, kış şenliği, göç, balık mevsimi, nadir canlı, meteor yağmuru
+  (gökten düşen meteor taşı), kristal çiçeklenmesi.
+- Saat panelinde mevsim ve hava olayı, durum etiketlerinde etkinlik görünür.
+- **Yağmur sesi** eklendi: döngülü çalar ve çatı altında boğuk duyulur (önceki sürümlerin eksiğiydi).
+
+### Keşif, arkeoloji ve müze
+- Günlüğe 5 yeni sekme eklendi (iki sıra): **Bitkiler, Balıklar, Eserler, Başarımlar, İstatistik**.
+- Keşif ödülleri kilometre taşlarıyla verilir.
+- Yeni bölgelerde **7 tür kazı alanı** var. **Kürek** ya da **Arkeolog Fırçası** ile 3 katman kazılır.
+  **20 tarihî eser** var, her birinin kısa hikâyesi var.
+- **Cam Vitrin, Sergi Rafı, Akvaryum, Kaide** ile kendi müzeni kurarsın: Kullan ile konur, **Al** ile geri alınır.
+
+### Kamp, konfor, ulaşım ve karakter
+- **Kamp Seti:** çadır, ateş ve bayrak tek seferde kurulur ve toplanır. Çadırda uyunur; haritada işaret çıkar.
+- **Ev konforu (0–10):** yatak, ışık, mutfak, depo, oturma, dekor (Halı, Saksı Çiçek, Tablo), sergi ve büyüklüğe
+  bakar. Barınakta ek ısınma ve daha iyi uyku sağlar.
+- **Sal** (sığ su) ve **Ahşap Tekne** (derin su): **Bin** / **Karaya İn**. Kullandıkça yıpranır, odunla onarılır.
+- **Karakter paneli** (Duraklat > Karakter):
+  - Saç, saç rengi, ten, göz, üst giysi ve rengi, alt rengi, şapka ve rengi, aksesuar, zırhı göster/gizle.
+  - Dört yönlü önizleme.
+  - Başarımlar ve üretilen kıyafetlerle açılan görünümler.
+
+### Başarımlar ve istatistikler
+- **36 başarım** (12 kategori). Ödülleri eşya, kozmetik ve harita bilgisi.
+- **26 istatistik**, Günlük > İstatistik sekmesinde.
+
+### Teknik
+- Kayıt sürümü 8: eski kayıtlar sorunsuz açılır.
+- Dünya revizyonu 8: kazı alanları yalnızca yeni keşfedilen bölgelerde çıkar.
+- Duraklat menüsü iki sütuna geçti (sığması için).
+- 377 yeni özgün görsel (`tools/make_v050.py`) ve 9 yeni ses eklendi.
+- 35 yeni birim testi eklendi; dokunuş testine v0.5.0 adımları eklendi.
+
+## v0.4.1 — Arayüz ve envanter düzeltmeleri
+- **Tuşlar çalışmıyordu:** Android her dokunuşu iki kez gönderiyordu (dokunmatik + fare benzetimi). Ekrandaki her
+  tuşa genel bir kopya dokunuş süzgeci eklendi. Envanterdeki Kullan / Böl / 1 Bırak / Hepsini Bırak / Sil artık
+  çalışıyor.
+- **Ekipman** çantanın içinde 11 özel yuvaya taşındı; HUD'daki ayrı tuş kaldırıldı.
+- **Ayarlar > Görüntü:** Arayüz boyutu (%70–140) ve Yazı boyutu (%70–160) kaydırıcıları eklendi.
+- **Tuş düzenleyicide gizle/göster** düzeltildi; joystick dışındaki her öğe gizlenebiliyor.
+
 ## v0.4.0 — Canlı Ekosistemi, Evcilleştirme, NPC'ler ve Köyler
 
 Ayrıntılı kurallar ve tablolar: `docs/V040_SYSTEMS.md`.

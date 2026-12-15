@@ -1,4 +1,4 @@
-# Oyun Tasarımı — v0.4.0
+# Oyun Tasarımı — v0.5.0
 
 ## Dünya (v0.1.0): sonsuz, seed tabanlı
 Yeni dünyalar teorik olarak sonsuzdur. Ayarlar: Infinite · Natural · Regional · Balanced.
@@ -201,3 +201,19 @@ Mevcut beş moda eklenen bir bağlantı özelliği (oyun modu değil). İki oyun
 - Köylerde meslek sahibi NPC'ler yaşar; konuşulur, ticaret yapılır (Sikke), görev alınır. Oyuncunun katkısıyla köy
   büyür. Kül Gezginleri ve Işık Halkı özel biyom topluluklarıdır.
 - Kurallar ve sayılar: `docs/V040_SYSTEMS.md`.
+
+
+## Tarım, balıkçılık, mevsimler ve yaşam (v0.5.0)
+Kurallar, sayılar ve veri yapıları: `docs/V050_SYSTEMS.md`. Kısaca:
+- **Mevsimler:** her biri 5 gün sürer. İklime göre sıcaklık ve arazi rengi değişir. Hava olayları ve dünya
+  etkinlikleri gün ve biyomdan belirlenimci seçilir.
+- **Tarım:** sürülmüş tarla (zemin nesnesi) gerekir. Bitkinin mevsimi ve iklimi uygun olmalı. Su ve gübre büyümeyi
+  etkiler, hastalık budamayla iyileşir. Hasat eylem tuşuyla ya da orakla yapılır.
+- **Hayvancılık:** v0.4.0 evcilleştirme sistemi üzerine kurulu. Evcil ve tok çiftlik hayvanı bekleme süresiyle ürün verir.
+- **Balıkçılık:** ortam, mevsim, saat ve yem tabloyu belirler. Vurma anında zamanında çekmek gerekir.
+- **Yemek:** istasyon tarifleri. Etkiler iksirlerle aynı `buffs` sistemini kullanır.
+- **Keşif:** kazı alanları, eserler, müze sergileri. Günlük kitaplarında kilometre taşı ödülleri var.
+- **Yaşam:** kamp seti, ev konforu (ısınma ve uyku bonusu), sal/tekne.
+- **Karakter görünümü:** gri tonlu katmanlar renkle boyanır. Kilitli görünümler başarımlarla ya da kıyafet
+  üretilerek açılır.
+- **İlerleme:** 36 başarım ve 26 istatistik.

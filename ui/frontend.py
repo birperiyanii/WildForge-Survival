@@ -452,10 +452,17 @@ class OptionsPanel(ModalView):
             add(self._toggle("Ses efektleri: savaş", "sfx_combat", "sword"))
         elif key == "video":
             row = BoxLayout(spacing=dp(6))
+            qbtns = {}
+
+            def pick_q(qq):
+                self.app.set_setting("quality", qq)
+                for k2, b2 in qbtns.items():
+                    b2.restyle("green" if k2 == qq else "wood")
             for q, name in (("low", "Düşük"), ("medium", "Orta"), ("high", "Yüksek")):
                 b = IconButton("", name, kind="green" if s["quality"] == q else "wood")
-                b.bind(on_release=lambda btn, qq=q: (self.app.set_setting("quality", qq), self.show("video")))
+                b.bind(on_release=lambda btn, qq=q: pick_q(qq))
                 row.add_widget(b)
+                qbtns[q] = b
             add(setting_row("Görüntü kalitesi", row, "quality"))
             add(self._slider("Parlaklık", "brightness", 0.6, 1.4, "sun", fmt=lambda v: "%%%d" % (v * 100)))
             add(self._slider("Görüş alanı (FOV)", "fov", 0.75, 1.5, "fov", fmt=lambda v: "%.2fx" % v))
@@ -482,18 +489,22 @@ class OptionsPanel(ModalView):
                 on = k not in hidden
                 b = IconButton("", "%s: %s" % (EDIT_NAMES[k], "Açık" if on else "Kapalı"),
                                kind="green" if on else "wood")
-                b.bind(on_release=lambda btn, kk=k: self._toggle_hud(kk))
+                b.bind(on_release=lambda btn, kk=k: self._toggle_hud(kk, btn))
                 grid.add_widget(b)
             add(grid)
             msg = ("Düzenleme ekranında tuşları sürükle; seçtiğin tuşu Büyüt/Küçült ile ayarla."
                    if self._in_game() else "Tuş yerleşimi oyun içinde düzenlenir (Duraklat > Ayarlar > Kontroller).")
             add(Label(text=msg, font_size=sp(12), color=MUTED, size_hint_y=None, height=dp(22)))
 
-    def _toggle_hud(self, key):
+    def _toggle_hud(self, key, btn=None):
+        from ui.hud2 import EDIT_NAMES
         h = set(self.app.settings.get("hud_hidden") or [])
         h ^= {key}
         self.app.set_setting("hud_hidden", sorted(h))
-        self.show("controls")
+        if btn is not None:                      # yerinde güncelle: liste başa kaymasın
+            on = key not in h
+            btn.text = "%s: %s" % (EDIT_NAMES[key], "Açık" if on else "Kapalı")
+            btn.restyle("green" if on else "wood")
 
     def _in_game(self):
         gs = getattr(self.app, "game_screen", None)

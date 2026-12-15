@@ -847,14 +847,17 @@ class Tester(main.WildForgeApp):
             yield 0.3
             if st["needs"]:
                 it = st["needs"][0][0]
-                inv.slots[13] = [it, 10]
-                inv._changed()
+                inv.add(it, 10)
                 vp.refresh()
                 yield 0.3
                 c0 = inv.count(it)
-                nd = st["needs"][0]
-                lbl = find(vp, contains="%s  %d / %d" % (ITEMS_[it]["name"], nd[2], nd[1]))
-                bb = [c for c in (lbl.parent.children if lbl is not None else []) if getattr(c, "text", "") == "Bağışla"]
+                bb = []
+                for w_ in walk(vp):                    # ihtiyacın satırındaki Bağışla düğmesi
+                    kids = getattr(w_, "children", [])
+                    if any(getattr(c, "text", "").startswith(ITEMS_[it]["name"] + "  ") for c in kids):
+                        bb = [c for c in kids if getattr(c, "text", "") == "Bağışla"]
+                        if bb:
+                            break
                 yield from self.T(bb[0] if bb else None)
                 yield 0.5
                 self.ok("Köy > ihtiyaç bağışla", inv.count(it) < c0)

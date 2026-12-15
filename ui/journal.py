@@ -166,7 +166,9 @@ class Row(BoxLayout):
 
 
 def lbl(text, fs=15, col=TEXT_LIGHT, **kw):
-    l_ = Label(text=text, markup=True, font_size=sp(fs), color=col, halign="left", valign="middle", **kw)
+    kw.setdefault("halign", "left")
+    kw.setdefault("valign", "middle")
+    l_ = Label(text=text, markup=True, font_size=sp(fs), color=col, **kw)
     l_.bind(size=lambda w, s_: setattr(w, "text_size", s_))
     return l_
 
@@ -339,7 +341,7 @@ class JournalPanel(BasePanel):
             left.add_widget(r)
         for _ in range(3 - len(act)):
             r = Row(height=dp(44))
-            r.add_widget(lbl("[color=a89a80][Boş görev yuvası][/color]", 14, halign="center"))
+            r.add_widget(lbl("[color=a89a80]Boş görev yuvası[/color]", 14, halign="center"))
             left.add_widget(r)
         left.add_widget(Widget())
         right = BoxLayout(orientation="vertical", padding=dp(14), spacing=dp(6))

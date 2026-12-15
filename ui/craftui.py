@@ -115,7 +115,7 @@ class RecipeRow(ButtonBehavior, BoxLayout):
                    color=TEXT_LIGHT if status == "ok" else (0.8, 0.76, 0.68, 1))
         nm.bind(size=lambda l, s_: setattr(l, "text_size", s_))
         sb = Label(text=", ".join(parts) + more, markup=True, font_size=14 * k if k else sp(12), halign="left",
-                   valign="top", shorten=True, color=(0.86, 0.8, 0.68, 1))
+                   valign="top", shorten=True, shorten_from="right", color=(0.86, 0.8, 0.68, 1))
         sb.bind(size=lambda l, s_: setattr(l, "text_size", s_))
         col.add_widget(nm)
         col.add_widget(sb)
@@ -231,6 +231,7 @@ class CraftBrowser(BoxLayout):
         self.d_title.font_size = 19 * k
         self.d_desc.font_size = 15 * k
         self.d_desc.height = 52 * k
+        self.d_desc.padding = (4 * k, 0)
         self.d_text.font_size = 14 * k
         self.btn_make.height = 44 * k
         self.btn_make.font_size = 20 * k

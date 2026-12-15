@@ -22,7 +22,9 @@ DP=$(python3 -c "print($SH/430.0)")
 tap() { adb shell input tap $(python3 -c "print(int($1*$SW), int($2*$SH))"); }          # kesir: soldan, üstten
 taph() { adb shell input tap $(python3 -c "print(int($SW - $1*$SH), int($SH - $2*$SH))"); }  # sağ alttan, yükseklik birimi
 key() { adb shell input keyevent $1; }
-sleep 30; shot 01_ana_menu; check "Açılış (ana menü)"
+# ilk açılışta dosyalar çıkarılır: ana döngü başlayana kadar bekle (en fazla 150 sn), sonra menünün çizilmesi için 6 sn
+waitloop() { for i in $(seq 1 75); do adb logcat -d | grep -q "Start application main loop" && break; sleep 2; done; sleep 6; }
+waitloop; shot 01_ana_menu; check "Açılış (ana menü)"
 tap 0.5 0.49; sleep 4; shot 02_giris; check "Giriş ekranı"
 # 'Dünyayı Oluştur': panelin altı (0.025H) + iç boşluk 18dp + satır yarısı 27dp
 Y=$(python3 -c "print(1 - (0.025*$SH + 45*$DP)/$SH)")
@@ -37,9 +39,9 @@ taph 0.164 0.836; sleep 3; shot 08_mini_harita; check "Mini haritaya dokunma (ha
 key 111; sleep 2; shot 09_geri_tusu; check "Geri tuşu oyunda (Duraklat açılır, oyundan atmaz)"
 key 111; sleep 3; shot 10_duraklat_kapandi; check "Geri tuşu Duraklat'ı kapatır"
 adb shell am force-stop $PKG; sleep 2
-adb shell monkey -p $PKG -c android.intent.category.LAUNCHER 1; sleep 30
+adb logcat -d > $OUT/logcat_all.txt; adb logcat -c; adb shell monkey -p $PKG -c android.intent.category.LAUNCHER 1; waitloop
 tap 0.5 0.49; sleep 3; tap 0.62 0.08; sleep 3; shot 11_yeniden_acilis_kayitli; check "Yeniden açılış ve kayıtlı dünyalar"
-adb logcat -d > $OUT/logcat.txt
+adb logcat -d >> $OUT/logcat_all.txt; cp $OUT/logcat_all.txt $OUT/logcat.txt
 # v0.4.1: tek adb dokunuşu oyuna kaç kez ulaştı? (Android'de dokunmatik + fare benzetimi kopyası)
 TN=$(grep -c "WFTOUCH #" $OUT/logcat.txt); TD=$(grep -c "WFTOUCH ikinci" $OUT/logcat.txt)
 grep "WFTOUCH" $OUT/logcat.txt | head -60 > $OUT/touches.txt

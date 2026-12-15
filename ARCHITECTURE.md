@@ -221,7 +221,13 @@ Bu, v0.1.0 chunk kalıcılığının temelidir.
 - `game/actors.py`: oyuncuya özgü durumun aktör olarak değiştirilmesi (`acting`), misafir zaman adımı, misafir kaydı.
 - `game/net/protocol.py`, `transport.py`, `session.py`, `client_game.py`. Ayrıntılar `docs/NETWORK_ARCHITECTURE.md` ve `docs/WORLD_SYNC.md` belgelerinde.
 - `AnimalManager.update` en yakın oyuncuya göre çalışır. `World.ensure_chunks`, `extra_centers` ile iki oyuncunun çevresini de yükler.
-- `ui/multiplayer.py`: menü bölümleri, lobi, LAN taraması, sohbet, Host paneli.
+- `ui/multiplayer.py`: menü bölümleri, lobi, LAN taraması, sohbet, Host paneli, Bluetooth bölümü (v0.5.1).
+- `ui/pause.py` (v0.5.1): `RefPanel` — referans görsele birebir pencere tabanı (öğeler görsel pikseliyle
+  verilir, pencere tek ölçekle sığar, yazılar kutuya sığmazsa küçülür); `PButton`, `PSlider`, `Box`, `Icon`;
+  Duraklat menüsü.
+- `ui/healthui.py` (v0.5.1): Sağlık Durumu. Harita `ui/panels2.py`, Günlük `ui/journal.py` da `RefPanel` kullanır.
+- `game/net/bt.py` (v0.5.1): Android Bluetooth RFCOMM taşıma katmanı (pyjnius); soket benzeri sarmalayıcı ile
+  mevcut `Conn` protokolü aynen kullanılır.
 
 ## Ekosistem, evcil hayvanlar, NPC'ler ve köyler (v0.4.0)
 - `game/ecosystem.py`: `ECO` veri tablosu + `EcoMixin` (AnimalManager'a karışır). Ortak AI'lar sakin durumda

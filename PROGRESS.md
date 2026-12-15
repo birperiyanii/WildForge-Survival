@@ -1,5 +1,15 @@
 # İlerleme
 
+## v0.5.1 — tamamlandı (Beta, ayrı dal: v051-bu-oturum)
+- 13 görsellik düzenleme listesi: envanter, Duraklat, Sağlık, Harita, Günlük/Başarımlar referanslara birebir;
+  sikke marketi; dünya özelleştirme, yeniden adlandırma ve kapak; klavye/fare modu; FPS/chunk ayarları;
+  göstergeler küçültüldü ve taşınabilir; güvenli alan.
+- Bluetooth (Beta) eklendi; gerçek cihazda denenmedi.
+- 340 birim testi geçiyor. Dokunuş testi 3 ekran boyutunda; APK emülatörde açılış testinden geçti mi bilgisi
+  sürüm notunda.
+- Kalan: v0.6.0 → v1.1.0 PDF'leri, herkese açık aracı sunucu, Host devri, misafirin katman/maden arabası,
+  özel biyomlar, envanterde sürükle-bırak.
+
 ## v0.1.0 — Sonsuz dünya ve prosedürel üretim
 Kod tamamlandı, **110 mantık testinin tamamı geçiyor** (v0.0.1–v0.0.5 testleri dahil). Çizim kodu sahte Kivy ile 300 karelik uzun bir yürüyüşte hatasız çalıştı. Gerçek ekran ve Android ölçümü yapılmadı.
 

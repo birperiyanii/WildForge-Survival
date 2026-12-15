@@ -56,6 +56,21 @@
 - [Bilinen sınır] Canlılar engellerin etrafından yol bulmaz (önceki sürümlerden), dar mağaralarda takılabilirler.
 - [Açık] Bulut testinde (yazılım render) yeraltında FPS 10-20; katman geçişindeki ilk karede kısa takılma (chunk üretimi).
 
+## v0.5.1
+
+### Bilinen (açık)
+- Bluetooth (Beta) yalnızca kod ve masaüstü statik kontrolle doğrulandı; **iki gerçek Android telefonda
+  denenmedi**. Bağlantı kurulamazsa Wi-Fi (hotspot) yöntemi kullanılmalı.
+- Referans görsellere uyarlanan pencereler test ortamında (Linux, 3 ekran boyutu) ekran görüntüsüyle
+  doğrulandı; gerçek telefonda denenmedi.
+- Günlüğün Başarımlar dışındaki sekmeleri yeni çerçeveye taşındı, iç kartları v0.5.1'in önceki tasarımıyla kaldı.
+- Hızlı İşaretler'deki "Tehlike" mağara çukurlarını gösterir (ayrı bir tehlike işareti türü henüz yok).
+
+### Düzeltildi
+- Günlük Görevler sekmesindeki yazı hatası (TypeError) ve gezegen biyom kartlarındaki KeyError.
+- Duraklat menüsünde uzun bölge adı ve saat yazısının kutusundan taşması.
+- Sol üst göstergelerin ekranda fazla yer kaplaması (varsayılan %35 küçüldü).
+
 ## v0.5.0
 
 ### Bilinen (açık)

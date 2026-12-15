@@ -1,5 +1,50 @@
 # Değişiklik Günlüğü
 
+## v0.5.1 — Referans görsellere birebir arayüz, sikke marketi, Bluetooth (Beta)
+
+> Bu sürüm `v051-bu-oturum` dalında, ana daldaki "0.5.0 Beta" çalışmasına dokunmadan ayrı bir sürüm olarak
+> hazırlandı (kullanıcı kararı).
+
+### Referans görsellere birebir arayüz
+- **Envanter (görsel 1):** 9×4 çanta, üstte 18 yuvalı ekipman (Pelerin, Kemer, Broş, Aksesuar, Yedek 1–3 dahil),
+  sağda arama ve kategorili üretim, altta 3×3 işlem düğmeleri. İnşa Et yalnızca envanterden açılır.
+- **Duraklat menüsü (görsel 2):** başlık bandı, Seed / keşfedilen bölge / bölge şeridi (Seed'e dokununca
+  kopyalanır), Dünya & Karakter kutusu, Evcil Hayvanlar, Wi-Fi daveti, ses ve parlaklık kaydırıcıları;
+  sağda Devam Et, Ayarlar, Kaydet / Son Kaydı Yükle, Kaydet ve Ana Menü. Önceden onaylı Karakter, Market,
+  Bluetooth ve Sohbet düğmeleri küçük kare düğmeler olarak korundu.
+- **Sağlık Durumu (görsel 4):** Temel Değerler (renkli kartlar ve çubuklar), Vücut ve Ortam (5 kart),
+  Durum & Rahatsızlıklar (onay simgesi, rozetler; hastalıkta tedavi bilgisi).
+- **Harita (görsel 5):** başlık bandı ve alt bilgi, Konum / Bakış Yönü / Kontroller satırı, pusula gülü,
+  Hızlı İşaretler (dokununca en yakın yatak/mağara/sandık/yapı/tehlike/kaynağa gider), yakınlaştırma
+  büyüteçleri, 7 alt düğme ve renkli lejant. "Yüzey" düğmesi keşfedilen katmanlar arasında geçiş yapar.
+- **Keşif Günlüğü / Başarımlar (görsel 6–12):** iki sıra renkli simgeli sekme, özet ve süzgeç şeridi,
+  başarım kartları (rozet, ilerleme çubuğu, Devam Ediyor / Kilitli / Açıldı), Keşif Günlüğü ve Kapat.
+- Bu pencereler görsel pikseliyle tanımlanır ve ekrana tek ölçekle sığar: oranlar her ekranda aynıdır,
+  yazılar kutusuna sığmazsa küçülür.
+- Yeni pixel art parçaları: `tools/make_v051_ui.py` (ahşap/mavi/yeşil/kırmızı düğmeler, çerçeve, başlık bandı,
+  ~40 renkli simge).
+
+### Oyun içi arayüz
+- Sol üst göstergeler (can, açlık, susuzluk, enerji) varsayılan olarak %35 daha küçük; Arayüz Düzeni'nden
+  taşınıp boyutlanabilir, simge / çubuk / rakam olarak gösterilebilir.
+- Hızlı erişim çubuğu 9 yuva + 10. yuvada Çanta düğmesi. Düğmeler ekran dışına taşamaz.
+- Klavye/fare modu (dokunmatik denetimleri gizler), tuşlar yeniden atanabilir. FPS sınırı ve chunk mesafesi
+  ayarları. Arayüz ve yazı ölçeği bütün ekranlarda birlikte uygulanır.
+
+### Dünya ve market
+- Oyun içi **sikke marketi** (oyunda ve ana menüden bir dünya seçerek).
+- Dünya oluştururken özelleştirme (zorluk, ihtiyaç hızı, kaynak, gece, başlangıç seti ve sikke), dünyayı
+  yeniden adlandırma, kayıtlı dünyanın ayarlarını değiştirme, kayıtla oluşan küçük kapak resmi.
+
+### Çok oyunculu
+- **Bluetooth (Beta, yalnızca Android):** eşleşmiş iki telefon arasında RFCOMM bağlantısı. Host:
+  Duraklat > Bluetooth. Katılan: Çok Oyunculu > Bluetooth > eşleşmiş cihaz. Android 12+ izinleri istenir.
+  **Gerçek iki telefonda denenmedi**: geliştirme ortamında Bluetooth donanımı yok.
+
+### Testler
+- Dokunuş testi (3 ekran boyutu) yeni pencerelerin açılmasını, düğmelerin tek dokunuşla çalışmasını ve
+  Duraklat'ta hiçbir öğenin ekran dışına taşmadığını denetler; her pencerenin ekran görüntüsünü alır.
+
 ## v0.5.0 — Tarım, Balıkçılık, Mevsimler, Keşif ve Yaşam
 
 Ayrıntılı kurallar ve tablolar: `docs/V050_SYSTEMS.md`.

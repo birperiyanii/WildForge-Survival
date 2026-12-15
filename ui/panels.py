@@ -281,15 +281,15 @@ class InventoryPanel(BasePanel):
             self.info.text = "[b]%s[/b]  x%d\n[color=aaaaaa]%s[/color]\n%s%s\n\n[color=88ccff]Başka bir yuvaya dokun: taşı.[/color]" % (
                 d["name"], n, CATEGORY_NAMES.get(d["cat"], ""), d.get("desc", ""), extra)
         else:
-            self.info.text = ("Bir eşyaya dokun, sonra başka bir yuvaya dokunarak taşı.\n\n"
-                              "[color=aaaaaa]Üretim için Üret düğmesine bas.[/color]")
+            self.info.text = ("Bir eşyaya dokun, sonra başka bir yuvaya dokunarak taşı.\n"
+                              "[color=aaaaaa]Kuşanmak: zırh/takıyı seç, ekipman yuvasına dokun. Çıkarmak: dolu "
+                              "ekipman yuvasına dokun. Üretim: Üret.[/color]")
         # v0.4.1: düğmeler hiç kapanmaz (soluk görünüp 'çalışmıyor' sanılmasın); seçim yoksa açıklama verir
         g = self.game
         target = g.equip_slot_for(inv.slots[self.sel][0]) if self.sel is not None and inv.slots[self.sel] else None
         for k, sv in self.eq_slots.items():
             sv.set(g.equipment.get(k), selected=(k == target))
-        self.eq_lbl.text = "Ekipman  ·  Savunma %.1f  [size=11][color=c8c0a8](kuşan: eşyayı seç, yuvaya dokun · " \
-                           "çıkar: yuvaya dokun)[/color][/size]" % g.defense()
+        self.eq_lbl.text = "[b]Ekipman[/b]  ·  Savunma %.1f" % g.defense()
 
 
 # ---------------------------------------------------------------- üretim

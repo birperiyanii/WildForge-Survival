@@ -9,13 +9,13 @@ Referans görseller: `docs/ui_references/` (01–13) — tüm düzenlemeler bu g
 
 | # | İstek | Durum |
 |---|---|---|
-| A1 | Arayüz boyutlandırma seçeneği eklenmeli | ⬜ |
-| A2 | Metin (yazı) boyutlandırma seçeneği eklenmeli | ⬜ |
-| A3 | Arayüz boyutu + yazı boyutu ayarı tüm uygulamada **stabil ve eşzamanlı** çalışmalı (tüm ekranlarda aynı etki) | ⬜ |
-| A4 | Arayüz ayarları tüm oyun sisteminde geçerli olmalı: dünya oluşturma ekranı, oyun içi, menüler; **yazı tipi ayarı da bu ayarlara bağlı olmalı** | ⬜ |
-| A5 | FPS ve chunk ayarı (sınırlandırılıp yükseltilebilir) | ⬜ |
-| A6 | Ekran güvenliği ayarı — butonlar ekran dışına taşınmamalı | ⬜ |
-| A7 | Tuş ayarlarından **gizle/göster** seçeneği çalışmıyor → düzelt | ⬜ |
+| A1 | Arayüz boyutlandırma seçeneği eklenmeli | ✅ (vardı; artık her ekranlarda geçerli) |
+| A2 | Metin (yazı) boyutlandırma seçeneği eklenmeli | ✅ (vardı; artık her ekranlarda geçerli) |
+| A3 | Arayüz boyutu + yazı boyutu ayarı tüm uygulamada **stabil ve eşzamanlı** çalışmalı (tüm ekranlarda aynı etki) | ✅ `refresh_scale()` + rebuild deseni; `tools/scale_test.py` 14/14 |
+| A4 | Arayüz ayarları tüm oyun sisteminde geçerli olmalı: dünya oluşturma ekranı, oyun içi, menüler; **yazı tipi ayarı da bu ayarlara bağlı olmalı** | ⚠️ kısmen — dünya ekranına Ayarlar düğmesi eklendi; **yazı tipi seçeneği yapılmadı** |
+| A5 | FPS ve chunk ayarı (sınırlandırılıp yükseltilebilir) | ⬜ (Faze 3) |
+| A6 | Ekran güvenliği ayarı — butonlar ekran dışına taşınmamalı | ⬜ (Faze 3) |
+| A7 | Tuş ayarlarından **gizle/göster** seçeneği çalışmıyor → düzelt | ⬜ (Faze 3) |
 
 ## B. Kontrol modu
 

@@ -68,7 +68,10 @@ class InventoryPanel(BasePanel):
     BAR_LY, BAR_Y = 599, 627
 
     def __init__(self, screen, **kw):
-        kw.setdefault("size_hint", (1260 / 1344.0, 716 / 756.0))
+        from kivy.core.window import Window as _W
+        h = min(_W.height * 716 / 756.0, _W.width * (1260 / 1344.0) * 716 / 1260.0)
+        kw.setdefault("size_hint", (None, None))    # pencere görseldeki orana sahip (geniş ekranda boş kenar yok)
+        kw.setdefault("size", (h * 1260 / 716.0, h))
         super().__init__(screen, **kw)
         from kivy.uix.floatlayout import FloatLayout
         from game.equipment import EQUIP_SLOTS, SLOT_NAMES

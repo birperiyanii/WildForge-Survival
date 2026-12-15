@@ -17,6 +17,9 @@ class Inventory:
 
     # --- sorgular ---
     def count(self, item_id):
+        grp = _group(item_id)
+        if grp:                                   # v0.5.0: "herhangi bir balık/meyve" grup malzemeleri
+            return sum(s[1] for s in self.slots if s and s[0] in grp)
         return sum(s[1] for s in self.slots if s and s[0] == item_id)
 
     def has_all(self, needs):
@@ -87,11 +90,12 @@ class Inventory:
     def remove(self, item_id, n):
         if self.count(item_id) < n:
             return False
+        grp = _group(item_id) or (item_id,)
         for i in range(self.size - 1, -1, -1):   # hızlı erişimi korumak için sondan
             s = self.slots[i]
             if n <= 0:
                 break
-            if s and s[0] == item_id:
+            if s and s[0] in grp:
                 take = min(s[1], n)
                 s[1] -= take
                 n -= take
@@ -205,3 +209,8 @@ class Inventory:
                 cap = int(meta.get("md", maxd)) if meta else maxd
                 self.slots[i] = [s[0], 1, max(0, min(dur, cap))] + ([meta] if meta else [])
         self._changed()
+
+
+def _group(item_id):
+    from .items import ITEMS
+    return ITEMS.get(item_id, {}).get("group")

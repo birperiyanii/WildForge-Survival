@@ -20,7 +20,7 @@ eski kayıtların keşfedilmiş alanları, üstündeki yapılar ve değişiklikl
 WORLD_SETTINGS = {"size": "infinite", "distribution": "natural",
                   "variety": "regional", "rare_frequency": "balanced"}
 
-BIOME_REV = 7          # bu sürümde açık olan en yüksek revizyon (7: v0.4.0 köyleri)
+BIOME_REV = 8          # bu sürümde açık olan en yüksek revizyon (8: v0.5.0 kazı alanları)
 START_BIOME = "green_forest"
 RARE_GATE = 0.66       # Balanced: özel biyomlar yalnızca nadirlik gürültüsü bu eşiğin üstündeyken aday olur
 START_CALM_R = 260     # başlangıç çevresi (karo) ılıman iklime çekilir (ilk 90 karo tamamen)

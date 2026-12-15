@@ -36,11 +36,19 @@ NEW_SPECS = {
     "clockwork_beetle": {"name": "Kurmalı Böcek", "ai": "defensive", "hp": 30, "speed": 40, "run": 120,
                          "radius": 10, "guard_r": 40, "damage": 6, "attack": "Kurmalı böcek kıskacı",
                          "drops": {"gear": 1}, "armor": 4, "weak": {"blunt": 1.5}},
+    # v0.5.0 çiftlik hayvanları (yabanî hâlleri doğada; evcilleştirilince ürün verir)
+    "chicken": {"name": "Tavuk", "ai": "prey", "hp": 4, "speed": 34, "run": 105, "radius": 6, "flee_r": 60,
+                "fears": [("fox", 120)], "drops": {"raw_meat": 1, "feather": 1}},
+    "cow": {"name": "İnek", "ai": "prey", "hp": 24, "speed": 30, "run": 95, "radius": 13, "flee_r": 70,
+            "fears": [("wolf", 160)], "drops": {"raw_meat": 3, "hide": 1}},
+    "sheep": {"name": "Koyun", "ai": "prey", "hp": 12, "speed": 34, "run": 110, "radius": 11, "flee_r": 75,
+              "fears": [("wolf", 170)], "drops": {"raw_meat": 2, "wool": 1}},
 }
 # Yeni türlerin biyom dağılımı (biyomlara özgü; başka biyomda kendiliğinden doğmazlar)
 NEW_FAUNA = {
-    "green_forest": [("songbird", 3), ("crow", 1.2), ("hedgehog", 1.5), ("horse", 0.8)],
-    "meadow": [("horse", 2.2), ("songbird", 2), ("crow", 0.8)],
+    "green_forest": [("songbird", 3), ("crow", 1.2), ("hedgehog", 1.5), ("horse", 0.8), ("chicken", 1.0)],
+    "meadow": [("horse", 2.2), ("songbird", 2), ("crow", 0.8), ("cow", 1.6), ("sheep", 1.8), ("chicken", 1.2)],
+
     "dense_forest": [("hedgehog", 2), ("songbird", 1.5)],
     "autumn_forest": [("hedgehog", 2.5), ("crow", 1.5)],
     "desert": [("camel", 1.6), ("vulture", 1.2)],
@@ -130,6 +138,17 @@ ECO = {
     "crystal_crawler": {"cat": "neutral", "diet": "insect", "active": "any",
                         "variants": [("prism", "Prizma Sürüngen", 0.03, {"glow": True})]},
     "ice_beetle": {"cat": "neutral", "diet": "insect", "active": "any"},
+    # v0.5.0 çiftlik hayvanları
+    "chicken": {"cat": "passive", "diet": "herb", "herd": True, "protect": "shield", "breed": ["wheat", "corn"],
+                "grow": 0.6, "tame": "full", "by": ["feed", "raise"], "foods": ["wheat", "corn", "berry", "seed_wheat"],
+                "need": 3, "cmds": ["follow", "stay", "come", "home"], "helpers": []},
+    "cow": {"cat": "passive", "diet": "herb", "herd": True, "protect": "shield", "breed": ["wheat", "fiber"],
+            "grow": 1.2, "tame": "full", "by": ["feed", "raise"], "foods": ["wheat", "fiber", "carrot", "corn"],
+            "need": 4, "cmds": ["follow", "stay", "come", "home", "goto"], "helpers": []},
+    "sheep": {"cat": "passive", "diet": "herb", "herd": True, "protect": "shield", "breed": ["wheat", "fiber"],
+              "grow": 1.0, "tame": "full", "by": ["feed", "raise"], "foods": ["wheat", "fiber", "carrot"],
+              "need": 4, "cmds": ["follow", "stay", "come", "home", "goto"], "helpers": [],
+              "variants": [("black", "Kara Koyun", 0.08, {})]},
     # v0.4.0 yeni türler
     "horse": {"cat": "passive", "diet": "herb", "herd": True, "protect": "shield", "breed": ["berry", "acorn"],
               "grow": 1.0, "tame": "full", "by": ["trust", "item", "raise"], "foods": ["berry", "acorn", "winter_berry"],

@@ -74,12 +74,25 @@ for _vk in ("v_house", "v_barn", "v_tower", "v_well", "v_oasis_well", "v_stall",
             "v_brazier", "v_glowtotem", "v_station", "v_fence", "v_lamp", "v_banner", "v_block"):
     OBJ_SPECS[_vk] = {"hp": 999, "block": True}
 OBJ_SPECS["v_crop"] = {"hp": 999, "block": False}
+# v0.5.0: tarla, kazı alanı, mutfak, sergi, dekor, kamp, su araçları, meteor
+OBJ_SPECS.update({
+    "farmland": {"hp": 4, "block": False, "floor": True}, "rug": {"hp": 4, "block": False, "floor": True},
+    "dig_site": {"hp": 999, "block": False}, "meteor_rock": {"hp": 14, "block": True},
+    "cooking_pot": {"hp": 10, "block": True}, "stove": {"hp": 14, "block": True}, "oven": {"hp": 16, "block": True},
+    "ember_grill": {"hp": 16, "block": True}, "display_case": {"hp": 10, "block": True},
+    "display_shelf": {"hp": 8, "block": True}, "aquarium": {"hp": 10, "block": True},
+    "pedestal": {"hp": 12, "block": True}, "flower_pot": {"hp": 4, "block": True},
+    "painting": {"hp": 4, "block": False}, "tent": {"hp": 10, "block": False}, "bedroll": {"hp": 4, "block": False},
+    "camp_flag": {"hp": 4, "block": False}, "raft": {"hp": 999, "block": False}, "boat": {"hp": 999, "block": False},
+})
+V050_STRUCTS = {"farmland", "rug", "cooking_pot", "stove", "oven", "ember_grill", "display_case", "display_shelf",
+                "aquarium", "pedestal", "flower_pot", "painting", "tent", "bedroll", "camp_flag"}
 for _k, _n in NATURE.items():
     OBJ_SPECS.setdefault(_k, {"hp": _n["hp"], "block": _n.get("block", False)})
 STRUCTURES = {"campfire", "wood_floor", "wood_wall", "wood_door", "chest", "workbench",
               "wood_roof", "bed", "table", "chair", "shelf", "lamp", "rail", "minecart", "rail_stop",
               "spike_trap", "bear_trap", "pressure_plate", "mech_door",
-              "wood_fence", "feeder", "water_trough", "pet_bed"} | set(_equipment.STATION_DEFS)
+              "wood_fence", "feeder", "water_trough", "pet_bed"} | set(_equipment.STATION_DEFS) | V050_STRUCTS
 ROTATABLE = {"wood_wall", "wood_door", "bed"}
 STORAGE = {"chest": 12, "shelf": 4}
 LAMP_LIGHT = 170.0
@@ -431,6 +444,25 @@ class World:
         hy = cy * cs + 6 + int(hash2(self.s_cave + 7, cx, cy) * (cs - 12))
         return (tx, ty) == (hx, hy) and self.biome_at(tx, ty) == "volcanic"
 
+    def site_at(self, tx, ty, tile):
+        """v0.5.0: biyoma uygun kazı alanı (40×40 karoluk hücrede en fazla bir tane). Tür adı ya da None."""
+        if tile in BLOCKING_TILES or tile in (WATER, DEEP, MARSH, LAVA) or getattr(self, "depth", 0):
+            return None
+        cs = 40
+        cx, cy = tx // cs, ty // cs
+        if hash2(self.s_cave + 11, cx, cy) > 0.55:
+            return None
+        hx = cx * cs + 4 + int(hash2(self.s_cave + 12, cx, cy) * (cs - 8))
+        hy = cy * cs + 4 + int(hash2(self.s_cave + 13, cx, cy) * (cs - 8))
+        if (tx, ty) != (hx, hy):
+            return None
+        from .archaeology import SITES
+        b = self.biome_at(tx, ty)
+        for sid, sd in SITES.items():
+            if b in sd["biomes"]:
+                return sid
+        return None
+
     def gen_object_kind(self, tx, ty, tile):
         r = hash2(self.s_obj, tx, ty)
         if self.gen_version != 1 and self.rev_at(tx, ty) > 0:
@@ -438,6 +470,8 @@ class World:
                 return "cave_entrance"
             if self.rev_at(tx, ty) >= 6 and self.shrine_at(tx, ty, tile):
                 return "fire_shrine"
+            if self.rev_at(tx, ty) >= 8 and self.site_at(tx, ty, tile):
+                return "dig_site"
             return flora_pick(self.biome_at(tx, ty), tile, r)
         if tile == FOREST:
             if r < 0.15: return "tree"
@@ -508,6 +542,8 @@ class World:
                 obj = self._new_obj(oid, kind, tx, ty)
                 if kind in BUSH_KINDS:
                     obj["state"] = "berries"
+                elif kind == "dig_site":
+                    obj["data"]["site"] = self.site_at(tx, ty, t)
                 self._variant(obj)
                 self.objects[oid] = obj
                 self.tile_obj[(tx, ty)] = oid

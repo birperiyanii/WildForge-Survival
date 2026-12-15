@@ -23,6 +23,13 @@ from .actors import ActorMixin
 from . import items_v040 as _items_v040     # noqa: F401  (v0.4.0 eşya/tarif kaydı)
 from .pets import PetMixin
 from .village_life import VillageMixin
+from . import items_v050 as _items_v050     # noqa: F401  (v0.5.0 eşya/tarif kaydı)
+from .seasons import SeasonMixin
+from .farming import FarmMixin, CROPS, FARM_ANIMALS
+from .fishing import FishingMixin
+from .archaeology import ExploreMixin, DISPLAYS
+from .progress import ProgressMixin
+from .transport import TransportMixin
 
 
 STRUCT_HITS = {"wood_wall": 3, "wood_floor": 2, "wood_door": 3, "stone_wall": 6, "chest": 3, "campfire": 2}
@@ -47,7 +54,8 @@ BUILD_PIECES = ["wood_floor", "wood_wall", "wood_door", "wood_roof", "bed", "tab
 DIRS = {"up": (0, 1), "down": (0, -1), "left": (-1, 0), "right": (1, 0)}
 
 
-class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, VillageMixin):
+class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, VillageMixin, SeasonMixin, FarmMixin,
+           FishingMixin, ExploreMixin, ProgressMixin, TransportMixin):
     def __init__(self, seed=None, mode="infinite", name=None, options=None):
         self.seed = parse_seed(seed)
         self.mode = mode if mode in MODES else "infinite"
@@ -92,6 +100,21 @@ class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, Villa
         self._init_villages()
         self._init_pets()
         self.fishing = None
+        self._init_v050()
+
+    def _init_v050(self, data=None):
+        data = data or {}
+        self._init_seasons(data.get("seasons"))
+        self._init_farming()
+        self._init_progress(data.get("progress"))
+        self._init_transport(data.get("transport"))
+        self._comfort = 0
+        self._comfort_best = int(data.get("comfort_best", 0))
+        self._meteor_day = int(data.get("meteor_day", 0))
+
+    def v050_dump(self):
+        return {"seasons": self.seasons_dump(), "progress": self.progress_dump(),
+                "transport": {"look": self.look}, "comfort_best": self._comfort_best, "meteor_day": self._meteor_day}
 
     def sound(self, name):
         if len(self.sounds) < 8:
@@ -215,6 +238,10 @@ class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, Villa
                 self._store_t = 0.0
         if self.fishing:
             self._update_fishing(dt)
+        self.update_farming(dt)
+        self.update_progress(dt)
+        if self.boat is not None:
+            self.boat_moved(dt)
         self._process_damage()
         self.health.update(dt, p.moving, bool(self.sitting), self.shelter["sheltered"], self.warm,
                            self._near_water)
@@ -228,6 +255,8 @@ class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, Villa
             self.world.update_regrowth(self.play_time, self._tile_occupied)
             self.update_status()
             self.update_journal()
+            self.update_seasons()
+            self._v050_second()
             self._scan_markers()
         self._update_fx(dt)
         self._lava_check(dt)
@@ -355,7 +384,11 @@ class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, Villa
             speed *= 1.45                     # koşma: tam itilmiş joystick
             if not mounted:
                 h.spend(3.0 * dt)             # binekteyken bineğin enerjisi harcanır
-        coll = self._mount_collides if mounted and self.mount_swims() else self.world.collides
+        if self.boat is not None:
+            speed = C.PLAYER_SPEED * self.boat_speed() * (1.3 if self.running else 1.0)
+            coll = self.boat_collides
+        else:
+            coll = self._mount_collides if mounted and self.mount_swims() else self.world.collides
         nx = p.x + mx * speed * dt
         if not coll(nx, p.y, p.radius):
             p.x = nx
@@ -398,7 +431,8 @@ class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, Villa
         run = 1.6 if self.running else 1.0
         be = BIOMES[self.biome]["effects"]
         p.hunger = max(0.0, p.hunger - C.HUNGER_DECAY * dt * e["hunger"] * self.rules["hunger"] * run * be.get("hunger", 1.0))
-        p.thirst = max(0.0, p.thirst - C.THIRST_DECAY * dt * e["thirst"] * self.rules["thirst"] * run * be.get("thirst", 1.0))
+        p.thirst = max(0.0, p.thirst - C.THIRST_DECAY * dt * e["thirst"] * self.rules["thirst"] * run * be.get("thirst", 1.0)
+                       * self.thirst_factor())
         if p.hunger <= 0:
             p.health -= C.STARVE_DAMAGE * dt
             p.last_damage = "Açlık"
@@ -577,6 +611,12 @@ class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, Villa
         if self.ride:
             self.stop_ride()
             return
+        if self.boat is not None:                 # v0.5.0: teknede Vur/Topla = kıyıya in
+            if self.fishing:
+                self.reel()
+                return
+            self.disembark()
+            return
         # v0.4.0: önündeki NPC ile konuş, evcil hayvanınla etkileşime geç
         if not getattr(self, "is_guest_turn", False):
             npc = self.npc_in_front()
@@ -590,6 +630,11 @@ class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, Villa
                 pet = self.animals.nearest_to_point(fx_, fy_, 30, pets=True)
                 if pet is None:
                     pet = self.animals.nearest_to_point(p.x, p.y, 26, pets=True)
+            if pet is not None and pet.pet and pet.uid != self.mount and pet.kind in FARM_ANIMALS and \
+                    self.animal_product_ready(pet):
+                self.collect_product(pet)          # v0.5.0: hazır çiftlik ürünü önce toplanır
+                p.action_cd = 0.4
+                return
             if pet is not None and pet.pet and pet.uid != self.mount:
                 self.ui_request = ("pet", pet.uid)
                 p.action_cd = 0.4
@@ -603,6 +648,10 @@ class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, Villa
             a = self.animals.nearest_to_point(p.x, p.y, 26 + reach)
         if a:
             self._attack(a, dmg)
+            return
+        f = self.front_farmland()
+        if f is not None and f["data"].get("crop"):
+            self.harvest(f, None)
             return
         obj = self.find_target_object()
         if obj:
@@ -818,6 +867,8 @@ class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, Villa
         if k.startswith("v_"):
             self._interact_village(obj)
             return
+        if self._interact_v050(obj):
+            return
         if k in ("feeder", "water_trough", "pet_bed") and not self._demolish_tool():
             if k == "pet_bed":
                 self.msg("Hayvan yatağı: yakındaki evcil hayvanlar burada dinlenir; burası onların evi olur.", 3)
@@ -958,8 +1009,13 @@ class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, Villa
             self.interact()
             return
         info = ITEMS[it]
+        if self.fishing:
+            self.reel()
+            return
         if info.get("use") == "fish":
             self.start_fishing()
+            return
+        if self._use_v050(it, info):
             return
         if is_consumable(it) or it in ("saddle", "bond_charm", "gear", "spring", "fiber", "pet_treat"):
             a = self.tame_target()
@@ -1030,6 +1086,15 @@ class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, Villa
         p.thirst = min(100.0, p.thirst + info.get("water", 0))
         if info.get("stamina"):
             self.health.stamina = min(100.0, self.health.stamina + info["stamina"])
+        if info.get("buff"):                      # v0.5.0 yemek güçlendirmesi (iksirle aynı sistem)
+            k, v, dur = info["buff"]
+            self.buffs[k] = [v, float(dur)]
+            self.msg("%s: %s" % (info["name"], {"res_cold": "soğuğa dayanıklılık", "res_heat": "sıcağa dayanıklılık",
+                                                "res_poison": "zehre direnç", "stamina_regen": "enerji yenilenmesi",
+                                                "dmg": "güç", "light": "karanlıkta görüş"}.get(k, k)), 2.5)
+        if info.get("region"):
+            self._journal_mark("dishes", ITEMS[s[0]]["name"] if False else info["name"],
+                               "Bölgesel yemek tadıldı: %s" % info["name"])
         if info.get("harm"):
             p.damage(info["harm"], "Çiğ et")
             self.msg("Çiğ et midene dokundu. Pişirmeyi dene.", 2.5)
@@ -1219,6 +1284,9 @@ class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, Villa
             self.msg("%s üretildi." % item_name(r["out"]), 1.5)
         self.sound("place")
         self.quest_event("craft", r["out"], r["n"])
+        self.stat_add("crafted", r["n"])
+        if info.get("dish"):
+            self.stat_add("dishes", r["n"])
 
     # ================================================================ sandık
     def chest_inventory(self, obj):
@@ -1259,7 +1327,8 @@ class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, Villa
         self._biome = self.world.biome_at(int(p.x // TILE), int(p.y // TILE))
         self._near_water = self.world.water_near(p.x, p.y, 64)
         was_warm = self.warm
-        self.warm = self.near_kind("campfire", 3.0) is not None
+        self.warm = self.near_kind("campfire", 3.0) is not None or any(
+            self.near_kind(k, 2.2) is not None for k in ("stove", "oven", "ember_grill"))
         if self.warm and not was_warm:
             self.msg("Ateşin yanında ısınıyorsun.", 1.5)
         tx, ty = int(p.x // TILE), int(p.y // TILE)
@@ -1296,7 +1365,8 @@ class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, Villa
                 return False
         self.update_status()
         target = 0.27
-        cold_wake = not self.shelter["sheltered"] and (self.time > 0.6 or self.time < 0.13)
+        cold_wake = not self.shelter["sheltered"] and bed.get("kind") not in ("tent",) and \
+            (self.time > 0.6 or self.time < 0.13)
         if cold_wake:
             target = 0.13                   # barınaksız uyku: gece 03:00'te soğuktan uyanılır
         frac = (target - self.time) % 1.0
@@ -1307,7 +1377,7 @@ class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, Villa
         self.play_time += secs          # yenilenme zamanlayıcıları ilerler
         p.hunger = max(10.0, p.hunger - C.HUNGER_DECAY * secs * 0.4)
         p.thirst = max(10.0, p.thirst - C.THIRST_DECAY * secs * 0.4)
-        p.health = min(p.max_health, p.health + (10 if cold_wake else 30))
+        p.health = min(p.max_health, p.health + (10 if cold_wake else 30 * self.comfort_effects()["rest"]))
         self.world.update_campfires(secs)
         self.health.sleep_progress(secs)
         if cold_wake:
@@ -1569,7 +1639,10 @@ class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, Villa
 
     def journal_load(self, data):
         j = {"biomes": {}, "creatures": {}, "items": {}, "events": [], "depths": {}, "villages": {},
-             "communities": {}, "pets": {}, "trust": {}, "rare": {}}
+             "communities": {}, "pets": {}, "trust": {}, "rare": {},
+             # v0.5.0 keşif günlüğü kitapları
+             "fish": {}, "plants": {}, "artifacts": {}, "minerals": {}, "dishes": {}, "world_events": {},
+             "weather": {}}
         for k in j:
             if isinstance(data.get(k), type(j[k])):
                 j[k] = data[k]
@@ -1662,34 +1735,136 @@ class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, Villa
         self.sound("drink")
         return True
 
-    def start_fishing(self):
-        p = self.player
-        if not self.world.water_near(p.x, p.y, C.INTERACT_RANGE * 1.1):
-            self.msg("Balık tutmak için suya yaklaş.", 2)
-            return False
-        if self.fishing:
-            return False
-        self.fishing = {"t": self.rng.uniform(2.5, 5.5)}
-        self.msg("Olta atıldı... Kıpırdama.", 2)
-        return True
+    # ================================================================ v0.5.0 etkileşimleri
+    def front_farmland(self):
+        w = self.world
+        for t in (self.front_tile(), (int(self.player.x // TILE), int(self.player.y // TILE))):
+            f = w.floor_at(*t)
+            if f is not None and f["kind"] == "farmland":
+                return f
+        return None
 
-    def _update_fishing(self, dt):
-        f = self.fishing
-        f["t"] -= dt
-        if f["t"] > 0:
-            return
-        self.fishing = None
-        idx = next((i for i, s in enumerate(self.inventory.slots) if s and s[0] == "fishing_rod"), None)
-        if idx is not None:
-            self._wear(idx)
-        p = self.player
-        if self.rng.random() < 0.65:
-            self.give({"raw_fish": 1}, p.x, p.y)
-            self.floater(p.x, p.y + 24, "Balık tuttun!")
-            self.quest_event("fish")
-            self.sound("pickup")
-        else:
-            self.msg("Balık oltadan kurtuldu.", 1.8)
+    def _use_v050(self, it, info):
+        """Kullan: tarım araçları, tohum, gübre, kazı araçları, kamp seti, sal/tekne, sergi, kozmetik eşya."""
+        idx = self.hotbar_index
+        f = self.front_farmland()
+        obj = self.find_target_object()
+        if obj is not None and obj["kind"] in DISPLAYS and info["cat"] not in ("placeable",) and \
+                it not in ("hoe", "watering_can", "sickle", "pruning_shears", "shovel", "brush"):
+            return self.display_put(obj, idx)
+        if obj is not None and obj["kind"] in ("raft", "boat") and it == "wood":
+            return self.repair_boat(obj, idx)
+        if it == "hoe":
+            if f is not None:
+                if f["data"].get("crop"):
+                    return self.harvest(f, None)
+                self.msg("Burası zaten sürülmüş. Tohum seçip Kullan.", 1.8)
+                return True
+            ok = self.till(*self.front_tile())
+            if ok:
+                self._wear(idx)
+            return True
+        if it == "watering_can":
+            if f is not None:
+                return self.water_crop_at(f, idx)
+            if obj is not None and obj["kind"] == "v_crop":
+                return False
+            if self.fill_can(idx):
+                return True
+            self.msg("Tarlaya bakarak sula ya da suya yaklaşıp doldur.", 2)
+            return True
+        if it in ("bowl_water", "boiled_water") and f is not None and f["data"].get("crop"):
+            return self.water_crop_at(f, idx)
+        if it == "sickle":
+            if f is not None and f["data"].get("crop"):
+                if self.harvest(f, "sickle") and f["data"].get("g", 0) < 1.0:
+                    self._wear(idx)
+                return True
+            return False
+        if it == "pruning_shears" and f is not None and f["data"].get("crop"):
+            return self.prune(f, idx)
+        if it in ("compost", "manure") and f is not None:
+            return self.fertilize(f, idx)
+        if info.get("seed"):
+            if f is None:
+                self.msg("Tohumu ekmek için sürülmüş bir tarlaya bak (Çapa ile sür).", 2.2)
+                return True
+            return self.plant(f, it)
+        if it in ("shovel", "brush"):
+            if obj is not None and obj["kind"] == "dig_site":
+                return self.dig_site(obj, it)
+            self.msg("Kazı alanına (höyük) bakarak kullan.", 1.8)
+            return True
+        if info.get("camp"):
+            return self.deploy_camp()
+        if info.get("boat"):
+            return self.place_boat(idx)
+        if info.get("cosmetic_item"):
+            from .transport import UNLOCK_BY_ITEM
+            c = UNLOCK_BY_ITEM.get(it)
+            if c and c not in self.cosmetics:
+                self.cosmetics.add(c)
+                self.msg("Yeni görünüm açıldı: Duraklat > Karakter.", 3)
+            else:
+                self.msg("Bu görünüm açık. Duraklat > Karakter'den seçebilirsin.", 2.5)
+            return True
+        return False
+
+    def _interact_v050(self, obj):
+        k = obj["kind"]
+        if k == "dig_site":
+            t = self.selected_item()
+            return self.dig_site(obj, t if t in ("shovel", "brush") else None)
+        if k in DISPLAYS and not self._demolish_tool():
+            return self.display_take(obj)
+        if k == "camp_flag":
+            self.pack_camp(obj)
+            return True
+        if k in ("tent", "bedroll"):
+            self.use_bed(obj)
+            return True
+        if k in ("raft", "boat"):
+            if self.selected_item() == "wood":
+                return self.repair_boat(obj, self.hotbar_index)
+            if self._demolish_tool():
+                self.world.remove_object(obj)
+                self.give({k: 1})
+                self.msg("%s toplandı." % ITEMS[k]["name"], 1.8)
+                return True
+            self.board(obj)
+            return True
+        if k == "meteor_rock":
+            if self._hit_resource(obj, "pickaxe", False, "Meteor taşını kırmak için kazma gerekli."):
+                cx, cy = (obj["tx"] + 0.5) * TILE, (obj["ty"] + 0.5) * TILE
+                self.world.remove_object(obj)
+                self.drop_items({"meteor_fragment": self.rng.randint(2, 4), "iron_ore": 2}, cx, cy)
+                self.event_participate("meteor")
+                self.msg("Meteor taşı parçalandı!", 2)
+            return True
+        return False
+
+    def _v050_second(self):
+        """Saniyede bir: ev konforu, meteor etkinliği, envanterdeki kozmetik eşyalar."""
+        self._v5t = getattr(self, "_v5t", 0) + 1
+        if self._v5t % 3 == 0:
+            self._comfort = self.comfort()[0]
+            self._comfort_best = max(self._comfort_best, self._comfort)
+        if self.event_id() == "meteor" and self._meteor_day != self.day and getattr(self, "depth", 0) == 0 \
+                and 0.75 < self.time < 0.95:
+            self._meteor_day = self.day
+            p = self.player
+            for _ in range(30):
+                a = self.rng.uniform(0, math.tau)
+                r = self.rng.uniform(8, 18)
+                tx, ty = int(p.x // TILE + math.cos(a) * r), int(p.y // TILE + math.sin(a) * r)
+                if self.world.can_place("meteor_rock", tx, ty) and not self.world.tile_blocked(tx, ty) and \
+                        self.world.tile_at(tx, ty) not in (WATER, DEEP, MARSH, LAVA):
+                    self.world.place("meteor_rock", tx, ty)
+                    self.map_markers.append({"tx": tx, "ty": ty, "layer": 0, "kind": "custom",
+                                             "label": "Meteor"})
+                    self.msg("Gökten bir meteor düştü! Haritada işaretlendi.", 4)
+                    self.sound("hit")
+                    break
 
     def boss_beaten(self, bid):
         return bool(self.boss_state.get(bid, {}).get("defeated"))
@@ -1730,6 +1905,7 @@ class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, Villa
             "health": self.health.to_dict(),
             "villages": self.villages_dump(),
             "pets": self.pets_dump(),
+            "v050": self.v050_dump(),
             "eco": {"hunted": [[k[0], k[1], v] for k, v in self.animals.hunted.items()],
                     "rare": sorted(self.animals._seen_rare)},
         }
@@ -1804,6 +1980,7 @@ class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, Villa
         g._init_villages(data.get("villages", {}))
         g._init_pets(data.get("pets", []))
         g.fishing = None
+        g._init_v050(data.get("v050"))
         if data.get("_rebuild_regrow"):
             g._rebuild_regrow()
         if g.player.health <= 0:

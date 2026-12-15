@@ -233,6 +233,8 @@ class Health:
             p.max_health = 100.0
             return
         self.rain = self._biome_rain(g)
+        if hasattr(g, "rain_override"):           # v0.5.0 mevsim/hava olayı
+            self.rain = g.rain_override(self.rain)
         roofed = sheltered or g.world.roof_at(int(p.x // 32), int(p.y // 32)) is not None
         # Islaklık
         b = BIOMES[g.biome]
@@ -247,6 +249,10 @@ class Health:
         # Ortam sıcaklığı (°C)
         night = min(1.0, g.darkness() / 0.82)
         amb = b["temp"] + 4.0 - (15.0 - b["night_temp"]) * night
+        if hasattr(g, "season_temp"):             # v0.5.0 mevsim ve hava olayı (yeraltında 0)
+            amb += g.season_temp()
+            if sheltered:
+                amb += g.comfort_effects()["warmth"]
         amb -= 5.0 * self.rain if not roofed else 0.0
         if near_water:
             amb -= 1.0

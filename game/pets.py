@@ -22,7 +22,8 @@ PET_NAMES = {"wolf": ["Karabaş", "Boz", "Duman", "Kurtcan"], "fox": ["Kızıl",
              "horse": ["Rüzgâr", "Yıldız", "Doru", "Şimşek"], "camel": ["Kervan", "Sabır", "Kum"],
              "rabbit": ["Pamuk", "Zıpzıp", "Kar"], "boar": ["Domi", "Toprak"], "mountain_goat": ["Keçiş", "Kaya"],
              "parrot": ["Lale", "Cıvıl"], "crow": ["Kuzgun", "Gece"], "eagle": ["Tuğrul", "Göktürk"],
-             "hedgehog": ["Dikencik", "Fındık"], "clockwork_beetle": ["Çark", "Tıkır"]}
+             "hedgehog": ["Dikencik", "Fındık"], "chicken": ["Gıdgıd", "Benekli", "Tüylü"],
+             "cow": ["Sarıkız", "Benekli", "Papatya"], "sheep": ["Pamuk", "Kuzucuk", "Yumak"], "clockwork_beetle": ["Çark", "Tıkır"]}
 PET_FOODS = {"herb": ["berry", "winter_berry", "acorn", "fiber", "flower", "banana", "tropical_fruit",
                       "cactus_flesh", "mushroom", "pet_treat"],
              "carn": ["raw_meat", "cooked_meat", "raw_fish", "cooked_fish", "pet_treat"],

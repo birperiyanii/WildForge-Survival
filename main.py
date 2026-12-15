@@ -133,6 +133,8 @@ class GameScreen(Screen):
         root.add_widget(self.boss_bar)
         # düzenlenebilir denetimler (Üret düğmesi yok: üretim çantanın içinden)
         self.btn_act = IconButton("sword", "Vur / Topla", kind="act", size_hint=(None, None))
+        self._act_tap = False      # çok kısa (aynı karede kalkan) dokunuş da bir eylem sayılır
+        self.btn_act.bind(on_press=lambda *a: setattr(self, "_act_tap", True))
         self.btn_use = IconButton("hand", "Kullan", kind="round", size_hint=(None, None))
         self.btn_use.bind(on_release=lambda *a: self.game and self.game.use_selected())
         self.btn_block = IconButton("shield", "Savun", kind="round", size_hint=(None, None))
@@ -361,7 +363,8 @@ class GameScreen(Screen):
                 my += KEYS_MOVE[k][1]
         run = (mx * mx + my * my) > 0.95 ** 2 and self.joy._touch is not None or "shift" in self.keys \
             or "lshift" in self.keys or "rshift" in self.keys
-        held = self.btn_act.held or "e" in self.keys or "spacebar" in self.keys
+        held = self.btn_act.held or self._act_tap or "e" in self.keys or "spacebar" in self.keys
+        self._act_tap = False
         blk = self.btn_block.held or "q" in self.keys
         return mx, my, run, held, blk
 

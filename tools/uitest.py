@@ -804,6 +804,9 @@ class Tester(main.WildForgeApp):
                 yield from self.T(btn)
                 yield 0.5
                 self.ok("Köy > projeye katkı ver", st["points"] > pts or st["project"].get(proj[0], [0, 0])[1] > 0)
+            g.time = 0.45                          # gün dönümünde ihtiyaç listesi yenilenmesin
+            vp.refresh()
+            yield 0.3
             if st["needs"]:
                 it = st["needs"][0][0]
                 inv.slots[13] = [it, 10]
@@ -1077,10 +1080,22 @@ class Tester(main.WildForgeApp):
             yield 0.5
             self.ok("Balık vurdu: eylem tuşu 'Çek!'", gs.btn_act.text == "Çek!", gs.btn_act.text)
             n0 = sum(s_[1] for s_ in inv.slots if s_ and s_[0].startswith("fish_"))
-            p.action_cd = 0
-            yield from self.T(gs.btn_act)
-            yield 0.4
-            n1 = sum(s_[1] for s_ in inv.slots if s_ and s_[0].startswith("fish_"))
+            n1 = n0
+            for attempt in range(6):          # yakalama şansa bağlı (balık kaçabilir): birkaç deneme
+                if attempt:
+                    g.hotbar_index = 0
+                    face_right()
+                    yield from self.T(gs.btn_use)
+                    yield 0.3
+                    if g.fishing:
+                        g.fishing["t"] = 0.0
+                    yield 0.5
+                p.action_cd = 0
+                yield from self.T(gs.btn_act)
+                yield 0.4
+                n1 = sum(s_[1] for s_ in inv.slots if s_ and s_[0].startswith("fish_"))
+                if n1 > n0:
+                    break
             self.ok("Eylem tuşu > balık tutuldu ve günlüğe yazıldı", n1 > n0 and len(g.journal["fish"]) >= 1,
                     "%d>%d" % (n1, n0))
             shot("fish")

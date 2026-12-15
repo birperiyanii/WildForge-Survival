@@ -36,7 +36,7 @@ jobs:
         run: |
           mkdir -p /tmp/u && cp -r uitest/* /tmp/u/
           git config user.name "github-actions"; git config user.email "actions@github.com"
-          git checkout --orphan uitest
+          git checkout --orphan "uitest-${GITHUB_REF_NAME}"
           git rm -rf . > /dev/null
           cp /tmp/u/* .
-          git add -f . && git commit -m "Dokunuş testi ${GITHUB_SHA::7}" && git push -f origin uitest
+          git add -f . && git commit -m "Dokunuş testi ${GITHUB_SHA::7}" && git push -f origin "uitest-${GITHUB_REF_NAME}"

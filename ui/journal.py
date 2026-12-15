@@ -649,7 +649,7 @@ class JournalPanel(RefPanel):
         for key, name, ic in [("all", "Tümü", "grid4")] + [(c, c, {"Keşif": "needle", "Savaş": "sword2",
                                                                     "Üretim": "anvil"}.get(c, "trophy2"))
                                                            for c in pref]:
-            w = 60 + len(name) * 15
+            w = 54 + len(name) * 13
             if key == self.filt:
                 put(HCard("2e1a0c", "6a4424"), fx, 237, w + 20, 51)
             put(Icon(ic), fx + 12, 246, 32, 32)
@@ -658,7 +658,7 @@ class JournalPanel(RefPanel):
                                         outline_width=1, outline_color=(0.1, 0.05, 0.02, 1)),
                     fx + 50, 237, w - 30, 51, 25)
             b.bind(on_release=lambda btn, kk=key: self._pickf(kk))
-            fx += w + 42
+            fx += w + 30
         box = GridLayout(cols=1, spacing=15.5 * k, size_hint_y=None, padding=(6 * k, 4 * k, 14 * k, 4 * k))
         box.bind(minimum_height=box.setter("height"))
         icon_of = {"Keşif": "needle", "Tarım": "sprout", "Balıkçılık": "fish2", "Avcılık": "sword2",

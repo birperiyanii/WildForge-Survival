@@ -510,7 +510,7 @@ class Tester(main.WildForgeApp):
                             jm_.k, tuple(int(v) for v in jm_.size), tuple(int(v) for v in jm_.design.size)))
                     Window.screenshot(name=os.path.join(OUT, "journal_fish_b%s.png" % TAG))
                     self.ok("Günlük > Balıklar: liste görünüyor", ch_ is not None and ch_.height > 50 and
-                            ch_.top >= sv_.top - 5)
+                            abs(ch_.top - sv_.top) < 6)
                     yield from self.T(find(jm_, text="Keşif Günlüğü"))
                     yield 0.5
                     self.ok("Günlük > Keşif Günlüğü düğmesi", jm_.tab == "events")

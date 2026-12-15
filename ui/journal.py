@@ -354,6 +354,9 @@ class JournalPanel(RefPanel):
         if abs(k - self.k) > 0.01:
             self.k = k
             self._fill(keep_bar=False)
+        else:
+            from kivy.clock import Clock as _Ck
+            _Ck.schedule_once(lambda dt: self.sv.update_from_scroll(), 0)
 
     # ------------------------------------------------------------------ çubuk
     def _bar(self, icon, text, frac=None, extra=None):
@@ -400,10 +403,12 @@ class JournalPanel(RefPanel):
         self.sv.clear_widgets()
         getattr(self, "_t_" + self.tab)(keep_bar)
         self.sv.scroll_y = 1                  # yeni liste her zaman baştan görünsün (eski kaydırma konumu boş gösteriyordu)
+        self.sv.update_from_scroll()          # içerik ScrollView'a göre yeniden konumlanır (yoksa (0,0)'da kalıyordu)
         from kivy.clock import Clock as _Ck
 
         def again(dt):
             self.sv.scroll_y = 1
+            self.sv.update_from_scroll()
             for w in (self.bar,) + tuple(self.bar.children):
                 if hasattr(w, "do_layout"):
                     w.do_layout()

@@ -266,6 +266,9 @@ class GameScreen(Screen):
                     w.font_size = max(sp(11), 0.036 * H * sc * ts)
                 elif k in ("clock", "coords"):
                     w.font_size = (0.034 if k == "clock" else 0.03) * H * sc * ts * ui
+                    if k == "clock":
+                        w.base_fs = w.font_size
+                        w.fit()
                 show(k, w)
                 continue
             s = BASE_SIZE[k] * H * sc * bs
@@ -643,6 +646,7 @@ class GameScreen(Screen):
                 tags.append("[color=f0c0f0]Etkinlik: %s[/color]" % _EV[ev]["name"])
         if self.clock_plate.text != head:
             self.clock_plate.text = head
+            self.clock_plate.fit()
         tg = "\n".join(tags[:5])
         if self.tags_lbl.text != tg:
             self.tags_lbl.text = tg

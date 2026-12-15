@@ -1005,6 +1005,14 @@ class Tester(main.WildForgeApp):
         g.animals.animals = [a for a in g.animals.animals if a.pet]
         yield 0.4
         self.ok("Saat panelinde mevsim adı", "İlkbahar" in gs.clock_plate.text, gs.clock_plate.text)
+        from kivy.metrics import dp as _dp
+        pl = gs.clock_plate
+        pl.text_size = (None, None)
+        pl.texture_update()
+        tw = pl.texture_size[0]
+        pl.text_size = (pl.width - _dp(10), pl.height)
+        self.ok("Saat paneli: en uzun satır plakaya sığıyor (kesilmiyor)", tw <= pl.width - _dp(10) + 2,
+                "%d > %d" % (tw, pl.width))
 
         def face_right():
             p.dir, p.facing = "right", (1.0, 0.0)

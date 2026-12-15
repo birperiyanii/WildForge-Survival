@@ -153,6 +153,21 @@ class Plate(Label):
     def _u(self, *a):
         self._bi.pos, self._bi.size = self.pos, self.size
         self.text_size = (self.width - dp(10), self.height)
+        if getattr(self, "base_fs", None):
+            self.fit()
+
+    def fit(self):
+        """v0.5.0: en uzun satır plakaya sığmıyorsa yazı küçültülür (satır kaydırılıp kesilmesin)."""
+        base = getattr(self, "base_fs", None)
+        if not base or self.width < 10:
+            return
+        self.font_size = base
+        self.text_size = (None, None)
+        self.texture_update()
+        avail = self.width - dp(14)
+        if self.texture_size[0] > avail:
+            self.font_size = max(base * 0.6, base * avail / float(self.texture_size[0]))
+        self.text_size = (self.width - dp(10), self.height)
 
 
 class WoodSlider(Slider):

@@ -86,18 +86,30 @@ class Tester(main.WildForgeApp):
 
     # ------------------------------------------------------------ yardımcılar
     def tap(self, w, hold=0.0):
-        """Gerçek dokunuş: widget'ın ekrandaki merkezine parmak koy, kaldır."""
-        if w is None:
-            raise AssertionError("tuş bulunamadı")
-        if w.get_root_window() is None:
-            raise AssertionError("tuş ekranda değil")
+        """Gerçek dokunuş: widget'ın ekrandaki merkezine parmak koy, kaldır.
+        Kaydırılabilir bir listedeyse önce oyuncunun yapacağı gibi görünür alana kaydırılır."""
+        if w is None or w.get_root_window() is None:
+            self.results.append(("tuş bulunamadı/ekranda değil", False, repr(w)))
+            log("KALDI  tuş bulunamadı ya da ekranda değil: %r" % (w,))
+            return None
+        from kivy.uix.scrollview import ScrollView
+        par = w.parent
+        while par is not None and not isinstance(par, ScrollView):
+            par = par.parent
+        if par is not None:
+            par.scroll_to(w, padding=10, animate=False)
+            par._update_effect_x_bounds() if hasattr(par, "_update_effect_x_bounds") else None
         x, y = w.to_window(*w.center)
+        if par is not None:
+            sx, sy = par.to_window(par.x, par.y)
+            if not (sx <= x <= sx + par.width and sy <= y <= sy + par.height):
+                y = min(max(y, sy + 5), sy + par.height - 5)
         t = UnitTestTouch(x, y)
         t.touch_down()
         if hold:
             return t
         t.touch_up()
-        return None
+        return t
 
     def tap_xy(self, x, y):
         t = UnitTestTouch(x, y)
@@ -136,7 +148,8 @@ class Tester(main.WildForgeApp):
             self.results.append(("betik", False, "betik hatası"))
             self.finish()
             return
-        Clock.schedule_once(self.step, wait if wait is not None else 0.3)
+        # kaydırılabilir listelerde Kivy dokunuşu parmak kalktıktan 0.2 sn sonra iletir
+        Clock.schedule_once(self.step, max(0.45, wait if wait is not None else 0.45))
 
     def finish(self):
         fails = [r for r in self.results if not r[1]]

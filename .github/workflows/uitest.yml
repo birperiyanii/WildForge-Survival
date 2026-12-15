@@ -1,0 +1,41 @@
+name: Dokunuş Testi
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  taps:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Paketler
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq xvfb libgl1-mesa-dri libgl1 libmtdev1 > /dev/null
+          pip install -q "kivy[base]==2.3.0" pillow pytest
+      - name: Dokunuş testi (3 ekran boyu)
+        env:
+          SDL_AUDIODRIVER: dummy
+          KIVY_NO_ARGS: "1"
+        run: |
+          set +e
+          WF_W=1600 WF_H=900 WF_TAG=_169 timeout 400 xvfb-run -a -s "-screen 0 1600x900x24" python tools/uitest.py > /dev/null 2>&1; A=$?
+          WF_W=1280 WF_H=800 WF_TAG=_1610 timeout 400 xvfb-run -a -s "-screen 0 1280x800x24" python tools/uitest.py > /dev/null 2>&1; B=$?
+          WF_W=1560 WF_H=720 WF_TAG=_209 timeout 400 xvfb-run -a -s "-screen 0 1560x720x24" python tools/uitest.py > /dev/null 2>&1; D=$?
+          echo "$A $B $D" > uitest/exit.txt
+          grep -hE "KALDI|SONUÇ|HATASI" uitest/report_*.txt
+      - name: Sonuçları dala yaz
+        if: always()
+        run: |
+          mkdir -p /tmp/u && cp -r uitest/* /tmp/u/
+          git config user.name "github-actions"; git config user.email "actions@github.com"
+          git checkout --orphan uitest
+          git rm -rf . > /dev/null
+          cp /tmp/u/* .
+          git add -f . && git commit -m "Dokunuş testi ${GITHUB_SHA::7}" && git push -f origin uitest

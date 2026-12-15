@@ -93,9 +93,6 @@ class PetMixin:
             return False
         item = s[0]
         e = eco(a.kind)
-        if getattr(self, "is_guest_turn", False):
-            self.msg("Çok oyunculu Beta: evcilleştirmeyi dünya sahibi yapar.", 3)
-            return True
         if a.pet:
             return self._feed_pet(a, slot_idx, item)
         # onarım (mekanik canlı)
@@ -219,7 +216,10 @@ class PetMixin:
         used = {p.pet["name"] for p in self.all_pets()}
         nm = name or next((n for n in names if n not in used), names[0] + " %d" % (len(used) + 1))
         e = eco(a.kind)
-        a.pet = {"name": nm, "owner": "Host", "loyalty": 45.0 if a.age == "baby" else 35.0, "cmd": "follow",
+        owner = "Host"
+        if getattr(self, "is_guest_turn", False):        # v0.5.1: misafir de besleyip evcilleştirebilir
+            owner = getattr(self._cur_actor, "name", "Host")
+        a.pet = {"name": nm, "owner": owner, "loyalty": 45.0 if a.age == "baby" else 35.0, "cmd": "follow",
                  "spot": None, "home": None, "pack": [None] * e["pack"], "ko": 0.0, "pat_day": -1, "pat_t": -99.0,
                  "since": self.day, "fed": 0}
         a.trust = True
@@ -609,6 +609,11 @@ class PetMixin:
         if a.uid == self.mount:
             return
         p = self.player
+        own = pt.get("owner", "Host")                    # v0.5.1: misafirin evcil hayvanı misafiri izler
+        if own != "Host":
+            ga = getattr(self, "guests", {}).get(own)
+            if ga is not None and ga.connected:
+                p = self.actor_player(ga)
         cmd = pt.get("cmd", "follow")
         d2p = _d2(a.x, a.y, p.x, p.y)
         slow = 0.6 if a.hunger < 5 else 1.0
@@ -680,6 +685,9 @@ class PetMixin:
                     a.vx, a.vy = dx / d * sp * 0.4, dy / d * sp * 0.4
         else:
             tx, ty, s_ = target
+            if not a.ambient:                  # v0.5.1: engel varsa A* ile dolaşarak gider
+                from .pathfind import waypoint
+                tx, ty = waypoint(self.world, a, tx, ty, self.play_time)
             am._set_vel(a, tx - a.x, ty - a.y, s_)
             a.state = "walk"
         self._pet_breed(a)

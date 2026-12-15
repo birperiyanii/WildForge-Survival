@@ -317,9 +317,11 @@ class VillageMixin:
         if d2 > 10 * 10:
             if n.inside:
                 n.inside = False
-            dist = math.sqrt(d2)
             sp = NPC_SPEED * (1.5 if gs == "home" and st.get("alert", 0) > 0 else 1.0)
-            vx, vy = (tx - n.x) / dist * sp, (ty - n.y) / dist * sp
+            from .pathfind import waypoint                 # v0.5.1: evlerin ve çitlerin etrafından dolaşır
+            wx, wy = waypoint(self.world, n, tx, ty, self.play_time, radius=22)
+            dist = math.hypot(wx - n.x, wy - n.y) or 1.0
+            vx, vy = (wx - n.x) / dist * sp, (wy - n.y) / dist * sp
             self._npc_move(n, vx, vy, dt)
             n.state = "walk"
         else:

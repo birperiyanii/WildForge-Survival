@@ -40,6 +40,8 @@ RECIPES = [
     {"id": "coal_torch", "out": "torch", "n": 4, "needs": {"wood": 1, "coal": 1}, "station": None, "time": 1.0},
     {"id": "rail", "out": "rail", "n": 6, "needs": {"wood": 2, "stone": 2, "iron_ore": 1}, "station": "workbench", "time": 3.0},
     {"id": "minecart", "out": "minecart", "n": 1, "needs": {"wood": 8, "iron_ore": 3, "stone": 2}, "station": "workbench", "time": 6.0},
+    {"id": "elevator", "out": "elevator", "n": 1, "needs": {"wood": 10, "iron_ore": 4, "stone": 6, "fiber": 4},
+     "station": "workbench", "time": 8.0},
     {"id": "rail_stop", "out": "rail_stop", "n": 1, "needs": {"wood": 3, "stone": 2}, "station": "workbench", "time": 2.0},
     {"id": "miner_lantern", "out": "miner_lantern", "n": 1, "needs": {"coal": 3, "copper_ore": 2, "wood": 2},
      "station": "workbench", "time": 4.0, "hidden": True},

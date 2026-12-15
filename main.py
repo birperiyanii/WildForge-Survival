@@ -591,6 +591,9 @@ class GameScreen(Screen):
             self.open_panel(PetsPanel(self, focus=arg))
         elif kind == "village" and arg in g.vstates:
             self.open_panel(VillagePanel(self, arg))
+        elif kind == "elevator" and arg in g.world.objects:       # v0.5.1 asansör
+            from ui.pause import ElevatorPanel
+            self.open_panel(ElevatorPanel(self, g.world.objects[arg]))
 
     def open_market(self):
         if self.game is not None and not getattr(self.game, "is_client", False):
@@ -609,7 +612,16 @@ class GameScreen(Screen):
             self.open_panel(PetsPanel(self))
 
     def _mp_ended(self, why):
-        """Misafir: Host kapandı ya da bağlantı geri gelmedi."""
+        """Misafir: Host kapandı ya da bağlantı geri gelmedi. v0.5.1 Host devri: misafir isterse dünyanın
+        elindeki güncel kopyasını kendi cihazına kaydedip tek başına (ya da yeni Host olarak) sürdürebilir."""
+        g = self.game
+        snap = None
+        try:
+            if g is not None and getattr(g, "is_client", False):
+                snap = g.takeover_save()
+        except Exception as e:
+            self.app.log_crash("devralma kopyası: %r" % e)
+            snap = None
         self.session = None
         self.game = None
         self.app.sm.current = "mp"
@@ -617,6 +629,20 @@ class GameScreen(Screen):
         if mp is not None:
             mp.show("join", note="[color=ff9a88]Oturum sona erdi: %s[/color]\nHost dünyası Host'un cihazında "
                                  "kayıtlı; Host tekrar açınca yeniden katılabilirsin." % why)
+        if snap is not None:
+            from ui.multiplayer import TakeoverPanel
+            TakeoverPanel(self.app, snap, why).open()
+
+    def takeover_world(self, snap):
+        """Host devri: dünyanın kopyasını yeni bir kayıt olarak açar; misafir artık bu dünyanın sahibidir."""
+        app = self.app
+        g = Game.from_save(snap)
+        wid = app.store.new_id(g.world_name)
+        self.start(g, wid)
+        self.save_game(quiet=True)
+        g.msg("Dünyayı devraldın: artık bu kopyanın sahibisin. İstersen Duraklat'tan arkadaşını davet et.", 6)
+        g.journal_event("Dünya devralındı (Host ayrıldı)")
+        app.sm.current = "game"
 
     def open_chat(self):
         if getattr(self, "session", None) is not None:

@@ -92,8 +92,9 @@ OBJ_SPECS.update({
     "pedestal": {"hp": 12, "block": True}, "flower_pot": {"hp": 4, "block": True},
     "painting": {"hp": 4, "block": False}, "tent": {"hp": 10, "block": False}, "bedroll": {"hp": 4, "block": False},
     "camp_flag": {"hp": 4, "block": False}, "raft": {"hp": 999, "block": False}, "boat": {"hp": 999, "block": False},
+    "elevator": {"hp": 20, "block": True},              # v0.5.1 asansör
 })
-V050_STRUCTS = {"farmland", "rug", "cooking_pot", "stove", "oven", "ember_grill", "display_case", "display_shelf",
+V050_STRUCTS = {"elevator", "farmland", "rug", "cooking_pot", "stove", "oven", "ember_grill", "display_case", "display_shelf",
                 "aquarium", "pedestal", "flower_pot", "painting", "tent", "bedroll", "camp_flag"}
 for _k, _n in NATURE.items():
     OBJ_SPECS.setdefault(_k, {"hp": _n["hp"], "block": _n.get("block", False)})

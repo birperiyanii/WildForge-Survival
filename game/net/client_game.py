@@ -38,6 +38,14 @@ class ClientGame(Game):
         g.update_status()
         return g
 
+    def takeover_save(self):
+        """v0.5.1 Host devri: misafirin elindeki dünya (Host'tan gelen bütün değişikliklerle) ve kendi
+        karakteri, tek oyunculu bir kayıt olarak. Ağ alanları kaydedilmez."""
+        data = Game.to_save(self)
+        data["world_name"] = (self.world_name or "Dünya") + " (devralındı)"
+        data.pop("guests", None)
+        return data
+
     def _apply_me_full(self, me):
         p = self.player
         for k, v in me.get("player", {}).items():

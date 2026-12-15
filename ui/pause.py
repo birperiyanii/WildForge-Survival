@@ -463,3 +463,40 @@ class PauseMenu(RefPanel):
 
 class _TapIcon(ButtonBehavior, Icon):
     pass
+
+
+class ElevatorPanel(RefPanel):
+    """v0.5.1 asansör: keşfedilmiş katmanlar arasında seçim (Duraklat menüsüyle aynı ahşap tasarım)."""
+    REF_W, REF_H = 1344.0, 756.0
+
+    def __init__(self, screen, obj, **kw):
+        from game.underground import DEPTH_NAMES
+        g = screen.game
+        floors = g.elevator_floors()
+        n = len(floors)
+        self.DW = 560.0
+        self.DH = 150.0 + n * 70 + 80
+        super().__init__(screen, **kw)
+        put = self.put
+        self.obj = obj
+        put(Box("ui_pause_frame", border=18, disp=18), (0, 24, 560, self.DH - 24))
+        put(Box("ui_pause_banner", border=15, disp=12), (120, 0, 320, 70))
+        put(text_label("Asansör", color=GOLD, halign="center"), (120, 0, 320, 70), 34)
+        put(text_label("Gitmek istediğin katmanı seç:", color=(0.93, 0.82, 0.62, 1), halign="center", bold=False),
+            (40, 90, 480, 34), 20)
+        self.btns = {}
+        for i, d in enumerate(floors):
+            name = "Yüzey" if d == 0 else "%d. Katman · %s" % (d, DEPTH_NAMES[d])
+            here = d == g.depth
+            b = put(PButton("blue" if here else ("green" if d == 0 else "wood"), "globe2" if d == 0 else "pin",
+                            name + ("  (buradasın)" if here else ""), 22, 30), (50, 140 + i * 70, 460, 60))
+            b.bind(on_release=lambda btn, dd=d: self._go(dd))
+            self.btns[d] = b
+        close = put(PButton("red", "door", "Kapat", 22, 28), (170, 150 + n * 70, 220, 58))
+        close.bind(on_release=lambda *a: self.dismiss())
+        self.start_fit()
+
+    def _go(self, d):
+        g = self.game
+        self.dismiss()
+        g.use_elevator(self.obj, d)

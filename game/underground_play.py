@@ -66,7 +66,7 @@ class UndergroundMixin:
         return DEPTH_NAMES[self.depth]
 
     # ================================================================ katman geçişi
-    def change_depth(self, new_d, tx, ty):
+    def change_depth(self, new_d, tx, ty, portal=None):
         """(tx, ty) noktasından new_d katmanına geçer; varış yeri açılır, dönüş geçidi bulunur."""
         new_d = max(0, min(MAX_DEPTH, int(new_d)))
         old = self.depth
@@ -81,7 +81,20 @@ class UndergroundMixin:
         p = self.player
         px, py = (tx + 0.5) * TILE, (ty + 0.5) * TILE
         dst.ensure_chunks(px, py, C.CHUNK_LOAD_R, C.CHUNK_KEEP_R, budget=99)
-        if new_d > 0:
+        if portal == "elevator":            # v0.5.1: asansörle iniş/çıkış, varışta da asansör kurulur
+            if new_d > 0:
+                dst.carve_landing(tx, ty, 2)
+            o = dst.obj_at(tx, ty)
+            if not (o and o["kind"] == "elevator"):
+                if o and o["kind"] not in ("cave_entrance", "cave_hole", "cave_up"):
+                    dst.remove_object(o)
+                    o = None
+                if o is None:
+                    from .biomes import GRASS as _G
+                    if dst.tile_blocked(tx, ty) and new_d == 0:
+                        dst.set_tile(tx, ty, _G)
+                    dst.place("elevator", tx, ty)
+        elif new_d > 0:
             dst.carve_landing(tx, ty, 2)
             back = "cave_up" if new_d > old else "cave_hole"
             o = dst.obj_at(tx, ty)
@@ -120,6 +133,28 @@ class UndergroundMixin:
             a.state["ride"] = None
             a.state["open_chest"] = None
         return True
+
+    # ================================================================ v0.5.1 asansör
+    def elevator_floors(self):
+        """Asansörün gidebileceği katmanlar: yüzey + keşfedilmiş (açılmış) katmanlar."""
+        out = [0]
+        for d in range(1, MAX_DEPTH + 1):
+            if d in getattr(self, "layers", {}) or d in getattr(self, "_layer_saves", {}) or \
+                    d in getattr(self, "unlocked", set()):
+                out.append(d)
+        return out
+
+    def use_elevator(self, obj, d):
+        """Asansörle d katmanına gider (yalnızca keşfedilmiş katmanlar)."""
+        if obj is None or obj.get("kind") != "elevator":
+            return False
+        if d not in self.elevator_floors():
+            self.msg("Bu katmana henüz inmedin: önce bir mağara yoluyla keşfet.", 3)
+            return False
+        if d == self.depth:
+            self.msg("Zaten bu katmandasın.", 2)
+            return False
+        return self.change_depth(d, obj["tx"], obj["ty"], portal="elevator")
 
     def _free_spot(self, w, tx, ty):
         r = self.player.radius

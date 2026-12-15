@@ -933,6 +933,33 @@ def menu_parts():
         save("ui_plank_" + name, im)
 
 
+def elevator_sprites():
+    """Asansör: ahşap çerçeve, halat, makara ve platform (dünya nesnesi 16×24, simge 16×16)."""
+    W_, D_, G_, R_, M_ = h("b8743a"), h("6e421b"), h("e8b84b"), h("d8c090"), h("8a8a8a")
+    im = Image.new("RGBA", (16, 24), (0, 0, 0, 0))
+    rect(im, 1, 2, 3, 24, D_)
+    rect(im, 13, 2, 15, 24, D_)
+    rect(im, 1, 1, 15, 3, W_)
+    rect(im, 6, 0, 10, 3, M_)
+    rect(im, 7, 3, 8, 15, R_)
+    rect(im, 8, 3, 9, 15, R_)
+    rect(im, 3, 15, 13, 17, W_)
+    rect(im, 3, 17, 13, 18, D_)
+    rect(im, 3, 21, 13, 23, D_)
+    for x in (4, 7, 10):
+        im.putpixel((x, 16), G_)
+    im.save(os.path.join(OUT, "elevator.png"))
+    ic = Image.new("RGBA", (16, 16), (0, 0, 0, 0))
+    rect(ic, 1, 1, 3, 16, D_)
+    rect(ic, 13, 1, 15, 16, D_)
+    rect(ic, 1, 0, 15, 2, W_)
+    rect(ic, 7, 2, 9, 9, R_)
+    rect(ic, 3, 9, 13, 11, W_)
+    rect(ic, 6, 12, 10, 13, G_)
+    rect(ic, 7, 13, 9, 15, G_)
+    ic.save(os.path.join(OUT, "icon_elevator.png"))
+
+
 def main():
     pal = {
         "ui_pbtn_green": ("163f1a", "c99a4a", "5ec468", "389e44", "236b2c"),
@@ -948,6 +975,7 @@ def main():
     banner()
     frame()
     menu_parts()
+    elevator_sprites()
     for name, (rows, p) in ICONS.items():
         icon(name, rows, p)
 

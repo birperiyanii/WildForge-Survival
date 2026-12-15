@@ -134,6 +134,8 @@ ITEMS = {
                  "desc": "Maden arabası için ray. Yan yana koyunca birleşir, köşe yapar."},
     "minecart": {"name": "Maden Arabası", "cat": "placeable", "stack": 2, "place": "minecart",
                  "desc": "Rayın üstüne koy, Vur/Topla ile bin/in. Joystick ile yön seç."},
+    "elevator": {"name": "Asansör", "cat": "placeable", "stack": 4, "place": "elevator",
+                 "desc": "Keşfettiğin katmanlar arasında taşır. Gittiğin katmana da bir asansör kurulur."},
     "rail_stop": {"name": "Ray Durağı", "cat": "placeable", "stack": 10, "place": "rail_stop",
                   "desc": "Rayın üstüne koy: araba burada durur."},
     "campfire": {"name": "Kamp Ateşi", "cat": "placeable", "stack": 5,

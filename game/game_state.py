@@ -890,6 +890,9 @@ class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, Villa
         if k == "minecart":
             self.start_ride(obj)
             return
+        if k == "elevator":                                 # v0.5.1: kat seçme penceresi
+            self.ui_request = ("elevator", obj["id"])
+            return
         spec = NATURE.get(k)
         if spec:
             self._interact_nature(obj, spec, cx, cy)

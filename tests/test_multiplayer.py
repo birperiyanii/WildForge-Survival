@@ -273,6 +273,19 @@ class TestSync(unittest.TestCase):
         self.assertEqual(mp.g.inventory.count("stone"), 0)         # Host'un envanterine değil
         self.assertNotIn(oid, mp.cg.world.objects)                 # kaynak iki tarafta da yok
 
+    def test_host_takeover_copy(self):
+        """v0.5.1 Host devri: misafir dünyanın kopyasını kendi kaydı olarak sürdürebilir."""
+        mp = self.mp
+        mp.gstate("inventory").add("stone", 7)
+        mp.until(lambda: mp.cg.inventory.count("stone") == 7)
+        snap = mp.cg.takeover_save()
+        g2 = Game.from_save(snap)
+        self.assertEqual(g2.seed, mp.g.seed)
+        self.assertEqual(g2.inventory.count("stone"), 7)
+        self.assertFalse(getattr(g2, "is_client", False))
+        self.assertIn("devralındı", g2.world_name)
+        g2.update(0.05)
+
     def test_guest_equip_to_slot(self):
         """v0.5.1: misafir eşyayı belirli bir ekipman yuvasına (yedek yuva dahil) takabilir."""
         mp = self.mp

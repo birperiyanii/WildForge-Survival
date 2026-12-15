@@ -805,3 +805,37 @@ class HostPanel(ModalView):
         close = IconButton("back", "Kapat", kind="green", size_hint_y=None, height=dp(48))
         close.bind(on_release=lambda *a: self.dismiss())
         r.add_widget(close)
+
+
+class TakeoverPanel(ModalView):
+    """v0.5.1 Host devri: Host ayrıldığında misafire dünyayı devralma seçeneği."""
+
+    def __init__(self, app, snap, why, **kw):
+        from ui.theme import IconButton
+        from ui.hud import panel_bg
+        super().__init__(size_hint=(0.62, 0.6), auto_dismiss=False, background_color=(0, 0, 0, 0),
+                         overlay_color=(0, 0, 0, 0.55), **kw)
+        self.app, self.snap = app, snap
+        box = BoxLayout(orientation="vertical", padding=dp(18), spacing=dp(10))
+        panel_bg(box, "ui_panel_wood")
+        box.add_widget(Label(text="[b]Host ayrıldı[/b]", markup=True, color=GOLD, font_size=sp(22),
+                             size_hint_y=None, height=dp(36)))
+        box.add_widget(wrap_label(
+            "Bağlantı sona erdi (%s).\n\nDünyanın elindeki güncel kopyasını kendi cihazına kaydedip "
+            "[b]sen sürdürebilirsin[/b]: karakterin, çantan ve Host'tan gelen bütün değişiklikler korunur. "
+            "Bu, Host'un dünyasından ayrı bir kopyadır; istersen sonra arkadaşını davet edip yeni Host sen olursun."
+            % why, 15))
+        row = BoxLayout(size_hint_y=None, height=dp(54), spacing=dp(10))
+        yes = IconButton("play", "Devral ve Devam Et", kind="green")
+        yes.bind(on_release=lambda *a: self._yes())
+        no = IconButton("back", "Hayır", kind="red")
+        no.bind(on_release=lambda *a: self.dismiss())
+        row.add_widget(yes)
+        row.add_widget(no)
+        box.add_widget(row)
+        self.add_widget(box)
+        self.btn_yes = yes
+
+    def _yes(self):
+        self.dismiss()
+        self.app.game_screen.takeover_world(self.snap)

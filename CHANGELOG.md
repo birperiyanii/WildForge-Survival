@@ -44,6 +44,30 @@
   Duraklat > Bluetooth. Katılan: Çok Oyunculu > Bluetooth > eşleşmiş cihaz. Android 12+ izinleri istenir.
   **Gerçek iki telefonda denenmedi**: geliştirme ortamında Bluetooth donanımı yok.
 
+### Eksiklerin tamamlanması (v0.5.1 ikinci tur)
+- **Bluetooth bağlantı hatası** ("read failed, socket might closed"): Host artık şifreli ve şifresiz iki
+  dinleyici açar, bağlantı koparsa dinlemeye devam eder; katılan taraf iki yöntemi birkaç kez dener ve
+  başarısız olursa ne yapılacağını açıkça yazar. Hata mesajı artık "IP ile Katıl" sayfasında değil,
+  Bluetooth bölümünde gösterilir (Wi-Fi bozuk sanılıyordu).
+- **Wi-Fi/IP ile katılma** test ortamında gerçek TCP bağlantısıyla uçtan uca denendi (misafir dünyaya girer,
+  Duraklat ve Çanta çalışır). Misafirin eşyayı belirli bir ekipman yuvasına takamaması düzeltildi.
+- **Host devri:** Host ayrılınca misafir, dünyanın elindeki güncel kopyasını kendi kaydı olarak devralıp
+  sürdürebilir (karakteri ve çantası korunur); sonra arkadaşını davet edip yeni Host olabilir.
+- **Misafir evcilleştirme:** misafir hayvan besleyip evcilleştirebilir; onun evcil hayvanı onu izler.
+- **Asansör:** çalışma tezgâhında üretilir; keşfedilmiş katmanlar arasında taşır, varışta da asansör kurulur.
+- **Yol bulma (A*):** evcil hayvanlar ve köylüler duvar, ev ve çitlerin etrafından dolaşarak gider.
+- **Yeni biyomlar (rev 9):** Savan, Tundra ve 10 özel yüzey biyomu (Kadim Orman, Işıltılı Orman, Kül Diyarı,
+  Çiçek Vadisi, Kızıl Kanyon, Mercan Kıyıları, Derin Bataklık, Unutulmuş Harabeler, Şelale Vadisi, Yıldız
+  Düşen Ovalar). Yalnızca henüz keşfedilmemiş bölgelerde çıkar; eski kayıtların keşfedilmiş alanları değişmez.
+- **Envanterde sürükle-bırak:** çanta ↔ çanta (taşı/birleştir/yer değiştir), çanta → ekipman (kuşan),
+  ekipman → çanta (çıkar). Dokunarak seçme de çalışmaya devam eder.
+- **Arayüz:** çanta yuvası yeniden çizildi (çerçeveyle çakışmıyor, yazı yuvanın içinde); düğme yazıları
+  sığmazsa küçülür; misafir Duraklat düzeninde boşluk kalmadı; günlük sekmelerinde liste boş görünme hatası
+  ve üretim arama kutusunun ipucu yazısının kutu dışına kayması düzeltildi.
+- **Henüz yapılmadı:** misafirin Host'tan ayrı bir katmanda dolaşması ve maden arabasına binmesi (Host tek
+  bir katmanı canlı tutuyor; ayrı katman için Host'un iki katmanı birden simüle etmesi gerekir), misafirin
+  NPC'lerle konuşması/ticareti, herkese açık aracı sunucu (sunucu kiralamayı gerektirir).
+
 ### Testler
 - Dokunuş testi (3 ekran boyutu) yeni pencerelerin açılmasını, düğmelerin tek dokunuşla çalışmasını ve
   Duraklat'ta hiçbir öğenin ekran dışına taşmadığını denetler; her pencerenin ekran görüntüsünü alır.

@@ -147,6 +147,23 @@ class MenuScreen(Screen):
 
 
 # ---------------------------------------------------------------------- Giriş: yeni dünya + kayıtlı dünyalar
+class ModeTile(IconButton):
+    """Dikey mod karosu: ikon üstte, ad altta (uzun adlar iki satıra kayar)."""
+
+    def _lay(self, *a):
+        self._bg.pos, self._bg.size = self.pos, self.size
+        w, h = self.size
+        s = min(h * 0.46, w * 0.5, dp(40))
+        self._ic.size = (s, s)
+        self._ic.pos = (self.center_x - s / 2.0, self.top - s - dp(8))
+        self.lbl.size = (w - dp(10), h - s - dp(12))
+        self.lbl.pos = (self.x + dp(5), self.y + dp(4))
+        self.lbl.text_size = self.lbl.size
+        self.lbl.halign = "center"
+        self.lbl.valign = "middle"
+        self.lbl.font_size = sp(13) * self.font_scale
+
+
 class EnterScreen(Screen):
     def __init__(self, app, **kw):
         super().__init__(name="enter", **kw)
@@ -156,9 +173,9 @@ class EnterScreen(Screen):
         self.tab = "new"
         self._confirm = None
         root = menu_layer(self, app.sprites)
-        box = wood_box(orientation="vertical", size_hint=(0.9, 0.95), pos_hint={"center_x": 0.5, "center_y": 0.5},
-                       padding=(dp(26), dp(14), dp(26), dp(18)), spacing=dp(8))
-        top = BoxLayout(size_hint_y=None, height=dp(52), spacing=dp(8))
+        box = wood_box(orientation="vertical", size_hint=(0.9, 0.96), pos_hint={"center_x": 0.5, "center_y": 0.5},
+                       padding=(dp(24), dp(10), dp(24), dp(12)), spacing=dp(6))
+        top = BoxLayout(size_hint_y=None, height=dp(50), spacing=dp(8))
         self.tab_new = IconButton("sparkle", "Yeni Dünya", kind="green")
         self.tab_new.bind(on_release=lambda *a: self.set_tab("new"))
         self.tab_saved = IconButton("book", "Kayıtlı Dünyalar", kind="wood")
@@ -171,32 +188,34 @@ class EnterScreen(Screen):
         self.body = BoxLayout(orientation="vertical", spacing=dp(8))
         box.add_widget(self.body)
         # yeni dünya formu
-        self.form = BoxLayout(orientation="vertical", spacing=dp(6))
+        self.form = BoxLayout(orientation="vertical", spacing=dp(4))
         row = BoxLayout(size_hint_y=None, height=dp(50), spacing=dp(12))
         self.name_in = wood_input("Dünyanın adı")
         icon_in(self.name_in, "globe")
-        self.seed_in = wood_input("Seed: sayı ya da kelime (boş = rastgele)")
+        self.seed_in = wood_input("Seed (boşsa rastgele)")
         icon_in(self.seed_in, "seed")
         row.add_widget(self.name_in)
         row.add_widget(self.seed_in)
         self.form.add_widget(row)
-        self.form.add_widget(Label(text="◆  Oyun modu  ◆".replace("◆", "-"), size_hint_y=None, height=dp(24),
+        self.form.add_widget(Label(text="Oyun modunu seç", size_hint_y=None, height=dp(20),
                                    color=GOLD, bold=True, font_size=sp(15)))
-        sv = ScrollView(do_scroll_x=False, bar_width=dp(4))
-        grid = GridLayout(cols=2, spacing=dp(6), size_hint_y=None)       # 2 sütun: bütün modlar tek bakışta
-        grid.bind(minimum_height=grid.setter("height"))
+        # v0.5.0: beş mod tek sırada büyük karo (ikon + ad); seçilenin açıklaması altta okunaklı yazıyla
+        tiles = BoxLayout(spacing=dp(6), size_hint_y=None, height=dp(78))
         self.cards = {}
         for m in MODE_ORDER:
-            b = IconButton(MODE_ICON.get(m, "sparkle"), "", kind="wood", size_hint_y=None, height=dp(56))
-            b.lbl.markup = True
-            b.lbl.halign = "left"
-            b.text = "[b][size=16]%s[/size][/b]\n[size=11]%s[/size]" % (MODES[m]["name"], MODES[m]["desc"])
+            b = ModeTile(MODE_ICON.get(m, "sparkle"), MODES[m]["name"], kind="wood")
             b.bind(on_release=lambda btn, mm=m: self._pick(mm))
-            grid.add_widget(b)
+            tiles.add_widget(b)
             self.cards[m] = b
-        sv.add_widget(grid)
-        self.form.add_widget(sv)
-        self.status = Label(text="", size_hint_y=None, height=dp(20), color=CREAM, font_size=sp(13))
+        self.form.add_widget(tiles)
+        dbox = BoxLayout(padding=(dp(14), dp(4)), size_hint_y=None, height=dp(58))
+        panel_bg(dbox, "ui_panel_dark")
+        self.mode_desc = Label(markup=True, color=CREAM, font_size=sp(14), halign="left", valign="middle")
+        self.mode_desc.bind(size=lambda l, s_: setattr(l, "text_size", s_))
+        dbox.add_widget(self.mode_desc)
+        self.form.add_widget(dbox)
+        self.form.add_widget(Widget())
+        self.status = Label(text="", size_hint_y=None, height=dp(18), color=CREAM, font_size=sp(13))
         self.form.add_widget(self.status)
         # kayıtlı dünyalar
         self.saved = ScrollView(do_scroll_x=False)
@@ -233,6 +252,8 @@ class EnterScreen(Screen):
         self.mode = m
         for k, b in self.cards.items():
             b.restyle("sel" if k == m else "wood")
+        warn = {"brutal": "  [color=ff9a88](ölüm kalıcı)[/color]"}.get(m, "")
+        self.mode_desc.text = "[b][color=f0c860]%s[/color][/b]%s\n%s" % (MODES[m]["name"], warn, MODES[m]["desc"])
 
     def on_pre_enter(self, *a):
         self.status.text = ""

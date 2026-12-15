@@ -203,6 +203,16 @@ class Tester(main.WildForgeApp):
         yield from self.T(en.cards["peaceful"])
         yield 0.2
         self.ok("Giriş > mod kartı (Barışçıl)", en.mode == "peaceful")
+        from kivy.metrics import sp as _sp
+        self.ok("Giriş: seçilen modun açıklaması okunur boyutta", "Barışçıl" in en.mode_desc.text and
+                en.mode_desc.font_size >= _sp(13) and en.cards["peaceful"].lbl.font_size >= _sp(12))
+        st_y = en.status.to_window(en.status.x, en.status.y)[1]
+        go_top = en.go.to_window(en.go.x, en.go.top)[1]
+        self.ok("Giriş: form alt düğmelerle çakışmıyor", st_y >= go_top - 1, "%d < %d" % (st_y, go_top))
+        try:
+            Window.screenshot(name=os.path.join(OUT, "enter_new%s.png" % TAG))
+        except Exception:
+            pass
         yield from self.T(en.cards["infinite"])
         yield 0.2
         yield from self.T(en.tab_saved)

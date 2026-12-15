@@ -6,6 +6,9 @@
 > hazırlandı (kullanıcı kararı).
 
 ### Referans görsellere birebir arayüz
+- **Ana menü:** logo ve SURVIVAL şeridi, perçinli ahşap çerçeveli dört düğme (renkli damarlı levhalar, solda
+  ikon kutusu, Çok Oyunculu'da Beta rozeti), referanstaki ağaç/kaya/geyik/kamp ateşi yerleşimi. Sikke
+  marketi menü sütununu bozmamak için sol alt köşede küçük bir düğme.
 - **Envanter (görsel 1):** 9×4 çanta, üstte 18 yuvalı ekipman (Pelerin, Kemer, Broş, Aksesuar, Yedek 1–3 dahil),
   sağda arama ve kategorili üretim, altta 3×3 işlem düğmeleri. İnşa Et yalnızca envanterden açılır.
 - **Duraklat menüsü (görsel 2):** başlık bandı, Seed / keşfedilen bölge / bölge şeridi (Seed'e dokununca

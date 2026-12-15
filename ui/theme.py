@@ -118,7 +118,7 @@ class IconButton(ButtonBehavior, Widget):
         if self.kind in self.FLAT:
             s = min(h * 0.62, dp(30))
             self._ic.size = (s, s) if self.icon else (0, 0)
-            self._ic.pos = (self.x + dp(10), self.center_y - s / 2)
+            self._ic.pos = (self.x + dp(10), (self.y + self.height / 2.0) - s / 2)
             self.lbl.pos = (self.x + (s + dp(14) if self.icon else 0), self.y)
             self.lbl.size = (w - (s + dp(18) if self.icon else 0), h)
             self.lbl.font_size = max(sp(11), min(h * 0.36, sp(17))) * self.font_scale
@@ -126,7 +126,7 @@ class IconButton(ButtonBehavior, Widget):
             s = min(w, h) * (0.42 if has_text else 0.52)
             iy = self.y + h * (0.42 if has_text else 0.5) - (0 if has_text else s / 2)
             self._ic.size = (s, s) if self.icon else (0, 0)
-            self._ic.pos = (self.center_x - s / 2, iy if has_text else iy)
+            self._ic.pos = ((self.x + self.width / 2.0) - s / 2, iy if has_text else iy)
             self.lbl.font_size = max(sp(9), h * (0.135 if self.kind != "act" else 0.12)) * self.font_scale
             self.lbl.size = (w, h * 0.3)
             self.lbl.pos = (self.x, self.y + h * (0.14 if self.kind != "square" else 0.04))
@@ -174,7 +174,7 @@ def setting_row(label, widget, icon=None, value_text=None, height=50):
         with ic.canvas:
             Color(1, 1, 1, 1)
             r = Rectangle(source=ui_path("ui_ic_" + icon))
-        ic.bind(pos=lambda w, v, r=r: setattr(r, "pos", (w.x, w.center_y - dp(14))),
+        ic.bind(pos=lambda w, v, r=r: setattr(r, "pos", (w.x, (w.y + w.height / 2.0) - dp(14))),
                 size=lambda w, v, r=r: setattr(r, "size", (dp(28), dp(28))))
         row.add_widget(ic)
     lb = Label(text=label, size_hint_x=0.36, halign="left", valign="middle", color=CREAM, font_size=sp(15))

@@ -50,7 +50,7 @@ def icon_in(widget, icon):
     def upd(*a):
         s = min(dp(26), widget.height * 0.6)
         r.size = (s, s)
-        r.pos = (widget.right - s - dp(10), widget.center_y - s / 2)
+        r.pos = (widget.x + widget.width - s - dp(10), widget.y + widget.height / 2.0 - s / 2)
     widget.bind(pos=upd, size=upd)
 
 

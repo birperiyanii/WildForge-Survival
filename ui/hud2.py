@@ -65,7 +65,7 @@ def default_layout(W, H, left=False):
     put("act", W - 0.17 * h, 0.17 * h + lift)
     put("use", W - 0.43 * h, 0.115 * h + lift)
     put("block", W - 0.395 * h, 0.335 * h + lift)
-    put("dodge", W - 0.16 * h, 0.44 * h + lift)
+    put("dodge", W - 0.40 * h, 0.53 * h + lift)
     put("joy", 0.21 * h, 0.21 * h + lift)
     L["_slot"] = slot / h
     # üst öğeler
@@ -202,10 +202,10 @@ class MiniMap(ButtonBehavior, Widget):
 
     def _lay(self, *a):
         s = min(self.width, self.height)
-        x, y = self.center_x - s / 2, self.center_y - s / 2
+        x, y = (self.x + self.width / 2.0) - s / 2, (self.y + self.height / 2.0) - s / 2
         self._ring.pos, self._ring.size = (x, y), (s, s)
         inner = s * (64 - 15) / 64.0
-        ix, iy = self.center_x - inner / 2, self.center_y - inner / 2
+        ix, iy = (self.x + self.width / 2.0) - inner / 2, (self.y + self.height / 2.0) - inner / 2
         self._back.pos, self._back.size = (ix, iy), (inner, inner)
         self._map.pos, self._map.size = (ix, iy), (inner, inner)
         self.inner = (ix, iy, inner)
@@ -213,11 +213,11 @@ class MiniMap(ButtonBehavior, Widget):
         for lb, (dx, dy) in zip(self._letters, ((0, 1), (1, 0), (0, -1), (-1, 0))):
             lb.font_size = f
             lb.size = (f * 1.4, f * 1.4)
-            lb.center = (self.center_x + dx * s * 0.432, self.center_y + dy * s * 0.432)
+            lb.center = ((self.x + self.width / 2.0) + dx * s * 0.432, (self.y + self.height / 2.0) + dy * s * 0.432)
         self._arrow()
 
     def _arrow(self):
-        c = self.center
+        c = (self.x + self.width / 2.0, self.y + self.height / 2.0)
         k = min(self.width, self.height) * 0.05
         self._me.points = (c[0], c[1] + k * 1.3, c[0] - k, c[1] - k, c[0] + k, c[1] - k)
         self._rot.origin = c

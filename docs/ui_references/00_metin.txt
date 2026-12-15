@@ -1,0 +1,52 @@
+=== SAYFA 1 ===
+
+=== SAYFA 2 ===
+
+=== SAYFA 3 ===
+
+=== SAYFA 4 ===
+
+=== SAYFA 5 ===
+
+=== SAYFA 6 ===
+
+=== SAYFA 7 ===
+
+=== SAYFA 8 ===
+
+=== SAYFA 9 ===
+
+=== SAYFA 10 ===
+
+=== SAYFA 11 ===
+
+=== SAYFA 12 ===
+
+=== SAYFA 13 ===
+
+=== SAYFA 14 ===
+WİLDFORGE DÜZENLEME NOTLARI (13 GÖRSEL + METİN)
+Wildforge düzenleme
+Arayüz boyutlandırma seçeneği eklenmeli.
+Metin boyutlandırma seçeneği eklenmeli.
+Tuş ayarlarından gizle/göster seçeneği çalışmıyor.
+Çanta da üret tuşu yok. Oyun için sol üst bilgiler yeniden boyutlandırılabilmeli ve görünüş seçenekleri
+eklenebilmeli yani düz bar veya rakamlarla gösterme gibi. Arayüz boyutu ayarı ve yazı boyutu ayarı stabil
+bir şekilde tüm uygulamada aynı şekilde çalışmıyor ve eşzamanlı olmuyor. Envanter 9x4 şeklinde slotlara
+sahip olacak, ekipman kısmı envanterin tam üstünde yer alacak, sağ tarafta ise üretim kısmı bulunacak
+craftlara buradan ulaşacağız, inşa et butonuda artık sadece envanterden erişilebilecek. Alttaki 9 slotluk
+hot bara çanta butonu onunla bir olacak yani kısaca 10 slot olacak 10. Slot çanta butonu olacak şeklinde
+düşünebilirsin. Oyunu klavye mouse ile oynanabilecek şekildede stabil et ayarlarda klavye mouse modu
+olsun ona basınca tüm dokunmatik yüzeyler gizlendin ve klavye mouse ile oynamak için kontroller seçeneği
+olsun tuşlar oyuncu isteği üzerine değişebilsin. Fps ve chunk ayarıda ekleyelim sınırlandırılabilir veya
+yükseltilebilir olmalı. Ekran güvenilir ayarı olmalı butonlar ekran dışına taşınmamalı. Oyun
+başlangıcında market seçeneğide ekleyelim. Oluşturduğumuz dünyada isim değişikliği yapabilmeliyiz ve
+küçük kapak fotoğrafı olmalı. Envanterde üret butonu yine olmalı ve ona bastığımızda daha detaylı bir
+arayüzü olmalı, craft yaparken arama yapılabilmeli, her üretim kategorilere ayrılmalı ve hepsinin bir
+olduğu bir bölümde bulunmalı. Bluetooth özelliğini aktifleştir oyun içinde ben test edeceğim. Yeni dünya
+oluştururken hiçbir özelleştirme yapılmıyor onu düzenlememiz lazım kayıtlı dünyalarda da dünya ismini
+değiştirebilme ve birkaç ayar eklememiz gerekiyor ve açıklama metinleri hiç okunaklı değil.
+Arayüz ayarları tüm oyun siteminde geçerli olmalı dünya oluşturma ekranından tut oyun içide buna dahil
+yazı tipi ayarıda bu ayar özelliklerine sahip olmalı.
+Ve arayüzde sana attığım fotoğrafları referans alarak değişiklikler yapmanı istiyorum ve tüm oyunun
+içinde bu referansları göz önünde bulunundurarak güncelleme yap.

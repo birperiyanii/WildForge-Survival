@@ -126,6 +126,12 @@ class MenuScreen(Screen):
         super().__init__(name="menu", **kw)
         self.app = app
         self.game = None
+        self.rebuild()
+
+    def rebuild(self):
+        """v0.5.0 Beta (A3): Arayüz/yazı boyutu değişince menü yeni ölçülerle yeniden kurulur."""
+        app = self.app
+        self.clear_widgets()
         root = menu_layer(self, app.sprites, 0.25)
         self.logo = Image(source=brand("logo"), size_hint=(0.62, 0.36), pos_hint={"center_x": 0.5, "top": 0.97},
                           allow_stretch=True, keep_ratio=True)

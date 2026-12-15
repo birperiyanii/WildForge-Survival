@@ -74,11 +74,11 @@ class MPStore:
         self.save()
 
 
-SECTIONS = (("host", "Dünya Oluştur ve Davet Et", "sparkle"), ("join", "Mevcut Dünyaya Katıl", "play"),
-            ("lan", "LAN Dünyalarını Tara", "globe"), ("net", "İnternet Üzerinden Katıl", "globe"),
-            ("bt", "Bluetooth ile Yakındaki Oyuncu", "sound"), ("history", "Bağlantı Geçmişi", "book"),
-            ("friends", "Kayıtlı Arkadaş / Cihaz", "hand"), ("status", "Bağlantı Durumu", "quality"),
-            ("settings", "Multiplayer Ayarları", "gear"), ("help", "Bağlantı Sorunlarını Giderme", "info"))
+SECTIONS = (("host", "Dünyanı Aç / Davet Et", "sparkle"), ("join", "IP ile Katıl", "play"),
+            ("lan", "Wi-Fi'de Dünya Ara", "globe"), ("net", "İnternetten Katıl", "globe"),
+            ("bt", "Bluetooth", "sound"), ("history", "Bağlantı Geçmişi", "book"),
+            ("friends", "Arkadaşlar / Cihazlar", "hand"), ("status", "Bağlantı Durumu", "quality"),
+            ("settings", "Ayarlar (ad, sunucu)", "gear"), ("help", "Sorun Giderme", "info"))
 
 
 class MultiplayerScreen(Screen):

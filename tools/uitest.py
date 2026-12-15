@@ -101,20 +101,26 @@ class Tester(main.WildForgeApp):
             par = par.parent
         if not isinstance(par, ScrollView):
             par = None
-        if par is not None:
-            par.scroll_to(w, padding=10, animate=False)
-            par._update_effect_x_bounds() if hasattr(par, "_update_effect_x_bounds") else None
         x, y = w.to_window(*w.center)
-        if par is not None:
-            sx, sy = par.to_window(par.x, par.y)
-            if not (sx <= x <= sx + par.width and sy <= y <= sy + par.height):
-                y = min(max(y, sy + 5), sy + par.height - 5)
         t = UnitTestTouch(x, y)
         t.touch_down()
         if hold:
             return t
         t.touch_up()
         return t
+
+    def T(self, w):
+        """Kaydırılabilir listedeyse önce görünür yere kaydır (bir kare bekle), sonra dokun."""
+        from kivy.uix.scrollview import ScrollView
+        par = w.parent if w is not None else None
+        for _ in range(40):
+            if par is None or isinstance(par, ScrollView) or par is Window:
+                break
+            par = par.parent
+        if isinstance(par, ScrollView):
+            par.scroll_to(w, padding=10, animate=False)
+            yield 0.15
+        yield from self.T(w)
 
     def tap_xy(self, x, y):
         t = UnitTestTouch(x, y)
@@ -177,102 +183,102 @@ class Tester(main.WildForgeApp):
         sm = self.sm
         yield 0.5
         # ---------------- ana menü
-        self.tap(find(self.menu, contains="Giriş"))
+        yield from self.T(find(self.menu, contains="Giriş"))
         yield 0.4
         self.ok("Ana menü > Giriş", sm.current == "enter")
         en = self.enter
-        self.tap(en.cards["peaceful"])
+        yield from self.T(en.cards["peaceful"])
         yield 0.2
         self.ok("Giriş > mod kartı (Barışçıl)", en.mode == "peaceful")
-        self.tap(en.cards["infinite"])
+        yield from self.T(en.cards["infinite"])
         yield 0.2
-        self.tap(en.tab_saved)
+        yield from self.T(en.tab_saved)
         yield 0.3
         self.ok("Giriş > Kayıtlı Dünyalar sekmesi", en.tab == "saved")
-        self.tap(en.tab_new)
+        yield from self.T(en.tab_new)
         yield 0.3
         self.ok("Giriş > Yeni Dünya sekmesi", en.tab == "new")
-        self.tap(find(en, contains="Geri"))
+        yield from self.T(find(en, contains="Geri"))
         yield 0.3
         self.ok("Giriş > Geri", sm.current == "menu")
         # ---------------- ayarlar (menü)
-        self.tap(find(self.menu, contains="Ayarlar"))
+        yield from self.T(find(self.menu, contains="Ayarlar"))
         yield 0.5
         p = modal()
         self.ok("Ana menü > Ayarlar penceresi açıldı", p is not None)
         if p is not None:
-            self.tap(p.tab_btns["video"])
+            yield from self.T(p.tab_btns["video"])
             yield 0.3
-            self.tap(find(p, text="Düşük"))
+            yield from self.T(find(p, text="Düşük"))
             yield 0.3
             self.ok("Ayarlar > Görüntü kalitesi Düşük", self.settings["quality"] == "low")
-            self.tap(find(p, text="Orta"))
+            yield from self.T(find(p, text="Orta"))
             yield 0.3
             self.ok("Ayarlar > Görüntü kalitesi Orta", self.settings["quality"] == "medium")
             before = self.settings["show_coords"]
             row = find(p, text="Koordinatlar").parent
             btn = [c for c in row.children if getattr(c, "text", "") in ("Açık", "Kapalı")][0]
-            self.tap(btn)
+            yield from self.T(btn)
             yield 0.3
             self.ok("Ayarlar > Koordinatlar aç/kapa", self.settings["show_coords"] != before)
-            self.tap(btn)
+            yield from self.T(btn)
             yield 0.2
-            self.tap(p.tab_btns["sound"])
+            yield from self.T(p.tab_btns["sound"])
             yield 0.3
             row = find(p, text="Sesler").parent
             btn = [c for c in row.children if getattr(c, "text", "") in ("Açık", "Kapalı")][0]
             before = self.settings["sound_on"]
-            self.tap(btn)
+            yield from self.T(btn)
             yield 0.3
             self.ok("Ayarlar > Sesler aç/kapa", self.settings["sound_on"] != before)
-            self.tap(btn)
+            yield from self.T(btn)
             yield 0.2
-            self.tap(p.tab_btns["controls"])
+            yield from self.T(p.tab_btns["controls"])
             yield 0.4
             b = find(p, contains="Günlük:")
-            self.tap(b)
+            yield from self.T(b)
             yield 0.4
             self.ok("Ayarlar > Kontroller > Günlük gizle", "journal" in (self.settings["hud_hidden"] or []))
-            self.tap(find(p, contains="Günlük:"))
+            yield from self.T(find(p, contains="Günlük:"))
             yield 0.4
             self.ok("Ayarlar > Kontroller > Günlük göster", "journal" not in (self.settings["hud_hidden"] or []))
             row = find(p, text="Sol el düzeni").parent
             btn = [c for c in row.children if getattr(c, "text", "") in ("Açık", "Kapalı")][0]
-            self.tap(btn)
+            yield from self.T(btn)
             yield 0.3
             self.ok("Ayarlar > Sol el düzeni", self.settings["left_handed"] is True)
-            self.tap(btn)
+            yield from self.T(btn)
             yield 0.3
-            self.tap(find(p, text="Kapat"))
+            yield from self.T(find(p, text="Kapat"))
             yield 0.5
             self.ok("Ayarlar > Kapat", modal() is None)
         # ---------------- oyun hakkında
-        self.tap(find(self.menu, contains="Oyun Hakkında"))
+        yield from self.T(find(self.menu, contains="Oyun Hakkında"))
         yield 0.4
         self.ok("Ana menü > Oyun Hakkında", sm.current == "about")
-        self.tap(find(self.about, contains="Ana Menü"))
+        yield from self.T(find(self.about, contains="Ana Menü"))
         yield 0.4
         self.ok("Oyun Hakkında > Ana Menü", sm.current == "menu")
         # ---------------- çok oyunculu menüsü
-        self.tap(find(self.menu, contains="Çok Oyunculu"))
+        yield from self.T(find(self.menu, contains="Çok Oyunculu"))
         yield 0.5
         self.ok("Ana menü > Çok Oyunculu", sm.current == "mp")
         mp = self.mp
         mp.name_in.text = "Test"
-        self.tap(find(mp, text="Kaydet"))
+        yield from self.T(find(mp, text="Kaydet"))
         yield 0.4
         self.ok("Çok Oyunculu > ad kaydet", self.mp_store.data["name"] == "Test")
         for key in ("join", "lan", "net", "bt", "history", "friends", "status", "settings", "help", "host"):
-            self.tap(mp.menu_btns[key])
+            yield from self.T(mp.menu_btns[key])
             yield 0.35
             self.ok("Çok Oyunculu > bölüm: %s" % key, mp.section == key)
-        self.tap(find(mp, contains="Ana Menü"))
+        yield from self.T(find(mp, contains="Ana Menü"))
         yield 0.4
         self.ok("Çok Oyunculu > Ana Menü", sm.current == "menu")
         # ---------------- dünya oluştur
-        self.tap(find(self.menu, contains="Giriş"))
+        yield from self.T(find(self.menu, contains="Giriş"))
         yield 0.4
-        self.tap(find(self.enter, contains="Dünyayı Oluştur"))
+        yield from self.T(find(self.enter, contains="Dünyayı Oluştur"))
         for _ in range(40):
             yield 0.25
             if sm.current == "game":
@@ -304,62 +310,67 @@ class Tester(main.WildForgeApp):
         p.hunger = 50
         yield 0.5
         # ---------------- hızlı erişim
-        self.tap(gs.hotbar[4])
+        yield from self.T(gs.hotbar[4])
         yield 0.3
         self.ok("Hızlı erişim yuvasına dokun (seç)", g.hotbar_index == 4)
-        self.tap(gs.hotbar[0])
+        yield from self.T(gs.hotbar[0])
         yield 0.3
         # ---------------- çanta
-        self.tap(gs.btn_bag)
+        yield from self.T(gs.btn_bag)
         yield 0.6
         pan = modal()
         self.ok("Çanta tuşu > envanter açıldı", pan is not None and pan.__class__.__name__ == "InventoryPanel")
         if pan is not None:
             sl = {s.index: s for s in pan.slots}
+
+            def pick(i):
+                pan.sel = None                 # oyuncunun "seçimi bırak" dokunuşu yerine
+                pan.refresh()
+                return self.T(sl[i])
             self.ok("Envanter: 6×6 ızgara + 9 hızlı erişim", len(pan.slots) == 45 and pan.grid.cols == 6)
-            self.tap(sl[9])
+            yield from self.T(sl[9])
             yield 0.2
-            self.tap(sl[30])
+            yield from self.T(sl[30])
             yield 0.3
             self.ok("Envanter: eşyayı başka yuvaya taşı", inv.slots[30] and inv.slots[30][0] == "wood" and not inv.slots[9])
-            self.tap(sl[30])
+            yield from pick(30)
             yield 0.2
-            self.tap(pan.btn_split)
+            yield from self.T(pan.btn_split)
             yield 0.3
             self.ok("Envanter: Böl", inv.slots[30][1] == 15 and inv.count("wood") == 30)
-            self.tap(sl[30])
+            yield from pick(30)
             yield 0.2
-            self.tap(pan.btn_drop)
+            yield from self.T(pan.btn_drop)
             yield 0.3
             self.ok("Envanter: 1 Bırak", inv.count("wood") == 29 and any(d["item"] == "wood" for d in g.world.drops))
-            self.tap(sl[1])
+            yield from pick(1)
             yield 0.2
-            self.tap(pan.btn_use)
+            yield from self.T(pan.btn_use)
             yield 0.3
             self.ok("Envanter: Kullan (yemek, açken)", inv.count("cooked_meat") == 2 and p.hunger > 50)
-            self.tap(sl[10])
+            yield from pick(10)
             yield 0.2
-            self.tap(pan.btn_del)
+            yield from self.T(pan.btn_del)
             yield 0.2
-            self.tap(pan.btn_del)
+            yield from self.T(pan.btn_del)
             yield 0.3
             self.ok("Envanter: Sil (iki dokunuşla onay)", inv.count("stone") == 0)
-            self.tap(find(pan, text="Sırala"))
+            yield from self.T(find(pan, text="Sırala"))
             yield 0.3
             self.ok("Envanter: Sırala", True)
-            self.tap(find(pan, text="Üret"))
+            yield from self.T(find(pan, text="Üret"))
             yield 0.8
             cp = modal()
             self.ok("Envanter > Üret > üretim penceresi", cp is not None and cp.__class__.__name__ == "CraftPanel")
             if cp is not None:
-                self.tap(find(cp, text="Kapat"))
+                yield from self.T(find(cp, text="Kapat"))
                 yield 0.5
         self.ok("Pencere kapandı", modal() is None and gs.panel is None)
         # ---------------- üst tuşlar
         for btn, cls, name in ((gs.btn_equip, "EquipPanel", "Ekipman"), (gs.btn_journal, "JournalPanel", "Günlük"),
                                (gs.minimap, "MapPanel", "Mini harita"), (gs.btn_pause, "PauseMenu", "Duraklat"),
                                (gs.cond_btn, "HealthPanel", "Durum")):
-            self.tap(btn)
+            yield from self.T(btn)
             yield 0.7
             m = modal()
             self.ok("%s tuşu > pencere" % name, m is not None and m.__class__.__name__ == cls)
@@ -367,67 +378,67 @@ class Tester(main.WildForgeApp):
                 continue
             if cls == "JournalPanel":
                 for key in ("biomes", "creatures", "items", "events"):
-                    self.tap(m.btns[key])
+                    yield from self.T(m.btns[key])
                     yield 0.5
                     self.ok("Günlük > sekme %s" % key, m.tab == key)
             if cls == "MapPanel":
                 z = m.zi
-                self.tap(find(m, text="+"))
+                yield from self.T(find(m, text="+"))
                 yield 0.3
                 self.ok("Harita > yakınlaştır", m.zi == z + 1)
                 n = len(g.map_markers)
-                self.tap(m.btn_mark)
+                yield from self.T(m.btn_mark)
                 yield 0.2
                 vx, vy = m.view.to_window(m.view.center_x + 60, m.view.center_y + 40)
                 self.tap_xy(vx, vy)
                 yield 0.3
                 self.ok("Harita > İşaret Koy + haritaya dokun", len(g.map_markers) == n + 1)
-                self.tap(m.btn_erase)
+                yield from self.T(m.btn_erase)
                 yield 0.2
                 self.tap_xy(vx, vy)
                 yield 0.3
                 self.ok("Harita > İşaret Sil + işarete dokun", len(g.map_markers) == n)
-                self.tap(find(m, text="Beni Göster"))
+                yield from self.T(find(m, text="Beni Göster"))
                 yield 0.2
             if cls == "PauseMenu":
-                self.tap(find(m, text="Kaydet"))
+                yield from self.T(find(m, text="Kaydet"))
                 yield 0.4
                 self.ok("Duraklat > Kaydet", self.store.list() != [])
                 m = modal()
                 if m is not None and m.__class__.__name__ == "PauseMenu":
-                    self.tap(find(m, text="Ayarlar"))
+                    yield from self.T(find(m, text="Ayarlar"))
                     yield 0.6
                     op = modal()
                     self.ok("Duraklat > Ayarlar", op is not None and op.__class__.__name__ == "OptionsPanel")
                     if op is not None:
-                        self.tap(find(op, text="Kapat"))
+                        yield from self.T(find(op, text="Kapat"))
                         yield 0.5
             m = modal()
             if m is not None:
                 c = find(m, text="Kapat") or find(m, text="Devam Et")
-                self.tap(c)
+                yield from self.T(c)
                 yield 0.5
             self.ok("%s penceresi kapandı" % name, modal() is None and gs.panel is None)
         # ---------------- inşa
-        self.tap(gs.btn_build)
+        yield from self.T(gs.btn_build)
         yield 0.5
         self.ok("İnşa Et tuşu > inşa modu", g.build is not None and gs.build_bar.parent is not None)
         if g.build is not None:
             bb = gs.build_bar
-            self.tap(bb.slots["wood_wall"])
+            yield from self.T(bb.slots["wood_wall"])
             yield 0.3
             self.ok("İnşa > parça seç (ahşap duvar)", g.build["piece"] == "wood_wall")
             tx, ty = g.build_target()
-            self.tap(bb.b_ok)
+            yield from self.T(bb.b_ok)
             yield 0.4
             o = g.world.obj_at(tx, ty)
             self.ok("İnşa > Yerleştir", o is not None and o["kind"] == "wood_wall")
-            self.tap(bb.b_rm)
+            yield from self.T(bb.b_rm)
             yield 0.3
-            self.tap(bb.b_ok)
+            yield from self.T(bb.b_ok)
             yield 0.4
             self.ok("İnşa > Kaldırma Modu + Kaldır", g.world.obj_at(tx, ty) is None)
-            self.tap(find(bb, text="Çık"))
+            yield from self.T(find(bb, text="Çık"))
             yield 0.4
             self.ok("İnşa > Çık", g.build is None and gs.build_bar.parent is None)
         # ---------------- vur / kullan / savun / kaçın
@@ -442,13 +453,14 @@ class Tester(main.WildForgeApp):
         t.touch_up()
         yield 0.2
         self.ok("Vur/Topla basılı tut > ağaç kesiliyor", tree["hp"] < hp0 or g.world.obj_at(tx, ty) is not tree)
+        inv.slots[1] = ["cooked_meat", 2]
         g.hotbar_index = 1
         p.hunger = 40
-        self.tap(gs.btn_use)
+        yield from self.T(gs.btn_use)
         yield 0.3
         self.ok("Kullan tuşu > yemek", p.hunger > 40)
         g.hotbar_index = 2
-        self.tap(gs.hotbar[2])
+        yield from self.T(gs.hotbar[2])
         yield 0.2
         inv.slots[2] = ["steel_shield", 1, 120]
         g.equip(2)
@@ -460,7 +472,7 @@ class Tester(main.WildForgeApp):
         self.ok("Savun basılı tut > savunma", blk and not g.blocking)
         g.health.stamina = 100
         g.dodge_cd = 0
-        self.tap(gs.btn_dodge)
+        yield from self.T(gs.btn_dodge)
         yield 0.2
         self.ok("Kaçın tuşu", g.dodge_cd > 0)
         # ---------------- yön çubuğu
@@ -486,7 +498,7 @@ class Tester(main.WildForgeApp):
         yield 0.3
         m = modal()
         if m is not None:
-            self.tap(find(m, text="Kapat"))
+            yield from self.T(find(m, text="Kapat"))
             yield 0.5
         x1 = p.x
         yield 0.5
@@ -507,17 +519,17 @@ class Tester(main.WildForgeApp):
         self.ok("Tuş yerleşimi düzenleyici açıldı", ed is not None)
         if ed is not None:
             mk = ed.marks["journal"][0]
-            self.tap(mk)
+            yield from self.T(mk)
             yield 0.2
-            self.tap(find(ed, text="Büyüt"))
+            yield from self.T(find(ed, text="Büyüt"))
             yield 0.3
             self.ok("Düzenleyici > seç + Büyüt", ed.layout["journal"][2] > 1.0)
-            self.tap(find(ed, text="Gizle/Göster"))
+            yield from self.T(find(ed, text="Gizle/Göster"))
             yield 0.3
             self.ok("Düzenleyici > Gizle", "journal" in self.settings["hud_hidden"])
-            self.tap(find(ed, text="Gizle/Göster"))
+            yield from self.T(find(ed, text="Gizle/Göster"))
             yield 0.3
-            self.tap(find(ed, text="Kaydet"))
+            yield from self.T(find(ed, text="Kaydet"))
             yield 0.5
             self.ok("Düzenleyici > Kaydet", gs.edit is None and self.settings["layout"]["journal"][2] > 1.0)
         # gizlenen öğe gerçekten kaybolur

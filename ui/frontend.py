@@ -183,14 +183,14 @@ class EnterScreen(Screen):
         self.form.add_widget(Label(text="◆  Oyun modu  ◆".replace("◆", "-"), size_hint_y=None, height=dp(24),
                                    color=GOLD, bold=True, font_size=sp(15)))
         sv = ScrollView(do_scroll_x=False, bar_width=dp(4))
-        grid = GridLayout(cols=1, spacing=dp(6), size_hint_y=None)
+        grid = GridLayout(cols=2, spacing=dp(6), size_hint_y=None)       # 2 sütun: bütün modlar tek bakışta
         grid.bind(minimum_height=grid.setter("height"))
         self.cards = {}
         for m in MODE_ORDER:
-            b = IconButton(MODE_ICON.get(m, "sparkle"), "", kind="wood", size_hint_y=None, height=dp(64))
+            b = IconButton(MODE_ICON.get(m, "sparkle"), "", kind="wood", size_hint_y=None, height=dp(56))
             b.lbl.markup = True
             b.lbl.halign = "left"
-            b.text = "[b][size=17]%s[/size][/b]\n[size=13]%s[/size]" % (MODES[m]["name"], MODES[m]["desc"])
+            b.text = "[b][size=16]%s[/size][/b]\n[size=11]%s[/size]" % (MODES[m]["name"], MODES[m]["desc"])
             b.bind(on_release=lambda btn, mm=m: self._pick(mm))
             grid.add_widget(b)
             self.cards[m] = b

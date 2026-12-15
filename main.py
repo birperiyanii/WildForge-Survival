@@ -76,6 +76,9 @@ class GameScreen(Screen):
         app, root = self.app, self.root
         self.edit = None
         sp_ = app.sprites
+        # yön çubuğu EN ALTTA: üstündeki tuşlar dokunuşu önce alır (sol üstteki tuşları kapatmasın)
+        self.joy = DpadJoystick(size_hint=(None, None))
+        root.add_widget(self.joy)
         self.stats = StatIcons(sp_, size_hint=(None, None))
         root.add_widget(self.stats)
         self.cond_btn = IconButton("", "", kind="wood", size_hint=(None, None))
@@ -127,8 +130,6 @@ class GameScreen(Screen):
             self._bhp = Rectangle()
         root.add_widget(self.boss_bar)
         # düzenlenebilir denetimler (Üret düğmesi yok: üretim çantanın içinden)
-        self.joy = DpadJoystick(size_hint=(None, None))
-        root.add_widget(self.joy)
         self.btn_act = IconButton("sword", "Vur / Topla", kind="act", size_hint=(None, None))
         self.btn_use = IconButton("hand", "Kullan", kind="round", size_hint=(None, None))
         self.btn_use.bind(on_release=lambda *a: self.game and self.game.use_selected())
@@ -217,8 +218,8 @@ class GameScreen(Screen):
             if k == "joy":
                 w.home_frac = (cx, cy)
                 w.base_r = BASE_SIZE["joy"] * H / 2 * sc * bs
-                rx = min(W * 0.5, cx * W + w.base_r * 2.6)
-                w.pos, w.size = (0, 0), (rx, min(H * 0.75, cy * H + w.base_r * 2.4))
+                rx = min(W * 0.45, cx * W + w.base_r * 2.6)
+                w.pos, w.size = (0, 0), (rx, min(H * 0.6, cy * H + w.base_r * 2.4))
                 w._idle()
                 continue
             if k == "hotbar":
@@ -233,7 +234,7 @@ class GameScreen(Screen):
             if k in BOX_SIZE:
                 bw, bh = BOX_SIZE[k]
                 if k == "msg":
-                    bw = 0.46 * W / H
+                    bw = 0.5 * W / H
                 w.size = (bw * H * sc, bh * H * sc)
                 w.center = (cx * W, cy * H)
                 if k == "msg":
@@ -244,15 +245,16 @@ class GameScreen(Screen):
                 vis = k not in hidden
                 w.opacity = 1 if vis else 0
                 w.disabled = not vis
+                if not vis:
+                    w.x = -10 * W          # gizli öğe dokunuşları yutmasın (Kivy devre dışı öğe de dokunuş alır)
                 continue
             s = BASE_SIZE[k] * H * sc * bs
             w.size = (s, s)
             w.center = (cx * W, cy * H)
-        cp = self.clock_plate
-        self.tags_lbl.size = (0.6 * H, 0.2 * H)
+        self.tags_lbl.size = (0.42 * H, 0.2 * H)
         self.tags_lbl.text_size = self.tags_lbl.size
         self.tags_lbl.font_size = 0.03 * H
-        self.tags_lbl.pos = (cp.right - self.tags_lbl.width, cp.y - self.tags_lbl.height - dp(2))
+        self.tags_lbl.pos = (W - 0.014 * H - self.tags_lbl.width, H * 0.36)
 
     def edit_layout(self):
         if self.edit is not None or self.game is None:
@@ -332,11 +334,13 @@ class GameScreen(Screen):
         if on and self.build_bar.parent is None:
             for w in (self.hotbar_box, self.hint, self.btn_build, self.btn_bag):
                 w.opacity, w.disabled = 0, True
+                w.x -= 10 * self.root.width
             self.root.add_widget(self.build_bar)
         elif not on and self.build_bar.parent is not None:
             self.root.remove_widget(self.build_bar)
             for w in (self.hotbar_box, self.hint, self.btn_build, self.btn_bag):
                 w.opacity, w.disabled = 1, False
+            self.relayout()
 
     def _select_hotbar(self, slot):
         self.game.hotbar_index = slot.index

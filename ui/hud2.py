@@ -26,7 +26,7 @@ EDIT_NAMES = {"joy": "Hareket", "act": "Vur / Topla", "use": "Kullan", "block": 
 HIDEABLE = ("msg", "equip", "journal", "pause", "minimap", "coords", "mp", "clock", "chat")
 BASE_SIZE = {"joy": 0.34, "act": 0.27, "use": 0.185, "block": 0.155, "dodge": 0.155,
              "build": 0.135, "bag": 0.135}       # ekran yüksekliğinin kesri (kare/yuvarlak)
-BOX_SIZE = {"msg": (0.95, 0.2), "equip": (0.25, 0.085), "journal": (0.25, 0.085), "pause": (0.085, 0.085),
+BOX_SIZE = {"msg": (0.95, 0.14), "equip": (0.25, 0.085), "journal": (0.25, 0.085), "pause": (0.085, 0.085),
             "minimap": (0.3, 0.3), "coords": (0.27, 0.058), "mp": (0.5, 0.075), "clock": (0.34, 0.105),
             "chat": (0.1, 0.1)}                  # (genişlik, yükseklik), yükseklik biriminde
 HOTBAR_N = 9
@@ -83,7 +83,7 @@ def default_layout(W, H, left=False):
     cw, ch = BOX_SIZE["clock"][0] * h, BOX_SIZE["clock"][1] * h
     put("clock", W - m - mm - 0.012 * h - cw / 2, H - m - bh - 0.012 * h - ch / 2)
     put("mp", m + BOX_SIZE["mp"][0] * h / 2, H - 0.43 * h)
-    put("msg", W / 2, H - 0.13 * h)
+    put("msg", W / 2, 0.66 * h)
     if left:                                   # sol el: yatay ayna (yalnızca alt kontroller)
         for k in ("act", "use", "block", "dodge", "joy"):
             L[k][0] = 1 - L[k][0]
@@ -384,12 +384,12 @@ class LayoutEditor(FloatLayout):
     def on_touch_down(self, t):
         if self.bar.collide_point(*t.pos):
             return super().on_touch_down(t)
-        for k, (m, c) in self.marks.items():
-            if m.collide_point(*t.pos):
-                self.sel = k
-                self._drag = (k, t.x - m.center_x, t.y - m.center_y)
-                self._sync()
-                return True
+        hits = [(m.width * m.height, k, m) for k, (m, c) in self.marks.items() if m.collide_point(*t.pos)]
+        if hits:
+            _, k, m = min(hits, key=lambda h: h[0])      # üst üste binenlerde en küçüğü (en özel olanı)
+            self.sel = k
+            self._drag = (k, t.x - m.center_x, t.y - m.center_y)
+            self._sync()
         return True
 
     def on_touch_move(self, t):

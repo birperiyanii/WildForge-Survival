@@ -20,7 +20,7 @@ jobs:
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq xvfb libgl1-mesa-dri libgl1 libmtdev1 > /dev/null
-          pip install -q "kivy[base]==2.3.0" pillow
+          pip install -q "kivy[base]==2.3.0" pillow pytest
       - name: Testler
         run: python -m unittest tests.test_core tests.test_biomes tests.test_underground tests.test_v030 tests.test_multiplayer 2>&1 | tail -5
       - name: Oyunu aç ve ekran görüntüsü al

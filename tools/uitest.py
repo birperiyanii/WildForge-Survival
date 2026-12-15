@@ -287,6 +287,16 @@ class Tester(main.WildForgeApp):
         gs = self.game_screen
         g = gs.game
         yield 1.0
+        Window.screenshot(name=os.path.join(OUT, "game%s.png" % TAG))
+        for nm in ("minimap", "btn_pause", "btn_journal", "coord_plate", "btn_dodge"):
+            w = getattr(gs, nm)
+            extra = ""
+            if hasattr(w, "_ring"):
+                extra = " ring=%s/%s" % (tuple(w._ring.pos), tuple(w._ring.size))
+            if hasattr(w, "_ic"):
+                extra = " ikon=%s/%s bg=%s" % (tuple(w._ic.pos), tuple(w._ic.size), tuple(w._bg.pos))
+            log("KONUM %s pos=%s size=%s%s" % (nm, tuple(int(v) for v in w.pos), tuple(int(v) for v in w.size), extra))
+        log("KONUM pencere=%s root=%s" % (Window.size, tuple(gs.root.size)))
         # temiz bir alan
         from game.biomes import GRASS
         p = g.player

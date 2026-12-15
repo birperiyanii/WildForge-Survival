@@ -82,6 +82,7 @@ class Tester(main.WildForgeApp):
         self.results = []
         self.gen = self.script()
         Clock.schedule_once(self.step, 2.5)
+        Clock.schedule_once(lambda dt: (log("ZAMAN AŞIMI: test 240 sn içinde bitmedi"), self.finish()), 240)
         return root
 
     # ------------------------------------------------------------ yardımcılar
@@ -138,6 +139,7 @@ class Tester(main.WildForgeApp):
             return "?"
 
     def step(self, dt):
+        self._steps = getattr(self, "_steps", 0) + 1
         try:
             wait = next(self.gen)
         except StopIteration:
@@ -152,11 +154,13 @@ class Tester(main.WildForgeApp):
         Clock.schedule_once(self.step, max(0.45, wait if wait is not None else 0.45))
 
     def finish(self):
+        if getattr(self, "_done", False):
+            return
+        self._done = True
         fails = [r for r in self.results if not r[1]]
         log("\nSONUÇ: %d adım, %d geçti, %d kaldı (pencere %dx%d)" % (
             len(self.results), len(self.results) - len(fails), len(fails), Window.width, Window.height))
         REPORT.close()
-        App.get_running_app().stop()
         os._exit(min(100, len(fails)))
 
     # ------------------------------------------------------------ senaryo

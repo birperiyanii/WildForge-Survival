@@ -1,0 +1,244 @@
+"""v0.5.1 Duraklat menüsü (görsel 2) için pixel art arayüz parçaları.
+
+Renkler referans görselin analiz notlarından (hex) alınmıştır. Hepsi 3× büyütülmüş piksel ızgarasıdır
+(diğer ui_* parçalarıyla aynı piksel boyu). Çalıştır: python3 tools/make_v051_ui.py"""
+
+import os
+from PIL import Image
+
+OUT = os.path.join(os.path.dirname(__file__), "..", "assets", "sprites")
+S = 3
+
+
+def h(x, a=255):
+    x = x.lstrip("#")
+    return (int(x[0:2], 16), int(x[2:4], 16), int(x[4:6], 16), a)
+
+
+def save(name, im):
+    im.resize((im.width * S, im.height * S), Image.NEAREST).save(os.path.join(OUT, name + ".png"))
+
+
+def rect(im, x0, y0, x1, y1, c):
+    for y in range(y0, y1):
+        for x in range(x0, x1):
+            im.putpixel((x, y), c)
+
+
+def button(name, frame, rim, light, main, shade, down=False):
+    """16×16: koyu dış çizgi, altın kenar, üst/sol ışık, ana yüzey, alt gölge (basılıyken ters)."""
+    im = Image.new("RGBA", (16, 16), (0, 0, 0, 0))
+    rect(im, 0, 0, 16, 16, frame)
+    rect(im, 1, 1, 15, 15, rim)
+    rect(im, 2, 2, 14, 14, main)
+    if down:
+        rect(im, 2, 2, 14, 4, shade)
+        rect(im, 2, 12, 14, 14, light)
+    else:
+        rect(im, 2, 2, 14, 3, light)
+        rect(im, 2, 2, 3, 12, light)
+        rect(im, 2, 11, 14, 14, shade)
+    for x, y in ((2, 2), (13, 2), (2, 13), (13, 13)):
+        im.putpixel((x, y), h("f4d06f"))
+    save(name + ("_down" if down else ""), im)
+
+
+def inset(name, fill, edge, dark):
+    """Gömme koyu ahşap kutu (bilgi şeridi, dünya kutusu, ses kutusu)."""
+    im = Image.new("RGBA", (12, 12), (0, 0, 0, 0))
+    rect(im, 0, 0, 12, 12, dark)
+    rect(im, 1, 1, 11, 11, edge)
+    rect(im, 2, 2, 11, 11, fill)
+    rect(im, 1, 11, 12, 12, h("7a5130"))
+    rect(im, 11, 1, 12, 12, h("7a5130"))
+    save(name, im)
+
+
+def banner():
+    """Başlık bandı: koyu zemin, kalın altın/bronz kenar."""
+    im = Image.new("RGBA", (16, 16), (0, 0, 0, 0))
+    rect(im, 0, 0, 16, 16, h("1a0d04"))
+    rect(im, 1, 1, 15, 15, h("e2b25f"))
+    rect(im, 2, 2, 14, 14, h("a8793a"))
+    rect(im, 3, 3, 13, 13, h("1a0d04"))
+    rect(im, 4, 4, 12, 12, h("3b210e"))
+    rect(im, 4, 4, 12, 5, h("4e2d14"))
+    save("ui_pause_banner", im)
+
+
+def frame():
+    """Ana çerçeve: koyu ceviz dış kenar, altın iç çizgi, orta kahve yüzey, altın köşe süsleri."""
+    n = 24
+    im = Image.new("RGBA", (n, n), (0, 0, 0, 0))
+    rect(im, 0, 0, n, n, h("1e0e04"))
+    rect(im, 1, 1, n - 1, n - 1, h("4a2511"))
+    rect(im, 1, 1, n - 1, 2, h("6d3a1b"))
+    rect(im, 1, 1, 2, n - 1, h("6d3a1b"))
+    rect(im, 1, n - 2, n - 1, n - 1, h("2b1408"))
+    rect(im, 4, 4, n - 4, n - 4, h("c99a4a"))
+    rect(im, 5, 5, n - 5, n - 5, h("2b1408"))
+    rect(im, 6, 6, n - 6, n - 6, h("7a4f2a"))
+    rect(im, 6, 6, n - 6, 7, h("8a5d33"))
+    gold, gl = h("e2b25f"), h("a8793a")
+    for cx, cy in ((0, 0), (n - 5, 0), (0, n - 5), (n - 5, n - 5)):
+        rect(im, cx, cy, cx + 5, cy + 5, h("1e0e04"))
+        rect(im, cx + 1, cy + 1, cx + 4, cy + 4, gold)
+        im.putpixel((cx + 2, cy + 2), gl)
+    save("ui_pause_frame", im)
+
+
+def icon(name, rows, pal):
+    """rows: 16 satırlık karakter ızgarası; pal: karakter → renk."""
+    im = Image.new("RGBA", (16, 16), (0, 0, 0, 0))
+    for y, r in enumerate(rows):
+        for x, ch in enumerate(r):
+            if ch in pal:
+                im.putpixel((x, y), pal[ch])
+    im.resize((64, 64), Image.NEAREST).save(os.path.join(OUT, "ui_ic_" + name + ".png"))
+
+
+K = h("2a170b")
+ICONS = {
+    "clock": ([
+        "................",
+        ".....KKKKKK.....",
+        "...KKwwwwwwKK...",
+        "..KwwwwKwwwwwK..",
+        "..KwwwwKwwwwwK..",
+        ".KwwwwwKwwwwwwK.",
+        ".KwwwwwKwwwwwwK.",
+        ".KwwwwwKKKKwwwK.",
+        ".KwwwwwwwwwwwwK.",
+        ".KwwwwwwwwwwwwK.",
+        "..KwwwwwwwwwwK..",
+        "..KwwwwwwwwwwK..",
+        "...KKwwwwwwKK...",
+        ".....KKKKKK.....",
+        "................",
+        "................"], {"K": K, "w": h("f6ebd7")}),
+    "heart": ([
+        "................",
+        "................",
+        "..KKKK...KKKK...",
+        ".KrrllK.KrrrrK..",
+        "KrrlllrKrrrrrrK.",
+        "KrrllrrrrrrrrrK.",
+        "KrrrrrrrrrrrrrK.",
+        "KrrrrrrrrrrrrdK.",
+        ".KrrrrrrrrrrdK..",
+        "..KrrrrrrrrdK...",
+        "...KrrrrrrdK....",
+        "....KrrrrdK.....",
+        ".....KrrdK......",
+        "......KdK.......",
+        ".......K........",
+        "................"], {"K": K, "r": h("e0353d"), "l": h("ff8a8a"), "d": h("9e1c22")}),
+    "pine": ([
+        ".......K........",
+        "......KgK.......",
+        ".....KgggK......",
+        "....KgggggK.....",
+        ".....KgggK......",
+        "....KgggggK.....",
+        "...KgggggggK....",
+        "....KgggggK.....",
+        "...KgggggggK....",
+        "..KgggggggggK...",
+        ".KgggggggggggK..",
+        "..KKKKKbKKKKK...",
+        "......KbK.......",
+        "......KbK.......",
+        "......KKK.......",
+        "................"], {"K": K, "g": h("45a84a"), "b": h("7a4a22")}),
+    "copy": ([
+        "................",
+        "....KKKKKKKK....",
+        "....KwwwwwwK....",
+        "....KwwwwwwK....",
+        ".KKKKKKKKwwK....",
+        ".KwwwwwwKwwK....",
+        ".KwwwwwwKwwK....",
+        ".KwwwwwwKwwK....",
+        ".KwwwwwwKwwK....",
+        ".KwwwwwwKKKK....",
+        ".KwwwwwwK.......",
+        ".KwwwwwwK.......",
+        ".KKKKKKKK.......",
+        "................",
+        "................",
+        "................"], {"K": K, "w": h("e9dcc2")}),
+    "play2": ([
+        "................",
+        "..KK............",
+        "..KyKK..........",
+        "..KyyyKK........",
+        "..KyyyyyKK......",
+        "..KyyyyyyyKK....",
+        "..KyyyyyyyyyKK..",
+        "..KyyyyyyyyyyyK.",
+        "..KoooooooooooK.",
+        "..KoooooooooKK..",
+        "..KoooooooKK....",
+        "..KoooooKK......",
+        "..KoooKK........",
+        "..KoKK..........",
+        "..KK............",
+        "................"], {"K": h("5a3a05"), "y": h("f7d24a"), "o": h("d9a520")}),
+    "dog": ([
+        "................",
+        ".KKK......KKK...",
+        "KbbbK....KbbbK..",
+        "KbbbKKKKKKbbbK..",
+        "KbbKttttttKbbK..",
+        ".KKttttttttKK...",
+        "..KtKKttKKtK....",
+        "..KtKwttKwtK....",
+        "..KttttttttK....",
+        "..KtccKKcctK....",
+        "..KtcKKKKctK....",
+        "...KccKKccK.....",
+        "...KcccrccK.....",
+        "....KKKKKK......",
+        "................",
+        "................"], {"K": K, "b": h("8a4a1e"), "t": h("d9944a"), "c": h("f6e3c4"),
+                             "w": h("ffffff"), "r": h("e0606a")}),
+    "handshake": ([
+        "......KKKK......",
+        ".....K....K.....",
+        "....K.KKKK.K....",
+        "......K..K......",
+        ".......KK.......",
+        "................",
+        "KK...........KK.",
+        "KsK.KKKKKK..KsK.",
+        "KsKKccccccK.KsK.",
+        "KsKccKccKccKKsK.",
+        "KsKcKccKccKcKsK.",
+        "KsKccccccccccsK.",
+        "KsK.KccccccK.sK.",
+        "KK...KKKKKK..KK.",
+        "................",
+        "................"], {"K": h("15293e"), "s": h("5b92c7"), "c": h("f0c58a")}),
+}
+
+
+def main():
+    pal = {
+        "ui_pbtn_green": ("163f1a", "c99a4a", "5ec468", "389e44", "236b2c"),
+        "ui_pbtn_wood": ("3e220c", "c99a4a", "d2985c", "b67b42", "7d4e22"),
+        "ui_pbtn_blue": ("15293e", "7fa9d4", "5b92c7", "3a6fa3", "24496e"),
+        "ui_pbtn_red": ("470e09", "c99a4a", "e35b4e", "c4382b", "851f16"),
+    }
+    for name, cols in pal.items():
+        c = [h(x) for x in cols]
+        button(name, *c)
+        button(name, *c, down=True)
+    inset("ui_pause_inset", h("4a2a12"), h("2f1808"), h("1e0e04"))
+    banner()
+    frame()
+    for name, (rows, p) in ICONS.items():
+        icon(name, rows, p)
+
+
+if __name__ == "__main__":
+    main()

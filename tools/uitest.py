@@ -370,6 +370,23 @@ class Tester(main.WildForgeApp):
                 for i_ in range(6):                  # birkaç tarif seçili olsun diye tıkla ve yeniden çek
                     yield 0.3
                 Window.screenshot(name=os.path.join(OUT, "inventory_b%s.png" % TAG))
+                pan.dismiss()
+                yield 0.5
+                yield from self.T(gs.btn_pause)
+                yield 1.0
+                Window.screenshot(name=os.path.join(OUT, "pause_b%s.png" % TAG))
+                pm_ = modal()
+                self.ok("Duraklat menüsü açıldı", pm_ is not None and pm_.__class__.__name__ == "PauseMenu")
+                for t_ in ("Evcil Hayvanlar", "Devam Et", "Ayarlar", "Kaydet", "Son Kaydı Yükle", "Kaydet ve Ana Menü",
+                           "Arkadaşını Davet Et (Wi-Fi)", "Karakter", "Market"):
+                    self.ok("Duraklat: '%s' düğmesi var" % t_, pm_ is not None and find(pm_, text=t_) is not None)
+                if pm_ is not None:
+                    ws = [w for w in walk(pm_) if w.get_root_window() is not None and w is not pm_]
+                    out = [w for w in ws if w.x < -1 or w.y < -1 or w.right > Window.width + 1 or w.top > Window.height + 1]
+                    self.ok("Duraklat: hiçbir öğe ekran dışına taşmıyor", not out, str([type(w).__name__ for w in out][:5]))
+                    yield from self.T(find(pm_, text="Devam Et"))
+                    yield 0.5
+                    self.ok("Duraklat > Devam Et kapatır", modal() is None)
                 self.finish()
                 return
             cb = pan.craft
@@ -480,6 +497,10 @@ class Tester(main.WildForgeApp):
                 yield from self.T(find(m, text="Beni Göster"))
                 yield 0.2
             if cls == "PauseMenu":
+                try:
+                    Window.screenshot(name=os.path.join(OUT, "pause%s.png" % TAG))
+                except Exception:
+                    pass
                 yield from self.T(find(m, text="Kaydet"))
                 yield 0.4
                 self.ok("Duraklat > Kaydet", self.store.list() != [])
@@ -1000,7 +1021,7 @@ class Tester(main.WildForgeApp):
         yield 0.7
         pm = modal()
         if pm is not None:
-            yield from self.T(find(pm, text="Evcil"))
+            yield from self.T(find(pm, text="Evcil Hayvanlar"))
             yield 0.9
             self.ok("Duraklat > Evcil Hayvanlar", modal() is not None and modal().__class__.__name__ == "PetsPanel")
             yield from close_modal()

@@ -568,121 +568,6 @@ class ChestPanel(BasePanel):
 
 
 # ---------------------------------------------------------------- duraklatma / ölüm
-class PauseMenu(BasePanel):
-    """v0.5.1 (görsel 2): başlık, bilgi şeridi; solda dünya ve karakter kutusu, evcil/karakter/market,
-    davet, ses ve parlaklık; sağda büyük Devam Et, Ayarlar, Kaydet / Son Kaydı Yükle, Kaydet ve Ana Menü."""
-
-    def __init__(self, screen, **kw):
-        super().__init__(screen, size_hint=(0.8, 0.94), **kw)
-        from kivy.clock import Clock as _Clock
-        from ui.theme import IconButton, WoodSlider
-        g = self.game
-        from game.modes import MODES
-        self.root_box.padding = (dp(20), dp(10))
-        self.root_box.spacing = dp(6)
-        self.root_box.add_widget(title_label("Oyun Duraklatıldı"))
-        info = Label(markup=True, font_size=sp(14), size_hint_y=None, height=dp(30), color=TEXT_LIGHT)
-        info.text = "[b]%s[/b] · %s   ·   Seed: [b]%d[/b]   ·   Keşfedilen bölge: [b]%d[/b] chunk   ·   Bölge: [b]%s[/b]" % (
-            g.world_name, MODES[g.mode]["name"], g.seed, len(g.world.explored), g.biome_name())
-        info.bind(size=lambda l, s_: setattr(l, "text_size", s_))
-        info.halign = "center"
-        info.shorten = True
-        bar = BoxLayout(size_hint_y=None, height=dp(36), padding=(dp(10), dp(2)))
-        panel_bg_(bar)
-        bar.add_widget(info)
-        self.root_box.add_widget(bar)
-        later = lambda f: (lambda: _Clock.schedule_once(lambda dt: f(), 0.15))
-        sess = getattr(screen, "session", None)
-        client = getattr(g, "is_client", False)
-        body = BoxLayout(spacing=dp(12))
-        left = BoxLayout(orientation="vertical", spacing=dp(6))
-        box = BoxLayout(orientation="vertical", size_hint_y=None, height=dp(78), padding=(dp(12), dp(4)))
-        panel_bg_(box)
-        p = g.player
-        st = screen.cond_btn.text if hasattr(screen, "cond_btn") else ""
-        box.add_widget(Label(text="[b]Dünya & Karakter[/b]", markup=True, color=GOLD_TXT, font_size=sp(15),
-                             size_hint_y=None, height=dp(24)))
-        lb = Label(text="%s   ·   X: %d, Y: %d\n%s" % (g.clock_text(), int(p.x // 32), -int(p.y // 32), st),
-                   markup=True, font_size=sp(14), color=TEXT_LIGHT, halign="center")
-        box.add_widget(lb)
-        left.add_widget(box)
-
-        def ib(icon, text, fn, kind="wood", h=44):
-            b = IconButton(icon, text, kind=kind, size_hint_y=None, height=dp(h))
-            b.bind(on_release=lambda btn, f=fn: self._run(f))
-            return b
-        if not client:
-            row = BoxLayout(size_hint_y=None, height=dp(44), spacing=dp(6))
-            row.add_widget(ib("paw", "Evcil", later(screen.open_pets)))
-            row.add_widget(ib("person", "Karakter", later(screen.open_character)))
-            row.add_widget(ib("store", "Market", later(screen.open_market)))
-            left.add_widget(row)
-            from game.net.session import mp_allowed
-            if sess is not None:
-                row2 = BoxLayout(size_hint_y=None, height=dp(44), spacing=dp(6))
-                row2.add_widget(ib("globe", "Çok Oyunculu (Host)", later(screen.open_host_panel)))
-                row2.add_widget(ib("chat", "Sohbet", later(screen.open_chat)))
-                left.add_widget(row2)
-            elif mp_allowed(g.mode):
-                row2 = BoxLayout(size_hint_y=None, height=dp(44), spacing=dp(6))
-                inv = ib("globe", "Arkadaşını Davet Et (Wi-Fi)", screen.invite_lan)
-                inv.restyle("green")
-                row2.add_widget(inv)
-                if hasattr(screen, "invite_bt"):
-                    row2.add_widget(ib("bluetooth", "Bluetooth", screen.invite_bt))
-                left.add_widget(row2)
-        else:
-            left.add_widget(ib("chat", "Sohbet", later(screen.open_chat)))
-        app = screen.app
-        snd = BoxLayout(orientation="vertical", padding=(dp(12), dp(4)), spacing=dp(2))
-        panel_bg_(snd)
-        for name, key, lo, hi in (("Müzik & Ses", "volume", 0, 1), ("Parlaklık", "brightness", 0.6, 1.4)):
-            snd.add_widget(Label(text=name, color=GOLD_TXT, bold=True, font_size=sp(14), size_hint_y=None,
-                                 height=dp(18), halign="left", text_size=(dp(300), None)))
-            sl = WoodSlider(min=lo, max=hi, value=app.settings[key], size_hint_y=None, height=dp(30))
-            sl.bind(value=lambda w, v, k=key: app.set_setting(k, round(v, 2)))
-            snd.add_widget(sl)
-        left.add_widget(snd)
-        body.add_widget(left)
-        right = BoxLayout(orientation="vertical", spacing=dp(8))
-        cont = IconButton("play", "Devam Et", kind="green", size_hint_y=None, height=dp(78))
-        cont.font_scale = 1.3
-        cont.bind(on_release=lambda *a: self.dismiss())
-        right.add_widget(cont)
-        right.add_widget(ib("gear", "Ayarlar", lambda: screen.app.open_settings_panel(screen), h=50))
-        if not client:
-            row3 = BoxLayout(size_hint_y=None, height=dp(56), spacing=dp(8))
-            row3.add_widget(ib("save", "Kaydet", screen.save_game, h=56))
-            if g.mode != "brutal" and sess is None:
-                row3.add_widget(ib("reload", "Son Kaydı Yükle", screen.load_game, h=56))
-            right.add_widget(row3)
-        right.add_widget(Widget())
-        right.add_widget(ib("exit", "Kaydet ve Ana Menü" if not client else "Dünyadan Ayrıl", screen.to_menu,
-                            kind="red", h=56))
-        body.add_widget(right)
-        self.root_box.add_widget(body)
-        if g.mode == "creative":
-            row = BoxLayout(size_hint_y=None, height=dp(40), spacing=dp(6))
-            for key, label in (("needs", "Açlık"), ("hostile", "Tehditler")):
-                on = g.rules[key]
-                t = flat_button("%s: %s" % (label, "Açık" if on else "Kapalı"), style="green" if on else "wood",
-                                font_size=sp(13))
-                t.bind(on_release=lambda btn, k=key, lb=label: self._toggle(btn, k, lb))
-                row.add_widget(t)
-            self.root_box.add_widget(row)
-
-    def _toggle(self, btn, key, label):
-        g = self.game
-        g.set_option(key, not g.rules[key])
-        on = g.rules[key]
-        btn.text = "%s: %s" % (label, "Açık" if on else "Kapalı")
-
-    def _run(self, fn):
-        if fn is not self.dismiss:
-            self.dismiss()
-        fn()
-
-
 class CampfirePanel(BasePanel):
     def __init__(self, screen, fire, **kw):
         super().__init__(screen, size_hint=(0.5, 0.7), **kw)
@@ -893,3 +778,6 @@ class DeathPanel(BasePanel):
         else:
             self.game.respawn()
             self.dismiss()
+
+
+from .pause import PauseMenu  # noqa: E402,F401  (v0.5.1: görsel 2 birebir)

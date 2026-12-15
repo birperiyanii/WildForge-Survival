@@ -76,7 +76,7 @@ class TransportMixin:
         self.boat = obj["id"]
         p = self.player
         p.x, p.y = (obj["tx"] + 0.5) * TILE, (obj["ty"] + 0.5) * TILE
-        self.msg("%s'e bindin. Kıyıya bakıp Vur/Topla ile in." % BOATS[obj["kind"]]["name"], 3)
+        self.msg("Bindin (%s). Kıyıya bakıp Vur/Topla ile in." % BOATS[obj["kind"]]["name"], 3)
         self.sound("splash")
 
     def boat_obj(self):

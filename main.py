@@ -634,8 +634,8 @@ class GameScreen(Screen):
                                                                                           g.biome_name())
         else:
             w_ = g.weather()                     # v0.5.0 mevsim ve hava olayı
-            head = "%s\n[color=c8e0a0]%s[/color] · [color=f0d890]%s[/color]%s" % (
-                g.clock_text() + (" · Gece" if g.is_night() else ""), g.biome_name(), g.season_name,
+            head = "%s · [color=f0d890]%s[/color]\n[color=c8e0a0]%s[/color]%s%s" % (
+                g.clock_text(), g.season_name, g.biome_name(), " · Gece" if g.is_night() else "",
                 (" · [color=a8d0f0]%s[/color]" % w_["name"]) if w_ else "")
             ev = g.event_id()
             if ev:

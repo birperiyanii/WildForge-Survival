@@ -1105,10 +1105,15 @@ class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, Villa
 
     def placement_preview(self):
         it = self.selected_item()
-        if not it or ITEMS[it]["cat"] != "placeable":
-            return None
+        if not it or ITEMS[it]["cat"] != "placeable" or not ITEMS[it].get("place"):
+            return None                       # kamp seti gibi tek seferde kurulan eşyalarda önizleme yok
         kind = ITEMS[it]["place"]
         tx, ty = self.front_tile()
+        if ITEMS[it].get("boat"):             # v0.5.0 sal/tekne: yalnızca suya
+            from .transport import BOATS
+            t = self.world.tile_at(tx, ty)
+            ok = t in (WATER, DEEP, MARSH) and (t != DEEP or BOATS[kind]["deep"]) and self.world.obj_at(tx, ty) is None
+            return kind, tx, ty, ok
         return kind, tx, ty, self._placement_ok(kind, tx, ty)
 
     def _placement_ok(self, kind, tx, ty):

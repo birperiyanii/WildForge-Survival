@@ -127,7 +127,7 @@ class ExploreMixin:
             book[aid] = {"day": self.day, "where": where}
             nm, r, cat, story = ARTIFACTS[aid]
             self.journal_event("Tarihî eser bulundu: %s" % nm)
-            self.msg("Tarihî eser: %s (%s) — koleksiyona eklendi" % (nm, ART_RAR[r]), 4)
+            self.msg("Eser bulundu: %s (%s)" % (nm, ART_RAR[r]), 4)
             self.sound("discover")
         self.stat_add("artifacts", 1)
 

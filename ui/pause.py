@@ -123,6 +123,16 @@ class PButton(ButtonBehavior, Widget):
             return
         gap = 14 * k if self.icon else 0
         sw = self.sub.texture_size[0] if self.sub else 0
+        room = self.width - (18 * k if self.align == "left" else 0) - 16 * k - ic - gap
+        if max(tw, sw) > room > 0:              # yazı düğmeye sığmıyorsa küçülür (taşma yok)
+            f = room / float(max(tw, sw))
+            self.lbl.font_size *= f
+            self.lbl.texture_update()
+            tw, th = self.lbl.texture_size
+            if self.sub:
+                self.sub.font_size *= f
+                self.sub.texture_update()
+                sw = self.sub.texture_size[0]
         group = ic + gap + max(tw, sw)
         x0 = self.center_x - group / 2.0 if self.align == "center" else self.x + 18 * k
         if self.icon:
@@ -244,24 +254,70 @@ class Deco(Widget):
                 Triangle(points=[tipx + (ins if left else -ins), y + h / 2.0, base, y + h * 0.2, base, y + h * 0.8])
 
 
-class PauseMenu(BasePanel):
+class RefPanel(BasePanel):
+    """Referans görsele birebir pencere: öğeler tasarım koordinatlarında (görsel pikseli) verilir ve pencereye tek
+    ölçekle sığdırılır. Yazılar kutusuna sığmazsa küçülür (hiçbir yazı kutusundan taşmaz)."""
+    REF_W, REF_H = REF_W, REF_H
+    DW, DH = DW, DH
+
     def __init__(self, screen, **kw):
         from kivy.core.window import Window as _W
-        k0 = min(_W.width / REF_W, _W.height / REF_H)
+        k0 = min(_W.width / self.REF_W, _W.height / self.REF_H)
         kw.setdefault("size_hint", (None, None))
-        kw.setdefault("size", (DW * k0, DH * k0))
+        kw.setdefault("size", (self.DW * k0, self.DH * k0))
         super().__init__(screen, **kw)
-        self.background_color = (1, 1, 1, 0)       # çerçeve kendimiz çiziyoruz (görseldeki çerçeve)
+        self.background_color = (1, 1, 1, 0)
         self.remove_widget(self.root_box)
-        g = self.game
         self.items = []
         self.design = FloatLayout()
         self.add_widget(self.design)
 
-        def put(w, rect, fs=None):
-            self.design.add_widget(w)
-            self.items.append((w, rect, fs))
-            return w
+    def put(self, w, rect, fs=None):
+        self.design.add_widget(w)
+        self.items.append((w, rect, fs))
+        return w
+
+    def start_fit(self):
+        self.design.bind(pos=self._fit, size=self._fit)
+
+    def _fit(self, *a):
+        d = self.design
+        if d.width < 10:
+            return
+        DW, DH = self.DW, self.DH
+        k = min(d.width / DW, d.height / DH)
+        ox = d.x + (d.width - DW * k) / 2.0
+        oy = d.y + (d.height - DH * k) / 2.0
+        try:
+            ts = self.screen.app.settings.get("text_scale", 1.0)
+        except Exception:
+            ts = 1.0
+        for w, (x, y, ww, hh), fs in self.items:
+            w.size_hint = (None, None)
+            w.size = (ww * k, hh * k)
+            w.pos = (ox + x * k, oy + (DH - y - hh) * k)
+            if hasattr(w, "set_k"):
+                w.set_k(k)
+            if isinstance(w, PButton):
+                w.ts = ts
+                w.k = k
+                w._lay()
+            elif hasattr(w, "k"):
+                w.k = k
+            elif isinstance(w, Label) and fs:
+                w.font_size = fs * k * ts
+                w.text_size = (None, None)
+                w.texture_update()
+                if w.texture_size[0] > w.width > 0:
+                    w.font_size *= w.width / float(w.texture_size[0] + 2)
+                w.text_size = w.size
+
+
+class PauseMenu(RefPanel):
+    def __init__(self, screen, **kw):
+        super().__init__(screen, **kw)
+        g = self.game
+        put = self.put
         later = lambda f: (lambda: Clock.schedule_once(lambda dt: f(), 0.15))
         sess = getattr(screen, "session", None)
         client = getattr(g, "is_client", False)
@@ -284,7 +340,7 @@ class PauseMenu(BasePanel):
                        halign="center"), (338, 116, 312, 40), 22)
         put(text_label("•", halign="center"), (650, 116, 20, 40), 22)
         put(Icon("pine"), (676, 124, 24, 24))
-        put(text_label("Bölge: [color=ffffff]%s[/color]" % g.biome_name()), (706, 116, 182, 40), 22)
+        put(text_label("Bölge: [color=ffffff]%s[/color]" % g.biome_name()), (706, 116, 186, 40), 22)
 
         # ---- sol: Dünya & Karakter kutusu
         put(Box("ui_pause_inset", border=12, disp=6), (38, 188, 406, 133))
@@ -359,47 +415,20 @@ class PauseMenu(BasePanel):
         cont = put(PButton("green", "play2", "Devam Et", 34, 44), (491, 186, 406, 122))
         cont.bind(on_release=lambda *a: self.dismiss())
         self.btn_continue = cont
-        st_ = put(PButton("wood", "gear", "Ayarlar", 27, 34), (491, 324, 406, 72))
+        st_ = put(PButton("wood", "gear2", "Ayarlar", 27, 34), (491, 324, 406, 72))
         st_.bind(on_release=lambda *a: self._run(lambda: screen.app.open_settings_panel(screen)))
         if not client:
             can_load = g.mode != "brutal" and sess is None
-            sv = put(PButton("wood", "save", "Kaydet", 21, 36, lay="stack"),
+            sv = put(PButton("wood", "save2", "Kaydet", 21, 36, lay="stack"),
                      (491, 416, 193 if can_load else 406, 96))
             sv.bind(on_release=lambda *a: self._run(screen.save_game))
             if can_load:
-                ld = put(PButton("wood", "reload", "Son Kaydı Yükle", 21, 36, lay="stack"), (701, 416, 196, 96))
+                ld = put(PButton("wood", "reload2", "Son Kaydı Yükle", 21, 36, lay="stack"), (701, 416, 196, 96))
                 ld.bind(on_release=lambda *a: self._run(screen.load_game))
-        ex = put(PButton("red", "exit", "Kaydet ve Ana Menü" if not client else "Dünyadan Ayrıl", 26, 36),
+        ex = put(PButton("red", "door", "Kaydet ve Ana Menü" if not client else "Dünyadan Ayrıl", 26, 36),
                  (491, 527, 406, 76))
         ex.bind(on_release=lambda *a: self._run(screen.to_menu))
-        self.design.bind(pos=self._fit, size=self._fit)
-
-    def _fit(self, *a):
-        d = self.design
-        if d.width < 10:
-            return
-        k = min(d.width / DW, d.height / DH)
-        ox = d.x + (d.width - DW * k) / 2.0
-        oy = d.y + (d.height - DH * k) / 2.0
-        try:
-            ts = self.screen.app.settings.get("text_scale", 1.0)
-        except Exception:
-            ts = 1.0
-        for w, (x, y, ww, hh), fs in self.items:
-            w.size_hint = (None, None)
-            w.size = (ww * k, hh * k)
-            w.pos = (ox + x * k, oy + (DH - y - hh) * k)
-            if isinstance(w, Box):
-                w.set_k(k)
-            if isinstance(w, PButton):
-                w.ts = ts
-                w.k = k
-                w._lay()
-            elif isinstance(w, PSlider):
-                w.k = k
-            elif isinstance(w, Label) and fs:
-                w.font_size = fs * k * ts
-                w.text_size = w.size
+        self.start_fit()
 
     def _copy_seed(self):
         try:

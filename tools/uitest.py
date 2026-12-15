@@ -387,6 +387,16 @@ class Tester(main.WildForgeApp):
                     yield from self.T(find(pm_, text="Devam Et"))
                     yield 0.5
                     self.ok("Duraklat > Devam Et kapatır", modal() is None)
+                yield 0.4
+                yield from self.T(gs.cond_btn)
+                yield 1.0
+                Window.screenshot(name=os.path.join(OUT, "health_b%s.png" % TAG))
+                hm_ = modal()
+                self.ok("Sağlık Durumu açıldı", hm_ is not None and hm_.__class__.__name__ == "HealthPanel")
+                if hm_ is not None:
+                    yield from self.T(find(hm_, text="Kapat"))
+                    yield 0.5
+                    self.ok("Sağlık Durumu > Kapat", modal() is None)
                 self.finish()
                 return
             cb = pan.craft

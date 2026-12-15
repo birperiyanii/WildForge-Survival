@@ -669,89 +669,6 @@ def section(text):
                  height=dp(22), halign="left", valign="middle", text_size=(dp(600), None))
 
 
-class HealthPanel(BasePanel):
-    """v0.5.1 (görsel 4): Temel değerler (renkli çubuklar), Vücut ve ortam kartları, Durum ve rahatsızlıklar."""
-
-    def __init__(self, screen, **kw):
-        super().__init__(screen, size_hint=(0.86, 0.94), **kw)
-        from game.health import CONDITIONS, DERIVED, CONTAMINATION_LIMIT
-        g = self.game
-        h = g.health
-        p = g.player
-        self.root_box.spacing = dp(6)
-        self.root_box.add_widget(title_label("Sağlık Durumu"))
-        self.root_box.add_widget(section("TEMEL DEĞERLER"))
-        row = BoxLayout(size_hint_y=None, height=dp(62), spacing=dp(8))
-        for icon, name, v, mx, col in (("health", "Sağlık", p.health, p.max_health, (0.86, 0.22, 0.22)),
-                                       ("hunger", "Açlık", p.hunger, 100, (0.92, 0.55, 0.18)),
-                                       ("thirst", "Susuzluk", p.thirst, 100, (0.25, 0.55, 0.95)),
-                                       ("stamina", "Enerji", h.stamina, 100, (0.95, 0.8, 0.2))):
-            row.add_widget(StatCard(icon, name, "%d / %d" % (v, mx), frac=v / float(mx or 1), col=col))
-        self.root_box.add_widget(row)
-        self.root_box.add_widget(section("VÜCUT VE ORTAM"))
-        row2 = BoxLayout(size_hint_y=None, height=dp(86), spacing=dp(8))
-        bt = h.body_temp
-        bt_s = "Üşüyor" if bt < 35.6 else ("Fazla sıcak" if bt > 38.3 else "Normal")
-        am = h.ambient
-        am_s = "Soğuk" if am < 8 else ("Serin" if am < 16 else ("Ilık" if am < 27 else "Sıcak"))
-        green, warn = (0.4, 0.8, 0.4), (0.95, 0.6, 0.25)
-        row2.add_widget(StatCard("temp", "Vücut Isısı", "%.1f°C" % bt, sub=bt_s, col=green if bt_s == "Normal" else warn))
-        row2.add_widget(StatCard("sun", "Ortam Isısı", "%d°C" % am, sub=am_s + (" · Yağmur" if h.rain > 0 else ""),
-                                 col=(0.8, 0.7, 0.45)))
-        row2.add_widget(StatCard("thirst", "Islaklık", "%%%d" % h.wet, sub="Kuru" if h.wet < 10 else "Islak",
-                                 col=(0.45, 0.65, 0.9)))
-        row2.add_widget(StatCard("food", "Beslenme", "%d / 100" % h.nutrition,
-                                 sub="İyi" if h.nutrition >= 40 else "Zayıf", col=(0.85, 0.35, 0.3)))
-        risk = h.contamination
-        row2.add_widget(StatCard("info", "Mide Riski", "%d / %d" % (risk, CONTAMINATION_LIMIT),
-                                 sub="Düşük risk" if risk < CONTAMINATION_LIMIT * 0.5 else "Yüksek risk",
-                                 col=green if risk < CONTAMINATION_LIMIT * 0.5 else warn))
-        self.root_box.add_widget(row2)
-        self.root_box.add_widget(section("DURUM VE RAHATSIZLIKLAR"))
-        sv = ScrollView()
-        box = GridLayout(cols=1, spacing=dp(6), size_hint_y=None, padding=dp(4))
-        box.bind(minimum_height=box.setter("height"))
-        rows = []
-        for cid, st in h.conditions.items():
-            spec = CONDITIONS[cid]
-            cure = ", ".join(ITEMS[c]["name"] for c in spec["cure"]) or "Dinlenmek"
-            left = "" if spec["dur"] is None else "  ·  ~%d sn" % max(0, st["t"])
-            extra = "  [color=88ee88](sarıldı)[/color]" if st.get("treated") else ""
-            rows.append("[b][color=ff8877]%s[/color][/b]%s%s\n%s\n[color=d8ccb0]Tedavi: %s[/color]" % (
-                spec["name"], left, extra, spec["desc"], cure))
-        tips = {"malnutrition": "Çeşitli ve pişmiş yiyecekler ye (beslenme < 20).",
-                "cold_body": "Ateşe, barınağa veya kuru bir yere geç.",
-                "hypothermia": "Tehlikeli! Hemen ısın.", "hot": "Ateşten uzaklaş, su iç.",
-                "wet": "Çatı altında ya da ateş başında kurursun.", "tired": "Dur, otur ya da uyu."}
-        for d in h.derived():
-            rows.append("[b][color=ffcc66]%s[/color][/b]\n%s" % (DERIVED[d], tips[d]))
-        if not rows:
-            chips = []
-            if p.health >= p.max_health * 0.95:
-                chips.append("Tam Sağlıklı")
-            if h.stamina > 70:
-                chips.append("Dinç")
-            if p.hunger > 70:
-                chips.append("Tok")
-            rows.append("[b][color=8fe08f]Hiçbir rahatsızlığın yok.[/color][/b]\n[color=a8e0a0]%s[/color]" %
-                        "   ".join("• " + c for c in chips))
-        for r in rows:
-            lbl = Label(text=r, markup=True, font_size=sp(14), size_hint_y=None, height=dp(66),
-                        halign="left", valign="middle", padding=(dp(12), 0))
-            lbl.bind(size=lambda l, s: setattr(l, "text_size", s))
-            panel_bg_(lbl)
-            box.add_widget(lbl)
-        sv.add_widget(box)
-        self.root_box.add_widget(sv)
-        row = BoxLayout(size_hint_y=None, height=dp(48))
-        row.add_widget(Widget())
-        close = flat_button("Kapat", style="red", size_hint_x=None, width=dp(220))
-        close.bind(on_release=lambda *a: self.dismiss())
-        row.add_widget(close)
-        row.add_widget(Widget())
-        self.root_box.add_widget(row)
-
-
 class DeathPanel(BasePanel):
     def __init__(self, screen, **kw):
         super().__init__(screen, size_hint=(0.55, 0.66), **kw)
@@ -781,3 +698,4 @@ class DeathPanel(BasePanel):
 
 
 from .pause import PauseMenu  # noqa: E402,F401  (v0.5.1: görsel 2 birebir)
+from .healthui import HealthPanel  # noqa: E402,F401  (v0.5.1: görsel 4 birebir)

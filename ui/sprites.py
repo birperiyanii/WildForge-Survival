@@ -137,6 +137,17 @@ class Sprites:
 
     def obj_texture(self, obj, t=0.0):
         k = obj["kind"]
+        if k.startswith("v_"):                       # v0.4.0 köy yapıları: görsel adı nesne verisinde
+            d = obj["data"]
+            spr = d.get("spr", "rock")
+            if d.get("lvl", 1) >= 3 and spr.startswith("vh_"):
+                return self.tex.get(spr + "_2") or self.tex.get(spr) or self.tex["rock"]
+            if spr == "campfire_lit":
+                return self.tex["campfire_lit2" if int(t * 6) % 2 else "campfire_lit"]
+            return self.tex.get(spr) or self.tex["rock"]
+        if k in ("feeder", "water_trough"):
+            full = obj["data"].get("food" if k == "feeder" else "water", 0) > 0
+            return self.tex[k + ("_full" if full else "")]
         if k in BUSH_KINDS:
             return self.tex.get(k + "_" + (obj["state"] or "berries")) or self.tex["bush_berries"]
         if k == "mushroom" and obj["data"].get("toxic"):

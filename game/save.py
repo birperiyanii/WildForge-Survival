@@ -75,6 +75,13 @@ def migrate(data):
         data.setdefault("worldgen_version", 1)
         data.setdefault("world_info", {"id": "legacy-%d" % int(data.get("seed", 0)), "created": "v0.0.x"})
         data["save_version"] = 6
+    if int(data.get("save_version", 1)) < 7:
+        # v0.3.x -> v0.4.0: köyler, NPC'ler, görevler, evcil hayvanlar ve ekosistem verisi (boş başlar).
+        # Eski kayıtların keşfedilmiş chunk'ları rev ≤ 6 olarak kalır; köyler yalnızca yeni bölgelerde kurulur.
+        data.setdefault("villages", {"states": {}, "quests": {"active": [], "done": 0}})
+        data.setdefault("pets", [])
+        data.setdefault("eco", {"hunted": [], "rare": []})
+        data["save_version"] = 7
     return data
 
 

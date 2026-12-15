@@ -15,6 +15,7 @@ from .config import TILE, WORLD_W, WORLD_H, CHUNK
 from .biomes import (DEEP, WATER, SAND, GRASS, FOREST, ROCKY, MOUNTAIN, MEADOW, LEAVES, MOSS, SNOW, ICE,
                      DUNE, DRY, MUD, MARSH, JUNGLE, CLIFF, PEAK, ASH, LAVA, BASALT, MYCEL,
                      BLOCKING, BIOMES, BIOME_REV, START_CALM_R, TILE_INFO, classify, realized, flora_pick)
+from .biomes import LAND_WALK as _LW, DIRT_FLOOR  # noqa: E402
 from .nature import NATURE
 from . import equipment as _equipment     # v0.3.0 eşya/tarif verisini kaydeder
 
@@ -66,11 +67,19 @@ OBJ_SPECS = {
 }
 for _sid in _equipment.STATION_DEFS:
     OBJ_SPECS.setdefault(_sid, {"hp": 15, "block": True})
+# v0.4.0: ağıl/çiftlik altyapısı ve köy yapıları
+OBJ_SPECS.update({"wood_fence": {"hp": 14, "block": True}, "feeder": {"hp": 12, "block": True},
+                  "water_trough": {"hp": 12, "block": True}, "pet_bed": {"hp": 8, "block": False}})
+for _vk in ("v_house", "v_barn", "v_tower", "v_well", "v_oasis_well", "v_stall", "v_board", "v_fire", "v_totem",
+            "v_brazier", "v_glowtotem", "v_station", "v_fence", "v_lamp", "v_banner", "v_block"):
+    OBJ_SPECS[_vk] = {"hp": 999, "block": True}
+OBJ_SPECS["v_crop"] = {"hp": 999, "block": False}
 for _k, _n in NATURE.items():
     OBJ_SPECS.setdefault(_k, {"hp": _n["hp"], "block": _n.get("block", False)})
 STRUCTURES = {"campfire", "wood_floor", "wood_wall", "wood_door", "chest", "workbench",
               "wood_roof", "bed", "table", "chair", "shelf", "lamp", "rail", "minecart", "rail_stop",
-              "spike_trap", "bear_trap", "pressure_plate", "mech_door"} | set(_equipment.STATION_DEFS)
+              "spike_trap", "bear_trap", "pressure_plate", "mech_door",
+              "wood_fence", "feeder", "water_trough", "pet_bed"} | set(_equipment.STATION_DEFS)
 ROTATABLE = {"wood_wall", "wood_door", "bed"}
 STORAGE = {"chest": 12, "shelf": 4}
 LAMP_LIGHT = 170.0
@@ -123,6 +132,9 @@ def fbm(seed, x, y, scale, octaves=4):
         amp *= 0.5
         freq *= 2.0
     return total / norm
+
+
+from .villages import chunk_villages, village_tile_info, make_objects  # noqa: E402
 
 
 class World:
@@ -465,13 +477,26 @@ class World:
         ids = []
         sx, sy = self.spawn_tile if hasattr(self, "spawn_tile") else (10 ** 9, 10 ** 9)
         x0, y0 = cx * CHUNK, cy * CHUNK
+        vlays = self._chunk_villages(cx, cy)
+        vbuild = []
         for ly in range(CHUNK):
             for lx in range(CHUNK):
                 tx, ty = x0 + lx, y0 + ly
                 t = self.tile_over.get((tx, ty))
+                vclear = False
                 if t is None:
                     t = self.gen_tile(tx, ty)
+                    if vlays:                     # v0.4.0 köy: yol, temizlenmiş alan, yapı
+                        vpath, vclear, vit = village_tile_info(vlays, tx, ty, self.village_level)
+                        if vpath and (t in _LW or t in (MARSH, MUD)):
+                            t = DIRT_FLOOR
+                        if vit is not None and (tx, ty) == vit["foot"][0]:
+                            vbuild.append(vit)
+                elif vlays:
+                    vclear = village_tile_info(vlays, tx, ty, self.village_level)[1]
                 tiles[ly * CHUNK + lx] = t
+                if vclear:
+                    continue
                 kind = self.gen_object_kind(tx, ty, t)
                 if not kind or (abs(tx - sx) <= 2 and abs(ty - sy) <= 2):
                     continue
@@ -490,10 +515,62 @@ class World:
                 if kind in GLOW_KINDS:
                     self.glows.add(oid)
         self.chunks[key] = tiles
+        for vit in vbuild:
+            lay = next(l for l in vlays if vit in l["items"])
+            ids.extend(self._place_village_item(lay, vit))
         self.chunk_objs[key] = ids
         self.explored.add(key)
         self.chunk_rev.setdefault(key, BIOME_REV)
         return True
+
+    # ------------------------------------------------------------ v0.4.0 köyler
+    def village_level(self, vid):
+        return self.__dict__.setdefault("vlevels", {}).get(vid, 1)
+
+    def _chunk_villages(self, cx, cy):
+        if self.gen_version < 2 or getattr(self, "depth", 0) != 0 or not hasattr(self, "spawn_tile"):
+            return []
+        return chunk_villages(self, cx, cy)
+
+    def _place_village_item(self, lay, it):
+        """Bir köy yapısını (ayak izi dahil) yükler; oyuncunun yapısı varsa o yapıyı atlar."""
+        if any(c in self.tile_obj and not self.tile_obj[c].startswith("v:") for c in it["foot"]):
+            return []
+        out = []
+        for obj in make_objects(self, lay, it, self.village_level(lay["v"]["vid"])):
+            if obj["id"] in self.objects:
+                continue
+            self.objects[obj["id"]] = obj
+            self.tile_obj[(obj["tx"], obj["ty"])] = obj["id"]
+            out.append(obj["id"])
+            if obj["data"]["spr"] in ("lamp", "v_glowtotem", "v_brazier", "campfire_lit"):
+                self.lamps.add(obj["id"]) if obj["kind"] != "v_block" else None
+        return out
+
+    def refresh_village(self, vid):
+        """Seviye değişince yüklü chunk'lardaki köy yapılarını yeniden yerleştirir (yeni yapılar görünür)."""
+        for key in list(self.chunks):
+            lays = [l for l in self._chunk_villages(*key) if l["v"]["vid"] == vid]
+            if not lays:
+                continue
+            lay = lays[0]
+            x0, y0 = key[0] * CHUNK, key[1] * CHUNK
+            ids = self.chunk_objs.setdefault(key, [])
+            lvl = self.village_level(vid)
+            for it in lay["items"]:
+                fx, fy = it["foot"][0]
+                if not (x0 <= fx < x0 + CHUNK and y0 <= fy < y0 + CHUNK) or it["min"] > lvl:
+                    continue
+                for c in it["foot"]:               # yeni yapının yerindeki doğal nesneleri kaldır
+                    o = self.obj_at(*c)
+                    if o is not None and o["id"].startswith("g:"):
+                        self.remove_object(o)
+                for oid in self._place_village_item(lay, it):
+                    ids.append(oid)
+            for oid in ids:
+                o = self.objects.get(oid)
+                if o is not None and oid.startswith("v:"):
+                    o["data"]["lvl"] = lvl
 
     def unload_chunk(self, cx, cy):
         key = (cx, cy)
@@ -501,6 +578,8 @@ class World:
             return
         for oid in self.chunk_objs.pop(key, []):
             self.glows.discard(oid)
+            if oid.startswith("v:"):
+                self.lamps.discard(oid)
             if oid in self.modified:
                 continue      # değişmiş doğal nesneler bellekte kalır
             obj = self.objects.get(oid)
@@ -780,6 +859,12 @@ class World:
             o = self.obj_at(x, y)
             return bool(o and o["kind"] in ("wood_wall", "wood_door"))
         return (is_wall(tx - 1, ty), is_wall(tx + 1, ty), is_wall(tx, ty - 1), is_wall(tx, ty + 1))
+
+    def fence_mask(self, tx, ty):
+        def is_f(x, y):
+            o = self.obj_at(x, y)
+            return bool(o and o["kind"] in ("wood_fence", "wood_door"))
+        return (is_f(tx - 1, ty), is_f(tx + 1, ty), is_f(tx, ty - 1), is_f(tx, ty + 1))
 
     def enclosed(self, tx, ty, limit=150):
         """Oyuncunun bulunduğu alan duvarlarla çevrili mi? (taşma dolgusu, en fazla limit karo)"""

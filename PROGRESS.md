@@ -160,6 +160,18 @@ Yeraltı (5 katman), mağaralar, 14 maden, tehlikeler, hazineler, raylar, katman
 ## v0.3.0 — tamamlandı
 Üretim istasyonları, alaşımlar, silah/zırh/aksesuar, nadirlik, geliştirme/tamir, simya, mekanik, savaş, düşman yapay zekâsı, 3 boss. 32 test.
 
+## v0.4.0 — tamamlandı
+- Ekosistem (merkezî veri modeli, 9 yeni tür, günlük davranışlar, besin zinciri, popülasyon, üreme, varyantlar,
+  göç kancaları), evcilleştirme (3 sınıf, 6 yöntem), evcil hayvanlar (yönetim penceresi, 9 komut, yardımcı yetenekler,
+  binek, ağıl), NPC'ler (13 meslek, rutin, diyalog, ilişki, görevler, ticaret), köyler (12 tarz, savunma, gelişim,
+  2 özel topluluk), harita, kayıt, sesler ve görseller.
+- 37 yeni birim testi ve dokunuş testine v0.4.0 adımları eklendi. Emülatör açılış testi APK iş akışında.
+- Yapılmayanlar (kapsam dışı ya da sonraya): tarım sistemi (tohum kesesi şimdilik ticaret malı), mevsimler (göç kancası
+  hazır), evcil hayvanların yol bulma algoritması, misafirin NPC/evcil hayvan etkileşimi (Beta).
+
+## v0.3.2 Beta — tamamlandı (Beta)
+Telefon geri bildirimi düzeltmeleri (tuşlar, joystick, envanter, harita, yapı yıkma, hayvan mizacı, enerji).
+
 ## v0.3.1 Beta — tamamlandı (Beta)
 - Telefonda açılmama hatası bulundu (`tiles.bin` APK'ya girmiyordu) ve düzeltildi. Emülatörde açılış testi eklendi.
 - Arayüz yenilemesi tamamlandı: logo, açılış, ana menü, Giriş, yükleme ekranı, tema, HUD, mini harita, koordinatlar, tuş düzenleyici, ayarlar.

@@ -82,7 +82,7 @@ class Tester(main.WildForgeApp):
         self.results = []
         self.gen = self.script()
         Clock.schedule_once(self.step, 2.5)
-        Clock.schedule_once(lambda dt: (log("ZAMAN AŞIMI: test 240 sn içinde bitmedi"), self.finish()), 240)
+        Clock.schedule_once(lambda dt: (log("ZAMAN AŞIMI: test 380 sn içinde bitmedi"), self.finish()), 380)
         return root
 
     # ------------------------------------------------------------ yardımcılar
@@ -584,6 +584,273 @@ class Tester(main.WildForgeApp):
         self.ok("Gizlenen öğe ekranda görünmüyor", gs.btn_journal.opacity == 0 and gs.btn_journal.disabled)
         self.set_setting("hud_hidden", [])
         yield 0.3
+        yield from self.v040(gs, g)
+
+    # ------------------------------------------------------------ v0.4.0: köy, NPC, ticaret, evcil hayvan
+    def v040(self, gs, g):
+        from game.villages import village_at, starter_cell
+        from game.entities import Animal
+
+        def shot(name):
+            try:
+                Window.screenshot(name=os.path.join(OUT, "v040_%s%s.png" % (name, TAG)))
+            except Exception:
+                pass
+
+        def close_modal():
+            m = modal()
+            if m is not None:
+                c = find(m, text="Kapat") or find(m, text="Devam Et") or find(m, text="Hoşça kal")
+                return self.T(c)
+            return iter(())
+        p = g.player
+        inv = g.inventory
+        v = village_at(g.world, *starter_cell(g.world))
+        self.ok("Başlangıca yakın köy üretildi", v is not None, str(v))
+        if v is None:
+            return
+        g.time = 0.45
+        p.x, p.y = (v["cx"] + 0.5) * TILE, (v["cy"] - 3.5) * TILE
+        for _ in range(8):
+            yield 0.3
+        self.ok("Köy keşfedildi ve NPC'ler oluştu", v["vid"] in g.vstates and len(g.active_npcs) >= 3)
+        shot("village")
+        n = next((x for x in g.active_npcs if x.prof == "merchant"), g.active_npcs[0] if g.active_npcs else None)
+        if n is None:
+            return
+        n.inside = False
+        n.chat_with = None
+        n.goal_state = "work"
+        n.state = "work"
+        n.timer = 999
+        n.target = (n.x, n.y)
+        p.x, p.y = n.x - 22, n.y
+        p.dir, p.facing = "right", (1.0, 0.0)
+        p.action_cd = 0
+        yield 0.6
+        self.ok("NPC önündeyken eylem tuşu 'Konuş' olur", gs.btn_act.text == "Konuş", gs.btn_act.text)
+        yield from self.T(gs.btn_act)
+        yield 0.8
+        m = modal()
+        self.ok("Konuş tuşu > diyalog penceresi", m is not None and m.__class__.__name__ == "DialoguePanel")
+        if m is None:
+            return
+        shot("dialogue")
+        f0 = n.d["friend"]
+        for label in ("Nasılsın?", "Kendinden bahset", "Buralarda neler oluyor?"):
+            yield from self.T(find(m, text=label))
+            yield 0.4
+            self.ok("Diyalog > %s" % label, bool(m.text.text))
+        self.ok("Diyalog > sohbet dostluğu artırdı", n.d["friend"] > f0)
+        yield from self.T(find(m, text="İş var mı?"))
+        yield 0.4
+        acc = find(m, text="Kabul et")
+        if acc is not None:
+            nq = len(g.quests["active"])
+            yield from self.T(acc)
+            yield 0.4
+            self.ok("Diyalog > görev kabul et", len(g.quests["active"]) == nq + 1)
+        else:
+            self.ok("Diyalog > iş sorusu cevaplandı", bool(m.text.text))
+            yield from self.T(find(m, text="Geri"))
+            yield 0.4
+        inv.slots[0] = [__import__("game.npcs", fromlist=["PROFS"]).PROFS[n.prof]["likes"][0], 3]
+        inv._changed()
+        g.hotbar_index = 0
+        f1 = n.d["friend"]
+        yield from self.T(find(m, text="Hediye ver (seçili eşya)"))
+        yield 0.4
+        self.ok("Diyalog > hediye ver", n.d["friend"] > f1)
+        # ticaret
+        inv.slots[5] = ["coin", 80]
+        inv.slots[6] = ["cooked_meat", 6]
+        inv._changed()
+        yield from self.T(find(m, text="Ticaret"))
+        yield 0.8
+        t = modal()
+        self.ok("Diyalog > Ticaret penceresi", t is not None and t.__class__.__name__ == "TradePanel")
+        if t is not None:
+            c0 = inv.count("coin")
+            buy = [w for w in walk(t) if getattr(w, "text", "").endswith("Sikke") and not getattr(w, "disabled", 1)]
+            yield from self.T(buy[0] if buy else None)
+            yield 0.5
+            self.ok("Ticaret > satın al", inv.count("coin") < c0)
+            sl = {s.index: s for s in t.slots}
+            yield from self.T(sl[6])
+            yield 0.3
+            c1 = inv.count("coin")
+            yield from self.T(t.sell1)
+            yield 0.4
+            self.ok("Ticaret > eşya seç + 1 Sat", inv.count("coin") > c1 and inv.count("cooked_meat") == 5,
+                    t.info.text)
+            yield from self.T(t.sell_all)
+            yield 0.4
+            self.ok("Ticaret > Hepsini Sat", inv.count("cooked_meat") < 5, t.info.text)
+            shot("trade")
+            yield from self.T(find(t, text="Konuşmaya dön"))
+            yield 0.8
+            m = modal()
+            self.ok("Ticaret > Konuşmaya dön", m is not None and m.__class__.__name__ == "DialoguePanel")
+        m = modal()
+        if m is not None and m.__class__.__name__ == "DialoguePanel":
+            yield from self.T(find(m, text="Köy"))
+            yield 0.8
+        vp = modal()
+        self.ok("Diyalog > Köy penceresi", vp is not None and vp.__class__.__name__ == "VillagePanel")
+        if vp is not None:
+            st = g.vstates[v["vid"]]
+            pts = st["points"]
+            proj = sorted(st.get("project") or {})
+            if proj:
+                inv.slots[12] = [proj[0], 40]
+                inv._changed()
+                vp.refresh()
+                yield 0.3
+                btn = find(vp, text="Katkı ver")
+                yield from self.T(btn)
+                yield 0.5
+                self.ok("Köy > projeye katkı ver", st["points"] > pts or st["project"].get(proj[0], [0, 0])[1] > 0)
+            if st["needs"]:
+                it = st["needs"][0][0]
+                inv.slots[13] = [it, 10]
+                inv._changed()
+                vp.refresh()
+                yield 0.3
+                have0 = st["needs"][0][2] if st["needs"] else 0
+                yield from self.T(find(vp, text="Bağışla"))
+                yield 0.5
+                self.ok("Köy > ihtiyaç bağışla", inv.count(it) < 10)
+            st["damage"] = 20
+            inv.slots[14] = ["wood", 20]
+            inv.slots[15] = ["stone", 20]
+            inv._changed()
+            yield from self.T(find(vp, text="Hasarı Onar (odun + taş)"))
+            yield 0.5
+            self.ok("Köy > hasarı onar", st["damage"] < 20)
+            shot("villagepanel")
+            yield from self.T(find(vp, text="Kapat"))
+            yield 0.5
+        self.ok("Köy penceresi kapandı", modal() is None and gs.panel is None)
+        # evcil hayvan: besleyerek evcilleştir
+        n.target = None
+        n.timer = 0
+        p.x += 120
+        g.animals.animals = [a for a in g.animals.animals if a.pet]
+        rab = Animal("rabbit", p.x + 26, p.y, g.rng)
+        g.animals.eco_new(rab)
+        rab.temper = 0.4
+        g.animals.animals.append(rab)
+        inv.slots[0] = ["berry", 10]
+        inv._changed()
+        g.hotbar_index = 0
+        p.dir, p.facing = "right", (1.0, 0.0)
+        for _ in range(2):
+            rab.x, rab.y = p.x + 26, p.y
+            yield from self.T(gs.btn_use)
+            yield 0.4
+        self.ok("Kullan (yiyecekle) > tavşan evcilleşti", rab.pet is not None, "tame=%s" % rab.tame)
+        yield 0.5
+        self.ok("Evcil hayvan tuşu HUD'da göründü", gs.btn_pets.opacity == 1 and not gs.btn_pets.disabled)
+        horse = Animal("horse", p.x - 40, p.y, g.rng)
+        g.animals.eco_new(horse)
+        g.animals.animals.append(horse)
+        g.make_pet(horse)
+        yield from self.T(gs.btn_pets)
+        yield 0.8
+        pp = modal()
+        self.ok("Evcil hayvan tuşu > yönetim penceresi", pp is not None and pp.__class__.__name__ == "PetsPanel")
+        if pp is not None:
+            pp._select(rab)
+            yield 0.3
+            lo = rab.pet["loyalty"]
+            yield from self.T(find(pp, text="Sev"))
+            yield 0.4
+            self.ok("Evcil > Sev", rab.pet["loyalty"] > lo)
+            rab.hunger = 30
+            yield from self.T(find(pp, text="Besle"))
+            yield 0.4
+            self.ok("Evcil > Besle", rab.hunger > 30)
+            yield from self.T(find(pp, text="Bekle"))
+            yield 0.4
+            self.ok("Evcil > komut Bekle", rab.pet["cmd"] == "stay")
+            yield from self.T(find(pp, text="Takip et"))
+            yield 0.4
+            self.ok("Evcil > komut Takip et", rab.pet["cmd"] == "follow")
+            yield from self.T(find(pp, text="Yeniden Adlandır"))
+            yield 0.4
+            from kivy.uix.textinput import TextInput
+            ti = find(pp, cls=TextInput)
+            if ti is not None:
+                ti.text = "Boncuk"
+            yield from self.T(find(pp, text="Kaydet"))
+            yield 0.4
+            self.ok("Evcil > yeniden adlandır", rab.pet["name"] == "Boncuk")
+            shot("pets")
+            hb = [w for w in walk(pp) if getattr(w, "text", "").startswith(horse.pet["name"])]
+            yield from self.T(hb[0] if hb else None)
+            yield 0.4
+            self.ok("Evcil > listeden at seç", pp.sel is horse)
+            yield from self.T(find(pp, text="Çanta (9)"))
+            yield 0.4
+            self.ok("Evcil > at çantası açıldı", pp.mode == "pack")
+            yield from self.T(find(pp, text="Geri"))
+            yield 0.4
+            horse.x, horse.y = p.x - 30, p.y
+            yield from self.T(find(pp, text="Bin"))
+            yield 0.6
+            self.ok("Evcil > Bin (binek)", g.mount == horse.uid and modal() is None)
+        yield 0.4
+        self.ok("Binekteyken eylem tuşu 'İn / Vur'", gs.btn_act.text == "İn / Vur", gs.btn_act.text)
+        shot("mounted")
+        x0 = p.x
+        hx, hy = gs.joy._home()
+        tch = UnitTestTouch(hx, hy)
+        tch.touch_down()
+        tch.touch_move(hx + gs.joy.radius, hy)
+        yield 0.6
+        tch.touch_up()
+        yield 0.3
+        self.ok("Binekle yürü", p.x - x0 > 30)
+        g.animals.animals = [a for a in g.animals.animals if a.pet]
+        p.action_cd = 0
+        yield from self.T(gs.btn_act)
+        yield 0.4
+        self.ok("Eylem tuşu > binekten in", g.mount is None)
+        # evcil hayvana dokunarak (eylem tuşu) pencere
+        rab.x, rab.y = p.x + 24, p.y
+        rab.pet["cmd"] = "stay"
+        rab.pet["spot"] = [rab.x, rab.y]
+        p.dir, p.facing = "right", (1.0, 0.0)
+        p.action_cd = 0
+        yield 0.3
+        yield from self.T(gs.btn_act)
+        yield 0.7
+        pp = modal()
+        self.ok("Evcil hayvana eylem tuşu > pencere", pp is not None and pp.__class__.__name__ == "PetsPanel"
+                and pp.sel is rab)
+        yield from close_modal()
+        yield 0.5
+        # günlük görevler sekmesi ve harita noktaları
+        yield from self.T(gs.btn_journal)
+        yield 0.7
+        jm = modal()
+        if jm is not None:
+            yield from self.T(jm.btns["quests"])
+            yield 0.5
+            self.ok("Günlük > Görevler sekmesi", jm.tab == "quests")
+            yield from close_modal()
+            yield 0.5
+        self.ok("Harita noktaları (köy, NPC, evcil)", len(g.map_points()) >= 3)
+        yield from self.T(gs.btn_pause)
+        yield 0.7
+        pm = modal()
+        if pm is not None:
+            yield from self.T(find(pm, text="Evcil Hayvanlar"))
+            yield 0.9
+            self.ok("Duraklat > Evcil Hayvanlar", modal() is not None and modal().__class__.__name__ == "PetsPanel")
+            yield from close_modal()
+            yield 0.5
+        self.ok("v0.4.0 pencereleri kapandı", modal() is None and gs.panel is None)
 
 
 if __name__ == "__main__":

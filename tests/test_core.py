@@ -340,7 +340,7 @@ class TestAnimals(unittest.TestCase):
         for _ in range(10):
             self.g.update(0.05, 0.3, 0.0)          # oyuncu tavşana doğru yürüyor
         self.assertGreater(math.hypot(a.x - self.g.player.x, a.y - self.g.player.y), d0 - 5)
-        self.assertEqual(a.state, "flee")
+        self.assertIn(a.state, ("flee", "hide"))     # v0.4.0: kaçan tavşan yakın çalıya saklanabilir
 
     def test_calm_animal_tolerates_still_player(self):
         """v0.3.2: duran oyuncunun yanında sakin bir geyik kaçmaz; koşan oyuncudan kaçar."""
@@ -371,6 +371,7 @@ class TestAnimals(unittest.TestCase):
                 if o:
                     g.world.remove_object(o)
         fox = Animal("fox", p.x + 400, p.y, g.rng)
+        fox.hunger = 30                               # v0.4.0: yalnızca aç avcı avlanır (besin zinciri)
         rabbit = Animal("rabbit", p.x + 440, p.y, g.rng)
         g.animals.animals = [fox, rabbit]
         for _ in range(100):

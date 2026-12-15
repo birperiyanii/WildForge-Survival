@@ -1,4 +1,4 @@
-# Mimari — v0.3.1
+# Mimari — v0.4.0
 
 ```
 main.py              Kivy App, ekranlar (menü/oyun), ana döngü, giriş, kayıt çağrıları
@@ -222,6 +222,21 @@ Bu, v0.1.0 chunk kalıcılığının temelidir.
 - `game/net/protocol.py`, `transport.py`, `session.py`, `client_game.py`. Ayrıntılar `docs/NETWORK_ARCHITECTURE.md` ve `docs/WORLD_SYNC.md` belgelerinde.
 - `AnimalManager.update` en yakın oyuncuya göre çalışır. `World.ensure_chunks`, `extra_centers` ile iki oyuncunun çevresini de yükler.
 - `ui/multiplayer.py`: menü bölümleri, lobi, LAN taraması, sohbet, Host paneli.
+
+## Ekosistem, evcil hayvanlar, NPC'ler ve köyler (v0.4.0)
+- `game/ecosystem.py`: `ECO` veri tablosu + `EcoMixin` (AnimalManager'a karışır). Ortak AI'lar sakin durumda
+  `_calm()` çağırır; ihtiyaç/hedef seçimi burada. Uzaktaki canlılar LOD ile seyrek güncellenir.
+- `game/pets.py`: `PetMixin` (Game). Evcil hayvanlar `animals.animals` içinde (`a.pet` dolu) ya da başka katmandaysa
+  `pet_store` listesinde. `AnimalManager.update` evcil hayvanlar için `Game.pet_step` çağırır; uzaklaşınca silinmezler.
+- `game/villages.py`: dünya tarafı. `village_at(world, vx, vy)` seed'den köy, `layout()` planı üretir ve önbelleğe alır.
+  `World.load_chunk` yol karolarını (DIRT_FLOOR) ve `v:` nesnelerini ekler; `refresh_village` seviye değişince yüklü
+  chunk'ları günceller. `world.vlevels` köy seviyelerini tutar (kayıttan, chunk üretiminden önce yüklenir).
+- `game/village_life.py`: `VillageMixin` (Game) — keşif, NPC rutini, savunma, diyalog, görevler, ticaret, katkılar.
+  Etkin NPC listesi 0,5 sn'de bir taranır.
+- `game/npcs.py`: meslek/diyalog/görev/fiyat verisi ve hafif `NPC` sınıfı (kalıcı veri `npc.d`).
+- Arayüz: oyun mantığı `g.ui_request` ile pencere ister (`talk`, `trade`, `pet`, `village`); `GameScreen.tick` açar.
+- Biyom revizyonu 7: köyler yalnızca rev 7 chunk'larında kurulur. Kayıt sürümü 7.
+- Ayrıntı: `docs/V040_SYSTEMS.md`.
 
 ## APK paketleme
 - `buildozer.spec`, `source.include_exts`: py, png, jpg, kv, atlas, json, wav, bin, ttf, otf, txt. APK iş akışı, oyunun kullandığı her uzantının bu listede olduğunu denetler.

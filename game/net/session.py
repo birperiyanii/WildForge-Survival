@@ -152,8 +152,15 @@ def _jsonable(o):
 
 
 def anim_row(a):
+    # v0.4.0: sona eklenen alanlar (varyant, yaş, evcil adı, saklanma) eski istemcilerce yok sayılır
     return [a.uid, a.kind, round(a.x, 1), round(a.y, 1), round(a.hp, 1), 1 if a.face_left else 0,
-            round(a.hurt, 2), round(a.windup, 2), round(a.vx, 1), round(a.vy, 1), a.state]
+            round(a.hurt, 2), round(a.windup, 2), round(a.vx, 1), round(a.vy, 1), a.state,
+            a.variant or "", 1 if a.age == "baby" else 0, a.pet["name"] if a.pet else "", round(a.hidden, 1)]
+
+
+def npc_row(n):
+    return [n.id, n.prof, round(n.x, 1), round(n.y, 1), n.dir, 1 if n.moving else 0, n.name, n.state,
+            1 if n.inside else 0]
 
 
 # ====================================================================== HOST
@@ -848,7 +855,9 @@ class HostSession:
               if abs(f[0] - px) < rx and abs(f[1] - py) < ry][-12:]
         self.conn.send({"t": "state", "tm": round(g.time, 5), "day": g.day, "pt": round(g.play_time, 2),
                         "depth": getattr(g, "depth", 0), "me": me, "host": host, "an": an, "dr": dr, "bo": bo,
-                        "pr": pr, "fl": fl, "ping": round((self.rtt or 0) * 1000)})
+                        "pr": pr, "fl": fl, "ping": round((self.rtt or 0) * 1000),
+                        "np": [npc_row(n) for n in getattr(g, "active_npcs", [])
+                               if abs(n.x - px) < rx and abs(n.y - py) < ry][:14]})
 
     def _send_world(self):
         """Chunk bazlı dünya farkı: misafirin görüş alanındaki her chunk'ın nesne listesi değiştiyse gönderilir."""

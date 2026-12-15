@@ -282,8 +282,20 @@ class CombatMixin:
             drops[k] = drops.get(k, 0) + n
         if SPECS[a.kind].get("hide") and self.rng.random() < SPECS[a.kind]["hide"]:
             drops["hide"] = drops.get("hide", 0) + 1
+        if a.age == "baby":
+            drops = {k: 1 for k in drops if k == "raw_meat"}
         self.drop_items(drops, a.x, a.y)
         self._journal_mark("creatures", a.kind)
+        self.quest_event("kill", a.kind)
+        vl, vs = self.village_here()
+        if vs is not None and vs.get("alert", 0) > 0 and a.spec["ai"] in ("predator", "defensive"):
+            vs["events"]["helped"] = self.day
+            vs["kills"] = vs.get("kills", 0) + 1
+            self.add_village_points(vl["v"]["vid"], 5)
+            for nid in vs["npcs"]:
+                o = self.npcs.get(nid)
+                if o is not None and o.prof == "guard":
+                    o.d["friend"] = min(100.0, o.d["friend"] + 3)
 
     # ================================================================ uzak saldırı
     def fire(self, it, s, st):

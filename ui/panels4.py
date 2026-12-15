@@ -1,0 +1,508 @@
+"""v0.4.0 pencereleri: NPC diyaloğu, ticaret, köy (katkı/gelişim/onarım), evcil hayvanlar (liste, komutlar,
+yardımcı yetenekler, binek, çanta, isim). Bütün düğmeler tek dokunuşla çalışır (uitest ile denetlenir)."""
+
+from kivy.clock import Clock
+from kivy.graphics import Color, Rectangle
+from kivy.metrics import dp, sp
+from kivy.uix.boxlayout import BoxLayout
+from kivy.uix.gridlayout import GridLayout
+from kivy.uix.image import Image
+from kivy.uix.label import Label
+from kivy.uix.scrollview import ScrollView
+from kivy.uix.textinput import TextInput
+from kivy.uix.widget import Widget
+
+from game.items import ITEMS
+from game.npcs import PROFS, PERSONALITIES, tier, TIER_NAMES, buy_price, sell_price, will_buy, COIN
+from game.ecosystem import (eco, CMD_NAMES, HELPER_NAMES, CAT_NAMES, DIET_NAMES, TAME_NAMES, display_name)
+from game.villages import STYLES, COMMUNITIES
+from .hud import SlotView, flat_button, Bar, TEXT_LIGHT
+from .panels import BasePanel, title_label, GOLD_TXT
+
+
+def wrap_label(text, fs=14, h=None, **kw):
+    lbl = Label(text=text, markup=True, font_size=sp(fs), halign="left", valign="top", color=TEXT_LIGHT, **kw)
+    if h is not None:
+        lbl.size_hint_y = None
+        lbl.height = h
+    lbl.bind(size=lambda l, s: setattr(l, "text_size", (s[0], None if h is None else s[1])))
+    return lbl
+
+
+def tex_image(tex, size):
+    im = Image(texture=tex, size_hint=(None, None), size=size, allow_stretch=True, keep_ratio=True)
+    if tex is not None:
+        tex.mag_filter = "nearest"
+    return im
+
+
+def stat_bar(name, value, color):
+    row = BoxLayout(size_hint_y=None, height=dp(22), spacing=dp(6))
+    row.add_widget(Label(text=name, font_size=sp(12), size_hint_x=None, width=dp(70), color=TEXT_LIGHT,
+                         halign="right", text_size=(dp(70), None)))
+    b = Bar(color)
+    b.value = max(0.0, min(1.0, value))
+    row.add_widget(b)
+    return row
+
+
+def coin_text(game):
+    return "[color=ffd27a]%d Sikke[/color]" % game.inventory.count(COIN)
+
+
+def swap_panel(panel, factory):
+    """Bu pencereyi kapatıp başka bir pencere aç (aynı dokunuşta)."""
+    screen = panel.screen
+    panel.dismiss()
+    Clock.schedule_once(lambda dt: screen.open_panel(factory()), 0)
+
+
+# ======================================================================================= diyalog
+class DialoguePanel(BasePanel):
+    def __init__(self, screen, npc, **kw):
+        kw.setdefault("size_hint", (0.86, 0.86))
+        super().__init__(screen, **kw)
+        self.npc = npc
+        g = self.game
+        st = g.vstates[npc.d["vid"]]
+        lay = g.lay_of(npc.d["vid"])
+        head = BoxLayout(size_hint_y=None, height=dp(120), spacing=dp(12))
+        tex = screen.sprites.tex.get("npc_%s_down_0" % npc.prof)
+        head.add_widget(tex_image(tex, (dp(64), dp(96))))
+        info = BoxLayout(orientation="vertical", spacing=dp(2))
+        comm = STYLES[lay["v"]["style"]].get("community")
+        self.name_lbl = Label(text="[b]%s[/b]  ·  %s  ·  [color=c8e0a0]%s[/color]%s" % (
+            npc.name, PROFS[npc.prof]["name"], lay["v"]["name"],
+            ("  ·  [color=9ad0ff]%s[/color]" % COMMUNITIES[comm]["name"]) if comm else ""),
+            markup=True, font_size=sp(17), color=GOLD_TXT, size_hint_y=None, height=dp(28), halign="left")
+        self.name_lbl.bind(size=lambda l, s: setattr(l, "text_size", s))
+        info.add_widget(self.name_lbl)
+        self.rel_lbl = Label(markup=True, font_size=sp(13), size_hint_y=None, height=dp(20), halign="left",
+                             color=TEXT_LIGHT)
+        self.rel_lbl.bind(size=lambda l, s: setattr(l, "text_size", s))
+        info.add_widget(self.rel_lbl)
+        self.bars = BoxLayout(orientation="vertical", size_hint_y=None, height=dp(48))
+        info.add_widget(self.bars)
+        head.add_widget(info)
+        self.root_box.add_widget(head)
+        self.text = wrap_label("", 16)
+        self.root_box.add_widget(self.text)
+        self.opts = GridLayout(cols=2, spacing=dp(6), size_hint_y=None)
+        self.opts.bind(minimum_height=self.opts.setter("height"))
+        self.root_box.add_widget(self.opts)
+        self._show("greet")
+
+    def _refresh_head(self):
+        d = self.npc.d
+        self.rel_lbl.text = "%s · %s · %s  ·  [color=a0a0a0]Görev: %d  Ticaret: %d  Hediye: %d[/color]" % (
+            TIER_NAMES[tier(d["friend"])], d["pers"].capitalize(), d["age"], d["hist"].get("q", 0),
+            d["hist"].get("t", 0), d["hist"].get("g", 0))
+        self.bars.clear_widgets()
+        self.bars.add_widget(stat_bar("Dostluk", d["friend"] / 100.0, (0.9, 0.55, 0.3)))
+        self.bars.add_widget(stat_bar("Güven", d["trust"] / 100.0, (0.4, 0.7, 0.95)))
+
+    def _show(self, topic):
+        g = self.game
+        if topic == "trade":
+            swap_panel(self, lambda: TradePanel(self.screen, self.npc))
+            return
+        if topic == "village":
+            vid = self.npc.d["vid"]
+            swap_panel(self, lambda: VillagePanel(self.screen, vid))
+            return
+        text, opts = g.talk(self.npc, topic)
+        if topic == "bye" or not opts and not text:
+            self.dismiss()
+            return
+        self.text.text = text
+        self.opts.clear_widgets()
+        for label, t in opts:
+            style = "red" if t == "bye" else ("green" if t.startswith(("accept", "turnin", "trade")) else "wood")
+            b = flat_button(label, style=style, size_hint_y=None, height=dp(44), font_size=sp(14))
+            b.bind(on_release=lambda btn, tt=t: self._show(tt))
+            self.opts.add_widget(b)
+        self._refresh_head()
+
+
+# ======================================================================================= ticaret
+class TradePanel(BasePanel):
+    def __init__(self, screen, npc, **kw):
+        kw.setdefault("size_hint", (0.94, 0.94))
+        super().__init__(screen, **kw)
+        self.npc = npc
+        self.root_box.padding = (dp(16), dp(10))
+        head = BoxLayout(size_hint_y=None, height=dp(36))
+        head.add_widget(title_label("Ticaret · %s (%s)" % (npc.name, PROFS[npc.prof]["name"])))
+        self.money = Label(markup=True, font_size=sp(15), size_hint_x=None, width=dp(260), color=TEXT_LIGHT)
+        head.add_widget(self.money)
+        self.root_box.add_widget(head)
+        self.info = Label(markup=True, font_size=sp(13), size_hint_y=None, height=dp(22), color=(0.9, 0.85, 0.7, 1))
+        self.root_box.add_widget(self.info)
+        body = BoxLayout(spacing=dp(10))
+        left = BoxLayout(orientation="vertical", spacing=dp(4))
+        left.add_widget(Label(text="[b]Satın Al[/b]", markup=True, size_hint_y=None, height=dp(22), color=GOLD_TXT))
+        self.buy_sv = ScrollView()
+        left.add_widget(self.buy_sv)
+        left.add_widget(Label(text="[b]Takas[/b]", markup=True, size_hint_y=None, height=dp(22), color=GOLD_TXT))
+        self.barter_box = GridLayout(cols=1, size_hint_y=None, spacing=dp(4))
+        self.barter_box.bind(minimum_height=self.barter_box.setter("height"))
+        left.add_widget(self.barter_box)
+        body.add_widget(left)
+        right = BoxLayout(orientation="vertical", spacing=dp(4))
+        right.add_widget(Label(text="[b]Sat (çantandan seç)[/b]", markup=True, size_hint_y=None, height=dp(22),
+                               color=GOLD_TXT))
+        self.grid = GridLayout(cols=9, spacing=dp(3))
+        self.slots = []
+        for i in range(self.game.inventory.size):
+            s = SlotView(screen.sprites, index=i)
+            s.bind(on_release=self._pick)
+            self.grid.add_widget(s)
+            self.slots.append(s)
+        right.add_widget(self.grid)
+        row = BoxLayout(size_hint_y=None, height=dp(46), spacing=dp(6))
+        self.sell1 = flat_button("1 Sat", style="green", font_size=sp(14))
+        self.sell1.bind(on_release=lambda *a: self._sell(1))
+        self.sell_all = flat_button("Hepsini Sat", style="green", font_size=sp(14))
+        self.sell_all.bind(on_release=lambda *a: self._sell(999))
+        row.add_widget(self.sell1)
+        row.add_widget(self.sell_all)
+        right.add_widget(row)
+        body.add_widget(right)
+        self.root_box.add_widget(body)
+        talk = flat_button("Konuşmaya dön", style="wood")
+        talk.bind(on_release=lambda *a: swap_panel(self, lambda: DialoguePanel(self.screen, self.npc)))
+        self.root_box.add_widget(self.close_row([talk]))
+        self.sel = None
+        self.refresh()
+
+    def _pick(self, slot):
+        self.sel = slot.index
+        self.refresh()
+
+    def _sell(self, n):
+        if self.sel is None:
+            self.info.text = "Önce satmak istediğin eşyayı seç."
+            return
+        ok, msg = self.game.trade_sell(self.npc, self.sel, n)
+        self.info.text = msg
+        if not self.game.inventory.slots[self.sel]:
+            self.sel = None
+        self.refresh()
+
+    def _buy(self, idx):
+        ok, msg = self.game.trade_buy(self.npc, idx)
+        self.info.text = msg
+        self.refresh()
+
+    def _barter(self, k):
+        ok, msg = self.game.trade_barter(self.npc, k)
+        self.info.text = msg
+        self.refresh()
+
+    def refresh(self):
+        g = self.game
+        d = self.npc.d
+        st = g.vstates[d["vid"]]
+        self.money.text = "%s   ·   Kese: %d" % (coin_text(g), d.get("purse", 0))
+        inv = g.inventory
+        for s in self.slots:
+            s.set(inv.slots[s.index], selected=(s.index == self.sel))
+        if self.sel is not None and inv.slots[self.sel]:
+            it = inv.slots[self.sel][0]
+            if will_buy(d, it):
+                self.info.text = "%s: tanesi %d Sikke" % (ITEMS[it]["name"], sell_price(d, it))
+            else:
+                self.info.text = "%s bunu satın almıyor." % self.npc.name
+        box = GridLayout(cols=1, size_hint_y=None, spacing=dp(4))
+        box.bind(minimum_height=box.setter("height"))
+        for i, (it, left) in enumerate(d.get("stock") or []):
+            row = BoxLayout(size_hint_y=None, height=dp(44), spacing=dp(6))
+            row.add_widget(tex_image(self.screen.sprites.icon(it), (dp(36), dp(36))))
+            row.add_widget(wrap_label("%s  [color=a0a0a0](%d)[/color]" % (ITEMS[it]["name"], left), 14))
+            price = buy_price(it, st["level"], d["friend"])
+            b = flat_button("%d Sikke" % price, style="green" if left > 0 else "wood", size_hint_x=None,
+                            width=dp(110), font_size=sp(14), disabled=left <= 0)
+            b.bind(on_release=lambda btn, k=i: self._buy(k))
+            row.add_widget(b)
+            box.add_widget(row)
+        self.buy_sv.clear_widgets()
+        self.buy_sv.add_widget(box)
+        self.barter_box.clear_widgets()
+        for k, (give, get, lim) in enumerate(PROFS[self.npc.prof]["barter"]):
+            used = d.get("barter", {}).get(str(k), 0)
+            txt = "%s  →  %s  (%d/%d)" % (", ".join("%d %s" % (n, ITEMS[i]["name"]) for i, n in give.items()),
+                                          ", ".join("%d %s" % (n, ITEMS[i]["name"]) for i, n in get.items()), used, lim)
+            b = flat_button(txt, style="wood", size_hint_y=None, height=dp(40), font_size=sp(12),
+                            disabled=used >= lim)
+            b.bind(on_release=lambda btn, kk=k: self._barter(kk))
+            self.barter_box.add_widget(b)
+
+
+# ======================================================================================= köy
+class VillagePanel(BasePanel):
+    def __init__(self, screen, vid, **kw):
+        kw.setdefault("size_hint", (0.9, 0.92))
+        super().__init__(screen, **kw)
+        self.vid = vid
+        lay = self.game.lay_of(vid)
+        v = lay["v"]
+        st = STYLES[v["style"]]
+        self.root_box.add_widget(title_label("%s  ·  %s" % (v["name"], st["name"])))
+        self.head = Label(markup=True, font_size=sp(14), size_hint_y=None, height=dp(46), color=TEXT_LIGHT,
+                          halign="center")
+        self.root_box.add_widget(self.head)
+        self.sv = ScrollView()
+        self.root_box.add_widget(self.sv)
+        self.msg = Label(markup=True, font_size=sp(13), size_hint_y=None, height=dp(22), color=(0.9, 0.85, 0.7, 1))
+        self.root_box.add_widget(self.msg)
+        rep = flat_button("Hasarı Onar (odun + taş)", style="wood")
+        rep.bind(on_release=lambda *a: self._do(lambda: self.game.repair_village(self.vid)))
+        self.root_box.add_widget(self.close_row([rep]))
+        self.refresh()
+
+    def _do(self, fn):
+        self.msg.text = fn() or ""
+        self.refresh()
+
+    def refresh(self):
+        from game.village_life import LEVEL_POINTS, LEVEL_PERKS, PROJECT_NAMES
+        g = self.game
+        st = g.vstates[self.vid]
+        lay = g.lay_of(self.vid)
+        lvl = st["level"]
+        nxt = "Sonraki seviye: %d puan + proje" % LEVEL_POINTS[lvl + 1] if lvl < 4 else "En yüksek seviye"
+        comm = STYLES[lay["v"]["style"]].get("community")
+        self.head.text = ("Seviye [b]%d[/b]  ·  Puan [b]%d[/b]  ·  %s  ·  Hasar %%%d%s\n[color=c8e0a0]%s[/color]%s" % (
+            lvl, st["points"], nxt, st.get("damage", 0),
+            "  ·  [color=ff9a88]SALDIRI ALTINDA[/color]" if st.get("alert", 0) > 0 else "",
+            LEVEL_PERKS[lvl], ("  ·  [color=9ad0ff]%s: %s[/color]" % (COMMUNITIES[comm]["name"],
+                                                                         COMMUNITIES[comm]["desc"])) if comm else ""))
+        box = GridLayout(cols=1, size_hint_y=None, spacing=dp(5), padding=dp(2))
+        box.bind(minimum_height=box.setter("height"))
+
+        def section(t):
+            box.add_widget(Label(text="[b]%s[/b]" % t, markup=True, color=GOLD_TXT, size_hint_y=None, height=dp(26)))
+
+        def row(text, btn_text, fn, enabled=True):
+            r = BoxLayout(size_hint_y=None, height=dp(44), spacing=dp(6))
+            r.add_widget(wrap_label(text, 14))
+            b = flat_button(btn_text, style="green" if enabled else "wood", size_hint_x=None, width=dp(150),
+                            font_size=sp(13), disabled=not enabled)
+            b.bind(on_release=lambda *a: self._do(fn))
+            r.add_widget(b)
+            box.add_widget(r)
+
+        section("Köyün ihtiyaçları (bağış: +puan, köylülerle dostluk)")
+        if not st["needs"]:
+            box.add_widget(wrap_label("[color=a8f0a0]Bugünkü ihtiyaçlar karşılandı. Yarın yenileri çıkar.[/color]", 14,
+                                      h=dp(26)))
+        for i, (it, n, have) in enumerate(st["needs"]):
+            row("%s  %d / %d   [color=a0a0a0](sende %d)[/color]" % (ITEMS[it]["name"], have, n, g.inventory.count(it)),
+                "Bağışla", lambda i=i: g.donate(self.vid, "need", i), g.inventory.count(it) > 0)
+        if lvl < 4 and st.get("project"):
+            section("Gelişim projesi: %s" % PROJECT_NAMES[lvl + 1])
+            for i, it in enumerate(sorted(st["project"])):
+                need, have = st["project"][it]
+                row("%s  %d / %d   [color=a0a0a0](sende %d)[/color]" % (ITEMS[it]["name"], have, need,
+                                                                       g.inventory.count(it)),
+                    "Katkı ver", lambda i=i: g.donate(self.vid, "project", i), have < need and g.inventory.count(it) > 0)
+        section("Köy sakinleri")
+        for nid in st["npcs"]:
+            n = g.npcs.get(nid)
+            if n is None:
+                continue
+            fam = [g.npcs[f].name for f in n.d["family"] if f in g.npcs]
+            box.add_widget(wrap_label("%s · %s · %s%s  ·  [color=a0a0a0]%s[/color]" % (
+                n.name, PROFS[n.prof]["name"], TIER_NAMES[tier(n.d["friend"])],
+                ("  ·  eşi: %s" % ", ".join(fam)) if fam else "", {"sleep": "uyuyor", "home": "evde",
+                                                                   "ko": "yaralı", "work": "çalışıyor",
+                                                                   "social": "sohbet ediyor", "eat": "yemekte",
+                                                                   "patrol": "devriyede", "fight": "savaşıyor"}.get(
+                    n.state, "dolaşıyor")), 13, h=dp(24)))
+        section("Katkı yolları")
+        box.add_widget(wrap_label("Görevleri tamamla · ihtiyaçları bağışla · projeye malzeme ver · köyün içine yapı kur "
+                                  "(günde 8'e kadar) · hasarı onar · saldırıda köyü savun · tarlayı sula.", 13, h=dp(44)))
+        self.sv.clear_widgets()
+        self.sv.add_widget(box)
+
+
+# ======================================================================================= evcil hayvanlar
+class PetsPanel(BasePanel):
+    def __init__(self, screen, focus=None, **kw):
+        kw.setdefault("size_hint", (0.94, 0.94))
+        super().__init__(screen, **kw)
+        self.root_box.padding = (dp(16), dp(10))
+        self.root_box.add_widget(title_label("Evcil Hayvanlar"))
+        body = BoxLayout(spacing=dp(10))
+        self.list_sv = ScrollView(size_hint_x=0.34)
+        body.add_widget(self.list_sv)
+        self.detail = BoxLayout(orientation="vertical", spacing=dp(5))
+        body.add_widget(self.detail)
+        self.root_box.add_widget(body)
+        self.msg = Label(markup=True, font_size=sp(13), size_hint_y=None, height=dp(22), color=(0.9, 0.85, 0.7, 1))
+        self.root_box.add_widget(self.msg)
+        self.root_box.add_widget(self.close_row())
+        pets = self.game.all_pets()
+        self.sel = None
+        if focus is not None:
+            self.sel = next((a for a in pets if a.uid == focus), None)
+        if self.sel is None and pets:
+            self.sel = pets[0]
+        self.mode = "main"
+        self.refresh()
+        self._ev = Clock.schedule_interval(lambda dt: self._tick(), 1.0)
+        self.bind(on_dismiss=lambda *a: self._ev.cancel())
+
+    def _tick(self):
+        if self.sel is not None and self.mode == "main":
+            self._bars()
+
+    def _select(self, a):
+        self.sel = a
+        self.mode = "main"
+        self.refresh()
+
+    def _act(self, fn, *args):
+        g = self.game
+        before = len(g.messages)
+        r = fn(*args)
+        if len(g.messages) > before or g.messages:
+            self.msg.text = g.messages[-1][0] if g.messages else ""
+        if fn in (g.mount_pet,) and r:
+            self.dismiss()
+            return
+        self.refresh()
+
+    def refresh(self):
+        g = self.game
+        pets = g.all_pets()
+        lst = GridLayout(cols=1, size_hint_y=None, spacing=dp(4))
+        lst.bind(minimum_height=lst.setter("height"))
+        for a in pets:
+            b = flat_button("%s\n[size=11]%s[/size]" % (a.pet["name"], a.spec["name"]),
+                            style="green" if a is self.sel else "wood", size_hint_y=None, height=dp(52),
+                            font_size=sp(14), markup=True)
+            b.bind(on_release=lambda btn, x=a: self._select(x))
+            lst.add_widget(b)
+        if not pets:
+            lst.add_widget(wrap_label("Henüz evcil hayvanın yok.\n\nYabani bir canlıyı, sevdiği yiyecek elindeyken "
+                                      "önüne gelip [b]Kullan[/b] ile besle. Bazı türler güven kazanır, at ve deve "
+                                      "güvendikten sonra [b]Eyer[/b] ister; kurt ancak yavruyken evcilleşir; "
+                                      "kartal ritüelle, kurmalı böcek dişli ve yay ile onarılarak bağlanır.", 13,
+                                      h=dp(300)))
+        self.list_sv.clear_widgets()
+        self.list_sv.add_widget(lst)
+        self.detail.clear_widgets()
+        a = self.sel
+        if a is None or a not in pets:
+            return
+        e = eco(a.kind)
+        head = BoxLayout(size_hint_y=None, height=dp(70), spacing=dp(8))
+        sp_ = self.screen.sprites
+        tex = sp_.tex.get("%s@%s_0" % (a.kind, a.variant)) if a.variant else None
+        head.add_widget(tex_image(tex or sp_.tex.get("%s_0" % a.kind), (dp(80), dp(64))))
+        self.head_lbl = wrap_label("", 14, h=dp(66))
+        head.add_widget(self.head_lbl)
+        self.detail.add_widget(head)
+        self.bar_box = BoxLayout(orientation="vertical", size_hint_y=None, height=dp(110))
+        self.detail.add_widget(self.bar_box)
+        self._bars()
+        if self.mode == "pack":
+            self._pack_view(a)
+            return
+        if self.mode == "rename":
+            self._rename_view(a)
+            return
+        grid = GridLayout(cols=4, spacing=dp(5), size_hint_y=None)
+        grid.bind(minimum_height=grid.setter("height"))
+
+        def btn(text, fn, style="wood", *args):
+            b = flat_button(text, style=style, size_hint_y=None, height=dp(42), font_size=sp(13))
+            b.bind(on_release=lambda *x: self._act(fn, *args))
+            grid.add_widget(b)
+        btn("Sev", g.pet_pat, "green", a)
+        btn("Besle", g.pet_feed_best, "green", a)
+        btn("Tedavi Et", g.pet_heal, "wood", a)
+        btn("Ev burası", g.pet_set_home, "wood", a)
+        for cmd in e["cmds"]:
+            btn(CMD_NAMES[cmd], g.pet_command, "green" if a.pet.get("cmd") == cmd else "wood", a, cmd)
+        for h in e["helpers"]:
+            if h in ("mount", "find", "find_ore", "track", "scout", "fly"):
+                label = {"mount": "Bin" if g.mount != a.uid else "İn", "find": "Kaynak Bul", "find_ore": "Cevher Bul",
+                         "track": "İz Sür", "scout": "Gözcülük", "fly": "Eve Uç"}[h]
+                if h == "mount" and g.mount == a.uid:
+                    btn(label, g.dismount, "red")
+                else:
+                    btn(label, g.pet_ability, "green", a, h)
+        if e["pack"]:
+            b = flat_button("Çanta (%d)" % e["pack"], style="wood", size_hint_y=None, height=dp(42), font_size=sp(13))
+            b.bind(on_release=lambda *x: self._mode("pack"))
+            grid.add_widget(b)
+        b = flat_button("Yeniden Adlandır", style="wood", size_hint_y=None, height=dp(42), font_size=sp(13))
+        b.bind(on_release=lambda *x: self._mode("rename"))
+        grid.add_widget(b)
+        sv = ScrollView()
+        sv.add_widget(grid)
+        self.detail.add_widget(sv)
+
+    def _mode(self, m):
+        self.mode = m
+        self.refresh()
+
+    def _bars(self):
+        a = self.sel
+        g = self.game
+        if a is None or not hasattr(self, "bar_box"):
+            return
+        e = eco(a.kind)
+        helpers = ", ".join(HELPER_NAMES[h] for h in e["helpers"]) or "Arkadaşlık"
+        v = ""
+        if a.variant:
+            from game.ecosystem import variant_info
+            vi = variant_info(a.kind, a.variant)
+            v = "  ·  [color=e0c0ff]%s[/color]" % vi[1] if vi else ""
+        self.head_lbl.text = "[b]%s[/b] · %s%s · %s\n%s\n[color=a0a0a0]Yetenekler: %s[/color]" % (
+            a.pet["name"], a.spec["name"], v, "Yavru" if a.age == "baby" else "Yetişkin", g.pet_status(a), helpers)
+        self.bar_box.clear_widgets()
+        self.bar_box.add_widget(stat_bar("Sağlık", a.hp / max(1.0, g.pet_max_hp(a)), (0.85, 0.25, 0.25)))
+        self.bar_box.add_widget(stat_bar("Sadakat", a.pet["loyalty"] / 100.0, (0.95, 0.5, 0.7)))
+        self.bar_box.add_widget(stat_bar("Tokluk", a.hunger / 100.0, (0.9, 0.65, 0.3)))
+        self.bar_box.add_widget(stat_bar("Su", a.thirst / 100.0, (0.35, 0.6, 0.95)))
+        self.bar_box.add_widget(stat_bar("Enerji", a.energy / 100.0, (0.5, 0.85, 0.4)))
+
+    def _pack_view(self, a):
+        g = self.game
+        self.detail.add_widget(Label(text="Hayvanın çantası (dokun = al)", size_hint_y=None, height=dp(22),
+                                     color=GOLD_TXT))
+        pg = GridLayout(cols=6, spacing=dp(3), size_hint_y=None, height=dp(120))
+        for i, s in enumerate(a.pet["pack"]):
+            sv = SlotView(self.screen.sprites, index=i)
+            sv.set(s)
+            sv.bind(on_release=lambda w, k=i: (g.pet_pack_take(a, k), self.refresh()))
+            pg.add_widget(sv)
+        self.detail.add_widget(pg)
+        self.detail.add_widget(Label(text="Senin çantan (dokun = hayvana ver)", size_hint_y=None, height=dp(22),
+                                     color=GOLD_TXT))
+        ig = GridLayout(cols=9, spacing=dp(3))
+        for i, s in enumerate(g.inventory.slots):
+            sv = SlotView(self.screen.sprites, index=i)
+            sv.set(s)
+            sv.bind(on_release=lambda w, k=i: (g.pet_pack_give(a, k), self.refresh()))
+            ig.add_widget(sv)
+        self.detail.add_widget(ig)
+        b = flat_button("Geri", style="wood", size_hint_y=None, height=dp(40))
+        b.bind(on_release=lambda *x: self._mode("main"))
+        self.detail.add_widget(b)
+
+    def _rename_view(self, a):
+        ti = TextInput(text=a.pet["name"], multiline=False, size_hint_y=None, height=dp(44), font_size=sp(16))
+        self.detail.add_widget(ti)
+        row = BoxLayout(size_hint_y=None, height=dp(44), spacing=dp(6))
+        ok = flat_button("Kaydet", style="green")
+        ok.bind(on_release=lambda *x: (self.game.pet_rename(a, ti.text), self._mode("main")))
+        back = flat_button("Vazgeç", style="wood")
+        back.bind(on_release=lambda *x: self._mode("main"))
+        row.add_widget(ok)
+        row.add_widget(back)
+        self.detail.add_widget(row)
+        self.detail.add_widget(Widget())

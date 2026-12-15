@@ -4,7 +4,7 @@ import math
 import random
 
 from .config import PLAYER_RADIUS, TILE, SIM_RADIUS, DESPAWN_DIST
-from .biomes import LAND_WALK, WATER, DEEP, MARSH, MUD
+from .biomes import LAND_WALK, WATER, DEEP, MARSH, MUD, LAVA
 
 SWIM = {WATER, DEEP, MARSH}
 
@@ -151,6 +151,21 @@ SPECS = {
 }
 HOSTILE_AI = ("predator", "defensive")
 
+# v0.4.0: yeni türler, biyom dağılımları ve merkezî ekosistem verisi (game/ecosystem.py)
+from .ecosystem import NEW_SPECS, NEW_FAUNA, EcoMixin, eco, LOD_DIST  # noqa: E402
+SPECS.update(NEW_SPECS)
+
+
+def _merge_fauna():
+    from .biomes import BIOMES
+    for bid, lst in NEW_FAUNA.items():
+        fa = BIOMES[bid].setdefault("fauna", [])
+        have = {k for k, _ in fa}
+        fa.extend((k, w) for k, w in lst if k not in have)
+
+
+_merge_fauna()
+
 
 _UID = [0]
 
@@ -185,24 +200,74 @@ class Animal:
         self.charge_cd = 0.0
         self.recover = 0.0
         self.poison = 0.0
+        # v0.4.0 ekosistem / evcilleştirme durumu
+        self.hunger = self.thirst = self.energy = 100.0
+        self.age = "adult"
+        self.grow = 0.0
+        self.variant = None
+        self.speed_k = 1.0
+        self.glow = False
+        self.mother = None
+        self.goal = None
+        self.goal_t = 0.0
+        self.sleep = False
+        self.hidden = 0.0
+        self.home = (x, y)
+        self.no_food = 0
+        self.mig = None
+        self.love = 0.0
+        self.breed_cd = 120.0
+        self.tame = 0.0               # evcilleştirme/güven ilerlemesi
+        self.trust = False            # güven kazanıldı (evcil değil)
+        self.pet = None               # evcil hayvan verisi (game/pets.py)
+        self.foe = None               # saldırdığı/saldıran evcil hayvan ya da NPC uid
+        self.keep = False             # oyuncuyla bağı olan yabani canlı: uzaklaşınca silinmez
+        self.layer = 0
+        self._eco_t = rng.random() * 0.5
+        self._think = rng.uniform(0.5, 2.0)
+        self._herd_t = 0.0
+        self._herd = None
+        self._lod = 0.0
 
     @property
     def ambient(self):
         return self.spec["ai"] == "ambient"
 
     def to_dict(self):
-        return {"kind": self.kind, "x": round(self.x, 1), "y": round(self.y, 1), "hp": self.hp}
+        d = {"kind": self.kind, "x": round(self.x, 1), "y": round(self.y, 1), "hp": round(self.hp, 1)}
+        if self.variant:
+            d["v"] = self.variant
+        if self.age != "adult":
+            d["age"] = self.age
+            d["grow"] = round(self.grow, 1)
+        if self.tame:
+            d["tame"] = round(self.tame, 2)
+        if self.trust:
+            d["trust"] = True
+        if self.keep:
+            d["keep"] = True
+        if self.pet:
+            d["pet"] = self.pet_dump()
+            d["layer"] = self.layer
+        d["n"] = [round(self.hunger), round(self.thirst), round(self.energy)]
+        return d
+
+    def pet_dump(self):
+        p = dict(self.pet)
+        p["pack"] = [list(s) if s else None for s in p.get("pack", [])]
+        return p
 
 
 def _dist2(ax, ay, bx, by):
     return (ax - bx) ** 2 + (ay - by) ** 2
 
 
-class AnimalManager:
+class AnimalManager(EcoMixin):
     def __init__(self, game):
         self.game = game
         self.animals = []
         self.respawn_timer = 10.0
+        self.eco_setup()
 
     # ----------------------------------------------------------- doğurma
     LAND_TARGET = 30
@@ -219,7 +284,7 @@ class AnimalManager:
             self.spawn_random(True, min_dist=150)
 
     def count_group(self, air):
-        return sum(1 for a in self.animals if a.alive and a.ambient == air)
+        return sum(1 for a in self.animals if a.alive and a.ambient == air and not a.pet and not a.keep)
 
     def _weights(self, biome, air):
         g = self.game
@@ -260,7 +325,9 @@ class AnimalManager:
             wet = tile in SWIM
             if (not wet and tile not in LAND_WALK) or w.tile_blocked(tx, ty) and not wet:
                 continue
-            opts = [o for o in self._weights(w.biome_at(tx, ty), air) if self._habitat_ok(o[0], tile, w, tx, ty)]
+            pf = 1.0 if air else self.pop_factor((tx + 0.5) * TILE, (ty + 0.5) * TILE)
+            opts = [(o[0], o[1] * (pf if SPECS[o[0]]["ai"] in ("prey", "hunter", "scavenger") else 1.0))
+                    for o in self._weights(w.biome_at(tx, ty), air) if self._habitat_ok(o[0], tile, w, tx, ty)]
             if not opts:
                 continue
             total = sum(x[1] for x in opts)
@@ -319,7 +386,20 @@ class AnimalManager:
         a = Animal(kind, x, y, g.rng)
         if spec["ai"] in HOSTILE_AI:
             a.hp *= g.rules["enemy_hp"] * self.power()
+        self.eco_new(a, baby=bool(eco(kind)["breed"]) and g.rng.random() < 0.08)
+        if kind == "clockwork_beetle":
+            a.state = "broken"            # onarılmayı bekleyen mekanik canlı
+        a.layer = getattr(g, "depth", 0)
         self.animals.append(a)
+        if a.age == "baby":               # yavru yalnız doğmaz: yanında bir yetişkin olur
+            m = Animal(kind, x + 20, y, g.rng)
+            if spec["ai"] in HOSTILE_AI:
+                m.hp *= g.rules["enemy_hp"] * self.power()
+            self.eco_new(m)
+            m.layer = a.layer
+            m.home = a.home
+            a.mother = m.uid
+            self.animals.append(m)
         return a
 
     def power(self):
@@ -334,10 +414,24 @@ class AnimalManager:
     def update(self, dt):
         g = self.game
         sim2 = SIM_RADIUS ** 2
+        lod2 = LOD_DIST ** 2
         multi = bool(getattr(g, "guests", None))
         actors = g.all_actors() if multi else None
+        self.eco_manager_tick(dt)
         for a in self.animals:
             if not a.alive:
+                continue
+            if a.pet:
+                g.pet_step(a, dt)
+                continue
+            if not multi and _dist2(a.x, a.y, g.player.x, g.player.y) > lod2:
+                a._lod += dt                  # uzak ve görünmeyen canlı: 4 karede bir, birikmiş sürelerle
+                if a._lod < 0.12:
+                    continue
+                dt_a, a._lod = a._lod, 0.0
+                if _dist2(a.x, a.y, g.player.x, g.player.y) > sim2:
+                    continue
+                self._step(a, dt_a)
                 continue
             if multi:                      # çok oyunculu: en yakın oyuncuya göre davran
                 act = g.nearest_actor(a.x, a.y)
@@ -353,8 +447,8 @@ class AnimalManager:
             self._step(a, dt)
         far2 = DESPAWN_DIST ** 2
         pts = [g.actor_player(x) for x in actors] if multi else [g.player]
-        self.animals = [a for a in self.animals if a.alive and
-                        any(_dist2(a.x, a.y, q.x, q.y) < far2 for q in pts)]
+        self.animals = [a for a in self.animals if a.pet or (a.alive and (
+                        a.keep or any(_dist2(a.x, a.y, q.x, q.y) < far2 for q in pts)))]
         self.respawn_timer -= dt
         if self.respawn_timer <= 0:
             self.respawn_timer = 4.0
@@ -375,6 +469,12 @@ class AnimalManager:
             a.charge_cd = max(0.0, a.charge_cd - dt)
             if a.windup > 0:
                 self._resolve_windup(a, dt)
+            a.hurt = max(0.0, a.hurt)
+            if not a.ambient:
+                self.eco_needs(a, dt)
+            if a.state == "broken":           # onarılmamış kurmalı böcek: hareketsiz
+                a.vx = a.vy = 0.0
+                return
             getattr(self, "_ai_" + a.spec["ai"])(a, dt)
             if a.ambient:
                 nx, ny = a.x + a.vx * dt, a.y + a.vy * dt
@@ -396,6 +496,11 @@ class AnimalManager:
 
     def _move(self, a, dt):
         w = self.game.world
+        if a.vx or a.vy:                  # çevresel tehlikeden uzak dur: lava ve yanan kamp ateşi
+            ft = w.tile_at(int((a.x + a.vx * 0.4) // TILE), int((a.y + a.vy * 0.4) // TILE))
+            if ft == LAVA and a.kind not in ("ember_lizard", "lava_crab"):
+                a.vx, a.vy = -a.vx, -a.vy
+                a.timer = min(a.timer, 0.3)
         nx = a.x + a.vx * dt
         if not w.collides(nx, a.y, a.radius):
             a.x = nx
@@ -437,14 +542,19 @@ class AnimalManager:
                 a.timer = rng.uniform(1.5, 4.0)
 
     def _flee_from(self, a, x, y):
+        if a.state != "flee":
+            self.alarm_herd(a, x, y)          # sürü birlikte kaçar
         a.state = "flee"
-        self._set_vel(a, a.x - x, a.y - y, a.spec["run"])
+        a.sleep = False
+        a.goal = None
+        a.hidden = 0.0
+        self._set_vel(a, a.x - x, a.y - y, a.spec["run"] * a.speed_k)
         a.timer = 0.6
 
     def _nearest(self, a, kind, r):
         best, bd = None, r * r
         for o in self.animals:
-            if o is a or o.kind != kind or not o.alive:
+            if o is a or o.kind != kind or not o.alive or o.hidden > 0 or o.pet:
                 continue
             d = _dist2(a.x, a.y, o.x, o.y)
             if d < bd:
@@ -458,9 +568,13 @@ class AnimalManager:
         """Oyuncu ne kadar yakında ürkütür: hayvanın mizacına ve oyuncunun hızına bağlı."""
         g = self.game
         p = g.player
-        if p.health <= 0:
-            return False
+        if p.health <= 0 or a.trust:
+            return False                   # güven kazanılmış canlı oyuncudan kaçmaz
         k = getattr(a, "temper", 1.0) * self.CALM.get(a.kind, 1.0)
+        if a.tame > 0:
+            k *= max(0.3, 1.0 - 0.22 * a.tame)     # beslendikçe sakinleşir
+        if a.sleep or a.hidden > 0:
+            k *= 0.5
         if getattr(g, "running", False):
             k *= 1.6                   # koşarak gelen oyuncu daha uzaktan ürkütür
         elif not p.moving:
@@ -481,8 +595,15 @@ class AnimalManager:
     # --- davranış türleri (SPECS["ai"])
     def _ai_prey(self, a, dt):
         p = self.game.player
+        if a.hidden > 0 and a.flee_timer <= 0 and not self._player_threat(a, a.spec["flee_r"] * 0.5):
+            self._calm(a, dt)
+            return
+        if self.protect_young(a):
+            return
         if self._player_threat(a, a.spec["flee_r"]) or a.flee_timer > 0:
             self._flee_from(a, p.x, p.y)
+            if _dist2(a.x, a.y, p.x, p.y) > 70 * 70 and self.try_hide(a):
+                return
             return
         if getattr(a, "alert_t", 0) > 0:
             a.alert_t -= dt
@@ -491,26 +612,46 @@ class AnimalManager:
             o = self._nearest(a, kind, r)
             if o:
                 self._flee_from(a, o.x, o.y)
+                self.try_hide(a)
                 return
-        self._wander(a, dt)
+        self._calm(a, dt)
+
+    def _ai_scavenger(self, a, dt):
+        """Leşçil (karga, akbaba): oyuncudan kaçar, leş bulursa beslenir."""
+        p = self.game.player
+        if self._player_threat(a, a.spec["flee_r"]) or a.flee_timer > 0:
+            self._flee_from(a, p.x, p.y)
+            return
+        if a.hunger < 80 and a.goal is None:
+            c = self.carcass_near(a.x, a.y, 500)
+            if c is not None:
+                a.goal = ("carcass", c)
+        self._calm(a, dt)
+
+    def _kill_prey(self, a, prey):
+        prey.alive = False
+        self.leave_carcass(prey)
+        self.note_kill(prey, by_player=False)
+        a.hunger = min(100.0, a.hunger + 60)
+        a.state = "eat"
+        a.vx = a.vy = 0
+        a.timer = 4.0
 
     def _ai_hunter(self, a, dt):
         p = self.game.player
         if self._player_threat(a, a.spec["flee_r"]) or a.flee_timer > 0:
             self._flee_from(a, p.x, p.y)
             return
-        for kind in a.spec.get("prey", ()):
-            prey = self._nearest(a, kind, a.spec["hunt_r"])
-            if prey:
-                a.state = "hunt"
-                self._set_vel(a, prey.x - a.x, prey.y - a.y, a.spec["run"])
-                if _dist2(a.x, a.y, prey.x, prey.y) < (a.radius + prey.radius + 3) ** 2:
-                    prey.alive = False          # av yakalandı
-                    a.state = "idle"
-                    a.vx = a.vy = 0
-                    a.timer = 4.0
-                return
-        self._wander(a, dt)
+        if a.hunger < 70 and not a.sleep:              # tok avcı avlanmaz (besin zinciri dengesi)
+            for kind in a.spec.get("prey", ()):
+                prey = self._nearest(a, kind, a.spec["hunt_r"])
+                if prey:
+                    a.state = "hunt"
+                    self._set_vel(a, prey.x - a.x, prey.y - a.y, a.spec["run"])
+                    if _dist2(a.x, a.y, prey.x, prey.y) < (a.radius + prey.radius + 3) ** 2:
+                        self._kill_prey(a, prey)        # av yakalandı; geride leş kalır
+                    return
+        self._calm(a, dt)
 
     def _bite(self, a):
         g = self.game
@@ -525,6 +666,8 @@ class AnimalManager:
             a.vy *= 0.2
             if a.attack_cd <= 0:
                 hit = p.damage(a.spec["damage"] * g.rules["enemy_dmg"] * self.power(), a.spec.get("attack", "Hayvan saldırısı"))
+                if hit:
+                    g.last_attacker = a.uid       # "Savun" komutundaki evcil hayvanlar için
                 a.attack_cd = 1.3
                 a.recover = 0.35                    # vuruştan sonra kısa toparlanma (geri çekilir)
                 if hit and a.spec.get("venom") and g.rules["needs"] and g.rng.random() < a.spec["venom"]:
@@ -598,27 +741,62 @@ class AnimalManager:
         if a.flee_timer > 0:
             self._flee_from(a, p.x, p.y)
             return
+        if self._fight_foe(a, dt):
+            return
         r = (a.spec["night_aggro_r"] if g.is_night() else a.spec["aggro_r"]) * g.rules["detect"]
+        if a.sleep:
+            r *= 0.35                     # uyuyan yırtıcı ancak çok yaklaşınca uyanır
+        elif a.hunger < 30:
+            r *= 1.25                     # aç yırtıcı daha uzaktan saldırır
+        elif a.hunger > 85:
+            r *= 0.8
+        if a.age == "baby":
+            r = 0                         # yavrular saldırmaz
         if a.angry > 0:
             r = max(r, 420)
-        if not g.rules["hostile"]:
-            r = 0                         # Barışçıl / Yaratıcı: oyuncuya saldırmaz
+        if not g.rules["hostile"] or a.trust:
+            r = 0                         # Barışçıl / Yaratıcı ya da güven kazanılmış canlı
         if p.health > 0 and p.invuln <= 0 and _dist2(a.x, a.y, p.x, p.y) < r * r:
+            a.sleep = False
             self._bite(a)
             return
-        for kind, rr in zip(a.spec.get("prey", ()), (160, 120, 120)):
-            prey = self._nearest(a, kind, rr)
-            if prey:
-                a.state = "hunt"
-                self._set_vel(a, prey.x - a.x, prey.y - a.y, a.spec["run"] * 0.9)
-                if _dist2(a.x, a.y, prey.x, prey.y) < (a.radius + prey.radius + 4) ** 2 and a.attack_cd <= 0:
-                    prey.hp -= 6
-                    prey.flee_timer = 2.0
-                    a.attack_cd = 1.2
-                    if prey.hp <= 0:
-                        prey.alive = False
-                return
-        self._wander(a, dt)
+        if self.protect_young(a):
+            return
+        if a.hunger < 70 and not a.sleep:
+            for kind, rr in zip(a.spec.get("prey", ()), (160, 120, 120)):
+                prey = self._nearest(a, kind, rr)
+                if prey:
+                    a.state = "hunt"
+                    self._set_vel(a, prey.x - a.x, prey.y - a.y, a.spec["run"] * 0.9)
+                    if _dist2(a.x, a.y, prey.x, prey.y) < (a.radius + prey.radius + 4) ** 2 and a.attack_cd <= 0:
+                        prey.hp -= 6
+                        prey.flee_timer = 2.0
+                        prey.hurt = 0.25
+                        a.attack_cd = 1.2
+                        if prey.hp <= 0:
+                            self._kill_prey(a, prey)
+                    return
+        self._calm(a, dt)
+
+    def _fight_foe(self, a, dt):
+        """Kendisine saldıran evcil hayvan ya da köy bekçisiyle dövüşür (oyuncu dışı hedef)."""
+        if a.foe is None:
+            return False
+        g = self.game
+        t = g.entity_by_uid(a.foe)
+        if t is None or not g.entity_alive(t) or _dist2(a.x, a.y, t.x, t.y) > 320 * 320:
+            a.foe = None
+            return False
+        a.state = "chase"
+        self._set_vel(a, t.x - a.x, t.y - a.y, a.spec["run"])
+        reach = a.radius + 14
+        if _dist2(a.x, a.y, t.x, t.y) < reach * reach:
+            a.vx *= 0.2
+            a.vy *= 0.2
+            if a.attack_cd <= 0:
+                a.attack_cd = 1.3
+                g.entity_damage(t, a.spec.get("damage", 3) * 0.8, a)
+        return True
 
     def _ai_defensive(self, a, dt):
         g = self.game
@@ -626,7 +804,11 @@ class AnimalManager:
         if a.flee_timer > 0:
             self._flee_from(a, p.x, p.y)
             return
-        if g.rules["hostile"] and p.health > 0 and p.invuln <= 0:
+        if self._fight_foe(a, dt):
+            return
+        if self.protect_young(a):
+            return
+        if g.rules["hostile"] and p.health > 0 and p.invuln <= 0 and not a.trust and a.age == "adult":
             r = a.spec["guard_r"] * g.rules["detect"]
             if a.angry > 0:
                 r = max(r, 300)
@@ -636,7 +818,7 @@ class AnimalManager:
         elif a.angry > 0:
             self._flee_from(a, p.x, p.y)
             return
-        self._wander(a, dt)
+        self._calm(a, dt)
 
     def _ai_ambient(self, a, dt):
         """Kelebek, arı, baykuş: merkez çevresinde süzülür; oyuncu yaklaşınca uzaklaşır."""
@@ -658,10 +840,10 @@ class AnimalManager:
             self._set_vel(a, tx - a.x, ty - a.y, a.spec["speed"] * rng.uniform(0.6, 1.0))
 
     # ----------------------------------------------------------- oyuncu etkileşimi
-    def nearest_to_point(self, x, y, r):
+    def nearest_to_point(self, x, y, r, pets=False):
         best, bd = None, r * r
         for a in self.animals:
-            if not a.alive or a.ambient:
+            if not a.alive or a.ambient or (a.pet and not pets):
                 continue
             d = _dist2(a.x, a.y, x, y) - a.radius * a.radius
             if d < bd:
@@ -671,7 +853,17 @@ class AnimalManager:
     def hit(self, a, dmg):
         a.hp -= dmg
         a.hurt = 0.25
+        a.sleep = False
+        a.hidden = 0.0
         p = self.game.player
+        if a.trust:
+            a.trust = False               # güven sarsıldı
+            a.tame = 0.0
+            self.game.msg("%s artık sana güvenmiyor." % a.spec["name"], 2.5)
+        if a.age == "baby" and a.mother is not None:
+            m = self._by_uid(a.mother)
+            if m is not None:
+                m.angry = max(m.angry, 8.0)
         if a.spec["ai"] in HOSTILE_AI:
             a.angry = 15.0
             if a.hp < a.spec["hp"] * 0.3:
@@ -681,16 +873,41 @@ class AnimalManager:
             self._flee_from(a, p.x, p.y)
         if a.hp <= 0:
             a.alive = False
+            self.note_kill(a, by_player=True)
             return True
         return False
 
     def to_list(self):
-        return [a.to_dict() for a in self.animals if a.alive]
+        return [a.to_dict() for a in self.animals if a.alive and not a.pet]
+
+    @staticmethod
+    def animal_from(d, rng):
+        a = Animal(d["kind"], float(d["x"]), float(d["y"]), rng)
+        a.hp = float(d.get("hp", a.hp))
+        a.variant = d.get("v")
+        if a.variant:
+            from .ecosystem import variant_info
+            v = variant_info(a.kind, a.variant)
+            if v:
+                a.speed_k = v[3].get("speed", 1.0)
+                a.glow = bool(v[3].get("glow"))
+            else:
+                a.variant = None
+        a.age = d.get("age", "adult")
+        a.grow = float(d.get("grow", 0))
+        a.tame = float(d.get("tame", 0))
+        a.trust = bool(d.get("trust"))
+        a.keep = bool(d.get("keep"))
+        a.layer = int(d.get("layer", 0))
+        n = d.get("n")
+        if isinstance(n, list) and len(n) == 3:
+            a.hunger, a.thirst, a.energy = (float(x) for x in n)
+        if a.kind == "clockwork_beetle" and not d.get("pet") and not a.tame:
+            a.state = "broken"
+        return a
 
     def load_list(self, data):
         self.animals = []
         for d in data:
-            if d.get("kind") in SPECS:
-                a = Animal(d["kind"], float(d["x"]), float(d["y"]), self.game.rng)
-                a.hp = float(d.get("hp", a.hp))
-                self.animals.append(a)
+            if d.get("kind") in SPECS and not d.get("pet"):
+                self.animals.append(self.animal_from(d, self.game.rng))

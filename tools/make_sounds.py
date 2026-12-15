@@ -91,7 +91,19 @@ def main():
     write("victory", mix(sweep(0.2, 523, 523, 3, "square"), [0] * 4400 + sweep(0.2, 659, 659, 3, "square"),
                          [0] * 8800 + sweep(0.4, 784, 784, 2.5, "square")))
     write("trap", mix(sweep(0.1, 900, 300, 9, "square"), noise_burst(0.15, 0.8, 9, 28)))
+    # v0.4.0 canlılar, NPC'ler, köyler
+    write("talk", mix(sweep(0.06, 420, 520, 6, "square"), [0] * 1500 + sweep(0.06, 380, 460, 6, "square"),
+                      [0] * 3000 + sweep(0.07, 470, 400, 6, "square")))
+    write("coin", mix(sweep(0.12, 2000, 2000, 6), [0] * 1400 + sweep(0.18, 2600, 2600, 5)))
+    write("pet", mix(sweep(0.12, 600, 900, 5), [0] * 2200 + sweep(0.14, 700, 1000, 5)))
+    write("village", mix(sweep(0.5, 392, 392, 3), [0] * 3300 + sweep(0.5, 494, 494, 3),
+                         [0] * 6600 + sweep(0.7, 587, 587, 2.5)))
+    write("bird", mix(sweep(0.08, 2400, 3200, 6), [0] * 2600 + sweep(0.07, 2600, 3400, 6),
+                      [0] * 5000 + sweep(0.1, 3000, 2200, 6)))
 
 
 if __name__ == "__main__":
+    import sys as _s
+    if len(_s.argv) > 1 and _s.argv[1] == "v040":
+        _only = True
     main()

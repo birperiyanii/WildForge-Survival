@@ -1,5 +1,67 @@
 # Değişiklik Günlüğü
 
+## v0.4.0 — Canlı Ekosistemi, Evcilleştirme, NPC'ler ve Köyler
+
+Ayrıntılı kurallar ve tablolar: `docs/V040_SYSTEMS.md`.
+
+### Canlı ekosistemi
+- **Merkezî canlı veri modeli** (`game/ecosystem.py`): davranış kategorisi (pasif/nötr/agresif), beslenme, aktif zaman,
+  sürü, saklanma, yavru koruma, üreme, büyüme, evcilleştirme sınıfı ve yöntemleri, komutlar, yardımcı yetenekler,
+  nadir varyant olasılıkları. Yeni tür eklemek için AI yeniden yazılmıyor.
+- **9 yeni tür:** Yaban Atı, Deve, Kirpi, Spor Kurbağası, Lav Yengeci, Karga, Akbaba, Ötücü Kuş, Kurmalı Böcek
+  (Antik Yeraltı). Her biri kendi biyomuna özgü; toplam 47 tür.
+- **Günlük davranışlar:** otlama ve yiyecek arama, su içmeye gitme, dinlenme, uyuma (gündüz/gece canlıları), sürüyle
+  hareket ve birlikte kaçma, çalıya saklanma, bölgesine dönme, yavruyu koruma, lav/ateşten uzak durma.
+- **Besin zinciri:** yırtıcılar yalnızca açken avlanıyor, av leş bırakıyor, leşçiller leşle besleniyor, oyuncu da leşten
+  et alabiliyor.
+- **Popülasyon:** aşırı avlanan bölgede av hayvanı azalıyor, günler içinde (komşu bölgelerden göçle) toparlanıyor.
+- **Üreme ve yavrular:** uygun türler yavruluyor; yavrular küçük ve savunmasız, annesini izliyor, zamanla büyüyor.
+- **Nadir varyantlar:** Ak Geyik, Kara Kurt, Gümüş Tilki, Altın Papağan, Rüzgâr Atı, Işıltılı Kelebek ve diğerleri;
+  küçük avantajlar, günlüğe kayıt.
+- Uzaktaki canlılar seyrek güncelleniyor (performans).
+
+### Evcilleştirme ve evcil hayvanlar
+- Üç sınıf (tam evcil / güven kazanılır / evcilleştirilemez) ve altı yöntem: besleme, yavruyken yetiştirme, güven,
+  özel eşya (**Eyer**), ritüel (**Bağ Tılsımı**), onarım (Dişli + Yay).
+- **Evcil Hayvanlar penceresi:** sağlık, sadakat, tokluk, su, enerji, durum, komutlar, yetenekler, çanta, yeniden
+  adlandırma, ev noktası. Evcil hayvan varken ekranda pati düğmesi çıkıyor (taşınabilir/gizlenebilir); Duraklat
+  menüsünden ve evcil hayvanın önünde eylem tuşuyla da açılıyor.
+- **Komutlar:** takip et, bekle, gel, uzak dur, koru, saldır, savun, eve dön, noktaya git (türe uygun olanlar).
+- **Yetenekler:** eşya taşıma, savunma, avcılık desteği, iz sürme, kaynak/cevher bulma, gözcülük, uçarak eve taşıma,
+  **binek** (at ve deve; at sığ sudan geçer).
+- Sadakat ve bakım; evcil hayvan ölmez, ağır yaralanınca bayılır ve toparlanır (kalıcı ölüm kararı ileriye bırakıldı).
+- **Ağıl altyapısı:** Ahşap Çit, Yemlik, Suluk, Hayvan Yatağı; evcil hayvanların yavrulaması.
+
+### NPC'ler ve köyler
+- **Köyler:** seed'e bağlı, 12 biyoma özgü köy tarzı (Ahşap Köy, Vaha Kasabası, Kazıklı Köy, Karlı Kulübeler, Işık Halkı
+  ve Kül Gezginleri toplulukları...). Evler, atölyeler, pazar tezgâhı, görev panosu, depo, tarla, gözetleme kuleleri,
+  çit, sancak, fenerler ve yollar. Başlangıca yakın bir köy garanti.
+- **NPC'ler:** 13 meslek, kişilik, kısa hikâye, aile ve arkadaşlık, günlük rutin (iş, yemek, sohbet, uyku), meslek
+  kıyafetleri.
+- **Diyalog ve ilişki:** bağlama duyarlı konuşmalar, dostluk ve güven, hediye.
+- **Görevler:** 12 görev türü, günlük teklif, en fazla 3 etkin görev; Günlük > **Görevler** sekmesi.
+- **Ticaret:** Sikke para birimi, satın alma, satma, takas; günlük sınırlı kese ve stok (sonsuz para yok).
+- **Köy savunması:** bekçiler ve kuleler saldırganlara karşı savaşıyor, köylüler eve kaçıyor, yapılar hasar alıyor.
+- **Köy gelişimi:** ihtiyaç bağışı, proje malzemesi, köy içine yapı kurma, onarım, görevler ve savunmaya yardımla
+  seviye atlama; yeni yapılar, iyileşen evler, yeni sakinler, daha iyi ticaret.
+- **Harita:** köyler, NPC'ler, görev noktaları ve evcil hayvanlar.
+
+### Diğer
+- Olta ve balık tutma (Çiğ/Pişmiş Balık; kamp ateşinde pişirme).
+- Yeni sesler: konuşma, para, evcil hayvan, köy, kuş.
+- Eylem tuşu bağlama göre değişiyor: Konuş / evcil hayvanın adı / İn.
+- Kayıt sürümü 7 (eski kayıtlar sorunsuz açılıyor; eski keşfedilmiş bölgelere köy eklenmiyor).
+- Çok oyunculu (Beta): misafir NPC'leri, varyantları ve evcil hayvan adlarını görüyor. NPC etkileşimi ve
+  evcilleştirme bu sürümde yalnızca dünya sahibinde.
+
+### Testler
+- `tests/test_v040.py`: PDF'teki 30 maddelik listeye karşılık gelen 37 test.
+- Dokunuş testi (`tools/uitest.py`): köy keşfi, NPC ile konuşma ve bütün diyalog seçenekleri, ticaret (al, sat, hepsini
+  sat), köy penceresi (bağış, proje, onarım), besleyerek evcilleştirme, evcil hayvan penceresi (sev, besle, komutlar,
+  yeniden adlandır, çanta, bin), binekle yürüme ve inme, Görevler sekmesi, Duraklat > Evcil Hayvanlar.
+- Önceki davranıştaki iki bilinçli değişiklik için eski testler güncellendi: tok tilki avlanmıyor; kaçan tavşan çalıya
+  saklanabiliyor.
+
 ## v0.3.2 Beta — Telefon geri bildirimi düzeltmeleri
 
 ### Dokunuş ve kontroller

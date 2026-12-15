@@ -178,10 +178,37 @@ class ClientGame(Game):
             a.windup = float(row[7])
             a.vx, a.vy = float(row[8]), float(row[9])
             a.state = str(row[10])
+            if len(row) >= 15:                         # v0.4.0 görünüm alanları
+                a.variant = row[11] if isinstance(row[11], str) and row[11] else None
+                a.age = "baby" if row[12] else "adult"
+                a.pet = {"name": str(row[13])[:16]} if row[13] else None
+                a.hidden = float(row[14]) if isinstance(row[14], (int, float)) else 0.0
+                a.sleep = a.state == "sleep"
             seen.add(uid)
             out.append(a)
         self._anims = {k: v for k, v in self._anims.items() if k in seen}
         self.animals.animals = out
+        # v0.4.0 NPC'ler (yalnızca çizim; konuşma/ticaret Beta'da dünya sahibinde)
+        from ..npcs import NPC, PROFS
+        npcs = []
+        cache = self.__dict__.setdefault("_npc_view", {})
+        for row in m.get("np", []) or []:
+            if not isinstance(row, list) or len(row) < 9 or row[1] not in PROFS:
+                continue
+            n = cache.get(row[0])
+            if n is None:
+                n = NPC({"id": str(row[0]), "name": str(row[6])[:20], "prof": row[1], "vid": "", "friends": [],
+                         "family": []})
+                cache[row[0]] = n
+            n.x, n.y = float(row[2]), float(row[3])
+            n.dir = row[4] if row[4] in ("up", "down", "left", "right") else "down"
+            n.moving = bool(row[5])
+            n.state = str(row[7])
+            n.inside = bool(row[8])
+            if n.moving:
+                n.anim += 0.25
+            npcs.append(n)
+        self.active_npcs = npcs
         drops = []
         for row in m.get("dr", []):
             if isinstance(row, list) and len(row) >= 5 and row[1] in ITEMS:

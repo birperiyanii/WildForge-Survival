@@ -256,9 +256,19 @@ class WorldView(Widget):
                     drawables.append((ty * TILE, 0, obj))
         fp.end()
 
+        mount_uid = getattr(g, "mount", None)
         for a in g.animals.animals:
+            if a.uid == mount_uid:
+                continue                       # binek oyuncuyla birlikte çizilir
             if self.cam_x - 40 < a.x < self.cam_x + vw + 40 and self.cam_y - 40 < a.y < self.cam_y + vh + 40:
                 drawables.append((a.y - a.radius, 1, a))
+        for n in getattr(g, "active_npcs", ()):           # v0.4.0 NPC'ler
+            if not n.inside and self.cam_x - 40 < n.x < self.cam_x + vw + 40 and \
+                    self.cam_y - 40 < n.y < self.cam_y + vh + 60:
+                drawables.append((n.y - 10, 5, n))
+        for c in getattr(g.animals, "carcasses", ()):
+            if self.cam_x - 30 < c[0] < self.cam_x + vw + 30 and self.cam_y - 30 < c[1] < self.cam_y + vh + 30:
+                drawables.append((c[1] - 4, 6, c))
         for b in getattr(g, "bosses", []):
             if b.alive:
                 drawables.append((b.y - b.radius, 3, b))
@@ -283,6 +293,12 @@ class WorldView(Widget):
                 self._draw_boss(op, ent)
             elif kind == 4:
                 self._draw_player(op, ent, remote=True)
+            elif kind == 5:
+                self._draw_npc(op, ent)
+            elif kind == 6:
+                ct = sp.tex.get("carcass")
+                if ct is not None:
+                    self._put(op, ct, ent[0], ent[1] - 6, (1, 1, 1, min(1.0, ent[3] / 10.0)))
             else:
                 self._draw_player(op, ent)
                 if riding:      # araba önde: oyuncu içinde oturuyor gibi
@@ -385,9 +401,9 @@ class WorldView(Widget):
             return sp.tex["bed_v" if rot else "bed"]
         return sp.tex[kind]
 
-    def _put(self, pool, tex, cx, by, rgba=(1, 1, 1, 1), flip=False, lift=0):
+    def _put(self, pool, tex, cx, by, rgba=(1, 1, 1, 1), flip=False, lift=0, scale=1.0):
         """Dokuyu yatayda cx'e ortalayıp tabanı by'ye oturtarak çizer (sanat pikseline hizalı)."""
-        w, h = tex.width * PS, tex.height * PS
+        w, h = tex.width * PS * scale, tex.height * PS * scale
         x = round((cx - w / 2) / PS) * PS
         pool.draw(tex, x, by - lift, w, h, rgba, flip)
 
@@ -402,6 +418,25 @@ class WorldView(Widget):
             cx += math.sin(shake * 90) * 2
         k = obj["kind"]
         rgba = (1, 1, 1, 1)
+        if k.startswith("v_"):                       # v0.4.0 köy yapısı
+            if k == "v_block":
+                return
+            d = obj["data"]
+            fw = {"v_tower": 2, "v_well": 2, "v_oasis_well": 2, "v_stall": 2}.get(k, 1)
+            if fw == 2:
+                cx -= TILE / 2.0
+            st = getattr(g, "vstates", {}).get(d.get("vid"))
+            dmg = st.get("damage", 0) if st else 0
+            if dmg > 25 and k in ("v_house", "v_barn", "v_tower", "v_fence", "v_stall"):
+                v = 1.0 - min(0.35, (dmg - 25) / 200.0)
+                rgba = (v, v * 0.92, v * 0.88, 1)
+            self._put(pool, tex, cx, by + 2, rgba)
+            return
+        if k == "wood_fence":
+            l, r_, d_, u = g.world.fence_mask(obj["tx"], obj["ty"])
+            vert = (u or d_) and not (l or r_)
+            self._put(pool, sp.tex["wood_fence_v" if vert else "wood_fence"], cx, by + 2)
+            return
         if k in TREE_KINDS or k in ("rock", "boulder", "stump"):
             from game.world import OBJ_SPECS
             r = max(0.0, obj["hp"] / OBJ_SPECS[k]["hp"])
@@ -428,19 +463,84 @@ class WorldView(Widget):
         else:
             self._put(pool, tex, cx, by + 2, rgba, lift=0)
 
+    def _animal_tex(self, a, f):
+        t = self.sprites.tex
+        if a.state == "broken":
+            return t.get(a.kind + "_broken") or t.get("%s_0" % a.kind)
+        if a.variant:
+            vt = t.get("%s@%s_%d" % (a.kind, a.variant, f))
+            if vt is not None:
+                return vt
+        return t.get("%s_%d" % (a.kind, f)) or t["rabbit_0"]
+
     def _draw_animal(self, pool, a):
-        f = int(a.anim * 2) % 2 if abs(a.vx) + abs(a.vy) > 1 or a.ambient else 0
-        tex = self.sprites.tex.get("%s_%d" % (a.kind, f)) or self.sprites.tex["rabbit_0"]
+        moving = abs(a.vx) + abs(a.vy) > 1
+        f = int(a.anim * 2) % 2 if moving or a.ambient else 0
+        if a.state in ("graze", "eat", "drink") and int(a.anim * 2 + a.timer * 3) % 2:
+            f = 1                                          # beslenme: baş aşağı/yukarı
+        tex = self._animal_tex(a, f)
         rgba = (1, 0.5, 0.5, 1) if a.hurt > 0 else (1, 1, 1, 1)
+        sc = 0.62 if a.age == "baby" else 1.0
+        if a.hidden > 0:
+            rgba = (rgba[0], rgba[1], rgba[2], 0.45)       # çalıda saklanıyor
+        pet = a.pet
+        if pet and pet.get("ko"):
+            rgba = (0.6, 0.6, 0.65, 0.85)
         if a.ambient and a.spec.get("habitat") == "water":     # balık: su yüzeyinin altında
             self._put(pool, tex, a.x, a.y - 4, (0.8, 0.9, 1, 0.75), flip=a.face_left)
             return
         if a.ambient:      # uçan canlı: yerde küçük gölge, kendisi havada
             h = 14 + math.sin(a.bob) * 3
             pool.draw(self.sprites.shadow, a.x - 4, a.y - 2, 8, 3, (1, 1, 1, 0.5))
-            self._put(pool, tex, a.x, a.y + h, rgba, flip=a.face_left)
+            self._put(pool, tex, a.x, a.y + h, rgba, flip=a.face_left, scale=sc)
+            if pet:
+                self._tag(pool, a.x, a.y + h + 22, pet["name"], (0.7, 1, 0.7, 1))
             return
-        self._put(pool, tex, a.x, a.y - a.radius - 3, rgba, flip=a.face_left)
+        lift = 0
+        if a.state in ("sleep", "rest", "sit", "ko") and not moving:
+            lift = 2                                       # yatıyor: biraz alçak
+        self._put(pool, tex, a.x, a.y - a.radius * sc - 3 - lift, rgba, flip=a.face_left, scale=sc)
+        top = a.y - a.radius * sc - 3 + tex.height * PS * sc
+        if a.state == "sleep" or (pet and pet.get("ko")):
+            zt = self._text_tex("z", 11, (0.85, 0.9, 1, 1))
+            bob = (self.game.play_time * 1.5 + a.uid) % 1.0
+            pool.draw(zt, a.x + 6, top + bob * 8, zt.width / 2, zt.height / 2, (1, 1, 1, 1 - bob))
+        if pet:
+            p = self.game.player
+            if (a.x - p.x) ** 2 + (a.y - p.y) ** 2 < 220 * 220:
+                self._tag(pool, a.x, top + 2, pet["name"], (0.7, 1, 0.7, 1))
+        elif a.tame > 0 or a.trust:
+            ht = self.sprites.tex.get("fx_heart")
+            n_ = 1 if a.trust else min(5, int(a.tame + 0.5))
+            if ht is not None:
+                w_ = ht.width * PS * 0.75
+                for i in range(n_):
+                    pool.draw(ht, a.x - n_ * w_ / 2 + i * w_, top + 2, w_, ht.height * PS * 0.75,
+                              (1, 1, 1, 1 if a.trust else 0.85))
+
+    def _tag(self, pool, x, y, text, col):
+        tex_ = self._text_tex(text, 10, col)
+        w_, h_ = tex_.width / 2.0, tex_.height / 2.0
+        pool.draw(tex_, round(x - w_ / 2), round(y), w_, h_)
+
+    def _draw_npc(self, pool, n):
+        sp_ = self.sprites
+        fr = (1 + int(n.anim) % 2) if n.moving else (1 if n.state in ("work", "fight") and int(n.anim) % 2 else 0)
+        d = n.dir
+        tex = sp_.tex.get("npc_%s_%s_%d" % (n.prof, d, fr)) or sp_.tex["player_%s_%d" % (d, fr)]
+        rgba = (1, 0.6, 0.6, 1) if n.hurt > 0 else (1, 1, 1, 1)
+        if n.state == "ko":
+            rgba = (0.6, 0.6, 0.65, 0.9)
+        self._put(pool, tex, n.x, n.y - 12, rgba)
+        p = self.game.player
+        if (n.x - p.x) ** 2 + (n.y - p.y) ** 2 < 200 * 200:
+            from game.npcs import PROFS
+            self._tag(pool, n.x, n.y + 38, "%s · %s" % (n.name, PROFS[n.prof]["name"]), (1, 0.92, 0.6, 1))
+        if n.bubble_t > 0 and n.bubble:
+            bt = self._text_tex(n.bubble, 12, (1, 1, 1, 1))
+            pool.draw(sp_.white, n.x - bt.width / 4 - 3, n.y + 50, bt.width / 2 + 6, bt.height / 2 + 2,
+                      (0.1, 0.08, 0.06, 0.75))
+            pool.draw(bt, n.x - bt.width / 4, n.y + 51, bt.width / 2, bt.height / 2)
 
     def _draw_player(self, pool, p, remote=False):
         f = (1 + int(p.anim) % 2) if p.moving else 0
@@ -465,7 +565,15 @@ class WorldView(Widget):
                 pool.draw(tool_tex, round(tx - 12), round(ty), 24, 24, (1, 1, 1, 1), flip=(p.dir == "left"))
         if p.dir == "up":
             tool()
-        self._put(pool, tex, p.x, p.y - p.radius - 2, rgba)
+        mnt = None if remote else (g.mounted_pet() if hasattr(g, "mounted_pet") else None)
+        if mnt is not None:                    # v0.4.0 binek: hayvan altta, oyuncu üstünde
+            mf = int(mnt.anim * 2) % 2 if p.moving else 0
+            mt = self._animal_tex(mnt, mf)
+            self._put(pool, mt, p.x, p.y - mnt.radius - 3, (1, 1, 1, 1), flip=(p.dir == "left"))
+            p_lift = mt.height * PS * 0.55
+            self._put(pool, tex, p.x, p.y - p.radius - 2 + p_lift, rgba)
+        else:
+            self._put(pool, tex, p.x, p.y - p.radius - 2, rgba)
         # v0.3.0: kuşanılan zırh karakterde görünür (miğfer, göğüslük, kalkan)
         eq = getattr(g, "equipment", {})
         for slot, lift in (("chest", 0), ("head", 0)):
@@ -611,8 +719,8 @@ class WorldView(Widget):
             rx, ry = lr * z / sx, lr * z / sy
             if -rx < px < DARK_W + rx and -ry < py < DARK_H + ry:
                 lights.append((px, py, rx, ry))
-        for a in g.animals.animals:                 # ışıl böcekler
-            if a.spec.get("glow"):
+        for a in g.animals.animals:                 # ışıl böcekler ve parlayan nadir varyantlar
+            if a.spec.get("glow") or a.glow:
                 px, py = (a.x - self.cam_x) * z / sx, (a.y + 14 - self.cam_y) * z / sy
                 if 0 <= px < DARK_W and 0 <= py < DARK_H:
                     lights.append((px, py, 22 * z / sx, 22 * z / sy))

@@ -1,4 +1,4 @@
-# Oyun Tasarımı — v0.1.0
+# Oyun Tasarımı — v0.4.0
 
 ## Dünya (v0.1.0): sonsuz, seed tabanlı
 Yeni dünyalar teorik olarak sonsuzdur. Ayarlar: Infinite · Natural · Regional · Balanced.
@@ -190,3 +190,14 @@ Yüzey biyomu altındaki dağılımı etkiler: çöl → altın, volkanik → ya
 
 ## Çok oyunculu (v0.3.1 Beta)
 Mevcut beş moda eklenen bir bağlantı özelliği (oyun modu değil). İki oyuncu, Host yetkili. Sonsuz, Barışçıl ve Yaratıcı'da açık; Acımasız ve Kıyamet'te kapalı. Ayrıntılar `docs/MULTIPLAYER_SYSTEM.md` belgesinde.
+
+
+## Canlı dünyası, evcil hayvanlar, NPC'ler ve köyler (v0.4.0)
+- Her biyomun kendi canlıları var; canlılar beslenir, su içer, uyur, sürüyle gezer, saklanır, yavrularını korur.
+  Yırtıcılar açken avlanır, av leş bırakır, leşçiller temizler. Aşırı avlanan bölge bir süre boşalır.
+- Bazı canlılar evcilleşir (tilki, kurt yavrusu, tavşan, yaban domuzu, dağ keçisi, papağan, karga, kirpi, at, deve,
+  kartal, kurmalı böcek), bazıları yalnızca güvenir (geyik, ayı, maymun). Evcil hayvanlar eşlik eder, savunur, taşır,
+  arar; at ve deveye binilir.
+- Köylerde meslek sahibi NPC'ler yaşar; konuşulur, ticaret yapılır (Sikke), görev alınır. Oyuncunun katkısıyla köy
+  büyür. Kül Gezginleri ve Işık Halkı özel biyom topluluklarıdır.
+- Kurallar ve sayılar: `docs/V040_SYSTEMS.md`.

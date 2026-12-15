@@ -357,6 +357,7 @@ class BossMixin:
         b = BOSSES[boss.bid]
         st = self.boss_state.setdefault(boss.bid, {"defeated": 0, "encounters": 1})
         first = not st.get("defeated")
+        self.quest_event("boss", boss.bid)
         st["defeated"] = st.get("defeated", 0) + 1
         st["last_day"] = self.day
         loot = dict(b["loot_first"] if first else b["loot"])

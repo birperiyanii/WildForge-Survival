@@ -11,7 +11,10 @@ Python + Kivy ile Android için 2D top-down sandbox survival oyunu. Yatay ekran,
 | v0.0.4 | İnşa modu ve barınak (önizleme, döndürme, kaldırma, çatı, mobilyalar, yatak) | Kod tamam, cihazda test bekliyor |
 | v0.0.5 | Sağlık, beslenme, vücut sıcaklığı, hastalık, yaralanma, tedavi | Kod tamam, cihazda test bekliyor |
 | v0.1.0 | Sonsuz dünya, chunk sistemi, seed tabanlı prosedürel üretim, biyom altyapısı | **Kod tamam, cihazda test bekliyor** |
-| sonrası | Yeni biyomlar (altyapı hazır), mağaralar, yeni canlılar, köy/NPC, ileri madencilik, multiplayer | Planlandı |
+| v0.1.1–v0.3.0 | Biyomlar, yeraltı, üretim/ekipman/savaş, bosslar | Tamam (emülatörde test edildi) |
+| v0.3.1–v0.3.2 Beta | Arayüz yenilemesi, Çok Oyunculu (Beta), telefon geri bildirimi düzeltmeleri | Tamam (emülatörde test edildi) |
+| v0.4.0 | Canlı ekosistemi, evcilleştirme ve evcil hayvanlar, NPC'ler, köyler, ticaret, görevler | **Kod tamam, emülatörde test edildi, gerçek cihaz testi bekliyor** |
+| v0.5.0 → v1.1.0 | Sonraki güncellemeler (kullanıcının PDF'leri sırasıyla) | Planlandı |
 
 ## Değişmez tasarım kararları
 - Oyun modu: Infinite Survival (ölünce aynı dünyada yeniden doğ, envanter ve dünya korunur).

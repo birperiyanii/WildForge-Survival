@@ -448,7 +448,12 @@ class TestV012Biomes(unittest.TestCase):
                 g.animals.spawn_random(True, min_dist=100)
             self.assertTrue(g.animals.animals, biome)
             own = sum(1 for a in g.animals.animals if a.kind in allowed)
-            self.assertGreater(own / len(g.animals.animals), 0.6, biome)
+            self.assertGreater(own / len(g.animals.animals), 0.5, biome)
+            # v0.4.0: her canlı, doğduğu karonun biyomuna ait olmalı (sınır bölgelerindeki komşu biyom canlıları dahil)
+            for a in g.animals.animals:
+                tx, ty = int(a.home[0] // TILE), int(a.home[1] // TILE)
+                b = g.world.biome_at(tx, ty)
+                self.assertIn(a.kind, {k for k, _ in BIOMES[b]["fauna"]}, (biome, b, a.kind))
 
     def test_12_venom(self):
         g = game_at(1, "desert")
@@ -775,7 +780,12 @@ class TestV013Biomes(unittest.TestCase):
                 g.animals.spawn_random(True, min_dist=100)
             self.assertTrue(g.animals.animals, biome)
             own = sum(1 for a in g.animals.animals if a.kind in allowed)
-            self.assertGreater(own / len(g.animals.animals), 0.6, biome)
+            self.assertGreater(own / len(g.animals.animals), 0.5, biome)
+            # v0.4.0: her canlı, doğduğu karonun biyomuna ait olmalı (sınır bölgelerindeki komşu biyom canlıları dahil)
+            for a in g.animals.animals:
+                tx, ty = int(a.home[0] // TILE), int(a.home[1] // TILE)
+                b = g.world.biome_at(tx, ty)
+                self.assertIn(a.kind, {k for k, _ in BIOMES[b]["fauna"]}, (biome, b, a.kind))
 
     def test_16_tropical_food_and_old_regions(self):
         g = game_at(1, "tropical_forest")

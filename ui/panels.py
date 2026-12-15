@@ -473,7 +473,8 @@ class PauseMenu(BasePanel):
                      ("Dünyadan Ayrıl", screen.to_menu, "red")]
         else:
             items = [("Devam Et", self.dismiss, "green"), ("Kaydet", screen.save_game, "wood"),
-                     ("Ayarlar", lambda: screen.app.open_settings_panel(screen), "wood")]
+                     ("Ayarlar", lambda: screen.app.open_settings_panel(screen), "wood"),
+                     ("Evcil Hayvanlar", later(screen.open_pets), "wood")]
             from game.net.session import mp_allowed
             if sess is not None:
                 items.append(("Çok Oyunculu (Host)", later(screen.open_host_panel), "wood"))
@@ -517,7 +518,7 @@ class CampfirePanel(BasePanel):
         self.root_box.add_widget(title_label("Kamp Ateşi"))
         self.info = Label(text="", font_size=sp(14), halign="center", markup=True)
         self.root_box.add_widget(self.info)
-        for text, action in (("Odun Ekle (+90 sn)", "fuel"), ("Çiğ Et Pişir", "cook"),
+        for text, action in (("Odun Ekle (+90 sn)", "fuel"), ("Et / Balık Pişir", "cook"),
                              ("Su Kaynat (kase su)", "boil"), ("Söndür", "extinguish")):
             b = flat_button(text, size_hint_y=None, height=dp(48))
             b.bind(on_release=lambda btn, a=action: self._do(a))

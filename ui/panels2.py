@@ -307,6 +307,20 @@ class MapPanel(BasePanel):
                     tex = self._label_tex(m.get("label", ""), (1, 1, 1, 1))
                     Color(1, 1, 1, 1)
                     Rectangle(texture=tex, pos=(x - tex.width / 2, y + dp(7)), size=tex.size)
+            if self.layer == g.depth and hasattr(g, "map_points"):     # v0.4.0: köy, NPC, görev, evcil hayvan
+                for tx_, ty_, name_, col_, kind_ in g.map_points():
+                    x, y = self._to_screen(*self._px((tx_ + 0.5) * TILE, (ty_ + 0.5) * TILE))
+                    if not (v.x - dp(40) <= x <= v.right + dp(40) and v.y - dp(20) <= y <= v.top + dp(20)):
+                        continue
+                    r_ = {"village": 7, "quest": 6, "pet": 5, "npc": 3.5}[kind_]
+                    Color(0, 0, 0, 1)
+                    Rectangle(pos=(x - dp(r_ + 1.5), y - dp(r_ + 1.5)), size=(dp(2 * r_ + 3), dp(2 * r_ + 3)))
+                    Color(*col_)
+                    Rectangle(pos=(x - dp(r_), y - dp(r_)), size=(dp(2 * r_), dp(2 * r_)))
+                    if kind_ in ("village", "quest", "pet") or self.zi >= 3:
+                        tex = self._label_tex(name_, col_)
+                        Color(1, 1, 1, 1)
+                        Rectangle(texture=tex, pos=(x - tex.width / 2, y + dp(r_ + 2)), size=tex.size)
             if self.layer == 0:
                 sx_, sy_ = self._to_screen(*self._px(*world.spawn_px))
                 Color(0, 0, 0, 1)
@@ -366,7 +380,8 @@ class MapPanel(BasePanel):
 
 
 class JournalPanel(BasePanel):
-    TABS = (("events", "Olaylar"), ("biomes", "Bölgeler"), ("creatures", "Canlılar"), ("items", "Koleksiyon"))
+    TABS = (("events", "Olaylar"), ("quests", "Görevler"), ("biomes", "Bölgeler"), ("creatures", "Canlılar"),
+            ("items", "Koleksiyon"))
 
     def __init__(self, screen, **kw):
         super().__init__(screen, **kw)
@@ -407,6 +422,29 @@ class JournalPanel(BasePanel):
             self.summary.text = "%d kayıt" % len(j["events"])
             self.sv.add_widget(box)
             return
+        if key == "quests":                           # v0.4.0 görevler
+            box = GridLayout(cols=1, size_hint_y=None, spacing=dp(4))
+            box.bind(minimum_height=box.setter("height"))
+            g = self.game
+            act = g.quests["active"]
+            self.summary.text = "%d etkin görev (en fazla 3)  ·  %d tamamlandı  ·  %d köy" % (
+                len(act), g.quests["done"], len(g.vstates))
+            for q in act:
+                npc = g.npcs.get(q["npc"])
+                prog = g.quest_progress(q)
+                done = prog >= q["n"]
+                txt = "[b]%s[/b]  [color=a0a0a0](%s)[/color]\n%s\n[color=%s]İlerleme %d/%d%s[/color]   Ödül: %d Sikke" % (
+                    q["title"], npc.name if npc else "?", q["desc"], "a8f0a0" if done else "e0c070", prog, q["n"],
+                    " — teslim et!" if done else "", q["reward"]["coin"])
+                lbl = Label(text=txt, markup=True, font_size=sp(14), size_hint_y=None, height=dp(70), halign="left",
+                            valign="middle", color=TEXT_LIGHT)
+                lbl.bind(size=lambda l, s_: setattr(l, "text_size", s_))
+                box.add_widget(lbl)
+            if not act:
+                box.add_widget(Label(text="Etkin görevin yok. Köylerdeki NPC'lerle konuşup \"İş var mı?\" diye sor.",
+                                     size_hint_y=None, height=dp(40), color=TEXT_LIGHT))
+            self.sv.add_widget(box)
+            return
         grid = GridLayout(cols=6, size_hint_y=None, spacing=dp(6), padding=dp(4))
         grid.bind(minimum_height=grid.setter("height"))
         if key == "biomes":
@@ -423,10 +461,13 @@ class JournalPanel(BasePanel):
                                            "Gün %d" % j["biomes"][bid] if found else "Keşfedilmedi", found))
         elif key == "creatures":
             self.summary.text = "%d / %d canlı türü görüldü" % (len(j["creatures"]), len(SPECS))
+            from game.ecosystem import eco, CAT_NAMES, TAME_NAMES
             for kind, spec in SPECS.items():
                 found = kind in j["creatures"]
-                grid.add_widget(self._card(sp_.tex.get("%s_0" % kind), spec["name"] if found else "???",
-                                           "Gün %d" % j["creatures"][kind] if found else "", found))
+                e_ = eco(kind)
+                sub = ("%s · %s" % (CAT_NAMES[e_["cat"]], {"full": "Evcil", "trust": "Güven", None: "Yabani"}[e_["tame"]])) \
+                    if found else ""
+                grid.add_widget(self._card(sp_.tex.get("%s_0" % kind), spec["name"] if found else "???", sub, found))
         else:
             items = sorted(ITEMS, key=lambda i: (CATEGORY_ORDER.index(ITEMS[i]["cat"]), ITEMS[i]["name"]))
             self.summary.text = "Koleksiyon: %d / %d eşya" % (len([i for i in items if i in j["items"]]), len(items))

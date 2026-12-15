@@ -56,6 +56,20 @@
 - [Bilinen sınır] Canlılar engellerin etrafından yol bulmaz (önceki sürümlerden), dar mağaralarda takılabilirler.
 - [Açık] Bulut testinde (yazılım render) yeraltında FPS 10-20; katman geçişindeki ilk karede kısa takılma (chunk üretimi).
 
+## v0.4.0
+
+### Bilinen (açık)
+- Canlılar, evcil hayvanlar ve NPC'ler engellerin etrafından yol bulmaz. Takılan evcil hayvan yana kayar ya da
+  oyuncunun yanına yetişir; takılan NPC kısa süre sonra hedefine atlar (oyuncu görmüyorsa). Bu bazen fark edilebilir.
+- Köy yapıları seed'den üretilir; köy içinde oyuncunun kurduğu bir yapı, sonradan açılacak bir yapının yerine denk
+  gelirse o yapı görünmez.
+- NPC'ler yalnızca köy yakınındayken (≈47 karo) yaşar; uzaktayken zaman durur (bilinçli performans kararı).
+- Evcil hayvan kalıcı ölümü kararlaştırılmadı; evcil hayvanlar yalnızca bayılır.
+- Tohum Kesesi tarım sistemi gelene kadar yalnızca ticaret malı.
+- Mevsim sistemi yok; göç yalnızca besin/av baskısına göre çalışıyor (mevsim kancası hazır).
+- Çok oyunculu (Beta): misafir NPC ile konuşamaz, ticaret yapamaz, evcilleştiremez; evcil hayvanlar Host'a aittir.
+- Telefonda gerçek cihaz testi yapılmadı (emülatör ve masaüstü testleri yapıldı).
+
 ## v0.3.1 Beta
 
 ### Düzeltildi

@@ -93,8 +93,13 @@ class UndergroundMixin:
         self.world = dst
         self.depth = new_d
         p.x, p.y = spot
+        old_animals = self.animals.animals
         self.animals.animals = []
+        self.animals.carcasses = []
         self.animals.populate()
+        self.animals.animals.extend(self.pets_on_layer_change(old_animals, new_d))   # v0.4.0 evcil hayvanlar
+        self.active_npcs = []
+        self.quest_event("depth", new_d)
         self.layer_changed = True
         self._slide = [0.0, 0.0]
         self.open_chest = None

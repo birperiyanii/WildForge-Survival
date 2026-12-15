@@ -107,11 +107,13 @@ class GameScreen(Screen):
                            else self.open_chat())
         self.btn_chat = IconButton("chat", "", kind="square", size_hint=(None, None))
         self.btn_chat.bind(on_release=lambda *a: self.open_chat())
+        self.btn_pets = IconButton("paw", "", kind="square", size_hint=(None, None))     # v0.4.0
+        self.btn_pets.bind(on_release=lambda *a: self.open_pets())
         self.minimap = MiniMap(size_hint=(None, None))
         self.minimap.bind(on_release=lambda *a: self.open_panel(MapPanel(self)))
         self.coord_plate = Plate(size_hint=(None, None))
         for w in (self.btn_equip, self.btn_journal, self.btn_pause, self.clock_plate, self.mp_plate, self.btn_chat,
-                  self.minimap, self.coord_plate):
+                  self.minimap, self.coord_plate, self.btn_pets):
             root.add_widget(w)
         self.tags_lbl = Label(text="", markup=True, size_hint=(None, None), halign="right", valign="top",
                               outline_width=2, outline_color=(0, 0, 0, 1))
@@ -153,7 +155,8 @@ class GameScreen(Screen):
                          "dodge": self.btn_dodge, "build": self.btn_build, "bag": self.btn_bag, "hotbar": bar,
                          "msg": self.msg_lbl, "equip": self.btn_equip, "journal": self.btn_journal,
                          "pause": self.btn_pause, "minimap": self.minimap, "coords": self.coord_plate,
-                         "mp": self.mp_plate, "clock": self.clock_plate, "chat": self.btn_chat}
+                         "mp": self.mp_plate, "clock": self.clock_plate, "chat": self.btn_chat,
+                         "pets": self.btn_pets}
         for k in ("act", "use", "block", "dodge", "build", "bag", "hotbar"):
             root.add_widget(self.controls[k])
         self.hint = Label(text="", font_size=sp(12), size_hint=(None, None), size=(dp(460), dp(20)),
@@ -183,6 +186,9 @@ class GameScreen(Screen):
             h |= {"mp", "chat"}                      # tek oyunculu: çok oyunculu öğeleri yok
         if not self.app.settings.get("show_coords", True):
             h.add("coords")
+        g = self.game
+        if g is None or getattr(g, "is_client", False) or not g.all_pets():
+            h.add("pets")                            # evcil hayvan yokken düğme görünmez
         return h
 
     def toggle_hidden(self, key):
@@ -413,6 +419,8 @@ class GameScreen(Screen):
                 st = g.open_craft if isinstance(g.open_craft, str) else None
                 g.open_craft = False
                 self.open_panel(CraftPanel(self, station=st))
+            elif getattr(g, "ui_request", None):
+                self._ui_request(g)
             self.autosave_t += dt
             if self.autosave_t >= C.AUTOSAVE_INTERVAL and not g.dead:
                 self.save_game(quiet=True)
@@ -422,6 +430,25 @@ class GameScreen(Screen):
             g.sounds.clear()
         self.view.render()
         self._update_hud()
+
+    def _ui_request(self, g):
+        """v0.4.0: oyun mantığının istediği pencereler (NPC konuşması, evcil hayvan, köy, ticaret)."""
+        kind, arg = g.ui_request
+        g.ui_request = None
+        from ui.panels4 import DialoguePanel, PetsPanel, VillagePanel, TradePanel
+        if kind == "talk" and arg in g.npcs:
+            self.open_panel(DialoguePanel(self, g.npcs[arg]))
+        elif kind == "trade" and arg in g.npcs:
+            self.open_panel(TradePanel(self, g.npcs[arg]))
+        elif kind == "pet":
+            self.open_panel(PetsPanel(self, focus=arg))
+        elif kind == "village" and arg in g.vstates:
+            self.open_panel(VillagePanel(self, arg))
+
+    def open_pets(self):
+        if self.game is not None and not getattr(self.game, "is_client", False):
+            from ui.panels4 import PetsPanel
+            self.open_panel(PetsPanel(self))
 
     def _mp_ended(self, why):
         """Misafir: Host kapandı ya da bağlantı geri gelmedi."""
@@ -469,6 +496,24 @@ class GameScreen(Screen):
     def _update_hud(self):
         g = self.game
         self.stats.set(g.player, g.health)
+        has_pets = bool(g.all_pets()) if hasattr(g, "all_pets") else False
+        if has_pets != getattr(self, "_pets_vis", None):
+            self._pets_vis = has_pets
+            self.apply_layout(self.layout)
+        self._ctx_t = getattr(self, "_ctx_t", 0) + 1
+        if self._ctx_t % 6 == 0 and not getattr(g, "is_client", False):   # bağlama göre eylem tuşu
+            label = "Vur / Topla"
+            if getattr(g, "mount", None) is not None:
+                label = "İn / Vur"
+            elif g.npc_in_front() is not None:
+                label = "Konuş"
+            else:
+                fx_, fy_ = g.front_point(20)
+                pa = g.animals.nearest_to_point(fx_, fy_, 30, pets=True)
+                if pa is not None and pa.pet:
+                    label = pa.pet["name"]
+            if self.btn_act.text != label:
+                self.btn_act.text = label
         self.minimap.update(g, 1 / 30.0)
         sess = getattr(self, "session", None)
         on = sess is not None
@@ -514,6 +559,14 @@ class GameScreen(Screen):
             tags.append("Koşuyor")
         if g.ride:
             tags.append("Arabada")
+        mp_ = g.mounted_pet() if hasattr(g, "mounted_pet") else None
+        if mp_ is not None:
+            tags.append("[color=a8f0a0]%s · enerji %d[/color]" % (mp_.pet["name"], mp_.energy))
+        if getattr(g, "fishing", None):
+            tags.append("Balık tutuyor")
+        vl_, vs_ = g.village_here() if hasattr(g, "village_here") else (None, None)
+        if vl_ is not None:
+            tags.append("[color=ffd27a]%s · Sv %d[/color]" % (vl_["v"]["name"], vs_["level"]))
         if g.blocking:
             tags.append("Savunuyor")
         for k, v in g.buffs.items():

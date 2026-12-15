@@ -364,11 +364,11 @@ class PetsPanel(BasePanel):
 
     def _act(self, fn, *args):
         g = self.game
-        before = len(g.messages)
+        was = g.mount
         r = fn(*args)
-        if len(g.messages) > before or g.messages:
-            self.msg.text = g.messages[-1][0] if g.messages else ""
-        if fn in (g.mount_pet,) and r:
+        if g.messages:
+            self.msg.text = g.messages[-1][0]
+        if g.mount is not None and g.mount != was:      # bindi: pencere kapanır, oyuncu hemen sürebilir
             self.dismiss()
             return
         self.refresh()

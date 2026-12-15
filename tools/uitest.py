@@ -636,6 +636,7 @@ class Tester(main.WildForgeApp):
         if m is None:
             return
         shot("dialogue")
+        n = m.npc                       # eylem tuşu öndeki en yakın NPC'yi seçer (yanından geçen biri olabilir)
         f0 = n.d["friend"]
         for label in ("Nasılsın?", "Kendinden bahset", "Buralarda neler oluyor?"):
             yield from self.T(find(m, text=label))
@@ -679,13 +680,20 @@ class Tester(main.WildForgeApp):
             yield from self.T(sl[6])
             yield 0.3
             c1 = inv.count("coin")
+            m0 = inv.count("cooked_meat")
+            from game.npcs import will_buy
+            buys = will_buy(n.d, "cooked_meat")
             yield from self.T(t.sell1)
             yield 0.4
-            self.ok("Ticaret > eşya seç + 1 Sat", inv.count("coin") > c1 and inv.count("cooked_meat") == 5,
-                    t.info.text)
-            yield from self.T(t.sell_all)
-            yield 0.4
-            self.ok("Ticaret > Hepsini Sat", inv.count("cooked_meat") < 5, t.info.text)
+            if buys:
+                self.ok("Ticaret > eşya seç + 1 Sat", inv.count("coin") > c1 and inv.count("cooked_meat") == m0 - 1,
+                        t.info.text)
+                yield from self.T(t.sell_all)
+                yield 0.4
+                self.ok("Ticaret > Hepsini Sat", inv.count("cooked_meat") < m0 - 1, t.info.text)
+            else:
+                self.ok("Ticaret > almadığı eşya satılamaz (%s)" % n.prof,
+                        inv.count("cooked_meat") == m0 and "almıyor" in t.info.text, t.info.text)
             shot("trade")
             yield from self.T(find(t, text="Konuşmaya dön"))
             yield 0.8
@@ -716,10 +724,10 @@ class Tester(main.WildForgeApp):
                 inv._changed()
                 vp.refresh()
                 yield 0.3
-                have0 = st["needs"][0][2] if st["needs"] else 0
+                c0 = inv.count(it)
                 yield from self.T(find(vp, text="Bağışla"))
                 yield 0.5
-                self.ok("Köy > ihtiyaç bağışla", inv.count(it) < 10)
+                self.ok("Köy > ihtiyaç bağışla", inv.count(it) < c0)
             st["damage"] = 20
             inv.slots[14] = ["wood", 20]
             inv.slots[15] = ["stone", 20]

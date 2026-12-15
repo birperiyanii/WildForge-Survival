@@ -7,6 +7,7 @@ Bütün görseller özgündür ve bu dosyadaki kodla üretilir (lisans sorunu yo
 import colorsys
 import os
 import sys
+import zlib
 
 from PIL import Image
 
@@ -519,7 +520,7 @@ def roof(c, x0, x1, ytop, ybot, R, kind=None, snow=False):
 def house(style, lvl2=False):
     st = HOUSE_STYLES[style]
     W, H = 48, 52
-    c = Canvas(W, H, 100 + hash(style) % 50)
+    c = Canvas(W, H, 100 + zlib.crc32(style.encode()) % 50)
     c.shadow(24, 49, 22, 3, 80)
     base = 48
     lift = 9 if st.get("stilt") else 0
@@ -813,7 +814,7 @@ def pet_bed():
 
 
 def icon(name, fn):
-    c = Canvas(16, 16, hash(name) & 0xFF)
+    c = Canvas(16, 16, zlib.crc32(name.encode()) & 0xFF)
     fn(c)
     c.outline(0.5)
     save("icon_" + name, c)

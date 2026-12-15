@@ -6,6 +6,7 @@ hareket basit yönelme + çarpışmadır. Köy başına en fazla 7 NPC."""
 
 import math
 import random
+import zlib
 
 from .config import TILE
 from .entities import HOSTILE_AI, SPECS
@@ -34,6 +35,11 @@ NEED_POOL = {
 NPC_SPEED = 52.0
 ACTIVE_DIST = (V_RADIUS + 34) * TILE
 MAX_QUESTS = 3
+
+
+def shash(*parts):
+    """Süreçten bağımsız (PYTHONHASHSEED'den etkilenmeyen) kararlı karma: aynı seed = aynı köylüler."""
+    return zlib.crc32(repr(parts).encode("utf-8")) & 0x7FFFFFFF
 
 
 def _d2(ax, ay, bx, by):
@@ -164,7 +170,7 @@ class VillageMixin:
               "events": {}, "watered": {}, "nday": -1, "bday": -1, "built": 0, "alert": 0.0}
         self.vstates[vid] = st
         self.world.__dict__.setdefault("vlevels", {})[vid] = 1
-        rng = random.Random(hash(vid) ^ self.seed)
+        rng = random.Random(shash(vid) ^ self.seed)
         n = 3
         for i in range(n):
             self._add_npc(vid, lay, st, rng)
@@ -208,7 +214,7 @@ class VillageMixin:
             return
         st["nday"] = day
         lay = self.lay_of(vid)
-        rng = random.Random(hash((vid, day)) ^ self.seed)
+        rng = random.Random(shash(vid, day) ^ self.seed)
         pool = NEED_POOL.get(lay["v"]["style"], NEED_POOL["default"])
         keep = [n for n in st.get("needs", []) if n[2] > 0][:1]
         cand = [p for p in pool if p[0] not in [k[0] for k in keep]]
@@ -267,7 +273,7 @@ class VillageMixin:
         if prof == "farmer":
             fields = [(it["tx"], it["ty"]) for it in lay["items"] if it["role"] == "field" and it["min"] <= st["level"]]
             if fields:
-                k = (int(self.time * 24 * 3) + hash(n.id)) % len(fields)
+                k = (int(self.time * 24 * 3) + shash(n.id)) % len(fields)
                 return "work", fields[k]
         return "work", work or plaza
 
@@ -288,7 +294,7 @@ class VillageMixin:
         if n.timer <= 0 or n.target is None:
             n.timer = 2.0
             state, tile = self._npc_target(n, lay, st)
-            jitter = (hash((n.id, int(self.time * 24 * 6))) % 5) - 2 if state in ("work", "social", "morning",
+            jitter = (shash(n.id, int(self.time * 24 * 6)) % 5) - 2 if state in ("work", "social", "morning",
                                                                                     "eat", "patrol") else 0
             if tile is not None:
                 n.target = ((tile[0] + 0.5 + jitter * 0.6) * TILE, (tile[1] + 0.5) * TILE)
@@ -501,7 +507,7 @@ class VillageMixin:
         d = npc.d
         st = self.vstates[d["vid"]]
         lay = self.lay_of(d["vid"])
-        rng = random.Random(hash((npc.id, topic, self.day, int(self.time * 48))))
+        rng = random.Random(shash(npc.id, topic, self.day, int(self.time * 48)))
         text = ""
         if topic == "greet":
             text = greet_line(self, npc, rng)
@@ -751,7 +757,7 @@ class VillageMixin:
             surf.__dict__.setdefault("vlevels", {})[vid] = st["level"]
             surf.refresh_village(vid)
             lay = self.lay_of(vid)
-            rng = random.Random(hash((vid, st["level"])))
+            rng = random.Random(shash(vid, st["level"]) ^ self.seed)
             npc = self._add_npc(vid, lay, st, rng)
             if npc:
                 restock(npc.d, self.day, st["level"], rng)

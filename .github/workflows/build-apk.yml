@@ -120,6 +120,8 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -skin 1920x1080
           script: bash tools/smoke_android.sh
+      - name: Sonuç
+        run: cat smoke/RESULT.txt 2>/dev/null; grep -q "^PASS" smoke/RESULT.txt
       - name: Sonuçları dala yükle
         if: always()
         run: |
@@ -130,5 +132,3 @@ jobs:
           git rm -rf --cached . > /dev/null
           rm -rf ./* ; cp -r /tmp/sm/* . 2>/dev/null || echo "sonuç yok" > README.txt
           git add -f . && git commit -m "Emülatör testi $VER" && git push -f origin "smoke-$VER"
-      - name: Sonuç
-        run: cat smoke/RESULT.txt 2>/dev/null; grep -q "^PASS" smoke/RESULT.txt

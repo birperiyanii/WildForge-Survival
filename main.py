@@ -649,6 +649,7 @@ class WildForgeApp(App):
 
     def build(self):
         register_fonts()
+        normalize_density()
         self.settings = dict(DEFAULT_SETTINGS)
         self._settings_path = os.path.join(self.user_data_dir, "settings.json")
         try:
@@ -781,6 +782,19 @@ class WildForgeApp(App):
 
     def on_stop(self):
         self.on_pause()
+
+
+def normalize_density():
+    """Arayüz her cihazda ekranın benzer bir oranını kaplasın: ekran yüksekliği ~400–440 dp olacak biçimde
+    yoğunluk ayarlanır. Büyük ama düşük yoğunluklu ekranlarda (tablet, emülatör) düğmeler küçük kalmaz."""
+    from kivy.metrics import Metrics
+    h = min(Window.height, Window.width)
+    if h <= 0:
+        return
+    want = h / 430.0
+    cur = Metrics.density
+    if cur < want * 0.85 or cur > want * 1.6:
+        Metrics.density = round(max(0.8, want), 3)
 
 
 class CrashGuard(ExceptionHandler):

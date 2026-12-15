@@ -11,34 +11,38 @@ cat $OUT/install.txt
 adb logcat -c
 adb shell monkey -p $PKG -c android.intent.category.LAUNCHER 1
 shot() { adb exec-out screencap -p > "$OUT/$1.png"; }
-alive() { adb shell pidof $PKG > /dev/null; }
+front() { adb shell dumpsys activity activities | grep -E "mResumedActivity|topResumedActivity" | grep -q $PKG; }
 OK=1
 STEPS=""
-check() { if alive; then STEPS="$STEPS\n$1: çalışıyor"; else STEPS="$STEPS\n$1: UYGULAMA KAPANDI"; OK=0; fi; }
+check() { if front; then STEPS="$STEPS\n$1: uygulama önde, çalışıyor"; else STEPS="$STEPS\n$1: UYGULAMA ÖNDE DEĞİL / KAPANDI"; OK=0; fi; }
 W=$(adb shell wm size | grep -o '[0-9]*x[0-9]*' | tail -1); SW=${W%x*}; SH=${W#*x}
 if [ "$SW" -lt "$SH" ]; then t=$SW; SW=$SH; SH=$t; fi
-tap() { adb shell input tap $(python3 -c "print(int($1*$SW), int($2*$SH))"); }       # kesir: soldan, üstten
+# oyun, yoğunluğu ekran yüksekliği ~430 dp olacak biçimde ayarlar (main.normalize_density)
+DP=$(python3 -c "print($SH/430.0)")
+tap() { adb shell input tap $(python3 -c "print(int($1*$SW), int($2*$SH))"); }          # kesir: soldan, üstten
 taph() { adb shell input tap $(python3 -c "print(int($SW - $1*$SH), int($SH - $2*$SH))"); }  # sağ alttan, yükseklik birimi
 key() { adb shell input keyevent $1; }
-sleep 30; shot 01_ana_menu; check "Açılış"
+sleep 30; shot 01_ana_menu; check "Açılış (ana menü)"
 tap 0.5 0.49; sleep 4; shot 02_giris; check "Giriş ekranı"
-tap 0.725 0.87; sleep 45; shot 03_oyun; check "Dünya oluşturma"
-key 37; sleep 3; shot 04_envanter; check "Envanter (I)"; key 4; sleep 2
-key 31; sleep 3; shot 05_uretim; check "Üretim (C)"; key 4; sleep 2
-key 41; sleep 3; shot 06_harita; check "Harita (M)"; key 4; sleep 2
-key 39; sleep 3; shot 07_ekipman; check "Ekipman (K)"; key 4; sleep 2
+# 'Dünyayı Oluştur': panelin altı (0.025H) + iç boşluk 18dp + satır yarısı 27dp
+Y=$(python3 -c "print(1 - (0.025*$SH + 45*$DP)/$SH)")
+tap 0.725 $Y; sleep 45; shot 03_oyun; check "Dünya oluşturma ve oyun ekranı"
+key 37; sleep 3; shot 04_envanter; check "Envanter (I tuşu)"; key 111; sleep 2
+key 31; sleep 3; shot 05_uretim; check "Üretim (C tuşu)"; key 111; sleep 2
+key 41; sleep 3; shot 06_harita; check "Harita (M tuşu)"; key 111; sleep 2
+key 39; sleep 3; shot 07_ekipman; check "Ekipman (K tuşu)"; key 111; sleep 2
 taph 0.17 0.17; sleep 1; taph 0.43 0.115; sleep 1; check "Vur/Topla ve Kullan tuşları"
-taph 0.15 0.46; sleep 3; shot 08_uret_tusu; check "Üret tuşu"; key 4; sleep 2
-key 4; sleep 3; shot 09_duraklat; check "Duraklat (geri tuşu)"
-key 4; sleep 2
+taph 0.15 0.46; sleep 3; shot 08_uret_tusu; check "Üret tuşu"; key 111; sleep 2
+taph 0.07 0.92; sleep 3; shot 09_mini_harita; check "Mini haritaya dokunma"; key 111; sleep 2
+key 111; sleep 3; shot 10_duraklat; check "Duraklat (Esc/geri)"; key 111; sleep 2
 adb shell am force-stop $PKG; sleep 2
 adb shell monkey -p $PKG -c android.intent.category.LAUNCHER 1; sleep 30
-tap 0.5 0.49; sleep 3; shot 10_yeniden_acilis_giris; check "Yeniden açılış"
+tap 0.5 0.49; sleep 3; tap 0.62 0.08; sleep 3; shot 11_yeniden_acilis_kayitli; check "Yeniden açılış ve kayıtlı dünyalar"
 adb logcat -d > $OUT/logcat.txt
 grep " python " $OUT/logcat.txt | tail -300 > $OUT/python_log.txt
 # Kivy'nin kendi simge kopyalama uyarısı zararsızdır; yalnızca oyun dosyalarındaki hatalar sayılır
 if grep -E "files/app/(main\.py|game/|ui/)" $OUT/logcat.txt | grep -q "File "; then OK=0; STEPS="$STEPS\nOyun kodunda Python hatası var"; fi
-if [ $OK = 1 ]; then R="PASS emülatörde açıldı, temel ekranlar çalıştı (gerçek cihaz testi değildir)"; else R="FAIL"; fi
+if [ $OK = 1 ]; then R="PASS emülatörde açıldı, temel ekranlar çalıştı (gerçek cihaz testi değildir; ekran görüntülerine bakılmalı)"; else R="FAIL"; fi
 printf "%s\n%b\n" "$R" "$STEPS" > $OUT/RESULT.txt
 cat $OUT/RESULT.txt
 exit 0

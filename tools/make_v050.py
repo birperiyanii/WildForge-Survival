@@ -905,6 +905,8 @@ def make_ui():
     ui_icon("edit", lambda c: (c.line(3, 13, 12, 4, W_[3]), c.line(4, 13, 13, 4, W_[2]), c.put(2, 14, W_[1])))
     ui_icon("bluetooth", lambda c: (c.vline(8, 1, 14, W_[3]), c.line(8, 1, 12, 5, W_[3]), c.line(12, 5, 4, 11, W_[3]),
                                     c.line(8, 14, 12, 10, W_[3]), c.line(12, 10, 4, 4, W_[3])))
+    ui_icon("anvil", lambda c: (c.rect(2, 4, 13, 7, W_[3]), c.rect(0, 4, 2, 5, W_[2]), c.rect(5, 7, 10, 10, W_[2]),
+                                c.rect(3, 11, 12, 13, W_[3]), c.hline(2, 13, 4, W_[3])))
     ui_icon("person", lambda c: (c.blob(8, 5, 3.5, 3.5, W_, light=0.85, noise=0), c.blob(8, 13, 6, 4, W_, light=0.85,
                                                                                          noise=0, flat_bottom=14)))
 

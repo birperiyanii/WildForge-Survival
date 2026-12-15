@@ -133,9 +133,9 @@ class InventoryPanel(BasePanel):
         self.btn_del.bind(on_release=self._delete)
         self.btn_sort = flat_button("Sırala", style="wood")
         self.btn_sort.bind(on_release=self._sort)
-        self.btn_build = IconButton("hammer", "İnşa Et", kind="sel")
+        self.btn_build = IconButton("hammer", "İnşa Et", kind="gold")
         self.btn_build.bind(on_release=self._build)
-        self.btn_craft_more = IconButton("build", "Üret", kind="green")    # ayrıntılı üretim penceresi
+        self.btn_craft_more = IconButton("anvil", "Üret", kind="green")    # ayrıntılı üretim penceresi
         self.btn_craft_more.bind(on_release=self._craft)
         close = flat_button("Kapat", style="red")
         close.bind(on_release=lambda *a: self.dismiss())

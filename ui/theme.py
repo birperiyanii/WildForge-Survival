@@ -59,8 +59,8 @@ class IconButton(ButtonBehavior, Widget):
     BG = {"round": ("ui_round", "ui_round_down"), "act": ("ui_round_act", "ui_round_act_down"),
           "square": ("ui_square", "ui_square"), "wood": ("ui_btn_wood", "ui_btn_wood_down"),
           "green": ("ui_btn", "ui_btn_down"), "red": ("ui_btn_red", "ui_btn_red_down"),
-          "sel": ("ui_btn_sel", "ui_btn_down")}
-    FLAT = ("wood", "green", "red", "sel")
+          "sel": ("ui_btn_sel", "ui_btn_down"), "gold": ("ui_btn_gold", "ui_btn_gold_down")}
+    FLAT = ("wood", "green", "red", "sel", "gold")
 
     def __init__(self, icon="", text="", kind="round", **kw):
         super().__init__(**kw)

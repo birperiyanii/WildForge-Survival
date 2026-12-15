@@ -6,6 +6,7 @@ from kivy.metrics import dp, sp
 from kivy.uix.behaviors import ButtonBehavior
 from kivy.uix.boxlayout import BoxLayout
 from kivy.uix.gridlayout import GridLayout
+from kivy.uix.image import Image
 from kivy.uix.label import Label
 from kivy.uix.scrollview import ScrollView
 from kivy.uix.textinput import TextInput
@@ -96,15 +97,9 @@ class RecipeRow(ButtonBehavior, BoxLayout):
             self._bgr = Rectangle()
         self.bind(pos=self._u, size=self._u)
         isz = 40 * k if k else dp(32)
-        ic = Widget(size_hint_x=None, width=isz + dp(6))
         tex = browser.sprites.icon(r["out"])
-        with ic.canvas:
-            Color(1, 1, 1, 1 if status == "ok" else 0.55)
-            rr = Rectangle(texture=tex)
-        def lay_ic(w, v, rr=rr):
-            rr.size = (isz, isz)
-            rr.pos = (w.x + dp(3), w.center_y - isz / 2)
-        ic.bind(pos=lay_ic, size=lay_ic)
+        ic = Image(texture=tex, size_hint_x=None, width=isz + dp(8), fit_mode="contain",
+                   color=(1, 1, 1, 1 if status == "ok" else 0.55))
         self.add_widget(ic)
         info = ITEMS[r["out"]]
         g = browser.game
@@ -114,13 +109,17 @@ class RecipeRow(ButtonBehavior, BoxLayout):
             parts.append("[color=%s]%s: %d/%d[/color]" % ("bfe8a8" if have >= n else "ffa090", ITEMS[it]["name"],
                                                           have, n))
         more = "…" if len(r["needs"]) > 2 else ""
-        sub = int(14 * k) if k else int(sp(12))
-        lbl = Label(text="[b]%s[/b]%s\n[size=%d]%s%s[/size]" % (
-            info["name"], (" x%d" % r["n"]) if r["n"] > 1 else "", sub, ", ".join(parts), more),
-            markup=True, font_size=18 * k if k else sp(15), halign="left", valign="middle",
-            color=TEXT_LIGHT if status == "ok" else (0.78, 0.74, 0.66, 1))
-        lbl.bind(size=lambda l, s_: setattr(l, "text_size", s_))
-        self.add_widget(lbl)
+        col = BoxLayout(orientation="vertical", padding=(0, dp(2)))
+        nm = Label(text="[b]%s[/b]%s" % (info["name"], (" x%d" % r["n"]) if r["n"] > 1 else ""), markup=True,
+                   font_size=18 * k if k else sp(15), halign="left", valign="bottom", shorten=True,
+                   color=TEXT_LIGHT if status == "ok" else (0.8, 0.76, 0.68, 1))
+        nm.bind(size=lambda l, s_: setattr(l, "text_size", s_))
+        sb = Label(text=", ".join(parts) + more, markup=True, font_size=14 * k if k else sp(12), halign="left",
+                   valign="top", shorten=True, color=(0.86, 0.8, 0.68, 1))
+        sb.bind(size=lambda l, s_: setattr(l, "text_size", s_))
+        col.add_widget(nm)
+        col.add_widget(sb)
+        self.add_widget(col)
 
     def _u(self, *a):
         self._bgr.pos, self._bgr.size = self.pos, self.size
@@ -182,11 +181,7 @@ class CraftBrowser(BoxLayout):
         self._dbox = dbox
         dt = BoxLayout(size_hint_y=None, height=dp(46), spacing=dp(6))
         self._dt = dt
-        self.d_icon = Widget(size_hint_x=None, width=dp(40))
-        with self.d_icon.canvas:
-            Color(1, 1, 1, 1)
-            self._d_ic = Rectangle()
-        self.d_icon.bind(pos=self._d_lay, size=self._d_lay)
+        self.d_icon = Image(size_hint_x=None, width=dp(40), fit_mode="contain")
         dt.add_widget(self.d_icon)
         self.d_title = Label(markup=True, font_size=sp(16), color=TEXT_LIGHT, halign="left", valign="middle")
         self.d_title.bind(size=lambda l, s_: setattr(l, "text_size", s_))
@@ -232,6 +227,7 @@ class CraftBrowser(BoxLayout):
         self._dbox.size_hint_x = 218 / 455.0
         self._dbox.padding = (12 * k, 10 * k)
         self._dt.height = 52 * k
+        self.d_icon.width = 44 * k
         self.d_title.font_size = 19 * k
         self.d_desc.font_size = 15 * k
         self.d_desc.height = 52 * k
@@ -293,11 +289,6 @@ class CraftBrowser(BoxLayout):
         self.sel = rid
         self._detail()
 
-    def _d_lay(self, *a):
-        w = self.d_icon
-        self._d_ic.size = (dp(36), dp(36))
-        self._d_ic.pos = (w.center_x - dp(18), w.center_y - dp(18))
-
     def _detail(self):
         from game.recipes import RECIPE_BY_ID
         for k, row in self.rows.items():
@@ -308,29 +299,21 @@ class CraftBrowser(BoxLayout):
             self.d_title.text = ""
             self.d_desc.text = ""
             self.d_text.text = ""
-            self._d_ic.texture = None
+            self.d_icon.texture = None
             self.btn_make.disabled = True
             return
         r = RECIPE_BY_ID[self.sel]
         info = ITEMS[r["out"]]
         st = g.craft_status(r["id"])
-        self._d_ic.texture = self.sprites.icon(r["out"])
+        self.d_icon.texture = self.sprites.icon(r["out"])
         self.d_title.text = "[b]%s[/b]\n[color=d8ccb0]%dx[/color]" % (info["name"], r["n"])
         self.d_desc.text = info.get("desc", "")[:110]
         for it, n in r["needs"].items():
             have = g.inventory.count(it)
             k = getattr(self, "row_k", None)
             row = BoxLayout(size_hint_y=None, height=30 * k if k else dp(24), spacing=dp(6))
-            ic = Widget(size_hint_x=None, width=dp(22))
-            with ic.canvas:
-                Color(1, 1, 1, 1)
-                rr = Rectangle(texture=self.sprites.icon(it))
-            isz = 22 * k if k else dp(20)
-
-            def lay_n(w, v, rr=rr, isz=isz):
-                rr.size = (isz, isz)
-                rr.pos = (w.x, w.center_y - isz / 2)
-            ic.bind(pos=lay_n, size=lay_n)
+            isz = 24 * k if k else dp(20)
+            ic = Image(texture=self.sprites.icon(it), size_hint_x=None, width=isz, fit_mode="contain")
             row.add_widget(ic)
             lb = Label(text="[color=%s]%s: %d/%d[/color]" % ("8fe08f" if have >= n else "ff8f80", ITEMS[it]["name"],
                                                             have, n), markup=True,

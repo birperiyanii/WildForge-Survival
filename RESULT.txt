@@ -1,0 +1,14 @@
+PASS emülatörde açıldı, temel ekranlar çalıştı (gerçek cihaz testi değildir; ekran görüntülerine bakılmalı)
+
+Açılış (ana menü): uygulama önde, çalışıyor
+Giriş ekranı: uygulama önde, çalışıyor
+Dünya oluşturma ve oyun ekranı: uygulama önde, çalışıyor
+Envanter (I tuşu): uygulama önde, çalışıyor
+Üretim (C tuşu): uygulama önde, çalışıyor
+Harita (M tuşu): uygulama önde, çalışıyor
+Ekipman (K tuşu): uygulama önde, çalışıyor
+Vur/Topla ve Kullan tuşları: uygulama önde, çalışıyor
+Mini haritaya dokunma (harita açılır): uygulama önde, çalışıyor
+Geri tuşu oyunda (Duraklat açılır, oyundan atmaz): uygulama önde, çalışıyor
+Geri tuşu Duraklat'ı kapatır: uygulama önde, çalışıyor
+Yeniden açılış ve kayıtlı dünyalar: uygulama önde, çalışıyor

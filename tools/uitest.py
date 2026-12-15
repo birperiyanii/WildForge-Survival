@@ -499,6 +499,18 @@ class Tester(main.WildForgeApp):
                     yield 1.0
                     self.ok("Günlük > Başarımlar", jm_.tab == "achievements")
                     Window.screenshot(name=os.path.join(OUT, "journal_ach_b%s.png" % TAG))
+                    yield from self.T(jm_.btns["fish"])
+                    yield 1.0
+                    sv_ = jm_.sv
+                    ch_ = sv_.children[0] if sv_.children else None
+                    log("GÜNLÜK-BALIK: sv pos=%s size=%s scroll_y=%.3f | içerik pos=%s size=%s | k=%.3f | "
+                        "pencere=%s tasarım=%s" % (
+                            tuple(int(v) for v in sv_.pos), tuple(int(v) for v in sv_.size), sv_.scroll_y,
+                            ch_ and tuple(int(v) for v in ch_.pos), ch_ and tuple(int(v) for v in ch_.size),
+                            jm_.k, tuple(int(v) for v in jm_.size), tuple(int(v) for v in jm_.design.size)))
+                    Window.screenshot(name=os.path.join(OUT, "journal_fish_b%s.png" % TAG))
+                    self.ok("Günlük > Balıklar: liste görünüyor", ch_ is not None and ch_.height > 50 and
+                            ch_.top >= sv_.top - 5)
                     yield from self.T(find(jm_, text="Keşif Günlüğü"))
                     yield 0.5
                     self.ok("Günlük > Keşif Günlüğü düğmesi", jm_.tab == "events")

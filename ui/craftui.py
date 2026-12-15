@@ -63,10 +63,10 @@ def refresh_input(ti):
             f = getattr(ti, name, None)
             if f:
                 f()
-        t = ti.text
-        ti.text = t + " "
-        ti.text = t
+        ti.scroll_y = 0                     # yükseklik küçülünce eski kaydırma payı yazıyı kutunun üstüne itiyordu
+        ti.scroll_x = 0
     _Ck.schedule_once(go, 0)
+    _Ck.schedule_once(go, 0.3)
 
 
 class IconTab(ButtonBehavior, Widget):

@@ -535,6 +535,29 @@ class Tester(main.WildForgeApp):
         t.touch_up()
         yield 0.2
         self.ok("Pencereden sonra çubuk yeniden çalışıyor", y_moved > 0.5)
+        # ---------------- Android geri tuşu (işlenmezse uygulama arka plana atılır)
+        def back():
+            Window.dispatch("on_key_down", 27, 41, None, [])
+            r = Window.dispatch("on_keyboard", 27, 41, None, [])
+            Window.dispatch("on_key_up", 27, 41)
+            return r
+        yield from self.T(gs.btn_bag)
+        yield 0.5
+        handled = back()
+        yield 0.5
+        self.ok("Geri tuşu: açık pencereyi kapatır, oyundan atmaz", handled and modal() is None and sm.current == "game")
+        handled = back()
+        yield 0.5
+        m = modal()
+        self.ok("Geri tuşu: oyunda Duraklat açar", handled and m is not None and m.__class__.__name__ == "PauseMenu")
+        back()
+        yield 0.5
+        self.ok("Geri tuşu: Duraklat'ı kapatır", modal() is None and sm.current == "game")
+        self.open_settings(gs)
+        yield 0.5
+        handled = back()
+        yield 0.5
+        self.ok("Geri tuşu: oyun içi Ayarlar'ı kapatır", handled and modal() is None and sm.current == "game")
         # ---------------- tuş yerleşimi düzenleyici
         gs.edit_layout()
         yield 0.5

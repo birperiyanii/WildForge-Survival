@@ -582,8 +582,16 @@ class GameScreen(Screen):
     def _kdown(self, win, key, scancode, codepoint, mods):
         name = KEYNAMES.get(key, codepoint or "")
         if key == 27:  # Esc / Android geri tuşu
-            if self.panel:
+            from kivy.uix.modalview import ModalView
+            other = [w for w in Window.children if isinstance(w, ModalView) and w is not self.panel]
+            if other:                       # ayarlar gibi ayrı açılan pencere
+                other[0].dismiss()
+            elif self.panel:
                 self.panel.dismiss()
+            elif self.edit is not None:
+                self._edit_done(None)
+            elif self.game is not None and self.game.build is not None:
+                self.toggle_build(False)
             else:
                 self.open_panel(PauseMenu(self))
             return True
@@ -707,7 +715,19 @@ class WildForgeApp(App):
         self.sm.current = name
 
     def _back(self, win, key, *a):
-        if key == 27 and self.sm.current in ("enter", "about", "mp"):
+        """Android geri tuşu (27). İşlenmezse Kivy uygulamayı arka plana atar: oyun içinde ve alt
+        ekranlarda her zaman burada işlenir (v0.3.2: 'oyundan atıyor' hatası)."""
+        if key != 27:
+            return False
+        cur = self.sm.current
+        if cur in ("game", "loading"):
+            return True                          # oyun ekranı kendi _kdown'unda pencere kapatır / duraklatır
+        from kivy.uix.modalview import ModalView
+        for w in list(Window.children):          # menüde açık bir pencere (Ayarlar) varsa onu kapat
+            if isinstance(w, ModalView):
+                w.dismiss()
+                return True
+        if self.sm.current in ("enter", "about", "mp"):
             if self.sm.current == "mp" and self.mp is not None and self.mp.back():
                 return True
             self.sm.current = "menu"

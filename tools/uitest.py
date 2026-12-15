@@ -118,8 +118,21 @@ class Tester(main.WildForgeApp):
                 break
             par = par.parent
         if isinstance(par, ScrollView):
-            par.scroll_to(w, padding=10, animate=False)
-            yield 0.15
+            for _ in range(4):
+                par.scroll_to(w, padding=10, animate=False)
+                yield 0.2
+                wx0, wy0 = w.to_window(w.x, w.y)
+                wx1, wy1 = w.to_window(w.right, w.top)
+                px0, py0 = par.to_window(par.x, par.y)
+                px1, py1 = px0 + par.width, py0 + par.height
+                ix0, iy0, ix1, iy1 = max(wx0, px0), max(wy0, py0), min(wx1, px1), min(wy1, py1)
+                if ix1 - ix0 > 6 and iy1 - iy0 > 6:
+                    # görünen kısmın ortasına dokun (oyuncu da öyle yapar)
+                    self.tap_xy((ix0 + ix1) / 2.0, (iy0 + iy1) / 2.0)
+                    return
+            self.results.append(("listede görünür yapılamadı", False, getattr(w, "text", repr(w))))
+            log("KALDI  listede görünür yapılamadı: %s" % getattr(w, "text", repr(w)))
+            return
         self.tap(w)
 
     def tap_xy(self, x, y):

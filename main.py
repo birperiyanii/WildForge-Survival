@@ -504,12 +504,12 @@ class GameScreen(Screen):
             self._pets_vis = has_pets
             self.apply_layout(self.layout)
         self._ctx_t = getattr(self, "_ctx_t", 0) + 1
-        if self._ctx_t % 6 == 0 and not getattr(g, "is_client", False):   # bağlama göre eylem tuşu
+        if self._ctx_t % 3 == 0 and not getattr(g, "is_client", False):   # bağlama göre eylem tuşu
             label = "Vur / Topla"
-            if getattr(g, "mount", None) is not None:
-                label = "İn / Vur"
-            elif g.npc_in_front() is not None:
+            if g.npc_in_front() is not None:
                 label = "Konuş"
+            elif getattr(g, "mount", None) is not None:
+                label = "İn / Vur"
             else:
                 fx_, fy_ = g.front_point(20)
                 pa = g.animals.nearest_to_point(fx_, fy_, 30, pets=True)

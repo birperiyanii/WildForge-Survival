@@ -107,9 +107,50 @@ def _cell_rev_ok(world, cx, cy):
     return True
 
 
-def starter_cell(world):
+def _site(world, cx, cy, relaxed=False):
+    """(cx, cy) köy merkezi olabilir mi? Uygunsa (biyom, tarz) döner."""
+    if not _cell_rev_ok(world, cx, cy):
+        return None
+    biome = world.biome_at(cx, cy)
+    style = STYLE_OF.get(biome)
+    if style is None:
+        return None
+    wet = STYLES[style].get("wet", False)
+    pts = [(cx + dx, cy + dy) for dy in range(-9, 10, 3) for dx in range(-9, 10, 3)]
+    good = sum(1 for p in pts if _land_ok(world, p[0], p[1], wet))
+    if good < len(pts) * (0.7 if relaxed else 0.8) or not _land_ok(world, cx, cy, wet):
+        return None
+    return biome, style
+
+
+def starter_site(world):
+    """Başlangıca 36–70 karo uzaklıkta garanti köy merkezi (seed'e bağlı, deterministik)."""
+    if "_starter" in world.__dict__:
+        return world._starter
     st = getattr(world, "spawn_tile", (0, 0))
-    return (st[0] + 40) // VCELL, (st[1] + 12) // VCELL
+    res = None
+    if world.gen_version >= 2 and getattr(world, "depth", 0) == 0:
+        a0 = _h(world.seed, st[0], st[1], 21) * math.tau
+        for rr in (40, 48, 56, 36, 64, 70):
+            for k in range(16):
+                ang = a0 + k * math.tau / 16
+                cx, cy = st[0] + int(math.cos(ang) * rr), st[1] + int(math.sin(ang) * rr)
+                site = _site(world, cx, cy, relaxed=rr >= 56)
+                if site:
+                    res = (cx, cy)
+                    break
+            if res:
+                break
+    world._starter = res
+    return res
+
+
+def starter_cell(world):
+    s = starter_site(world)
+    if s is None:
+        st = getattr(world, "spawn_tile", (0, 0))
+        return (st[0] + 40) // VCELL, (st[1] + 12) // VCELL
+    return s[0] // VCELL, s[1] // VCELL
 
 
 def village_at(world, vx, vy):
@@ -122,34 +163,21 @@ def village_at(world, vx, vy):
     if world.gen_version >= 2 and getattr(world, "depth", 0) == 0:
         seed = world.seed
         st = getattr(world, "spawn_tile", (0, 0))
-        cands = []
-        if key == starter_cell(world):
-            # başlangıca yakın bir köy: ilk keşifte NPC'lerle tanışılsın
-            for ox, oy in ((40, 12), (-40, 12), (12, 40), (12, -40), (52, -24), (-52, -24), (30, 44), (-30, -44)):
-                cx, cy = st[0] + ox, st[1] + oy
-                if (cx // VCELL, cy // VCELL) == key:
-                    cands.append((cx, cy))
-        if _h(seed, vx, vy, 1) < V_CHANCE or cands:
-            if not cands:
-                cands = [(vx * VCELL + 22 + int(_h(seed, vx, vy, 5) * (VCELL - 44)),
-                          vy * VCELL + 22 + int(_h(seed, vx, vy, 6) * (VCELL - 44)))]
-            for cx, cy in cands:
-                if abs(cx - st[0]) < 26 and abs(cy - st[1]) < 26:
-                    continue
-                if not _cell_rev_ok(world, cx, cy):
-                    continue
-                biome = world.biome_at(cx, cy)
-                style = STYLE_OF.get(biome)
-                if style is None:
-                    continue
-                wet = STYLES[style].get("wet", False)
-                pts = [(cx + dx, cy + dy) for dy in range(-9, 10, 3) for dx in range(-9, 10, 3)]
-                good = sum(1 for p in pts if _land_ok(world, p[0], p[1], wet))
-                if good < len(pts) * 0.8 or not _land_ok(world, cx, cy, wet):
-                    continue
-                res = {"vid": vid_of(vx, vy), "cell": key, "cx": cx, "cy": cy, "biome": biome, "style": style,
-                       "name": village_name(seed, vx, vy), "starter": key == starter_cell(world)}
-                break
+        ss = starter_site(world)
+        if ss is not None and (ss[0] // VCELL, ss[1] // VCELL) == key:
+            site = _site(world, ss[0], ss[1], relaxed=True)
+            if site:
+                res = {"vid": vid_of(vx, vy), "cell": key, "cx": ss[0], "cy": ss[1], "biome": site[0],
+                       "style": site[1], "name": village_name(seed, vx, vy), "starter": True}
+        elif _h(seed, vx, vy, 1) < V_CHANCE:
+            cx = vx * VCELL + 22 + int(_h(seed, vx, vy, 5) * (VCELL - 44))
+            cy = vy * VCELL + 22 + int(_h(seed, vx, vy, 6) * (VCELL - 44))
+            far = abs(cx - st[0]) >= 26 or abs(cy - st[1]) >= 26
+            clear = ss is None or (cx - ss[0]) ** 2 + (cy - ss[1]) ** 2 >= 40 ** 2   # garanti köyle çakışmasın
+            site = _site(world, cx, cy) if far and clear else None
+            if site:
+                res = {"vid": vid_of(vx, vy), "cell": key, "cx": cx, "cy": cy, "biome": site[0], "style": site[1],
+                       "name": village_name(seed, vx, vy), "starter": False}
     cache[key] = res
     return res
 

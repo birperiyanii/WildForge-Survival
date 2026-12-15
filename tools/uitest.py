@@ -590,6 +590,7 @@ class Tester(main.WildForgeApp):
     def v040(self, gs, g):
         from game.villages import village_at, starter_cell
         from game.entities import Animal
+        from game.items import ITEMS as ITEMS_
 
         def shot(name):
             try:
@@ -627,7 +628,7 @@ class Tester(main.WildForgeApp):
         p.x, p.y = n.x - 22, n.y
         p.dir, p.facing = "right", (1.0, 0.0)
         p.action_cd = 0
-        yield 0.6
+        yield 1.0
         self.ok("NPC önündeyken eylem tuşu 'Konuş' olur", gs.btn_act.text == "Konuş", gs.btn_act.text)
         yield from self.T(gs.btn_act)
         yield 0.8
@@ -725,7 +726,9 @@ class Tester(main.WildForgeApp):
                 vp.refresh()
                 yield 0.3
                 c0 = inv.count(it)
-                yield from self.T(find(vp, text="Bağışla"))
+                lbl = find(vp, contains=ITEMS_[it]["name"] + "  ")
+                bb = [c for c in (lbl.parent.children if lbl is not None else []) if getattr(c, "text", "") == "Bağışla"]
+                yield from self.T(bb[0] if bb else None)
                 yield 0.5
                 self.ok("Köy > ihtiyaç bağışla", inv.count(it) < c0)
             st["damage"] = 20
@@ -820,10 +823,13 @@ class Tester(main.WildForgeApp):
         yield 0.3
         self.ok("Binekle yürü", p.x - x0 > 30)
         g.animals.animals = [a for a in g.animals.animals if a.pet]
+        p.y -= 30 * TILE                       # köylülerden uzak (önde NPC varsa eylem tuşu konuşur)
+        g.mounted_pet().y = p.y
+        yield 0.5
         p.action_cd = 0
         yield from self.T(gs.btn_act)
         yield 0.4
-        self.ok("Eylem tuşu > binekten in", g.mount is None)
+        self.ok("Eylem tuşu > binekten in", g.mount is None, gs.btn_act.text)
         # evcil hayvana dokunarak (eylem tuşu) pencere
         rab.x, rab.y = p.x + 24, p.y
         rab.pet["cmd"] = "stay"

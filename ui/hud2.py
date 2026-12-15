@@ -17,14 +17,15 @@ from ui.hud import Joystick
 from ui.sprites import ui_path, MAP_COLORS
 from ui.theme import CREAM, IconButton, outline_rect
 
-EDITABLE = ("joy", "act", "use", "block", "dodge", "build", "bag", "hotbar", "msg", "equip", "journal", "pause",
+EDITABLE = ("joy", "act", "use", "block", "dodge", "build", "bag", "hotbar", "msg", "journal", "pause",
             "minimap", "coords", "mp", "clock", "chat", "pets")
 EDIT_NAMES = {"joy": "Hareket", "act": "Vur / Topla", "use": "Kullan", "block": "Savun", "dodge": "Kaçın",
               "build": "İnşa Et", "bag": "Çanta", "hotbar": "Hızlı erişim", "msg": "Mesaj kutusu",
               "equip": "Ekipman", "journal": "Günlük", "pause": "Duraklat", "minimap": "Mini harita",
               "coords": "Koordinatlar", "mp": "Çok oyunculu", "clock": "Gün / saat / biyom", "chat": "Sohbet",
               "pets": "Evcil hayvanlar"}
-HIDEABLE = ("msg", "equip", "journal", "pause", "minimap", "coords", "mp", "clock", "chat", "pets")
+HIDEABLE = ("msg", "journal", "pause", "minimap", "coords", "mp", "clock", "chat", "pets",
+            "use", "block", "dodge", "build", "bag", "hotbar", "act")     # v0.4.1: yön çubuğu dışında hepsi
 BASE_SIZE = {"joy": 0.34, "act": 0.27, "use": 0.185, "block": 0.155, "dodge": 0.155,
              "build": 0.135, "bag": 0.135}       # ekran yüksekliğinin kesri (kare/yuvarlak)
 BOX_SIZE = {"msg": (0.95, 0.14), "equip": (0.25, 0.085), "journal": (0.25, 0.085), "pause": (0.085, 0.085),
@@ -76,7 +77,7 @@ def default_layout(W, H, left=False):
     put("coords", W - m - mm / 2, H - m - mm - 0.04 * h)
     bh = 0.085 * h
     x = W - m - mm - 0.012 * h
-    for k in ("pause", "journal", "equip"):
+    for k in ("pause", "journal"):
         w = BOX_SIZE[k][0] * h
         put(k, x - w / 2, H - m - bh / 2)
         x -= w + 0.01 * h
@@ -377,10 +378,12 @@ class LayoutEditor(FloatLayout):
                 m.pos, m.size = (cx - r, cy - r), (2 * r, 2 * r)
             else:
                 m.pos, m.size = w.pos, w.size
-            hidden = k in self.screen.hidden_keys()
-            c.rgba = (0.4, 1, 0.4, 1) if k == self.sel else ((0.6, 0.6, 0.6, 0.6) if hidden else (1, 0.85, 0.3, 0.9))
+            hidden = k in self.screen.user_hidden()
+            w.opacity = 0.3 if hidden else 1.0           # düzenleyicide gizli öğe soluk görünür
+            c.rgba = (0.4, 1, 0.4, 1) if k == self.sel else ((1, 0.35, 0.3, 0.9) if hidden else (1, 0.85, 0.3, 0.9))
         self.info.text = ("Seçili: %s  ·  ölçek %%%d%s" % (EDIT_NAMES[self.sel], self.layout[self.sel][2] * 100,
-                                                         "  ·  gizli" if self.sel in self.screen.hidden_keys() else "")
+                                                         "  ·  GİZLİ (oyunda görünmez)" if self.sel in
+                                                         self.screen.user_hidden() else "")
                           if self.sel else "Bir öğeyi sürükle; seçip Büyüt/Küçült ya da Gizle/Göster")
 
     def on_touch_down(self, t):
@@ -418,9 +421,14 @@ class LayoutEditor(FloatLayout):
         Clock.schedule_once(lambda dt: self._sync(), 0)
 
     def _toggle_hidden(self):
-        if self.sel in HIDEABLE:
-            self.screen.toggle_hidden(self.sel)
-            Clock.schedule_once(lambda dt: self._sync(), 0)
+        if self.sel is None:
+            self.info.text = "Önce gizlemek/göstermek istediğin öğeye dokun."
+            return
+        if self.sel not in HIDEABLE:
+            self.info.text = "%s gizlenemez (oyunu oynanamaz hale getirir)." % EDIT_NAMES[self.sel]
+            return
+        self.screen.toggle_hidden(self.sel)
+        Clock.schedule_once(lambda dt: self._sync(), 0)
 
     def _reset(self):
         self.layout = self.screen.default_layout()

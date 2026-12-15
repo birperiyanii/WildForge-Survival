@@ -5,7 +5,7 @@ package.domain = org.wildforge
 source.dir = .
 source.include_exts = py,png,jpg,kv,atlas,json,wav,bin,ttf,otf,txt
 source.exclude_dirs = tests,bin,.buildozer,tools,.github,shots
-version = 0.4.0
+version = 0.4.1
 requirements = python3,kivy==2.3.0
 orientation = landscape
 presplash.filename = %(source.dir)s/assets/branding/presplash.png

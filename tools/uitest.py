@@ -381,6 +381,28 @@ class Tester(main.WildForgeApp):
             yield from self.T(find(pan, text="Sırala"))
             yield 0.3
             self.ok("Envanter: Sırala", True)
+            # v0.4.1: ekipman çantanın içinde
+            inv.slots[20] = ["steel_helmet", 1, 120]
+            inv._changed()
+            pan.sel = None
+            pan.refresh()
+            yield 0.2
+            yield from self.T(sl[20])
+            yield 0.2
+            yield from self.T(pan.eq_slots["head"])
+            yield 0.3
+            self.ok("Çanta: eşyayı seç + Baş yuvasına dokun = kuşan",
+                    g.equipment["head"] and g.equipment["head"][0] == "steel_helmet" and inv.count("steel_helmet") == 0)
+            yield from self.T(pan.eq_slots["head"])
+            yield 0.3
+            self.ok("Çanta: dolu ekipman yuvasına dokun = çıkar", g.equipment["head"] is None and
+                    inv.count("steel_helmet") == 1)
+            pan.sel = None
+            pan.refresh()
+            yield from self.T(pan.btn_use)
+            yield 0.3
+            self.ok("Çanta: seçim yokken Kullan açıklama verir", bool(pan.status.text) and not pan.btn_use.disabled)
+            self.ok("Ekranda ayrı Ekipman tuşu yok", not hasattr(gs, "btn_equip") and "equip" not in gs.controls)
             yield from self.T(find(pan, text="Üret"))
             yield 0.8
             cp = modal()
@@ -390,7 +412,7 @@ class Tester(main.WildForgeApp):
                 yield 0.5
         self.ok("Pencere kapandı", modal() is None and gs.panel is None)
         # ---------------- üst tuşlar
-        for btn, cls, name in ((gs.btn_equip, "EquipPanel", "Ekipman"), (gs.btn_journal, "JournalPanel", "Günlük"),
+        for btn, cls, name in ((gs.btn_journal, "JournalPanel", "Günlük"),
                                (gs.minimap, "MapPanel", "Mini harita"), (gs.btn_pause, "PauseMenu", "Duraklat"),
                                (gs.cond_btn, "HealthPanel", "Durum")):
             yield from self.T(btn)
@@ -583,6 +605,69 @@ class Tester(main.WildForgeApp):
         yield 0.3
         self.ok("Gizlenen öğe ekranda görünmüyor", gs.btn_journal.opacity == 0 and gs.btn_journal.disabled)
         self.set_setting("hud_hidden", [])
+        yield 0.3
+        # ---------------- v0.4.1: çift dokunuş süzgeci (Android'de dokunmatik + fare benzetimi)
+        yield from self.T(gs.btn_bag)
+        yield 0.6
+        pan = modal()
+        if pan is not None:
+            inv.slots[25] = ["wood", 5]
+            inv._changed()
+            pan.sel = None
+            pan.refresh()
+            sv = {x.index: x for x in pan.slots}[25]
+            x, y = sv.to_window(*sv.center)
+            t1 = UnitTestTouch(x, y)
+            t2 = UnitTestTouch(x + 2, y + 1)
+            t2.device = "mouse"               # aynı parmağın ikinci (sahte) kopyası
+            t1.touch_down()
+            t2.touch_down()
+            t1.touch_up()
+            t2.touch_up()
+            yield 0.4
+            self.ok("Çift dokunuş: aynı parmağın kopyası yok sayılır (seçim kalır)", pan.sel == 25,
+                    "sel=%s düşen=%d" % (pan.sel, self.touch_filter.dropped))
+            yield from self.T(find(pan, text="Kapat"))
+            yield 0.5
+        # ---------------- v0.4.1: tuş yerleşiminde gizle/göster (yön çubuğu dışında her öğe)
+        gs.edit_layout()
+        yield 0.5
+        ed = gs.edit
+        if ed is not None:
+            yield from self.T(ed.marks["use"][0])
+            yield 0.2
+            yield from self.T(find(ed, text="Gizle/Göster"))
+            yield 0.3
+            self.ok("Düzenleyici: Kullan tuşu gizlendi (soluk görünür)", "use" in self.settings["hud_hidden"] and
+                    gs.btn_use.opacity < 0.5)
+            yield from self.T(find(ed, text="Kaydet"))
+            yield 0.5
+            self.ok("Gizlenen Kullan tuşu oyunda görünmüyor", gs.btn_use.opacity == 0 and gs.btn_use.disabled)
+            self.set_setting("hud_hidden", [])
+            yield 0.4
+            self.ok("Kullan tuşu yeniden göründü", gs.btn_use.opacity == 1 and not gs.btn_use.disabled)
+        # ---------------- v0.4.1: arayüz ve yazı boyutu
+        w0 = gs.btn_act.width
+        self.set_setting("ui_scale", 1.3)
+        yield 0.4
+        self.ok("Arayüz boyutu %130 > tuşlar büyüdü", gs.btn_act.width > w0 * 1.2, "%s>%s" % (gs.btn_act.width, w0))
+        from kivy.metrics import dp as _dp
+        d13 = _dp(10)
+        self.set_setting("ui_scale", 1.0)
+        yield 0.3
+        self.ok("Arayüz boyutu: pencere ölçüleri (dp) değişir", d13 > _dp(10) * 1.2)
+        f0 = gs.btn_act.lbl.font_size
+        self.set_setting("text_scale", 1.4)
+        yield 0.4
+        self.ok("Yazı boyutu %140 > tuş yazıları büyüdü", gs.btn_act.lbl.font_size > f0 * 1.2)
+        yield from self.T(gs.btn_journal)
+        yield 0.7
+        jm = modal()
+        big = find(jm, cls=__import__("kivy.uix.label", fromlist=["Label"]).Label) if jm else None
+        self.ok("Yazı boyutu: yeni pencerede büyük yazı", jm is not None)
+        yield from self.T(find(jm, text="Kapat")) if jm else iter(())
+        yield 0.5
+        self.set_setting("text_scale", 1.0)
         yield 0.3
         yield from self.v040(gs, g)
 

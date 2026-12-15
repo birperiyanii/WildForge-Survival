@@ -30,7 +30,7 @@ tap 0.725 $Y; sleep 45; shot 03_oyun; check "Dünya oluşturma ve oyun ekranı"
 key 37; sleep 3; shot 04_envanter; check "Envanter (I tuşu)"; key 111; sleep 2
 key 31; sleep 3; shot 05_uretim; check "Üretim (C tuşu)"; key 111; sleep 2
 key 41; sleep 3; shot 06_harita; check "Harita (M tuşu)"; key 111; sleep 2
-key 39; sleep 3; shot 07_ekipman; check "Ekipman (K tuşu)"; key 111; sleep 2
+key 39; sleep 3; shot 07_ekipman; check "Ekipman yuvaları çantada (K tuşu)"; key 111; sleep 2
 # 16:9 emülatörde alt sıra tam genişlikte, eylem tuşları onun üstünde (ui/hud2.default_layout)
 taph 0.17 0.33; sleep 1; taph 0.43 0.275; sleep 1; check "Vur/Topla ve Kullan tuşları"
 taph 0.164 0.836; sleep 3; shot 08_mini_harita; check "Mini haritaya dokunma (harita açılır)"; key 111; sleep 2
@@ -40,6 +40,10 @@ adb shell am force-stop $PKG; sleep 2
 adb shell monkey -p $PKG -c android.intent.category.LAUNCHER 1; sleep 30
 tap 0.5 0.49; sleep 3; tap 0.62 0.08; sleep 3; shot 11_yeniden_acilis_kayitli; check "Yeniden açılış ve kayıtlı dünyalar"
 adb logcat -d > $OUT/logcat.txt
+# v0.4.1: tek adb dokunuşu oyuna kaç kez ulaştı? (Android'de dokunmatik + fare benzetimi kopyası)
+TN=$(grep -c "WFTOUCH #" $OUT/logcat.txt); TD=$(grep -c "WFTOUCH ikinci" $OUT/logcat.txt)
+grep "WFTOUCH" $OUT/logcat.txt | head -60 > $OUT/touches.txt
+STEPS="$STEPS\nDokunuş günlüğü: $TN dokunuş işlendi, $TD kopya dokunuş yok sayıldı (ayrıntı: touches.txt)"
 grep " python " $OUT/logcat.txt | tail -300 > $OUT/python_log.txt
 # Kivy'nin kendi simge kopyalama uyarısı zararsızdır; yalnızca oyun dosyalarındaki hatalar sayılır
 if grep -E "files/app/(main\.py|game/|ui/)" $OUT/logcat.txt | grep -q "File "; then OK=0; STEPS="$STEPS\nOyun kodunda Python hatası var"; fi

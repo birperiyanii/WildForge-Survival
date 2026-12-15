@@ -466,6 +466,12 @@ class OptionsPanel(ModalView):
             add(setting_row("Görüntü kalitesi", row, "quality"))
             add(self._slider("Parlaklık", "brightness", 0.6, 1.4, "sun", fmt=lambda v: "%%%d" % (v * 100)))
             add(self._slider("Görüş alanı (FOV)", "fov", 0.75, 1.5, "fov", fmt=lambda v: "%.2fx" % v))
+            add(self._slider("Arayüz boyutu", "ui_scale", 0.7, 1.4, "layout", fmt=lambda v: "%%%d" % (v * 100),
+                             live=False))
+            add(self._slider("Yazı boyutu", "text_scale", 0.7, 1.6, "info", fmt=lambda v: "%%%d" % (v * 100),
+                             live=False))
+            add(Label(text="Arayüz ve yazı boyutu: ekrandaki düğmeler hemen, pencereler yeniden açılınca güncellenir.",
+                      font_size=sp(12), color=MUTED, size_hint_y=None, height=dp(22)))
             add(self._toggle("Koordinatlar", "show_coords", "coords"))
             add(self._toggle("FPS göstergesi", "show_fps", "quality"))
             add(Label(text="Düşük kalite: daha az ışık ve parçacık, 30 FPS sınırı (pil dostu).", font_size=sp(12),
@@ -483,7 +489,8 @@ class OptionsPanel(ModalView):
             add(setting_row("Yerleşim", row, "layout", height=54))
             from ui.hud2 import HIDEABLE, EDIT_NAMES
             add(Label(text="Ekranda göster", color=GOLD, bold=True, size_hint_y=None, height=dp(24)))
-            grid = GridLayout(cols=3, spacing=dp(5), size_hint_y=None, height=dp(3 * 42 + 10))
+            rows_ = (len(HIDEABLE) + 2) // 3
+            grid = GridLayout(cols=3, spacing=dp(5), size_hint_y=None, height=dp(rows_ * 47))
             hidden = set(s.get("hud_hidden") or [])
             for k in HIDEABLE:
                 on = k not in hidden
@@ -516,15 +523,22 @@ class OptionsPanel(ModalView):
         self.dismiss()
         Clock.schedule_once(lambda dt: self.app.game_screen.edit_layout(), 0.15)
 
-    def _slider(self, label, key, lo, hi, icon, fmt):
+    def _slider(self, label, key, lo, hi, icon, fmt, live=True):
         val = Label(text=fmt(self.app.settings[key]), size_hint_x=None, width=dp(64), color=GOLD, bold=True)
         sl = WoodSlider(min=lo, max=hi, value=self.app.settings[key])
 
         def ch(w, v):
             v = round(v, 2)
             val.text = fmt(v)
-            self.app.set_setting(key, v)
+            if live:
+                self.app.set_setting(key, v)
+
+        def done(w, t):
+            if not live and w.collide_point(*t.pos) or (not live and t.grab_current is w):
+                self.app.set_setting(key, round(w.value, 2))   # parmak kalkınca uygula (sürüklerken titremesin)
         sl.bind(value=ch)
+        if not live:
+            sl.bind(on_touch_up=done)
         return setting_row(label, sl, icon, val)
 
     def _toggle(self, label, key, icon):

@@ -9,7 +9,7 @@ import time
 
 from kivy.config import Config
 Config.set("graphics", "resizable", "1")
-Config.set("input", "mouse", "mouse,multitouch_on_demand")
+Config.set("input", "mouse", "mouse,multitouch_on_demand,disable_on_activity")
 
 from kivy.app import App
 from kivy.base import ExceptionManager, ExceptionHandler
@@ -92,13 +92,12 @@ class GameScreen(Screen):
                              outline_width=1, outline_color=(0, 0, 0, 1))
         root.add_widget(self.fps_lbl)
         # sağ üst: düğmeler, gün/saat plakası, mini harita, koordinat
-        self.btn_equip = IconButton("helmet", "Ekipman", kind="wood", size_hint=(None, None))
-        self.btn_equip.bind(on_release=lambda *a: self.open_panel(EquipPanel(self)))
+        # v0.4.1: ekipman artık çantanın içinde (özel yuvalar); ekranda ayrı tuş yok
         self.btn_journal = IconButton("book", "Günlük", kind="wood", size_hint=(None, None))
         self.btn_journal.bind(on_release=lambda *a: self.open_panel(JournalPanel(self)))
         self.btn_pause = IconButton("pause", "", kind="wood", size_hint=(None, None))
         self.btn_pause.bind(on_release=lambda *a: self.open_panel(PauseMenu(self)))
-        self.top_btns = [self.btn_equip, self.btn_journal, self.btn_pause]
+        self.top_btns = [self.btn_journal, self.btn_pause]
         self.clock_plate = Plate(size_hint=(None, None))
         # çok oyunculu: bağlantı göstergesi ve sohbet
         self.mp_plate = IconButton("globe", "", kind="wood", size_hint=(None, None))
@@ -112,7 +111,7 @@ class GameScreen(Screen):
         self.minimap = MiniMap(size_hint=(None, None))
         self.minimap.bind(on_release=lambda *a: self.open_panel(MapPanel(self)))
         self.coord_plate = Plate(size_hint=(None, None))
-        for w in (self.btn_equip, self.btn_journal, self.btn_pause, self.clock_plate, self.mp_plate, self.btn_chat,
+        for w in (self.btn_journal, self.btn_pause, self.clock_plate, self.mp_plate, self.btn_chat,
                   self.minimap, self.coord_plate, self.btn_pets):
             root.add_widget(w)
         self.tags_lbl = Label(text="", markup=True, size_hint=(None, None), halign="right", valign="top",
@@ -155,7 +154,7 @@ class GameScreen(Screen):
         self.hotbar_box = bar
         self.controls = {"joy": self.joy, "act": self.btn_act, "use": self.btn_use, "block": self.btn_block,
                          "dodge": self.btn_dodge, "build": self.btn_build, "bag": self.btn_bag, "hotbar": bar,
-                         "msg": self.msg_lbl, "equip": self.btn_equip, "journal": self.btn_journal,
+                         "msg": self.msg_lbl, "journal": self.btn_journal,
                          "pause": self.btn_pause, "minimap": self.minimap, "coords": self.coord_plate,
                          "mp": self.mp_plate, "clock": self.clock_plate, "chat": self.btn_chat,
                          "pets": self.btn_pets}
@@ -193,6 +192,9 @@ class GameScreen(Screen):
             h.add("pets")                            # evcil hayvan yokken düğme görünmez
         return h
 
+    def user_hidden(self):
+        return set(self.app.settings.get("hud_hidden") or [])
+
     def toggle_hidden(self, key):
         h = set(self.app.settings.get("hud_hidden") or [])
         h ^= {key}
@@ -219,8 +221,19 @@ class GameScreen(Screen):
         W, H = self.root.size
         if W < 10:
             return
-        bs = self.app.settings.get("button_scale", 1.0)
+        bs = self.app.settings.get("button_scale", 1.0) * self.app.settings.get("ui_scale", 1.0)
+        ts = self.app.settings.get("text_scale", 1.0)
         hidden = self.hidden_keys() if self.edit is None else set()
+        ui = self.app.settings.get("ui_scale", 1.0)
+
+        def show(k, w):
+            vis = k not in hidden
+            w.opacity = 1 if vis else 0
+            w.disabled = not vis
+            if not vis:
+                w.x = -10 * W          # gizli öğe dokunuşları yutmasın (Kivy devre dışı öğe de dokunuş alır)
+            if hasattr(w, "font_scale"):
+                w.font_scale = ts
         for k, w in self.controls.items():
             cx, cy, sc = lay[k]
             if k == "joy":
@@ -238,30 +251,30 @@ class GameScreen(Screen):
                 w.y = max(0, w.y)
                 self.hint.center_x = w.center_x
                 self.hint.y = w.top + dp(2)
+                show(k, w)
                 continue
             if k in BOX_SIZE:
                 bw, bh = BOX_SIZE[k]
                 if k == "msg":
                     bw = 0.5 * W / H
-                w.size = (bw * H * sc, bh * H * sc)
+                    w.size = (bw * H * sc, bh * H * sc * ui)
+                else:
+                    w.size = (bw * H * sc * ui, bh * H * sc * ui)
                 w.center = (cx * W, cy * H)
                 if k == "msg":
                     w.text_size = w.size
-                    w.font_size = max(sp(11), 0.036 * H * sc)
+                    w.font_size = max(sp(11), 0.036 * H * sc * ts)
                 elif k in ("clock", "coords"):
-                    w.font_size = (0.034 if k == "clock" else 0.03) * H * sc
-                vis = k not in hidden
-                w.opacity = 1 if vis else 0
-                w.disabled = not vis
-                if not vis:
-                    w.x = -10 * W          # gizli öğe dokunuşları yutmasın (Kivy devre dışı öğe de dokunuş alır)
+                    w.font_size = (0.034 if k == "clock" else 0.03) * H * sc * ts * ui
+                show(k, w)
                 continue
             s = BASE_SIZE[k] * H * sc * bs
             w.size = (s, s)
             w.center = (cx * W, cy * H)
+            show(k, w)
         self.tags_lbl.size = (0.42 * H, 0.2 * H)
         self.tags_lbl.text_size = self.tags_lbl.size
-        self.tags_lbl.font_size = 0.03 * H
+        self.tags_lbl.font_size = 0.03 * H * ts
         self.tags_lbl.pos = (W - 0.014 * H - self.tags_lbl.width, H * 0.36)
 
     def edit_layout(self):
@@ -656,7 +669,7 @@ class GameScreen(Screen):
             act = {"f": lambda: self.game.use_selected(), "i": lambda: self.open_panel(InventoryPanel(self)),
                    "c": lambda: self.open_panel(CraftPanel(self)), "h": lambda: self.open_panel(HealthPanel(self)),
                    "m": lambda: self.open_panel(MapPanel(self)), "j": lambda: self.open_panel(JournalPanel(self)),
-                   "b": lambda: self.toggle_build(), "k": lambda: self.open_panel(EquipPanel(self)),
+                   "b": lambda: self.toggle_build(), "k": lambda: self.open_panel(InventoryPanel(self)),
                    "x": lambda: self.game.dodge(*self.joy.vec)}
             if name in "123456" and len(name) == 1:
                 self.game.hotbar_index = int(name) - 1
@@ -712,7 +725,8 @@ class GameScreen(Screen):
 # ====================================================================== UYGULAMA
 DEFAULT_SETTINGS = {"volume": 0.6, "sound_on": True, "sfx_combat": True, "quality": "medium", "brightness": 1.0,
                     "fov": 1.0, "show_fps": False, "show_coords": True, "left_handed": False, "button_scale": 1.0,
-                    "layout": None, "player_name": "", "big_buttons": False, "hud_hidden": []}
+                    "layout": None, "player_name": "", "big_buttons": False, "hud_hidden": [],
+                    "ui_scale": 1.0, "text_scale": 1.0}
 
 
 class WildForgeApp(App):
@@ -722,6 +736,8 @@ class WildForgeApp(App):
     def build(self):
         register_fonts()
         normalize_density()
+        self.touch_filter = TouchFilter()
+        self.touch_filter.install()
         self.settings = dict(DEFAULT_SETTINGS)
         self._settings_path = os.path.join(self.user_data_dir, "settings.json")
         try:
@@ -735,6 +751,7 @@ class WildForgeApp(App):
                 self.settings["button_scale"] = 1.2          # eski ayardan geçiş
         except (OSError, ValueError):
             pass
+        apply_ui_scale(self.settings.get("ui_scale", 1.0), self.settings.get("text_scale", 1.0))
         ExceptionManager.add_handler(CrashGuard(self))
         self.store = WorldStore(self.user_data_dir)
         self.map_cache = {}
@@ -803,8 +820,10 @@ class WildForgeApp(App):
 
     def set_setting(self, key, value):
         self.settings[key] = value
+        if key in ("ui_scale", "text_scale"):
+            apply_ui_scale(self.settings.get("ui_scale", 1.0), self.settings.get("text_scale", 1.0))
         if key in ("left_handed", "button_scale", "layout", "fov", "brightness", "quality", "hud_hidden",
-                   "show_coords"):
+                   "show_coords", "ui_scale", "text_scale"):
             gs = self.game_screen
             if gs.panel is None and gs.game is not None:
                 gs.apply_settings()
@@ -872,6 +891,9 @@ class WildForgeApp(App):
         self.on_pause()
 
 
+_BASE = {"density": None, "fontscale": None}
+
+
 def normalize_density():
     """Arayüz her cihazda ekranın benzer bir oranını kaplasın: ekran yüksekliği ~400–440 dp olacak biçimde
     yoğunluk ayarlanır. Büyük ama düşük yoğunluklu ekranlarda (tablet, emülatör) düğmeler küçük kalmaz."""
@@ -883,6 +905,62 @@ def normalize_density():
     cur = Metrics.density
     if cur < want * 0.85 or cur > want * 1.6:
         Metrics.density = round(max(0.8, want), 3)
+    _BASE["density"] = Metrics.density
+    _BASE["fontscale"] = Metrics.fontscale
+
+
+def apply_ui_scale(ui, text):
+    """v0.4.1 Ayarlar > Görüntü: Arayüz boyutu (bütün pencere ve düğme ölçüleri) ve Yazı boyutu.
+    Yeni açılan pencereler hemen yeni ölçüyle açılır; ekrandaki düğmeler de yeniden yerleştirilir."""
+    from kivy.metrics import Metrics
+    if _BASE["density"] is None:
+        _BASE["density"] = Metrics.density
+        _BASE["fontscale"] = Metrics.fontscale
+    ui = max(0.7, min(1.4, float(ui or 1.0)))
+    text = max(0.7, min(1.6, float(text or 1.0)))
+    Metrics.density = round(_BASE["density"] * ui, 3)
+    Metrics.fontscale = round((_BASE["fontscale"] or 1.0) * text, 3)
+
+
+class TouchFilter:
+    """v0.4.1: Android'de tek parmak dokunuşu bazen iki ayrı aygıttan (dokunmatik + SDL'in fare benzetimi)
+    iki kez gelebilir. Böyle olunca aç/kapa tuşları açılıp hemen kapanır, çantada seçim kalkar.
+    Aynı noktaya 0,25 sn içinde farklı bir aygıttan gelen ikinci dokunuş yok sayılır (hiçbir tuşa ulaşmaz).
+    İlk 40 dokunuş ve yok sayılanlar günlüğe yazılır (emülatör testinde sayılır)."""
+
+    def __init__(self):
+        self.recent = []
+        self.ignored = set()
+        self.n = 0
+        self.dropped = 0
+
+    def install(self):
+        Window.bind(on_touch_down=self._down, on_touch_move=self._move, on_touch_up=self._up)
+
+    def _down(self, win, t):
+        now = time.time()
+        self.recent = [r for r in self.recent if now - r[0] < 0.25]
+        dev = getattr(t, "device", "?")
+        self.n += 1
+        for ts, x, y, d in self.recent:
+            if d != dev and abs(x - t.x) < 30 and abs(y - t.y) < 30:
+                self.ignored.add(t.uid)
+                self.dropped += 1
+                print("WFTOUCH ikinci dokunus yok sayildi dev=%s (ilk: %s) toplam=%d" % (dev, d, self.dropped))
+                return True
+        self.recent.append((now, t.x, t.y, dev))
+        if self.n <= 40:
+            print("WFTOUCH #%d dev=%s pos=%d,%d" % (self.n, dev, t.x, t.y))
+        return False
+
+    def _move(self, win, t):
+        return t.uid in self.ignored
+
+    def _up(self, win, t):
+        if t.uid in self.ignored:
+            self.ignored.discard(t.uid)
+            return True
+        return False
 
 
 class CrashGuard(ExceptionHandler):

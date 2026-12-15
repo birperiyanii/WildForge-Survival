@@ -359,7 +359,7 @@ class ShotApp(main.WildForgeApp):
         yield (None, close, 0.5)
         yield ("42_forge_panel", lambda: gs.open_panel(main.ForgePanel(gs, "anvil")), 1.2)
         yield (None, close, 0.5)
-        yield ("43_equipment", lambda: gs.open_panel(main.EquipPanel(gs)), 1.2)
+        yield ("43_equipment", lambda: gs.open_panel(main.InventoryPanel(gs)), 1.2)
         yield (None, close, 0.5)
 
         def fight():

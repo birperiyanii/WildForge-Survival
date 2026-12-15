@@ -80,7 +80,7 @@ class IconButton(ButtonBehavior, Widget):
         self.lbl = Label(text=text, bold=True, color=CREAM, outline_width=2, outline_color=(0, 0, 0, 1),
                          halign="center", valign="middle")
         self.add_widget(self.lbl)
-        self.bind(pos=self._lay, size=self._lay, state=self._state, text=self._text, icon=self._seticon)
+        self.bind(pos=self._lay, size=self._lay, font_scale=self._lay, state=self._state, text=self._text, icon=self._seticon)
 
     def _text(self, *a):
         self.lbl.text = self.text

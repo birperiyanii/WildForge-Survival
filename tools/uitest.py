@@ -95,8 +95,12 @@ class Tester(main.WildForgeApp):
             return None
         from kivy.uix.scrollview import ScrollView
         par = w.parent
-        while par is not None and not isinstance(par, ScrollView):
+        for _ in range(40):                       # pencerenin parent'ı kendisi olabilir: sonsuz döngüye girme
+            if par is None or isinstance(par, ScrollView) or par is Window:
+                break
             par = par.parent
+        if not isinstance(par, ScrollView):
+            par = None
         if par is not None:
             par.scroll_to(w, padding=10, animate=False)
             par._update_effect_x_bounds() if hasattr(par, "_update_effect_x_bounds") else None

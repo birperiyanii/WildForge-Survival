@@ -111,6 +111,10 @@ def menu_layer(screen, sprites, shade=0.35):
     root = FloatLayout()
     root.add_widget(MenuBackground(sprites, shade))
     screen.add_widget(root)
+    old = getattr(screen, "_menu_bg", None)          # v0.5.0 Beta: önceki rebuild'den kalan animasyon olayını iptal et
+    if old is not None and getattr(old, "_ev", None) is not None:
+        old._ev.cancel()
+    screen._menu_bg = root.children[0]
     return root
 
 
@@ -178,6 +182,16 @@ class EnterScreen(Screen):
         self.mode = "infinite"
         self.tab = "new"
         self._confirm = None
+        self.rebuild()
+
+    def rebuild(self):
+        """v0.5.0 Beta (A3/A4): Arayüz/yazı boyutu değişince form ve kayıtlı dünyalar yeni ölçüyle
+        yeniden kurulur; yazılan ad/seed, seçili mod, sekme ve silme onayı korunur."""
+        keep = None
+        if getattr(self, "name_in", None) is not None:
+            keep = (self.name_in.text, self.seed_in.text, self.mode, self.tab, self._confirm)
+        self.clear_widgets()
+        app = self.app
         root = menu_layer(self, app.sprites)
         box = wood_box(orientation="vertical", size_hint=(0.9, 0.96), pos_hint={"center_x": 0.5, "center_y": 0.5},
                        padding=(dp(24), dp(10), dp(24), dp(12)), spacing=dp(6))
@@ -231,14 +245,19 @@ class EnterScreen(Screen):
         row2 = BoxLayout(size_hint_y=None, height=dp(54), spacing=dp(14))
         back = IconButton("back", "Geri", kind="red")
         back.bind(on_release=lambda *a: app.goto("menu"))
+        setb = IconButton("gear", "Ayarlar", kind="wood")      # v0.5.0 Beta (A4): dünya ekranında ayar erişimi
+        setb.bind(on_release=lambda *a: app.open_settings(self))
         self.go = IconButton("sword", "Dünyayı Oluştur", kind="green")
         self.go.bind(on_release=lambda *a: self._create())
         row2.add_widget(back)
+        row2.add_widget(setb)
         row2.add_widget(self.go)
         box.add_widget(row2)
         root.add_widget(box)
-        self._pick("infinite")
-        self.set_tab("new")
+        if keep:
+            self.name_in.text, self.seed_in.text, self.mode, self.tab, self._confirm = keep
+        self._pick(self.mode)
+        self.set_tab(self.tab)
 
     def set_tab(self, tab):
         self.tab = tab
@@ -323,6 +342,12 @@ class AboutScreen(Screen):
         super().__init__(name="about", **kw)
         self.app = app
         self.game = None
+        self.rebuild()
+
+    def rebuild(self):
+        """v0.5.0 Beta (A3): ölçek değişince hakkında ekranı yeni ölçüyle yeniden kurulur."""
+        self.clear_widgets()
+        app = self.app
         root = menu_layer(self, app.sprites)
         box = wood_box(orientation="vertical", size_hint=(0.82, 0.92), pos_hint={"center_x": 0.5, "center_y": 0.5},
                        padding=(dp(28), dp(16)), spacing=dp(8))
@@ -338,6 +363,7 @@ class AboutScreen(Screen):
         back.bind(on_release=lambda *a: app.goto("menu"))
         box.add_widget(back)
         root.add_widget(box)
+        self.on_pre_enter()
 
     def on_pre_enter(self, *a):
         crash = ""
@@ -446,6 +472,11 @@ class OptionsPanel(ModalView):
                          border=PANEL_BORDER, background_color=(1, 1, 1, 1), overlay_color=(0, 0, 0, 0.55), **kw)
         self.app = app
         self.screen = screen
+        self.current_tab = "sound"
+        self._build()
+
+    def _build(self):
+        """Pencere içeriği — __init__ ve rebuild() tarafından çağrılır (v0.5.0 Beta A3)."""
         root = BoxLayout(orientation="vertical", padding=(dp(24), dp(14), dp(24), dp(18)), spacing=dp(8))
         root.add_widget(title("Ayarlar", 24))
         tabs = BoxLayout(size_hint_y=None, height=dp(48), spacing=dp(8))
@@ -465,9 +496,15 @@ class OptionsPanel(ModalView):
         close.bind(on_release=lambda *a: self.dismiss())
         root.add_widget(close)
         self.add_widget(root)
-        self.show("sound")
+        self.show(self.current_tab)
+
+    def rebuild(self):
+        """v0.5.0 Beta (A3): Arayüz/yazı boyutu değişince pencere tümüyle yeni ölçüyle yeniden kurulur."""
+        self.clear_widgets()
+        self._build()
 
     def show(self, key):
+        self.current_tab = key
         for k, b in self.tab_btns.items():
             b.restyle("green" if k == key else "wood")
         self.body.clear_widgets()
@@ -497,7 +534,7 @@ class OptionsPanel(ModalView):
                              live=False))
             add(self._slider("Yazı boyutu", "text_scale", 0.7, 1.6, "info", fmt=lambda v: "%%%d" % (v * 100),
                              live=False))
-            add(Label(text="Arayüz ve yazı boyutu: ekrandaki düğmeler hemen, pencereler yeniden açılınca güncellenir.",
+            add(Label(text="Arayüz ve yazı boyutu: değişiklik tüm ekranlarda anında uygulanır.",
                       font_size=sp(12), color=MUTED, size_hint_y=None, height=dp(22)))
             add(self._toggle("Koordinatlar", "show_coords", "coords"))
             add(self._toggle("FPS göstergesi", "show_fps", "quality"))

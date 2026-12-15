@@ -876,6 +876,7 @@ class WildForgeApp(App):
         self.settings[key] = value
         if key in ("ui_scale", "text_scale"):
             apply_ui_scale(self.settings.get("ui_scale", 1.0), self.settings.get("text_scale", 1.0))
+            self.refresh_scale()                    # v0.5.0 Beta (A3): açık ekran/pencere aynı anda tazelenir
         if key in ("left_handed", "button_scale", "layout", "fov", "brightness", "quality", "hud_hidden",
                    "show_coords", "ui_scale", "text_scale"):
             gs = self.game_screen
@@ -889,14 +890,36 @@ class WildForgeApp(App):
         except OSError:
             pass
 
+    def refresh_scale(self):
+        """v0.5.0 Beta (A3): Arayüz/yazı boyutu değişince içinde bulunulan ekran (menü, dünya listesi,
+        hakkında) yeni ölçülerle yeniden kurulur ve açık Ayarlar penceresi tazelenir; oyun içi HUD
+        set_setting'deki mevcut dal ile uygulanır. Bir sonraki karede çalışır (dokunuş bittikten sonra)."""
+        def _go(dt):
+            try:
+                sc = self.sm.get_screen(self.sm.current)
+            except Exception:
+                sc = None
+            if hasattr(sc, "rebuild"):
+                sc.rebuild()
+            p = getattr(self, "_options", None)
+            if p is not None and getattr(p, "current_tab", None):
+                p.rebuild()
+        Clock.schedule_once(_go, 0)
+
     def open_settings(self, screen):
         gs = self.game_screen
         if getattr(gs, "joy", None) is not None:
             gs.joy.reset()
         p = OptionsPanel(self, screen)
+        self._options = p
+        p.bind(on_dismiss=lambda *a: self._options_closed(p))
         if screen is self.game_screen:
             p.bind(on_dismiss=lambda *a: self.game_screen.apply_settings())
         p.open()
+
+    def _options_closed(self, p):
+        if getattr(self, "_options", None) is p:
+            self._options = None
 
     open_settings_panel = open_settings      # eski çağrılar için
 

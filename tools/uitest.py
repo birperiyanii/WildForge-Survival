@@ -397,6 +397,23 @@ class Tester(main.WildForgeApp):
                     yield from self.T(find(hm_, text="Kapat"))
                     yield 0.5
                     self.ok("Sağlık Durumu > Kapat", modal() is None)
+                yield 0.4
+                Window.screenshot(name=os.path.join(OUT, "hud_b%s.png" % TAG))
+                yield from self.T(gs.minimap)
+                yield 1.2
+                Window.screenshot(name=os.path.join(OUT, "map_b%s.png" % TAG))
+                mm_ = modal()
+                self.ok("Harita açıldı", mm_ is not None and mm_.__class__.__name__ == "MapPanel")
+                if mm_ is not None:
+                    z_ = mm_.zi
+                    yield from self.T(mm_.btn_zoom_in)
+                    yield 0.3
+                    self.ok("Harita > + Yakınlaştır +", mm_.zi == min(z_ + 1, len(mm_.ZOOMS) - 1))
+                    yield from self.T(mm_.btn_layer)
+                    yield 0.3
+                    yield from self.T(find(mm_, text="Kapat"))
+                    yield 0.5
+                    self.ok("Harita > Kapat", modal() is None)
                 self.finish()
                 return
             cb = pan.craft
@@ -489,7 +506,7 @@ class Tester(main.WildForgeApp):
                     self.ok("Günlük > sekme %s" % key, m.tab == key)
             if cls == "MapPanel":
                 z = m.zi
-                yield from self.T(find(m, text="+"))
+                yield from self.T(m.btn_zoom_in)
                 yield 0.3
                 self.ok("Harita > yakınlaştır", m.zi == z + 1)
                 n = len(g.map_markers)

@@ -121,9 +121,9 @@ class PButton(ButtonBehavior, Widget):
             self.lbl.size = (tw, th)
             self.lbl.pos = (self.center_x - tw / 2.0, y0)
             return
-        gap = 14 * k if self.icon else 0
+        gap = (14 if self.align == "center" else 10) * k if self.icon else 0
         sw = self.sub.texture_size[0] if self.sub else 0
-        room = self.width - (18 * k if self.align == "left" else 0) - 16 * k - ic - gap
+        room = self.width - (14 * k if self.align == "left" else 0) - 10 * k - ic - gap
         if max(tw, sw) > room > 0:              # yazı düğmeye sığmıyorsa küçülür (taşma yok)
             f = room / float(max(tw, sw))
             self.lbl.font_size *= f
@@ -134,7 +134,7 @@ class PButton(ButtonBehavior, Widget):
                 self.sub.texture_update()
                 sw = self.sub.texture_size[0]
         group = ic + gap + max(tw, sw)
-        x0 = self.center_x - group / 2.0 if self.align == "center" else self.x + 18 * k
+        x0 = self.center_x - group / 2.0 if self.align == "center" else self.x + 14 * k
         if self.icon:
             self.icon.size = (ic, ic)
             self.icon.pos = (x0, self.center_y - ic / 2.0)
@@ -348,7 +348,7 @@ class PauseMenu(RefPanel):
         put(Deco("hline"), (56, 233, 370, 2))
         p = g.player
         put(Icon("clock"), (58, 249, 22, 22))
-        put(text_label(g.clock_text()), (88, 244, 86, 32), 21)
+        put(text_label(g.clock_text().split()[-1]), (88, 244, 86, 32), 21)
         put(Icon("coords"), (178, 249, 22, 22))
         put(text_label("X: %d, Y: %d" % (int(p.x // 32), -int(p.y // 32))), (208, 244, 220, 32), 21)
         st = screen.cond_btn.text if hasattr(screen, "cond_btn") else "Sağlıklı"
@@ -386,7 +386,7 @@ class PauseMenu(RefPanel):
         else:
             ok = mp_allowed(g.mode)
             bt = hasattr(screen, "invite_bt") and ok
-            b = put(PButton("blue", "handshake", "Arkadaşını Davet Et (Wi-Fi)", 21, 46, align="left",
+            b = put(PButton("blue", "handshake", "Arkadaşını Davet Et (Wi-Fi)", 21, 40 if bt else 46, align="left",
                             sub="Açık" if ok else "Bu modda kapalı", sub_fs=18), (38, 402, 326 if bt else 406, 72))
             b.bind(on_release=lambda *a: self._run(screen.invite_lan))
             self.btn_invite = b

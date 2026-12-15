@@ -52,6 +52,11 @@ KEYS_MOVE = {"w": (0, 1), "up": (0, 1), "s": (0, -1), "down": (0, -1),
 
 
 # ====================================================================== OYUN EKRANI
+
+# v0.5.1: sol üst göstergeler (can, açlık, susuzluk, enerji) varsayılan olarak %35 daha küçük: oyun alanını
+# daha az kaplar. Arayüz Düzeni'nden (Göstergeler) yine büyütülüp küçültülebilir.
+STAT_K = 0.65
+
 class GameScreen(Screen):
     def __init__(self, app, **kw):
         super().__init__(name="game", **kw)
@@ -210,11 +215,11 @@ class GameScreen(Screen):
         if W < 10:
             return
         m = 0.014 * H
-        st_h = 0.255 * H
-        self.stats.size = (0.52 * H, st_h)
+        st_h = 0.255 * H * STAT_K
+        self.stats.size = (0.52 * H * STAT_K, st_h)
         self.stats.pos = (m, H - m - st_h)
-        self.cond_btn.size = (0.4 * H, 0.075 * H)
-        self.cond_btn.pos = (m, self.stats.y - 0.08 * H)
+        self.cond_btn.size = (0.4 * H * STAT_K, 0.075 * H * STAT_K)
+        self.cond_btn.pos = (m, self.stats.y - 0.08 * H * STAT_K)
         self.boss_bar.size = (W * 0.4, dp(40))
         self.boss_bar.pos = (W * 0.3, H * 0.74)
         self.fps_lbl.pos = (W / 2 - dp(40), H - dp(20))
@@ -263,12 +268,13 @@ class GameScreen(Screen):
                 show(k, w)
                 continue
             if k == "stats":                                # v0.5.1: sol üst göstergeler taşınıp boyutlanır
-                st_h = 0.255 * H * sc * ui
-                w.size = (0.52 * H * sc * ui, st_h)
+                f_ = sc * ui * STAT_K
+                st_h = 0.255 * H * f_
+                w.size = (0.52 * H * f_, st_h)
                 w.center = (cx * W, cy * H)
                 self._clamp(w, W, H)
-                self.cond_btn.size = (0.4 * H * sc * ui, 0.075 * H * sc * ui)
-                self.cond_btn.pos = (w.x, w.y - 0.08 * H * sc * ui)
+                self.cond_btn.size = (0.4 * H * f_, 0.075 * H * f_)
+                self.cond_btn.pos = (w.x, w.y - 0.08 * H * f_)
                 vis = k not in hidden
                 for ww in (w, self.cond_btn):
                     ww.opacity = 1 if vis else 0

@@ -16,6 +16,7 @@ from game.entities import SPECS
 from game.items import ITEMS, CATEGORY_NAMES, CATEGORY_ORDER
 from .hud import flat_button, TEXT_LIGHT
 from .panels import BasePanel, title_label
+from .pause import RefPanel
 from .sprites import MAP_COLORS, ui_path
 
 MAP_STEP = 2          # haritada 2×2 karo = 1 piksel (v0.3.2: daha ayrıntılı)
@@ -75,75 +76,188 @@ class MapView(Widget):
         return False
 
 
-class MapPanel(BasePanel):
-    """v0.3.2 harita: oyuncu oku (bakış yönü), diğer oyuncu, adlı işaretler, yakınlaştırma, kaydırma,
-    haritaya dokunarak özel işaret koyma/silme. Yüzey ve keşfedilen yeraltı katmanları."""
+class Swatch(Widget):
+    """Lejant işareti: kare ya da üçgen (koyu kenarlı)."""
+
+    def __init__(self, col, tri=False, **kw):
+        super().__init__(**kw)
+        self.col, self.tri = col, tri
+        self.bind(pos=self._u, size=self._u)
+
+    def _u(self, *a):
+        from kivy.graphics import Triangle
+        self.canvas.clear()
+        x, y, w, h = self.x, self.y, self.width, self.height
+        with self.canvas:
+            if self.tri:
+                Color(0, 0, 0, 1)
+                Triangle(points=(x + w / 2.0, y + h, x, y, x + w, y))
+                Color(*self.col)
+                Triangle(points=(x + w / 2.0, y + h * 0.78, x + w * 0.2, y + h * 0.12, x + w * 0.8, y + h * 0.12))
+            else:
+                Color(0, 0, 0, 1)
+                Rectangle(pos=(x, y), size=(w, h))
+                Color(*self.col)
+                Rectangle(pos=(x + w * 0.14, y + h * 0.14), size=(w * 0.72, h * 0.72))
+
+
+class Compass(Widget):
+    """Pusula gülü (referans görsel 5): dört uçlu yıldız, kuzey ucu kırmızı."""
+
+    def __init__(self, **kw):
+        super().__init__(**kw)
+        self.bind(pos=self._u, size=self._u)
+
+    def _u(self, *a):
+        from kivy.graphics import Triangle, Line
+        self.canvas.clear()
+        cx, cy = self.center
+        r = min(self.width, self.height) / 2.0
+        with self.canvas:
+            Color(0.1, 0.05, 0.02, 1)
+            Line(circle=(cx, cy, r * 0.62), width=max(1.0, r * 0.06))
+            Color(0.85, 0.62, 0.3, 1)
+            Line(circle=(cx, cy, r * 0.58), width=max(1.0, r * 0.03))
+            q = r * 0.22
+            for (dx, dy), col in (((0, 1), (0.88, 0.25, 0.2, 1)), ((0, -1), (0.9, 0.75, 0.5, 1)),
+                                  ((1, 0), (0.9, 0.75, 0.5, 1)), ((-1, 0), (0.9, 0.75, 0.5, 1))):
+                tip = (cx + dx * r, cy + dy * r)
+                a1 = (cx - dy * q, cy + dx * q)
+                a2 = (cx + dy * q, cy - dx * q)
+                Color(0.1, 0.05, 0.02, 1)
+                Triangle(points=(tip[0], tip[1], a1[0], a1[1], a2[0], a2[1]))
+                Color(*col)
+                Triangle(points=(tip[0] - dx * r * 0.08, tip[1] - dy * r * 0.08, cx, cy, a1[0], a1[1]))
+                Color(col[0] * 0.7, col[1] * 0.7, col[2] * 0.7, 1)
+                Triangle(points=(tip[0] - dx * r * 0.08, tip[1] - dy * r * 0.08, cx, cy, a2[0], a2[1]))
+            Color(0.95, 0.8, 0.45, 1)
+            Rectangle(pos=(cx - q * 0.35, cy - q * 0.35), size=(q * 0.7, q * 0.7))
+
+
+class MapPanel(RefPanel):
+    """v0.5.1 harita — referans görsel 5 (1280×800) birebir. Tasarım alanı: çerçeve x 35…1245, y 15…770
+    (başlık bandı dahil) → 1210×755. İşlevler v0.3.2'den: oyuncu oku, diğer oyuncu, adlı işaretler,
+    yakınlaştırma, kaydırma, işaret koy/sil, yüzey ve keşfedilen yeraltı katmanları."""
     ZOOMS = (1.0, 2.0, 3.0, 4.0, 6.0, 8.0)          # ekran dp / harita pikseli
+    REF_W, REF_H = 1280.0, 800.0
+    DW, DH = 1210.0, 755.0
 
     def __init__(self, screen, **kw):
-        kw.setdefault("size_hint", (0.95, 0.95))
         super().__init__(screen, **kw)
+        from .pause import Box, Icon, PButton, text_label, Deco
+        put = self.put
         g = self.game
-        self.root_box.padding = (dp(14), dp(8))
-        self.root_box.spacing = dp(5)
-        self.title = title_label("Harita")
-        self.root_box.add_widget(self.title)
-        self.status = Label(text="", markup=True, font_size=sp(14), size_hint_y=None, height=dp(22), color=TEXT_LIGHT,
-                            halign="left", valign="middle")
-        self.status.bind(size=lambda l, s_: setattr(l, "text_size", s_))
-        self.root_box.add_widget(self.status)
-        self.view = MapView(self)
-        self.root_box.add_widget(self.view)
-        row = BoxLayout(size_hint_y=None, height=dp(42), spacing=dp(4))
+        put(Box("ui_pause_frame", border=18, disp=18), (0, 23, 1210, 732))
+        put(Deco("tip_l"), (403, 17, 30, 36))
+        put(Deco("tip_r"), (777, 17, 30, 36))
+        put(Box("ui_pause_banner", border=15, disp=12), (430, 0, 350, 70))
+        self.title = put(text_label("Harita", color=(0.96, 0.82, 0.44, 1), halign="center"), (430, 4, 350, 50), 34)
+        put(Box("ui_pause_inset", border=12, disp=5), (462, 52, 286, 31))
+        put(Icon("compass"), (472, 59, 17, 17))
+        self.sub_lbl = put(text_label("", halign="center", bold=False), (492, 53, 250, 29), 15)
+        put(Icon("pin"), (25, 99, 22, 22))
+        self.pos_lbl = put(text_label(""), (52, 96, 190, 28), 19)
+        put(Icon("needle"), (233, 99, 22, 22))
+        self.dir_lbl = put(text_label(""), (262, 96, 220, 28), 19)
+        self.ctrl_lbl = put(text_label("", halign="right"), (520, 96, 667, 28), 19)
+        self.status = self.ctrl_lbl
+        put(Box("ui_pause_inset", border=12, disp=6), (25, 133, 1162, 494))
+        self.view = put(MapView(self), (29, 137, 1154, 486))
+        self.coord_lbl = put(text_label("", color=(0.85, 0.8, 0.7, 1), bold=False), (40, 594, 220, 24), 16)
+        put(Compass(), (1072, 150, 84, 84))
+        for t, xy in (("K", (1105, 132)), ("B", (1050, 182)), ("D", (1160, 182)), ("G", (1105, 232))):
+            put(text_label(t, color=(0.96, 0.86, 0.62, 1), halign="center"), (xy[0], xy[1], 18, 20), 16)
+        put(Box("ui_pause_inset", border=12, disp=5), (1040, 285, 128, 252))
+        put(text_label("Hızlı İşaretler", color=(0.91, 0.72, 0.29, 1), halign="center"), (1040, 292, 128, 26), 16)
+        put(Deco("hline"), (1050, 320, 108, 2))
+        self.quick = {}
+        for i, (ic, name, kind) in enumerate((("bed", "Yatak", "bed"), ("cave", "Mağara", "cave_entrance"),
+                                              ("chest", "Sandık", "chest"), ("house", "Yapı", "build"),
+                                              ("warn", "Tehlike", "cave_hole"), ("sprout", "Kaynak", "ore"))):
+            y = 327 + i * 34
+            b = put(PButton("wood", "", name, 1, 0, show_text=False), (1046, y, 116, 30))
+            b.opacity = 0                       # görselde satırlar düz yazı: dokunma alanı görünmez
+            b.bind(on_release=lambda btn, k=kind, n=name: self._goto(k, n))
+            self.quick[name] = b
+            put(Icon(ic), (1052, y + 5, 20, 20))
+            put(text_label(name, bold=False), (1080, y, 84, 30), 16)
+        zi = put(PButton("wood", "zoomin", "+", 1, 24, show_text=False), (1086, 580, 36, 36))
+        zi.bind(on_release=lambda *a: self.zoom_step(1))
+        zo = put(PButton("wood", "zoomout", "−", 1, 24, show_text=False), (1128, 580, 36, 36))
+        zo.bind(on_release=lambda *a: self.zoom_step(-1))
+        xs = (23, 191, 359, 527, 695, 863, 1031)
+        self.btn_layer = put(PButton("green", "globe2", "Yüzey", 19, 26), (xs[0], 645, 157, 53))
+        self.btn_layer.bind(on_release=lambda *a: self._next_layer())
         self.layer_btns = {}
-        for d in range(0, 6):
-            if d == 0 or d in g.layers or d in g._layer_saves:
-                b = flat_button("Yüzey" if d == 0 else "%d. Kat" % d, style="wood", font_size=sp(12))
-                b.bind(on_release=lambda btn, d=d: self._build(d))
-                row.add_widget(b)
-                self.layer_btns[d] = b
-        for text, fn in (("−", lambda *a: self.zoom_step(-1)), ("+", lambda *a: self.zoom_step(1)),
-                         ("Beni Göster", lambda *a: self.center_me())):
-            b = flat_button(text, style="wood", font_size=sp(14 if len(text) > 1 else 20))
-            b.bind(on_release=fn)
-            row.add_widget(b)
-        self.btn_mark = flat_button("İşaret Koy", font_size=sp(12))
+        self.btn_zoom_out = put(PButton("wood", "", "−  Yakınlaştır  −", 19, 0), (xs[1], 645, 157, 53))
+        self.btn_zoom_out.bind(on_release=lambda *a: self.zoom_step(-1))
+        self.btn_zoom_in = put(PButton("wood", "", "+  Yakınlaştır  +", 19, 0), (xs[2], 645, 157, 53))
+        self.btn_zoom_in.bind(on_release=lambda *a: self.zoom_step(1))
+        me = put(PButton("wood", "target", "Beni Göster", 19, 24), (xs[3], 645, 157, 53))
+        me.bind(on_release=lambda *a: self.center_me())
+        self.btn_mark = put(PButton("green", "flag", "İşaret Koy", 19, 26), (xs[4], 645, 157, 53))
         self.btn_mark.bind(on_release=lambda *a: self.set_mode("mark"))
-        self.btn_erase = flat_button("İşaret Sil", style="wood", font_size=sp(12))
+        self.btn_erase = put(PButton("wood", "eraser", "İşaret Sil", 19, 26), (xs[5], 645, 157, 53))
         self.btn_erase.bind(on_release=lambda *a: self.set_mode("erase"))
-        close = flat_button("Kapat", style="red", font_size=sp(12))
+        close = put(PButton("red", "door", "Kapat", 19, 26), (xs[6], 645, 157, 53))
         close.bind(on_release=lambda *a: self.dismiss())
-        for b in (self.btn_mark, self.btn_erase, close):
-            row.add_widget(b)
-        self.root_box.add_widget(row)
-        # v0.5.1 (görsel 5): renkli kare simgeli lejant
-        legend = BoxLayout(size_hint_y=None, height=dp(24), spacing=dp(4), padding=(dp(8), 0))
-        for col, name in (((1, 0.31, 0.31), "Sen"), ((0.38, 0.69, 1), "Arkadaşın"), ((1, 0.82, 0.25), "Başlangıç"),
-                          ((0.38, 0.69, 1), "Yatak"), ((0.75, 0.55, 0.3), "Mağara"), ((0.55, 0.4, 0.8), "Çukur"),
-                          ((0.4, 0.9, 1), "Cevher"), ((1, 0.85, 0.3), "Sandık"), ((1, 1, 1), "İşaretin"),
-                          ((0.94, 0.63, 0.38), "Yapı")):
-            sq = Widget(size_hint_x=None, width=dp(12))
-            with sq.canvas:
-                Color(0, 0, 0, 1)
-                r0 = Rectangle()
-                Color(*col, 1)
-                r1 = Rectangle()
-            sq.bind(pos=lambda w, v, r0=r0, r1=r1: (setattr(r0, "pos", (w.x, w.center_y - dp(6))),
-                                                    setattr(r1, "pos", (w.x + dp(1.5), w.center_y - dp(4.5)))),
-                    size=lambda w, v, r0=r0, r1=r1: (setattr(r0, "size", (dp(12), dp(12))),
-                                                     setattr(r1, "size", (dp(9), dp(9)))))
-            legend.add_widget(sq)
-            lb = Label(text=name, font_size=sp(12), color=TEXT_LIGHT, size_hint_x=None)
-            lb.bind(texture_size=lambda l, ts: setattr(l, "width", ts[0] + dp(6)))
-            legend.add_widget(lb)
-        legend.add_widget(Widget())
-        self.root_box.add_widget(legend)
+        # lejant: renkli işaret + ad, aralarında nokta (görseldeki sıra ve renkler)
+        items = (((0.91, 0.35, 0.31, 1), "Sen", True), ((0.96, 0.75, 0.3, 1), "Arkadaşın", True),
+                 ((1, 0.82, 0.25, 1), "Başlangıç", False), ((0.38, 0.69, 1, 1), "Yatak", False),
+                 ((0.62, 0.5, 0.36, 1), "Mağara Girişi", False), ((0.55, 0.4, 0.8, 1), "Çukur", False),
+                 ((0.62, 0.66, 0.7, 1), "Cevher", False), ((0.94, 0.6, 0.25, 1), "Sandık", False),
+                 ((1, 0.4, 0.7, 1), "Senin İşaretin", False), ((0.85, 0.72, 0.45, 1), "Yapı", False))
+        cw = 8.3
+        widths = [14 + 6 + len(n) * cw for _, n, _ in items]
+        sep = 26
+        total = sum(widths) + sep * (len(items) - 1)
+        x = 25 + max(0, (1162 - total) / 2.0)
+        for i, ((col, name, tri), w) in enumerate(zip(items, widths)):
+            put(Swatch(col, tri), (x, 731, 13, 13))
+            put(text_label(name, color=(0.91, 0.84, 0.71, 1), bold=False), (x + 19, 724, w - 17, 26), 15)
+            x += w
+            if i < len(items) - 1:
+                put(text_label("•", color=(0.91, 0.84, 0.71, 1), halign="center"), (x, 724, sep, 26), 15)
+                x += sep
         self.mode = None
         self.zi = 2
         self.cx = self.cy = None
         self._labels = {}
         self.view.bind(pos=self._draw, size=self._draw)
+        self.start_fit()
         self._build(g.depth)
+
+    def _layers(self):
+        g = self.game
+        return [d for d in range(0, 6) if d == 0 or d in g.layers or d in g._layer_saves]
+
+    def _next_layer(self):
+        ls = self._layers()
+        i = ls.index(self.layer) if self.layer in ls else 0
+        self._build(ls[(i + 1) % len(ls)])
+
+    def _goto(self, kind, name):
+        """Hızlı İşaretler: o türden en yakın işarete haritayı ortalar."""
+        g = self.game
+        world = self._world(self.layer)
+        p = g.player
+        ptx, pty = int(p.x // TILE), int(p.y // TILE)
+        pts = []
+        if kind == "bed":
+            bed = world.objects.get(g.spawn_bed) if g.spawn_bed else None
+            if bed:
+                pts.append((bed["tx"], bed["ty"]))
+        elif kind == "build":
+            pts = [(o["tx"], o["ty"]) for o in world.objects.values() if o["id"].startswith("p")]
+        else:
+            pts = [(m["tx"], m["ty"]) for m in g.map_markers if m["layer"] == self.layer and m["kind"] == kind]
+        if not pts:
+            self.ctrl_lbl.text = "[color=ffb0a0]Haritada henüz %s işareti yok.[/color]" % name.lower()
+            return
+        tx, ty = min(pts, key=lambda t: (t[0] - ptx) ** 2 + (t[1] - pty) ** 2)
+        self.cx, self.cy = self._px((tx + 0.5) * TILE, (ty + 0.5) * TILE)
+        self.ctrl_lbl.text = "Dokunduğun yer: %s (X %d, Y %d)" % ((name,) + self._rel(tx, ty))
+        self._draw()
 
     # ------------------------------------------------------------ veri
     def _world(self, d):
@@ -154,8 +268,8 @@ class MapPanel(BasePanel):
         g = self.game
         self.layer = layer
         world = self._world(layer)
-        for d, b in self.layer_btns.items():
-            b.background_normal = ui_path("ui_btn" if d == layer else "ui_btn_wood")
+        self.btn_layer.text = self.btn_layer.lbl.text = "Yüzey" if layer == 0 else "%d. Kat" % layer
+        self.btn_layer._lay()
         cache = self.screen.app.map_cache.setdefault("v2:%s%d:%d" % (g.world_name, g.seed, layer), {})
         explored = list(world.explored)
         if layer == g.depth:
@@ -186,9 +300,8 @@ class MapPanel(BasePanel):
         self.tex.mag_filter = "nearest"
         self.tw, self.th = w, h
         where = "Yüzey" if layer == 0 else "%d. Katman" % layer
-        here = "  · buradasın" if layer == g.depth else ""
-        self.title.text = "Harita  [size=13sp][color=e8dcc0]· %s%s · %d bölge keşfedildi[/color][/size]" % (
-            where, here, len(world.explored))
+        here = " · Buradasın" if layer == g.depth else ""
+        self.sub_lbl.text = "%s%s · %d Bölge Keşfedildi" % (where, here, len(world.explored))
         self.center_me()
 
     # ------------------------------------------------------------ dönüşümler (harita pikseli)
@@ -228,10 +341,15 @@ class MapPanel(BasePanel):
         self.cy -= dy / sc
         self._draw()
 
+    @staticmethod
+    def _style(b, kind):
+        b.kind = kind
+        b._state()
+
     def set_mode(self, mode):
         self.mode = None if self.mode == mode else mode
-        self.btn_mark.background_normal = ui_path("ui_btn_sel" if self.mode == "mark" else "ui_btn")
-        self.btn_erase.background_normal = ui_path("ui_btn_sel" if self.mode == "erase" else "ui_btn_wood")
+        self._style(self.btn_mark, "blue" if self.mode == "mark" else "green")
+        self._style(self.btn_erase, "blue" if self.mode == "erase" else "wood")
         self._draw()
 
     def tap(self, sx, sy):
@@ -262,8 +380,8 @@ class MapPanel(BasePanel):
         self._draw()
 
     def _refresh_mode(self):
-        self.btn_mark.background_normal = ui_path("ui_btn")
-        self.btn_erase.background_normal = ui_path("ui_btn_wood")
+        self._style(self.btn_mark, "green")
+        self._style(self.btn_erase, "wood")
 
     def _rel(self, tx, ty):
         sx, sy = self.game.surface.spawn_tile
@@ -376,10 +494,6 @@ class MapPanel(BasePanel):
             StencilUnUse()
             Rectangle(pos=v.pos, size=v.size)
             StencilPop()
-            # kuzey oku
-            tex = self._label_tex("K ^", (1, 0.92, 0.7, 1))
-            Color(1, 1, 1, 1)
-            Rectangle(texture=tex, pos=(v.right - tex.width - dp(8), v.top - tex.height - dp(6)), size=tex.size)
         p = g.player
         fx, fy = p.facing
         dirs = ["Kuzey", "Kuzeydoğu", "Doğu", "Güneydoğu", "Güney", "Güneybatı", "Batı", "Kuzeybatı"]
@@ -388,12 +502,14 @@ class MapPanel(BasePanel):
         if self.mode == "mark":
             hint = "[color=a8f0a0]İşaret koymak için haritada bir yere dokun.[/color]"
         elif self.mode == "erase":
-            hint = "[color=ffb0a0]Silmek için beyaz işaretine dokun.[/color]"
+            hint = "[color=ffb0a0]Silmek için işaretine dokun.[/color]"
         else:
-            hint = "[color=d8ccb0]Kontroller:[/color] Sürükle (kaydır) · +/− (yakınlaştır)"
-        if not self.status.text.startswith("Dokunduğun") or self.mode:
-            self.status.text = "[color=f0c860]Konum:[/color] X %d, Y %d    [color=f0c860]Bakış yönü:[/color] %s    %s" % (
-                rx, ry, dirs[int(ang // 45)], hint)
+            hint = "[color=e8b84b]Kontroller:[/color] Sürükle (Kaydır) · Tekerlek / Tuşlar (Yakınlaştır)"
+        self.pos_lbl.text = "[color=e8b84b]Konum:[/color] X %d, Y %d" % (rx, ry)
+        self.dir_lbl.text = "[color=e8b84b]Bakış Yönü:[/color] %s" % dirs[int(ang // 45)]
+        self.coord_lbl.text = "X: %d, Y: %d" % (rx, ry)
+        if not self.ctrl_lbl.text.startswith("Dokunduğun") or self.mode:
+            self.ctrl_lbl.text = hint
 
 
 from .journal import JournalPanel  # noqa: E402,F401  (v0.5.1: yeni günlük ui/journal.py)

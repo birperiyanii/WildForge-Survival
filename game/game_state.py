@@ -611,10 +611,11 @@ class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, Villa
         if self.ride:
             self.stop_ride()
             return
+        if self.fishing:                          # v0.5.0: olta atılıyken eylem tuşu = çek
+            self.reel()
+            p.action_cd = 0.3
+            return
         if self.boat is not None:                 # v0.5.0: teknede Vur/Topla = kıyıya in
-            if self.fishing:
-                self.reel()
-                return
             self.disembark()
             return
         # v0.4.0: önündeki NPC ile konuş, evcil hayvanınla etkileşime geç

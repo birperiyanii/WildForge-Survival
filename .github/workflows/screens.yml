@@ -37,9 +37,9 @@ jobs:
           KIVY_NO_ARGS: "1"
         run: |
           set +e
-          WF_W=1600 WF_H=900 WF_TAG=_169 timeout -k 10 420 xvfb-run -a -s "-screen 0 1600x900x24" timeout --foreground -k 5 400 python tools/uitest.py; A=$?
-          WF_W=1280 WF_H=800 WF_TAG=_1610 timeout -k 10 420 xvfb-run -a -s "-screen 0 1280x800x24" timeout --foreground -k 5 400 python tools/uitest.py; B=$?
-          WF_W=1560 WF_H=720 WF_TAG=_209 timeout -k 10 420 xvfb-run -a -s "-screen 0 1560x720x24" timeout --foreground -k 5 400 python tools/uitest.py; D=$?
+          WF_W=1600 WF_H=900 WF_TAG=_169 timeout -k 10 600 xvfb-run -a -s "-screen 0 1600x900x24" timeout --foreground -k 5 580 python tools/uitest.py; A=$?
+          WF_W=1280 WF_H=800 WF_TAG=_1610 timeout -k 10 600 xvfb-run -a -s "-screen 0 1280x800x24" timeout --foreground -k 5 580 python tools/uitest.py; B=$?
+          WF_W=1560 WF_H=720 WF_TAG=_209 timeout -k 10 600 xvfb-run -a -s "-screen 0 1560x720x24" timeout --foreground -k 5 580 python tools/uitest.py; D=$?
           cat uitest/report_169.txt | grep -E "KALDI|SONUÇ|HATASI" ; cat uitest/report_1610.txt | grep -E "KALDI|SONUÇ|HATASI"; cat uitest/report_209.txt | grep -E "KALDI|SONUÇ|HATASI"
           mkdir -p shots && cp uitest/* shots/ 2>/dev/null
           echo "$A $B $D" > shots/uitest_exit.txt

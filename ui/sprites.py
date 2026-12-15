@@ -145,6 +145,9 @@ class Sprites:
             if spr == "campfire_lit":
                 return self.tex["campfire_lit2" if int(t * 6) % 2 else "campfire_lit"]
             return self.tex.get(spr) or self.tex["rock"]
+        if k == "dig_site":                          # v0.5.0: kazıldıkça derinleşir
+            lv = obj["data"].get("layer", 0)
+            return self.tex["dig_site_%d" % min(2, lv)] if lv else self.tex["dig_site"]
         if k in ("feeder", "water_trough"):
             full = obj["data"].get("food" if k == "feeder" else "water", 0) > 0
             return self.tex[k + ("_full" if full else "")]

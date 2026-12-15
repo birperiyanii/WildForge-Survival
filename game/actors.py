@@ -17,7 +17,7 @@ PER_PLAYER = ("player", "inventory", "health", "hotbar_index", "equipment", "buf
               "dodge_t", "dodge_cd", "_dodge_v", "slow_t", "attack_anim", "open_chest", "open_campfire",
               "open_craft", "interact_held", "build", "sitting", "warm", "shelter", "_near_water", "running",
               "_run_req", "_slide", "ride", "dead", "death_cause", "craft_queue", "messages", "sounds",
-              "_biome", "_gas_t", "_warned", "spawn_bed", "mount", "ui_request", "fishing", "last_attacker")
+              "_biome", "_gas_t", "_warned", "spawn_bed", "mount", "ui_request", "fishing", "last_attacker", "boat")
 
 
 class Actor:
@@ -57,7 +57,7 @@ class ActorMixin:
                    "_near_water": False, "running": False, "_run_req": False, "_slide": [0.0, 0.0], "ride": None,
                    "dead": False, "death_cause": "", "craft_queue": [], "messages": [], "sounds": [],
                    "_biome": getattr(self, "_biome", None), "_gas_t": 0.0, "_warned": set(), "spawn_bed": None,
-                   "mount": None, "ui_request": None, "fishing": None, "last_attacker": None})
+                   "mount": None, "ui_request": None, "fishing": None, "last_attacker": None, "boat": None})
         a.state = st
         # Health nesnesi oyuna bağlı (Game referansı); ortak oyun nesnesiyle oluşturulur
         st["health"] = Health(self)

@@ -381,13 +381,14 @@ class MapPanel(BasePanel):
 
 class JournalPanel(BasePanel):
     TABS = (("events", "Olaylar"), ("quests", "Görevler"), ("biomes", "Bölgeler"), ("creatures", "Canlılar"),
-            ("items", "Koleksiyon"))
+            ("items", "Koleksiyon"), ("plants", "Bitkiler"), ("fish", "Balıklar"), ("artifacts", "Eserler"),
+            ("achievements", "Başarımlar"), ("stats", "İstatistik"))
 
     def __init__(self, screen, **kw):
         super().__init__(screen, **kw)
         self.tab = "events"
-        head = BoxLayout(size_hint_y=None, height=dp(42), spacing=dp(6))
-        head.add_widget(title_label("Keşif Günlüğü"))
+        self.root_box.add_widget(title_label("Keşif Günlüğü"))
+        head = GridLayout(cols=5, size_hint_y=None, height=dp(80), spacing=dp(4))    # v0.5.0: iki sıra sekme
         self.btns = {}
         for key, text in self.TABS:
             b = flat_button(text, style="wood", font_size=sp(13))
@@ -402,6 +403,84 @@ class JournalPanel(BasePanel):
         self.root_box.add_widget(self.close_row())
         self._set("events")
 
+    def _rows(self, rows, empty):
+        box = GridLayout(cols=1, size_hint_y=None, spacing=dp(3))
+        box.bind(minimum_height=box.setter("height"))
+        for txt, h in rows:
+            lbl = Label(text=txt, markup=True, font_size=sp(14), size_hint_y=None, height=dp(h), halign="left",
+                        valign="middle", color=TEXT_LIGHT)
+            lbl.bind(size=lambda l, s_: setattr(l, "text_size", s_))
+            box.add_widget(lbl)
+        if not rows:
+            box.add_widget(Label(text=empty, size_hint_y=None, height=dp(30), color=TEXT_LIGHT))
+        self.sv.add_widget(box)
+
+    def _set_v050(self, key):
+        g = self.game
+        j = g.journal
+        sp_ = self.screen.sprites
+        if key in ("plants", "fish", "artifacts"):
+            grid = GridLayout(cols=6, size_hint_y=None, spacing=dp(6), padding=dp(4))
+            grid.bind(minimum_height=grid.setter("height"))
+            if key == "plants":
+                from game.farming import CROPS
+                ids = list(CROPS)
+                book = j.get("plants", {})
+                for cid in ids:
+                    c = CROPS[cid]
+                    found = cid in book
+                    sub = "+".join({"spring": "İlk", "summer": "Yaz", "autumn": "Son", "winter": "Kış"}[x]
+                                   for x in c["seasons"]) if found else ""
+                    grid.add_widget(self._card(sp_.icon(c["yield"][0]), c["name"] if found else "???", sub, found))
+                self.summary.text = "%d / %d bitki · ekim, mevsim ve hasat bilgisi" % (len(book), len(ids))
+            elif key == "fish":
+                from game.fishing import FISH
+                book = j.get("fish", {})
+                for fid, f in FISH.items():
+                    e = book.get(fid)
+                    sub = ("x%d · en büyük %.1f cm" % (e["n"], e["max"])) if e else ""
+                    grid.add_widget(self._card(sp_.icon("fish_" + fid), f["name"] if e else "???", sub, bool(e)))
+                self.summary.text = "%d / %d balık türü yakalandı" % (len(book), len(FISH))
+            else:
+                from game.archaeology import ARTIFACTS
+                book = j.get("artifacts", {})
+                for aid, a in ARTIFACTS.items():
+                    found = aid in book
+                    grid.add_widget(self._card(sp_.icon(aid), a[0] if found else "???", a[2] if found else "",
+                                               found))
+                self.summary.text = "%d / %d eser bulundu · müzede %d eşya sergileniyor" % (
+                    len(book), len(ARTIFACTS), g.museum_count())
+            self.sv.add_widget(grid)
+            return
+        if key == "achievements":
+            from game.progress import ACH
+            rows = []
+            for aid, cat, name, desc, stat, need, rew in ACH:
+                done = aid in g.achievements
+                have = min(need, g.stat_value(stat))
+                rows.append(("%s [b]%s[/b]  [color=a0a0a0]%s[/color]\n%s  [color=%s]%s[/color]" % (
+                    "[color=f0d060]•[/color]" if done else "[color=707070]•[/color]", name, cat, desc,
+                    "a8f0a0" if done else "e0c070",
+                    ("Açıldı (Gün %d)" % g.achievements[aid]) if done else "%d / %d" % (have, need)), 50))
+            self.summary.text = "%d / %d başarım açıldı" % (len(g.achievements), len(ACH))
+            self._rows(rows, "")
+            return
+        from game.progress import STAT_NAMES
+        rows = []
+        for k, (nm, unit) in STAT_NAMES.items():
+            v = g.stat_value(k)
+            if k == "distance" or k == "boat_distance":
+                txt = "%.1f km" % (v / 1000.0) if v >= 1000 else "%d m" % v
+            elif k == "play_time":
+                txt = "%d sa %d dk" % (v // 60, v % 60)
+            else:
+                txt = "%d%s" % (v, (" " + unit) if unit else "")
+            rows.append(("%s:  [b]%s[/b]" % (nm, txt), 26))
+        rows.append(("Mevsim: [b]%s[/b]  ·  Ev konforu: [b]%d/10[/b] (en iyi %d)" % (
+            g.season_name, g._comfort, g._comfort_best), 26))
+        self.summary.text = "Hayatta kalma istatistikleri"
+        self._rows(rows, "")
+
     def _set(self, key):
         self.tab = key
         for k, b in self.btns.items():
@@ -410,6 +489,9 @@ class JournalPanel(BasePanel):
         self.sv.clear_widgets()
         j = self.game.journal
         sp_ = self.screen.sprites
+        if key in ("plants", "fish", "artifacts", "achievements", "stats"):
+            self._set_v050(key)
+            return
         if key == "events":
             box = GridLayout(cols=1, size_hint_y=None, spacing=dp(2))
             box.bind(minimum_height=box.setter("height"))

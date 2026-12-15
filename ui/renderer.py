@@ -132,6 +132,10 @@ class WorldView(Widget):
         tp = self.terrain_pool
         tp.begin()
         built = 0
+        g = self.game
+        tint = g.season_tint() if hasattr(g, "season_tint") else (1, 1, 1)
+        m = max(tint)
+        trgba = (tint[0] / m, tint[1] / m, tint[2] / m, 1)          # v0.5.0 mevsim rengi
         for cy in range(cy0, cy1 + 1):
             for cx in range(cx0, cx1 + 1):
                 key = (cx, cy)
@@ -141,9 +145,12 @@ class WorldView(Widget):
                     self.chunk_tex[key] = tex
                     built += 1
                 if tex is not None:
-                    tp.draw(tex, cx * cs, cy * cs, cs, cs)
+                    tp.draw(tex, cx * cs, cy * cs, cs, cs, trgba)
                 else:
                     tp.draw(self.sprites.white, cx * cs, cy * cs, cs, cs, (0.3, 0.45, 0.25, 1))
+        if hasattr(g, "season") and g.climate() == "temperate" and g.season == "winter":     # kırağı/kar örtüsü
+            tp.draw(self.sprites.white, cx0 * cs, cy0 * cs, (cx1 - cx0 + 1) * cs, (cy1 - cy0 + 1) * cs,
+                    (0.92, 0.95, 1.0, 0.22))
         tp.end()
         if len(self.chunk_tex) > 80:      # bellek: uzaktaki dokuları bırak
             pcx, pcy = (cx0 + cx1) // 2, (cy0 + cy1) // 2
@@ -243,6 +250,15 @@ class WorldView(Widget):
                     else:
                         name = "rail_h"
                     fp.draw(sp.tex[name], tx * TILE, ty * TILE, TILE, TILE)
+                elif fl and fl["kind"] in ("farmland", "rug"):          # v0.5.0 tarla ve halı
+                    if fl["kind"] == "farmland":
+                        d_ = fl["data"]
+                        wet = d_.get("w", -1) > g.play_time
+                        fp.draw(sp.tex["farmland_wet" if wet else "farmland"], tx * TILE, ty * TILE, TILE, TILE)
+                        if d_.get("crop"):
+                            drawables.append((ty * TILE + 1, 7, fl))
+                    else:
+                        fp.draw(sp.tex["rug"], tx * TILE, ty * TILE, TILE, TILE)
                 elif fl:
                     x0, y0 = tx * TILE, ty * TILE
                     fp.draw(sp.tex["floor_inner"], x0, y0, TILE, TILE)
@@ -284,8 +300,8 @@ class WorldView(Widget):
         riding = g.ride["oid"] if getattr(g, "ride", None) else None
         for _, kind, ent in drawables:
             if kind == 0:
-                if ent["id"] == riding:
-                    continue                 # binilen araba oyuncuyla birlikte çizilir
+                if ent["id"] == riding or ent["id"] == getattr(g, "boat", None):
+                    continue                 # binilen araba/tekne oyuncuyla birlikte çizilir
                 self._draw_obj(op, ent)
             elif kind == 1:
                 self._draw_animal(op, ent)
@@ -295,6 +311,8 @@ class WorldView(Widget):
                 self._draw_player(op, ent, remote=True)
             elif kind == 5:
                 self._draw_npc(op, ent)
+            elif kind == 7:
+                self._draw_crop(op, ent)
             elif kind == 6:
                 ct = sp.tex.get("carcass")
                 if ct is not None:
@@ -407,10 +425,37 @@ class WorldView(Widget):
         x = round((cx - w / 2) / PS) * PS
         pool.draw(tex, x, by - lift, w, h, rgba, flip)
 
+    def _draw_crop(self, pool, fl):
+        from game.farming import stage_of
+        d = fl["data"]
+        st = stage_of(d.get("g", 0))
+        tex = self.sprites.tex.get("crop_%s_%d" % (d["crop"], st))
+        if tex is None:
+            return
+        rgba = (0.85, 0.75, 0.45, 1) if d.get("sick") else (1, 1, 1, 1)
+        g = self.game
+        cx = (fl["tx"] + 0.5) * TILE
+        if st >= 2:
+            cx += round(math.sin(g.play_time * 2.0 + fl["tx"]) * 0.6) * PS
+        self._put(pool, tex, cx, fl["ty"] * TILE + 1, rgba)
+        if st == 3 and int(g.play_time * 2 + fl["tx"]) % 4 == 0:      # olgun: küçük parıltı
+            pool.draw(self.sprites.white, cx + 6, fl["ty"] * TILE + 34, 3, 3, (1, 1, 0.7, 0.9))
+
     def _draw_obj(self, pool, obj):
         sp = self.sprites
         g = self.game
         tex = sp.obj_texture(obj, g.play_time)
+        if obj["kind"] in ("display_case", "display_shelf", "aquarium", "pedestal"):    # v0.5.0 sergi
+            cx = (obj["tx"] + 0.5) * TILE
+            self._put(pool, tex, cx, obj["ty"] * TILE + 2)
+            it = obj["data"].get("item")
+            if it:
+                ic = sp.icon(it)
+                y = obj["ty"] * TILE + {"display_case": 18, "display_shelf": 26, "aquarium": 16,
+                                        "pedestal": 22}[obj["kind"]]
+                bob = math.sin(g.play_time * 2 + obj["tx"]) * 1.5 if obj["kind"] == "aquarium" else 0
+                pool.draw(ic, round(cx - 10 + bob), y, 20, 20, (1, 1, 1, 0.92 if obj["kind"] != "aquarium" else 0.8))
+            return
         cx = (obj["tx"] + 0.5) * TILE
         by = obj["ty"] * TILE
         shake = g.hit_fx.get(obj["id"], 0)
@@ -462,6 +507,43 @@ class WorldView(Widget):
             self._put(pool, tex, cx + off, by + 2, rgba)
         else:
             self._put(pool, tex, cx, by + 2, rgba, lift=0)
+
+    def _draw_body(self, pool, p, f, tex, rgba, by, remote=False):
+        """v0.5.0 karakter görünümü: gri tonlu katmanlar seçilen renklerle boyanır. Uzak oyuncu eski görünümü
+        kullanır (görünüm henüz ağ üzerinden gönderilmiyor)."""
+        g = self.game
+        look = None if remote else getattr(g, "look", None)
+        t = self.sprites.tex
+        if not look or "pc_body_down_0" not in t:
+            self._put(pool, tex, p.x, by, rgba)
+            return
+        from game.transport import SKIN_TONES, HAIR_COLORS, EYE_COLORS, CLOTH_COLORS
+        d = p.dir
+        a = rgba[3]
+        hurt = rgba[0] == 1 and rgba[1] < 0.7
+
+        def col(c):
+            r, g_, b = c[0] / 255.0, c[1] / 255.0, c[2] / 255.0
+            if hurt:
+                r, g_, b = min(1, r * 1.2 + 0.2), g_ * 0.6, b * 0.6
+            return (r, g_, b, a)
+        layers = [("pc_body_%s_%d" % (d, f), SKIN_TONES[look["skin"] % len(SKIN_TONES)]),
+                  ("pc_pants_%s_%d" % (d, f), CLOTH_COLORS[look["pants_c"] % len(CLOTH_COLORS)])]
+        if look.get("acc") == "acc_cape" and d != "up":
+            layers.insert(0, ("pc_acc_cape_%s" % d, None))
+        layers.append(("pc_shirt_%s_%s_%d" % (look["shirt"], d, f), CLOTH_COLORS[look["shirt_c"] % len(CLOTH_COLORS)]))
+        layers.append(("pc_eyew_%s" % d, None))
+        layers.append(("pc_eye_%s" % d, EYE_COLORS[look["eyes"] % len(EYE_COLORS)]))
+        layers.append(("pc_hair_%s_%s" % (look["hair"], d), HAIR_COLORS[look["hair_c"] % len(HAIR_COLORS)]))
+        if look.get("acc") in ("acc_scarf", "acc_monocle") or (look.get("acc") == "acc_cape" and d == "up"):
+            layers.append(("pc_%s_%s" % (look["acc"], d), None))
+        if look.get("hat") and look["hat"] != "none":
+            hc = CLOTH_COLORS[look.get("hat_c", 4) % len(CLOTH_COLORS)] if look["hat"] in ("cap", "hood") else None
+            layers.append(("pc_hat_%s_%s" % (look["hat"], d), hc))
+        for name, c in layers:
+            lt = t.get(name)
+            if lt is not None:
+                self._put(pool, lt, p.x, by, col(c) if c else (1, 1, 1, a))
 
     def _animal_tex(self, a, f):
         t = self.sprites.tex
@@ -566,17 +648,24 @@ class WorldView(Widget):
         if p.dir == "up":
             tool()
         mnt = None if remote else (g.mounted_pet() if hasattr(g, "mounted_pet") else None)
-        if mnt is not None:                    # v0.4.0 binek: hayvan altta, oyuncu üstünde
+        bt = None if remote else (g.boat_obj() if getattr(g, "boat", None) else None)
+        if bt is not None:                     # v0.5.0 sal/tekne: araç altta, oyuncu içinde
+            btex = self.sprites.tex[bt["kind"]]
+            bob = round(math.sin(g.play_time * 2.4) * 1.0) * PS
+            self._put(pool, btex, p.x, p.y - 14 + bob, (1, 1, 1, 1), flip=(p.dir == "left"))
+            self._draw_body(pool, p, f, tex, rgba, p.y - p.radius + 2 + bob, remote)
+        elif mnt is not None:                    # v0.4.0 binek: hayvan altta, oyuncu üstünde
             mf = int(mnt.anim * 2) % 2 if p.moving else 0
             mt = self._animal_tex(mnt, mf)
             self._put(pool, mt, p.x, p.y - mnt.radius - 3, (1, 1, 1, 1), flip=(p.dir == "left"))
             p_lift = mt.height * PS * 0.55
-            self._put(pool, tex, p.x, p.y - p.radius - 2 + p_lift, rgba)
+            self._draw_body(pool, p, f, tex, rgba, p.y - p.radius - 2 + p_lift, remote)
         else:
-            self._put(pool, tex, p.x, p.y - p.radius - 2, rgba)
+            self._draw_body(pool, p, f, tex, rgba, p.y - p.radius - 2, remote)
         # v0.3.0: kuşanılan zırh karakterde görünür (miğfer, göğüslük, kalkan)
         eq = getattr(g, "equipment", {})
-        for slot, lift in (("chest", 0), ("head", 0)):
+        show_armor = remote or getattr(g, "look", {}).get("armor", True)
+        for slot, lift in (("chest", 0), ("head", 0)) if show_armor else ():
             it2 = eq.get(slot)
             if it2:
                 mat = _IT[it2[0]].get("material", "leather")
@@ -620,7 +709,7 @@ class WorldView(Widget):
         rp = self.rain_pool
         rp.begin()
         r = g.health.rain
-        if r > 0:
+        if r > 0 and not (hasattr(g, "snowing") and g.snowing()):
             t = g.play_time
             W, H = self.width, self.height
             n = int(len(self._drops) * r * (0.4 if self.quality == "low" else 1.0))
@@ -642,6 +731,19 @@ class WorldView(Widget):
                "dark": b["effects"].get("dark", 0.0), "snow": 1.0 if wx.get("snow") else 0.0,
                "sand": 1.0 if wx.get("sand") else 0.0, "ash": 1.0 if wx.get("ash") else 0.0,
                "spores": 1.0 if wx.get("spores") else 0.0}
+        wid = g.weather_id() if hasattr(g, "weather_id") else None      # v0.5.0 hava olayları
+        if wid:
+            tgt["fog"] = max(tgt["fog"], g.fog_level() * 2.5)
+            if wid == "sandstorm":
+                tgt["sand"] = 2.5
+            elif wid == "ashfall":
+                tgt["ash"] = 1.6
+            elif wid == "spores":
+                tgt["spores"] = 1.6
+        if hasattr(g, "snowing") and g.snowing():
+            tgt["snow"] = 1.0
+        if hasattr(g, "season") and g.season == "autumn" and g.climate() == "temperate":
+            tgt["leaves"] = max(tgt["leaves"], 0.6)
         for k, v in tgt.items():
             fx[k] = fx.get(k, 0.0) + (v - fx.get(k, 0.0)) * 0.02
         W, H = self.width, self.height
@@ -655,6 +757,8 @@ class WorldView(Widget):
             if g.world.tile_at(int(p.x // 32), int(p.y // 32)) == GAS_FLOOR:     # gazın içinde: yeşil pus
                 pulse = 0.12 + 0.05 * math.sin(t * 3)
                 rp.draw(white, 0, 0, W, H, (0.45, 0.7, 0.15, pulse))
+        if fx["fog"] > 1.0:                                           # v0.5.0 sis olayı: görüş azalır
+            rp.draw(white, 0, 0, W, H, (0.82, 0.86, 0.86, min(0.45, 0.2 * (fx["fog"] - 1.0))))
         if fx["fog"] > 0.01:
             for i in range(4):
                 y = ((i * 0.27 + t * 0.006 * (i + 1)) % 1.2 - 0.1) * H

@@ -529,7 +529,7 @@ class ChestPanel(BasePanel):
 # ---------------------------------------------------------------- duraklatma / ölüm
 class PauseMenu(BasePanel):
     def __init__(self, screen, **kw):
-        super().__init__(screen, size_hint=(0.5, 0.92), **kw)
+        super().__init__(screen, size_hint=(0.62, 0.92), **kw)
         g = self.game
         from game.modes import MODES
         self.root_box.add_widget(title_label("Duraklatıldı"))
@@ -546,7 +546,8 @@ class PauseMenu(BasePanel):
         else:
             items = [("Devam Et", self.dismiss, "green"), ("Kaydet", screen.save_game, "wood"),
                      ("Ayarlar", lambda: screen.app.open_settings_panel(screen), "wood"),
-                     ("Evcil Hayvanlar", later(screen.open_pets), "wood")]
+                     ("Evcil Hayvanlar", later(screen.open_pets), "wood"),
+                     ("Karakter", later(screen.open_character), "wood")]
             from game.net.session import mp_allowed
             if sess is not None:
                 items.append(("Çok Oyunculu (Host)", later(screen.open_host_panel), "wood"))
@@ -556,10 +557,13 @@ class PauseMenu(BasePanel):
             if g.mode != "brutal" and sess is None:
                 items.append(("Son Kaydı Yükle", screen.load_game, "wood"))
             items.append(("Kaydet ve Ana Menü", screen.to_menu, "red"))
+        grid = GridLayout(cols=2, size_hint_y=None, spacing=dp(6))          # v0.5.0: iki sütun (sığması için)
+        grid.bind(minimum_height=grid.setter("height"))
         for text, fn, style in items:
-            b = flat_button(text, style=style, size_hint_y=None, height=dp(46))
+            b = flat_button(text, style=style, size_hint_y=None, height=dp(46), font_size=sp(14))
             b.bind(on_release=lambda btn, f=fn: self._run(f))
-            self.root_box.add_widget(b)
+            grid.add_widget(b)
+        self.root_box.add_widget(grid)
         if g.mode == "creative":
             row = BoxLayout(size_hint_y=None, height=dp(42), spacing=dp(6))
             for key, label in (("needs", "Açlık"), ("hostile", "Tehditler")):

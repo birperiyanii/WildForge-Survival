@@ -101,6 +101,32 @@ def main():
     write("bird", mix(sweep(0.08, 2400, 3200, 6), [0] * 2600 + sweep(0.07, 2600, 3400, 6),
                       [0] * 5000 + sweep(0.1, 3000, 2200, 6)))
 
+    # v0.5.0 tarım, balıkçılık, arkeoloji, başarımlar, yağmur
+    write("hoe", mix(noise_burst(0.18, 0.3, 7, 40), sweep(0.1, 140, 80, 8)))
+    write("pour", noise_burst(0.6, 0.55, 2.5, 41, 0.15, 700))
+    write("harvest", mix(noise_burst(0.12, 0.6, 9, 42), [0] * 1800 + sweep(0.12, 700, 1000, 6)))
+    write("splash", mix(noise_burst(0.45, 0.7, 4, 43), sweep(0.2, 500, 200, 6)))
+    write("bite", mix(sweep(0.08, 900, 600, 8), [0] * 1600 + sweep(0.08, 900, 600, 8),
+                      noise_burst(0.15, 0.7, 10, 44)))
+    write("dig", mix(noise_burst(0.22, 0.25, 6, 45), sweep(0.15, 120, 70, 7)))
+    write("discover", mix(sweep(0.25, 660, 660, 3), [0] * 2700 + sweep(0.25, 880, 880, 3),
+                          [0] * 5400 + sweep(0.45, 1320, 1320, 2.5)))
+    write("achievement", mix(sweep(0.15, 523, 523, 3, "square"), [0] * 3000 + sweep(0.15, 659, 659, 3, "square"),
+                             [0] * 6000 + sweep(0.15, 784, 784, 3, "square"),
+                             [0] * 9000 + sweep(0.5, 1046, 1046, 2, "square")))
+    rain = []
+    rng = random.Random(46)
+    prev = 0.0
+    n = int(3.0 * RATE)
+    for i in range(n):                   # döngüye uygun yağmur: düz gürültü + seyrek damlalar, uçlar yumuşatılmış
+        prev = prev + 0.35 * (rng.uniform(-1, 1) - prev)
+        v = prev * 0.6
+        if rng.random() < 0.0009:
+            v += rng.uniform(-0.8, 0.8)
+        edge = min(1.0, i / 2000.0, (n - i) / 2000.0)
+        rain.append(v * (0.75 + 0.25 * edge))
+    write("rain", rain)
+
 
 if __name__ == "__main__":
     import sys as _s

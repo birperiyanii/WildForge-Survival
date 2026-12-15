@@ -82,7 +82,7 @@ class Tester(main.WildForgeApp):
         self.results = []
         self.gen = self.script()
         Clock.schedule_once(self.step, 2.5)
-        Clock.schedule_once(lambda dt: (log("ZAMAN AŞIMI: test 380 sn içinde bitmedi"), self.finish()), 380)
+        Clock.schedule_once(lambda dt: (log("ZAMAN AŞIMI: test 560 sn içinde bitmedi"), self.finish()), 560)
         return root
 
     # ------------------------------------------------------------ yardımcılar
@@ -962,6 +962,302 @@ class Tester(main.WildForgeApp):
             yield from close_modal()
             yield 0.5
         self.ok("v0.4.0 pencereleri kapandı", modal() is None and gs.panel is None)
+        yield from self.v050(gs, g)
+
+    # ------------------------------------------------------------ v0.5.0: tarım, balık, yemek, kazı, kamp, sal
+    def v050(self, gs, g):
+        from game.biomes import GRASS, WATER
+        from game.entities import Animal
+        from game import seasons as S
+        from kivy.uix.label import Label as _L
+
+        def shot(name):
+            try:
+                Window.screenshot(name=os.path.join(OUT, "v050_%s%s.png" % (name, TAG)))
+            except Exception:
+                pass
+
+        def close_modal():
+            m = modal()
+            if m is not None:
+                c = find(m, text="Kapat") or find(m, text="Devam Et")
+                return self.T(c)
+            return iter(())
+        p = g.player
+        inv = g.inventory
+        g.mount = None
+        g.animals.animals = [a for a in g.animals.animals if not a.pet]
+        p.y -= 30 * TILE
+        tx0, ty0 = int(p.x // TILE), int(p.y // TILE)
+        for xx in range(tx0 - 8, tx0 + 16):
+            for yy in range(ty0 - 7, ty0 + 8):
+                for lay in (g.world.tile_obj, g.world.floors):
+                    oid = lay.get((xx, yy))
+                    if oid and oid in g.world.objects:
+                        g.world.remove_object(g.world.objects[oid])
+                g.world.set_tile(xx, yy, GRASS)
+        p.x, p.y = (tx0 + 0.5) * TILE, (ty0 + 0.5) * TILE
+        g.day = 1                       # ilkbahar
+        g.time = 0.42
+        g.animals.animals = [a for a in g.animals.animals if a.pet]
+        yield 0.4
+        self.ok("Saat panelinde mevsim adı", "İlkbahar" in gs.clock_plate.text, gs.clock_plate.text)
+
+        def face_right():
+            p.dir, p.facing = "right", (1.0, 0.0)
+            p.action_cd = 0
+
+        def hold(item, n=1, dur=None):
+            from game.items import ITEMS as I_
+            inv.slots[0] = [item, n] + ([I_[item]["durability"] if dur is None else dur]
+                                        if I_[item].get("durability") else [])
+            inv._changed()
+            g.hotbar_index = 0
+            face_right()
+        # ---- tarım
+        hold("hoe")
+        yield from self.T(gs.btn_use)
+        yield 0.4
+        f = g.front_farmland()
+        self.ok("Çapa + Kullan > tarla sürüldü", f is not None)
+        if f is None:
+            return
+        hold("seed_wheat", 3)
+        yield from self.T(gs.btn_use)
+        yield 0.4
+        self.ok("Tohum + Kullan > ekildi", f["data"].get("crop") == "wheat")
+        hold("watering_can", 1, 6)
+        yield from self.T(gs.btn_use)
+        yield 0.4
+        self.ok("Sulama kabı + Kullan > sulandı", f["data"].get("w", -1) > g.play_time)
+        hold("compost", 2)
+        yield from self.T(gs.btn_use)
+        yield 0.4
+        self.ok("Kompost + Kullan > gübrelendi", f["data"].get("f", 0) >= 1)
+        shot("farm_planted")
+        f["data"]["g"] = 1.0
+        inv.slots[0] = None
+        inv._changed()
+        face_right()
+        yield 0.6
+        self.ok("Olgun ürüne bakınca eylem tuşu 'Hasat'", gs.btn_act.text == "Hasat", gs.btn_act.text)
+        w0 = inv.count("wheat")
+        yield from self.T(gs.btn_act)
+        yield 0.4
+        self.ok("Eylem tuşu > hasat", inv.count("wheat") > w0)
+        # ---- çiftlik hayvanı
+        hen = Animal("chicken", p.x + 26, p.y, g.rng)
+        g.animals.eco_new(hen)
+        g.animals.animals.append(hen)
+        g.make_pet(hen, "Gıdgıd")
+        hen.age = "adult"
+        hen.hunger = 90
+        hen.pet["cmd"] = "stay"
+        hen.pet["spot"] = [hen.x, hen.y]
+        face_right()
+        yield 0.6
+        self.ok("Tavuğa bakınca eylem tuşu 'Ürün Topla'", gs.btn_act.text == "Ürün Topla", gs.btn_act.text)
+        e0 = inv.count("egg")
+        yield from self.T(gs.btn_act)
+        yield 0.4
+        self.ok("Eylem tuşu > yumurta toplandı", inv.count("egg") > e0)
+        g.animals.animals.remove(hen)
+        # ---- balıkçılık
+        for xx in range(tx0 + 1, tx0 + 4):
+            for yy in range(ty0 - 1, ty0 + 2):
+                g.world.set_tile(xx, yy, WATER)
+        hold("fishing_rod")
+        inv.slots[1] = ["worm_bait", 3]
+        inv._changed()
+        yield from self.T(gs.btn_use)
+        yield 0.4
+        self.ok("Olta + Kullan > olta atıldı (yemli)", g.fishing is not None and g.fishing.get("bait") == "worm_bait")
+        if g.fishing:
+            g.fishing["t"] = 0.0
+            yield 0.5
+            self.ok("Balık vurdu: eylem tuşu 'Çek!'", gs.btn_act.text == "Çek!", gs.btn_act.text)
+            n0 = sum(s_[1] for s_ in inv.slots if s_ and s_[0].startswith("fish_"))
+            p.action_cd = 0
+            yield from self.T(gs.btn_act)
+            yield 0.4
+            n1 = sum(s_[1] for s_ in inv.slots if s_ and s_[0].startswith("fish_"))
+            self.ok("Eylem tuşu > balık tutuldu ve günlüğe yazıldı", n1 > n0 and len(g.journal["fish"]) >= 1,
+                    "%d>%d" % (n1, n0))
+            shot("fish")
+        # ---- sal
+        for xx in range(tx0 + 1, tx0 + 14):
+            for yy in range(ty0 - 2, ty0 + 3):
+                g.world.set_tile(xx, yy, WATER)
+        hold("raft")
+        yield from self.T(gs.btn_use)
+        yield 0.4
+        rf = next((o for o in g.world.objects.values() if o["kind"] == "raft"), None)
+        self.ok("Sal + Kullan > suya indirildi", rf is not None)
+        if rf is not None:
+            inv.slots[0] = None
+            inv._changed()
+            face_right()
+            yield 0.6
+            self.ok("Sala bakınca eylem tuşu 'Bin'", gs.btn_act.text == "Bin", gs.btn_act.text)
+            yield from self.T(gs.btn_act)
+            yield 0.5
+            self.ok("Eylem tuşu > sala bindi", g.boat == rf["id"])
+            x0 = p.x
+            hx, hy = gs.joy._home()
+            tch = UnitTestTouch(hx, hy)
+            tch.touch_down()
+            tch.touch_move(hx + gs.joy.radius, hy)
+            yield 0.8
+            tch.touch_up()
+            yield 0.3
+            self.ok("Salla suda ilerle", p.x - x0 > 30, "%.0f" % (p.x - x0))
+            shot("raft")
+            tch = UnitTestTouch(hx, hy)
+            tch.touch_down()
+            tch.touch_move(hx - gs.joy.radius, hy)
+            yield 2.0
+            tch.touch_up()
+            yield 0.3
+            face_right()
+            p.dir, p.facing = "left", (-1.0, 0.0)
+            yield 0.5
+            self.ok("Teknedeyken eylem tuşu 'Karaya İn'", gs.btn_act.text == "Karaya İn", gs.btn_act.text)
+            p.action_cd = 0
+            yield from self.T(gs.btn_act)
+            yield 0.4
+            self.ok("Eylem tuşu > karaya indi", g.boat is None, "tile=%s" % g.world.tile_at(int(p.x // TILE),
+                                                                                         int(p.y // TILE)))
+        p.x, p.y = (tx0 - 3 + 0.5) * TILE, (ty0 + 0.5) * TILE
+        yield 0.3
+        # ---- kazı
+        site = g.world.place("dig_site", tx0 - 2, ty0)
+        site["data"]["site"] = "settlement"
+        hold("brush")
+        for _ in range(3):
+            p.action_cd = 0
+            yield from self.T(gs.btn_use)
+            yield 0.4
+        self.ok("Fırça + Kullan x3 > kazı bitti, eser bulundu", site["id"] not in g.world.objects and
+                len(g.journal.get("artifacts", {})) >= 1)
+        # ---- müze
+        case = g.world.place("display_case", tx0 - 2, ty0)
+        art = next((s_[0] for s_ in inv.slots if s_ and s_[0] in __import__("game.archaeology",
+                                                                            fromlist=["ARTIFACTS"]).ARTIFACTS), None)
+        if art:
+            k = next(i for i, s_ in enumerate(inv.slots) if s_ and s_[0] == art)
+            g.hotbar_index = k if k < 8 else 0
+            if k >= 8:
+                inv.slots[0], inv.slots[k] = inv.slots[k], inv.slots[0]
+                inv._changed()
+            face_right()
+            yield from self.T(gs.btn_use)
+            yield 0.4
+            self.ok("Eser + Kullan > vitrinde sergilendi", case["data"].get("item") == art)
+            shot("museum")
+            yield 0.4
+            self.ok("Vitrine bakınca eylem tuşu 'Al'", gs.btn_act.text == "Al", gs.btn_act.text)
+            p.action_cd = 0
+            yield from self.T(gs.btn_act)
+            yield 0.4
+            self.ok("Eylem tuşu > eser vitrinden alındı", case["data"].get("item") is None)
+        g.world.remove_object(case)
+        # ---- yemek: ocak + üretim penceresi
+        pot = g.world.place("cooking_pot", tx0 - 2, ty0)
+        inv.slots[1] = ["carrot", 1]
+        inv.slots[2] = ["potato", 1]
+        inv.slots[3] = ["onion", 1]
+        inv.slots[4] = ["bowl_water", 1]
+        inv.slots[0] = None
+        inv._changed()
+        face_right()
+        yield from self.T(gs.btn_act)
+        yield 0.8
+        cp = modal()
+        self.ok("Ocağa dokun > üretim penceresi", cp is not None and cp.__class__.__name__ == "CraftPanel")
+        if cp is not None:
+            btn = None
+            for row in cp.list.children:
+                labs = [w for w in row.children if isinstance(w, _L) and "Sebze Çorbası" in w.text]
+                if labs:
+                    btn = next((w for w in row.children if getattr(w, "text", "") == "Üret"), None)
+            self.ok("Ocakta 'Sebze Çorbası' tarifi var ve üretilebilir", btn is not None and not btn.disabled)
+            if btn is not None:
+                yield from self.T(btn)
+                yield 0.4
+                for _ in range(60):
+                    g.update_crafting(0.1)
+                yield 0.4
+                self.ok("Üret > sebze çorbası pişti", inv.count("vegetable_soup") >= 1)
+            yield from close_modal()
+            yield 0.5
+        g.world.remove_object(pot)
+        inv.slots[0] = ["snow_broth", 1]
+        inv._changed()
+        g.hotbar_index = 0
+        p.hunger = 40
+        yield from self.T(gs.btn_use)
+        yield 0.4
+        self.ok("Bölgesel yemek + Kullan > yendi, soğuğa direnç", "res_cold" in g.buffs and p.hunger > 60)
+        # ---- kamp
+        hold("camp_kit")
+        yield from self.T(gs.btn_use)
+        yield 0.5
+        fl = next((o for o in g.world.objects.values() if o["kind"] == "camp_flag"), None)
+        self.ok("Kamp seti + Kullan > çadır, ateş, bayrak kuruldu", fl is not None and any(
+            o["kind"] == "tent" and o["data"].get("camp") for o in g.world.objects.values()))
+        shot("camp")
+        if fl is not None:
+            p.x, p.y = (fl["tx"] - 1 + 0.5) * TILE, (fl["ty"] + 0.5) * TILE
+            inv.slots[0] = None
+            inv._changed()
+            face_right()
+            yield 0.6
+            self.ok("Bayrağa bakınca 'Kampı Topla'", gs.btn_act.text == "Kampı Topla", gs.btn_act.text)
+            yield from self.T(gs.btn_act)
+            yield 0.4
+            self.ok("Eylem tuşu > kamp toplandı", inv.count("camp_kit") >= 1 and fl["id"] not in g.world.objects)
+        # ---- günlük sekmeleri
+        yield from self.T(gs.btn_journal)
+        yield 0.7
+        jm = modal()
+        if jm is not None:
+            for key in ("plants", "fish", "artifacts", "achievements", "stats"):
+                yield from self.T(jm.btns[key])
+                yield 0.4
+                self.ok("Günlük > %s sekmesi" % key, jm.tab == key and len(jm.sv.children) == 1)
+                if key in ("fish", "achievements"):
+                    shot("journal_" + key)
+            yield from close_modal()
+            yield 0.5
+        # ---- karakter
+        yield from self.T(gs.btn_pause)
+        yield 0.7
+        pm = modal()
+        if pm is not None:
+            yield from self.T(find(pm, text="Karakter"))
+            yield 0.9
+            cm = modal()
+            self.ok("Duraklat > Karakter", cm is not None and cm.__class__.__name__ == "CharacterPanel")
+            if cm is not None:
+                h0, s0 = g.look["hair"], g.look["shirt_c"]
+                yield from self.T(cm.btn_ids["hair"][1])
+                yield 0.3
+                yield from self.T(cm.btn_ids["shirt_c"][1])
+                yield 0.3
+                self.ok("Karakter > saç ve üst rengi değişti", g.look["hair"] != h0 and g.look["shirt_c"] != s0)
+                a0 = g.look["armor"]
+                yield from self.T(cm.armor_btn)
+                yield 0.3
+                self.ok("Karakter > zırhı göster/gizle", g.look["armor"] != a0)
+                hat0 = g.look["hat"]
+                yield from self.T(cm.btn_ids["hat"][1])
+                yield 0.3
+                self.ok("Karakter > kilitli şapka atlandı", g.cosmetic_unlocked(g.look["hat"]) and
+                        g.look["hat"] != hat0)
+                shot("character")
+                yield from close_modal()
+                yield 0.5
+        self.ok("v0.5.0 pencereleri kapandı", modal() is None and gs.panel is None)
 
 
 if __name__ == "__main__":

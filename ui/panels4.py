@@ -434,6 +434,9 @@ class PetsPanel(BasePanel):
         btn("Besle", g.pet_feed_best, "green", a)
         btn("Tedavi Et", g.pet_heal, "wood", a)
         btn("Ev burası", g.pet_set_home, "wood", a)
+        from game.farming import FARM_ANIMALS
+        if a.kind in FARM_ANIMALS:                     # v0.5.0 çiftlik ürünü
+            btn("Ürün Topla", g.collect_product, "green", a)
         for cmd in e["cmds"]:
             btn(CMD_NAMES[cmd], g.pet_command, "green" if a.pet.get("cmd") == cmd else "wood", a, cmd)
         for h in e["helpers"]:

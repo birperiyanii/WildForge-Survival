@@ -444,6 +444,11 @@ class GameScreen(Screen):
             for name in set(g.sounds):
                 self.app.play(name)
             g.sounds.clear()
+        rain = g.health.rain if (self.panel is None and getattr(g, "depth", 0) == 0 and
+                                 not (hasattr(g, "snowing") and g.snowing())) else 0.0
+        if rain and g.shelter.get("sheltered"):
+            rain *= 0.35                               # çatı altında yağmur boğuk duyulur
+        self.app.rain_loop(rain)
         self.view.render()
         self._update_hud()
 
@@ -460,6 +465,11 @@ class GameScreen(Screen):
             self.open_panel(PetsPanel(self, focus=arg))
         elif kind == "village" and arg in g.vstates:
             self.open_panel(VillagePanel(self, arg))
+
+    def open_character(self):
+        if self.game is not None and not getattr(self.game, "is_client", False):
+            from ui.panels5 import CharacterPanel
+            self.open_panel(CharacterPanel(self))
 
     def open_pets(self):
         if self.game is not None and not getattr(self.game, "is_client", False):
@@ -523,11 +533,27 @@ class GameScreen(Screen):
                 label = "Konuş"
             elif getattr(g, "mount", None) is not None:
                 label = "İn / Vur"
+            elif getattr(g, "fishing", None):            # v0.5.0
+                label = "Çek!" if g.fishing.get("state") == "bite" else "Oltayı Çek"
+            elif getattr(g, "boat", None) is not None:
+                label = "Karaya İn"
+            elif g.front_farmland() is not None and g.front_farmland()["data"].get("crop"):
+                label = "Hasat"
             else:
+                ob = g.find_target_object()
+                k_ = ob["kind"] if ob else None
+                lb = {"dig_site": "Kaz", "raft": "Bin", "boat": "Bin", "camp_flag": "Kampı Topla",
+                      "tent": "Uyu", "bedroll": "Uyu", "display_case": "Al", "display_shelf": "Al",
+                      "aquarium": "Al", "pedestal": "Al"}.get(k_)
+                if lb and not (lb == "Al" and not ob["data"].get("item")):
+                    label = lb
+            if label == "Vur / Topla" and getattr(g, "mount", None) is None:
                 fx_, fy_ = g.front_point(20)
                 pa = g.animals.nearest_to_point(fx_, fy_, 30, pets=True)
                 if pa is not None and pa.pet:
                     label = pa.pet["name"]
+                    if hasattr(g, "animal_product_ready") and g.animal_product_ready(pa):
+                        label = "Ürün Topla"
             if self.btn_act.text != label:
                 self.btn_act.text = label
         self.minimap.update(g, 1 / 30.0)
@@ -607,8 +633,14 @@ class GameScreen(Screen):
             head = "%s\n[color=e0c070]%d. Katman[/color] · [color=c8e0a0]%s[/color]" % (g.clock_text(), g.depth,
                                                                                           g.biome_name())
         else:
-            head = "%s\n[color=c8e0a0]%s[/color]" % (g.clock_text() + (" · Gece" if g.is_night() else ""),
-                                                     g.biome_name())
+            w_ = g.weather()                     # v0.5.0 mevsim ve hava olayı
+            head = "%s\n[color=c8e0a0]%s[/color] · [color=f0d890]%s[/color]%s" % (
+                g.clock_text() + (" · Gece" if g.is_night() else ""), g.biome_name(), g.season_name,
+                (" · [color=a8d0f0]%s[/color]" % w_["name"]) if w_ else "")
+            ev = g.event_id()
+            if ev:
+                from game.seasons import EVENTS as _EV
+                tags.append("[color=f0c0f0]Etkinlik: %s[/color]" % _EV[ev]["name"])
         if self.clock_plate.text != head:
             self.clock_plate.text = head
         tg = "\n".join(tags[:5])
@@ -706,6 +738,7 @@ class GameScreen(Screen):
         self.game.msg("Kayıt yüklendi.")
 
     def to_menu(self):
+        self.app.rain_loop(0)
         if self.game and not self.game.dead:
             self.save_game(quiet=True)
         sess = getattr(self, "session", None)
@@ -807,6 +840,23 @@ class WildForgeApp(App):
             return True
         return False
 
+    def rain_loop(self, level):
+        """v0.5.0 yağmur sesi: yağmur şiddetine göre döngüde çalar (BUGS listesindeki eksik)."""
+        snd = self.sounds.get("rain")
+        if snd is None:
+            return
+        on = level > 0.05 and self.settings["volume"] > 0 and self.settings.get("sound_on", True)
+        if on:
+            vol = round(self.settings["volume"] * min(1.0, level) * 0.55, 2)
+            if snd.state != "play":
+                snd.loop = True
+                snd.volume = vol
+                snd.play()
+            elif abs(snd.volume - vol) > 0.04:
+                snd.volume = vol
+        elif snd.state == "play":
+            snd.stop()
+
     def play(self, name):
         snd = self.sounds.get(name)
         if snd and self.settings["volume"] > 0 and self.settings.get("sound_on", True):
@@ -882,6 +932,7 @@ class WildForgeApp(App):
         self.loading.run(gen(), lambda g: setattr(self.sm, "current", "game"), lambda e: self.goto("enter"))
 
     def on_pause(self):
+        self.rain_loop(0)                          # arka planda yağmur sesi çalmasın
         gs = self.game_screen
         if self.sm.current == "game" and gs.game and not gs.game.dead:
             gs.save_game(quiet=True)

@@ -3,7 +3,9 @@ Eski tek dosyalı kayıt (wildforge_save.json) ilk açılışta bir yuvaya taş�
 
 import os
 import re
+import struct
 import time
+import zlib
 
 from .save import write_save, read_save, save_exists
 
@@ -56,6 +58,8 @@ class WorldStore:
                 "seed": data.get("seed"),
                 "version": data.get("game_version", "?"),
                 "saved": data.get("saved_at", os.path.getmtime(self.path(wid))),
+                "cover": self.cover_path(wid) if os.path.exists(self.cover_path(wid)) else None,
+                "options": dict(data.get("options") or {}),
             })
         out.sort(key=lambda d: -d["saved"])
         return out
@@ -68,7 +72,38 @@ class WorldStore:
     def load(self, wid):
         return read_save(self.path(wid))
 
+    # ---------------------------------------------------------- v0.5.1: ad, ayar, kapak resmi
+    def cover_path(self, wid):
+        return os.path.join(self.dir, wid + ".png")
+
+    def update(self, wid, name=None, options=None):
+        data = self.load(wid)
+        if data is None:
+            return False
+        if name:
+            data["world_name"] = name.strip()[:40]
+        if options is not None:
+            o = dict(data.get("options") or {})
+            o.update(options)
+            data["options"] = o
+        write_save(self.path(wid), data)
+        return True
+
+    def write_cover(self, wid, w, h, rgb_rows):
+        """rgb_rows: h satır, her satır w*3 bayt. Saf Python PNG (bağımlılık yok)."""
+        raw = b"".join(b"\x00" + bytes(r) for r in rgb_rows)
+
+        def chunk(t, d):
+            c = struct.pack(">I", len(d)) + t + d
+            return c + struct.pack(">I", zlib.crc32(t + d) & 0xFFFFFFFF)
+        png = b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0)) + \
+            chunk(b"IDAT", zlib.compress(raw, 6)) + chunk(b"IEND", b"")
+        tmp = self.cover_path(wid) + ".tmp"
+        with open(tmp, "wb") as f:
+            f.write(png)
+        os.replace(tmp, self.cover_path(wid))
+
     def delete(self, wid):
-        for p in (self.path(wid), self.path(wid) + ".bak", self.path(wid) + ".tmp"):
+        for p in (self.path(wid), self.path(wid) + ".bak", self.path(wid) + ".tmp", self.cover_path(wid)):
             if os.path.exists(p):
                 os.remove(p)

@@ -101,6 +101,13 @@ class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, Villa
         self._init_pets()
         self.fishing = None
         self._init_v050()
+        from .modes import START_KITS                # v0.5.1 dünya özelleştirmesi: başlangıç seti ve sikke
+        kit = START_KITS.get(self.options.get("start_kit"))
+        if kit:
+            self.give(dict(kit))
+        c = int(self.options.get("start_coins", 0) or 0)
+        if c > 0:
+            self.give({"coin": c})
 
     def _init_v050(self, data=None):
         data = data or {}

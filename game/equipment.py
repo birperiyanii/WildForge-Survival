@@ -120,10 +120,14 @@ SHIELDS = {
     "crystal_shield": {"name": "Kristal Kalkan", "block": 0.82, "dur": 320, "needs": {"crystal_alloy": 3, "steel_ingot": 1},
                        "st": "armor_bench", "mat": "crystal"},
 }
-EQUIP_SLOTS = ("head", "chest", "hands", "legs", "feet", "offhand", "ring1", "ring2", "neck", "wrist", "charm")
+EQUIP_SLOTS = ("head", "chest", "hands", "legs", "feet", "offhand", "ring1", "ring2", "neck", "wrist", "charm",
+               "cape", "belt", "brooch", "accessory", "spare1", "spare2", "spare3")
 SLOT_NAMES = {"head": "Baş", "chest": "Gövde", "hands": "Eller", "legs": "Bacaklar", "feet": "Ayaklar",
               "offhand": "Kalkan", "ring1": "Yüzük", "ring2": "Yüzük", "neck": "Kolye", "wrist": "Bileklik",
-              "charm": "Tılsım"}
+              "charm": "Tılsım", "cape": "Pelerin", "belt": "Kemer", "brooch": "Broş", "accessory": "Aksesuar",
+              "spare1": "Yedek 1", "spare2": "Yedek 2", "spare3": "Yedek 3"}
+# v0.5.1: Yedek yuvaları kuşanılabilir her eşyayı saklar ama etki vermez (hızlı değiştirme için)
+SPARE_SLOTS = ("spare1", "spare2", "spare3")
 
 # ------------------------------------------------------------------ takılar (yuva sınırlı)
 ACCESSORIES = {
@@ -149,7 +153,18 @@ ACCESSORIES = {
     "bone_charm": {"name": "Kemik Tılsım", "kind": "charm", "props": {"def": 2},
                    "needs": {"ancient_coin": 3, "leather": 1}, "desc": "+2 savunma."},
 }
-ACC_SLOTS = {"ring": ("ring1", "ring2"), "neck": ("neck",), "wrist": ("wrist",), "charm": ("charm",)}
+ACCESSORIES.update({   # v0.5.1: pelerin, kemer ve broş yuvaları için takılar
+    "wool_cape": {"name": "Yün Pelerin", "kind": "cape", "props": {"res_cold": 0.2}, "needs": {"wool": 4, "cloth": 1},
+                  "desc": "Soğuğa karşı %20 direnç.", "st": "loom"},
+    "desert_cloak": {"name": "Çöl Pelerini", "kind": "cape", "props": {"res_heat": 0.2},
+                     "needs": {"cloth": 3, "cactus_flesh": 1}, "desc": "Sıcağa karşı %20 direnç.", "st": "loom"},
+    "leather_belt": {"name": "Deri Kemer", "kind": "belt", "props": {"def": 1, "stamina_regen": 0.1},
+                     "needs": {"leather": 2}, "desc": "+1 savunma, enerji %10 hızlı dolar.", "st": "leather_bench"},
+    "copper_brooch": {"name": "Bakır Broş", "kind": "brooch", "props": {"crit": 0.03},
+                      "needs": {"copper_ingot": 1, "cloth": 1}, "desc": "+%3 kritik vuruş."},
+})
+ACC_SLOTS = {"ring": ("ring1", "ring2"), "neck": ("neck",), "wrist": ("wrist",), "charm": ("charm",),
+             "cape": ("cape",), "belt": ("belt",), "brooch": ("brooch",)}
 
 # ------------------------------------------------------------------ iksirler (simya)
 # buff: süreli etki (aynı iksir süreyi yeniler, birikmez) · group: aynı gruptan yalnızca biri
@@ -413,7 +428,7 @@ def register():
                         "props": a["props"], "rarity": 2 if any(g in a["needs"] for g in
                                                                 ("ruby", "sapphire", "emerald", "diamond")) else 1,
                         "value": 60, "desc": a["desc"]})
-        _reg_recipe("j_" + iid, iid, a["needs"], "jewelry", 6.0, hidden=(iid == "star_charm"))
+        _reg_recipe("j_" + iid, iid, a["needs"], a.get("st", "jewelry"), 6.0, hidden=(iid == "star_charm"))
 
     # --- iksirler
     for iid, pt in POTIONS.items():

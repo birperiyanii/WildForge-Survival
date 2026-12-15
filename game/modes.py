@@ -49,6 +49,22 @@ MODES = {
 MODE_ORDER = ["infinite", "brutal", "peaceful", "apocalypse", "creative"]
 
 
+# v0.5.1 dünya özelleştirmesi: (anahtar, ad, [(değer, ad)], varsayılan). Bütün modlarda geçerli; modun kendi
+# kuralları (ör. Acımasız'da kalıcı ölüm, Barışçıl'da tehdit yok) korunur, bu ayarlar onların üstüne çarpan ekler.
+CUSTOM = (
+    ("difficulty", "Düşman gücü", (("easy", "Kolay"), ("normal", "Normal"), ("hard", "Zor")), "normal"),
+    ("needs_rate", "Açlık / susuzluk", (("slow", "Yavaş"), ("normal", "Normal"), ("fast", "Hızlı")), "normal"),
+    ("resources", "Kaynaklar", (("rich", "Bol"), ("normal", "Normal"), ("scarce", "Kıt")), "normal"),
+    ("nights", "Geceler", (("short", "Kısa"), ("normal", "Normal"), ("long", "Uzun")), "normal"),
+    ("start_kit", "Başlangıç", (("none", "Boş"), ("basic", "Temel set"), ("explorer", "Kâşif seti")), "none"),
+    ("start_coins", "Başlangıç sikkesi", ((0, "0"), (50, "50"), (150, "150")), 0),
+)
+CUSTOM_DEFAULTS = {k: d for k, _, _, d in CUSTOM}
+START_KITS = {"basic": {"axe": 1, "pickaxe": 1, "cooked_meat": 3, "torch": 3},
+              "explorer": {"axe": 1, "pickaxe": 1, "fishing_rod": 1, "cooked_meat": 5, "torch": 5, "camp_kit": 1,
+                           "bowl_water": 2}}
+
+
 def rules_for(mode, overrides=None):
     r = dict(BASE)
     r.update(MODES[mode]["rules"])
@@ -56,4 +72,17 @@ def rules_for(mode, overrides=None):
         for k in MODES[mode].get("toggles", ()):
             if k in overrides:
                 r[k] = bool(overrides[k])
+    o = overrides or {}
+    d = {"easy": 0.7, "normal": 1.0, "hard": 1.35}.get(o.get("difficulty"), 1.0)
+    r["enemy_dmg"] *= d
+    r["enemy_hp"] *= d
+    n = {"slow": 0.7, "normal": 1.0, "fast": 1.4}.get(o.get("needs_rate"), 1.0)
+    r["hunger"] *= n
+    r["thirst"] *= n
+    res = o.get("resources")
+    if res == "scarce":
+        r["scarcity"] = max(r["scarcity"], 0.3)
+    elif res == "rich":
+        r["scarcity"] = 0.0
+    r["night_ext"] += {"short": -0.04, "long": 0.05}.get(o.get("nights"), 0.0)
     return r

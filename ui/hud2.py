@@ -17,15 +17,15 @@ from ui.hud import Joystick
 from ui.sprites import ui_path, MAP_COLORS
 from ui.theme import CREAM, IconButton, outline_rect
 
-EDITABLE = ("joy", "act", "use", "block", "dodge", "build", "bag", "hotbar", "msg", "journal", "pause",
+EDITABLE = ("joy", "act", "use", "block", "dodge", "hotbar", "msg", "journal", "pause",
             "minimap", "coords", "mp", "clock", "chat", "pets")
 EDIT_NAMES = {"joy": "Hareket", "act": "Vur / Topla", "use": "Kullan", "block": "Savun", "dodge": "Kaçın",
-              "build": "İnşa Et", "bag": "Çanta", "hotbar": "Hızlı erişim", "msg": "Mesaj kutusu",
+              "build": "İnşa Et", "bag": "Çanta", "hotbar": "Hızlı erişim + Çanta", "msg": "Mesaj kutusu",
               "equip": "Ekipman", "journal": "Günlük", "pause": "Duraklat", "minimap": "Mini harita",
               "coords": "Koordinatlar", "mp": "Çok oyunculu", "clock": "Gün / saat / biyom", "chat": "Sohbet",
-              "pets": "Evcil hayvanlar"}
+              "pets": "Evcil hayvanlar", "stats": "Göstergeler"}
 HIDEABLE = ("msg", "journal", "pause", "minimap", "coords", "mp", "clock", "chat", "pets",
-            "use", "block", "dodge", "build", "bag", "hotbar", "act")     # v0.4.1: yön çubuğu dışında hepsi
+            "use", "block", "dodge", "hotbar", "act", "stats")     # v0.4.1: yön çubuğu dışında hepsi
 BASE_SIZE = {"joy": 0.34, "act": 0.27, "use": 0.185, "block": 0.155, "dodge": 0.155,
              "build": 0.135, "bag": 0.135}       # ekran yüksekliğinin kesri (kare/yuvarlak)
 BOX_SIZE = {"msg": (0.95, 0.14), "equip": (0.25, 0.085), "journal": (0.25, 0.085), "pause": (0.085, 0.085),
@@ -43,27 +43,24 @@ def default_layout(W, H, left=False):
 
     def put(k, x_px, y_px, s=1.0):
         L[k] = [x_px / W, y_px / H, s]
-    gap, side, sq = 0.008 * h, 0.012 * h, 0.135 * h
-    extra = 2 * sq + 2 * side + (HOTBAR_N - 1) * gap
+    # v0.5.1: alt sıra = 9 hızlı erişim yuvası + 10. yuva Çanta (İnşa Et yalnızca çantadan)
+    gap = 0.008 * h
+    n = HOTBAR_N + 1
     inline_space = W - 0.40 * h - 0.56 * h
-    slot = (inline_space - extra) / HOTBAR_N
+    slot = (inline_space - (n - 1) * gap) / n
     lift = 0.0
     if slot >= 0.085 * h:
         slot = min(0.115 * h, slot)
         left_edge = 0.40 * h
         space = inline_space
     else:                                       # dar ekran: alt sıra tam genişlikte, kontroller yukarıda
-        slot = max(0.075 * h, min(0.11 * h, (W - 0.06 * h - extra) / HOTBAR_N))
+        slot = max(0.075 * h, min(0.11 * h, (W - 0.06 * h - (n - 1) * gap) / n))
         left_edge = 0.03 * h
         space = W - 0.06 * h
         lift = slot + 0.05 * h
-    bar_w = HOTBAR_N * slot + (HOTBAR_N - 1) * gap
-    row_w = bar_w + extra
-    x0 = left_edge + (space - row_w) / 2
-    cy_row = 0.012 * h + max(slot, sq) / 2 + 0.006 * h
-    put("build", x0 + sq / 2, cy_row)
-    put("hotbar", x0 + sq + side + bar_w / 2, cy_row)
-    put("bag", x0 + sq + 2 * side + bar_w + sq / 2, cy_row)
+    bar_w = n * slot + (n - 1) * gap
+    cy_row = 0.012 * h + slot / 2 + 0.006 * h
+    put("hotbar", left_edge + space / 2, cy_row)
     put("act", W - 0.17 * h, 0.17 * h + lift)
     put("use", W - 0.43 * h, 0.115 * h + lift)
     put("block", W - 0.395 * h, 0.335 * h + lift)
@@ -87,6 +84,7 @@ def default_layout(W, H, left=False):
     put("mp", m + BOX_SIZE["mp"][0] * h / 2, H - 0.43 * h)
     put("msg", W / 2, 0.66 * h)
     put("pets", m + 0.065 * h, H - 0.545 * h)
+    put("stats", m + 0.26 * h, H - m - 0.1275 * h)
     if left:                                   # sol el: yatay ayna (yalnızca alt kontroller)
         for k in ("act", "use", "block", "dodge", "joy"):
             L[k][0] = 1 - L[k][0]
@@ -106,6 +104,13 @@ class StatIcons(Widget):
         self.temp_lbl = Label(text="37.0°", bold=True, color=CREAM, outline_width=2, outline_color=(0, 0, 0, 1),
                               halign="left", valign="middle")
         self.add_widget(self.temp_lbl)
+        self.mode = "icons"           # v0.5.1: icons (simgeler) · bars (düz çubuk) · numbers (rakamla)
+        self.num_lbls = []
+        for _ in self.ROWS:
+            lb = Label(text="", bold=True, color=CREAM, outline_width=2, outline_color=(0, 0, 0, 1),
+                       halign="left", valign="middle")
+            self.add_widget(lb)
+            self.num_lbls.append(lb)
         self.bind(pos=self._draw, size=self._draw)
 
     def set(self, p, h):
@@ -124,11 +129,40 @@ class StatIcons(Widget):
         rows = len(self.ROWS) + 1
         rh = self.height / rows
         s = min(rh * 0.92, self.width / 10.6)
+        mode = getattr(self, "mode", "icons")
+        cols = {"health": (0.86, 0.2, 0.22), "hunger": (0.92, 0.55, 0.18), "thirst": (0.25, 0.55, 0.95),
+                "stamina": (0.95, 0.8, 0.2)}
         with self.canvas.before:
             for r, key in enumerate(self.ROWS):
                 tex = self.sp.hud[key]
                 y = self.top - (r + 1) * rh + (rh - s) / 2
                 n = q[key]
+                lb = self.num_lbls[r]
+                if mode != "icons":
+                    Color(1, 1, 1, 1)
+                    Rectangle(texture=tex, pos=(self.x, y), size=(s, s))
+                    bx, bw = self.x + s * 1.25, s * (6.8 if mode == "bars" else 3.0)
+                    bh = s * 0.62
+                    by = y + (s - bh) / 2
+                    if mode == "bars":
+                        Color(0.08, 0.05, 0.03, 0.9)
+                        Rectangle(pos=(bx - dp(1.5), by - dp(1.5)), size=(bw + dp(3), bh + dp(3)))
+                        Color(0.22, 0.16, 0.12, 1)
+                        Rectangle(pos=(bx, by), size=(bw, bh))
+                        Color(*cols[key])
+                        Rectangle(pos=(bx, by), size=(bw * n / 20.0, bh))
+                        Color(1, 1, 1, 0.22)
+                        Rectangle(pos=(bx, by + bh * 0.62), size=(bw * n / 20.0, bh * 0.25))
+                        lb.text = "%d" % (n * 5)
+                        lb.pos, lb.size = (bx + bw + dp(5), y), (s * 2.5, s)
+                    else:
+                        lb.text = "%d / 100" % (n * 5)
+                        lb.pos, lb.size = (bx, y), (s * 5, s)
+                    lb.text_size = lb.size
+                    lb.font_size = max(sp(10), s * 0.66)
+                    lb.opacity = 1
+                    continue
+                lb.opacity = 0
                 for i in range(10):
                     x = self.x + i * s * 1.05
                     full = n >= (i + 1) * 2

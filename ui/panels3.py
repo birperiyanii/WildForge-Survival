@@ -89,7 +89,7 @@ class EquipPanel(BasePanel):
             row.add_widget(sv)
             info = ITEMS[s[0]]
             val = ("Savunma %.1f" % armor_value(s[0], meta_of(s))) if info["cat"] == "armor" else info["desc"]
-            lb = Label(text="%s\n[size=12]%s[/size]" % (gear_name(s), val), markup=True, font_size=sp(13),
+            lb = Label(text="%s\n[size=12sp]%s[/size]" % (gear_name(s), val), markup=True, font_size=sp(13),
                        halign="left", valign="middle", color=TEXT_LIGHT)
             lb.bind(size=lambda l, z: setattr(l, "text_size", z))
             row.add_widget(lb)
@@ -152,7 +152,7 @@ class ForgePanel(BasePanel):
             sv.set(s)
             row.add_widget(sv)
             tr = ", ".join("%s +%g" % (TRAITS[t]["name"], v) for t, v in meta.get("tr", {}).items())
-            lb = Label(text="%s  [size=12]%d/%d %s[/size]\n[size=11]%s[/size]" % (
+            lb = Label(text="%s  [size=12sp]%d/%d %s[/size]\n[size=11sp]%s[/size]" % (
                 gear_name(s), s[2], md, "(kuşanılı)" if where[0] == "eq" else "", tr or "nitelik yok"),
                 markup=True, font_size=sp(13), halign="left", valign="middle", color=TEXT_LIGHT)
             lb.bind(size=lambda l, z: setattr(l, "text_size", z))
@@ -161,7 +161,7 @@ class ForgePanel(BasePanel):
             rb = flat_button("Tamir" if st != "full" else "Sağlam", size_hint_x=None, width=dp(92), font_size=sp(12),
                              style="wood")
             if cost:
-                rb.text = "Tamir\n[size=10]%s[/size]" % ", ".join("%d %s" % (n, ITEMS[i]["name"]) for i, n in cost.items())
+                rb.text = "Tamir\n[size=10sp]%s[/size]" % ", ".join("%d %s" % (n, ITEMS[i]["name"]) for i, n in cost.items())
                 rb.markup = True
             rb.disabled = st != "ok"
             rb.bind(on_release=lambda w, wh=where: self._repair(wh))
@@ -176,11 +176,11 @@ class ForgePanel(BasePanel):
             if self.choose == where:
                 opts = BoxLayout(size_hint_y=None, height=dp(48), spacing=dp(6), padding=(dp(56), 0, 0, 0))
                 cost = upgrade_cost(s[0], meta)
-                opts.add_widget(Label(text="[size=11]Bedel: %s[/size]" % ", ".join(
+                opts.add_widget(Label(text="[size=11sp]Bedel: %s[/size]" % ", ".join(
                     "%d %s" % (n, ITEMS[i]["name"]) for i, n in cost.items()), markup=True, color=TEXT_LIGHT,
                     size_hint_x=None, width=dp(150)))
                 for t in upgrade_options(s[0], meta):
-                    b = flat_button("%s\n[size=10]%s[/size]" % (TRAITS[t]["name"], TRAITS[t]["desc"]), markup=True,
+                    b = flat_button("%s\n[size=10sp]%s[/size]" % (TRAITS[t]["name"], TRAITS[t]["desc"]), markup=True,
                                     font_size=sp(12))
                     b.bind(on_release=lambda w, wh=where, t=t: self._upgrade(wh, t))
                     opts.add_widget(b)

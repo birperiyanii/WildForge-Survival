@@ -10,7 +10,7 @@ import math
 from . import config as C
 from .config import TILE
 from .entities import SPECS
-from .equipment import (ACC_SLOTS, EQUIP_SLOTS, POTIONS, MAX_BUFFS, RARITY, TRAITS, armor_value, meta_of,
+from .equipment import (ACC_SLOTS, SPARE_SLOTS, EQUIP_SLOTS, POTIONS, MAX_BUFFS, RARITY, TRAITS, armor_value, meta_of,
                         weapon_stats, max_dur, upgrade_options, upgrade_cost, max_level, repair_cost, repair_station,
                         new_meta)
 from .items import ITEMS
@@ -45,38 +45,51 @@ class CombatMixin:
                 "buffs": {k: v for k, v in self.buffs.items()}}
 
     # ================================================================ kuşanma
-    def equip_slot_for(self, item_id):
+    def equip_slot_for(self, item_id, target=None):
+        """Eşyanın kuşanılacağı yuva. target verilirse (oyuncu belirli bir yuvaya dokundu) o yuva uygunsa o."""
         info = ITEMS[item_id]
+        if info["cat"] not in ("armor", "accessory"):
+            return None
+        if target is not None:
+            if target in SPARE_SLOTS:
+                return target                        # yedek: kuşanılabilir her şey (etkisiz saklama)
+            if target == "accessory" and info["cat"] == "accessory":
+                return target
+            if info["cat"] == "armor" and info["slot"] == target:
+                return target
+            if info["cat"] == "accessory" and target in ACC_SLOTS[info["slot"]]:
+                return target
+            return None
         if info["cat"] == "armor":
             return info["slot"]
-        if info["cat"] == "accessory":
-            slots = ACC_SLOTS[info["slot"]]
-            for s in slots:
-                if self.equipment[s] is None:
-                    return s
-            return slots[0]
-        return None
+        slots = ACC_SLOTS[info["slot"]]
+        for s in slots:
+            if self.equipment[s] is None:
+                return s
+        if self.equipment.get("accessory") is None:
+            return "accessory"                       # v0.5.1: asıl yuvalar doluysa Aksesuar yuvası
+        return slots[0]
 
-    def equip(self, inv_idx):
+    def equip(self, inv_idx, target=None):
         """Envanterdeki zırh/takıyı kuşanır; o yerdeki eski eşya envantere döner."""
         inv = self.inventory
         s = inv.slots[inv_idx]
         if not s:
             return False
-        target = self.equip_slot_for(s[0])
-        if target is None:
-            self.msg("Bu eşya kuşanılamaz.", 1.5)
+        slot = self.equip_slot_for(s[0], target)
+        if slot is None:
+            self.msg("Bu eşya bu yuvaya takılamaz." if target else "Bu eşya kuşanılamaz.", 1.8)
             return False
-        if ITEMS[s[0]]["cat"] == "accessory":
-            for k in ACC_SLOTS[ITEMS[s[0]]["slot"]]:
-                if k != target and self.equipment[k] and self.equipment[k][0] == s[0]:
+        if ITEMS[s[0]]["cat"] == "accessory" and slot not in SPARE_SLOTS:
+            for k in ACC_SLOTS[ITEMS[s[0]]["slot"]] + ("accessory",):
+                if k != slot and self.equipment.get(k) and self.equipment[k][0] == s[0]:
                     self.msg("Aynı takıdan ikisi birden takılamaz.", 2)
                     return False
-        old = self.equipment[target]
-        self.equipment[target] = list(s)
+        old = self.equipment[slot]
+        self.equipment[slot] = list(s)
         inv.slots[inv_idx] = list(old) if old else None
         inv._changed()
-        self.msg("%s kuşanıldı." % ITEMS[s[0]]["name"], 1.5)
+        self.msg("%s %s." % (ITEMS[s[0]]["name"], "yedeğe kondu" if slot in SPARE_SLOTS else "kuşanıldı"), 1.5)
         self.sound("place")
         return True
 
@@ -95,8 +108,8 @@ class CombatMixin:
         """Kuşanılan ekipman, takılar, nitelikler ve iksirlerden gelen toplam değer."""
         total = 0.0
         for s, it in self.equipment.items():
-            if not it:
-                continue
+            if not it or s in SPARE_SLOTS:
+                continue                              # yedek yuvalar etki vermez
             info = ITEMS[it[0]]
             if info.get("durability") and len(it) > 2 and it[2] <= 0:
                 continue                              # kırık ekipman işe yaramaz
@@ -111,7 +124,8 @@ class CombatMixin:
     def defense(self):
         d = 0.0
         for s, it in self.equipment.items():
-            if it and ITEMS[it[0]]["cat"] == "armor" and s != "offhand" and (len(it) < 3 or it[2] > 0):
+            if it and ITEMS[it[0]]["cat"] == "armor" and s != "offhand" and s not in SPARE_SLOTS and \
+                    (len(it) < 3 or it[2] > 0):
                 d += armor_value(it[0], meta_of(it))
         return d + self.stat("def")
 

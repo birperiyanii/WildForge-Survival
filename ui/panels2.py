@@ -88,7 +88,9 @@ class MapPanel(BasePanel):
         self.root_box.spacing = dp(5)
         self.title = title_label("Harita")
         self.root_box.add_widget(self.title)
-        self.status = Label(text="", markup=True, font_size=sp(12), size_hint_y=None, height=dp(18), color=TEXT_LIGHT)
+        self.status = Label(text="", markup=True, font_size=sp(14), size_hint_y=None, height=dp(22), color=TEXT_LIGHT,
+                            halign="left", valign="middle")
+        self.status.bind(size=lambda l, s_: setattr(l, "text_size", s_))
         self.root_box.add_widget(self.status)
         self.view = MapView(self)
         self.root_box.add_widget(self.view)
@@ -102,7 +104,7 @@ class MapPanel(BasePanel):
                 self.layer_btns[d] = b
         for text, fn in (("−", lambda *a: self.zoom_step(-1)), ("+", lambda *a: self.zoom_step(1)),
                          ("Beni Göster", lambda *a: self.center_me())):
-            b = flat_button(text, style="wood", font_size=sp(13 if len(text) > 1 else 18))
+            b = flat_button(text, style="wood", font_size=sp(14 if len(text) > 1 else 20))
             b.bind(on_release=fn)
             row.add_widget(b)
         self.btn_mark = flat_button("İşaret Koy", font_size=sp(12))
@@ -114,13 +116,27 @@ class MapPanel(BasePanel):
         for b in (self.btn_mark, self.btn_erase, close):
             row.add_widget(b)
         self.root_box.add_widget(row)
-        legend = Label(text="[color=ff5050]▲[/color] Sen (ok bakış yönü)  [color=60b0ff]▲[/color] Arkadaşın  "
-                            "[color=ffd040]■[/color] Başlangıç  [color=60b0ff]■[/color] Yatak  "
-                            "[color=c08c4c]■[/color] Mağara girişi  [color=8c66cc]■[/color] Çukur  "
-                            "[color=66e6ff]■[/color] Cevher  [color=ffd94d]■[/color] Sandık  "
-                            "[color=ffffff]■[/color] Senin işaretin  [color=f0a060]·[/color] Yapı",
-                       markup=True, font_size=sp(11), size_hint_y=None, height=dp(18), color=TEXT_LIGHT)
-        legend.text = legend.text.replace("▲", "^").replace("■", "#")
+        # v0.5.1 (görsel 5): renkli kare simgeli lejant
+        legend = BoxLayout(size_hint_y=None, height=dp(24), spacing=dp(4), padding=(dp(8), 0))
+        for col, name in (((1, 0.31, 0.31), "Sen"), ((0.38, 0.69, 1), "Arkadaşın"), ((1, 0.82, 0.25), "Başlangıç"),
+                          ((0.38, 0.69, 1), "Yatak"), ((0.75, 0.55, 0.3), "Mağara"), ((0.55, 0.4, 0.8), "Çukur"),
+                          ((0.4, 0.9, 1), "Cevher"), ((1, 0.85, 0.3), "Sandık"), ((1, 1, 1), "İşaretin"),
+                          ((0.94, 0.63, 0.38), "Yapı")):
+            sq = Widget(size_hint_x=None, width=dp(12))
+            with sq.canvas:
+                Color(0, 0, 0, 1)
+                r0 = Rectangle()
+                Color(*col, 1)
+                r1 = Rectangle()
+            sq.bind(pos=lambda w, v, r0=r0, r1=r1: (setattr(r0, "pos", (w.x, w.center_y - dp(6))),
+                                                    setattr(r1, "pos", (w.x + dp(1.5), w.center_y - dp(4.5)))),
+                    size=lambda w, v, r0=r0, r1=r1: (setattr(r0, "size", (dp(12), dp(12))),
+                                                     setattr(r1, "size", (dp(9), dp(9)))))
+            legend.add_widget(sq)
+            lb = Label(text=name, font_size=sp(12), color=TEXT_LIGHT, size_hint_x=None)
+            lb.bind(texture_size=lambda l, ts: setattr(l, "width", ts[0] + dp(6)))
+            legend.add_widget(lb)
+        legend.add_widget(Widget())
         self.root_box.add_widget(legend)
         self.mode = None
         self.zi = 2
@@ -171,7 +187,7 @@ class MapPanel(BasePanel):
         self.tw, self.th = w, h
         where = "Yüzey" if layer == 0 else "%d. Katman" % layer
         here = "  · buradasın" if layer == g.depth else ""
-        self.title.text = "Harita  [size=13][color=e8dcc0]· %s%s · %d bölge keşfedildi[/color][/size]" % (
+        self.title.text = "Harita  [size=13sp][color=e8dcc0]· %s%s · %d bölge keşfedildi[/color][/size]" % (
             where, here, len(world.explored))
         self.center_me()
 
@@ -374,215 +390,13 @@ class MapPanel(BasePanel):
         elif self.mode == "erase":
             hint = "[color=ffb0a0]Silmek için beyaz işaretine dokun.[/color]"
         else:
-            hint = "Sürükle: kaydır · +/−: yakınlaştır"
+            hint = "[color=d8ccb0]Kontroller:[/color] Sürükle (kaydır) · +/− (yakınlaştır)"
         if not self.status.text.startswith("Dokunduğun") or self.mode:
-            self.status.text = "Sen: X %d, Y %d · %s yöne bakıyorsun · %s" % (rx, ry, dirs[int(ang // 45)], hint)
+            self.status.text = "[color=f0c860]Konum:[/color] X %d, Y %d    [color=f0c860]Bakış yönü:[/color] %s    %s" % (
+                rx, ry, dirs[int(ang // 45)], hint)
 
 
-class JournalPanel(BasePanel):
-    TABS = (("events", "Olaylar"), ("quests", "Görevler"), ("biomes", "Bölgeler"), ("creatures", "Canlılar"),
-            ("items", "Koleksiyon"), ("plants", "Bitkiler"), ("fish", "Balıklar"), ("artifacts", "Eserler"),
-            ("achievements", "Başarımlar"), ("stats", "İstatistik"))
-
-    def __init__(self, screen, **kw):
-        super().__init__(screen, **kw)
-        self.tab = "events"
-        self.root_box.add_widget(title_label("Keşif Günlüğü"))
-        head = GridLayout(cols=5, size_hint_y=None, height=dp(80), spacing=dp(4))    # v0.5.0: iki sıra sekme
-        self.btns = {}
-        for key, text in self.TABS:
-            b = flat_button(text, style="wood", font_size=sp(13))
-            b.bind(on_release=lambda btn, k=key: self._set(k))
-            head.add_widget(b)
-            self.btns[key] = b
-        self.root_box.add_widget(head)
-        self.summary = Label(markup=True, font_size=sp(13), size_hint_y=None, height=dp(22), color=TEXT_LIGHT)
-        self.root_box.add_widget(self.summary)
-        self.sv = ScrollView()
-        self.root_box.add_widget(self.sv)
-        self.root_box.add_widget(self.close_row())
-        self._set("events")
-
-    def _rows(self, rows, empty):
-        box = GridLayout(cols=1, size_hint_y=None, spacing=dp(3))
-        box.bind(minimum_height=box.setter("height"))
-        for txt, h in rows:
-            lbl = Label(text=txt, markup=True, font_size=sp(14), size_hint_y=None, height=dp(h), halign="left",
-                        valign="middle", color=TEXT_LIGHT)
-            lbl.bind(size=lambda l, s_: setattr(l, "text_size", s_))
-            box.add_widget(lbl)
-        if not rows:
-            box.add_widget(Label(text=empty, size_hint_y=None, height=dp(30), color=TEXT_LIGHT))
-        self.sv.add_widget(box)
-
-    def _set_v050(self, key):
-        g = self.game
-        j = g.journal
-        sp_ = self.screen.sprites
-        if key in ("plants", "fish", "artifacts"):
-            grid = GridLayout(cols=6, size_hint_y=None, spacing=dp(6), padding=dp(4))
-            grid.bind(minimum_height=grid.setter("height"))
-            if key == "plants":
-                from game.farming import CROPS
-                ids = list(CROPS)
-                book = j.get("plants", {})
-                for cid in ids:
-                    c = CROPS[cid]
-                    found = cid in book
-                    sub = "+".join({"spring": "İlk", "summer": "Yaz", "autumn": "Son", "winter": "Kış"}[x]
-                                   for x in c["seasons"]) if found else ""
-                    grid.add_widget(self._card(sp_.icon(c["yield"][0]), c["name"] if found else "???", sub, found))
-                self.summary.text = "%d / %d bitki · ekim, mevsim ve hasat bilgisi" % (len(book), len(ids))
-            elif key == "fish":
-                from game.fishing import FISH
-                book = j.get("fish", {})
-                for fid, f in FISH.items():
-                    e = book.get(fid)
-                    sub = ("x%d · en büyük %.1f cm" % (e["n"], e["max"])) if e else ""
-                    grid.add_widget(self._card(sp_.icon("fish_" + fid), f["name"] if e else "???", sub, bool(e)))
-                self.summary.text = "%d / %d balık türü yakalandı" % (len(book), len(FISH))
-            else:
-                from game.archaeology import ARTIFACTS
-                book = j.get("artifacts", {})
-                for aid, a in ARTIFACTS.items():
-                    found = aid in book
-                    grid.add_widget(self._card(sp_.icon(aid), a[0] if found else "???", a[2] if found else "",
-                                               found))
-                self.summary.text = "%d / %d eser bulundu · müzede %d eşya sergileniyor" % (
-                    len(book), len(ARTIFACTS), g.museum_count())
-            self.sv.add_widget(grid)
-            return
-        if key == "achievements":
-            from game.progress import ACH
-            rows = []
-            for aid, cat, name, desc, stat, need, rew in ACH:
-                done = aid in g.achievements
-                have = min(need, g.stat_value(stat))
-                rows.append(("%s [b]%s[/b]  [color=a0a0a0]%s[/color]\n%s  [color=%s]%s[/color]" % (
-                    "[color=f0d060]•[/color]" if done else "[color=707070]•[/color]", name, cat, desc,
-                    "a8f0a0" if done else "e0c070",
-                    ("Açıldı (Gün %d)" % g.achievements[aid]) if done else "%d / %d" % (have, need)), 50))
-            self.summary.text = "%d / %d başarım açıldı" % (len(g.achievements), len(ACH))
-            self._rows(rows, "")
-            return
-        from game.progress import STAT_NAMES
-        rows = []
-        for k, (nm, unit) in STAT_NAMES.items():
-            v = g.stat_value(k)
-            if k == "distance" or k == "boat_distance":
-                txt = "%.1f km" % (v / 1000.0) if v >= 1000 else "%d m" % v
-            elif k == "play_time":
-                txt = "%d sa %d dk" % (v // 60, v % 60)
-            else:
-                txt = "%d%s" % (v, (" " + unit) if unit else "")
-            rows.append(("%s:  [b]%s[/b]" % (nm, txt), 26))
-        rows.append(("Mevsim: [b]%s[/b]  ·  Ev konforu: [b]%d/10[/b] (en iyi %d)" % (
-            g.season_name, g._comfort, g._comfort_best), 26))
-        self.summary.text = "Hayatta kalma istatistikleri"
-        self._rows(rows, "")
-
-    def _set(self, key):
-        self.tab = key
-        for k, b in self.btns.items():
-            nm = "ui_btn" if k == key else "ui_btn_wood"
-            b.background_normal = ui_path(nm)
-        self.sv.clear_widgets()
-        j = self.game.journal
-        sp_ = self.screen.sprites
-        if key in ("plants", "fish", "artifacts", "achievements", "stats"):
-            self._set_v050(key)
-            return
-        if key == "events":
-            box = GridLayout(cols=1, size_hint_y=None, spacing=dp(2))
-            box.bind(minimum_height=box.setter("height"))
-            for day, clock, text in reversed(j["events"]):
-                box.add_widget(Label(text="[color=e0c070]Gün %d · %s[/color]   %s" % (day, clock, text),
-                                     markup=True, font_size=sp(14), size_hint_y=None, height=dp(26),
-                                     halign="left", text_size=(dp(700), None), color=TEXT_LIGHT))
-            if not j["events"]:
-                box.add_widget(Label(text="Henüz kayda değer bir olay yok.", size_hint_y=None, height=dp(30)))
-            self.summary.text = "%d kayıt" % len(j["events"])
-            self.sv.add_widget(box)
-            return
-        if key == "quests":                           # v0.4.0 görevler
-            box = GridLayout(cols=1, size_hint_y=None, spacing=dp(4))
-            box.bind(minimum_height=box.setter("height"))
-            g = self.game
-            act = g.quests["active"]
-            self.summary.text = "%d etkin görev (en fazla 3)  ·  %d tamamlandı  ·  %d köy" % (
-                len(act), g.quests["done"], len(g.vstates))
-            for q in act:
-                npc = g.npcs.get(q["npc"])
-                prog = g.quest_progress(q)
-                done = prog >= q["n"]
-                txt = "[b]%s[/b]  [color=a0a0a0](%s)[/color]\n%s\n[color=%s]İlerleme %d/%d%s[/color]   Ödül: %d Sikke" % (
-                    q["title"], npc.name if npc else "?", q["desc"], "a8f0a0" if done else "e0c070", prog, q["n"],
-                    " — teslim et!" if done else "", q["reward"]["coin"])
-                lbl = Label(text=txt, markup=True, font_size=sp(14), size_hint_y=None, height=dp(70), halign="left",
-                            valign="middle", color=TEXT_LIGHT)
-                lbl.bind(size=lambda l, s_: setattr(l, "text_size", s_))
-                box.add_widget(lbl)
-            if not act:
-                box.add_widget(Label(text="Etkin görevin yok. Köylerdeki NPC'lerle konuşup \"İş var mı?\" diye sor.",
-                                     size_hint_y=None, height=dp(40), color=TEXT_LIGHT))
-            self.sv.add_widget(box)
-            return
-        grid = GridLayout(cols=6, size_hint_y=None, spacing=dp(6), padding=dp(4))
-        grid.bind(minimum_height=grid.setter("height"))
-        if key == "biomes":
-            from game.biomes import BIOME_REV
-            live = [b for b in BIOMES if BIOMES[b].get("since") is not None and BIOMES[b]["since"] <= BIOME_REV]
-            entries = [(b, BIOMES[b]["name"], None) for b in live]
-            planned = [b for b in BIOMES if b not in live]
-            self.summary.text = "%d / %d bölge keşfedildi  ·  [color=a0a0a0]%d bölge sonraki güncellemelerde[/color]" % (
-                len([b for b in j["biomes"] if b in live]), len(entries), len(planned))
-            grid.cols = 3
-            for bid, name, _ in entries:
-                found = bid in j["biomes"]
-                grid.add_widget(self._card(None, name if found else "???",
-                                           "Gün %d" % j["biomes"][bid] if found else "Keşfedilmedi", found))
-        elif key == "creatures":
-            self.summary.text = "%d / %d canlı türü görüldü" % (len(j["creatures"]), len(SPECS))
-            from game.ecosystem import eco, CAT_NAMES, TAME_NAMES
-            for kind, spec in SPECS.items():
-                found = kind in j["creatures"]
-                e_ = eco(kind)
-                sub = ("%s · %s" % (CAT_NAMES[e_["cat"]], {"full": "Evcil", "trust": "Güven", None: "Yabani"}[e_["tame"]])) \
-                    if found else ""
-                grid.add_widget(self._card(sp_.tex.get("%s_0" % kind), spec["name"] if found else "???", sub, found))
-        else:
-            items = sorted(ITEMS, key=lambda i: (CATEGORY_ORDER.index(ITEMS[i]["cat"]), ITEMS[i]["name"]))
-            self.summary.text = "Koleksiyon: %d / %d eşya" % (len([i for i in items if i in j["items"]]), len(items))
-            for it in items:
-                found = it in j["items"]
-                grid.add_widget(self._card(sp_.icon(it), ITEMS[it]["name"] if found else "???",
-                                           CATEGORY_NAMES[ITEMS[it]["cat"]] if found else "", found))
-        self.sv.add_widget(grid)
-
-    def _card(self, tex, name, sub, found):
-        box = BoxLayout(orientation="vertical", size_hint_y=None, height=dp(96), padding=dp(6))
-        with box.canvas.before:
-            Color(1, 1, 1, 1)
-            bg = Rectangle(source=ui_path("ui_slot_sel" if found else "ui_slot"))
-        box.bind(pos=lambda w, v: setattr(bg, "pos", w.pos), size=lambda w, v: setattr(bg, "size", w.size))
-        pic = Widget()
-        if tex is not None:
-            with pic.canvas:
-                Color(1, 1, 1, 1) if found else Color(0, 0, 0, 0.85)
-                r = Rectangle(texture=tex)
-
-            def lay(w, v, r=r, tex=tex):
-                s = min(w.width / tex.width, w.height / tex.height)
-                s = max(1, int(s))
-                r.size = (tex.width * s, tex.height * s)
-                r.pos = (w.center_x - r.size[0] / 2, w.center_y - r.size[1] / 2)
-            pic.bind(pos=lay, size=lay)
-        box.add_widget(pic)
-        box.add_widget(Label(text=name, font_size=sp(12), bold=True, size_hint_y=None, height=dp(18),
-                             color=TEXT_LIGHT if found else (0.6, 0.6, 0.6, 1)))
-        if sub:
-            box.add_widget(Label(text=sub, font_size=sp(10), size_hint_y=None, height=dp(14), color=(0.85, 0.75, 0.55, 1)))
-        return box
+from .journal import JournalPanel  # noqa: E402,F401  (v0.5.1: yeni günlük ui/journal.py)
 
 
 class GameSettingsPanel(BasePanel):

@@ -94,7 +94,7 @@ class MultiplayerScreen(Screen):
         root = menu_layer(self, app.sprites)
         box = wood_box(orientation="vertical", size_hint=(0.96, 0.96), pos_hint={"center_x": 0.5, "center_y": 0.5},
                        padding=(dp(20), dp(12), dp(20), dp(14)), spacing=dp(8))
-        box.add_widget(title("Çok Oyunculu  [size=14](Beta — en fazla 2 oyuncu)[/size]", 22, markup=True))
+        box.add_widget(title("Çok Oyunculu  [size=14sp](Beta — en fazla 2 oyuncu)[/size]", 22, markup=True))
         body = BoxLayout(spacing=dp(12))
         menu_sv = ScrollView(size_hint_x=0.34, do_scroll_x=False)
         menu = GridLayout(cols=1, spacing=dp(5), size_hint_y=None)
@@ -711,7 +711,7 @@ class ChatPanel(ModalView):
             self._refresh()
 
     def _refresh(self):
-        lines = ["[color=8fd0ff]%s[/color] [size=11][color=c8b898]%s[/color][/size]: %s" % (
+        lines = ["[color=8fd0ff]%s[/color] [size=11sp][color=c8b898]%s[/color][/size]: %s" % (
             who, time.strftime("%H:%M", time.localtime(t)), msg.replace("[", "(").replace("]", ")"))
             for who, msg, t in self.sess.chat[-60:]]
         self.log.text = "\n".join(lines) or "[color=c8b898]Henüz mesaj yok. Hızlı mesajları kullanabilirsin.[/color]"

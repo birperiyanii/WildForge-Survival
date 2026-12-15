@@ -151,19 +151,20 @@ class GameScreen(Screen):
             sv.bind(on_release=self._select_hotbar)
             bar.add_widget(sv)
             self.hotbar.append(sv)
+        bar.add_widget(self.btn_bag)             # v0.5.1: 10. yuva çanta düğmesi
         self.hotbar_box = bar
         self.controls = {"joy": self.joy, "act": self.btn_act, "use": self.btn_use, "block": self.btn_block,
-                         "dodge": self.btn_dodge, "build": self.btn_build, "bag": self.btn_bag, "hotbar": bar,
+                         "dodge": self.btn_dodge, "hotbar": bar, "stats": self.stats,
                          "msg": self.msg_lbl, "journal": self.btn_journal,
                          "pause": self.btn_pause, "minimap": self.minimap, "coords": self.coord_plate,
                          "mp": self.mp_plate, "clock": self.clock_plate, "chat": self.btn_chat,
                          "pets": self.btn_pets}
-        for k in ("act", "use", "block", "dodge", "build", "bag", "hotbar"):
+        for k in ("act", "use", "block", "dodge", "hotbar"):
             root.add_widget(self.controls[k])
         self.hint = Label(text="", font_size=sp(12), size_hint=(None, None), size=(dp(460), dp(20)),
                           outline_width=2, outline_color=(0, 0, 0, 1))
         root.add_widget(self.hint)
-        self.build_bar = BuildBar(self, size_hint=(0.6, None), height=dp(160), pos_hint={"center_x": 0.5, "y": 0.01})
+        self.build_bar = BuildBar(self, size_hint=(0.66, None), height=dp(206), pos_hint={"center_x": 0.5, "y": 0.01})
         root.bind(size=lambda *a: self.relayout())
         Clock.schedule_once(lambda dt: self.relayout(), 0)
 
@@ -183,6 +184,8 @@ class GameScreen(Screen):
 
     def hidden_keys(self):
         h = set(self.app.settings.get("hud_hidden") or [])
+        if self.app.settings.get("input_mode") == "kbm":
+            h |= {"joy", "act", "use", "block", "dodge"}     # v0.5.1 klavye/fare: dokunmatik tuşlar gizli
         if getattr(self, "session", None) is None:
             h |= {"mp", "chat"}                      # tek oyunculu: çok oyunculu öğeleri yok
         if not self.app.settings.get("show_coords", True):
@@ -242,16 +245,38 @@ class GameScreen(Screen):
                 rx = min(W * 0.45, cx * W + w.base_r * 2.6)
                 w.pos, w.size = (0, 0), (rx, min(H * 0.6, cy * H + w.base_r * 2.4))
                 w._idle()
+                kb_ = "joy" in hidden                 # klavye/fare modunda sanal çubuk yok
+                w.opacity = 0 if kb_ else 1
+                w.disabled = kb_
+                if kb_:
+                    w.size = (0, 0)
                 continue
             if k == "hotbar":
                 slot = lay["_slot"] * H * sc * bs
                 pad = dp(4)
-                w.size = (slot * HOTBAR + dp(2) * (HOTBAR - 1) + 2 * pad, slot + 2 * pad)
+                n = HOTBAR + 1
+                w.size = (slot * n + dp(2) * (n - 1) + 2 * pad, slot + 2 * pad)
                 w.center = (cx * W, cy * H)
-                w.y = max(0, w.y)
+                self._clamp(w, W, H)
                 self.hint.center_x = w.center_x
                 self.hint.y = w.top + dp(2)
                 show(k, w)
+                continue
+            if k == "stats":                                # v0.5.1: sol üst göstergeler taşınıp boyutlanır
+                st_h = 0.255 * H * sc * ui
+                w.size = (0.52 * H * sc * ui, st_h)
+                w.center = (cx * W, cy * H)
+                self._clamp(w, W, H)
+                self.cond_btn.size = (0.4 * H * sc * ui, 0.075 * H * sc * ui)
+                self.cond_btn.pos = (w.x, w.y - 0.08 * H * sc * ui)
+                vis = k not in hidden
+                for ww in (w, self.cond_btn):
+                    ww.opacity = 1 if vis else 0
+                    ww.disabled = not vis
+                    if not vis:
+                        ww.x = -10 * W
+                w.mode = self.app.settings.get("stat_mode", "icons")
+                w._draw()
                 continue
             if k in BOX_SIZE:
                 bw, bh = BOX_SIZE[k]
@@ -269,16 +294,24 @@ class GameScreen(Screen):
                     if k == "clock":
                         w.base_fs = w.font_size
                         w.fit()
+                self._clamp(w, W, H)
                 show(k, w)
                 continue
             s = BASE_SIZE[k] * H * sc * bs
             w.size = (s, s)
             w.center = (cx * W, cy * H)
+            self._clamp(w, W, H)
             show(k, w)
         self.tags_lbl.size = (0.42 * H, 0.2 * H)
         self.tags_lbl.text_size = self.tags_lbl.size
         self.tags_lbl.font_size = 0.03 * H * ts
         self.tags_lbl.pos = (W - 0.014 * H - self.tags_lbl.width, H * 0.36)
+
+    @staticmethod
+    def _clamp(w, W, H):
+        """v0.5.1 güvenli alan: hiçbir tuş ekranın dışına taşmaz."""
+        w.x = max(0, min(W - w.width, w.x))
+        w.y = max(0, min(H - w.height, w.y))
 
     def edit_layout(self):
         if self.edit is not None or self.game is None:
@@ -293,12 +326,21 @@ class GameScreen(Screen):
         self.edit = None
         self.relayout()
 
+    def tick_interval(self):
+        """v0.5.1 FPS sınırı: 30/60/90/120 ya da 0 (sınırsız, ekranın yenilemesi kadar)."""
+        f = int(self.app.settings.get("fps_limit", 60) or 0)
+        if self.app.settings["quality"] == "low" and f > 30 or f == 0 and self.app.settings["quality"] == "low":
+            f = 30
+        return 0 if f <= 0 else 1.0 / f
+
     def apply_settings(self):
         s = self.app.settings
         self.view.set_options(fov=s["fov"], brightness=s["brightness"], quality=s["quality"])
+        r = max(1, min(5, int(s.get("chunk_radius", 2))))          # v0.5.1 chunk mesafesi
+        C.CHUNK_LOAD_R, C.CHUNK_KEEP_R = r, r + 1
         if getattr(self, "_ev", None) is not None and self.app.sm.current == "game":
             self._ev.cancel()
-            self._ev = Clock.schedule_interval(self.tick, 1 / (30.0 if s["quality"] == "low" else 60.0))
+            self._ev = Clock.schedule_interval(self.tick, self.tick_interval())
         self.relayout()
 
     # ------------------------------------------------------------ yaşam döngüsü
@@ -316,12 +358,12 @@ class GameScreen(Screen):
         self.autosave_t = 0.0
 
     def on_enter(self, *a):
-        Window.bind(on_key_down=self._kdown, on_key_up=self._kup)
+        Window.bind(on_key_down=self._kdown, on_key_up=self._kup, mouse_pos=self._mouse_motion)
         self.apply_settings()
-        self._ev = Clock.schedule_interval(self.tick, 1 / (30.0 if self.app.settings["quality"] == "low" else 60.0))
+        self._ev = Clock.schedule_interval(self.tick, self.tick_interval())
 
     def on_leave(self, *a):
-        Window.unbind(on_key_down=self._kdown, on_key_up=self._kup)
+        Window.unbind(on_key_down=self._kdown, on_key_up=self._kup, mouse_pos=self._mouse_motion)
         if self._ev is not None:
             self._ev.cancel()
             self._ev = None
@@ -356,13 +398,13 @@ class GameScreen(Screen):
         on = (g.build is None) if on is None else on
         g.build_toggle(on)
         if on and self.build_bar.parent is None:
-            for w in (self.hotbar_box, self.hint, self.btn_build, self.btn_bag):
+            for w in (self.hotbar_box, self.hint):
                 w.opacity, w.disabled = 0, True
                 w.x -= 10 * self.root.width
             self.root.add_widget(self.build_bar)
         elif not on and self.build_bar.parent is not None:
             self.root.remove_widget(self.build_bar)
-            for w in (self.hotbar_box, self.hint, self.btn_build, self.btn_bag):
+            for w in (self.hotbar_box, self.hint):
                 w.opacity, w.disabled = 1, False
             self.relayout()
 
@@ -372,17 +414,91 @@ class GameScreen(Screen):
 
     # ------------------------------------------------------------ ana döngü
     def _controls(self):
+        from ui.inputmap import bindings, pressed
+        kb = bindings(self.app.settings)
         mx, my = self.joy.vec
-        for k in self.keys:
-            if k in KEYS_MOVE:
+        ks = self.keys
+        for act, v in (("up", (0, 1)), ("down", (0, -1)), ("left", (-1, 0)), ("right", (1, 0))):
+            if pressed(ks, kb[act]):
+                mx += v[0]
+                my += v[1]
+        for k in ("up", "down", "left", "right"):     # ok tuşları her zaman çalışır
+            if k in ks and k not in kb.values():
                 mx += KEYS_MOVE[k][0]
                 my += KEYS_MOVE[k][1]
-        run = (mx * mx + my * my) > 0.95 ** 2 and self.joy._touch is not None or "shift" in self.keys \
-            or "lshift" in self.keys or "rshift" in self.keys
-        held = self.btn_act.held or self._act_tap or "e" in self.keys or "spacebar" in self.keys
+        run = (mx * mx + my * my) > 0.95 ** 2 and self.joy._touch is not None or pressed(ks, kb["run"])
+        held = self.btn_act.held or self._act_tap or pressed(ks, kb["attack"]) or getattr(self, "_mouse_l", False)
         self._act_tap = False
-        blk = self.btn_block.held or "q" in self.keys
+        blk = self.btn_block.held or pressed(ks, kb["block"]) or getattr(self, "_mouse_r_block", False)
+        g = self.game
+        if getattr(self, "_mouse_pos", None) and self.app.settings.get("input_mode") == "kbm" and g is not None \
+                and g.player is not None and not (mx or my) and self.panel is None:
+            self._face_mouse()                       # fareyle nişan: karakter imlece döner
         return mx, my, run, held, blk
+
+    # ------------------------------------------------------------ v0.5.1 klavye / fare
+    def kbm(self):
+        return self.app.settings.get("input_mode") == "kbm"
+
+    def _face_mouse(self):
+        g = self.game
+        v = self.view
+        mx, my = self._mouse_pos
+        z = v.zoom
+        wx, wy = mx / z + v.cam_x, my / z + v.cam_y
+        p = g.player
+        dx, dy = wx - p.x, wy - p.y
+        if dx * dx + dy * dy < 16:
+            return
+        if abs(dx) > abs(dy):
+            p.dir = "right" if dx > 0 else "left"
+            p.facing = (1.0 if dx > 0 else -1.0, 0.0)
+        else:
+            p.dir = "up" if dy > 0 else "down"
+            p.facing = (0.0, 1.0 if dy > 0 else -1.0)
+
+    def _over_hud(self, pos):
+        for w in list(self.controls.values()) + [self.cond_btn]:
+            if w.opacity > 0 and not w.disabled and w.collide_point(*pos) and w is not self.joy:
+                return True
+        return False
+
+    def on_touch_down(self, t):
+        if self.kbm() and getattr(t, "device", "") == "mouse" and self.panel is None and self.game is not None \
+                and self.edit is None and self.game.build is None:
+            btn = getattr(t, "button", "left")
+            if btn in ("scrollup", "scrolldown"):
+                d = 1 if btn == "scrolldown" else -1
+                self.game.hotbar_index = (self.game.hotbar_index + d) % HOTBAR
+                return True
+            if not self._over_hud(t.pos):
+                self._mouse_pos = t.pos
+                if btn == "left":
+                    self._mouse_l = True
+                    t.grab(self)
+                    return True
+                if btn == "right":
+                    self._face_mouse()
+                    self.game.use_selected()
+                    return True
+        return super().on_touch_down(t)
+
+    def on_touch_move(self, t):
+        if t.grab_current is self:
+            self._mouse_pos = t.pos
+            return True
+        return super().on_touch_move(t)
+
+    def on_touch_up(self, t):
+        if t.grab_current is self:
+            t.ungrab(self)
+            self._mouse_l = False
+            return True
+        return super().on_touch_up(t)
+
+    def _mouse_motion(self, win, pos):
+        if self.kbm():
+            self._mouse_pos = pos
 
     def tick(self, dt):
         g = self.game
@@ -468,6 +584,12 @@ class GameScreen(Screen):
             self.open_panel(PetsPanel(self, focus=arg))
         elif kind == "village" and arg in g.vstates:
             self.open_panel(VillagePanel(self, arg))
+
+    def open_market(self):
+        if self.game is not None and not getattr(self.game, "is_client", False):
+            from ui.panels6 import MarketPanel
+            p = MarketPanel(self.app, game=self.game)
+            self.open_panel(p)
 
     def open_character(self):
         if self.game is not None and not getattr(self.game, "is_client", False):
@@ -622,7 +744,7 @@ class GameScreen(Screen):
         if boss:
             from game.bosses import BOSSES
             self.boss_bar.opacity = 1
-            self.boss_lbl.text = "%s  [size=12]%d. aşama[/size]" % (BOSSES[boss.bid]["name"], boss.phase + 1)
+            self.boss_lbl.text = "%s  [size=12sp]%d. aşama[/size]" % (BOSSES[boss.bid]["name"], boss.phase + 1)
             w = self.boss_hp
             self._bhp_bg.pos, self._bhp_bg.size = w.pos, w.size
             self._bhp.pos = w.pos
@@ -700,22 +822,39 @@ class GameScreen(Screen):
             else:
                 self.open_panel(PauseMenu(self))
             return True
+        if getattr(self, "_capture", None) is not None:     # tuş atama bekleniyor (Ayarlar > Kontroller)
+            cb = self._capture
+            self._capture = None
+            cb(name)
+            return True
         self.keys.add(name)
         if self.panel is None and self.game:
-            act = {"f": lambda: self.game.use_selected(), "i": lambda: self.open_panel(InventoryPanel(self)),
-                   "c": lambda: self.open_panel(CraftPanel(self)), "h": lambda: self.open_panel(HealthPanel(self)),
-                   "m": lambda: self.open_panel(MapPanel(self)), "j": lambda: self.open_panel(JournalPanel(self)),
-                   "b": lambda: self.toggle_build(), "k": lambda: self.open_panel(InventoryPanel(self)),
-                   "x": lambda: self.game.dodge(*self.joy.vec)}
-            if name in "123456" and len(name) == 1:
+            from ui.inputmap import bindings
+            kb = bindings(self.app.settings)
+            acts = {"use": lambda: self.game.use_selected(), "inventory": lambda: self.open_panel(InventoryPanel(self)),
+                    "craft": lambda: self.open_panel(CraftPanel(self)),
+                    "health": lambda: self.open_panel(HealthPanel(self)),
+                    "map": lambda: self.open_panel(MapPanel(self)), "journal": lambda: self.open_panel(JournalPanel(self)),
+                    "build": lambda: self.toggle_build(), "dodge": lambda: self.game.dodge(*self._move_vec()),
+                    "pets": lambda: self.open_pets()}
+            by_key = {v: a for a, v in kb.items() if a in acts or a == "rotate"}
+            if len(name) == 1 and name in "123456789":
                 self.game.hotbar_index = int(name) - 1
-            elif name in act:
-                act[name]()
-            elif name == "r" and self.game.build is not None:
+            elif name == "0":
+                self.open_panel(InventoryPanel(self))         # 10. yuva = çanta
+            elif name == "k":
+                self.open_panel(InventoryPanel(self))
+            elif by_key.get(name) == "rotate" and self.game.build is not None:
                 self.game.build_rotate()
+            elif by_key.get(name) in acts:
+                acts[by_key[name]]()
             elif name == "enter" and self.game.build is not None:
                 self.build_bar._confirm()
         return False
+
+    def _move_vec(self):
+        mx, my, *_ = self._controls()
+        return (mx, my) if (mx or my) else self.joy.vec
 
     def _kup(self, win, key, *a):
         self.keys.discard(KEYNAMES.get(key, ""))
@@ -728,10 +867,39 @@ class GameScreen(Screen):
         try:
             self.app.store.save(self.world_id, self.game.to_save())
             self.autosave_t = 0.0
+            self.write_cover()
             if not quiet:
                 self.game.msg("Oyun kaydedildi.")
         except OSError as e:
             self.game.msg("Kayıt başarısız: %s" % e, 4)
+
+    def write_cover(self):
+        """v0.5.1 kayıtlı dünya kapak resmi: oyuncunun çevresinin küçük haritası (96×60)."""
+        g = self.game
+        try:
+            from ui.sprites import MAP_COLORS
+            w = getattr(g, "surface", g.world)
+            p = g.player
+            if getattr(g, "depth", 0):
+                cx, cy = getattr(g, "_surface_pos", (p.x, p.y))
+            else:
+                cx, cy = p.x, p.y
+            tx0, ty0 = int(cx // 32) - 72, int(cy // 32) + 45
+            W_, H_ = 96, 60
+            rows = []
+            for y in range(H_):
+                r = bytearray()
+                for x in range(W_):
+                    t = w.tile_at(tx0 + int(x * 1.5), ty0 - int(y * 1.5))
+                    c = MAP_COLORS.get(t, (60, 60, 60))
+                    r += bytes(c)
+                rows.append(r)
+            for dy in range(-1, 2):                      # oyuncunun yeri
+                for dx in range(-1, 2):
+                    rows[H_ // 2 + dy][(W_ // 2 + dx) * 3:(W_ // 2 + dx) * 3 + 3] = bytes((240, 200, 60))
+            self.app.store.write_cover(self.world_id, W_, H_, rows)
+        except Exception:
+            pass                                          # kapak resmi isteğe bağlı: oyunu asla durdurmaz
 
     def load_game(self):
         data = self.app.store.load(self.world_id) if self.world_id else None
@@ -763,7 +931,10 @@ class GameScreen(Screen):
 DEFAULT_SETTINGS = {"volume": 0.6, "sound_on": True, "sfx_combat": True, "quality": "medium", "brightness": 1.0,
                     "fov": 1.0, "show_fps": False, "show_coords": True, "left_handed": False, "button_scale": 1.0,
                     "layout": None, "player_name": "", "big_buttons": False, "hud_hidden": [],
-                    "ui_scale": 1.0, "text_scale": 1.0}
+                    "ui_scale": 1.0, "text_scale": 1.0,
+                    # v0.5.1
+                    "stat_mode": "icons", "fps_limit": 60, "chunk_radius": 2, "input_mode": "touch",
+                    "keybinds": {}}
 
 
 class WildForgeApp(App):
@@ -872,12 +1043,38 @@ class WildForgeApp(App):
                 snd.stop()
             snd.play()
 
+    def rebuild_screens(self):
+        """v0.5.1: arayüz/yazı boyutu değişince menü ekranları yeni ölçüyle baştan kurulur (her ekran aynı anda
+        aynı ölçüyü kullansın). Oyun ekranı yeniden yerleşir; açık pencereler yeni ölçüyle yeniden açılır."""
+        cur = self.sm.current
+        makers = {"menu": lambda: MenuScreen(self), "enter": lambda: EnterScreen(self),
+                  "about": lambda: AboutScreen(self)}
+        try:
+            from ui.multiplayer import MultiplayerScreen
+            makers["mp"] = lambda: MultiplayerScreen(self)
+        except ImportError:
+            pass
+        for name, mk in makers.items():
+            if not self.sm.has_screen(name) or name == cur and name == "mp":
+                continue                          # açık çok oyunculu ekranı (bağlantı durumu) bozulmasın
+            old = self.sm.get_screen(name)
+            new = mk()
+            self.sm.remove_widget(old)
+            self.sm.add_widget(new)
+            setattr(self, {"menu": "menu", "enter": "enter", "about": "about", "mp": "mp"}[name], new)
+        if cur in makers:
+            self.sm.current = cur
+        gs = self.game_screen
+        if gs.game is not None:
+            gs.relayout()
+
     def set_setting(self, key, value):
         self.settings[key] = value
         if key in ("ui_scale", "text_scale"):
             apply_ui_scale(self.settings.get("ui_scale", 1.0), self.settings.get("text_scale", 1.0))
+            Clock.schedule_once(lambda dt: self._rescale_now(), 0)
         if key in ("left_handed", "button_scale", "layout", "fov", "brightness", "quality", "hud_hidden",
-                   "show_coords", "ui_scale", "text_scale"):
+                   "show_coords", "ui_scale", "text_scale", "stat_mode", "fps_limit", "chunk_radius", "input_mode"):
             gs = self.game_screen
             if gs.panel is None and gs.game is not None:
                 gs.apply_settings()
@@ -888,6 +1085,23 @@ class WildForgeApp(App):
                 json.dump(self.settings, f)
         except OSError:
             pass
+
+    def _rescale_now(self):
+        from kivy.uix.modalview import ModalView
+        reopen = None
+        for w in list(Window.children):
+            if isinstance(w, OptionsPanel):
+                reopen = (w.screen, getattr(w, "tab", "video"))
+                w.dismiss()
+            elif isinstance(w, ModalView):
+                w.dismiss()                      # diğer pencereler yeni ölçüyle yeniden açılır
+        self.rebuild_screens()
+        if reopen is not None:
+            p = OptionsPanel(self, reopen[0])
+            p.show(reopen[1])
+            if reopen[0] is self.game_screen:
+                p.bind(on_dismiss=lambda *a: self.game_screen.apply_settings())
+            p.open()
 
     def open_settings(self, screen):
         gs = self.game_screen
@@ -908,10 +1122,16 @@ class WildForgeApp(App):
             pass
 
     # -------------------------------------------------------- dünya açma (yükleme ekranıyla)
-    def create_world(self, name, seed, mode):
+    def open_market_menu(self):
+        """Ana menü > Market: kayıtlı dünyalar sekmesine gider (her dünyanın kendi sikkesi vardır)."""
+        self.enter.tab = "saved"
+        self.goto("enter")
+        Clock.schedule_once(lambda dt: setattr(self.enter.heading, "text", "Market: bir dünya seç"), 0.15)
+
+    def create_world(self, name, seed, mode, options=None):
         def gen():
             yield 0.1, "Dünya oluşturuluyor…"
-            g = Game(seed=seed, mode=mode, name=name)
+            g = Game(seed=seed, mode=mode, name=name, options=options)
             yield 0.7, "Çevre hazırlanıyor…"
             wid = self.store.new_id(g.world_name)
             yield 0.85, "Kaydediliyor…"

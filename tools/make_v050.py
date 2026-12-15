@@ -874,6 +874,37 @@ def make_ui():
     ui_icon("leaf", lambda c: (c.blob(8, 8, 5, 7, W_, light=0.85, noise=0), c.line(8, 2, 8, 15, hexc("8a8a8a"))))
     ui_icon("trophy", lambda c: (c.blob(8, 6, 5, 4.5, W_, light=0.85, noise=0), c.rect(7, 10, 9, 12, W_[2]),
                                  c.rect(4, 13, 12, 14, W_[3])))
+    K_ = hexc("8a8a8a")
+    ui_icon("list", lambda c: [(c.rect(2, y, 4, y + 2, W_[3]), c.rect(6, y, 14, y + 1, W_[2])) for y in (2, 7, 12)])
+    ui_icon("search", lambda c: (c.blob(6.5, 6.5, 4.5, 4.5, W_, light=0.8, noise=0), c.blob(6.5, 6.5, 2.6, 2.6,
+                                 ramp("4a4a4a", "6a6a6a"), light=0.5, noise=0), c.line(10, 10, 14, 14, W_[3]),
+                                 c.line(11, 10, 15, 14, W_[2])))
+    ui_icon("food", lambda c: (c.blob(7, 7, 5, 4.5, W_, light=0.85, noise=0), c.line(10, 10, 14, 14, W_[2]),
+                               c.line(13, 12, 15, 11, W_[3]), c.line(13, 12, 12, 15, W_[3])))
+    ui_icon("fish", lambda c: (c.blob(7, 8, 5.5, 3.2, W_, light=0.85, noise=0), c.line(12, 8, 15, 5, W_[2]),
+                               c.line(12, 8, 15, 11, W_[2]), c.put(4, 7, K_)))
+    ui_icon("scroll", lambda c: (c.rect(3, 3, 12, 13, W_[2]), c.rect(2, 2, 13, 3, W_[3]), c.rect(2, 13, 13, 14, W_[3]),
+                                 [c.hline(5, 10, y, K_) for y in (6, 8, 10)]))
+    ui_icon("chart", lambda c: (c.rect(2, 10, 4, 14, W_[2]), c.rect(6, 6, 8, 14, W_[3]), c.rect(10, 2, 12, 14, W_[3]),
+                                c.hline(1, 14, 15, W_[1])))
+    ui_icon("compass", lambda c: (c.blob(8, 8, 6.5, 6.5, W_, light=0.8, noise=0), c.line(8, 3, 8, 8, hexc("c03030")),
+                                  c.line(8, 8, 8, 13, K_), c.put(8, 8, K_)))
+    ui_icon("relic", lambda c: (c.blob(8, 9, 4.5, 5.5, W_, light=0.8, noise=0), c.rect(6, 2, 10, 4, W_[2]),
+                                c.put(7, 8, K_), c.put(9, 8, K_)))
+    ui_icon("save", lambda c: (c.rect(2, 2, 13, 13, W_[2]), c.rect(4, 2, 11, 6, W_[3]), c.rect(5, 9, 10, 13, W_[1])))
+    ui_icon("reload", lambda c: (c.blob(8, 8, 6, 6, W_, light=0.8, noise=0), c.blob(8, 8, 3.5, 3.5,
+                                 ramp("3a3a3a", "4a4a4a"), light=0.5, noise=0), c.rect(11, 2, 14, 5, W_[3])))
+    ui_icon("exit", lambda c: (c.rect(2, 2, 9, 14, W_[2]), c.rect(4, 4, 7, 12, ramp("3a3a3a", "4a4a4a")[1]),
+                               c.line(8, 8, 14, 8, W_[3]), c.line(12, 6, 14, 8, W_[3]), c.line(12, 10, 14, 8, W_[3])))
+    ui_icon("rotate", lambda c: (c.blob(8, 8, 6, 6, W_, light=0.8, noise=0), c.blob(8, 8, 3.5, 3.5,
+                                 ramp("3a3a3a", "4a4a4a"), light=0.5, noise=0), c.rect(1, 6, 4, 9, W_[3])))
+    ui_icon("store", lambda c: (c.rect(2, 7, 13, 14, W_[2]), c.rect(1, 3, 14, 7, W_[3]),
+                                [c.vline(x, 3, 7, K_) for x in (4, 8, 12)], c.rect(6, 10, 9, 14, K_)))
+    ui_icon("keyboard", lambda c: (c.rect(1, 4, 14, 12, W_[2]), [c.put(x, y, K_) for x in (3, 6, 9, 12)
+                                                                for y in (6, 8)], c.hline(4, 11, 10, K_)))
+    ui_icon("edit", lambda c: (c.line(3, 13, 12, 4, W_[3]), c.line(4, 13, 13, 4, W_[2]), c.put(2, 14, W_[1])))
+    ui_icon("bluetooth", lambda c: (c.vline(8, 1, 14, W_[3]), c.line(8, 1, 12, 5, W_[3]), c.line(12, 5, 4, 11, W_[3]),
+                                    c.line(8, 14, 12, 10, W_[3]), c.line(12, 10, 4, 4, W_[3])))
     ui_icon("person", lambda c: (c.blob(8, 5, 3.5, 3.5, W_, light=0.85, noise=0), c.blob(8, 13, 6, 4, W_, light=0.85,
                                                                                          noise=0, flat_bottom=14)))
 

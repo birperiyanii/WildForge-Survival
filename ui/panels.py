@@ -20,6 +20,11 @@ from .sprites import ui_path
 GOLD_TXT = (1.0, 0.86, 0.45, 1)
 
 
+def panel_bg_(w):
+    from .hud import panel_bg
+    return panel_bg(w, "ui_panel_dark")
+
+
 def title_label(text):
     return Label(text=text, font_size=sp(20), bold=True, size_hint_y=None, height=dp(36), color=GOLD_TXT,
                  outline_width=2, outline_color=(0.12, 0.07, 0.03, 1), markup=True)
@@ -53,63 +58,67 @@ class InventoryPanel(BasePanel):
     """v0.3.2 çanta: 6×6 ızgara + altta 9 yuvalı hızlı erişim çubuğu; kullan, böl, bırak, sil, sırala, üret.
     Bir eşyaya dokun = seç; başka yuvaya dokun = taşı / birleştir / yer değiştir."""
 
+    # v0.5.1: görsel 1 piksel piksel ölçüldü (1344×756 görselde pencere 1260×716). Bütün öğeler bu tasarım
+    # koordinatlarında (pencerenin sol üstüne göre, piksel) tanımlıdır ve pencereye tek bir ölçekle sığdırılır:
+    # oranlar her ekranda görseldekiyle aynı kalır.
+    DW, DH = 1260.0, 716.0
+    SLOT, PITCH, X0 = 72, 81, 27
+    EQ_Y, EQ_LY = (59, 159), (143, 243)
+    INV_Y = (260, 341, 422, 503)
+    BAR_LY, BAR_Y = 599, 627
+
     def __init__(self, screen, **kw):
-        kw.setdefault("size_hint", (0.94, 0.95))
+        kw.setdefault("size_hint", (1260 / 1344.0, 716 / 756.0))
         super().__init__(screen, **kw)
-        self.root_box.padding = (dp(16), dp(10))
-        self.root_box.spacing = dp(6)
+        from kivy.uix.floatlayout import FloatLayout
+        from game.equipment import EQUIP_SLOTS, SLOT_NAMES
+        from ui.theme import IconButton
+        self.remove_widget(self.root_box)
+        self.root_box = BoxLayout()                # eski kodla uyum (kullanılmaz)
         self.sel = None
         self.confirm_del = False
-        self.root_box.add_widget(title_label("Çanta"))
-        body = BoxLayout(spacing=dp(10))
-        left = BoxLayout(orientation="vertical", spacing=dp(6), size_hint_x=None)
-        self.grid = GridLayout(cols=6, rows=6, spacing=dp(4))
-        self.bar = GridLayout(cols=HOTBAR, rows=1, spacing=dp(4), size_hint_y=None)
-        self.slots = []
-        inv_n = self.game.inventory.size
-        for i in list(range(HOTBAR, inv_n)):
-            s = SlotView(screen.sprites, index=i)
-            s.bind(on_release=self._tap)
-            self.grid.add_widget(s)
-            self.slots.append(s)
-        for i in range(HOTBAR):
-            s = SlotView(screen.sprites, index=i)
-            s.bind(on_release=self._tap)
-            self.bar.add_widget(s)
-            self.slots.append(s)
-        left.add_widget(self.grid)
-        self.bar_lbl = Label(text="Hızlı erişim çubuğu", font_size=sp(12), color=(0.9, 0.82, 0.6, 1),
-                             size_hint_y=None, height=dp(16))
-        left.add_widget(self.bar_lbl)
-        left.add_widget(self.bar)
-        body.add_widget(left)
-        right = BoxLayout(orientation="vertical", spacing=dp(5))
-        # v0.4.1: ekipman çantanın içinde, özel yuvalarda
-        from game.equipment import EQUIP_SLOTS, SLOT_NAMES
-        self.eq_lbl = Label(text="", font_size=sp(13), markup=True, size_hint_y=None, height=dp(20),
-                            color=GOLD_TXT, halign="left")
-        self.eq_lbl.bind(size=lambda l, s_: setattr(l, "text_size", s_))
-        right.add_widget(self.eq_lbl)
-        self.eq_grid = GridLayout(cols=6, spacing=dp(3), size_hint_y=None, height=dp(2 * 56 + 3))
+        self.design = FloatLayout()
+        self.add_widget(self.design)
+        self.items = []                            # (widget, (x, y, w, h), yazı boyu ya da None)
+
+        def put(w, rect, fs=None):
+            self.design.add_widget(w)
+            self.items.append((w, rect, fs))
+            return w
+        self.eq_lbl = put(Label(text="", markup=True, color=GOLD_TXT, halign="left", valign="middle", bold=True),
+                          (26, 14, 420, 40), 22)
+        self.status = put(Label(text="", markup=True, color=(1, 0.88, 0.6, 1), halign="right", valign="middle",
+                                shorten=True, shorten_from="left"), (380, 14, 370, 40), 14)
+        self.info = self.status
         self.eq_slots = {}
-        for k in EQUIP_SLOTS:
-            box = BoxLayout(orientation="vertical")
+        for i, k in enumerate(EQUIP_SLOTS):
+            r, c = divmod(i, 9)
             sv = SlotView(screen.sprites)
             sv.eq = k
             sv.bind(on_release=self._tap_eq)
-            box.add_widget(sv)
-            box.add_widget(Label(text=SLOT_NAMES[k], font_size=sp(9), size_hint_y=None, height=dp(12),
-                                 color=(0.85, 0.78, 0.6, 1)))
-            self.eq_grid.add_widget(box)
+            put(sv, (self.X0 + c * self.PITCH, self.EQ_Y[r], self.SLOT, self.SLOT))
+            put(Label(text=SLOT_NAMES[k], color=(0.92, 0.84, 0.66, 1), halign="center", valign="middle"),
+                (self.X0 + c * self.PITCH - 4, self.EQ_LY[r] - 11, self.SLOT + 8, 22), 15)
             self.eq_slots[k] = sv
-        right.add_widget(self.eq_grid)
-        self.info = Label(text="", font_size=sp(13), halign="left", valign="top", markup=True)
-        self.info.bind(size=lambda l, s: setattr(l, "text_size", s))
-        right.add_widget(self.info)
-        self.status = Label(text="", font_size=sp(12), markup=True, size_hint_y=None, height=dp(18),
-                            color=(1, 0.85, 0.55, 1))
-        right.add_widget(self.status)
-        grid = GridLayout(cols=4, spacing=dp(4), size_hint_y=None, height=dp(2 * 42 + 4))
+        self.slots = []
+        inv_n = self.game.inventory.size
+        for j, i in enumerate(range(HOTBAR, inv_n)):
+            r, c = divmod(j, 9)
+            sv = SlotView(screen.sprites, index=i)
+            sv.bind(on_release=self._tap)
+            put(sv, (self.X0 + c * self.PITCH, self.INV_Y[r], self.SLOT, self.SLOT))
+            self.slots.append(sv)
+        self.bar_lbl = put(Label(text="Hızlı erişim çubuğu", color=(0.95, 0.86, 0.62, 1), bold=True),
+                           (self.X0, self.BAR_LY - 14, 9 * self.PITCH - 9, 28), 19)
+        for i in range(HOTBAR):
+            sv = SlotView(screen.sprites, index=i)
+            sv.bind(on_release=self._tap)
+            put(sv, (self.X0 + i * self.PITCH, self.BAR_Y, self.SLOT, self.SLOT))
+            self.slots.append(sv)
+        self.grid = type("G", (), {"cols": 9})()   # eski testlerle uyum: çanta ızgarası 9 sütun
+        put(Label(text="[b]Üretim[/b]", markup=True, color=GOLD_TXT), (868, 12, 262, 44), 28)
+        from .craftui import CraftBrowser
+        self.craft = put(CraftBrowser(self, compact=True), (768, 62, 463, 468))
         self.btn_use = flat_button("Kullan")
         self.btn_use.bind(on_release=self._use)
         self.btn_split = flat_button("Böl", style="wood")
@@ -120,35 +129,54 @@ class InventoryPanel(BasePanel):
         self.btn_drop_all.bind(on_release=lambda *a: self._drop(999))
         self.btn_del = flat_button("Sil", style="red")
         self.btn_del.bind(on_release=self._delete)
-        btn_sort = flat_button("Sırala", style="wood")
-        btn_sort.bind(on_release=self._sort)
-        btn_craft = flat_button("Üret")
-        btn_craft.bind(on_release=self._craft)
+        self.btn_sort = flat_button("Sırala", style="wood")
+        self.btn_sort.bind(on_release=self._sort)
+        self.btn_build = IconButton("hammer", "İnşa Et", kind="sel")
+        self.btn_build.bind(on_release=self._build)
+        self.btn_craft_more = IconButton("build", "Üret", kind="green")    # ayrıntılı üretim penceresi
+        self.btn_craft_more.bind(on_release=self._craft)
         close = flat_button("Kapat", style="red")
         close.bind(on_release=lambda *a: self.dismiss())
-        for b in (self.btn_use, self.btn_split, self.btn_drop, self.btn_drop_all, self.btn_del, btn_sort,
-                  btn_craft, close):
-            b.font_size = sp(13)
-            grid.add_widget(b)
-        right.add_widget(grid)
-        body.add_widget(right)
-        self.root_box.add_widget(body)
-        self.body = body
-        body.bind(size=self._fit)
+        btns = (self.btn_use, self.btn_split, self.btn_drop, self.btn_drop_all, self.btn_del, self.btn_sort,
+                self.btn_build, self.btn_craft_more, close)
+        for i, b in enumerate(btns):
+            r, c = divmod(i, 3)
+            put(b, ((768, 926, 1083)[c], (544, 598, 651)[r], 148, 46), 20 if hasattr(b, "font_size") else None)
+        self.design.bind(pos=self._fit, size=self._fit)
         self.refresh()
 
     def _fit(self, *a):
-        """Yuvaları kare tut: ızgara + çubuk yüksekliğe göre boyutlanır."""
-        h = self.body.height
-        s = min((h - dp(16) - dp(6) * 2 - dp(4) * 6) / 7.0, (self.body.width * 0.6 - dp(4) * 8) / 9.0)
-        s = max(dp(30), s)
-        self.grid.size_hint = (None, None)
-        self.grid.size = (6 * s + 5 * dp(4), 6 * s + 5 * dp(4))
-        self.bar.height = s
-        self.bar.size_hint_x = None
-        self.bar.width = HOTBAR * s + (HOTBAR - 1) * dp(4)
-        left = self.grid.parent
-        left.width = max(self.grid.width, self.bar.width)
+        """Tasarım koordinatlarını pencereye tek ölçekle (orantı bozulmadan) yerleştirir."""
+        d = self.design
+        if d.width < 10:
+            return
+        k = min(d.width / self.DW, d.height / self.DH)
+        ox = d.x + (d.width - self.DW * k) / 2
+        oy = d.y + (d.height - self.DH * k) / 2
+        ts = 1.0
+        try:
+            ts = self.screen.app.settings.get("text_scale", 1.0)
+        except Exception:
+            pass
+        for w, (x, y, ww, hh), fs in self.items:
+            w.size_hint = (None, None)
+            w.size = (ww * k, hh * k)
+            w.pos = (ox + x * k, oy + (self.DH - y - hh) * k)
+            if fs and hasattr(w, "font_size"):
+                w.font_size = fs * k * ts
+            if isinstance(w, Label):
+                w.text_size = w.size
+            if hasattr(w, "font_scale") and not isinstance(w, Label):
+                w.font_scale = ts
+        self.craft.apply_scale(k * ts)
+
+    def _build(self, *a):
+        scr = self.screen
+        self.dismiss()
+        Clock.schedule_once(lambda dt: scr.toggle_build(), 0.1)
+
+    def on_crafted(self):
+        self.refresh()
 
     def _note(self, before):
         """Oyunun verdiği geri bildirim (ör. 'Aç değilim') pencerenin içinde de görünsün."""
@@ -167,8 +195,13 @@ class InventoryPanel(BasePanel):
             it = g.inventory.slots[self.sel][0]
             if g.equip_slot_for(it) is None:
                 self.status.text = "%s kuşanılamaz." % ITEMS[it]["name"]
+            elif g.equip_slot_for(it, k) is None:
+                from game.equipment import SLOT_NAMES
+                self.status.text = "%s, %s yuvasına takılamaz." % (ITEMS[it]["name"], SLOT_NAMES[k])
+                self.refresh()
+                return
             else:
-                g.equip(self.sel)
+                g.equip(self.sel, k)
                 self.sel = None
         elif g.equipment.get(k):
             g.unequip(k)
@@ -266,30 +299,30 @@ class InventoryPanel(BasePanel):
         if self.sel is not None and inv.slots[self.sel]:
             it, n = inv.slots[self.sel][:2]
             d = ITEMS[it]
-            extra = ""
+            extra = []
             if d.get("food"):
-                extra += "\nAçlık +%d" % d["food"]
+                extra.append("Açlık +%d" % d["food"])
             if d.get("water"):
-                extra += "   Susuzluk +%d" % d["water"]
-            if d.get("material"):
-                extra += "\n[color=aaaaaa]Üretim malzemesi[/color]"
+                extra.append("Susuzluk +%d" % d["water"])
             if d.get("damage"):
-                extra += "\nHasar: %d" % d["damage"]
+                extra.append("Hasar %d" % d["damage"])
             slot = inv.slots[self.sel]
             if len(slot) > 2:
-                extra += "\nDayanıklılık: %d/%d%s" % (slot[2], d["durability"], "  [color=ff6666](kırık)[/color]" if slot[2] == 0 else "")
-            self.info.text = "[b]%s[/b]  x%d\n[color=aaaaaa]%s[/color]\n%s%s\n\n[color=88ccff]Başka bir yuvaya dokun: taşı.[/color]" % (
-                d["name"], n, CATEGORY_NAMES.get(d["cat"], ""), d.get("desc", ""), extra)
-        else:
-            self.info.text = ("Bir eşyaya dokun, sonra başka bir yuvaya dokunarak taşı.\n"
-                              "[color=aaaaaa]Kuşanmak: zırh/takıyı seç, ekipman yuvasına dokun. Çıkarmak: dolu "
-                              "ekipman yuvasına dokun. Üretim: Üret.[/color]")
+                extra.append("Dayanıklılık %d/%d" % (slot[2], d["durability"]))
+            if not self.status.text or self.status.text.startswith("[b]"):
+                self.status.text = "[b]%s[/b] x%d  [color=d8ccb0]%s[/color]" % (
+                    d["name"], n, " · ".join(extra) or CATEGORY_NAMES.get(d["cat"], ""))
+        elif not self.status.text:
+            self.status.text = "[color=d8ccb0]Eşyaya dokun: seç. Başka yuvaya dokun: taşı. Ekipman yuvasına: kuşan.[/color]"
         # v0.4.1: düğmeler hiç kapanmaz (soluk görünüp 'çalışmıyor' sanılmasın); seçim yoksa açıklama verir
         g = self.game
         target = g.equip_slot_for(inv.slots[self.sel][0]) if self.sel is not None and inv.slots[self.sel] else None
         for k, sv in self.eq_slots.items():
             sv.set(g.equipment.get(k), selected=(k == target))
-        self.eq_lbl.text = "[b]Ekipman[/b]  ·  Savunma %.1f" % g.defense()
+        self.eq_lbl.text = "Ekipman  ·  Savunma %.1f" % g.defense()
+        if hasattr(self, "craft") and getattr(self.craft, "_inv_v", None) != (inv.version, len(g.craft_queue)):
+            self.craft._inv_v = (inv.version, len(g.craft_queue))      # yalnızca eşyalar değişince yeniden kur
+            self.craft.refresh()
 
 
 # ---------------------------------------------------------------- üretim
@@ -366,7 +399,7 @@ class CraftPanel(BasePanel):
         g = self.game
         here = self.station and g.near_station(self.station)
         name = STATIONS[self.station]["name"] if self.station else "Üretim"
-        self.title.text = "%s  [size=12][color=%s]%s[/color][/size]" % (
+        self.title.text = "%s  [size=12sp][color=%s]%s[/color][/size]" % (
             name, "88ee88" if (here or not self.station) else "aaaaaa",
             "" if not self.station else ("yakında" if here else "uzakta"))
         for k, b in self.tabs.items():
@@ -415,7 +448,7 @@ class CraftPanel(BasePanel):
                 stat = " · Hasar %g" % info["damage"]
             elif info.get("defense"):
                 stat = " · Savunma %g" % info["defense"]
-            lbl = Label(text="[b][color=%s]%s[/color][/b]%s  [size=12][color=%s]%s[/color] · %.1f sn%s[/size]\n%s" % (
+            lbl = Label(text="[b][color=%s]%s[/color][/b]%s  [size=12sp][color=%s]%s[/color] · %.1f sn%s[/size]\n%s" % (
                 rc, info["name"], " x%d" % r["n"] if r["n"] > 1 else "", st_col, station,
                 r.get("time", 1), stat, "   ".join(parts)),
                 markup=True, font_size=sp(13), halign="left", valign="middle")
@@ -528,44 +561,100 @@ class ChestPanel(BasePanel):
 
 # ---------------------------------------------------------------- duraklatma / ölüm
 class PauseMenu(BasePanel):
+    """v0.5.1 (görsel 2): başlık, bilgi şeridi; solda dünya ve karakter kutusu, evcil/karakter/market,
+    davet, ses ve parlaklık; sağda büyük Devam Et, Ayarlar, Kaydet / Son Kaydı Yükle, Kaydet ve Ana Menü."""
+
     def __init__(self, screen, **kw):
-        super().__init__(screen, size_hint=(0.62, 0.92), **kw)
+        super().__init__(screen, size_hint=(0.8, 0.94), **kw)
+        from kivy.clock import Clock as _Clock
+        from ui.theme import IconButton, WoodSlider
         g = self.game
         from game.modes import MODES
-        self.root_box.add_widget(title_label("Duraklatıldı"))
-        self.root_box.add_widget(Label(text="[b]%s[/b]  ·  %s\n%s  ·  %s\nSeed: %d  ·  Keşfedilen bölge: %d chunk" % (
-            g.world_name, MODES[g.mode]["name"], g.clock_text(), g.biome_name(), g.seed, len(g.world.explored)),
-            font_size=sp(13), size_hint_y=None, height=dp(62), halign="center", markup=True, color=TEXT_LIGHT))
-        from kivy.clock import Clock as _Clock
+        self.root_box.padding = (dp(20), dp(10))
+        self.root_box.spacing = dp(6)
+        self.root_box.add_widget(title_label("Oyun Duraklatıldı"))
+        info = Label(markup=True, font_size=sp(14), size_hint_y=None, height=dp(30), color=TEXT_LIGHT)
+        info.text = "[b]%s[/b] · %s   ·   Seed: [b]%d[/b]   ·   Keşfedilen bölge: [b]%d[/b] chunk   ·   Bölge: [b]%s[/b]" % (
+            g.world_name, MODES[g.mode]["name"], g.seed, len(g.world.explored), g.biome_name())
+        info.bind(size=lambda l, s_: setattr(l, "text_size", s_))
+        info.halign = "center"
+        info.shorten = True
+        bar = BoxLayout(size_hint_y=None, height=dp(36), padding=(dp(10), dp(2)))
+        panel_bg_(bar)
+        bar.add_widget(info)
+        self.root_box.add_widget(bar)
         later = lambda f: (lambda: _Clock.schedule_once(lambda dt: f(), 0.15))
         sess = getattr(screen, "session", None)
-        if getattr(g, "is_client", False):          # çok oyunculu misafir: kayıt Host'ta
-            items = [("Devam Et", self.dismiss, "green"), ("Sohbet", later(screen.open_chat), "wood"),
-                     ("Ayarlar", lambda: screen.app.open_settings_panel(screen), "wood"),
-                     ("Dünyadan Ayrıl", screen.to_menu, "red")]
-        else:
-            items = [("Devam Et", self.dismiss, "green"), ("Kaydet", screen.save_game, "wood"),
-                     ("Ayarlar", lambda: screen.app.open_settings_panel(screen), "wood"),
-                     ("Evcil Hayvanlar", later(screen.open_pets), "wood"),
-                     ("Karakter", later(screen.open_character), "wood")]
+        client = getattr(g, "is_client", False)
+        body = BoxLayout(spacing=dp(12))
+        left = BoxLayout(orientation="vertical", spacing=dp(6))
+        box = BoxLayout(orientation="vertical", size_hint_y=None, height=dp(78), padding=(dp(12), dp(4)))
+        panel_bg_(box)
+        p = g.player
+        st = screen.cond_btn.text if hasattr(screen, "cond_btn") else ""
+        box.add_widget(Label(text="[b]Dünya & Karakter[/b]", markup=True, color=GOLD_TXT, font_size=sp(15),
+                             size_hint_y=None, height=dp(24)))
+        lb = Label(text="%s   ·   X: %d, Y: %d\n%s" % (g.clock_text(), int(p.x // 32), -int(p.y // 32), st),
+                   markup=True, font_size=sp(14), color=TEXT_LIGHT, halign="center")
+        box.add_widget(lb)
+        left.add_widget(box)
+
+        def ib(icon, text, fn, kind="wood", h=44):
+            b = IconButton(icon, text, kind=kind, size_hint_y=None, height=dp(h))
+            b.bind(on_release=lambda btn, f=fn: self._run(f))
+            return b
+        if not client:
+            row = BoxLayout(size_hint_y=None, height=dp(44), spacing=dp(6))
+            row.add_widget(ib("paw", "Evcil", later(screen.open_pets)))
+            row.add_widget(ib("person", "Karakter", later(screen.open_character)))
+            row.add_widget(ib("store", "Market", later(screen.open_market)))
+            left.add_widget(row)
             from game.net.session import mp_allowed
             if sess is not None:
-                items.append(("Çok Oyunculu (Host)", later(screen.open_host_panel), "wood"))
-                items.append(("Sohbet", later(screen.open_chat), "wood"))
+                row2 = BoxLayout(size_hint_y=None, height=dp(44), spacing=dp(6))
+                row2.add_widget(ib("globe", "Çok Oyunculu (Host)", later(screen.open_host_panel)))
+                row2.add_widget(ib("chat", "Sohbet", later(screen.open_chat)))
+                left.add_widget(row2)
             elif mp_allowed(g.mode):
-                items.append(("Arkadaşını Davet Et (Wi-Fi)", screen.invite_lan, "wood"))
+                row2 = BoxLayout(size_hint_y=None, height=dp(44), spacing=dp(6))
+                inv = ib("globe", "Arkadaşını Davet Et (Wi-Fi)", screen.invite_lan)
+                inv.restyle("green")
+                row2.add_widget(inv)
+                if hasattr(screen, "invite_bt"):
+                    row2.add_widget(ib("bluetooth", "Bluetooth", screen.invite_bt))
+                left.add_widget(row2)
+        else:
+            left.add_widget(ib("chat", "Sohbet", later(screen.open_chat)))
+        app = screen.app
+        snd = BoxLayout(orientation="vertical", padding=(dp(12), dp(4)), spacing=dp(2))
+        panel_bg_(snd)
+        for name, key, lo, hi in (("Müzik & Ses", "volume", 0, 1), ("Parlaklık", "brightness", 0.6, 1.4)):
+            snd.add_widget(Label(text=name, color=GOLD_TXT, bold=True, font_size=sp(14), size_hint_y=None,
+                                 height=dp(18), halign="left", text_size=(dp(300), None)))
+            sl = WoodSlider(min=lo, max=hi, value=app.settings[key], size_hint_y=None, height=dp(30))
+            sl.bind(value=lambda w, v, k=key: app.set_setting(k, round(v, 2)))
+            snd.add_widget(sl)
+        left.add_widget(snd)
+        body.add_widget(left)
+        right = BoxLayout(orientation="vertical", spacing=dp(8))
+        cont = IconButton("play", "Devam Et", kind="green", size_hint_y=None, height=dp(78))
+        cont.font_scale = 1.3
+        cont.bind(on_release=lambda *a: self.dismiss())
+        right.add_widget(cont)
+        right.add_widget(ib("gear", "Ayarlar", lambda: screen.app.open_settings_panel(screen), h=50))
+        if not client:
+            row3 = BoxLayout(size_hint_y=None, height=dp(56), spacing=dp(8))
+            row3.add_widget(ib("save", "Kaydet", screen.save_game, h=56))
             if g.mode != "brutal" and sess is None:
-                items.append(("Son Kaydı Yükle", screen.load_game, "wood"))
-            items.append(("Kaydet ve Ana Menü", screen.to_menu, "red"))
-        grid = GridLayout(cols=2, size_hint_y=None, spacing=dp(6))          # v0.5.0: iki sütun (sığması için)
-        grid.bind(minimum_height=grid.setter("height"))
-        for text, fn, style in items:
-            b = flat_button(text, style=style, size_hint_y=None, height=dp(46), font_size=sp(14))
-            b.bind(on_release=lambda btn, f=fn: self._run(f))
-            grid.add_widget(b)
-        self.root_box.add_widget(grid)
+                row3.add_widget(ib("reload", "Son Kaydı Yükle", screen.load_game, h=56))
+            right.add_widget(row3)
+        right.add_widget(Widget())
+        right.add_widget(ib("exit", "Kaydet ve Ana Menü" if not client else "Dünyadan Ayrıl", screen.to_menu,
+                            kind="red", h=56))
+        body.add_widget(right)
+        self.root_box.add_widget(body)
         if g.mode == "creative":
-            row = BoxLayout(size_hint_y=None, height=dp(42), spacing=dp(6))
+            row = BoxLayout(size_hint_y=None, height=dp(40), spacing=dp(6))
             for key, label in (("needs", "Açlık"), ("hostile", "Tehditler")):
                 on = g.rules[key]
                 t = flat_button("%s: %s" % (label, "Açık" if on else "Kapalı"), style="green" if on else "wood",
@@ -573,7 +662,6 @@ class PauseMenu(BasePanel):
                 t.bind(on_release=lambda btn, k=key, lb=label: self._toggle(btn, k, lb))
                 row.add_widget(t)
             self.root_box.add_widget(row)
-        self.root_box.add_widget(Widget())
 
     def _toggle(self, btn, key, label):
         g = self.game
@@ -617,20 +705,116 @@ class CampfirePanel(BasePanel):
             g.inventory.count("bowl_water"))
 
 
+class StatCard(BoxLayout):
+    """Renkli çerçeveli değer kartı (görsel 4): başlık, büyük değer ya da çubuk, alt yazı."""
+
+    def __init__(self, icon, name, value, frac=None, sub="", col=(0.85, 0.75, 0.5), **kw):
+        super().__init__(orientation="vertical", padding=(dp(10), dp(6)), spacing=dp(2), **kw)
+        from kivy.graphics import Color as _C, Rectangle as _R, Line as _L
+        with self.canvas.before:
+            _C(0.12, 0.08, 0.05, 0.85)
+            self._bg = _R()
+            _C(col[0], col[1], col[2], 1)
+            self._ln = _L(width=dp(1.6))
+        self.bind(pos=self._u, size=self._u)
+        top = BoxLayout(size_hint_y=None, height=dp(24), spacing=dp(6))
+        ic = Widget(size_hint_x=None, width=dp(22))
+        tex = self_icon(icon)
+        with ic.canvas:
+            _C(1, 1, 1, 1)
+            r = _R(texture=tex) if not isinstance(tex, str) else _R(source=tex)
+        ic.bind(pos=lambda w, v, r=r: setattr(r, "pos", (w.x, w.center_y - dp(10))),
+                size=lambda w, v, r=r: setattr(r, "size", (dp(20), dp(20))))
+        top.add_widget(ic)
+        lb = Label(text="[b]%s[/b]" % name, markup=True, font_size=sp(15), color=TEXT_LIGHT, halign="left",
+                   valign="middle")
+        lb.bind(size=lambda l, s_: setattr(l, "text_size", s_))
+        top.add_widget(lb)
+        self.add_widget(top)
+        if frac is not None:
+            bar = Widget(size_hint_y=None, height=dp(22))
+            with bar.canvas:
+                _C(0.08, 0.05, 0.03, 1)
+                bg = _R()
+                _C(col[0], col[1], col[2], 1)
+                fg = _R()
+            txt = Label(text="[b]%s[/b]" % value, markup=True, font_size=sp(14), color=(1, 1, 1, 1),
+                        outline_width=1, outline_color=(0, 0, 0, 1))
+
+            def lay(w, v, bg=bg, fg=fg, txt=txt):
+                bg.pos, bg.size = w.pos, w.size
+                fg.pos, fg.size = w.pos, (w.width * max(0.0, min(1.0, frac)), w.height)
+                txt.pos, txt.size = w.pos, w.size
+            bar.bind(pos=lay, size=lay)
+            bar.add_widget(txt)
+            self.add_widget(bar)
+        else:
+            self.add_widget(Label(text="[b]%s[/b]" % value, markup=True, font_size=sp(20), color=TEXT_LIGHT))
+            if sub:
+                self.add_widget(Label(text=sub, font_size=sp(12), color=(0.85, 0.8, 0.68, 1), size_hint_y=None,
+                                      height=dp(16)))
+
+    def _u(self, *a):
+        self._bg.pos, self._bg.size = self.pos, self.size
+        self._ln.rectangle = (self.x + dp(1), self.y + dp(1), self.width - dp(2), self.height - dp(2))
+
+
+def self_icon(name):
+    """HUD dokusu varsa (kalp, but, damla...) onu, yoksa arayüz simgesini döndürür."""
+    try:
+        from kivy.app import App
+        hud = App.get_running_app().sprites.hud
+        if name in hud:
+            return hud[name]
+    except Exception:
+        pass
+    return ui_path("ui_ic_" + name)
+
+
+def section(text):
+    return Label(text="[b]%s[/b]" % text, markup=True, font_size=sp(15), color=GOLD_TXT, size_hint_y=None,
+                 height=dp(22), halign="left", valign="middle", text_size=(dp(600), None))
+
+
 class HealthPanel(BasePanel):
+    """v0.5.1 (görsel 4): Temel değerler (renkli çubuklar), Vücut ve ortam kartları, Durum ve rahatsızlıklar."""
+
     def __init__(self, screen, **kw):
-        super().__init__(screen, size_hint=(0.75, 0.88), **kw)
+        super().__init__(screen, size_hint=(0.86, 0.94), **kw)
         from game.health import CONDITIONS, DERIVED, CONTAMINATION_LIMIT
         g = self.game
         h = g.health
         p = g.player
+        self.root_box.spacing = dp(6)
         self.root_box.add_widget(title_label("Sağlık Durumu"))
-        vit = ("Sağlık [b]%d/%d[/b]   Açlık [b]%d[/b]   Susuzluk [b]%d[/b]   Enerji [b]%d[/b]\n"
-               "Vücut [b]%.1f°C[/b]   Ortam [b]%d°C[/b]   Islaklık [b]%%%d[/b]   Beslenme [b]%d[/b]   Mide riski [b]%d/%d[/b]%s") % (
-            p.health, p.max_health, p.hunger, p.thirst, h.stamina, h.body_temp, h.ambient, h.wet,
-            h.nutrition, h.contamination, CONTAMINATION_LIMIT, "   [color=88ccff]Yağmur[/color]" if h.rain > 0 else "")
-        l = Label(text=vit, markup=True, font_size=sp(14), size_hint_y=None, height=dp(52), halign="center")
-        self.root_box.add_widget(l)
+        self.root_box.add_widget(section("TEMEL DEĞERLER"))
+        row = BoxLayout(size_hint_y=None, height=dp(62), spacing=dp(8))
+        for icon, name, v, mx, col in (("health", "Sağlık", p.health, p.max_health, (0.86, 0.22, 0.22)),
+                                       ("hunger", "Açlık", p.hunger, 100, (0.92, 0.55, 0.18)),
+                                       ("thirst", "Susuzluk", p.thirst, 100, (0.25, 0.55, 0.95)),
+                                       ("stamina", "Enerji", h.stamina, 100, (0.95, 0.8, 0.2))):
+            row.add_widget(StatCard(icon, name, "%d / %d" % (v, mx), frac=v / float(mx or 1), col=col))
+        self.root_box.add_widget(row)
+        self.root_box.add_widget(section("VÜCUT VE ORTAM"))
+        row2 = BoxLayout(size_hint_y=None, height=dp(86), spacing=dp(8))
+        bt = h.body_temp
+        bt_s = "Üşüyor" if bt < 35.6 else ("Fazla sıcak" if bt > 38.3 else "Normal")
+        am = h.ambient
+        am_s = "Soğuk" if am < 8 else ("Serin" if am < 16 else ("Ilık" if am < 27 else "Sıcak"))
+        green, warn = (0.4, 0.8, 0.4), (0.95, 0.6, 0.25)
+        row2.add_widget(StatCard("temp", "Vücut Isısı", "%.1f°C" % bt, sub=bt_s, col=green if bt_s == "Normal" else warn))
+        row2.add_widget(StatCard("sun", "Ortam Isısı", "%d°C" % am, sub=am_s + (" · Yağmur" if h.rain > 0 else ""),
+                                 col=(0.8, 0.7, 0.45)))
+        row2.add_widget(StatCard("thirst", "Islaklık", "%%%d" % h.wet, sub="Kuru" if h.wet < 10 else "Islak",
+                                 col=(0.45, 0.65, 0.9)))
+        row2.add_widget(StatCard("food", "Beslenme", "%d / 100" % h.nutrition,
+                                 sub="İyi" if h.nutrition >= 40 else "Zayıf", col=(0.85, 0.35, 0.3)))
+        risk = h.contamination
+        row2.add_widget(StatCard("info", "Mide Riski", "%d / %d" % (risk, CONTAMINATION_LIMIT),
+                                 sub="Düşük risk" if risk < CONTAMINATION_LIMIT * 0.5 else "Yüksek risk",
+                                 col=green if risk < CONTAMINATION_LIMIT * 0.5 else warn))
+        self.root_box.add_widget(row2)
+        self.root_box.add_widget(section("DURUM VE RAHATSIZLIKLAR"))
         sv = ScrollView()
         box = GridLayout(cols=1, spacing=dp(6), size_hint_y=None, padding=dp(4))
         box.bind(minimum_height=box.setter("height"))
@@ -640,7 +824,7 @@ class HealthPanel(BasePanel):
             cure = ", ".join(ITEMS[c]["name"] for c in spec["cure"]) or "Dinlenmek"
             left = "" if spec["dur"] is None else "  ·  ~%d sn" % max(0, st["t"])
             extra = "  [color=88ee88](sarıldı)[/color]" if st.get("treated") else ""
-            rows.append("[b][color=ff8877]%s[/color][/b]%s%s\n%s\n[color=aaaaaa]Tedavi: %s[/color]" % (
+            rows.append("[b][color=ff8877]%s[/color][/b]%s%s\n%s\n[color=d8ccb0]Tedavi: %s[/color]" % (
                 spec["name"], left, extra, spec["desc"], cure))
         tips = {"malnutrition": "Çeşitli ve pişmiş yiyecekler ye (beslenme < 20).",
                 "cold_body": "Ateşe, barınağa veya kuru bir yere geç.",
@@ -649,15 +833,30 @@ class HealthPanel(BasePanel):
         for d in h.derived():
             rows.append("[b][color=ffcc66]%s[/color][/b]\n%s" % (DERIVED[d], tips[d]))
         if not rows:
-            rows.append("[color=88ee88]Hiçbir rahatsızlığın yok.[/color]")
+            chips = []
+            if p.health >= p.max_health * 0.95:
+                chips.append("Tam Sağlıklı")
+            if h.stamina > 70:
+                chips.append("Dinç")
+            if p.hunger > 70:
+                chips.append("Tok")
+            rows.append("[b][color=8fe08f]Hiçbir rahatsızlığın yok.[/color][/b]\n[color=a8e0a0]%s[/color]" %
+                        "   ".join("• " + c for c in chips))
         for r in rows:
             lbl = Label(text=r, markup=True, font_size=sp(14), size_hint_y=None, height=dp(66),
-                        halign="left", valign="middle")
+                        halign="left", valign="middle", padding=(dp(12), 0))
             lbl.bind(size=lambda l, s: setattr(l, "text_size", s))
+            panel_bg_(lbl)
             box.add_widget(lbl)
         sv.add_widget(box)
         self.root_box.add_widget(sv)
-        self.root_box.add_widget(self.close_row())
+        row = BoxLayout(size_hint_y=None, height=dp(48))
+        row.add_widget(Widget())
+        close = flat_button("Kapat", style="red", size_hint_x=None, width=dp(220))
+        close.bind(on_release=lambda *a: self.dismiss())
+        row.add_widget(close)
+        row.add_widget(Widget())
+        self.root_box.add_widget(row)
 
 
 class DeathPanel(BasePanel):

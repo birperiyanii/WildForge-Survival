@@ -379,7 +379,7 @@ class PetsPanel(BasePanel):
         lst = GridLayout(cols=1, size_hint_y=None, spacing=dp(4))
         lst.bind(minimum_height=lst.setter("height"))
         for a in pets:
-            b = flat_button("%s\n[size=11]%s[/size]" % (a.pet["name"], a.spec["name"]),
+            b = flat_button("%s\n[size=11sp]%s[/size]" % (a.pet["name"], a.spec["name"]),
                             style="green" if a is self.sel else "wood", size_hint_y=None, height=dp(52),
                             font_size=sp(14), markup=True)
             b.bind(on_release=lambda btn, x=a: self._select(x))

@@ -1,0 +1,352 @@
+"""v0.5.1 üretim tarayıcısı: arama kutusu, kategori sekmeleri, tarif listesi ve ayrıntı kutusu.
+Çantanın sağ tarafında (kısa hâli) ve ayrıntılı Üretim penceresinde (kuyruk + istasyon süzgeci) kullanılır."""
+
+from kivy.graphics import Color, Rectangle
+from kivy.metrics import dp, sp
+from kivy.uix.behaviors import ButtonBehavior
+from kivy.uix.boxlayout import BoxLayout
+from kivy.uix.gridlayout import GridLayout
+from kivy.uix.label import Label
+from kivy.uix.scrollview import ScrollView
+from kivy.uix.textinput import TextInput
+from kivy.uix.widget import Widget
+
+from game.items import ITEMS
+from game.recipes import RECIPES, STATIONS
+from .hud import flat_button, panel_bg, TEXT_LIGHT
+from .sprites import ui_path
+
+GOLD = (1.0, 0.86, 0.45, 1)
+CATS = (("all", "Tümü", "list"), ("tool", "Aletler", "pick"), ("weapon", "Silah", "sword"),
+        ("armor", "Zırh", "helmet"), ("build", "Yapı", "house"), ("material", "Malzeme", "leaf"))
+
+
+def recipe_cat(r):
+    c = ITEMS[r["out"]]["cat"]
+    if c == "tool":
+        return "tool"
+    if c == "weapon":
+        return "weapon"
+    if c in ("armor", "accessory"):
+        return "armor"
+    if c == "placeable":
+        return "build"
+    return "material"                      # malzeme, yiyecek, iksir ve diğerleri
+
+
+def search_input(hint="Ara..."):
+    ti = TextInput(hint_text=hint, multiline=False, font_size=sp(15), padding=(dp(36), dp(9), dp(10), dp(6)),
+                   background_normal=ui_path("ui_input"), background_active=ui_path("ui_input"),
+                   border=(12, 12, 12, 12), foreground_color=(0.96, 0.91, 0.8, 1),
+                   hint_text_color=(0.74, 0.66, 0.52, 1), cursor_color=(1, 0.85, 0.4, 1), write_tab=False,
+                   size_hint_y=None, height=dp(40))
+    with ti.canvas.after:
+        Color(1, 1, 1, 0.9)
+        r = Rectangle(source=ui_path("ui_ic_search"))
+
+    def upd(*a):
+        s = dp(20)
+        r.size = (s, s)
+        r.pos = (ti.x + dp(10), ti.center_y - s / 2)
+    ti.bind(pos=upd, size=upd)
+    return ti
+
+
+class IconTab(ButtonBehavior, Widget):
+    """Simgeli sekme: üstte simge, altta yazı (görsel 1'deki üretim sekmeleri)."""
+
+    def __init__(self, icon, text, **kw):
+        super().__init__(**kw)
+        from kivy.graphics import BorderImage
+        with self.canvas:
+            Color(1, 1, 1, 1)
+            self._bg = BorderImage(source=ui_path("ui_btn_wood"), border=(12, 12, 12, 12),
+                                   display_border=[dp(7)] * 4)
+            Color(1, 1, 1, 1)
+            self._ic = Rectangle(source=ui_path("ui_ic_" + icon))
+        self.lbl = Label(text=text, bold=True, color=TEXT_LIGHT, outline_width=1, outline_color=(0, 0, 0, 1),
+                         halign="center", valign="middle")
+        self.add_widget(self.lbl)
+        self.bind(pos=self._lay, size=self._lay)
+
+    def set_on(self, on):
+        self._bg.source = ui_path("ui_btn" if on else "ui_btn_wood")
+
+    def _lay(self, *a):
+        self._bg.pos, self._bg.size = self.pos, self.size
+        s = min(self.height * 0.42, self.width * 0.5, dp(26))
+        self._ic.size = (s, s)
+        self._ic.pos = (self.center_x - s / 2, self.top - s - dp(5))
+        self.lbl.pos = (self.x, self.y + dp(2))
+        self.lbl.size = (self.width, self.height - s - dp(6))
+        self.lbl.text_size = self.lbl.size
+        fs = getattr(self, "fs", None)
+        self.lbl.font_size = fs if fs else max(sp(10), min(sp(13), self.width / 6.0))
+
+
+class RecipeRow(ButtonBehavior, BoxLayout):
+    def __init__(self, browser, r, status, **kw):
+        k = getattr(browser, "row_k", None)
+        super().__init__(size_hint_y=None, height=54 * k if k else dp(48), spacing=dp(6), padding=(dp(4), dp(3)),
+                         **kw)
+        self.r = r
+        self.browser = browser
+        with self.canvas.before:
+            self._c = Color(1, 1, 1, 0)
+            self._bgr = Rectangle()
+        self.bind(pos=self._u, size=self._u)
+        isz = 40 * k if k else dp(32)
+        ic = Widget(size_hint_x=None, width=isz + dp(6))
+        tex = browser.sprites.icon(r["out"])
+        with ic.canvas:
+            Color(1, 1, 1, 1 if status == "ok" else 0.55)
+            rr = Rectangle(texture=tex)
+        ic.bind(pos=lambda w, v, rr=rr: setattr(rr, "pos", (w.x + dp(3), w.center_y - isz / 2)),
+                size=lambda w, v, rr=rr: setattr(rr, "size", (isz, isz)))
+        self.add_widget(ic)
+        info = ITEMS[r["out"]]
+        g = browser.game
+        parts = []
+        for it, n in list(r["needs"].items())[:2]:
+            have = g.inventory.count(it)
+            parts.append("[color=%s]%s: %d/%d[/color]" % ("bfe8a8" if have >= n else "ffa090", ITEMS[it]["name"],
+                                                          have, n))
+        more = "…" if len(r["needs"]) > 2 else ""
+        sub = int(14 * k) if k else int(sp(12))
+        lbl = Label(text="[b]%s[/b]%s\n[size=%d]%s%s[/size]" % (
+            info["name"], (" x%d" % r["n"]) if r["n"] > 1 else "", sub, ", ".join(parts), more),
+            markup=True, font_size=18 * k if k else sp(15), halign="left", valign="middle", shorten=True, shorten_from="right",
+            color=TEXT_LIGHT if status == "ok" else (0.78, 0.74, 0.66, 1))
+        lbl.bind(size=lambda l, s_: setattr(l, "text_size", s_))
+        self.add_widget(lbl)
+
+    def _u(self, *a):
+        self._bgr.pos, self._bgr.size = self.pos, self.size
+
+    def mark(self, on):
+        self._c.rgba = (1, 0.85, 0.45, 0.22) if on else (1, 1, 1, 0)
+
+    def on_release(self):
+        self.browser.select(self.r["id"])
+
+
+class CraftBrowser(BoxLayout):
+    """Arama + kategori + liste + ayrıntı. extra_filter: (ad, işlev) çifti listesi (ör. istasyon)."""
+
+    def __init__(self, panel, compact=False, station=None, **kw):
+        super().__init__(orientation="vertical", spacing=dp(5), **kw)
+        self.panel = panel
+        self.game = panel.game
+        self.sprites = panel.screen.sprites
+        self.station = station
+        self.cat = "all"
+        self.only_ok = False
+        self.sel = None
+        self.search = search_input("Ara...")
+        self.search.bind(text=lambda *a: self.refresh())
+        top = BoxLayout(size_hint_y=None, height=dp(40), spacing=dp(6))
+        top.add_widget(self.search)
+        self.ok_btn = flat_button("Yapılabilir", style="wood", font_size=sp(12), size_hint_x=None, width=dp(96))
+        self.ok_btn.bind(on_release=lambda *a: self._toggle_ok())
+        if not compact:
+            top.add_widget(self.ok_btn)
+        self.add_widget(top)
+        self._top = top
+        self._gap = Widget(size_hint_y=None, height=dp(6))
+        self.add_widget(self._gap)
+        tabs = GridLayout(rows=1, spacing=dp(3), size_hint_y=None, height=dp(52))
+        self._tabs = tabs
+        self.tabs = {}
+        for key, name, icon in CATS:
+            t = IconTab(icon, name)
+            t.bind(on_release=lambda b, k=key: self.set_cat(k))
+            tabs.add_widget(t)
+            self.tabs[key] = t
+        self.add_widget(tabs)
+        body = BoxLayout(spacing=dp(6))
+        self._body = body
+        self._k = None
+        lbox = BoxLayout()
+        self._lbox = lbox
+        panel_bg(lbox, "ui_panel_dark")
+        sv = ScrollView(do_scroll_x=False, bar_width=dp(4))
+        self.list = GridLayout(cols=1, spacing=dp(2), size_hint_y=None, padding=dp(6))
+        self.list.bind(minimum_height=self.list.setter("height"))
+        sv.add_widget(self.list)
+        lbox.add_widget(sv)
+        body.add_widget(lbox)
+        dbox = BoxLayout(orientation="vertical", size_hint_x=0.46, padding=(dp(10), dp(8)), spacing=dp(4))
+        panel_bg(dbox, "ui_panel_dark")
+        self._dbox = dbox
+        dt = BoxLayout(size_hint_y=None, height=dp(46), spacing=dp(6))
+        self._dt = dt
+        self.d_icon = Widget(size_hint_x=None, width=dp(40))
+        with self.d_icon.canvas:
+            Color(1, 1, 1, 1)
+            self._d_ic = Rectangle()
+        self.d_icon.bind(pos=self._d_lay, size=self._d_lay)
+        dt.add_widget(self.d_icon)
+        self.d_title = Label(markup=True, font_size=sp(16), color=TEXT_LIGHT, halign="left", valign="middle")
+        self.d_title.bind(size=lambda l, s_: setattr(l, "text_size", s_))
+        dt.add_widget(self.d_title)
+        dbox.add_widget(dt)
+        self.d_desc = Label(markup=True, font_size=sp(13), color=(0.86, 0.8, 0.68, 1), halign="left",
+                            valign="top", size_hint_y=None, height=dp(48))
+        self.d_desc.bind(size=lambda l, s_: setattr(l, "text_size", s_))
+        dbox.add_widget(self.d_desc)
+        self.d_needs = GridLayout(cols=1, spacing=dp(2), size_hint_y=None)
+        self.d_needs.bind(minimum_height=self.d_needs.setter("height"))
+        dbox.add_widget(self.d_needs)
+        self.d_text = Label(markup=True, font_size=sp(12), color=TEXT_LIGHT, halign="left", valign="top")
+        self.d_text.bind(size=lambda l, s_: setattr(l, "text_size", s_))
+        dbox.add_widget(self.d_text)
+        self.btn_make = flat_button("Üret", font_size=sp(16), size_hint_y=None, height=dp(42))
+        self.btn_make.bind(on_release=lambda *a: self.make())
+        dbox.add_widget(self.btn_make)
+        body.add_widget(dbox)
+        self.add_widget(body)
+        self.rows = {}
+        self.refresh()
+
+    # ------------------------------------------------------------------
+    def apply_scale(self, k):
+        """Çantadaki tasarım ölçüsü (görsel 1, 463×468 piksel): arama 44, boşluk 18, sekmeler 72, liste 230 +
+        ayrıntı 218 genişlik; yazılar aynı ölçekle."""
+        if self._k == round(k, 3):
+            return
+        self._k = round(k, 3)
+        self.spacing = 6 * k
+        self._top.height = 44 * k
+        self._gap.height = 6 * k
+        self._tabs.height = 72 * k
+        self.search.font_size = 18 * k
+        self.search.padding = (40 * k, 12 * k, 10 * k, 8 * k)
+        for t in self.tabs.values():
+            t.fs = 15 * k
+            t._lay()
+        self._body.spacing = 7 * k
+        self._lbox.size_hint_x = 230 / 455.0
+        self._dbox.size_hint_x = 218 / 455.0
+        self._dbox.padding = (12 * k, 10 * k)
+        self._dt.height = 52 * k
+        self.d_title.font_size = 19 * k
+        self.d_desc.font_size = 15 * k
+        self.d_desc.height = 52 * k
+        self.d_text.font_size = 14 * k
+        self.btn_make.height = 44 * k
+        self.btn_make.font_size = 20 * k
+        self.row_k = k
+        self.refresh()
+
+    def _toggle_ok(self):
+        self.only_ok = not self.only_ok
+        self.refresh()
+
+    def set_cat(self, k):
+        self.cat = k
+        self.refresh()
+
+    def recipes(self):
+        g = self.game
+        q = self.search.text.strip().lower()
+        out = []
+        order = {"ok": 0, "queue": 1, "materials": 2, "station": 3}
+        for r in RECIPES:
+            st = g.craft_status(r["id"])
+            if st == "locked":
+                continue
+            if self.station and r["station"] != self.station:
+                continue
+            if self.cat != "all" and recipe_cat(r) != self.cat:
+                continue
+            if self.only_ok and st != "ok":
+                continue
+            name = ITEMS[r["out"]]["name"].lower()
+            if q and q not in name and not any(q in ITEMS[i]["name"].lower() for i in r["needs"]):
+                continue
+            out.append((order.get(st, 5), name, r, st))
+        out.sort(key=lambda x: (x[0], x[1]))
+        return out
+
+    def refresh(self):
+        for k, t in self.tabs.items():
+            t.set_on(k == self.cat)
+        self.ok_btn.background_normal = ui_path("ui_btn" if self.only_ok else "ui_btn_wood")
+        self.list.clear_widgets()
+        self.rows = {}
+        rs = self.recipes()
+        for _, _, r, st in rs[:80]:                  # mobil bellek/performans sınırı
+            row = RecipeRow(self, r, st)
+            self.list.add_widget(row)
+            self.rows[r["id"]] = row
+        if not rs:
+            self.list.add_widget(Label(text="Sonuç yok. Aramayı ya da sekmeyi değiştir.", font_size=sp(13),
+                                       size_hint_y=None, height=dp(40), color=(0.8, 0.78, 0.7, 1)))
+        if self.sel not in self.rows:
+            self.sel = rs[0][2]["id"] if rs else None
+        self._detail()
+
+    def select(self, rid):
+        self.sel = rid
+        self._detail()
+
+    def _d_lay(self, *a):
+        w = self.d_icon
+        self._d_ic.size = (dp(36), dp(36))
+        self._d_ic.pos = (w.center_x - dp(18), w.center_y - dp(18))
+
+    def _detail(self):
+        from game.recipes import RECIPE_BY_ID
+        for k, row in self.rows.items():
+            row.mark(k == self.sel)
+        g = self.game
+        self.d_needs.clear_widgets()
+        if self.sel is None:
+            self.d_title.text = ""
+            self.d_desc.text = ""
+            self.d_text.text = ""
+            self._d_ic.texture = None
+            self.btn_make.disabled = True
+            return
+        r = RECIPE_BY_ID[self.sel]
+        info = ITEMS[r["out"]]
+        st = g.craft_status(r["id"])
+        self._d_ic.texture = self.sprites.icon(r["out"])
+        self.d_title.text = "[b]%s[/b]\n[color=d8ccb0]%dx[/color]" % (info["name"], r["n"])
+        self.d_desc.text = info.get("desc", "")[:110]
+        for it, n in r["needs"].items():
+            have = g.inventory.count(it)
+            k = getattr(self, "row_k", None)
+            row = BoxLayout(size_hint_y=None, height=30 * k if k else dp(24), spacing=dp(6))
+            ic = Widget(size_hint_x=None, width=dp(22))
+            with ic.canvas:
+                Color(1, 1, 1, 1)
+                rr = Rectangle(texture=self.sprites.icon(it))
+            ic.bind(pos=lambda w, v, rr=rr: setattr(rr, "pos", (w.x, w.center_y - dp(10))),
+                    size=lambda w, v, rr=rr: setattr(rr, "size", (dp(20), dp(20))))
+            row.add_widget(ic)
+            lb = Label(text="[color=%s]%s: %d/%d[/color]" % ("8fe08f" if have >= n else "ff8f80", ITEMS[it]["name"],
+                                                            have, n), markup=True,
+                       font_size=17 * k if k else sp(14),
+                       halign="left", valign="middle", shorten=True)
+            lb.bind(size=lambda l, s_: setattr(l, "text_size", s_))
+            row.add_widget(lb)
+            self.d_needs.add_widget(row)
+        stn = ""
+        if r["station"]:
+            here = g.near_station(r["station"])
+            stn = "[color=%s]%s %s[/color]" % ("8fe08f" if here else "ffb070", STATIONS[r["station"]]["name"],
+                                               "yakında" if here else "gerekli")
+        why = {"materials": "Malzemeler yetersiz.", "station": "İstasyonun yanına git.",
+               "queue": "Üretim kuyruğu dolu."}.get(st, "")
+        self.d_text.text = stn + (("\n[color=ffb070]%s[/color]" % why) if why and st != "station" else "")
+        self.btn_make.disabled = st != "ok"
+
+    def make(self):
+        if self.sel is None:
+            return
+        if self.game.craft(self.sel):
+            self.panel.screen.app.play("craft")
+        self.refresh()
+        if hasattr(self.panel, "on_crafted"):
+            self.panel.on_crafted()

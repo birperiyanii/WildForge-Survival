@@ -360,7 +360,25 @@ class Tester(main.WildForgeApp):
                 pan.sel = None                 # oyuncunun "seçimi bırak" dokunuşu yerine
                 pan.refresh()
                 return self.T(sl[i])
-            self.ok("Envanter: 6×6 ızgara + 9 hızlı erişim", len(pan.slots) == 45 and pan.grid.cols == 6)
+            self.ok("Envanter: 9×4 ızgara + 9 hızlı erişim + 18 ekipman yuvası", len(pan.slots) == 45 and
+                    pan.grid.cols == 9 and len(pan.eq_slots) == 18)
+            try:
+                Window.screenshot(name=os.path.join(OUT, "inventory%s.png" % TAG))
+            except Exception:
+                pass
+            cb = pan.craft
+            cb.search.text = "kazma"
+            yield 0.4
+            self.ok("Üretim: arama süzer", 0 < len(cb.rows) < 15, "%d" % len(cb.rows))
+            cb.search.text = ""
+            yield 0.3
+            yield from self.T(cb.tabs["weapon"])
+            yield 0.4
+            from ui.craftui import recipe_cat
+            from game.recipes import RECIPE_BY_ID as RB
+            self.ok("Üretim: Silah sekmesi", cb.cat == "weapon" and all(recipe_cat(RB[k]) == "weapon" for k in cb.rows))
+            yield from self.T(cb.tabs["all"])
+            yield 0.3
             yield from self.T(sl[9])
             yield 0.2
             yield from self.T(sl[30])
@@ -413,7 +431,7 @@ class Tester(main.WildForgeApp):
             yield 0.3
             self.ok("Çanta: seçim yokken Kullan açıklama verir", bool(pan.status.text) and not pan.btn_use.disabled)
             self.ok("Ekranda ayrı Ekipman tuşu yok", not hasattr(gs, "btn_equip") and "equip" not in gs.controls)
-            yield from self.T(find(pan, text="Üret"))
+            yield from self.T(pan.btn_craft_more)
             yield 0.8
             cp = modal()
             self.ok("Envanter > Üret > üretim penceresi", cp is not None and cp.__class__.__name__ == "CraftPanel")
@@ -475,9 +493,13 @@ class Tester(main.WildForgeApp):
                 yield 0.5
             self.ok("%s penceresi kapandı" % name, modal() is None and gs.panel is None)
         # ---------------- inşa
-        yield from self.T(gs.btn_build)
-        yield 0.5
-        self.ok("İnşa Et tuşu > inşa modu", g.build is not None and gs.build_bar.parent is not None)
+        yield from self.T(gs.btn_bag)
+        yield 0.6
+        pan = modal()
+        if pan is not None:
+            yield from self.T(pan.btn_build)
+        yield 0.6
+        self.ok("Çanta > İnşa Et > inşa modu", g.build is not None and gs.build_bar.parent is not None)
         if g.build is not None:
             bb = gs.build_bar
             yield from self.T(bb.slots["wood_wall"])
@@ -969,7 +991,7 @@ class Tester(main.WildForgeApp):
         yield 0.7
         pm = modal()
         if pm is not None:
-            yield from self.T(find(pm, text="Evcil Hayvanlar"))
+            yield from self.T(find(pm, text="Evcil"))
             yield 0.9
             self.ok("Duraklat > Evcil Hayvanlar", modal() is not None and modal().__class__.__name__ == "PetsPanel")
             yield from close_modal()

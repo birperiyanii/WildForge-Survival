@@ -414,6 +414,23 @@ class Tester(main.WildForgeApp):
                     yield from self.T(find(mm_, text="Kapat"))
                     yield 0.5
                     self.ok("Harita > Kapat", modal() is None)
+                yield 0.4
+                yield from self.T(gs.btn_journal)
+                yield 1.0
+                jm_ = modal()
+                self.ok("Günlük açıldı", jm_ is not None and jm_.__class__.__name__ == "JournalPanel")
+                if jm_ is not None:
+                    Window.screenshot(name=os.path.join(OUT, "journal_events_b%s.png" % TAG))
+                    yield from self.T(jm_.btns["achievements"])
+                    yield 1.0
+                    self.ok("Günlük > Başarımlar", jm_.tab == "achievements")
+                    Window.screenshot(name=os.path.join(OUT, "journal_ach_b%s.png" % TAG))
+                    yield from self.T(find(jm_, text="Keşif Günlüğü"))
+                    yield 0.5
+                    self.ok("Günlük > Keşif Günlüğü düğmesi", jm_.tab == "events")
+                    yield from self.T(find(jm_, text="Kapat"))
+                    yield 0.5
+                    self.ok("Günlük > Kapat", modal() is None)
                 self.finish()
                 return
             cb = pan.craft

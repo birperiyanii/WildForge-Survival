@@ -18,6 +18,7 @@ from game.items import ITEMS, CATEGORY_ORDER
 from .craftui import IconTab, search_input
 from .hud import flat_button, panel_bg, TEXT_LIGHT
 from .panels import BasePanel
+from .pause import RefPanel
 from .sprites import MAP_COLORS, ui_path
 
 GOLD = (1.0, 0.86, 0.45, 1)
@@ -173,6 +174,10 @@ def lbl(text, fs=15, col=TEXT_LIGHT, **kw):
     return l_
 
 
+class ButtonBehaviorLabel(ButtonBehavior, Label):
+    pass
+
+
 class Filter(GridLayout):
     """Yatay süzgeç düğmeleri."""
 
@@ -190,51 +195,170 @@ class Filter(GridLayout):
         self.width = w
 
 
-class JournalPanel(BasePanel):
+class GradBar(Widget):
+    """İlerleme çubuğu: koyu kanal, maviden yeşile geçen dolgu (referans görsel 12)."""
+
+    def __init__(self, frac, cols=((0.24, 0.56, 0.88), (0.27, 0.72, 0.33)), **kw):
+        super().__init__(**kw)
+        self.frac = max(0.0, min(1.0, frac))
+        self.cols = cols
+        self.bind(pos=self._u, size=self._u)
+
+    def _u(self, *a):
+        self.canvas.clear()
+        x, y, w, h = self.x, self.y, self.width, self.height
+        with self.canvas:
+            Color(0.1, 0.06, 0.03, 1)
+            Rectangle(pos=(x, y), size=(w, h))
+            Color(0.17, 0.1, 0.05, 1)
+            Rectangle(pos=(x + 1, y + 1), size=(w - 2, h - 2))
+            fw = (w - 2) * self.frac
+            n = max(1, int(fw / 3))
+            cs = self.cols
+            for i in range(n):
+                t = i / float(max(1, n - 1)) * self.frac
+                seg = t * (len(cs) - 1)
+                j = min(len(cs) - 2, int(seg))
+                f = seg - j
+                c = [cs[j][q] + (cs[j + 1][q] - cs[j][q]) * f for q in range(3)]
+                Color(*c, 1)
+                Rectangle(pos=(x + 1 + fw * i / n, y + 1), size=(fw / n + 0.5, h - 2))
+            Color(1, 1, 1, 0.25)
+            Rectangle(pos=(x + 1, y + h - 1 - max(1, h * 0.25)), size=(fw, max(1, h * 0.25)))
+
+
+class AchCard(Widget):
+    """Başarım kartı (referans görsel 12): simge kutusu, başlık + kategori rozeti, açıklama, sayı, çubuk,
+    durum düğmesi. Bütün ölçüler görsel pikseli × k."""
+
+    CHIP = {"Keşif": ("2E7D3A", "4FB85E"), "Savaş": ("9E2A22", "D9534F")}
+
+    def __init__(self, k, icon, name, cat, desc, have, need, done, **kw):
+        from .healthui import Card as HCard
+        from .pause import Icon, text_label
+        super().__init__(size_hint_y=None, height=95 * k, **kw)
+        self.k = k
+        self.bg = HCard("4E2F16", "8A582C")
+        self.add_widget(self.bg)
+        self.ibox = HCard("3a2210", "8A582C")
+        self.add_widget(self.ibox)
+        self.icon = Icon(icon)
+        if not (done or have):
+            self.icon.opacity = 0.55
+        self.add_widget(self.icon)
+        self.title = text_label(name, color=(0.97, 0.82, 0.44, 1) if done else (0.96, 0.92, 0.84, 1))
+        self.add_widget(self.title)
+        fill, edge = self.CHIP.get(cat, ("2c4a6e", "5a8ac8"))
+        self.chip_bg = HCard(fill, edge)
+        self.add_widget(self.chip_bg)
+        self.chip = text_label(cat, halign="center", bold=False)
+        self.add_widget(self.chip)
+        self.desc = text_label(desc, color=(0.85, 0.76, 0.65, 1), bold=False)
+        self.add_widget(self.desc)
+        self.count = text_label("%d / %d" % (have, need), halign="right")
+        self.add_widget(self.count)
+        self.bar = GradBar(have / float(need or 1))
+        self.add_widget(self.bar)
+        st, (sf, se, sc) = (("Açıldı", ("2E7D3A", "4FB85E", (0.85, 1, 0.85, 1))) if done else
+                            (("Devam Ediyor", ("9E6A28", "D49B3E", (1, 0.86, 0.5, 1))) if have else
+                             ("Kilitli", ("4A433C", "6E655B", (0.81, 0.78, 0.73, 1)))))
+        self.status = st
+        self.st_bg = HCard(sf, se)
+        self.add_widget(self.st_bg)
+        self.st = text_label(st, color=sc, halign="center")
+        self.add_widget(self.st)
+        self.bind(pos=self._lay, size=self._lay)
+
+    def _lay(self, *a):
+        k = self.k
+        x0, top = self.x, self.top
+
+        def place(w, x, y, ww, hh, fs=None):
+            w.size = (ww * k, hh * k)
+            w.pos = (x0 + x * k, top - (y + hh) * k)
+            if hasattr(w, "k"):
+                w.k = k
+            if fs:
+                w.font_size = fs * k
+                w.text_size = w.size
+        W = self.width / k
+        place(self.bg, 0, 0, W, 95)
+        place(self.ibox, 7, 5, 88, 85)
+        place(self.icon, 24, 20, 54, 54)
+        self.title.font_size = 32 * k
+        self.title.text_size = (None, None)
+        self.title.texture_update()
+        tw = self.title.texture_size[0] / k
+        place(self.title, 122, 10, tw + 4, 46)
+        self.title.text_size = (None, None)
+        cw = 22 + len(self.chip.text) * 12
+        place(self.chip_bg, 122 + tw + 14, 16, cw, 36)
+        place(self.chip, 122 + tw + 14, 16, cw, 36, 23)
+        place(self.desc, 122, 52, 640, 36, 25)
+        bx = W - 595
+        place(self.count, bx, 13, 370, 40, 30)
+        place(self.bar, bx, 58, 370, 14)
+        sw = 178 if self.status != "Kilitli" else 88
+        place(self.st_bg, W - 20 - sw, 24, sw, 46)
+        place(self.st, W - 20 - sw, 24, sw, 46, 23)
+
+
+class JournalPanel(RefPanel):
+    """v0.5.1 Keşif Günlüğü — referans görsel 12 (1672×941) birebir: iki sıra simgeli sekme, özet/süzgeç
+    şeridi, liste, altta Keşif Günlüğü ve Kapat. Tasarım alanı çerçevenin dış sınırı: x 58…1612, y 38…900."""
     TABS = tuple((k, n) for k, n, _ in TABS)
+    REF_W, REF_H = 1672.0, 941.0
+    DW, DH = 1554.0, 862.0
+    ICONS = {"events": "scroll2", "quests": "sword2", "biomes": "globe2", "creatures": "rabbit",
+             "items": "trophy2", "plants": "sprout", "fish": "fish2", "artifacts": "urn",
+             "achievements": "medal", "stats": "chart2"}
 
     def __init__(self, screen, **kw):
-        kw.setdefault("size_hint", (0.95, 0.96))
         super().__init__(screen, **kw)
-        self.root_box.padding = (dp(16), dp(10))
-        self.root_box.spacing = dp(6)
+        from .pause import Box, PButton
+        put = self.put
+        self.k = 1.0
         self.tab = "events"
         self.q = ""
         self.newest = True
         self.filt = "all"
-        head = BoxLayout(size_hint_y=None, height=dp(110), spacing=dp(8))
-        tb = BoxLayout(orientation="vertical", size_hint_x=None, width=dp(130))
-        tb.add_widget(icon_w("book", dp(40)))
-        tb.add_widget(Label(text="[b]Keşif\nGünlüğü[/b]", markup=True, font_size=sp(17), color=GOLD,
-                            halign="center"))
-        head.add_widget(tb)
-        grid = GridLayout(cols=5, spacing=dp(4))
+        put(Box("ui_pause_frame", border=18, disp=18), (0, 0, 1554, 862))
         self.btns = {}
-        for key, name, icon in TABS:
-            t = IconTab(icon, name)
+        for i, (key, name, icon) in enumerate(TABS):
+            if i < 5:
+                rect = (174 + i * 248, 34, 233, 78)
+            else:
+                rect = (42 + (i - 5) * 297, 125, 283 if i < 9 else 278, 80)
+            t = put(PButton("wood", self.ICONS.get(key, icon), name, 26, 40), rect)
             t.bind(on_release=lambda b, k=key: self._set(k))
-            grid.add_widget(t)
+            t.set_on = (lambda on, t=t: (setattr(t, "kind", "green" if on else "wood"), t._state()))
             self.btns[key] = t
-        head.add_widget(grid)
-        self.root_box.add_widget(head)
-        self.bar = BoxLayout(size_hint_y=None, height=dp(44), spacing=dp(8), padding=(dp(10), dp(4)))
-        panel_bg(self.bar, "ui_panel_dark")
-        self.root_box.add_widget(self.bar)
+        put(Box("ui_pause_inset", border=12, disp=6), (42, 220, 1473, 85))
+        self.bar = put(BoxLayout(spacing=dp(8), padding=(dp(10), dp(4))), (52, 224, 1453, 77))
         self.summary = Label()                    # eski adla uyumluluk (metin özet çubuğunda)
-        self.sv = ScrollView(do_scroll_x=False, bar_width=dp(4))
-        self.root_box.add_widget(self.sv)
-        row = BoxLayout(size_hint_y=None, height=dp(48))
-        row.add_widget(Widget())
-        close = flat_button("Kapat", style="red", size_hint_x=None, width=dp(220))
+        self.sv = put(ScrollView(do_scroll_x=False, bar_width=dp(5), bar_color=(0.55, 0.38, 0.22, 1),
+                                 bar_inactive_color=(0.45, 0.3, 0.18, 0.8)), (50, 320, 1455, 432))
+        bk = put(PButton("wood", "book2", "Keşif Günlüğü", 30, 46), (39, 767, 296, 65))
+        bk.bind(on_release=lambda *a: self._set("events"))
+        close = put(PButton("red", "door", "Kapat", 34, 40), (1299, 762, 223, 76))
         close.bind(on_release=lambda *a: self.dismiss())
-        row.add_widget(close)
-        row.add_widget(Widget())
-        self.root_box.add_widget(row)
+        self.start_fit()
         self._set("events")
+
+    def _fit(self, *a):
+        super()._fit(*a)
+        d = self.design
+        if d.width < 10:
+            return
+        k = min(d.width / self.DW, d.height / self.DH)
+        if abs(k - self.k) > 0.01:
+            self.k = k
+            self._fill(keep_bar=False)
 
     # ------------------------------------------------------------------ çubuk
     def _bar(self, icon, text, frac=None, extra=None):
         self.bar.clear_widgets()
+        self.bar.padding = (dp(10), dp(4))
         self.bar.add_widget(icon_w(icon, dp(26)))
         col = BoxLayout(orientation="vertical")
         col.add_widget(lbl(text, 15))
@@ -487,44 +611,66 @@ class JournalPanel(BasePanel):
         self.sv.add_widget(grid)
 
     def _t_achievements(self, keep):
+        """Referans görsel 12: özet (kupa, 'Açılan Başarımlar', renkli çubuk, yüzde), süzgeçler, kartlar."""
         from game.progress import ACH
+        from kivy.uix.relativelayout import RelativeLayout
+        from .pause import Icon, text_label
+        from .healthui import Card as HCard
         g = self.game
-        cats = ["all"] + sorted({a[1] for a in ACH})
-        opts = (("all", "Tümü"),) + tuple((c, c) for c in cats[1:5])
-        filt = Filter(opts, self.filt, self._pickf)
+        k = self.k
+        cats = sorted({a[1] for a in ACH})
+        pref = [c for c in ("Keşif", "Savaş", "Üretim") if c in cats] or cats[:3]
         n = len(g.achievements)
-        self._bar("trophy", "Açılan başarımlar: [b]%d / %d[/b]  (%%%d)" % (n, len(ACH), 100 * n // len(ACH)),
-                  frac=n / float(len(ACH)), extra=(filt,))
-        box = self._list()
-        icon_of = {"Keşif": "compass", "Tarım": "leaf", "Balıkçılık": "fish", "Avcılık": "sword",
-                   "Koleksiyon": "trophy", "Arkeoloji": "relic", "Üretim": "hammer", "İnşa": "house",
-                   "Canlılar": "paw", "Köy": "house", "Savaş": "skull", "Hayatta kalma": "sun"}
-        colors = {"Savaş": (0.9, 0.35, 0.3), "Keşif": (0.4, 0.75, 0.4), "Üretim": (0.85, 0.6, 0.3)}
+        pct = 100 * n // max(1, len(ACH))
+        self.summary.text = "Açılan Başarımlar: %d / %d" % (n, len(ACH))
+        self.bar.clear_widgets()
+        self.bar.padding = 0
+        fl = RelativeLayout()
+        self.bar.add_widget(fl)
+
+        def put(w, x, y, ww, hh, fs=None):          # şerit içi tasarım konumu (görsel: x 52, y 224, yük. 77)
+            w.size_hint = (None, None)
+            w.size = (ww * k, hh * k)
+            w.pos = ((x - 52) * k, (77 - (y - 224 + hh)) * k)
+            if hasattr(w, "k"):
+                w.k = k
+            if fs:
+                w.font_size = fs * k
+                w.text_size = w.size
+            fl.add_widget(w)
+            return w
+        put(Icon("trophy2"), 64, 237, 56, 50)
+        put(text_label("Açılan Başarımlar:  [color=ffffff]%d / %d[/color]" % (n, len(ACH))), 134, 228, 400, 40, 27)
+        put(GradBar(n / float(len(ACH)), cols=((0.85, 0.3, 0.25), (0.95, 0.77, 0.22), (0.27, 0.72, 0.33),
+                                               (0.24, 0.56, 0.88))), 134, 274, 366, 14)
+        put(HCard("4a2a12", "8A582C"), 512, 266, 52, 30)
+        put(text_label("%d%%" % pct, halign="center", bold=False), 512, 266, 52, 30, 20)
+        fx = 879
+        for key, name, ic in [("all", "Tümü", "grid4")] + [(c, c, {"Keşif": "needle", "Savaş": "sword2",
+                                                                    "Üretim": "anvil"}.get(c, "trophy2"))
+                                                           for c in pref]:
+            w = 60 + len(name) * 15
+            if key == self.filt:
+                put(HCard("2e1a0c", "6a4424"), fx, 237, w + 20, 51)
+            put(Icon(ic), fx + 12, 246, 32, 32)
+            b = put(ButtonBehaviorLabel(text=name, color=(0.97, 0.9, 0.74, 1) if key == self.filt else
+                                        (0.97, 0.82, 0.44, 1), bold=True, halign="left", valign="middle",
+                                        outline_width=1, outline_color=(0.1, 0.05, 0.02, 1)),
+                    fx + 50, 237, w - 30, 51, 25)
+            b.bind(on_release=lambda btn, kk=key: self._pickf(kk))
+            fx += w + 42
+        box = GridLayout(cols=1, spacing=15.5 * k, size_hint_y=None, padding=(6 * k, 4 * k, 14 * k, 4 * k))
+        box.bind(minimum_height=box.setter("height"))
+        icon_of = {"Keşif": "needle", "Tarım": "sprout", "Balıkçılık": "fish2", "Avcılık": "sword2",
+                   "Koleksiyon": "trophy2", "Arkeoloji": "urn", "Üretim": "anvil", "İnşa": "house",
+                   "Canlılar": "rabbit", "Köy": "house", "Savaş": "sword2", "Hayatta kalma": "sun2"}
         for aid, cat, name, desc, stat, need, rew in ACH:
             if self.filt != "all" and cat != self.filt:
                 continue
             done = aid in g.achievements
             have = min(need, g.stat_value(stat))
-            r = Row(height=dp(64))
-            r.add_widget(icon_w(icon_of.get(cat, "trophy"), dp(34), rgba=(1, 1, 1, 1) if done or have else
-                                (0.6, 0.55, 0.5, 1)))
-            col = BoxLayout(orientation="vertical")
-            top = BoxLayout(spacing=dp(8))
-            top.add_widget(lbl("[b][color=%s]%s[/color][/b]" % ("f0c860" if done else "f4e8ce", name), 17,
-                               size_hint_x=None, width=dp(16 + 9.5 * len(name))))
-            top.add_widget(chip(cat, colors.get(cat, (0.55, 0.65, 0.85))))
-            top.add_widget(Widget())
-            col.add_widget(top)
-            col.add_widget(lbl("[color=d8ccb0]%s[/color]" % desc, 14))
-            r.add_widget(col)
-            pr = BoxLayout(orientation="vertical", size_hint_x=0.3)
-            pr.add_widget(lbl("[b]%d / %d[/b]" % (have, need), 15, halign="right"))
-            pr.add_widget(Bar(have / float(need), col=(0.4, 0.8, 0.4) if done else (0.3, 0.7, 0.95),
-                              size_hint_y=None, height=dp(12)))
-            r.add_widget(pr)
-            r.add_widget(chip("Açıldı" if done else ("Devam Ediyor" if have else "Kilitli"),
-                              (0.4, 0.8, 0.4) if done else ((0.95, 0.7, 0.25) if have else (0.55, 0.52, 0.5))))
-            box.add_widget(r)
+            ic = icon_of.get(cat, "trophy2") if (done or have) else "lock"
+            box.add_widget(AchCard(k, ic, name, cat, desc, have, need, done))
         self.sv.add_widget(box)
 
     def _t_stats(self, keep):

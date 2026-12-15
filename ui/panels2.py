@@ -207,7 +207,7 @@ class MapPanel(RefPanel):
                  ((0.62, 0.5, 0.36, 1), "Mağara Girişi", False), ((0.55, 0.4, 0.8, 1), "Çukur", False),
                  ((0.62, 0.66, 0.7, 1), "Cevher", False), ((0.94, 0.6, 0.25, 1), "Sandık", False),
                  ((1, 0.4, 0.7, 1), "Senin İşaretin", False), ((0.85, 0.72, 0.45, 1), "Yapı", False))
-        cw = 8.3
+        cw = 7.4
         widths = [14 + 6 + len(n) * cw for _, n, _ in items]
         sep = 26
         total = sum(widths) + sep * (len(items) - 1)

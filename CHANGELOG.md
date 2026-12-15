@@ -1,5 +1,36 @@
 # Değişiklik Günlüğü
 
+## v0.3.2 Beta — Telefon geri bildirimi düzeltmeleri
+
+### Dokunuş ve kontroller
+- **Sol üstteki tuşlar tek dokunuşta çalışmıyordu:** yön çubuğunun görünmez dokunma alanı ekranın sol yarısının %75'ini kaplıyordu ve üstündeki tuşların ("Sağlıklı" durumu gibi) dokunuşlarını yutuyordu. Alan küçültüldü ve çubuk bütün tuşların altına alındı.
+- **Gizli ya da devre dışı tuşlar dokunuş yutuyordu** (Kivy davranışı). Gizlenen öğeler artık ekran dışına taşınıyor.
+- **Joystick takılması:** pencere açıkken kalkan parmak çubuğa ulaşmıyordu. Artık dokunuş "yakalanıyor"; kaybolan dokunuşlar algılanıyor ve her pencere açılışında çubuk sıfırlanıyor.
+- **Yeni dokunuş testi (`tools/uitest.py`):** oyun gerçek Kivy ile açılıyor ve her ekrandaki her tuşa tek bir sahte parmak dokunuşu yapılıyor; tuşun işini yapıp yapmadığı denetleniyor. 77 adımın hepsi üç ekran oranında (16:9, 16:10 tablet, 20:9 telefon) geçiyor. Test her gönderimde CI'da çalışıyor.
+
+### Envanter
+- 6×6 çanta (36 yuva) ve altta 9 yuvalı hızlı erişim çubuğu. Eski kayıtlar sorunsuz açılıyor.
+- Kullan (türe göre: ye/iç, iksir, kuşan, parşömen, hızlı erişime al), Böl, 1 Bırak, Hepsini Bırak, Sil (iki dokunuşla onay), Sırala.
+- **Üretim çantanın içinden yapılıyor;** ekrandaki Üret tuşu kaldırıldı.
+- İnşa Et hızlı erişim çubuğunun hemen solunda, Çanta hemen sağında.
+
+### Arayüz
+- Mesaj kutusu, Ekipman, Günlük, Duraklat, mini harita, koordinatlar, çok oyunculu göstergesi, sohbet ve gün/saat/biyom plakası artık tuş yerleşimi düzenleyicisinde taşınabiliyor ve boyutlandırılabiliyor. Ayarlar > Kontroller > Ekranda göster'den ya da düzenleyicideki Gizle/Göster ile gizlenebiliyor.
+- **Harita:**
+  - oyuncunun bakış yönünü gösteren ok ("Sen"), arkadaşın oku ve adı;
+  - adlı işaretler, yakınlaştırma (+/−), sürükleyerek kaydırma, "Beni Göster";
+  - **haritaya dokunarak özel işaret koyma ve silme;** bakılan yön ve koordinat yazısı;
+  - daha ayrıntılı harita (2×2 karo = 1 piksel).
+- Günlük > Bölgeler sekmesi hata veriyordu (eski biyom alanı). Düzeltildi.
+- Ayarlar penceresi kaydırılabilir oldu; bütün ayarlar ekrana sığıyor.
+- Giriş ekranında modlar iki sütunda, hepsi tek bakışta görünüyor. Çok oyunculu menü adları kısaltıldı.
+
+### Oynanış
+- **Yapı yıkma:** balta, kazma ya da çekiçle duvar ve zemin gibi yapılara vurunca yapı hasar alıyor ve yıkılınca parçası iade ediliyor. Sandık, istasyon, kapı, yatak gibi kullanılabilir yapılar çekiçle ya da İnşa > Kaldırma Modu ile kaldırılıyor. Bu yapılar balta veya kazmayla açılmaya devam ediyor.
+- **Hayvanlar:** her hayvanın kendi mizacı var. Duran oyuncunun yakınında sakin kalabiliyorlar, koşan oyuncudan daha uzaktan kaçıyorlar, önce durup bakıyorlar ("fark etme"). Geyik, keçi, kurbağa ve maymun daha sakin.
+- **Enerji:** koşu 5'ten 3/sn'ye düştü. Yürürken de doluyor (2.5/sn), dururken hızlı doluyor (7/sn). Toplama eylemlerinin maliyeti azaldı.
+- **Aç değilken yemek, susuz değilken su içmek yok** (eşik %90).
+
 ## v0.3.1 Beta — Arayüz yenilemesi, açılmama hatası düzeltmesi, Çok Oyunculu (Beta)
 
 ### Kritik düzeltme: yeni sürümler telefonda açılmıyordu

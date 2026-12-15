@@ -585,9 +585,11 @@ class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, Villa
                 p.action_cd = 0.4
                 return
             fx_, fy_ = self.front_point(20)
-            pet = self.animals.nearest_to_point(fx_, fy_, 30, pets=True)
-            if pet is None:
-                pet = self.animals.nearest_to_point(p.x, p.y, 26, pets=True)
+            pet = None
+            if self.mount is None:                # binekteyken eylem tuşu evcil hayvan penceresi açmaz
+                pet = self.animals.nearest_to_point(fx_, fy_, 30, pets=True)
+                if pet is None:
+                    pet = self.animals.nearest_to_point(p.x, p.y, 26, pets=True)
             if pet is not None and pet.pet and pet.uid != self.mount:
                 self.ui_request = ("pet", pet.uid)
                 p.action_cd = 0.4

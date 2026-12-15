@@ -726,7 +726,8 @@ class Tester(main.WildForgeApp):
                 vp.refresh()
                 yield 0.3
                 c0 = inv.count(it)
-                lbl = find(vp, contains=ITEMS_[it]["name"] + "  ")
+                nd = st["needs"][0]
+                lbl = find(vp, contains="%s  %d / %d" % (ITEMS_[it]["name"], nd[2], nd[1]))
                 bb = [c for c in (lbl.parent.children if lbl is not None else []) if getattr(c, "text", "") == "Bağışla"]
                 yield from self.T(bb[0] if bb else None)
                 yield 0.5
@@ -806,6 +807,16 @@ class Tester(main.WildForgeApp):
             self.ok("Evcil > at çantası açıldı", pp.mode == "pack")
             yield from self.T(find(pp, text="Geri"))
             yield 0.4
+            p.y -= 30 * TILE                   # köyden uzak, açık bir alan (binekle yürüme denemesi için)
+            from game.biomes import GRASS
+            tx0, ty0 = int(p.x // TILE), int(p.y // TILE)
+            for yy in range(ty0 - 3, ty0 + 4):
+                for xx in range(tx0 - 3, tx0 + 16):
+                    o = g.world.obj_at(xx, yy)
+                    if o and not o["id"].startswith("v:"):
+                        g.world.remove_object(o)
+                    g.world.set_tile(xx, yy, GRASS)
+            rab.x, rab.y = p.x - 40, p.y + 40
             horse.x, horse.y = p.x - 30, p.y
             yield from self.T(find(pp, text="Bin"))
             yield 0.6
@@ -823,9 +834,7 @@ class Tester(main.WildForgeApp):
         yield 0.3
         self.ok("Binekle yürü", p.x - x0 > 30)
         g.animals.animals = [a for a in g.animals.animals if a.pet]
-        p.y -= 30 * TILE                       # köylülerden uzak (önde NPC varsa eylem tuşu konuşur)
-        g.mounted_pet().y = p.y
-        yield 0.5
+        yield 0.3
         p.action_cd = 0
         yield from self.T(gs.btn_act)
         yield 0.4

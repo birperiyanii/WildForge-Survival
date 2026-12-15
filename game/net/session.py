@@ -228,6 +228,19 @@ class HostSession:
                 self.relay_status = "Aracı sunucu hatası: %s" % e
         threading.Thread(target=run, daemon=True).start()
 
+    def open_bt(self):
+        """v0.5.1 Bluetooth (Android, RFCOMM): eşleşmiş bir telefonun bağlanmasını bekler."""
+        from .bt import BTServer
+        self.bt_status = "Bluetooth açılıyor…"
+
+        def got(c):
+            self.incoming.append([c, None, time.time()])
+
+        def st(t):
+            self.bt_status = t
+        self.bt_server = BTServer(got, st)
+        self.status = "Açık (Bluetooth)"
+
     def beacon_info(self):
         g = self.g
         return {"name": g.world_name, "host": self.name, "mode": g.mode, "port": self.server.port if self.server else 0,
@@ -477,6 +490,8 @@ class HostSession:
             self.server.close()
         if self.beacon:
             self.beacon.close()
+        if getattr(self, "bt_server", None) is not None:
+            self.bt_server.close()
         self.g.remote_players = {}
         self.status = "Kapalı"
 
@@ -939,6 +954,10 @@ class ClientSession:
         self.addr = ("relay", relay_host, code.strip().upper(), port)
         self._open()
 
+    def connect_bt(self, address):
+        self.addr = ("bt", address)
+        self._open()
+
     def _open(self):
         self.status = "Bağlanıyor…"
         self.error = ""
@@ -947,6 +966,9 @@ class ClientSession:
             try:
                 if self.addr[0] == "ip":
                     c = connect(self.addr[1], self.addr[2])
+                elif self.addr[0] == "bt":
+                    from .bt import connect_bt
+                    c = connect_bt(self.addr[1])
                 else:
                     from .protocol import RELAY_PORT
                     s = relay_open(self.addr[1], self.addr[2], "join", self.addr[3] or RELAY_PORT)

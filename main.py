@@ -644,6 +644,35 @@ class GameScreen(Screen):
         self.session = s
         g.msg("Dünyan aynı ağa açıldı. Adres: %s  ·  Oda kodu: %s" % ("  ".join(s.addresses()) or "?", s.code), 8)
 
+    def invite_bt(self):
+        """v0.5.1: bu dünyayı eşleşmiş bir telefona Bluetooth ile aç (Android)."""
+        from game.net.session import HostSession, mp_allowed, MP_BLOCKED
+        from game.net import bt
+        g = self.game
+        if g is None or getattr(self, "session", None) is not None:
+            return
+        if not mp_allowed(g.mode):
+            g.msg(MP_BLOCKED.get(g.mode, "Bu modda çok oyunculu yok."), 4)
+            return
+        ok, why = bt.adapter_state()
+        if not ok:
+            g.msg(why, 5)
+            return
+
+        def go(granted):
+            if not granted:
+                g.msg("Bluetooth izni verilmedi.", 4)
+                return
+            store = getattr(self.app, "mp_store", None)
+            name = (store.data["name"] if store else "") or "Host"
+            wid = self.world_id
+            s = HostSession(g, name, accept="ask", lobby=False,
+                            save_fn=lambda: wid and self.app.store.save(wid, g.to_save()))
+            s.open_bt()
+            self.session = s
+            g.msg("Bluetooth açıldı. Arkadaşın: Çok Oyunculu > Bluetooth > eşleşmiş cihazlardan seni seçsin.", 8)
+        bt.request_permissions(lambda gr: Clock.schedule_once(lambda dt: go(gr), 0))
+
     def _update_hud(self):
         g = self.game
         self.stats.set(g.player, g.health)

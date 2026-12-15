@@ -76,7 +76,7 @@ class MPStore:
 
 SECTIONS = (("host", "Dünyanı Aç / Davet Et", "sparkle"), ("join", "IP ile Katıl", "play"),
             ("lan", "Wi-Fi'de Dünya Ara", "globe"), ("net", "İnternetten Katıl", "globe"),
-            ("bt", "Bluetooth", "sound"), ("history", "Bağlantı Geçmişi", "book"),
+            ("bt", "Bluetooth", "bluetooth"), ("history", "Bağlantı Geçmişi", "book"),
             ("friends", "Arkadaşlar / Cihazlar", "hand"), ("status", "Bağlantı Durumu", "quality"),
             ("settings", "Ayarlar (ad, sunucu)", "gear"), ("help", "Sorun Giderme", "info"))
 
@@ -551,18 +551,42 @@ class MultiplayerScreen(Screen):
         self.show("lobby")
 
     def _sec_bt(self, c):
+        """v0.5.1 Bluetooth (Classic RFCOMM, Android). Gerçek iki telefonda denenmedi."""
+        from game.net import bt
         self._heading(c, "Bluetooth")
+        ok, why = bt.adapter_state()
         c.add_widget(wrap_label(
-            "[color=ff9a88]Bluetooth bağlantısı bu Beta sürümünde kapalı.[/color]\n\n"
-            "Neden: Bluetooth için Android'in Bluetooth Classic (RFCOMM) arayüzünün yazılması, Android 12+ "
-            "izinlerinin (BLUETOOTH_SCAN / BLUETOOTH_CONNECT) yönetilmesi ve en önemlisi [b]iki gerçek telefonda "
-            "denenmesi[/b] gerekiyor. Geliştirme ortamında Bluetooth donanımı olmadığından çalıştığını "
-            "doğrulayamıyoruz ve test edilmemiş bir özelliği çalışıyor gibi göstermek istemiyoruz. BLE "
-            "(Bluetooth Low Energy) oyun verisi için çok yavaş olduğundan Classic tercih edilecek.\n\n"
-            "Şimdilik yakındaki bir arkadaşla oynamak için: telefonlardan birinde [b]Wi-Fi erişim noktası "
-            "(hotspot)[/b] aç, diğeri ona bağlansın; ardından 'LAN Dünyalarını Tara' çalışır (internet gerekmez).",
-            14))
-        c.add_widget(Widget())
+            "1) İki telefonu önce Android [b]Ayarlar > Bluetooth[/b] bölümünden eşleştir.\n"
+            "2) Host: dünyasını açıp [b]Duraklat > Bluetooth[/b] düğmesine dokunur.\n"
+            "3) Sen: aşağıdaki eşleşmiş cihazlardan Host'un telefonunu seç.\n"
+            "[color=ffd27a]Bu özellik Beta: gerçek iki telefonda henüz denenmedi. Sorun olursa Wi-Fi "
+            "(hotspot) yöntemini kullan.[/color]", 14))
+        c.add_widget(wrap_label("[color=%s]%s[/color]" % ("a8f0a0" if ok else "ff9a88", why), 14))
+        if not ok:
+            c.add_widget(Widget())
+            return
+        grid = self._scroll(c)
+        devs = bt.bonded_devices()
+        if not devs:
+            grid.add_widget(wrap_label("Eşleşmiş cihaz yok. Önce telefonları Android ayarlarından eşleştir.", 14,
+                                       MUTED))
+        for name, addr in devs:
+            b = IconButton("bluetooth", "%s  ·  %s" % (name, addr), kind="wood", size_hint_y=None, height=dp(50))
+            b.bind(on_release=lambda btn, a=addr: self._join_bt(a))
+            grid.add_widget(b)
+
+    def _join_bt(self, addr):
+        from game.net import bt
+
+        def go(granted):
+            if not granted:
+                self.show("bt", note="[color=ff9a88]Bluetooth izni verilmedi.[/color]")
+                return
+            s = ClientSession(self.store.data["name"], self.store.data["token"])
+            s.connect_bt(addr)
+            self.lobby_session = s
+            self.show("lobby")
+        bt.request_permissions(lambda gr: Clock.schedule_once(lambda dt: go(gr), 0))
 
     def _sec_history(self, c):
         self._heading(c, "Bağlantı geçmişi")

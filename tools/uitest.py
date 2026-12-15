@@ -120,7 +120,7 @@ class Tester(main.WildForgeApp):
         if isinstance(par, ScrollView):
             par.scroll_to(w, padding=10, animate=False)
             yield 0.15
-        yield from self.T(w)
+        self.tap(w)
 
     def tap_xy(self, x, y):
         t = UnitTestTouch(x, y)

@@ -832,6 +832,7 @@ class DeathPanel(ModalView):
             d1.pos, d1.size = (w.center_x - gapw - 10 * k, cy - 4 * k), (8 * k, 8 * k)
             d2.pos, d2.size = (w.center_x + gapw + 2 * k, cy - 4 * k), (8 * k, 8 * k)
         div.bind(pos=upd_div, size=upd_div)
+        upd_div(div)
         if over:
             place(Image(source=ui_path("ui_ic_skull"), allow_stretch=True), 620, 274, 40, 40)
         else:
@@ -849,7 +850,10 @@ class DeathPanel(ModalView):
         with strip.canvas:
             _C(1, 1, 1, 1)
             sb_ = BorderImage(source=ui_path("ui_parch_inset"), border=(4, 4, 4, 4), display_border=[4 * k] * 4)
-        strip.bind(pos=lambda w, v: setattr(sb_, "pos", w.pos), size=lambda w, v: setattr(sb_, "size", w.size))
+        def upd_strip(w, *a):
+            sb_.pos, sb_.size = w.pos, w.size
+        strip.bind(pos=upd_strip, size=upd_strip)
+        upd_strip(strip)
         if over:
             place(Image(source=ui_path("ui_ic_medal"), allow_stretch=True), 330, 446, 22, 24)
         self.best_lbl = place(Label(text=self._best_text(over), bold=True, font_size=20 * k, color=ink,

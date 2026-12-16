@@ -400,9 +400,9 @@ class PetsPanel(BasePanel):
         sp_ = self.screen.sprites
         tex = sp_.tex.get("%s@%s_0" % (a.kind, a.variant)) if a.variant else None
         if self.mode in ("pack", "rename", "gear"):
-            head = BoxLayout(size_hint_y=None, height=dp(70), spacing=dp(8))
+            head = BoxLayout(size_hint_y=None, height=dp(88), spacing=dp(8))
             head.add_widget(tex_image(tex or sp_.tex.get("%s_0" % a.kind), (dp(80), dp(64))))
-            self.head_lbl = wrap_label("", 14, h=dp(66))
+            self.head_lbl = wrap_label("", 13, h=dp(86))
             head.add_widget(self.head_lbl)
             self.detail.add_widget(head)
             self.bar_box = BoxLayout(orientation="vertical", size_hint_y=None, height=0)
@@ -484,7 +484,7 @@ class PetsPanel(BasePanel):
             v = "  ·  [color=e0c0ff]%s[/color]" % vi[1] if vi else ""
         from game.genetics import notable
         gtxt = notable(getattr(a, "genes", None)) or "dengeli"
-        self.head_lbl.text = "[b]%s[/b] · %s%s · %s\n%s\n[color=a0a0a0]Yetenekler: %s · Özellikler: %s[/color]" % (
+        self.head_lbl.text = "[b]%s[/b] · %s%s · %s\n%s\n[color=a0a0a0]Yetenekler: %s\nÖzellikler: %s[/color]" % (
             a.pet["name"], a.spec["name"], v, "Yavru" if a.age == "baby" else "Yetişkin", g.pet_status(a), helpers,
             gtxt)
         self.bar_box.clear_widgets()

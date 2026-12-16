@@ -11,6 +11,19 @@
   Çam Meşalesi, Palmiye Salı, Tropik Kano.
 - **İki oyuncu:** haritada arkadaşın konumu, ortak işaretler, eşya verme, iyileştirme ve ayağa kaldırma,
   birlikte mağara geçidi, misafirin kişisel istatistikleri.
+- **Arayüz (kullanıcı görselleri ve ölçü belgeleri):**
+  - Yaratıcı menü baştan: başlık levhası, simgeli sekmeler, arama, simgeli kategoriler, gerçek zemin dokusundan
+    küp blok ikonları, parşömen önizleme; Araçlar: araç kartları, yarıçap satırı, seçim kutuları, bildirim şeridi,
+    fırça sertliği (alanın bir kısmına dağınık uygulama), Varsayılana Dön, Seçimi Onayla.
+  - Yaratıcı araç çubuğu hızlı erişimin üstünde (hızlı erişim görünür); tek sıra ya da 2×3 ızgara (Ayarlar).
+  - Ölüm pencereleri: parşömen tasarım; Acımasız: Yeni Koşu / Ana Menü; diğer modlar: Yeniden Doğ / Kaydet /
+    Ana Menü, mevcut ve en uzun yaşam.
+  - Ayarlar: oyun içi düğmeler simge / simge + yazı / yazı; inşa çubuğu %65–%140 ve çubukta Küçült / Büyüt.
+- **Duvarlar:** zemine göre kenara yaslanır (zemin sonradan döşense de), oda köşelerinde L biçiminde birleşir, dış
+  köşede direk olur. Elle seçilen kenar korunur.
+- **Dünya ayarları:** Başlangıç mevsimi, Başlangıç haritası (her mod); Maden bolluğu, Ağaç yoğunluğu, Evcilleştirme
+  hızı (Özelleştirilmiş Dünya); Dünyayı Özelleştir'de hızlı ön ayarlar (Kolay, Dengeli, Zor, Kâşif). Kayıtlı
+  dünyada düzenlenebilen güvenli ayarlar genişletildi ve moda göre süzülür.
 - Belgeler: INSTALLATION.md, ANDROID_BUILD.md, MULTIPLAYER_SETUP.md, SERVER_SETUP.md, TEST_REPORT.md.
 
 ## v0.6.0 — Oyun modları, dünya oluşturma ve Yaratıcı Mod (Beta)

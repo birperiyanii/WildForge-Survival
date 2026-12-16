@@ -71,6 +71,7 @@ def _rect_bg(w, rgba, border=None):
         if border:
             ln.rectangle = (w.x, w.y, w.width, w.height)
     w.bind(pos=upd, size=upd)
+    upd()
     return w
 
 
@@ -98,7 +99,7 @@ class EntryTile(ButtonBehavior, BoxLayout):
             if tex is not None:
                 tex.mag_filter = "nearest"
         self.add_widget(im)
-        lb = Label(text=name, font_size=max(sp(9), 14.5 * k), bold=True, color=CREAM_T, halign="center",
+        lb = Label(text=name, font_size=max(sp(8), (14.5 if len(name) <= 8 else 12.5) * k), bold=True, color=CREAM_T, halign="center",
                    valign="middle", shorten=True, outline_width=1, outline_color=(0.1, 0.05, 0.02, 1))
         lb.bind(size=lambda l, s_: setattr(l, "text_size", s_))
         self.add_widget(lb)
@@ -140,10 +141,24 @@ class CreativePanel(ModalView):
         self.place(Image(source=ui_path("ui_ic_sparkle"), allow_stretch=True), 66, 54, 48, 48)
         ban = Widget()
         self.place(ban, 434, 50, 412, 60)
-        with ban.canvas:
-            Color(1, 1, 1, 1)
-            bb = BorderImage(source=ui_path("ui_pause_banner"), border=(14, 14, 14, 14), display_border=[14 * k] * 4)
-        ban.bind(pos=lambda w, v: setattr(bb, "pos", w.pos), size=lambda w, v: setattr(bb, "size", w.size))
+        from kivy.graphics import Line
+        with ban.canvas:                                   # başlık levhası: koyu ahşap + bronz kenar + perçinler
+            Color(0x9E / 255., 0x6E / 255., 0x38 / 255., 1)
+            b_out = Rectangle()
+            Color(0x2E / 255., 0x1B / 255., 0x0E / 255., 1)
+            b_in = Rectangle()
+            Color(0xC8 / 255., 0xA0 / 255., 0x60 / 255., 1)
+            rivets = [Rectangle() for _ in range(4)]
+
+        def upd_ban(w, *a):
+            b_out.pos, b_out.size = w.pos, w.size
+            e = 4 * k
+            b_in.pos, b_in.size = (w.x + e, w.y + e), (w.width - 2 * e, w.height - 2 * e)
+            for i_, r_ in enumerate(rivets):
+                r_.size = (5 * k, 5 * k)
+                r_.pos = (w.x + (8 * k if i_ % 2 == 0 else w.width - 13 * k), w.y + (8 * k if i_ < 2 else w.height - 13 * k))
+        ban.bind(pos=upd_ban, size=upd_ban)
+        upd_ban(ban)
         self.place(Label(text="Yaratıcı Mod", font_name=TITLE_FONT, font_size=32 * k, color=(0xF4 / 255., 0xD0 / 255., 0x6F / 255., 1),
                          outline_width=2, outline_color=(0.15, 0.08, 0.03, 1)), 434, 50, 412, 60)
         self.btn_close = self.place(IconButton("exit", "Kapat", kind="red"), 1066, 54, 146, 52)
@@ -251,7 +266,10 @@ class CreativePanel(ModalView):
         with self.preview.canvas.before:
             Color(1, 1, 1, 1)
             pb = BorderImage(source=ui_path("ui_parchment"), border=(10, 10, 10, 10), display_border=[12 * k] * 4)
-        self.preview.bind(pos=lambda w, v: setattr(pb, "pos", w.pos), size=lambda w, v: setattr(pb, "size", w.size))
+        def upd_pb(w, *a):
+            pb.pos, pb.size = w.pos, w.size
+        self.preview.bind(pos=upd_pb, size=upd_pb)
+        upd_pb(self.preview)
         self._fill_grid()
 
     def _on_search(self, ti, text):
@@ -669,6 +687,9 @@ class CreativeToolBar(FloatLayout):
             sc = (fw - 2 * gap - 2 * pad) / (sum(self.GRID_W) * k)
             self.size = (fw, 2 * bh + gap + 2 * pad)
             self.pos = (W / 2.0 - fw / 2.0, hb_top + 12 * k)
+            use = getattr(self.screen, "controls", {}).get("use")
+            if use is not None and use.opacity > 0 and use.x > W * 0.4 and self.right > use.x - 8 * k:
+                self.x = max(dp(4), use.x - 8 * k - self.width)
             for r, row in enumerate(self.GRID):
                 x = self.x + pad
                 for c, key in enumerate(row):
@@ -683,6 +704,9 @@ class CreativeToolBar(FloatLayout):
             sc = (fw - 5 * gap - 2 * pad) / (sum(self.ROW_W.values()) * k)
             self.size = (fw, bh + 2 * pad)
             self.pos = (W / 2.0 - fw / 2.0, hb_top + 30 * k)
+            use = getattr(self.screen, "controls", {}).get("use")
+            if use is not None and use.opacity > 0 and use.x > W * 0.4 and self.right > use.x - 8 * k:
+                self.x = max(dp(4), use.x - 8 * k - self.width)        # "Kullan" düğmesinin üstüne binmez
             x = self.x + pad
             for key in self.KEYS:
                 b = self.btns[key]

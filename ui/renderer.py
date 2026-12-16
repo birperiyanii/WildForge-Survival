@@ -21,6 +21,27 @@ from game.config import CHUNK
 DARK_W, DARK_H = 64, 36
 
 
+
+_WOOD_TINTS = {}
+
+
+def wood_tint(obj):
+    """v1.0.0: inşa parçasının odun türüne göre renk çarpanı (sıradan Odun = beyaz)."""
+    w = (obj.get("data") or {}).get("wood")
+    if not w or w == "wood":
+        return (1, 1, 1, 1)
+    t = _WOOD_TINTS.get(w)
+    if t is None:
+        from game.woods import WOODS
+        hexc = WOODS.get(w, (None, None, None, "#9a6a3e"))[3]
+        c = [int(hexc[i:i + 2], 16) for i in (1, 3, 5)]
+        base = (0x9a, 0x6a, 0x3e)
+        rel = [min(2.0, c[i] / float(base[i])) for i in range(3)]
+        m = max(rel)
+        t = tuple(min(1.0, v / m * min(1.0, 0.75 + 0.25 * m)) for v in rel) + (1,)
+        _WOOD_TINTS[w] = t
+    return t
+
 class SpritePool:
     """Her kare yeni grafik nesnesi üretmek yerine sabit bir havuzu yeniden kullanır."""
 
@@ -270,7 +291,7 @@ class WorldView(Widget):
                         fp.draw(sp.tex["rug"], tx * TILE, ty * TILE, TILE, TILE)
                 elif fl:
                     x0, y0 = tx * TILE, ty * TILE
-                    fp.draw(sp.tex["floor_inner"], x0, y0, TILE, TILE)
+                    fp.draw(sp.tex["floor_inner"], x0, y0, TILE, TILE, wood_tint(fl))
                     edge = (0.3, 0.19, 0.1, 1)   # komşusu olmayan kenarlara çerçeve: zeminler kesintisiz birleşir
                     if not w.floor_at(tx - 1, ty): fp.draw(sp.white, x0, y0, 2, TILE, edge)
                     if not w.floor_at(tx + 1, ty): fp.draw(sp.white, x0 + TILE - 2, y0, 2, TILE, edge)
@@ -552,7 +573,7 @@ class WorldView(Widget):
         if shake:
             cx += math.sin(shake * 90) * 2
         k = obj["kind"]
-        rgba = (1, 1, 1, 1)
+        rgba = wood_tint(obj)                        # v1.0.0: odun türü (çam, palmiye, ...) rengi
         if k.startswith("v_"):                       # v0.4.0 köy yapısı
             if k == "v_block":
                 return
@@ -570,7 +591,7 @@ class WorldView(Widget):
         if k == "wood_fence":
             l, r_, d_, u = g.world.fence_mask(obj["tx"], obj["ty"])
             vert = (u or d_) and not (l or r_)
-            self._put(pool, sp.tex["wood_fence_v" if vert else "wood_fence"], cx, by + 2)
+            self._put(pool, sp.tex["wood_fence_v" if vert else "wood_fence"], cx, by + 2, rgba)
             return
         if k in TREE_KINDS or k in ("rock", "boulder", "stump"):
             from game.world import OBJ_SPECS
@@ -582,7 +603,7 @@ class WorldView(Widget):
             self._draw_wall(pool, obj["tx"], obj["ty"], g.world.wall_side(obj), obj.get("rot", 0), rgba,
                             shake=cx - (obj["tx"] + 0.5) * TILE)
         elif k == "wood_door":
-            self._put(pool, self._piece_tex(k, obj["tx"], obj["ty"], obj.get("rot", 0), obj["state"]), cx, by)
+            self._put(pool, self._piece_tex(k, obj["tx"], obj["ty"], obj.get("rot", 0), obj["state"]), cx, by, rgba)
         elif k in TREE_KINDS:
             self._put(pool, tex, cx, by, rgba, lift=6)
         elif k in SWAY:     # rüzgârda salınım (çayırda daha güçlü)

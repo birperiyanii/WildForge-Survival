@@ -18,12 +18,13 @@ from ui.sprites import ui_path, MAP_COLORS
 from ui.theme import CREAM, IconButton, outline_rect
 
 EDITABLE = ("joy", "act", "use", "block", "dodge", "hotbar", "msg", "journal", "pause",
-            "minimap", "coords", "mp", "clock", "chat", "pets", "creative")
+            "minimap", "coords", "mp", "clock", "chat", "pets", "creative", "buildbar")
 EDIT_NAMES = {"joy": "Hareket", "act": "Vur / Topla", "use": "Kullan", "block": "Savun", "dodge": "Kaçın",
               "build": "İnşa Et", "bag": "Çanta", "hotbar": "Hızlı erişim + Çanta", "msg": "Mesaj kutusu",
               "equip": "Ekipman", "journal": "Günlük", "pause": "Duraklat", "minimap": "Mini harita",
               "coords": "Koordinatlar", "mp": "Çok oyunculu", "clock": "Gün / saat / biyom", "chat": "Sohbet",
-              "pets": "Evcil hayvanlar", "stats": "Göstergeler", "creative": "Yaratıcı menü"}
+              "pets": "Evcil hayvanlar", "stats": "Göstergeler", "creative": "Yaratıcı menü",
+              "buildbar": "İnşa çubuğu"}
 HIDEABLE = ("msg", "journal", "pause", "minimap", "coords", "mp", "clock", "chat", "pets", "creative",
             "use", "block", "dodge", "hotbar", "act", "stats")     # v0.4.1: yön çubuğu dışında hepsi
 BASE_SIZE = {"joy": 0.34, "act": 0.27, "use": 0.185, "block": 0.155, "dodge": 0.155,
@@ -85,6 +86,8 @@ def default_layout(W, H, left=False):
     put("msg", W / 2, 0.66 * h)
     put("pets", m + 0.065 * h, H - 0.545 * h)
     put("creative", x - 0.17 * h, H - m - 0.05 * h)     # üst sırada, sohbet düğmesinin solunda
+    from ui.build import bar_base                       # v1.0.0: inşa çubuğu düzenlenebilir (yer + boyut)
+    put("buildbar", W / 2.0, 0.012 * h + bar_base(W, H)[1] / 2.0)
     put("stats", m + 0.26 * 0.65 * h, H - m - 0.1275 * 0.65 * h)
     if left:                                   # sol el: yatay ayna (yalnızca alt kontroller)
         for k in ("act", "use", "block", "dodge", "joy"):
@@ -363,6 +366,24 @@ class DpadJoystick(Joystick):
 
 
 # ---------------------------------------------------------------------- yerleşim düzenleyici
+class BuildBarGhost(Widget):
+    """v1.0.0: tuş yerleşimi düzenleyicisinde inşa çubuğunun yerini ve boyutunu gösteren yer tutucu."""
+
+    def __init__(self, **kw):
+        super().__init__(**kw)
+        with self.canvas:
+            Color(0.25, 0.15, 0.08, 0.75)
+            self._r = Rectangle()
+        self.lbl = Label(text="İnşa çubuğu", bold=True, color=CREAM, outline_width=2, outline_color=(0, 0, 0, 1))
+        self.add_widget(self.lbl)
+        self.bind(pos=self._u, size=self._u)
+
+    def _u(self, *a):
+        self._r.pos, self._r.size = self.pos, self.size
+        self.lbl.pos, self.lbl.size = self.pos, self.size
+        self.lbl.font_size = max(10, self.height * 0.18)
+
+
 class LayoutEditor(FloatLayout):
     """Tuş yerleşimi düzenleme katmanı: sürükle, seçiliyi büyüt/küçült, sıfırla, kaydet."""
 

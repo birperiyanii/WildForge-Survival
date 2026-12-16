@@ -183,7 +183,8 @@ class TestEdgeWalls(unittest.TestCase):
 
     def test_manual_rotation_sides(self):
         g = self.g
-        self.assertEqual([g.wall_side_for(0, 0, r) for r in range(1, 6)], ["s", "w", "n", "e", "c"])
+        self.assertEqual([g.wall_side_for(0, 0, r) for r in range(1, 10)],      # v1.0.0: + L köşeler
+                         ["s", "w", "n", "e", "sw", "se", "nw", "ne", "c"])
 
     def test_center_walls_connect(self):
         g, tx, ty = self.g, self.tx, self.ty

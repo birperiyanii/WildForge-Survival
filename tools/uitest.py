@@ -1043,9 +1043,21 @@ class Tester(main.WildForgeApp):
             self.ok("Düzenleyici > Gizle", "journal" in self.settings["hud_hidden"])
             yield from self.T(find(ed, text="Gizle/Göster"))
             yield 0.3
+            bm = ed.marks["buildbar"][0]                       # v1.0.0 inşa çubuğu yer ve boyut
+            self.ok("Düzenleyici: inşa çubuğu yer tutucusu görünür", bm.width > 50 and bm.x >= 0)
+            yield from self.T(bm)
+            yield 0.2
+            yield from self.T(find(ed, text="Küçült"))
+            yield 0.3
+            self.ok("Düzenleyici > inşa çubuğu küçüldü", ed.layout["buildbar"][2] < 1.0)
+            try:
+                Window.screenshot(name=os.path.join(OUT, "v100_layout_buildbar%s.png" % TAG))
+            except Exception:
+                pass
             yield from self.T(find(ed, text="Kaydet"))
             yield 0.5
             self.ok("Düzenleyici > Kaydet", gs.edit is None and self.settings["layout"]["journal"][2] > 1.0)
+            self.ok("İnşa çubuğu düzeni kaydedildi", self.settings["layout"]["buildbar"][2] < 1.0)
         # gizlenen öğe gerçekten kaybolur
         self.set_setting("hud_hidden", ["journal"])
         yield 0.3

@@ -162,12 +162,15 @@ class GameScreen(Screen):
             self.hotbar.append(sv)
         bar.add_widget(self.btn_bag)             # v0.5.1: 10. yuva çanta düğmesi
         self.hotbar_box = bar
+        from ui.hud2 import BuildBarGhost
+        self.build_ghost = BuildBarGhost(size_hint=(None, None))
+        root.add_widget(self.build_ghost)
         self.controls = {"joy": self.joy, "act": self.btn_act, "use": self.btn_use, "block": self.btn_block,
                          "dodge": self.btn_dodge, "hotbar": bar, "stats": self.stats,
                          "msg": self.msg_lbl, "journal": self.btn_journal,
                          "pause": self.btn_pause, "minimap": self.minimap, "coords": self.coord_plate,
                          "mp": self.mp_plate, "clock": self.clock_plate, "chat": self.btn_chat,
-                         "pets": self.btn_pets, "creative": self.btn_creative}
+                         "pets": self.btn_pets, "creative": self.btn_creative, "buildbar": self.build_ghost}
         for k in ("act", "use", "block", "dodge", "hotbar"):
             root.add_widget(self.controls[k])
         self.hint = Label(text="", font_size=sp(12), size_hint=(None, None), size=(dp(460), dp(20)),
@@ -204,6 +207,8 @@ class GameScreen(Screen):
             h.add("pets")                            # evcil hayvan yokken düğme görünmez
         if g is None or not g.rules.get("creative") or getattr(g, "is_client", False):
             h.add("creative")                        # v0.6.0: yalnızca Yaratıcı Mod
+        if getattr(self, "edit", None) is None:
+            h.add("buildbar")                        # v1.0.0: yalnız tuş yerleşimi düzenleyicisinde görünen yer tutucu
         return h
 
     def user_hidden(self):
@@ -278,6 +283,16 @@ class GameScreen(Screen):
                 self.hint.y = w.top + dp(2)
                 show(k, w)
                 continue
+            if k == "buildbar":                             # v1.0.0: inşa çubuğunun yeri ve boyutu
+                from ui.build import bar_rect
+                bw_, bh_, bcx, bcy = bar_rect(self, W, H)
+                w.size = (bw_, bh_)
+                w.center = (bcx, bcy)
+                self._clamp(w, W, H)
+                show(k, w)
+                if self.build_bar.parent is not None:
+                    self.build_bar.place_on(W, H)
+                continue
             if k == "stats":                                # v0.5.1: sol üst göstergeler taşınıp boyutlanır
                 f_ = sc * ui * STAT_K
                 st_h = 0.255 * H * f_
@@ -334,6 +349,7 @@ class GameScreen(Screen):
         if self.edit is not None or self.game is None:
             return
         self.edit = LayoutEditor(self, self.controls, self._edit_done, size=self.root.size, pos=self.root.pos)
+        self.relayout()                              # inşa çubuğu yer tutucusu düzenleyicide görünür olsun
         self.root.add_widget(self.edit)
 
     def _edit_done(self, lay):

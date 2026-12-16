@@ -1580,21 +1580,24 @@ class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, Villa
             self.build["piece"] = item_id
             self.build["remove"] = False
 
-    WALL_SIDES = (None, "s", "w", "n", "e", "c")
+    WALL_SIDES = (None, "s", "w", "n", "e", "sw", "se", "nw", "ne", "c")   # v1.0.0: L köşe varyantları
+    WALL_SIDE_NAMES = {None: "Otomatik", "s": "Güney kenarı", "w": "Batı kenarı", "n": "Kuzey kenarı",
+                       "e": "Doğu kenarı", "sw": "L köşe (GB)", "se": "L köşe (GD)", "nw": "L köşe (KB)",
+                       "ne": "L köşe (KD)", "c": "Orta"}
     WALL_SIDE_NAMES = {"s": "güney kenarı", "w": "batı kenarı", "n": "kuzey kenarı", "e": "doğu kenarı",
                        "c": "karo ortası"}
 
     def wall_side_for(self, tx, ty, rot):
         """v0.5.1: duvarın oturacağı kenar. rot 0 = otomatik: zemin döşeliyse zeminin bittiği kenara, zeminsiz
         karoda yanındaki zemine bakan kenara; ikisi de yoksa karo ortasına (komşularla köşe bağlar)."""
-        sd = self.WALL_SIDES[rot % 6] if rot else None
+        sd = self.WALL_SIDES[rot % len(self.WALL_SIDES)] if rot else None
         if sd:
             return sd
         return self.world.auto_wall_side(tx, ty)          # v1.0.0: köşede L, çaprazda direk
 
     def build_rotate(self):
         if self.build is not None:
-            n = 6 if self.build.get("piece") == "wood_wall" else 2     # duvar: oto, G, B, K, D, orta
+            n = len(self.WALL_SIDES) if self.build.get("piece") == "wood_wall" else 2   # duvar: oto, kenarlar, L, orta
             self.build["rot"] = (self.build["rot"] + 1) % n
 
     def build_set_remove(self, on):
@@ -1618,16 +1621,54 @@ class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, Villa
             return cur
         return self.front_tile()
 
+    def _remove_exact(self, item_id, n):
+        inv = self.inventory
+        for i in range(inv.size - 1, -1, -1):
+            s_ = inv.slots[i]
+            if n > 0 and s_ and s_[0] == item_id:
+                t = min(n, s_[1])
+                s_[1] -= t
+                n -= t
+                if s_[1] <= 0:
+                    inv.slots[i] = None
+        inv._changed()
+
+    def build_wood(self):
+        """v1.0.0 inşa malzemesi: None = otomatik (herhangi bir odun), ya da odun türü."""
+        return (self.build or {}).get("wood")
+
+    def build_uses_wood(self, item_id):
+        r = RECIPE_BY_ID.get(item_id)
+        return bool(r and "wood" in r["needs"])
+
+    def build_cycle_wood(self):
+        from .woods import WOOD_GROUP
+        if self.build is None:
+            return None
+        opts = [None] + list(WOOD_GROUP)
+        cur = self.build.get("wood")
+        self.build["wood"] = opts[(opts.index(cur) + 1) % len(opts)] if cur in opts else None
+        return self.build["wood"]
+
     def build_cost(self, item_id):
-        """Önce hazır parça, yoksa tarif malzemeleri (adet başına). Karşılanamıyorsa None."""
+        """Önce hazır parça, yoksa tarif malzemeleri (adet başına). Karşılanamıyorsa None.
+        v1.0.0: belirli bir odun türü seçildiyse parça o odundan yapılır (hazır parça kullanılmaz)."""
         if self.rules["creative"]:
             return {}
-        if self.inventory.count(item_id) > 0:
+        wood = self.build_wood()
+        use_type = wood is not None and self.build_uses_wood(item_id)
+        if self.inventory.count(item_id) > 0 and not use_type:
             return {item_id: 1}
         r = RECIPE_BY_ID.get(item_id)
         if not r:
             return None
         need = {k: -(-v // r["n"]) for k, v in r["needs"].items()}
+        if use_type:
+            need[wood] = need.pop("wood")
+            if wood == "wood":                     # yalnız sıradan Odun (grup değil)
+                plain = sum(s[1] for s in self.inventory.slots if s and s[0] == "wood")
+                return need if plain >= need["wood"] and self.inventory.has_all(
+                    {k: v for k, v in need.items() if k != "wood"}) else None
         return need if self.inventory.has_all(need) else None
 
     def build_full_cost(self, item_id):
@@ -1654,16 +1695,24 @@ class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, Villa
             self.msg(reason + ".", 1.5)
             return False
         cost = self.build_cost(self.build["piece"])
+        wood = self.build_wood() if self.build_uses_wood(self.build["piece"]) else None
         for it, n in cost.items():
-            self.inventory.remove(it, n)
+            if it == "wood" and wood == "wood":
+                self._remove_exact("wood", n)
+            else:
+                self.inventory.remove(it, n)
         if kind == "wood_wall":
             o = self.world.place(kind, tx, ty, rot, side=self.wall_side_for(tx, ty, rot))
-            if rot % 6 == 0:
+            if rot % len(self.WALL_SIDES) == 0:
                 o["data"]["auto"] = True               # zemin değişince duvar kenarı da güncellenir
             else:
                 o["data"]["manual"] = True
         else:
             self.world.place(kind, tx, ty, rot)
+        if wood or self.rules["creative"] and self.build_wood():
+            o_ = self.world.obj_at(tx, ty) or self.world.floor_at(tx, ty) or self.world.roof_at(tx, ty)
+            if o_ is not None and o_["kind"] == kind:
+                o_["data"]["wood"] = self.build_wood()          # v1.0.0: odun türü görünüşe yansır
         self.note_build(kind, tx, ty)
         if not any(e[2].startswith("İlk yapı") for e in self.journal["events"]):
             self.journal_event("İlk yapı kuruldu: %s" % item_name(self.build["piece"]))

@@ -126,6 +126,27 @@ class PieceTile(ButtonBehavior, Widget):
         self.badge.text_size = self.badge.size
 
 
+def bar_base(W, H):
+    """Ölçek 1 ve %100 boyutta inşa çubuğunun piksel boyu."""
+    k = min(W * 0.6 / DW, H * 0.30 / DH)
+    return DW * k, DH * k
+
+
+def bar_rect(screen, W, H):
+    """v1.0.0: (genişlik, yükseklik, merkez x, merkez y) — tuş yerleşimi düzeninden."""
+    st = screen.app.settings
+    sc = SIZE_SCALE.get(st.get("build_size", "normal"), 1.0)
+    lay = screen.layout.get("buildbar") if hasattr(screen, "layout") else None
+    bw, bh = bar_base(W, H)
+    if lay:
+        cx, cy, ls = lay
+    else:
+        cx, cy, ls = 0.5, (H * 0.012 + bh / 2.0) / H, 1.0
+    k = sc * ls
+    w, h = min(W, bw * k), min(H * 0.6, bh * k)
+    return w, h, cx * W, cy * H
+
+
 class BuildBar(FloatLayout):
     def __init__(self, screen, **kw):
         super().__init__(**kw)
@@ -155,11 +176,13 @@ class BuildBar(FloatLayout):
         self.b_rm.bind(on_release=self._toggle_remove)
         self.b_exit = BarButton("exit", "Çık", kind="red")
         self.b_exit.bind(on_release=lambda *a: self.screen.toggle_build(False))
+        self.b_mat = BarButton("leaf", "Malzeme")                    # v1.0.0: odun türü (Oto, Odun, Çam, ...)
+        self.b_mat.bind(on_release=lambda *a: (self._game().build_cycle_wood(), setattr(self, "_sig", None)))
         self.b_small = BarButton("zoomout", "Küçült")                 # v1.0.0: çubuk yerinde boyutlanır
         self.b_small.bind(on_release=lambda *a: self.resize(-1))
         self.b_big = BarButton("zoomin", "Büyüt")
         self.b_big.bind(on_release=lambda *a: self.resize(1))
-        self.btns = (self.b_small, self.b_big, self.b_rot, self.b_ok, self.b_rm, self.b_exit)
+        self.btns = (self.b_small, self.b_big, self.b_mat, self.b_rot, self.b_ok, self.b_rm, self.b_exit)
         for b in self.btns:
             self.add_widget(b)
         self.sv = ScrollView(do_scroll_y=False, bar_width=3, bar_color=(0.8, 0.6, 0.3, 0.8))
@@ -192,13 +215,12 @@ class BuildBar(FloatLayout):
             self.place_on(self.parent.width, self.parent.height)
 
     def place_on(self, root_w, root_h):
-        """Ekranda boyut ve konum: görselde ekran genişliğinin %60'ı, altta ortalı. Ayarlar'daki boyut çarpanı."""
-        st = self.screen.app.settings
-        sc = SIZE_SCALE.get(st.get("build_size", "normal"), 1.0)
-        k = min(root_w * 0.6 * sc / DW, root_h * 0.30 * sc / DH)
+        """Ekranda boyut ve konum: Kontroller düzenindeki "İnşa çubuğu" öğesinin yeri ve ölçeği (varsayılan: altta
+        ortada, ekran genişliğinin %60'ı) × Ayarlar'daki boyut çarpanı."""
+        w, h, cx, cy = bar_rect(self.screen, root_w, root_h)
         self.size_hint = (None, None)
-        self.size = (DW * k, DH * k)
-        self.pos = ((root_w - self.width) / 2.0, root_h * 0.012)
+        self.size = (w, h)
+        self.pos = (max(0, min(root_w - w, cx - w / 2.0)), max(0, min(root_h - h, cy - h / 2.0)))
 
     def _lay(self, *a):
         k = self.width / DW
@@ -285,7 +307,8 @@ class BuildBar(FloatLayout):
         b = g.build
         if b is None:
             return
-        sig = (b["piece"], b["remove"], g.inventory.version, self.screen.app.settings.get("build_buttons"))
+        sig = (b["piece"], b["remove"], g.inventory.version, self.screen.app.settings.get("build_buttons"),
+               b.get("wood"))
         if sig != self._sig:
             self._sig = sig
             total = 0
@@ -301,6 +324,9 @@ class BuildBar(FloatLayout):
             self.b_rm.set_icon("hammer" if b["remove"] else "pickaxe")
             self.b_rot.disabled = b["remove"]
             self.b_rot.opacity = 0.45 if b["remove"] else 1
+            mat = (not b["remove"]) and g.build_uses_wood(b["piece"])
+            self.b_mat.disabled = not mat
+            self.b_mat.opacity = 1 if mat else 0.45
             self._total = total
             self._lay()
         if b["remove"]:
@@ -315,4 +341,11 @@ class BuildBar(FloatLayout):
             "[color=ff7777]%s[/color]" % (prev[4] if prev else "")
         self.sel_lbl.text = "Üretilebilir: [b]%d[/b]   [color=e8c070]%s[/color]" % (
             getattr(self, "_total", 0), ITEMS[it]["name"])
-        self.info.text = "%s · Yer seç, Vur / Topla ile yerleştir" % status
+        extra = []
+        if it == "wood_wall":
+            sd = g.WALL_SIDES[b["rot"] % len(g.WALL_SIDES)] if b["rot"] else None
+            extra.append("Duvar: %s" % g.WALL_SIDE_NAMES.get(sd, "?"))
+        if g.build_uses_wood(it):
+            w_ = g.build_wood()
+            extra.append("Malzeme: %s" % ("Otomatik" if w_ is None else ITEMS[w_]["name"]))
+        self.info.text = "%s · %sVur / Topla ile yerleştir" % (status, "".join(e + " · " for e in extra))

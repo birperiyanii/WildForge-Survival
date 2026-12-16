@@ -279,6 +279,51 @@ class WorldRulesV100(unittest.TestCase):
         self.assertEqual(st.load("kul")["mode"], "apocalypse")  # yerinde değişmez
 
 
+class BuildVariants(unittest.TestCase):
+    def setUp(self):
+        self.g = Game(seed=22, mode="infinite")
+        g = self.g
+        p = g.player
+        self.tx, self.ty = int(p.x // TILE) + 2, int(p.y // TILE) + 2
+        for x in range(self.tx - 1, self.tx + 3):
+            for y in range(self.ty - 1, self.ty + 3):
+                for getter in (g.world.obj_at, g.world.floor_at):
+                    o = getter(x, y)
+                    if o:
+                        g.world.remove_object(o)
+        g.inventory.slots[:] = [None] * len(g.inventory.slots)
+
+    def test_l_wall_manual(self):
+        g = self.g
+        g.inventory.add("wood_wall", 2)
+        g.build_toggle(True)
+        g.build_select("wood_wall")
+        g.build["rot"] = g.WALL_SIDES.index("ne")
+        g.build_set_cursor(self.tx, self.ty)
+        self.assertTrue(g.build_confirm())
+        o = g.world.obj_at(self.tx, self.ty)
+        self.assertEqual(g.world.wall_side(o), "ne")
+        self.assertEqual(len(g.world.wall_rects(o)), 2)
+
+    def test_wood_material(self):
+        g = self.g
+        g.inventory.add("pine_wood", 10)
+        g.inventory.add("wood", 10)
+        g.inventory.add("wood_wall", 1)
+        g.build_toggle(True)
+        g.build_select("wood_wall")
+        self.assertTrue(g.build_uses_wood("wood_wall"))
+        while g.build_wood() != "pine_wood":
+            g.build_cycle_wood()
+        g.build_set_cursor(self.tx, self.ty)
+        self.assertTrue(g.build_confirm())
+        o = g.world.obj_at(self.tx, self.ty)
+        self.assertEqual(o["data"].get("wood"), "pine_wood")
+        self.assertEqual(g.inventory.count("wood_wall"), 1)       # hazır parça değil çam odunu harcandı
+        self.assertLess(g.inventory.count("pine_wood"), 10)
+        self.assertEqual(sum(s[1] for s in g.inventory.slots if s and s[0] == "wood"), 10)
+
+
 class Wildfire(unittest.TestCase):
     def test_burn_spread_recover_and_save(self):
         from game.nature import TREE_KINDS

@@ -118,6 +118,11 @@ class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, Villa
         from .modes import START_TIMES
         if self.options.get("start_time") in START_TIMES:
             self.time = START_TIMES[self.options["start_time"]]
+        rv = {"near": 4, "wide": 10}.get(self.options.get("map_reveal"))     # v1.0.0 başlangıç haritası
+        if rv:
+            cx, cy = int(self.player.x // TILE) >> 4, int(self.player.y // TILE) >> 4
+            self.world.explored.update((x, y) for x in range(cx - rv, cx + rv + 1)
+                                       for y in range(cy - rv, cy + rv + 1) if (x - cx) ** 2 + (y - cy) ** 2 <= rv * rv)
 
     def _init_v050(self, data=None):
         data = data or {}
@@ -622,6 +627,10 @@ class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, Villa
             self.depth = 0
             self.layer_changed = True
             self.animals.animals = []
+        st = self.__dict__.setdefault("stats", {})
+        life = self.day - int(st.get("life_start", 1)) + 1                    # v1.0.0: en uzun yaşam
+        st["best_life"] = max(float(st.get("best_life", 0)), float(life))
+        st["life_start"] = float(self.day)
         p.x, p.y = self.respawn_point()
         self.world.ensure_chunks(p.x, p.y, C.CHUNK_LOAD_R, C.CHUNK_KEEP_R, budget=99)
         p.health = 70.0
@@ -1580,18 +1589,7 @@ class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, Villa
         sd = self.WALL_SIDES[rot % 6] if rot else None
         if sd:
             return sd
-        w = self.world
-        here = w.floor_at(tx, ty) is not None
-        nb = (("s", 0, -1), ("w", -1, 0), ("n", 0, 1), ("e", 1, 0))
-        if here:
-            for sd, dx, dy in nb:
-                if w.floor_at(tx + dx, ty + dy) is None:
-                    return sd
-            return "c"
-        for sd, dx, dy in nb:
-            if w.floor_at(tx + dx, ty + dy) is not None:
-                return sd
-        return "c"
+        return self.world.auto_wall_side(tx, ty)          # v1.0.0: köşede L, çaprazda direk
 
     def build_rotate(self):
         if self.build is not None:
@@ -1658,7 +1656,11 @@ class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, Villa
         for it, n in cost.items():
             self.inventory.remove(it, n)
         if kind == "wood_wall":
-            self.world.place(kind, tx, ty, rot, side=self.wall_side_for(tx, ty, rot))
+            o = self.world.place(kind, tx, ty, rot, side=self.wall_side_for(tx, ty, rot))
+            if rot % 6 == 0:
+                o["data"]["auto"] = True               # zemin değişince duvar kenarı da güncellenir
+            else:
+                o["data"]["manual"] = True
         else:
             self.world.place(kind, tx, ty, rot)
         self.note_build(kind, tx, ty)

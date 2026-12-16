@@ -4,12 +4,14 @@ zaman ve hava kontrolü, canlı/NPC yönetimi, uçuş ve geri al / yinele. Büt�
 from kivy.graphics import Color, Rectangle
 from kivy.metrics import dp, sp
 from kivy.uix.boxlayout import BoxLayout
+from kivy.uix.floatlayout import FloatLayout
 from kivy.uix.gridlayout import GridLayout
 from kivy.uix.image import Image
 from kivy.uix.label import Label
 from kivy.uix.scrollview import ScrollView
 from kivy.uix.textinput import TextInput
 from kivy.uix.widget import Widget
+from kivy.uix.modalview import ModalView
 from kivy.uix.behaviors import ButtonBehavior
 
 from game import creative as CR
@@ -18,7 +20,7 @@ from game.items import ITEMS
 from game.npcs import PROFS
 from .hud import flat_button, TEXT_LIGHT
 from .panels import BasePanel, title_label
-from .sprites import MAP_COLORS
+from .sprites import MAP_COLORS, ui_path
 
 TABS = (("inv", "Envanter"), ("tools", "Araçlar"), ("time", "Zaman ve Hava"), ("life", "Canlılar ve NPC"),
         ("gen", "Uçuş ve Geçmiş"))
@@ -47,80 +49,157 @@ def entry_texture(sprites, kind, icon):
     return None
 
 
-class EntryTile(ButtonBehavior, BoxLayout):
-    """Simge + ad; seçilince altın çerçeve."""
+TAB_ICONS = {"inv": "bag", "tools": "hammer", "time": "sun2", "life": "paw", "gen": "dove"}
+CAT_ICONS = {"blocks": "cube", "build": "house", "furniture": "bed", "tools": "pickaxe", "weapons": "sword",
+             "armor": "helmet", "resources": "leaf", "minerals": "relic", "plants": "sprout", "farm": "seeds",
+             "food": "apple", "potions": "urn", "vehicles": "wave", "special": "sparkle", "creatures": "rabbit",
+             "mounts": "saddle", "npcs": "person", "nature": "pine", "structures": "flag"}
+CREAM_T = (0xF6 / 255., 0xEB / 255., 0xD7 / 255., 1)
+INK_T = (0x2E / 255., 0x1C / 255., 0x0E / 255., 1)
 
-    def __init__(self, sprites, entry, **kw):
-        super().__init__(orientation="vertical", size_hint=(None, None), size=(dp(84), dp(92)), padding=dp(4), **kw)
+
+def _rect_bg(w, rgba, border=None):
+    with w.canvas.before:
+        Color(*rgba)
+        r = Rectangle()
+        if border:
+            Color(*border)
+            from kivy.graphics import Line
+            ln = Line(width=1.2)
+    def upd(*a):
+        r.pos, r.size = w.pos, w.size
+        if border:
+            ln.rectangle = (w.x, w.y, w.width, w.height)
+    w.bind(pos=upd, size=upd)
+    return w
+
+
+class EntryTile(ButtonBehavior, BoxLayout):
+    """Yaratıcı envanter yuvası (84×100 ref.): simge (zemin bloğunda izometrik küp) + alt yazı; seçili: altın çerçeve."""
+
+    def __init__(self, sprites, entry, k=1.0, **kw):
+        super().__init__(orientation="vertical", size_hint=(None, None), size=(84 * k, 100 * k),
+                         padding=(4 * k, 6 * k, 4 * k, 2 * k), **kw)
         self.entry = entry
         key, name, kind, icon = entry
+        from kivy.graphics import Line
         with self.canvas.before:
-            self._c = Color(0.22, 0.14, 0.08, 0.85)
+            Color(0x3A / 255., 0x21 / 255., 0x10 / 255., 0.92)
             self._bg = Rectangle()
+            self._lc = Color(0x9E / 255., 0x6E / 255., 0x38 / 255., 1)
+            self._ln = Line(width=1.3)
         self.bind(pos=self._upd, size=self._upd)
         if kind == "tile":
-            sw = Widget(size_hint=(1, None), height=dp(52))
-            col = MAP_COLORS.get(icon, (128, 128, 128))
-            with sw.canvas:
-                Color(col[0] / 255.0, col[1] / 255.0, col[2] / 255.0, 1)
-                r = Rectangle()
-            sw.bind(pos=lambda w, v: setattr(r, "pos", (w.center_x - dp(22), w.y + dp(4))),
-                    size=lambda w, v: setattr(r, "size", (dp(44), dp(44))))
-            self.add_widget(sw)
+            im = Image(source=ui_path("cube_%s" % CR.BLOCK_NAMES.get(icon, "grass")), size_hint=(1, None),
+                       height=62 * k, allow_stretch=True, keep_ratio=True)
         else:
             tex = entry_texture(sprites, kind, icon)
-            im = Image(texture=tex, size_hint=(1, None), height=dp(52), allow_stretch=True, keep_ratio=True)
+            im = Image(texture=tex, size_hint=(1, None), height=62 * k, allow_stretch=True, keep_ratio=True)
             if tex is not None:
                 tex.mag_filter = "nearest"
-            self.add_widget(im)
-        self.add_widget(Label(text=name, font_size=sp(11), color=TEXT_LIGHT, halign="center", valign="top",
-                              shorten=True, text_size=(dp(78), dp(30)), size_hint_y=None, height=dp(30)))
+        self.add_widget(im)
+        lb = Label(text=name, font_size=max(sp(9), 14.5 * k), bold=True, color=CREAM_T, halign="center",
+                   valign="middle", shorten=True, outline_width=1, outline_color=(0.1, 0.05, 0.02, 1))
+        lb.bind(size=lambda l, s_: setattr(l, "text_size", s_))
+        self.add_widget(lb)
 
     def set_selected(self, on):
-        self._c.rgba = (0.75, 0.55, 0.15, 0.95) if on else (0.22, 0.14, 0.08, 0.85)
+        self._lc.rgba = (0xF5 / 255., 0xD0 / 255., 0x56 / 255., 1) if on else (0x9E / 255., 0x6E / 255., 0x38 / 255., 1)
+        self._ln.width = 2.4 if on else 1.3
 
     def _upd(self, *a):
         self._bg.pos, self._bg.size = self.pos, self.size
+        self._ln.rectangle = (self.x + 1, self.y + 1, self.width - 2, self.height - 2)
 
 
-class CreativePanel(BasePanel):
+class CreativePanel(ModalView):
+    """v1.0.0 kullanıcı görseli + ölçü belgesi (1280×720 referans): pencere 1216×680, başlık bandı, 5 simgeli sekme;
+    Envanter: arama + kategoriler | 6 sütunlu yuva ızgarası | parşömen önizleme. Araçlar: 4 sütun araç kartı,
+    yarıçap satırı, 3 seçim kutusu, bildirim şeridi, fırça sertliği + Varsayılana Dön + Seçimi Onayla."""
+    REF = (32, 20, 1216, 680)
+
     def __init__(self, screen, tab="inv", **kw):
-        kw.setdefault("size_hint", (0.95, 0.95))
-        super().__init__(screen, **kw)
-        self.root_box.padding = (dp(16), dp(10))
-        self.root_box.spacing = dp(6)
-        self.root_box.add_widget(title_label("Yaratıcı Mod"))
-        self.tab_row = BoxLayout(size_hint_y=None, height=dp(42), spacing=dp(4))
+        from kivy.core.window import Window as _W
+        from kivy.graphics import BorderImage
+        from kivy.uix.floatlayout import FloatLayout
+        from .theme import IconButton, TITLE_FONT
+        k = min(_W.width / 1280.0, _W.height / 720.0)
+        self.k = k
+        super().__init__(size_hint=(None, None), size=(1216 * k, 680 * k), auto_dismiss=False, background="",
+                         background_color=(0, 0, 0, 0), overlay_color=(0, 0, 0, 0.45), **kw)
+        self.screen = screen
+        self.game = screen.game
+        root = FloatLayout()
+        with root.canvas.before:
+            Color(1, 1, 1, 1)
+            fr = BorderImage(source=ui_path("ui_panel_wood"), border=(24, 24, 24, 24), display_border=[24 * k] * 4)
+        root.bind(pos=lambda w, v: setattr(fr, "pos", w.pos), size=lambda w, v: setattr(fr, "size", w.size))
+        self.add_widget(root)
+        self.root_fl = root
+        self._IB = IconButton
+        self.place(Image(source=ui_path("ui_ic_sparkle"), allow_stretch=True), 66, 54, 48, 48)
+        ban = Widget()
+        self.place(ban, 434, 50, 412, 60)
+        with ban.canvas:
+            Color(1, 1, 1, 1)
+            bb = BorderImage(source=ui_path("ui_pause_banner"), border=(14, 14, 14, 14), display_border=[14 * k] * 4)
+        ban.bind(pos=lambda w, v: setattr(bb, "pos", w.pos), size=lambda w, v: setattr(bb, "size", w.size))
+        self.place(Label(text="Yaratıcı Mod", font_name=TITLE_FONT, font_size=32 * k, color=(0xF4 / 255., 0xD0 / 255., 0x6F / 255., 1),
+                         outline_width=2, outline_color=(0.15, 0.08, 0.03, 1)), 434, 50, 412, 60)
+        self.btn_close = self.place(IconButton("exit", "Kapat", kind="red"), 1066, 54, 146, 52)
+        self.btn_close.bind(on_release=lambda *a: self.dismiss())
         self.tab_btns = {}
-        for tid, nm in TABS:
-            b = flat_button(nm, style="wood", font_size=sp(13))
+        for n, (tid, nm) in enumerate(TABS):
+            b = self.place(IconButton(TAB_ICONS[tid], nm, kind="wood"), 54 + n * 236, 126, 226 if n < 4 else 228, 60)
             b.bind(on_release=lambda btn, t=tid: self.show(t))
-            self.tab_row.add_widget(b)
             self.tab_btns[tid] = b
-        self.root_box.add_widget(self.tab_row)
-        self.body = BoxLayout(spacing=dp(8))
-        self.root_box.add_widget(self.body)
-        self.msg = _lbl("", 13, dp(22))
-        self.root_box.add_widget(self.msg)
-        self.root_box.add_widget(self.close_row())
+        self._dyn = []
         self.cat = "blocks"
         self.query = ""
         self.sel = None
+        self.msg = None
         self.show(tab)
 
-    # ------------------------------------------------------------ ortak
+    # ------------------------------------------------------------ yerleşim yardımcıları
+    def place(self, w, x, y, ww, hh, dyn=False):
+        k = self.k
+        w.size_hint = (None, None)
+        w.size = (ww * k, hh * k)
+        w.pos_hint = {"x": (x - self.REF[0]) / float(self.REF[2]), "top": 1 - (y - self.REF[1]) / float(self.REF[3])}
+        self.root_fl.add_widget(w)
+        if dyn:
+            self._dyn.append(w)
+        return w
+
+    def dplace(self, w, x, y, ww, hh):
+        return self.place(w, x, y, ww, hh, dyn=True)
+
+    def _lbl_k(self, text, fs, color=CREAM_T, halign="left", **kw):
+        l = Label(text=text, markup=True, bold=True, font_size=fs * self.k, color=color, halign=halign,
+                  valign="middle", **kw)
+        l.bind(size=lambda w, s_: setattr(w, "text_size", s_))
+        return l
+
     def _say(self):
         g = self.game
-        if g.messages:
+        if g.messages and self.msg is not None:
             self.msg.text = g.messages[-1][0]
 
     def show(self, tab):
         self.tab = tab
         for t, b in self.tab_btns.items():
-            name = "ui_btn" if t == tab else "ui_btn_wood"
-            from .sprites import ui_path
-            b.background_normal = ui_path(name)
-        self.body.clear_widgets()
+            b.restyle("green" if t == tab else "wood")
+        for w in self._dyn:
+            if w.parent is not None:
+                w.parent.remove_widget(w)
+        self._dyn = []
+        self.msg = None
+        if tab in ("time", "life", "gen"):
+            self.body = BoxLayout(spacing=dp(8))
+            self.dplace(self.body, 66, 200, 1148, 400)
+            self.msg = self.dplace(_rect_bg(self._lbl_k("", 18), (0x4A / 255., 0x2B / 255., 0x14 / 255., 0.9)),
+                                   66, 612, 1148, 46)
+            self.msg.padding = (dp(10), 0)
         getattr(self, "_tab_" + tab)()
 
     def _grid_sv(self, cols, widgets, row_h=dp(46)):
@@ -142,28 +221,43 @@ class CreativePanel(BasePanel):
 
     # ------------------------------------------------------------ envanter
     def _tab_inv(self):
-        left = BoxLayout(orientation="vertical", size_hint_x=0.24, spacing=dp(4))
-        self.search = TextInput(text=self.query, hint_text="Ara...", multiline=False, size_hint_y=None,
-                                height=dp(40), font_size=sp(15))
+        k = self.k
+        IB = self._IB
+        sb = self.dplace(_rect_bg(Widget(), (0xEF / 255., 0xE3 / 255., 0xCA / 255., 1), (0x5C / 255., 0x3B / 255., 0x1E / 255., 1)),
+                         62, 204, 266, 52)
+        self.dplace(Image(source=ui_path("ui_ic_search"), allow_stretch=True), 72, 216, 28, 28)
+        self.search = self.dplace(TextInput(text=self.query, hint_text="Ara...", multiline=False, font_size=20 * k,
+                                            background_color=(0, 0, 0, 0), foreground_color=INK_T,
+                                            hint_text_color=(0x5C / 255., 0x43 / 255., 0x28 / 255., 1),
+                                            padding=(6 * k, 12 * k)), 104, 204, 222, 52)
         self.search.bind(text=self._on_search)
-        left.add_widget(self.search)
-        cats = []
+        sv = ScrollView(bar_width=dp(4), do_scroll_x=False)
+        gl = GridLayout(cols=1, size_hint_y=None, spacing=10 * k)
+        gl.bind(minimum_height=gl.setter("height"))
         self.cat_btns = {}
         for cid, nm in CR.CATEGORIES:
-            b = flat_button(nm, style="green" if cid == self.cat and not self.query else "wood", font_size=sp(12))
+            b = IB(CAT_ICONS.get(cid, "list"), nm, kind="green" if cid == self.cat and not self.query else "wood",
+                   size_hint_y=None, height=66 * k)
             b.bind(on_release=lambda btn, c=cid: self._pick_cat(c))
-            cats.append(b)
+            gl.add_widget(b)
             self.cat_btns[cid] = b
-        left.add_widget(self._grid_sv(1, cats, dp(38)))
-        self.body.add_widget(left)
-        self.grid_holder = BoxLayout(size_hint_x=0.52)
-        self.body.add_widget(self.grid_holder)
-        self.preview = BoxLayout(orientation="vertical", size_hint_x=0.24, spacing=dp(4))
-        self.body.add_widget(self.preview)
+        sv.add_widget(gl)
+        self.dplace(sv, 62, 272, 266, 390)
+        self.grid_holder = self.dplace(_rect_bg(BoxLayout(padding=12 * k), (0x2B / 255., 0x16 / 255., 0x08 / 255., 0.55),
+                                                (0x6E / 255., 0x44 / 255., 0x1E / 255., 1)), 348, 196, 606, 466)
+        self.preview = self.dplace(BoxLayout(orientation="vertical", padding=(14 * k, 14 * k), spacing=6 * k),
+                                   966, 196, 260, 466)
+        from kivy.graphics import BorderImage
+        with self.preview.canvas.before:
+            Color(1, 1, 1, 1)
+            pb = BorderImage(source=ui_path("ui_parchment"), border=(10, 10, 10, 10), display_border=[12 * k] * 4)
+        self.preview.bind(pos=lambda w, v: setattr(pb, "pos", w.pos), size=lambda w, v: setattr(pb, "size", w.size))
         self._fill_grid()
 
     def _on_search(self, ti, text):
         self.query = text
+        for cid, b in self.cat_btns.items():
+            b.restyle("green" if cid == self.cat and not text else "wood")
         self._fill_grid()
 
     def _pick_cat(self, c):
@@ -172,47 +266,57 @@ class CreativePanel(BasePanel):
         if hasattr(self, "search"):
             self.search.text = ""
         for cid, b in self.cat_btns.items():
-            from .sprites import ui_path
-            b.background_normal = ui_path("ui_btn" if cid == c else "ui_btn_wood")
+            b.restyle("green" if cid == c else "wood")
         self._fill_grid()
 
     def _fill_grid(self):
+        k = self.k
         self.grid_holder.clear_widgets()
         ents = CR.entries(self.cat, self.query)
         sp_ = self.screen.app.sprites
         self.tiles = []
-        sv = ScrollView(bar_width=dp(4))
-        gl = GridLayout(cols=max(2, int((self.grid_holder.width - dp(12)) // dp(89)) or 4), size_hint_y=None,
-                        spacing=dp(5), padding=dp(2))
+        sv = ScrollView(bar_width=dp(4), do_scroll_x=False)
+        gl = GridLayout(cols=6, size_hint_y=None, spacing=12 * k, padding=(6 * k, 4 * k))
         gl.bind(minimum_height=gl.setter("height"))
-        sv.bind(width=lambda w, v: setattr(gl, "cols", max(2, int((v - dp(12)) // dp(89)))))   # sığan sütun sayısı
         for e in ents[:240]:
-            t = EntryTile(sp_, e)
+            t = EntryTile(sp_, e, k=k)
             t.bind(on_release=self._select)
             gl.add_widget(t)
             self.tiles.append(t)
         if not ents:
-            gl.add_widget(_lbl("Sonuç yok.", 14, dp(40)))
+            gl.add_widget(self._lbl_k("Sonuç yok.", 18))
         sv.add_widget(gl)
         self.grid_holder.add_widget(sv)
         self.sel = None
-        self._fill_preview()
+        if self.tiles:
+            self._select(self.tiles[0], quiet=True)
+        else:
+            self._fill_preview()
 
-    def _select(self, tile):
+    def _select(self, tile, quiet=False):
         for t in self.tiles:
             t.set_selected(t is tile)
         self.sel = tile.entry
         self._fill_preview()
 
     def _fill_preview(self):
+        k = self.k
         p = self.preview
         p.clear_widgets()
         if self.sel is None:
-            p.add_widget(_lbl("Bir girdi seç: önizleme burada görünür.\n\nEşyalar envantere (önce hızlı erişime) "
-                              "eklenir; canlı, NPC, doğa nesnesi ve hazır yapılar dokunduğun yere yerleştirilir.", 13))
+            p.add_widget(self._lbl_k("Bir girdi seç: önizleme burada görünür.", 16, INK_T))
             return
         key, name, kind, icon = self.sel
-        p.add_widget(EntryTile(self.screen.app.sprites, self.sel))
+        if kind == "tile":
+            im = Image(source=ui_path("cube_%s" % CR.BLOCK_NAMES.get(icon, "grass")), allow_stretch=True,
+                       size_hint_y=None, height=116 * k)
+        else:
+            tex = entry_texture(self.screen.app.sprites, kind, icon)
+            if tex is not None:
+                tex.mag_filter = "nearest"
+            im = Image(texture=tex, allow_stretch=True, size_hint_y=None, height=116 * k)
+        p.add_widget(im)
+        p.add_widget(self._lbl_k(name, 22, INK_T, halign="center", size_hint_y=None, height=32 * k, shorten=True))
         desc = ""
         if kind == "item":
             desc = ITEMS[icon].get("desc", "")
@@ -222,52 +326,142 @@ class CreativePanel(BasePanel):
             desc = "Yerleştirdiğin canlı doğal davranışıyla yaşar."
         elif kind == "tile":
             desc = "Zemin bloğu: Alan Doldur aracıyla seçili yarıçapta uygulanır."
-        p.add_widget(_lbl("[b]%s[/b]\n%s" % (name, desc), 12))
-        g = self.game
-        if kind == "item":
-            p.add_widget(self._btn("1 Adet Al", lambda: g.creative_take(key, 1), style="green"))
-            p.add_widget(self._btn("Yığın Al", lambda: g.creative_take(key), style="green"))
         else:
-            p.add_widget(self._btn("Yerleştir", lambda: (g.creative_take(key), self.dismiss()), style="green"))
+            desc = "Dokunduğun yere yerleştirilir."
+        d = Label(text=desc, font_size=16 * k, color=(0x3B / 255., 0x24 / 255., 0x12 / 255., 1), halign="left",
+                  valign="top")
+        d.bind(size=lambda l, s_: setattr(l, "text_size", s_))
+        p.add_widget(d)
+        self.msg = Label(text="", font_size=13 * k, color=(0.45, 0.2, 0.1, 1), size_hint_y=None, height=22 * k,
+                         halign="center", valign="middle")
+        self.msg.bind(size=lambda l, s_: setattr(l, "text_size", s_))
+        p.add_widget(self.msg)
+        g = self.game
+        IB = self._IB
+        if kind == "item":
+            row = BoxLayout(size_hint_y=None, height=46 * k, spacing=6 * k)
+            b1 = IB("", "1 Adet Al", kind="green")
+            b1.bind(on_release=lambda *a: (g.creative_take(key, 1), self._say()))
+            b2 = IB("", "Yığın Al", kind="green")
+            b2.bind(on_release=lambda *a: (g.creative_take(key), self._say()))
+            row.add_widget(b1)
+            row.add_widget(b2)
+            p.add_widget(row)
+        else:
+            b = IB("build", "Yerleştir", kind="green", size_hint_y=None, height=46 * k)
+            b.bind(on_release=lambda *a: (g.creative_take(key), self.dismiss()))
+            p.add_widget(b)
 
     # ------------------------------------------------------------ araçlar
     def _tab_tools(self):
+        k = self.k
         g = self.game
+        IB = self._IB
         st = g._cr()
-        col = BoxLayout(orientation="vertical", spacing=dp(6))
-        tools = []
+        self.pending_tool = self.__dict__.get("pending_tool") or st["tool"] or "place"
+        sv = ScrollView(bar_width=dp(4), do_scroll_x=False)
+        gl = GridLayout(cols=4, size_hint_y=None, spacing=(12 * k, 10 * k), padding=(0, 0, 4 * k, 0))
+        gl.bind(minimum_height=gl.setter("height"))
+        self.tool_btns = {}
         for tid, nm, ic, area in CR.TOOLS:
-            b = flat_button(nm, style="green" if st["tool"] == tid else "wood", font_size=sp(13))
-            b.bind(on_release=lambda btn, t=tid: self._use_tool(t))
-            tools.append(b)
-        tsv = self._grid_sv(5, tools, dp(40))
-        tsv.size_hint_y = 1.25
-        col.add_widget(tsv)
-        r = BoxLayout(size_hint_y=None, height=dp(44), spacing=dp(6))
-        r.add_widget(_lbl("Alan yarıçapı: [b]%d[/b] (%d×%d)" % (st["radius"], st["radius"] * 2 + 1,
-                                                                st["radius"] * 2 + 1), 14))
-        r.add_widget(self._btn("−", lambda: (g.creative_set_tool(st["tool"], radius=st["radius"] - 1),
-                                             self.show("tools")), size_hint_x=0.2))
-        r.add_widget(self._btn("+", lambda: (g.creative_set_tool(st["tool"], radius=st["radius"] + 1),
-                                             self.show("tools")), size_hint_x=0.2))
-        col.add_widget(r)
-        opts = BoxLayout(spacing=dp(6), size_hint_y=0.75)
-        for title, items, keyname in (("Boya / doldur zemini", CR.PAINT_TILES, "paint"),
-                                      ("Biyom", CR.PAINT_BIOMES, "biome"),
-                                      ("Bitki", tuple((k, k.replace("_", " ").title()) for k in CR.NATURE_KINDS[:14]),
-                                       "plant")):
-            box = BoxLayout(orientation="vertical", spacing=dp(3))
-            box.add_widget(_lbl("[b]%s[/b]" % title, 13, dp(22)))
-            bs = []
+            b = IB(ic, nm, kind="green" if tid == self.pending_tool else "wood", size_hint_y=None, height=70 * k)
+            b.font_scale = 1.15
+            b.bind(on_release=lambda btn, t=tid: self._pick_tool(t))
+            gl.add_widget(b)
+            self.tool_btns[tid] = b
+        sv.add_widget(gl)
+        self.dplace(sv, 66, 204, 1150, 150)
+        # yarıçap satırı
+        self.dplace(_rect_bg(Widget(), (0x5A / 255., 0x34 / 255., 0x18 / 255., 0.45)), 66, 362, 1148, 62)
+        self.radius_lbl = self.dplace(self._lbl_k("", 20), 78, 368, 300, 54)
+        self.dplace(Image(source=ui_path("ui_ic_grid4"), allow_stretch=True), 330, 378, 36, 36)
+        bm = self.dplace(IB("", "−", kind="wood"), 914, 370, 50, 48)
+        bm.bind(on_release=lambda *a: self._radius(-1))
+        self.radius_val = self.dplace(_rect_bg(self._lbl_k("", 20, halign="center"), (0x2E / 255., 0x1B / 255., 0x0E / 255., 1)),
+                                      972, 370, 184, 48)
+        bp = self.dplace(IB("", "+", kind="wood"), 1164, 370, 50, 48)
+        bp.bind(on_release=lambda *a: self._radius(1))
+        # seçim kutuları
+        self.opt_btns = {}
+        plants = tuple((kk, kk.replace("_", " ").title()) for kk in CR.NATURE_KINDS[:14])
+        for n, (title, icon, items, keyname) in enumerate((("Boya / doldur zemini", "palette", CR.PAINT_TILES, "paint"),
+                                                           ("Biyom", "globe", CR.PAINT_BIOMES, "biome"),
+                                                           ("Bitki", "sprout", plants, "plant"))):
+            x0 = 66 + n * 388
+            self.dplace(_rect_bg(Widget(), (0x5A / 255., 0x34 / 255., 0x18 / 255., 0.45), (0x3B / 255., 0x20 / 255., 0x0B / 255., 1)),
+                        x0, 434, 374, 106)
+            self.dplace(Image(source=ui_path("ui_ic_" + icon), allow_stretch=True), x0 + 10, 440, 24, 24)
+            self.dplace(self._lbl_k(title, 17), x0 + 40, 438, 320, 30)
+            osv = ScrollView(do_scroll_y=False, bar_width=dp(3))
+            row = GridLayout(rows=1, size_hint_x=None, spacing=10 * k)
+            row.bind(minimum_width=row.setter("width"))
             for v, nm in items:
-                b = flat_button(nm, style="green" if st[keyname] == v else "wood", font_size=sp(12))
-                b.bind(on_release=lambda btn, k=keyname, val=v: (g.creative_set_tool(st["tool"], **{k: val}),
-                                                                 self.show("tools")))
-                bs.append(b)
-            box.add_widget(self._grid_sv(2, bs, dp(36)))
-            opts.add_widget(box)
-        col.add_widget(opts)
-        self.body.add_widget(col)
+                b = IB("", nm, kind="green" if st[keyname] == v else "wood", size_hint_x=None, width=170 * k)
+                b.bind(on_release=lambda btn, kk=keyname, val=v: self._opt(kk, val))
+                row.add_widget(b)
+                self.opt_btns[(keyname, v)] = b
+            osv.add_widget(row)
+            self.dplace(osv, x0 + 12, 472, 352, 58)
+        # bildirim şeridi
+        self.msg = self.dplace(_rect_bg(self._lbl_k("", 18), (0x4A / 255., 0x2B / 255., 0x14 / 255., 0.9)), 66, 550, 1148, 46)
+        self.msg.padding = (12 * k, 0)
+        self._say()
+        # alt çubuk: fırça sertliği
+        from kivy.uix.slider import Slider
+        self.hard_lbl = self.dplace(self._lbl_k("", 18), 66, 620, 190, 40)
+        self.slider = self.dplace(Slider(min=10, max=100, step=5, value=st.get("hardness", 100),
+                                         value_track=True, value_track_color=(0xE6 / 255., 0xB8 / 255., 0x3A / 255., 1),
+                                         cursor_size=(22 * k, 22 * k)), 262, 620, 250, 40)
+        self.slider.bind(value=lambda s_, v: self._hard(int(v), from_slider=True))
+        hm = self.dplace(IB("", "−", kind="wood"), 526, 616, 48, 48)
+        hm.bind(on_release=lambda *a: self._hard(self.game._cr().get("hardness", 100) - 10))
+        self.hard_val = self.dplace(_rect_bg(self._lbl_k("", 18, halign="center"), (0x2E / 255., 0x1B / 255., 0x0E / 255., 1)),
+                                    582, 616, 86, 48)
+        hp = self.dplace(IB("", "+", kind="wood"), 676, 616, 48, 48)
+        hp.bind(on_release=lambda *a: self._hard(self.game._cr().get("hardness", 100) + 10))
+        self.btn_defaults = self.dplace(IB("reload", "Varsayılana Dön", kind="wood"), 812, 616, 196, 48)
+        self.btn_defaults.bind(on_release=lambda *a: self._defaults())
+        self.btn_confirm = self.dplace(IB("check", "Seçimi Onayla", kind="green"), 1020, 616, 194, 48)
+        self.btn_confirm.bind(on_release=lambda *a: self._use_tool(self.pending_tool))
+        self._refresh_tools()
+
+    def _refresh_tools(self):
+        st = self.game._cr()
+        r = st["radius"]
+        self.radius_lbl.text = "Alan yarıçapı: %d (%d×%d)" % (r, 2 * r + 1, 2 * r + 1)
+        self.radius_val.text = "%d (%d×%d)" % (r, 2 * r + 1, 2 * r + 1)
+        h = st.get("hardness", 100)
+        self.hard_lbl.text = "Fırça Sertliği: %%%d" % h
+        self.hard_val.text = "%%%d" % h
+        for tid, b in self.tool_btns.items():
+            b.restyle("green" if tid == self.pending_tool else "wood")
+        for (kk, v), b in self.opt_btns.items():
+            b.restyle("green" if st[kk] == v else "wood")
+
+    def _pick_tool(self, t):
+        self.pending_tool = t
+        self._refresh_tools()
+
+    def _radius(self, d):
+        st = self.game._cr()
+        self.game.creative_set_tool(st["tool"], radius=st["radius"] + d)
+        self._refresh_tools()
+
+    def _hard(self, v, from_slider=False):
+        st = self.game.creative_set_tool(self.game._cr()["tool"], hardness=v)
+        if not from_slider and abs(self.slider.value - st["hardness"]) > 0.5:
+            self.slider.value = st["hardness"]
+        self._refresh_tools()
+
+    def _opt(self, key, val):
+        self.game.creative_set_tool(self.game._cr()["tool"], **{key: val})
+        self._refresh_tools()
+
+    def _defaults(self):
+        self.game.creative_defaults()
+        self.slider.value = 100
+        self.pending_tool = "place"
+        self._refresh_tools()
 
     def _use_tool(self, t):
         g = self.game
@@ -277,7 +471,6 @@ class CreativePanel(BasePanel):
             g._cr()["pick"] = None
         self.dismiss()
 
-    # ------------------------------------------------------------ zaman ve hava
     def _tab_time(self):
         g = self.game
         col = BoxLayout(orientation="vertical", spacing=dp(6))
@@ -388,26 +581,29 @@ class ConfirmBox(BasePanel):
         self.root_box.add_widget(row)
 
 
-class CreativeToolBar(BoxLayout):
-    """Araç seçiliyken üstte: araç adı, yarıçap −/+, Geri Al, Yinele, Bitir. Dünyaya dokunmak aracı uygular."""
+class CreativeToolBar(FloatLayout):
+    """v1.0.0 (kullanıcı görseli): hızlı erişim çubuğunun hemen üstünde küçük araç çubuğu; hızlı erişim görünür kalır.
+    Düzen Ayarlar'dan: tek sıra ya da 2×3 ızgara. Düğmeler oyun içi düğme gösterimine uyar (simge / simge+yazı / yazı).
+    Dünyaya dokunmak ya da Vur aracı uygular."""
+    KEYS = ("tool", "minus", "plus", "undo", "redo", "done")
+    GRID = (("redo", "done", "minus"), ("undo", "tool", "plus"))      # görseldeki 2×3 düzen (üst, alt sıra)
 
     def __init__(self, screen, **kw):
-        super().__init__(size_hint=(None, None), spacing=dp(4), padding=dp(4), **kw)
+        super().__init__(size_hint=(None, None), **kw)
+        from .hud import panel_bg
+        from .theme import IconButton
         self.screen = screen
-        with self.canvas.before:
-            Color(0.12, 0.08, 0.05, 0.85)
-            self._bg = Rectangle()
-        self.bind(pos=lambda *a: setattr(self._bg, "pos", self.pos), size=lambda *a: setattr(self._bg, "size",
-                                                                                             self.size))
-        self.lbl = _lbl("", 13)
-        self.add_widget(self.lbl)
+        panel_bg(self, "ui_panel_dark", border=(24, 24, 24, 24))
         self.btns = {}
-        for k, t, st in (("minus", "−", "wood"), ("plus", "+", "wood"), ("undo", "Geri Al", "wood"),
-                         ("redo", "Yinele", "wood"), ("done", "Bitir", "red")):
-            b = flat_button(t, style=st, font_size=sp(13), size_hint_x=None, width=dp(44 if len(t) == 1 else 76))
-            b.bind(on_release=lambda btn, k=k: self._do(k))
+        for k, icon, txt, kind in (("tool", "drop", "", "wood"), ("minus", "zoomout", "−", "wood"),
+                                   ("plus", "zoomin", "+", "wood"), ("undo", "back", "Geri Al", "wood"),
+                                   ("redo", "reload", "Yinele", "wood"), ("done", "check", "Bitir", "red")):
+            b = IconButton(icon, txt, kind=kind, size_hint=(None, None))
+            b.bind(on_release=lambda btn, k_=k: self._do(k_))
             self.add_widget(b)
             self.btns[k] = b
+        self.lbl = self.btns["tool"].lbl
+        self.layout = None
 
     def _do(self, k):
         g = self.screen.game
@@ -426,6 +622,8 @@ class CreativeToolBar(BoxLayout):
             st["tool"] = None
             st["pick"] = None
             st["clip"] = None
+        elif k == "tool":
+            self.screen.open_creative("tools")
         self.refresh()
 
     def refresh(self):
@@ -434,25 +632,60 @@ class CreativeToolBar(BoxLayout):
             return
         st = g._cr()
         tool = st["tool"]
-        nm = dict((t[0], t[1]) for t in CR.TOOLS).get(tool, "")
+        tinfo = {t[0]: t for t in CR.TOOLS}.get(tool)
+        nm = tinfo[1] if tinfo else ""
         if tool == "place" and st.get("pick"):
             if st.get("_pick_name", (None,))[0] != st["pick"]:
                 st["_pick_name"] = (st["pick"], CR.entry_name(st["pick"]))
-            nm += ": " + st["_pick_name"][1]
+            nm = st["_pick_name"][1]
         if tool in ("move", "copy"):
-            nm += " (hedef seç)" if st.get("clip") else " (nesne seç)"
+            nm += ": hedef" if st.get("clip") else ": nesne seç"
         area = CR.TOOL_AREA.get(tool)
-        self.lbl.text = "[b]%s[/b]%s  ·  dünyaya dokun ya da Vur" % (nm, ("  r=%d" % st["radius"]) if area else "")
+        b = self.btns["tool"]
+        b.icon = tinfo[2] if tinfo else "build"
+        b.text = "%s%s" % (nm, (" r=%d" % st["radius"]) if area else "")
         for k in ("minus", "plus"):
             self.btns[k].disabled = not area
+            self.btns[k].opacity = 1 if area else 0.45
+        style = self.screen.app.settings.get("button_style", "both")
+        for k, w in self.btns.items():
+            w.set_show("both" if k == "tool" and style == "icon" else style)
+
+    # v1.0.0 kullanıcının ölçü belgesi (1280×720 referans): tek sıra 592×66 çerçeve, düğmeler 134/52/52/102/102/90 ×
+    # 50, aralık 8, hızlı erişimle arası ~30; ızgara 388×118, sütunlar 116/172/64, satır 46, aralık 8, arası ~12.
+    ROW_W = {"tool": 134, "minus": 52, "plus": 52, "undo": 102, "redo": 102, "done": 90}
+    GRID_W = (116, 172, 64)
 
     def place_on(self, W, H, hotbar=None):
-        """İnşa çubuğu gibi hızlı erişim çubuğunun yerinde (altta) durur; diğer HUD öğelerini örtmez."""
-        if hotbar is not None and hotbar.width > 10:
-            w = max(hotbar.width, min(W * 0.6, dp(640)))
-            self.size = (min(w, W - dp(8)), max(dp(46), hotbar.height))
-            self.pos = (hotbar.center_x - self.width / 2.0, hotbar.y)
-            self.x = max(dp(4), min(W - self.width - dp(4), self.x))
+        """Hızlı erişim çubuğunun üstünde, ekranın ortasında (ölçüler ekran yüksekliğiyle orantılı)."""
+        self.layout = self.screen.app.settings.get("creative_bar", "row")
+        k = H / 720.0
+        hb_top = hotbar.top if hotbar is not None and hotbar.height > 10 else H * 0.1
+        gap, pad = 8 * k, 8 * k
+        if self.layout == "grid":
+            bh = 46 * k
+            fw = sum(self.GRID_W) * k + 2 * gap + 2 * pad
+            fw = min(fw, W - dp(8))
+            sc = (fw - 2 * gap - 2 * pad) / (sum(self.GRID_W) * k)
+            self.size = (fw, 2 * bh + gap + 2 * pad)
+            self.pos = (W / 2.0 - fw / 2.0, hb_top + 12 * k)
+            for r, row in enumerate(self.GRID):
+                x = self.x + pad
+                for c, key in enumerate(row):
+                    b = self.btns[key]
+                    b.size = (self.GRID_W[c] * k * sc, bh)
+                    b.pos = (x, self.top - pad - (r + 1) * bh - r * gap)
+                    x += b.width + gap
         else:
-            self.size = (min(W * 0.7, dp(720)), dp(48))
-            self.pos = ((W - self.width) / 2.0, dp(6))
+            bh = 50 * k
+            fw = sum(self.ROW_W.values()) * k + 5 * gap + 2 * pad
+            fw = min(fw, W - dp(8))
+            sc = (fw - 5 * gap - 2 * pad) / (sum(self.ROW_W.values()) * k)
+            self.size = (fw, bh + 2 * pad)
+            self.pos = (W / 2.0 - fw / 2.0, hb_top + 30 * k)
+            x = self.x + pad
+            for key in self.KEYS:
+                b = self.btns[key]
+                b.size = (self.ROW_W[key] * k * sc, bh)
+                b.pos = (x, self.y + pad)
+                x += b.width + gap

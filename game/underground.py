@@ -226,7 +226,7 @@ class CaveLayer(World):
         for cx in (tx // cs - 1, tx // cs, tx // cs + 1):
             for cy in (ty // cs - 1, ty // cs, ty // cs + 1):
                 h = hash2(self.c_vein, cx, cy)
-                if h > 0.34:
+                if h > min(0.6, 0.34 * getattr(self.surface, "ore_mult", 1.0)):     # v1.0.0 maden bolluğu
                     continue
                 ore = self._vein_ore(cx, cy)
                 if ore is None:

@@ -361,6 +361,14 @@ class Tester(main.WildForgeApp):
                     Window.screenshot(name=os.path.join(OUT, "v060_opts_%s%s.png" % (cid, TAG)))
                 except Exception:
                     pass
+            if getattr(op, "preset_btns", None):                      # v1.0.0 ön ayarlar
+                yield from self.T(op.preset_btns["hard"])
+                yield 0.3
+                self.ok("Dünyayı Özelleştir > ön ayar Zor", op.values.get("difficulty") == "hard" and
+                        op.values.get("hazards") == "harsh")
+                yield from self.T(op.preset_btns["balanced"])
+                yield 0.3
+                self.ok("Dünyayı Özelleştir > ön ayar Dengeli", op.values.get("difficulty") == "normal")
             yield from self.T(op.btn_ok)
             yield 0.4
         # v0.6.0 seed düğmeleri: rastgele, paylaşım kodu, kodu uygula
@@ -1866,6 +1874,13 @@ class Tester(main.WildForgeApp):
             yield from self.T(cp.tab_btns["tools"])
             yield 0.3
             yield from self.T(find(cp, text="Su Ekle"))
+            yield 0.3
+            self.ok("Araçlar > araç seçildi (henüz onaylanmadı)", cp.pending_tool == "water_add" and modal() is cp)
+            yield from self.T(cp.btn_defaults)
+            yield 0.2
+            yield from self.T(find(cp, text="Su Ekle"))
+            yield 0.2
+            yield from self.T(cp.btn_confirm)
             yield 0.6
         self.ok("Araç seçilince menü kapanır ve araç çubuğu görünür", modal() is None and
                 getattr(gs, "creative_bar", None) is not None and gs.creative_bar.parent is not None)

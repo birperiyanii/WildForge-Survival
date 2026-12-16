@@ -198,6 +198,44 @@ class Woods(unittest.TestCase):
         self.assertGreaterEqual(g2.inventory.count("wood"), 5)
 
 
+class WorldOptionsV100(unittest.TestCase):
+    def test_options_change_world(self):
+        from game.nature import TREE_KINDS
+        def trees(o):
+            g = Game(seed=40, mode="custom", options=o)
+            return sum(1 for ob in g.world.objects.values() if ob["kind"] in TREE_KINDS)
+        n = trees({})
+        self.assertLess(trees({"tree_density": "sparse"}), n * 0.7)
+        self.assertGreater(trees({"tree_density": "dense"}), n * 1.2)
+        g = Game(seed=40, mode="infinite", options={"start_season": "winter", "map_reveal": "near"})
+        self.assertEqual(g.season, "winter")
+        self.assertGreater(len(g.world.explored), 25)
+        hi = Game(seed=40, mode="custom", options={"ore_amount": "high"}).get_layer(2)
+        lo = Game(seed=40, mode="custom", options={"ore_amount": "low"}).get_layer(2)
+        c = lambda L: sum(1 for x in range(0, 120, 3) for y in range(0, 120, 3) if L._vein(x, y))
+        self.assertGreater(c(hi), c(lo))
+
+    def test_tame_speed_and_custom_only(self):
+        from game.modes import options_for_mode, edit_keys_for, rules_for
+        self.assertIn("ore_amount", options_for_mode("custom"))
+        self.assertNotIn("ore_amount", options_for_mode("infinite"))
+        self.assertIn("start_season", options_for_mode("infinite"))
+        self.assertNotIn("difficulty", edit_keys_for("creative"))
+        self.assertIn("weather_freq", edit_keys_for("infinite"))
+        self.assertEqual(rules_for("custom", {"tame_speed": "fast"})["tame_mult"], 1.7)
+
+    def test_brush_hardness(self):
+        g = Game(seed=5, mode="creative")
+        p = g.player
+        tx, ty = int(p.x // TILE) + 4, int(p.y // TILE)
+        g.creative_set_tool("fill", radius=4, paint=8, hardness=30)
+        g.creative_apply(tx, ty)
+        n = sum(1 for x in range(tx - 4, tx + 5) for y in range(ty - 4, ty + 5) if g.world.tile_at(x, y) == 8)
+        self.assertTrue(5 < n < 45)
+        g.creative_defaults()
+        self.assertEqual(g._cr()["hardness"], 100)
+
+
 class Wildfire(unittest.TestCase):
     def test_burn_spread_recover_and_save(self):
         from game.nature import TREE_KINDS

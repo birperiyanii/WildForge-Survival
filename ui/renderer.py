@@ -453,15 +453,26 @@ class WorldView(Widget):
                 pool.draw(t["wall_face"], x - H, ya - F, 2 * H, F, rgba)
             pool.draw(t["wall_cap_v"], x - H, ya, 2 * H, yb - ya, rgba)
         w = self.game.world
-        if side == "s":
-            hseg(x0 - H, x0 + T + H, y0)
-        elif side == "n":
-            hseg(x0 - H, x0 + T + H, y0 + T)
-        elif side in ("w", "e"):
-            x = x0 if side == "w" else x0 + T
-            below = w.obj_at(tx, ty - 1)
-            cont = bool(below and below["kind"] == "wood_wall" and w.wall_side(below) == side)
-            vseg(x, y0 - (H if not cont else 0), y0 + T + H, face=not cont)
+        if side.startswith("x"):                     # v1.0.0 köşe direği (komşu kenar duvarlarını birleştirir)
+            px_ = x0 + (T if "e" in side[1:] else 0)
+            py_ = y0 + (T if "n" in side[1:] else 0)
+            pool.draw(t["wall_face"], px_ - H, py_ - H - F, 2 * H, F, rgba)
+            pool.draw(t["wall_post"], px_ - H, py_ - H, 2 * H, 2 * H, rgba)
+            return
+        if side != "c":                              # bir ya da birden çok kenar (köşede L)
+            for c in ("n", "w", "e", "s"):           # arkadakiler önce çizilir
+                if c not in side:
+                    continue
+                if c == "s":
+                    hseg(x0 - H, x0 + T + H, y0)
+                elif c == "n":
+                    hseg(x0 - H, x0 + T + H, y0 + T)
+                else:
+                    x = x0 if c == "w" else x0 + T
+                    below = w.obj_at(tx, ty - 1)
+                    cont = bool(below and below["kind"] == "wood_wall" and c in w.wall_side(below)) or "s" in side
+                    vseg(x, y0 - (H if not cont else 0), y0 + T + H, face=not cont)
+            return
         else:
             l, r_, d, u = w.wall_mask(tx, ty)
             cx, cy = x0 + T / 2.0, y0 + T / 2.0

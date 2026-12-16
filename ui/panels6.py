@@ -128,6 +128,17 @@ class WorldOptionsPanel(WoodModal):
                 tabs.add_widget(b)
                 self.cat_btns[cid] = b
             self.root_box.add_widget(tabs)
+            from game.modes import PRESETS                 # v1.0.0 hızlı ön ayarlar
+            pr = BoxLayout(size_hint_y=None, height=dp(40), spacing=dp(6))
+            pr.add_widget(Label(text="Ön ayar:", color=GOLD, bold=True, font_size=sp(14), size_hint_x=None,
+                                width=dp(80)))
+            self.preset_btns = {}
+            for pid, pname, _vals in PRESETS:
+                b = IconButton("", pname, kind="wood")
+                b.bind(on_release=lambda btn, p_=pid: self.apply_preset(p_))
+                pr.add_widget(b)
+                self.preset_btns[pid] = b
+            self.root_box.add_widget(pr)
             self.cat_help = Label(text="", font_size=sp(13), color=MUTED, size_hint_y=None, height=dp(34),
                                   halign="left", valign="middle")
             self.cat_help.bind(size=lambda l, s_: setattr(l, "text_size", s_))
@@ -162,6 +173,18 @@ class WorldOptionsPanel(WoodModal):
         sv.add_widget(self.rows)
         self.sv_holder.add_widget(sv)
 
+    def apply_preset(self, pid):
+        from game.modes import PRESETS
+        vals = next(v for p_, _n, v in PRESETS if p_ == pid)
+        allowed = set(options_for_mode(self.mode)) if self.mode else set(self.keys)
+        for k, v in vals.items():
+            if k in allowed:
+                self.values[k] = v
+        for p_, b in self.preset_btns.items():
+            b.restyle("green" if p_ == pid else "wood")
+        self.preset = pid
+        self.show_cat(getattr(self, "cat", self.cats[0][0]))
+
     def show_cat(self, cid):
         self.cat = cid
         for c, b in self.cat_btns.items():
@@ -180,7 +203,8 @@ class WorldOptionsPanel(WoodModal):
 
 
 class WorldEditPanel(WoodModal):
-    """Kayıtlı dünya: adını ve modunu değiştir, dünyayı bozmayan oynanış ayarlarını düzenle."""
+    """Kayıtlı dünya: adını ve modunu değiştir, dünyayı bozmayan oynanış ayarlarını düzenle (v1.0.0: moda göre
+    süzülen genişletilmiş güvenli ayarlar)."""
     KEYS = EDIT_KEYS
 
     def __init__(self, app, world, on_done, **kw):
@@ -228,9 +252,11 @@ class WorldEditPanel(WoodModal):
             mrow.add_widget(b)
             self.mode_btns[m] = b
         self.root_box.add_widget(mrow)
-        sv = ScrollView(do_scroll_x=False, bar_width=dp(4))
-        sv.add_widget(option_rows(self.values, self.KEYS))
-        self.root_box.add_widget(sv)
+        from game.modes import edit_keys_for
+        self.KEYS = edit_keys_for(self.mode)
+        self.sv = ScrollView(do_scroll_x=False, bar_width=dp(4))
+        self.sv.add_widget(option_rows(self.values, self.KEYS))
+        self.root_box.add_widget(self.sv)
         self.msg = Label(text="", color=CREAM, font_size=sp(13), size_hint_y=None, height=dp(22))
         self.root_box.add_widget(self.msg)
         row = BoxLayout(size_hint_y=None, height=dp(50), spacing=dp(10))
@@ -252,6 +278,10 @@ class WorldEditPanel(WoodModal):
         self.mode = m
         for k, b in self.mode_btns.items():
             b.restyle("green" if k == m else "wood")
+        from game.modes import edit_keys_for                 # mod değişince güvenli ayar listesi de değişir
+        self.KEYS = edit_keys_for(m)
+        self.sv.clear_widgets()
+        self.sv.add_widget(option_rows(self.values, self.KEYS))
         self.msg.text = "[color=ffd27a]%s[/color]" % why if why else ""
 
     def _save(self):

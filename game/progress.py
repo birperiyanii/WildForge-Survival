@@ -5,7 +5,7 @@ denetlenir; açılınca mesaj, ses, günlük kaydı ve (varsa) ödül verilir. �
 görünümü), harita bilgisi (çevre keşfi)."""
 
 STAT_NAMES = {
-    "distance": ("Kat edilen mesafe", "m"), "play_time": ("Oyun süresi", "dk"), "biomes": ("Keşfedilen biyom", ""),
+    "best_life": ("En uzun yaşam (ölmeden)", "gün"), "distance": ("Kat edilen mesafe", "m"), "play_time": ("Oyun süresi", "dk"), "biomes": ("Keşfedilen biyom", ""),
     "gathered": ("Toplanan kaynak", ""), "crafted": ("Üretilen eşya", ""), "harvested": ("Hasat edilen ürün", ""),
     "planted": ("Ekilen tohum", ""), "fish": ("Yakalanan balık", ""), "artifacts": ("Bulunan eser", ""),
     "kills": ("Yenilen düşman/av", ""), "bosses": ("Yenilen boss", ""), "quests": ("Tamamlanan görev", ""),

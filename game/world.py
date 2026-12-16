@@ -16,7 +16,7 @@ from .biomes import (DEEP, WATER, SAND, GRASS, FOREST, ROCKY, MOUNTAIN, MEADOW, 
                      DUNE, DRY, MUD, MARSH, JUNGLE, CLIFF, PEAK, ASH, LAVA, BASALT, MYCEL,
                      BLOCKING, BIOMES, BIOME_REV, START_CALM_R, TILE_INFO, classify, realized, flora_pick)
 from .biomes import LAND_WALK as _LW, DIRT_FLOOR, ANCIENT_FLOOR  # noqa: E402
-from .nature import NATURE
+from .nature import NATURE, TREE_KINDS
 from . import equipment as _equipment     # v0.3.0 eşya/tarif verisini kaydeder
 
 # v0.2.0: biyoma göre mağara girişi olasılığı (hücre başına) ve görünümü
@@ -185,6 +185,8 @@ class World:
         self.rare_mult = {"low": 0.8, "high": 1.22}.get(o.get("rare_biomes"), 1.0)
         self.structure_mult = {"low": 0.45, "high": 1.6}.get(o.get("structures"), 1.0)
         self.special_mult = {"low": 0.5, "high": 1.5}.get(o.get("special_sites"), 1.0)
+        self.ore_mult = {"low": 0.6, "high": 1.5}.get(o.get("ore_amount"), 1.0)          # v1.0.0
+        self.tree_density = o.get("tree_density", "normal")
         self.rich = o.get("resources") == "rich"
         self.apocalypse = bool(o.get("_apocalypse"))
         self.scarcity = float(scarcity)
@@ -643,6 +645,15 @@ class World:
                 if not kind and getattr(self, "rich", False) and hash2(self.s_obj + 13, tx, ty) < 0.07 \
                         and self.gen_version != 1 and self.rev_at(tx, ty) > 0:
                     kind = flora_pick(self.biome_at(tx, ty), t, hash2(self.s_obj + 14, tx, ty))   # bol kaynak
+                td = getattr(self, "tree_density", "normal")                     # v1.0.0 ağaç yoğunluğu
+                if td != "normal" and self.gen_version != 1:
+                    ht = hash2(self.s_obj + 31, tx, ty)
+                    if td == "sparse" and kind in TREE_KINDS and ht < 0.55:
+                        kind = None
+                    elif td == "dense" and not kind and ht < 0.06:
+                        fl = [f for f, _p in BIOMES[self.biome_at(tx, ty)].get("flora", {}).get(t, ())
+                              if f in TREE_KINDS]
+                        kind = fl[int(hash2(self.s_obj + 32, tx, ty) * len(fl))] if fl else None
                 if getattr(self, "apocalypse", False) and self.gen_version != 1:    # v0.6.0 Kıyamet dünyası
                     hz = hash2(self.s_obj + 21, tx, ty)
                     if kind in ("tree", "oak", "beech", "birch_yellow", "maple_red", "maple_orange") and hz < 0.35:
@@ -910,24 +921,62 @@ class World:
     # ---------------------------------------------------------------- v0.5.1 kenar duvarları
     WALL_T = 12.0                                   # duvar kalınlığı (dünya pikseli)
 
-    @staticmethod
-    def wall_side(obj):
-        return (obj.get("data") or {}).get("side", "c") if obj else "c"
+    WALL_NB = (("s", 0, -1), ("w", -1, 0), ("n", 0, 1), ("e", 1, 0))
+    WALL_DIAG = (("sw", -1, -1), ("se", 1, -1), ("nw", -1, 1), ("ne", 1, 1))
 
-    def wall_rect(self, obj):
-        """Kenar duvarının çarpışma dikdörtgeni (x, y, w, h); merkez duvarda None (bütün karo)."""
-        sd = self.wall_side(obj)
+    def auto_wall_side(self, tx, ty):
+        """v1.0.0 otomatik duvar kenarı (zemine göre, her çizimde yeniden hesaplanır):
+        - Zeminli karo: zeminin bittiği BÜTÜN kenarlar (köşe karosunda L: örn. "sw").
+        - Zeminsiz karo: zemine bakan kenarlar; yalnız çaprazda zemin varsa o köşede direk ("x" + köşe).
+        - Hiç zemin yoksa karo ortası "c" (komşu duvarlarla kollarla bağlanır)."""
+        fl = self.floor_at
+        if fl(tx, ty) is not None:
+            miss = "".join(sd for sd, dx, dy in self.WALL_NB if fl(tx + dx, ty + dy) is None)
+            return miss or "c"
+        face = "".join(sd for sd, dx, dy in self.WALL_NB if fl(tx + dx, ty + dy) is not None)
+        if face:
+            return face
+        for sd, dx, dy in self.WALL_DIAG:
+            if fl(tx + dx, ty + dy) is not None:
+                return "x" + sd
+        return "c"
+
+    def wall_side(self, obj):
+        """Duvarın kenar(lar)ı. Otomatik (ve eski kayıtlardaki ortadaki) duvarlar zemine göre hesaplanır."""
+        if not obj:
+            return "c"
+        d = obj.get("data") or {}
+        sd = d.get("side", "c")
+        if d.get("auto") or sd == "c" and not d.get("manual"):
+            return self.auto_wall_side(obj["tx"], obj["ty"])
+        return sd
+
+    def wall_rects(self, obj, sd=None):
+        """Kenar duvarının çarpışma dikdörtgenleri [(x, y, w, h)]; merkez duvarda [] (bütün karo)."""
+        sd = sd or self.wall_side(obj)
         if sd == "c":
-            return None
+            return []
         t, h = TILE, self.WALL_T / 2.0
         x, y = obj["tx"] * t, obj["ty"] * t
-        if sd == "s":
-            return (x - h, y - h, t + 2 * h, 2 * h)
-        if sd == "n":
-            return (x - h, y + t - h, t + 2 * h, 2 * h)
-        if sd == "w":
-            return (x - h, y - h, 2 * h, t + 2 * h)
-        return (x + t - h, y - h, 2 * h, t + 2 * h)
+        if sd.startswith("x"):                       # köşe direği
+            cx = x + (t if "e" in sd[1:] else 0)
+            cy = y + (t if "n" in sd[1:] else 0)
+            return [(cx - h, cy - h, 2 * h, 2 * h)]
+        out = []
+        for c in sd:
+            if c == "s":
+                out.append((x - h, y - h, t + 2 * h, 2 * h))
+            elif c == "n":
+                out.append((x - h, y + t - h, t + 2 * h, 2 * h))
+            elif c == "w":
+                out.append((x - h, y - h, 2 * h, t + 2 * h))
+            elif c == "e":
+                out.append((x + t - h, y - h, 2 * h, t + 2 * h))
+        return out
+
+    def wall_rect(self, obj):
+        r = self.wall_rects(obj)
+        return r[0] if r else None
 
     def collides(self, px, py, r):
         t = TILE
@@ -946,12 +995,12 @@ class World:
         for ty in range(y0 - 1, y1 + 2):           # kenar duvarları komşu karoya taşar
             for tx in range(x0 - 1, x1 + 2):
                 o = self.obj_at(tx, ty)
-                if o and o["kind"] == "wood_wall" and self.wall_side(o) != "c":
-                    rx, ry, rw, rh = self.wall_rect(o)
-                    cx = min(max(px, rx), rx + rw)
-                    cy = min(max(py, ry), ry + rh)
-                    if (cx - px) ** 2 + (cy - py) ** 2 < r * r:
-                        return True
+                if o and o["kind"] == "wood_wall":
+                    for rx, ry, rw, rh in self.wall_rects(o):
+                        cx = min(max(px, rx), rx + rw)
+                        cy = min(max(py, ry), ry + rh)
+                        if (cx - px) ** 2 + (cy - py) ** 2 < r * r:
+                            return True
         return False
 
     def water_near(self, px, py, dist):

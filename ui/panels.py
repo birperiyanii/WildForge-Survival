@@ -757,48 +757,151 @@ def section(text):
                  height=dp(22), halign="left", valign="middle", text_size=(dp(600), None))
 
 
-class DeathPanel(BasePanel):
+class DeathPanel(ModalView):
+    """v1.0.0 kullanıcı görseli ve ölçü belgesi (1280×720 referans): parşömen pencere 936×536, başlık 78 yüksek,
+    kurdele 648×52, simge + elmaslı ayraç, 3 satır açıklama (satır ~30), bilgi şeridi 784×44, düğmeler 78 yüksek
+    (Acımasız: 2 × 374, aralık 36 · diğer modlar: 3 × 248, aralık 20). Bütün ölçüler ekranla orantılı."""
+    REF = (172, 92, 936, 536)
+
     def __init__(self, screen, **kw):
-        g = screen.game
+        from kivy.core.window import Window as _W
+        from kivy.graphics import Color as _C, Rectangle as _R, BorderImage
+        from kivy.uix.floatlayout import FloatLayout
+        from kivy.uix.image import Image
+        from .theme import IconButton, TITLE_FONT
+        from game.modes import MODES
+        k = min(_W.width / 1280.0, _W.height / 720.0)
+        self.k = k
+        super().__init__(size_hint=(None, None), size=(936 * k, 536 * k), auto_dismiss=False,
+                         background="", background_color=(0, 0, 0, 0), overlay_color=(16 / 255., 10 / 255., 5 / 255., 0.42),
+                         **kw)
+        self.screen = screen
+        g = self.game = screen.game
         over = g.game_over
-        super().__init__(screen, size_hint=(0.62, 0.84) if over else (0.55, 0.66), **kw)
-        self.overlay_color = (0.3, 0, 0, 0.55)
-        self.root_box.add_widget(Label(text="[b]%s[/b]" % ("Macera Sona Erdi" if over else "Öldün"), markup=True,
-                                       font_size=sp(30), color=(1, 0.45, 0.4, 1), size_hint_y=None,
-                                       height=dp(56)))
+        ink = (0x3B / 255., 0x23 / 255., 0x11 / 255., 1)
+        root = FloatLayout()
+        with root.canvas.before:
+            _C(1, 1, 1, 1)
+            frame = BorderImage(source=ui_path("ui_parchment"), border=(10, 10, 10, 10),
+                                display_border=[38 * k] * 4)
+        root.bind(pos=lambda w, v: setattr(frame, "pos", w.pos), size=lambda w, v: setattr(frame, "size", w.size))
+        self.root_box = root
+        self.add_widget(root)
+
+        def place(w, x, y, ww, hh):
+            """Referans (1280×720) koordinatları → pencere içi."""
+            w.size_hint = (None, None)
+            w.size = (ww * k, hh * k)
+            w.pos_hint = {"x": (x - self.REF[0]) / float(self.REF[2]),
+                          "top": 1 - (y - self.REF[1]) / float(self.REF[3])}
+            root.add_widget(w)
+            return w
+        mname = MODES.get(g.mode, {}).get("name", g.mode)
         if over:
-            info = "Sebep: %s\n\nAcımasız modda ölüm kalıcıdır.\n%d gün hayatta kaldın. Bu dünya silindi.\n" \
-                   "Hiçbir eşya ya da ilerleme yeni koşuya aktarılmaz." % (g.death_cause, g.day)
-            runs = screen.app.store.runs() if hasattr(screen.app, "store") else []
-            if runs:
-                best = max(runs, key=lambda r: r.get("days", 0))
-                info += "\n\nEn iyi koşu: %d gün (%s) · Arşivde %d koşu" % (best.get("days", 0), best.get("name", "?"),
-                                                                       len(runs))
+            title, rtxt = "Macera Sona Erdi", "Sebep: %s" % (g.death_cause or "Bilinmeyen")
+            lines = ("Acımasız modda ölüm kalıcıdır.", "%d gün hayatta kaldın. Bu dünya silindi." % g.day,
+                     "Hiçbir eşya ya da ilerleme yeni koşuya aktarılmaz.")
+        elif g.mode == "infinite":
+            title, rtxt = "Sonsuz Hayatta Kalma Modu", "Mod: Sonsuz"
+            lines = ("Sonsuz hayatta kalma modundasın.", "Ölüm kalıcı değildir, dünyan silinmez.",
+                     "Sonsuz günler boyunca keşfet, inşa et ve hayatta kal!")
         else:
-            info = "Sebep: %s\n\nEnvanterin ve dünyan korunuyor." % g.death_cause
-        il = Label(text=info, font_size=sp(15), halign="center", valign="middle", color=TEXT_LIGHT)
-        il.bind(size=lambda l, s_: setattr(l, "text_size", s_))     # metin kutusuna sığar, düğmelere taşmaz
-        self.root_box.add_widget(il)
-        if over:                                          # v0.6.0: yeni koşu = yeni dünya + yeni karakter
-            row = BoxLayout(size_hint_y=None, height=dp(54), spacing=dp(10))
-            nb = flat_button("Yeni Koşu", style="green")
+            title, rtxt = "Öldün", "Mod: %s" % mname
+            lines = ("%s modundasın." % mname, "Ölüm nedeni: %s" % (g.death_cause or "Bilinmeyen"),
+                     "Envanterin ve dünyan korunuyor.")
+        self.title_lbl = place(Label(text=title, font_name=TITLE_FONT, font_size=46 * k, color=(0xB8 / 255., 0x2B / 255., 0x22 / 255., 1),
+                                     outline_width=max(2, int(3 * k)), outline_color=(0x24 / 255., 0x0B / 255., 0x08 / 255., 1),
+                                     halign="center", valign="middle", shorten=True), 212, 142, 856, 78)
+        self.title_lbl.text_size = self.title_lbl.size
+        rib = place(Image(source=ui_path("ui_ribbon"), allow_stretch=True, keep_ratio=False), 316, 216, 648, 52)
+        rib.texture.mag_filter = "nearest" if rib.texture else None
+        self.ribbon_lbl = place(Label(text=rtxt, bold=True, font_size=25 * k, color=(0x4A / 255., 0x2C / 255., 0x14 / 255., 1),
+                                      halign="center", valign="middle", shorten=True), 360, 218, 560, 40)
+        self.ribbon_lbl.text_size = self.ribbon_lbl.size
+        # ayraç: iki çizgi + elmaslar + ortada simge
+        div = Widget()
+        place(div, 454, 292, 372, 16)
+        with div.canvas:
+            _C(0x8C / 255., 0x68 / 255., 0x42 / 255., 1)
+            l1, l2 = _R(), _R()
+            d1, d2 = _R(), _R()
+        def upd_div(w, *a):
+            cy, gapw = w.center_y, 46 * k
+            l1.pos, l1.size = (w.x, cy - k), (w.width / 2 - gapw - 12 * k, 2 * k)
+            l2.pos, l2.size = (w.center_x + gapw + 12 * k, cy - k), (w.width / 2 - gapw - 12 * k, 2 * k)
+            d1.pos, d1.size = (w.center_x - gapw - 10 * k, cy - 4 * k), (8 * k, 8 * k)
+            d2.pos, d2.size = (w.center_x + gapw + 2 * k, cy - 4 * k), (8 * k, 8 * k)
+        div.bind(pos=upd_div, size=upd_div)
+        if over:
+            place(Image(source=ui_path("ui_ic_skull"), allow_stretch=True), 620, 274, 40, 40)
+        else:
+            place(Image(source=ui_path("ui_ic_heart"), allow_stretch=True), 608, 270, 46, 42)
+            place(Image(source=ui_path("ui_ic_infinity"), allow_stretch=True), 636, 292, 40, 26)
+        for n, (txt, y) in enumerate(zip(lines, (334, 364, 394))):
+            lb = place(Label(text=txt, bold=True, font_size=21 * k,
+                             color=(0xA8 / 255., 0x28 / 255., 0x1E / 255., 1) if n == 0 else ink,
+                             halign="center", valign="middle", shorten=True), 232, y, 816, 30)
+            lb.text_size = lb.size
+        self.info_lbls = lines
+        # bilgi şeridi
+        strip = Widget()
+        place(strip, 248, 436, 784, 44)
+        with strip.canvas:
+            _C(1, 1, 1, 1)
+            sb_ = BorderImage(source=ui_path("ui_parch_inset"), border=(4, 4, 4, 4), display_border=[4 * k] * 4)
+        strip.bind(pos=lambda w, v: setattr(sb_, "pos", w.pos), size=lambda w, v: setattr(sb_, "size", w.size))
+        if over:
+            place(Image(source=ui_path("ui_ic_medal"), allow_stretch=True), 330, 446, 22, 24)
+        self.best_lbl = place(Label(text=self._best_text(over), bold=True, font_size=20 * k, color=ink,
+                                    halign="center", valign="middle", shorten=True, markup=True),
+                              (358 if over else 256), 436, (660 if over else 768), 44)
+        self.best_lbl.text_size = self.best_lbl.size
+        # düğmeler
+        if over:
+            nb = place(IconButton("dash", "Yeni Koşu", kind="green"), 248, 494, 374, 78)
             nb.bind(on_release=lambda *a: self._new_run())
-            mb = flat_button("Ana Menü", style="red")
+            mb = place(IconButton("house", "Ana Menü", kind="red"), 658, 494, 374, 78)
             mb.bind(on_release=lambda *a: self._go())
-            row.add_widget(nb)
-            row.add_widget(mb)
-            self.root_box.add_widget(row)
             self.btn_new_run = nb
         else:
-            b = flat_button("Yeniden Doğ", style="green", size_hint_y=None, height=dp(54))
-            b.bind(on_release=lambda *a: self._go())
-            self.root_box.add_widget(b)
+            rb = place(IconButton("sprout", "Yeniden Doğ", kind="green"), 248, 494, 248, 78)
+            rb.bind(on_release=lambda *a: self._go())
+            sv = place(IconButton("save", "Kaydet", kind="green"), 516, 494, 248, 78)
+            sv.bind(on_release=lambda *a: self._save())
+            hb = place(IconButton("house", "Ana Menü", kind="green"), 784, 494, 248, 78)
+            hb.bind(on_release=lambda *a: self._menu())
+            self.btn_respawn, self.btn_save, self.btn_menu = rb, sv, hb
+        for b in [w for w in root.children if isinstance(w, IconButton)]:
+            b.font_scale = 1.25
+
+    def _best_text(self, over):
+        g = self.game
+        if over:
+            runs = self.screen.app.store.runs() if hasattr(self.screen.app, "store") else []
+            if runs:
+                b = max(runs, key=lambda r: r.get("days", 0))
+                return "En iyi koşu: %d gün (%s) · Arşivde %d koşu" % (b.get("days", 0), b.get("name", "?"), len(runs))
+            return "İlk koşun arşive yazıldı."
+        cur = g.day - int(g.__dict__.get("stats", {}).get("life_start", 1)) + 1
+        best = max(cur, int(g.__dict__.get("stats", {}).get("best_life", 0)))
+        return "Mevcut Koşu: %d gün   [color=8c6842]|[/color]   En İyi Koşu: %d gün (%s)" % (
+            cur, best, g.world_name or "Dünya")
 
     def _new_run(self):
         opts = {k: v for k, v in (self.game.options or {}).items() if not k.startswith("_")}
         self.dismiss()
         self.screen.end_adventure()
         self.screen.app.new_brutal_run(opts)
+
+    def _save(self):
+        self.screen.save_game()
+        self.best_lbl.text = "Dünya kaydedildi."
+
+    def _menu(self):
+        self.screen.save_game(quiet=True)
+        self.game.respawn()
+        self.dismiss()
+        self.screen.end_adventure()
 
     def _go(self):
         if self.game.game_over:

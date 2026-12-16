@@ -140,16 +140,17 @@ class SeasonMixin:
 
     @property
     def season(self):
+        off = getattr(self, "rules", {}).get("season_offset", 0)       # v1.0.0 başlangıç mevsimi
         if not getattr(self, "rules", {}).get("seasons", True):      # v0.6.0: mevsim döngüsü kapalı
-            return season_of_day(1)
-        return season_of_day(self.day)
+            return season_of_day(1 + off)
+        return season_of_day(self.day + off)
 
     @property
     def season_name(self):
         return SEASON_NAMES[self.season]
 
     def season_day(self):
-        return (self.day - 1) % SEASON_DAYS + 1
+        return (self.day + getattr(self, "rules", {}).get("season_offset", 0) - 1) % SEASON_DAYS + 1
 
     def climate(self):
         if getattr(self, "depth", 0) > 0:
@@ -162,8 +163,10 @@ class SeasonMixin:
         ov = getattr(self, "weather_override", None)                   # v0.6.0 Yaratıcı: hava kontrolü
         if ov is not None:
             return ov or None
-        return weather_of(self.seed, self.day, self.biome, getattr(self, "rules", {}).get("weather_mult", 1.0),
-                          None if getattr(self, "rules", {}).get("seasons", True) else 1)
+        r = getattr(self, "rules", {})
+        off = r.get("season_offset", 0)
+        return weather_of(self.seed, self.day, self.biome, r.get("weather_mult", 1.0),
+                          (self.day + off) if r.get("seasons", True) else 1 + off)
 
     def weather(self):
         w = self.weather_id()

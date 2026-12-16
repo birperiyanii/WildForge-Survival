@@ -251,6 +251,8 @@ class GameScreen(Screen):
                 w.x = -10 * W          # gizli öğe dokunuşları yutmasın (Kivy devre dışı öğe de dokunuş alır)
             if hasattr(w, "font_scale"):
                 w.font_scale = ts
+            if hasattr(w, "set_show"):             # v1.0.0: düğme gösterimi (simge / simge + yazı / yazı)
+                w.set_show(self.app.settings.get("button_style", "both"))
         for k, w in self.controls.items():
             cx, cy, sc = lay[k]
             if k == "joy":
@@ -664,18 +666,18 @@ class GameScreen(Screen):
             if bar is None:
                 from ui.creative import CreativeToolBar
                 bar = self.creative_bar = CreativeToolBar(self)
-            if bar.parent is None:                   # İnşa çubuğu gibi: hızlı erişim yerine altta durur
+            want = self.app.settings.get("creative_bar", "row")
+            wh = (self.root.width, self.root.height, self.hotbar_box.x, self.hotbar_box.top)
+            if bar.parent is None or bar.layout != want or getattr(bar, "_wh", None) != wh:
+                bar._wh = wh   # v1.0.0: hızlı erişimin üstünde (hızlı erişim görünür)
                 bar.place_on(self.root.width, self.root.height, self.hotbar_box)
-                for w in (self.hotbar_box, self.hint):
-                    w.opacity, w.disabled = 0, True
-                    w.x -= 10 * self.root.width
-                self.root.add_widget(bar)
+                if bar.parent is None:
+                    self.root.add_widget(bar)
+                self.hint.opacity = 0
             bar.refresh()
         elif bar is not None and bar.parent is not None:
             self.root.remove_widget(bar)
-            for w in (self.hotbar_box, self.hint):
-                w.opacity, w.disabled = 1, False
-            self.relayout()
+            self.hint.opacity = 1
 
     def open_pets(self):
         if self.game is not None and not getattr(self.game, "is_client", False):
@@ -1069,7 +1071,8 @@ DEFAULT_SETTINGS = {"texture_pack": "dogal", "volume": 0.6, "sound_on": True, "s
                     "ui_scale": 1.0, "text_scale": 1.0,
                     # v0.5.1
                     "stat_mode": "icons", "fps_limit": 60, "chunk_radius": 2, "input_mode": "touch",
-                    "build_size": "normal", "build_buttons": "icon",
+                    "build_size": "normal", "build_buttons": "icon", "button_style": "both",
+                    "creative_bar": "row",
                     "keybinds": {}}
 
 
@@ -1216,7 +1219,7 @@ class WildForgeApp(App):
             Clock.schedule_once(lambda dt: self._rescale_now(), 0)
         if key in ("left_handed", "button_scale", "layout", "fov", "brightness", "quality", "hud_hidden",
                    "show_coords", "ui_scale", "text_scale", "stat_mode", "fps_limit", "chunk_radius", "input_mode",
-                   "build_size", "build_buttons", "texture_pack"):
+                   "build_size", "build_buttons", "texture_pack", "button_style", "creative_bar"):
             gs = self.game_screen
             if gs.panel is None and gs.game is not None:
                 gs.apply_settings()

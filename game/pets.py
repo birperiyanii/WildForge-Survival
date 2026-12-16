@@ -137,7 +137,7 @@ class PetMixin:
         gain = 2.0 if (a.age == "baby" and "raise" in e["by"]) else 1.0
         if item == "pet_treat":
             gain += 0.5
-        a.tame += gain
+        a.tame += gain * self.rules.get("tame_mult", 1.0)          # v1.0.0 evcilleştirme hızı ayarı
         a.keep = True
         a.flee_timer = 0.0
         a.goal = None

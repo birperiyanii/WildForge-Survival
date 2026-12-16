@@ -61,6 +61,12 @@ class IconButton(ButtonBehavior, Widget):
           "green": ("ui_btn", "ui_btn_down"), "red": ("ui_btn_red", "ui_btn_red_down"),
           "sel": ("ui_btn_sel", "ui_btn_down"), "gold": ("ui_btn_gold", "ui_btn_gold_down")}
     FLAT = ("wood", "green", "red", "sel", "gold")
+    show = "both"            # v1.0.0: "icon" / "both" / "text" (Ayarlar > Düğme gösterimi; oyun içi düğmeler)
+
+    def set_show(self, mode):
+        if mode in ("icon", "both", "text") and mode != self.show:
+            self.show = mode
+            self._lay()
 
     def __init__(self, icon="", text="", kind="round", **kw):
         super().__init__(**kw)
@@ -98,7 +104,8 @@ class IconButton(ButtonBehavior, Widget):
 
     def _state(self, inst, st):
         self._bg.source = ui_path(self.BG[self.kind][1 if st == "down" else 0])
-        self._icc.rgba = (0.85, 0.95, 0.85, 1) if st == "down" else (1, 1, 1, 1)
+        a = 0 if (self.show == "text" and self.icon and self.text) else 1
+        self._icc.rgba = (0.85, 0.95, 0.85, a) if st == "down" else (1, 1, 1, a)
 
     def on_press(self):
         self.held = True
@@ -114,11 +121,22 @@ class IconButton(ButtonBehavior, Widget):
     def _lay(self, *a):
         self._bg.pos, self._bg.size = self.pos, self.size
         w, h = self.size
-        has_text = bool(self.text)
+        show = self.show if (self.icon and self.text) else "both"
+        self.lbl.opacity = 0 if show == "icon" else 1
+        self._icc.a = 0 if show == "text" else 1
+        has_text = bool(self.text) and show != "icon"
+        if show == "text":                           # yalnız yazı: ortada, büyük
+            self._ic.size = (0, 0)
+            self.lbl.pos, self.lbl.size = (self.x + dp(4), self.y)
+            self.lbl.size = (w - dp(8), h)
+            self.lbl.font_size = max(sp(10), min(h * (0.24 if self.kind not in self.FLAT else 0.4), sp(18))) * \
+                self.font_scale
+            self.lbl.text_size = self.lbl.size
+            return
         if self.kind in self.FLAT:
             s = min(h * 0.62, dp(30))
             self._ic.size = (s, s) if self.icon else (0, 0)
-            self._ic.pos = (self.x + dp(10), (self.y + self.height / 2.0) - s / 2)
+            self._ic.pos = (self.x + dp(10) if has_text else self.center_x - s / 2, (self.y + self.height / 2.0) - s / 2)
             self.lbl.pos = (self.x + (s + dp(14) if self.icon else 0), self.y)
             self.lbl.size = (w - (s + dp(18) if self.icon else 0), h)
             self.lbl.font_size = max(sp(11), min(h * 0.36, sp(17))) * self.font_scale

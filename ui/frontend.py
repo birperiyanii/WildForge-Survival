@@ -873,10 +873,15 @@ class OptionsPanel(ModalView):
                                                            ("numbers", "Rakam")), "info"))
             from ui.sprites import TEXTURE_PACKS
             add(self._choice("Doku paketi", "texture_pack", tuple(TEXTURE_PACKS), "map"))
-            add(self._choice("İnşa çubuğu boyutu", "build_size", (("small", "Küçük"), ("normal", "Normal"),
-                                                                   ("large", "Büyük")), "build"))
+            add(self._choice("Oyun içi düğmeler", "button_style", (("icon", "Simge"), ("both", "Simge + Yazı"),
+                                                                    ("text", "Yazı")), "layout"))
+            add(self._choice("İnşa çubuğu boyutu", "build_size", (("xsmall", "%65"), ("small", "%80"),
+                                                                   ("normal", "%100"), ("large", "%120"),
+                                                                   ("xlarge", "%140")), "build"))
             add(self._choice("İnşa düğmeleri", "build_buttons", (("icon", "Simge"), ("both", "Simge + Yazı"),
                                                                   ("text", "Yazı")), "hammer"))
+            add(self._choice("Yaratıcı araç çubuğu", "creative_bar", (("row", "Tek sıra"), ("grid", "2×3 ızgara")),
+                             "grid4"))
             add(self._toggle("Koordinatlar", "show_coords", "coords"))
             add(self._toggle("FPS göstergesi", "show_fps", "quality"))
             add(Label(text="Chunk mesafesi arttıkça daha uzağı yüklenir; telefonda Normal önerilir.",

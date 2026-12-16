@@ -151,15 +151,25 @@ V060 = (
     ("hazards", "Çevresel tehlikeler", (("mild", "Hafif"), ("normal", "Normal"), ("harsh", "Sert")), "normal"),
     ("boss_diff", "Boss zorluğu", (("easy", "Kolay"), ("normal", "Normal"), ("hard", "Zor")), "normal"),
 )
+# v1.0.0 yeni ayarlar: başlangıç mevsimi ve harita (her mod); maden ve ağaç yoğunluğu, deniz/göl (Özelleştirilmiş)
+V100 = (
+    ("start_season", "Başlangıç mevsimi", (("spring", "İlkbahar"), ("summer", "Yaz"), ("autumn", "Sonbahar"),
+                                           ("winter", "Kış")), "spring"),
+    ("map_reveal", "Başlangıç haritası", (("off", "Kapalı"), ("near", "Çevre açık"), ("wide", "Geniş alan açık")),
+     "off"),
+    ("ore_amount", "Maden bolluğu", LMH, "normal"),
+    ("tree_density", "Ağaç yoğunluğu", (("sparse", "Seyrek"), ("normal", "Normal"), ("dense", "Sık")), "normal"),
+    ("tame_speed", "Evcilleştirme hızı", (("slow", "Yavaş"), ("normal", "Normal"), ("fast", "Hızlı")), "normal"),
+)
 MULTI_KEYS = ("start_biomes",)          # birden çok değer seçilebilen ayarlar (liste)
 # ayar kategorileri (dünya oluşturma ekranında sekmeler): temel ve gelişmiş ayrımı
 CATEGORIES = (
     ("basic", "Temel", ("start_biomes", "difficulty", "needs_rate", "resources", "start_kit", "start_coins",
-                        "start_time")),
+                        "start_time", "start_season", "map_reveal")),
     ("gen", "Dünya Üretimi", ("biome_size", "rare_biomes", "structures", "special_sites", "only_biome",
-                               "villages")),
+                               "villages", "ore_amount", "tree_density")),
     ("rules", "Dünya Kuralları", ("creatures", "weather_freq", "seasons", "day_cycle", "time_speed", "nights",
-                                   "bosses", "hostile_opt", "needs_opt")),
+                                   "bosses", "hostile_opt", "needs_opt", "tame_speed")),
     ("hard", "Zorluk", ("temp_effects", "hazards", "boss_diff")),
 )
 # bir ayar o modda anlamsızsa gizlenir (mod kimliği korunur)
@@ -172,7 +182,7 @@ HIDE_IN = {
     "infinite": set(),
     "custom": set(),
 }
-CUSTOM_ONLY = {"only_biome", "villages", "hostile_opt", "needs_opt"}   # yalnız Özelleştirilmiş Dünya modunda
+CUSTOM_ONLY = {"only_biome", "villages", "hostile_opt", "needs_opt", "ore_amount", "tree_density", "tame_speed"}   # yalnız Özelleştirilmiş Dünya modunda
 
 
 def options_for_mode(mode, cat=None):
@@ -201,12 +211,34 @@ def start_biome_pool(opts):
     return v or None
 
 
-ALL_OPTIONS = CUSTOM + WORLD_CUSTOM + V060
+ALL_OPTIONS = CUSTOM + WORLD_CUSTOM + V060 + V100
 CUSTOM_DEFAULTS = {k: d for k, _, _, d in ALL_OPTIONS}
 PRESET_KEYS = tuple(k for k, _, _, _ in CUSTOM)                 # "Dünyayı Özelleştir" (her mod)
 WORLD_KEYS = tuple(k for k, _, _, _ in WORLD_CUSTOM)            # Özelleştirilmiş Dünya modu
 # Kayıtlı dünyada güvenle değiştirilebilen (dünyayı bozmayan) ayarlar
-EDIT_KEYS = ("difficulty", "needs_rate", "nights", "hostile_opt", "needs_opt")
+EDIT_KEYS = ("difficulty", "needs_rate", "nights", "hostile_opt", "needs_opt",        # v1.0.0: + dünyayı bozmayan
+             "creatures", "weather_freq", "seasons", "day_cycle", "time_speed", "bosses", "temp_effects",
+             "hazards", "boss_diff", "tame_speed")
+
+
+def edit_keys_for(mode):
+    """Kayıtlı dünyada bu modda gösterilecek güvenli ayarlar (mod kimliğine uymayanlar gizli)."""
+    allowed = set(options_for_mode(mode))
+    return tuple(k for k in EDIT_KEYS if k in allowed)
+
+
+# Dünyayı Özelleştir hızlı ön ayarları (seçilince ilgili ayarları birlikte değiştirir)
+PRESETS = (
+    ("easy", "Kolay", {"difficulty": "easy", "needs_rate": "slow", "resources": "rich", "start_kit": "basic",
+                       "hazards": "mild", "temp_effects": "mild", "boss_diff": "easy", "nights": "short"}),
+    ("balanced", "Dengeli", {"difficulty": "normal", "needs_rate": "normal", "resources": "normal",
+                             "start_kit": "none", "hazards": "normal", "temp_effects": "normal",
+                             "boss_diff": "normal", "nights": "normal"}),
+    ("hard", "Zor", {"difficulty": "hard", "needs_rate": "fast", "resources": "scarce", "start_kit": "none",
+                     "hazards": "harsh", "temp_effects": "harsh", "boss_diff": "hard", "nights": "long"}),
+    ("explorer", "Kâşif", {"start_kit": "explorer", "map_reveal": "wide", "rare_biomes": "high",
+                           "special_sites": "high", "structures": "high", "start_coins": 50}),
+)
 START_TIMES = {"morning": 0.30, "noon": 0.48, "evening": 0.70}
 START_KITS = {"basic": {"axe": 1, "pickaxe": 1, "cooked_meat": 3, "torch": 3},
               "explorer": {"axe": 1, "pickaxe": 1, "fishing_rod": 1, "cooked_meat": 5, "torch": 5, "camp_kit": 1,
@@ -241,6 +273,9 @@ def rules_for(mode, overrides=None):
     r["creature_mult"] = {"low": 0.6, "high": 1.5}.get(o.get("creatures"), 1.0)
     r["weather_mult"] = {"low": 0.5, "high": 1.6}.get(o.get("weather_freq"), 1.0)
     r["seasons"] = o.get("seasons") != "off"
+    from .seasons import SEASON_DAYS                                   # v1.0.0 başlangıç mevsimi
+    r["season_offset"] = SEASON_DAYS * {"summer": 1, "autumn": 2, "winter": 3}.get(o.get("start_season"), 0)
+    r["tame_mult"] = {"slow": 0.6, "fast": 1.7}.get(o.get("tame_speed"), 1.0)
     r["day_cycle"] = o.get("day_cycle") != "off"
     r["time_speed"] = {"slow": 0.6, "fast": 1.6}.get(o.get("time_speed"), 1.0)
     r["bosses"] = o.get("bosses") != "off"

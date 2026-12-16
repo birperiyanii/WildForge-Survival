@@ -22,7 +22,8 @@ from .sprites import ui_path
 DW, DH = 767.0, 188.0
 CREAM = (0.96, 0.92, 0.84, 1)
 GOLD = (0.97, 0.80, 0.36, 1)
-SIZE_SCALE = {"small": 0.8, "normal": 1.0, "large": 1.2}
+SIZE_SCALE = {"xsmall": 0.65, "small": 0.8, "normal": 1.0, "large": 1.2, "xlarge": 1.4}
+SIZE_ORDER = ("xsmall", "small", "normal", "large", "xlarge")
 
 
 class BarButton(ButtonBehavior, Widget):
@@ -154,7 +155,11 @@ class BuildBar(FloatLayout):
         self.b_rm.bind(on_release=self._toggle_remove)
         self.b_exit = BarButton("exit", "Çık", kind="red")
         self.b_exit.bind(on_release=lambda *a: self.screen.toggle_build(False))
-        self.btns = (self.b_rot, self.b_ok, self.b_rm, self.b_exit)
+        self.b_small = BarButton("zoomout", "Küçült")                 # v1.0.0: çubuk yerinde boyutlanır
+        self.b_small.bind(on_release=lambda *a: self.resize(-1))
+        self.b_big = BarButton("zoomin", "Büyüt")
+        self.b_big.bind(on_release=lambda *a: self.resize(1))
+        self.btns = (self.b_small, self.b_big, self.b_rot, self.b_ok, self.b_rm, self.b_exit)
         for b in self.btns:
             self.add_widget(b)
         self.sv = ScrollView(do_scroll_y=False, bar_width=3, bar_color=(0.8, 0.6, 0.3, 0.8))
@@ -176,6 +181,16 @@ class BuildBar(FloatLayout):
         self.bind(pos=self._lay, size=self._lay)
 
     # ------------------------------------------------------------------ yerleşim
+    def resize(self, step):
+        app = self.screen.app
+        cur = app.settings.get("build_size", "normal")
+        i = SIZE_ORDER.index(cur) if cur in SIZE_ORDER else 2
+        j = max(0, min(len(SIZE_ORDER) - 1, i + step))
+        if j != i:
+            app.set_setting("build_size", SIZE_ORDER[j])
+        if self.parent is not None:
+            self.place_on(self.parent.width, self.parent.height)
+
     def place_on(self, root_w, root_h):
         """Ekranda boyut ve konum: görselde ekran genişliğinin %60'ı, altta ortalı. Ayarlar'daki boyut çarpanı."""
         st = self.screen.app.settings

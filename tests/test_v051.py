@@ -203,7 +203,61 @@ class TestEdgeWalls(unittest.TestCase):
             g.build_confirm()
             o = g.world.obj_at(tx + 2, ty + 2)
             self.assertEqual(o["kind"], "wood_wall")
-            self.assertIn(g.world.wall_side(o), ("s", "w", "n", "e"))
+            sd = g.world.wall_side(o)                      # v1.0.0: tek zemin karosu dört kenarı da kapatır
+            self.assertTrue(sd and set(sd) <= set("swne"))
+
+
+class TestWallCorners(unittest.TestCase):
+    """v1.0.0: duvar köşeleri birleşir ve duvar zeminin yönüne göre kenara yaslanır (zemin sonradan döşense bile)."""
+
+    def setUp(self):
+        self.g = Game(seed=21, mode="creative")
+        p = self.g.player
+        self.tx, self.ty = int(p.x // TILE) + 3, int(p.y // TILE) + 3
+        w = self.g.world
+        for x in range(self.tx - 2, self.tx + 6):
+            for y in range(self.ty - 2, self.ty + 6):
+                for getter in (w.obj_at, w.floor_at):
+                    o = getter(x, y)
+                    if o:
+                        w.remove_object(o)
+
+    def test_room_corner_is_L(self):
+        w, tx, ty = self.g.world, self.tx, self.ty
+        for x in range(tx, tx + 3):
+            for y in range(ty, ty + 3):
+                w.place("wood_floor", x, y)
+        o = w.place("wood_wall", tx, ty, 0)
+        o["data"]["auto"] = True
+        self.assertEqual(w.wall_side(o), "sw")                 # sol alt köşe: iki kenar
+        self.assertEqual(len(w.wall_rects(o)), 2)
+        e = w.place("wood_wall", tx + 1, ty, 0)
+        e["data"]["auto"] = True
+        self.assertEqual(w.wall_side(e), "s")
+
+    def test_wall_follows_floor_placed_later(self):
+        w, tx, ty = self.g.world, self.tx, self.ty
+        o = w.place("wood_wall", tx, ty, 0)
+        o["data"]["auto"] = True
+        self.assertEqual(w.wall_side(o), "c")
+        w.place("wood_floor", tx + 1, ty)                     # zemin sağda: duvar doğu kenarına yaslanır
+        self.assertEqual(w.wall_side(o), "e")
+
+    def test_outer_corner_post(self):
+        w, tx, ty = self.g.world, self.tx, self.ty
+        w.place("wood_floor", tx + 1, ty + 1)
+        o = w.place("wood_wall", tx, ty, 0)
+        o["data"]["auto"] = True
+        self.assertEqual(w.wall_side(o), "xne")
+        r = w.wall_rects(o)[0]
+        self.assertAlmostEqual(r[0] + r[2] / 2, (tx + 1) * TILE)
+
+    def test_manual_side_kept(self):
+        w, tx, ty = self.g.world, self.tx, self.ty
+        w.place("wood_floor", tx + 1, ty)
+        o = w.place("wood_wall", tx, ty, 0, side="n")
+        o["data"]["manual"] = True
+        self.assertEqual(w.wall_side(o), "n")
 
 
 class TestEquipSlot(unittest.TestCase):

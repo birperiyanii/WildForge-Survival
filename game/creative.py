@@ -108,8 +108,8 @@ def entries(cat, query=""):
             out.append((key, name, kind, icon))
     cats = [c for c, _ in CATEGORIES] if q else [cat]
     for c in cats:
-        if c == "blocks":                                  # zemin blokları (boya aracıyla yerleştirilir)
-            for t, nm in PAINT_TILES + ((WATER, "Su"), (MOUNTAIN, "Kaya Duvarı")):
+        if c == "blocks":                                  # zemin blokları (Alan Doldur aracıyla yerleştirilir)
+            for t, nm in BLOCK_TILES:
                 add("tile:%d" % t, nm, "tile", t)
         elif c == "creatures":
             for k in sorted(SPECS):
@@ -149,6 +149,24 @@ PAINT_TILES = ((GRASS, "Çimen"), (FOREST, "Orman"), (MEADOW, "Çayır"), (SAND,
 WEATHER_PRESETS = (("", "Açık"), ("cloudy", "Bulutlu"), ("rain", "Yağmur"), ("storm", "Fırtına"), ("fog", "Sis"),
                    ("snow", "Kar"), ("sandstorm", "Kum Fırtınası"), ("ashfall", "Kül Yağmuru"), ("spores", "Spor Bulutu"),
                    (None, "Doğal Akış"))
+def _block_tiles():
+    from . import biomes as B
+    out = []
+    for name, nm in (("GRASS", "Çimen"), ("FOREST", "Orman"), ("MEADOW", "Çayır"), ("DRY", "Kuru Toprak"),
+                     ("SAND", "Kum"), ("DIRT_FLOOR", "Toprak"), ("ROCKY", "Kayalık"), ("MOUNTAIN", "Kaya Duvarı"),
+                     ("WATER", "Su"), ("DEEP", "Derin Su"), ("SNOW", "Kar"), ("ICE", "Buz"), ("LAVA", "Lav"),
+                     ("MOSS", "Yosun"), ("MUD", "Çamur"), ("MARSH", "Bataklık"), ("ASH", "Kül"), ("BASALT", "Bazalt"),
+                     ("MYCEL", "Miselyum"), ("DUNE", "Kumul"), ("JUNGLE", "Tropik Zemin"), ("LEAVES", "Yaprak"),
+                     ("CAVE_FLOOR", "Mağara Zemini"), ("CRYSTAL_FLOOR", "Kristal Zemin"),
+                     ("ANCIENT_FLOOR", "Antik Taş")):
+        if hasattr(B, name):
+            out.append((getattr(B, name), nm))
+            BLOCK_NAMES[getattr(B, name)] = name.lower()
+    return tuple(out)
+
+
+BLOCK_NAMES = {}                    # zemin kimliği -> doku/küp adı (ör. 3 -> "grass")
+BLOCK_TILES = _block_tiles()        # yalnızca oyunda var olan zemin türleri (kullanıcı kararı)
 TIME_PRESETS = {"morning": 0.30, "noon": 0.48, "evening": 0.70, "night": 0.92}
 
 
@@ -160,6 +178,7 @@ class CreativeMixin:
         st = self.__dict__.get("_creative")
         if st is None:
             st = {"undo": [], "redo": [], "tool": None, "radius": 1, "paint": GRASS, "biome": "green_forest",
+                  "hardness": 100,
                   "plant": "tree", "pick": None, "clip": None}
             self.__dict__["_creative"] = st
         return st
@@ -329,10 +348,17 @@ class CreativeMixin:
     def creative_set_tool(self, tool, **kw):
         st = self._cr()
         st["tool"] = tool
-        for k in ("radius", "paint", "biome", "plant"):
+        for k in ("radius", "paint", "biome", "plant", "hardness"):
             if k in kw:
                 st[k] = kw[k]
         st["radius"] = max(0, min(MAX_RADIUS, int(st["radius"])))
+        st["hardness"] = max(10, min(100, int(st.get("hardness", 100))))
+        return st
+
+    def creative_defaults(self):
+        """Araç ayarlarını varsayılana döndürür (yarıçap 1, fırça %100, çimen, Yeşil Orman, ağaç)."""
+        st = self._cr()
+        st.update({"radius": 1, "hardness": 100, "paint": GRASS, "biome": "green_forest", "plant": "tree"})
         return st
 
     def creative_area(self, tx, ty, r):
@@ -354,6 +380,10 @@ class CreativeMixin:
         w = self.world
         rec = self._rec()
         cells = self.creative_area(tx, ty, r)
+        hard = st.get("hardness", 100)
+        if r > 0 and hard < 100 and tool not in ("clear", "flatten"):   # v1.0.0 fırça sertliği: dağınık uygulama
+            rng = random.Random((tx * 92821) ^ (ty * 68917) ^ len(st["undo"]))
+            cells = [c for c in cells if c == (tx, ty) or rng.random() * 100 < hard]
         name = dict((t[0], t[1]) for t in TOOLS)[tool]
         if tool == "place":
             self._place_pick(rec, tx, ty)

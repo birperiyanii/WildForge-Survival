@@ -91,7 +91,9 @@ class Inventory:
         if self.count(item_id) < n:
             return False
         grp = _group(item_id) or (item_id,)
-        for i in range(self.size - 1, -1, -1):   # hızlı erişimi korumak için sondan
+        order = [i for i in range(self.size - 1, -1, -1) if self.slots[i] and self.slots[i][0] == item_id] + \
+            [i for i in range(self.size - 1, -1, -1) if self.slots[i] and self.slots[i][0] != item_id]
+        for i in order:   # hızlı erişimi korumak için sondan; grupta önce tam eşleşen (ör. sıradan Odun) harcanır
             s = self.slots[i]
             if n <= 0:
                 break

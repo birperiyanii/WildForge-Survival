@@ -214,6 +214,9 @@ Yüzey biyomu altındaki dağılımı etkiler: çöl → altın, volkanik → ya
   sonra su yayılır). Eski kayıtlarda keşfedilmiş mağaralar değişmez.
 - **Orman yangını:** fırtınada/kuraklıkta yıldırım ağacı tutuşturabilir, yangın komşu ağaçlara sıçrar (en çok 14),
   yağmur ve su kasesi söndürür; yanan ağaç kurur, 3–5 gün sonra yeniden yeşerir.
+- **Odun türleri:** çam (karlı ormanlar), palmiye (vaha/sahil), tropik, bataklık, akçaağaç (sonbahar), huş; meşe ve
+  kayın "Odun" verir. Odun bir grup malzemesidir: bütün türler Odun yerine geçer. Türe özel tarifler: Çam Meşalesi
+  (5 meşale), Palmiye Salı (daha ucuz), Tropik Kano (daha az demir).
 - **İki oyuncu:** haritada ikinci oyuncu, ortak işaretler, eşya verme, iyileştirme/ayağa kaldırma, birlikte
   katman geçişi, misafirin kişisel istatistikleri.
 

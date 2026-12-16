@@ -6,6 +6,9 @@
 - **Evcil hayvan aksesuarları:** tasma, kayış, koşum, heybe, üç renk fular (tarifler, ikonlar, pencere).
 - **Yeraltı:** mantar mağaraları, terk edilmiş maden koridorları, su baskını tehlikesi.
 - **Orman yangını** ve yangın sonrası toparlanma; su kasesiyle söndürme.
+- **Biyoma göre odun türleri** (kullanıcı onayıyla): Çam, Palmiye, Tropik, Bataklık, Akçaağaç, Huş. "Odun" isteyen her
+  tarif, inşa, köy isteği ve görevde herhangi bir odun kullanılabilir (önce sıradan Odun harcanır). Özel tarifler:
+  Çam Meşalesi, Palmiye Salı, Tropik Kano.
 - **İki oyuncu:** haritada arkadaşın konumu, ortak işaretler, eşya verme, iyileştirme ve ayağa kaldırma,
   birlikte mağara geçidi, misafirin kişisel istatistikleri.
 - Belgeler: INSTALLATION.md, ANDROID_BUILD.md, MULTIPLAYER_SETUP.md, SERVER_SETUP.md, TEST_REPORT.md.

@@ -30,6 +30,7 @@ from .creative import CreativeMixin
 from .petgear import PetGearMixin
 from .coop import CoopMixin
 from .wildfire import WildfireMixin
+from . import woods as _woods                 # noqa: F401  (v1.0.0 biyoma göre odun türleri)
 from .fishing import FishingMixin
 from .archaeology import ExploreMixin, DISPLAYS
 from .progress import ProgressMixin

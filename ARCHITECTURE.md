@@ -282,6 +282,7 @@ Bu, v0.1.0 chunk kalıcılığının temelidir.
 - `game/genetics.py`: özellikler, kalıtım, tohum soyları (Kivy'siz, testli).
 - `game/petgear.py` — `PetGearMixin`: aksesuar eşyaları/tarifleri, tak/çıkar, etkiler.
 - `game/coop.py` — `CoopMixin`: eşya verme, iyileştirme, ortak işaretler. Misafir istekleri `coop` / `mark` RPC'leri.
+- `game/woods.py`: odun türleri, ağaç → odun eşlemesi, "wood" grubu; `Inventory.remove` grupta önce tam eşleşeni harcar.
 - `game/wildfire.py` — `WildfireMixin`: yangın, yayılma, söndürme, toparlanma (yüzey dünyasında `fires`).
 - `game/underground.py`: `CAVE_REV = 2`, `new_gen()`, `mine_at()`, mantar mağaraları; eski chunk'lar `cave_old`'da.
 

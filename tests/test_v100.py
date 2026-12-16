@@ -170,6 +170,34 @@ class Underground(unittest.TestCase):
         self.assertGreater(n, 2)
 
 
+class Woods(unittest.TestCase):
+    def test_tree_drops_biome_wood(self):
+        from game.nature import NATURE
+        self.assertIn("pine_wood", NATURE["pine_snow"]["drops"])
+        self.assertIn("palm_wood", NATURE["palm"]["drops"])
+        self.assertIn("jungle_wood", NATURE["jungle_tree"]["drops"])
+        self.assertIn("wood", NATURE["oak"]["drops"])
+
+    def test_any_wood_counts_for_recipes(self):
+        g = Game(seed=14, mode="infinite")
+        g.inventory.slots[:] = [None] * len(g.inventory.slots)
+        g.inventory.add("pine_wood", 2)
+        g.inventory.add("palm_wood", 1)
+        self.assertEqual(g.inventory.count("wood"), 3)
+        self.assertTrue(g.inventory.has_all({"wood": 3}))
+        g.inventory.add("fiber", 3)
+        self.assertTrue(g.craft("torch"))                       # Odun isteyen tarif çam odunuyla yapılır
+        self.assertEqual(g.inventory.count("wood"), 2)
+        self.assertTrue(g.craft("pine_torch"))                  # türe özel tarif
+        self.assertEqual(g.inventory.count("pine_wood"), 1)
+
+    def test_old_saves_keep_wood(self):
+        g = Game(seed=15, mode="infinite")
+        g.inventory.add("wood", 5)
+        g2 = Game.from_save(g.to_save())
+        self.assertGreaterEqual(g2.inventory.count("wood"), 5)
+
+
 class Wildfire(unittest.TestCase):
     def test_burn_spread_recover_and_save(self):
         from game.nature import TREE_KINDS

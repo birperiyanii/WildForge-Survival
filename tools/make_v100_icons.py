@@ -82,3 +82,28 @@ if __name__ == "__main__":
             if os.path.isdir(o):
                 pil.save(os.path.join(o, "icon_%s.png" % k))
     print(len(ICONS), "ikon")
+
+
+def wood_icons():
+    """Odun türleri: Odun ikonunun her paketteki çizimi, türün rengine kaydırılır (aynı biçim, farklı renk)."""
+    import numpy as np
+    from PIL import Image
+    sys.path.insert(0, ROOT)
+    from game.woods import WOODS
+    for o in OUTS:
+        src = os.path.join(o, "icon_wood.png")
+        if not os.path.exists(src):
+            continue
+        a = np.array(Image.open(src).convert("RGBA")).astype(float)
+        lum = (a[..., :3] @ np.array([0.3, 0.59, 0.11])) / 255.0
+        for iid, (_n, _d, _p, hexc) in WOODS.items():
+            c = np.array([int(hexc[i:i + 2], 16) for i in (1, 3, 5)], float)
+            out = a.copy()
+            body = (a[..., 3] > 0) & (lum > 0.16)          # dış çizgi korunur
+            k = np.clip(lum / 0.55, 0.35, 1.6)[..., None]
+            out[..., :3] = np.where(body[..., None], np.clip(c * k, 0, 255), a[..., :3])
+            Image.fromarray(out.astype(np.uint8), "RGBA").save(os.path.join(o, "icon_%s.png" % iid))
+
+
+if __name__ == "__main__":
+    wood_icons()

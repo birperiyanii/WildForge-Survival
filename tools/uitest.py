@@ -1050,6 +1050,12 @@ class Tester(main.WildForgeApp):
             self.ok("Düzenleyici: inşa çubuğu yer tutucusu görünür", bm.width > 50 and bm.x >= 0)
             yield from self.T(bm)
             yield 0.2
+            for _ in range(4):                                 # üst üste binen öğelerde tekrar dokunuş alttakine geçer
+                if ed.sel == "buildbar":
+                    break
+                yield from self.T(bm)
+                yield 0.2
+            self.ok("Düzenleyici: tekrar dokunuşla inşa çubuğu seçildi", ed.sel == "buildbar")
             yield from self.T(find(ed, text="Küçült"))
             yield 0.3
             self.ok("Düzenleyici > inşa çubuğu küçüldü", ed.layout["buildbar"][2] < 1.0)
@@ -1620,10 +1626,12 @@ class Tester(main.WildForgeApp):
         site = g.world.place("dig_site", tx0 - 2, ty0)
         site["data"]["site"] = "settlement"
         hold("brush")
-        for _ in range(3):
+        for _ in range(5):                                   # 3 katman; bekleme süresine denk gelen dokunuş için pay
+            if site["id"] not in g.world.objects:
+                break
             p.action_cd = 0
             yield from self.T(gs.btn_use)
-            yield 0.4
+            yield 0.5
         self.ok("Fırça + Kullan x3 > kazı bitti, eser bulundu", site["id"] not in g.world.objects and
                 len(g.journal.get("artifacts", {})) >= 1)
         # ---- müze

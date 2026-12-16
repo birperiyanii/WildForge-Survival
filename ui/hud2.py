@@ -445,15 +445,29 @@ class LayoutEditor(FloatLayout):
     def on_touch_down(self, t):
         if self.bar.collide_point(*t.pos):
             return super().on_touch_down(t)
-        hits = [(m.width * m.height, k, m) for k, (m, c) in self.marks.items() if m.collide_point(*t.pos)]
+        hits = sorted(((m.width * m.height, k, m) for k, (m, c) in self.marks.items() if m.collide_point(*t.pos)),
+                      key=lambda h: h[0])
+        self._cycle = None
         if hits:
-            _, k, m = min(hits, key=lambda h: h[0])      # üst üste binenlerde en küçüğü (en özel olanı)
+            keys = [h[1] for h in hits]
+            if self.sel in keys:                          # seçili öğe sürüklenebilir; yerinde tekrar dokunuş
+                k = self.sel                              # alttaki öğeye geçer (üst üste binenler için)
+                nxt = keys[(keys.index(k) + 1) % len(keys)]
+                self._cycle = (nxt, t.pos) if nxt != k else None
+            else:
+                k = keys[0]                               # üst üste binenlerde önce en küçüğü (en özel olanı)
+            m = self.marks[k][0]
             self.sel = k
             self._drag = (k, t.x - m.center_x, t.y - m.center_y)
             self._sync()
+            if len(keys) > 1:
+                self.info.text += "  ·  tekrar dokun: alttaki öğe"
         return True
 
     def on_touch_move(self, t):
+        cyc = getattr(self, "_cycle", None)
+        if cyc and (abs(t.x - cyc[1][0]) >= dp(10) or abs(t.y - cyc[1][1]) >= dp(10)):
+            self._cycle = None                            # sürükleme başladı: seçim değişmez
         if self._drag:
             k, ox, oy = self._drag
             W, H = self.width or 1, self.height or 1
@@ -465,6 +479,11 @@ class LayoutEditor(FloatLayout):
         return True
 
     def on_touch_up(self, t):
+        cyc = getattr(self, "_cycle", None)
+        if cyc and abs(t.x - cyc[1][0]) < dp(10) and abs(t.y - cyc[1][1]) < dp(10):
+            self.sel = cyc[0]                             # kıpırdamadan dokunuş: alttaki öğe seçilir
+            self._sync()
+        self._cycle = None
         self._drag = None
         return super().on_touch_up(t)
 

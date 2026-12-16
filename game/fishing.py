@@ -105,6 +105,8 @@ class FishingMixin:
                         "biome": self.world.biome_at(*tile)}
         self.msg("Olta atıldı%s... Kıpırdama." % (" (yemli)" if bait else ""), 2)
         self.sound("splash")
+        if hasattr(self, "fx"):
+            self.fx("splash", (tile[0] + 0.5) * TILE, (tile[1] + 0.3) * TILE, 0.9)
         return True
 
     def _fishing_water(self):

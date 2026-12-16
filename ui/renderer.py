@@ -388,6 +388,12 @@ class WorldView(Widget):
                 xp.draw(tex, pr["x"] - w_ / 2, pr["y"] - h_ / 2, w_, h_, (1, 1, 1, 1), flip=pr["vx"] < 0)
         for x, y, _, _, life, col in g.particles:
             xp.draw(sp.white, x - 1.5, y - 1.5, 3, 3, (col[0], col[1], col[2], min(1, life * 3)))
+        for kind, x, y, t, sc in getattr(g, "fx_anims", ()):          # kare animasyonlu efektler
+            dur = g.FX_DUR.get(kind, 0.5)
+            tex = sp.tex.get("fxa_%s_%d" % (kind, min(5, int(t / dur * 6))))
+            if tex is not None:
+                sz = 34 * sc
+                xp.draw(tex, x - sz / 2, y - sz * 0.35, sz, sz)
         for x, y, text, ttl in g.floaters:
             tex = self._text_tex(text)
             tw, th = tex.width / 2, tex.height / 2
@@ -727,10 +733,11 @@ class WorldView(Widget):
         if p.dir != "up":
             tool()
         if getattr(g, "attack_anim", 0) > 0:          # vuruş yayı
-            st = self.sprites.tex.get("fx_slash")
+            fr = min(5, int((1.0 - g.attack_anim / 0.18) * 6))   # kullanıcının 6 karelik kılıç darbesi
+            st = self.sprites.tex.get("fxa_slash_%d" % fr) or self.sprites.tex.get("fx_slash")
             if st is not None:
-                pool.draw(st, round(p.x + fx * 26 - 14), round(p.y + fy * 22 - 6), 28, 28,
-                          (1, 1, 1, g.attack_anim / 0.18), flip=(fx < 0))
+                pool.draw(st, round(p.x + fx * 26 - 20), round(p.y + fy * 22 - 12), 40, 40,
+                          (1, 1, 1, 1), flip=(fx < 0))
         if remote:                                     # ad etiketi ve can çubuğu
             label = p.name + ("" if p.connected else " (bağlantı koptu)")
             tex_ = self._text_tex(label, 11, (0.75, 0.9, 1, 1))

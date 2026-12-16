@@ -357,6 +357,8 @@ class CombatMixin:
             pr["y"] += pr["vy"] * dt
             pr["left"] -= step
             if pr["left"] <= 0 or self.world.tile_blocked(int(pr["x"] // TILE), int(pr["y"] // TILE)):
+                if pr.get("kind") == "staff" and hasattr(self, "fx"):
+                    self.fx("magic", pr["x"], pr["y"], 0.8)
                 continue
             hit = False
             if pr["owner"] == "player":
@@ -365,6 +367,8 @@ class CombatMixin:
                             (a.x - pr["x"]) ** 2 + (a.y - pr["y"]) ** 2 < (a.radius + 5) ** 2:
                         self.hit_target(a, pr["st"], pr.get("fx"))
                         hit = True
+                        if pr.get("kind") == "staff" and hasattr(self, "fx"):
+                            self.fx("magic", pr["x"], pr["y"], 1.0)
                         break
             else:
                 for act in self.all_actors():

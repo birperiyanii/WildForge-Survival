@@ -362,6 +362,8 @@ class BossMixin:
         st["last_day"] = self.day
         loot = dict(b["loot_first"] if first else b["loot"])
         self.drop_items(loot, boss.x, boss.y)
+        if hasattr(self, "fx"):
+            self.fx("explosion", boss.x, boss.y, 2.2)
         gear, rar = b["gear_drop"]
         if gear in ITEMS:
             meta = new_meta(gear, rarity=rar if first else max(1, rar - 1), rng=self.rng)

@@ -80,6 +80,7 @@ class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, Villa
         self.floaters = []          # [x, y, metin, kalan süre]
         self.particles = []         # [x, y, vx, vy, ömür, renk]
         self.hit_fx = {}            # nesne id -> sarsılma süresi
+        self.fx_anims = []          # kare animasyonlu efektler: [tür, x, y, geçen süre, ölçek]
         self.dead = False
         self.death_cause = ""
         self.open_chest = None
@@ -175,6 +176,16 @@ class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, Villa
 
     def floater(self, x, y, text):
         self.floaters.append([x, y, text, 1.2])
+
+    FX_DUR = {"dust": 0.45, "heal": 0.8, "magic": 0.45, "splash": 0.6, "explosion": 0.7, "slash": 0.18,
+              "fire": 0.6, "wind": 0.6, "fog": 0.9}
+
+    def fx(self, kind, x, y, scale=1.0):
+        """Kullanıcının efekt sayfasından 6 karelik animasyon (yalnız görsel; oyun durumunu etkilemez)."""
+        lst = self.__dict__.setdefault("fx_anims", [])
+        lst.append([kind, float(x), float(y), 0.0, scale])
+        if len(lst) > 24:
+            del lst[0]
 
     def burst(self, x, y, color, n=5):
         for _ in range(n):
@@ -516,6 +527,10 @@ class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, Villa
             self.world.drops = [d for d in self.world.drops if d["n"] > 0]
 
     def _update_fx(self, dt):
+        if getattr(self, "fx_anims", None):
+            for a in self.fx_anims:
+                a[3] += dt
+            self.fx_anims = [a for a in self.fx_anims if a[3] < self.FX_DUR.get(a[0], 0.5)]
         for m in self.messages:
             m[1] -= dt
         self.messages = [m for m in self.messages if m[1] > 0]
@@ -771,6 +786,7 @@ class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, Villa
                         w.change_kind(obj, "stump")
                         w.schedule(now, spec["regrow"], obj["id"], "tree")
                         self.sound("fall")
+                        self.fx("dust", cx, cy + 4, 1.3)
                     else:
                         w.remove_object(obj)
                         if spec.get("regrow"):
@@ -783,6 +799,7 @@ class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, Villa
                     self.drop_items(self._roll(spec), cx, cy)
                     w.remove_object(obj)
                     self.sound("crumble")
+                    self.fx("dust", cx, cy, 1.0)
         elif t == "pick":
             if self.give(self._roll(spec), cx, cy):
                 self.burst(cx, cy, (0.4, 0.7, 0.3), 3)
@@ -910,12 +927,14 @@ class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, Villa
                     w.change_kind(obj, "stump")
                     w.schedule(now, REGROW["tree"], obj["id"], "tree")
                     self.sound("fall")
+                    self.fx("dust", cx, cy + 4, 1.3)
         elif k == "stump":
             if self._hit_resource(obj, "axe", True, ""):
                 self.sound("chop")
                 if obj["hp"] <= 0:
                     self.drop_items({"wood": 1}, cx, cy)
                     w.remove_object(obj)   # kütük sökülürse ağaç geri gelmez
+                    self.fx("dust", cx, cy, 0.8)
         elif k in ("rock", "boulder"):
             if self._hit_resource(obj, "pickaxe", False, "Bu kayayı kırmak için kazma gerekli."):
                 self.burst(cx, cy, (0.6, 0.6, 0.62), 4)
@@ -924,6 +943,7 @@ class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, Villa
                     self.drop_items({"stone": 4 if k == "rock" else 8}, cx, cy)
                     w.remove_object(obj)   # büyük kayalar yenilenmez
                     self.sound("crumble")
+                    self.fx("dust", cx, cy, 1.0 if k == "rock" else 1.4)
         elif k == "pebble":
             if self.give({"stone": 1}, cx, cy):
                 w.remove_object(obj)
@@ -1079,6 +1099,7 @@ class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, Villa
             self.inventory.remove_from_slot(slot_idx, 1)
             self.floater(p.x, p.y + 20, "%s kullanıldı" % info["name"])
             self.sound("eat")
+            self.fx("heal", p.x, p.y + 8, 1.2)
             return True
         # v0.3.2: aç değilken yemek, susuz değilken içmek yok
         hungry = p.hunger < C.FULL_LEVEL
@@ -1100,6 +1121,8 @@ class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, Villa
         p.thirst = min(100.0, p.thirst + info.get("water", 0))
         if info.get("stamina"):
             self.health.stamina = min(100.0, self.health.stamina + info["stamina"])
+        if info.get("hp") or info.get("heal") or info.get("cat") == "potion":
+            self.fx("heal", p.x, p.y + 8, 1.2)
         if info.get("buff"):                      # v0.5.0 yemek güçlendirmesi (iksirle aynı sistem)
             k, v, dur = info["buff"]
             self.buffs[k] = [v, float(dur)]

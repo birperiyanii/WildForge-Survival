@@ -75,8 +75,118 @@ def blend_sides(name, nbr_names):
     return out
 
 
+# ---------------------------------------------------------------- v1.0.0 organik biyom geçişleri
+# Sınır karolarında her piksel, gürültüyle bükülmüş (warp) bir konumdaki zemin türünü alır: biyom sınırları
+# düz karo kenarı yerine kıvrımlı, doğal bir çizgi olur ve komşu karoya ±%60 taşar. Bükme alanı 64×64 piksellik
+# periyodik pürüzsüz gürültüdür (iki oktav) — bütün doku paketlerinde aynı çalışır. Sonuç önbelleklenir
+# (karo konumu mod 4, kendi türü/varyantı ve 8 komşunun türü), bu yüzden telefonda da hızlıdır.
+_P = 128
+
+
+def _smooth_table(seed, period, amp):
+    import math
+    n = _P // period
+    grid = [[(hash2(seed, gx, gy) - 0.5) * 2 for gx in range(n)] for gy in range(n)]
+    out = [[0.0] * _P for _ in range(_P)]
+    for y in range(_P):
+        for x in range(_P):
+            fx, fy = x / float(period), y / float(period)
+            x0, y0 = int(fx), int(fy)
+            tx, ty = fx - x0, fy - y0
+            tx, ty = tx * tx * (3 - 2 * tx), ty * ty * (3 - 2 * ty)
+            a = grid[y0 % n][x0 % n]
+            b = grid[y0 % n][(x0 + 1) % n]
+            c = grid[(y0 + 1) % n][x0 % n]
+            d = grid[(y0 + 1) % n][(x0 + 1) % n]
+            out[y][x] = amp * ((a * (1 - tx) + b * tx) * (1 - ty) + (c * (1 - tx) + d * tx) * ty)
+    return out
+
+
+def _warp_tables():
+    wx = [[0] * _P for _ in range(_P)]
+    wy = [[0] * _P for _ in range(_P)]
+    a0, a1, a2 = _smooth_table(100, 64, 6.0), _smooth_table(101, 32, 6.0), _smooth_table(102, 16, 2.4)
+    b0, b1, b2 = _smooth_table(200, 64, 6.0), _smooth_table(201, 32, 6.0), _smooth_table(202, 16, 2.4)
+    for y in range(_P):
+        for x in range(_P):
+            j = (hash2(303, x, y) - 0.5) * 1.6          # piksel sanatı için hafif tane
+            wx[y][x] = int(round(a0[y][x] + a1[y][x] + a2[y][x] + j))
+            wy[y][x] = int(round(b0[y][x] + b1[y][x] + b2[y][x] - j))
+    return wx, wy
+
+
+_WX, _WY = _warp_tables()
+_wcache = {}
+
+
+_geo = {}
+
+
+def _geometry(cls_x, cls_y, size):
+    """Bir karo sınıfı (konum mod 4) için her pikselin 4 komşu-merkez indeksi ve ağırlığı (türlerden bağımsız)."""
+    key = (cls_x, cls_y, size)
+    g = _geo.get(key)
+    if g is not None:
+        return g
+    k = size / 16.0
+    inv = 1.0 / size
+    bx, by = cls_x * size, cls_y * size
+    g = []
+    for r in range(size):
+        for x in range(size):
+            ix, iy = int((bx + x) / k) % _P, int((by + r) / k) % _P
+            u = (x + 0.5 + _WX[iy][ix] * k * 0.9) * inv - 0.5
+            v = (r + 0.5 + _WY[iy][ix] * k * 0.9) * inv - 0.5
+            gx = -1 if u < 0 else 0
+            gy = -1 if v < 0 else 0
+            fx = min(1.0, max(0.0, u - gx))
+            fy = min(1.0, max(0.0, v - gy))
+            corners = []
+            for cy_, wy_ in ((gy, 1 - fy), (gy + 1, fy)):
+                for cx_, wx_ in ((gx, 1 - fx), (gx + 1, fx)):
+                    if 0 <= cx_ + 1 <= 2 and 0 <= cy_ + 1 <= 2:
+                        corners.append(((cy_ + 1) * 3 + cx_ + 1, wx_ * wy_))
+            g.append((r, x * 4, tuple(corners), hash2(404, bx + x, by + r)))
+    _geo[key] = g
+    return g
+
+
+def warped_tile(name, rows, nb_names, nb_rows, tx, ty, size):
+    """Bir sınır karosu. Her piksel için çevredeki 4 karo merkezinden çift doğrusal (bilinear) ağırlıkla hangi
+    zeminin baskın olduğu bulunur; konum önce gürültüyle bükülür. Sonuç: karo basamakları yerine yumuşak, çapraz
+    ve kıvrımlı biyom sınırları; sınırın hemen çevresinde ince, benekli (piksel sanatı) bir geçiş bandı.
+    nb_names / nb_rows: 3×3 komşuluk (satır satır, alttan üste)."""
+    key = (tx & 7, ty & 7, name, id(rows), nb_names, size)
+    hit = _wcache.get(key)
+    if hit is not None:
+        return hit
+    out = [bytearray(rw) for rw in rows]
+    names = [m or name for m in nb_names]
+    for r, o, corners, h in _geometry(tx & 7, ty & 7, size):
+        acc = {}
+        for j, w in corners:
+            m = names[j]
+            acc[m] = acc.get(m, 0.0) + w
+        if len(acc) == 1:
+            m = next(iter(acc))
+        else:
+            ranked = sorted(acc.items(), key=lambda kv: (-kv[1], -BLEND_PRIO.get(kv[0], 0)))
+            m = ranked[0][0]
+            if ranked[0][1] - ranked[1][1] < 0.14 and h < 0.5 - (ranked[0][1] - ranked[1][1]) * 3.2:
+                m = ranked[1][0]                              # sınırda benekli geçiş
+        if m == name:
+            continue
+        nr = nb_rows[names.index(m)]
+        out[r][o:o + 4] = nr[r][o:o + 4]
+    res = [bytes(rw) for rw in out]
+    if len(_wcache) > 8000:
+        _wcache.clear()
+    _wcache[key] = res
+    return res
+
+
 def chunk_rows(x0, y0, n, tpx, tiles, name_at):
-    """n x n karoluk chunk'ın satırlarını (alttan üste) geçişlerle üretir. name_at(tx, ty) -> karo adı."""
+    """n x n karoluk chunk'ın satırlarını (alttan üste) organik geçişlerle üretir. name_at(tx, ty) -> karo adı."""
     names = {}
     for ty in range(y0 - 1, y0 + n + 1):
         for tx in range(x0 - 1, x0 + n + 1):
@@ -86,6 +196,10 @@ def chunk_rows(x0, y0, n, tpx, tiles, name_at):
         variants = tiles.get(name) or tiles["grass"]
         return variants[int(hash2(7, tx, ty) * len(variants)) % len(variants)]
 
+    def base_rows(name):
+        variants = tiles.get(name) or tiles["grass"]
+        return variants[0]
+
     buf = bytearray()
     for ly in range(n):
         ty = y0 + ly
@@ -94,16 +208,16 @@ def chunk_rows(x0, y0, n, tpx, tiles, name_at):
             tx = x0 + lx
             name = names[(tx, ty)]
             rows = rows_of(name, tx, ty)
-            nb = {"l": names[(tx - 1, ty)], "r": names[(tx + 1, ty)], "d": names[(tx, ty - 1)],
-                  "u": names[(tx, ty + 1)], "ld": names[(tx - 1, ty - 1)], "lu": names[(tx - 1, ty + 1)],
-                  "rd": names[(tx + 1, ty - 1)], "ru": names[(tx + 1, ty + 1)]}
-            sides = blend_sides(name, nb)
-            if sides:
-                off = {"l": (-1, 0), "r": (1, 0), "d": (0, -1), "u": (0, 1), "ld": (-1, -1), "lu": (-1, 1),
-                       "rd": (1, -1), "ru": (1, 1)}
-                rows = blended(name, rows, [(s, nn, rows_of(nn, tx + off[s][0], ty + off[s][1]))
-                                            for s, nn in sides], int(hash2(11, tx, ty) * 4))
+            if name in BLEND_PRIO:
+                nbn = []
+                for dy in (-1, 0, 1):
+                    for dx in (-1, 0, 1):
+                        m = names[(tx + dx, ty + dy)]
+                        nbn.append(m if m in BLEND_PRIO else None)
+                nbn = tuple(nbn)
+                if any(m is not None and m != name for m in nbn):
+                    rows = warped_tile(name, rows, nbn, [base_rows(m) if m else None for m in nbn], tx, ty, tpx)
             sel.append(rows)
         for r in range(tpx):
             buf += b"".join(s[r] for s in sel)
-    return buf
+    return bytes(buf)

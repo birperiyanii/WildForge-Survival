@@ -183,6 +183,39 @@ Yüzey biyomu altındaki dağılımı etkiler: çöl → altın, volkanik → ya
 ## Üretim, ekipman ve savaş (v0.3.0)
 12 istasyon; alaşımlar; 8 silah türü; 5 zırh parçası, kalkan ve aksesuarlar; nadirlik; geliştirme (3 nitelikten biri) ve tamir; 9 iksir; tuzaklar ve mekanik kapı; 3 boss. Ayrıntılar CHANGELOG'da.
 
+## Oyun modları ve dünya oluşturma (v0.6.0)
+- **Sonsuz Hayatta Kalma:** ölünce yatak/başlangıçta yeniden doğulur, dünya korunur. **Acımasız:** kalıcı ölüm;
+  açlık ×1,25, susuzluk ×1,2, düşman hasarı ×1,3, düşman canı ×1,2, sıcaklık/tehlike/boss ×1,2. Ölünce dünya
+  silinir, koşu (gün, ölüm nedeni, seed) arşive yazılır; Oyun Bitti penceresinde en iyi koşu ve **Yeni Koşu**.
+  **Barışçıl:** düşman yok, ihtiyaçlar yavaş. **Kıyamet:** güvenli / tehlikeli / ölümcül bölgeler (başlangıç
+  55 karo güvenli), kurumuş ağaçlar, kül yığınları, ganimet sandıkları, terk edilmiş köyler (NPC yok, sandıklar).
+  **Yaratıcı:** ölümsüzlük, sınırsız kaynak, düzenleme araçları. Kullanıcının istediği **Özelleştirilmiş Dünya**
+  ayrıca seçilebilir kalır (beş temel modun yanına altıncı seçenek).
+- **Seed:** elle yazılır, rastgele üretilir, **paylaşım kodu** (`WF-...`: seed + mod + ayarlar) kopyalanır ve
+  yapıştırılınca uygulanır. Sayısal seed 0…2³¹−2'ye sıkıştırılır, en fazla 64 karakter.
+- **Başlangıç biyomu:** tek, birden çok (rastgele biri seçilir) ya da rastgele; tehlike seviyesi 3'ün üstündeki
+  biyomlar başlangıçta önerilmez. Kayıt seed, gerçek başlangıç biyomu ve karosu, üretim sürümü, mod ve ayarları tutar.
+- **Ayar kategorileri:** Temel, Dünya Üretimi (nadir biyom, yapı, özel alan sıklığı, zengin kaynak), Dünya Kuralları
+  (canlı, hava sıklığı, mevsim, gün döngüsü, zaman hızı, bosslar), Zorluk (sıcaklık, tehlike, boss zorluğu). Her mod
+  yalnızca kendine uygun ayarları gösterir.
+- **Mod değişimi:** Acımasız'a ya da Acımasız'dan, Kıyamet'e ya da Kıyamet'ten ve Yaratıcı'dan diğer modlara geçiş
+  kapalıdır; Yaratıcı'ya geçiş uyarıyla açıktır.
+
+## Yaratıcı Mod (v0.6.0)
+- Sol kenardaki Yaratıcı düğmesi menüyü açar: **Envanter** (Bloklar, İnşa, Mobilya ve Dekor, Araçlar, Silahlar,
+  Zırhlar, Kaynaklar, Mineraller, Bitkiler, Tarım Ürünleri, Yiyecekler, İksirler, Su Araçları, Özel, Canlılar,
+  Binekler, NPC'ler, Doğa Nesneleri, Hazır Yapılar; kategoriler eşya/canlı/meslek verisinden otomatik), arama,
+  önizleme, 1 adet ya da yığın alma (önce hızlı erişime).
+- **Araçlar:** Yerleştir, Sil, Alan Doldur, Alan Temizle (yarıçap 4+ onay ister), Yükselt, Alçalt, Düzleştir,
+  Boya, Biyom Değiştir, Su Ekle, Su Kaldır, Bitki Yerleştir, Taşı, Kopyala. Yarıçap 0–6. Araç seçiliyken dünyaya
+  dokunmak ya da Vur tuşu aracı uygular; üstteki çubukta yarıçap, Geri Al, Yinele, Bitir.
+- **Geri al / yinele:** son 60 işlem (toplam 30.000 değişiklik sınırı).
+- **Zaman:** Sabah, Öğlen, Akşam, Gece, Durdur, Normal. **Hava:** Açık, Bulutlu, Yağmur, Fırtına, Sis, Kar,
+  Kum Fırtınası, Kül Yağmuru, Spor Bulutu, Doğal Akış.
+- **Canlılar ve NPC'ler:** envanterden yerleştir; yakındakileri evcilleştir, yanına getir, kaldır; NPC mesleğini
+  değiştir. NPC'ler en yakın köye bağlanır ve köy yapay zekâsını kullanır.
+- **Uçuş:** engellerin ve suyun üstünden 2,2 kat hızla geçiş.
+
 ## Arayüz (v0.3.1)
 - Ana menü: Giriş, Çok Oyunculu (Beta), Ayarlar, Oyun Hakkında. Giriş: dünya adı, seed, mod seçimi, kayıtlı dünyalar.
 - HUD: sol üstte kalp/açlık/su/enerji satırları ve sıcaklık; sağ üstte Ekipman, Günlük ve Duraklat, gün/saat plakası, yuvarlak mini harita ve koordinatlar; altta D-pad, İnşa Et, hızlı erişim, Çanta; sağ altta Vur/Topla, Kullan, Üret, Savun ve Kaçın.

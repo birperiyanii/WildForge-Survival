@@ -1,5 +1,17 @@
 # Değişiklik Günlüğü
 
+## v0.6.0 — Oyun modları, dünya oluşturma ve Yaratıcı Mod (Beta)
+- **Beş mod ayrı kurallarla:** Sonsuz, Acımasız (kalıcı ölüm, daha zor değerler, koşu arşivi, Yeni Koşu),
+  Barışçıl, Kıyamet (güvenli/tehlikeli/ölümcül bölgeler, kurumuş doğa, ganimet sandıkları, terk edilmiş köyler),
+  Yaratıcı. Özelleştirilmiş Dünya altıncı seçenek olarak korundu.
+- **Dünya oluşturma:** rastgele seed, paylaşım kodu kopyala/yapıştır (seed + mod + ayarlar), başlangıç biyomu
+  tek/çok/rastgele (tehlikeli biyomlar gizli), Temel / Dünya Üretimi / Dünya Kuralları / Zorluk sekmeleri. Ayarlar
+  üretimi ve kuralları gerçekten değiştirir; kayıtta başlangıç biyomu ve karosu tutulur.
+- **Veri güvenliği:** kayıt doğrulama, sayısal seed sınırı, mod değişimi kuralları.
+- **Yaratıcı Mod:** otomatik kategorili envanter, arama ve önizleme; 14 düzenleme aracı ve yarıçap; geri al /
+  yinele (60 işlem); zaman ve hava kontrolü; canlı ve NPC yerleştirme, evcilleştirme, taşıma, meslek değiştirme;
+  hazır yapılar; uçuş. Düzenlemeler kayda yazılır.
+
 ## v0.5.1 — Referans görsellere birebir arayüz, sikke marketi, Bluetooth (Beta)
 
 > Bu sürüm `v051-bu-oturum` dalında, ana daldaki "0.5.0 Beta" çalışmasına dokunmadan ayrı bir sürüm olarak

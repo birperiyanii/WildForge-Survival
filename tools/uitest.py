@@ -339,7 +339,7 @@ class Tester(main.WildForgeApp):
         yield 0.6
         cp = modal()
         self.ok("Giriş > Özelleştirilmiş Dünya ayar penceresi", cp is not None and
-                cp.__class__.__name__ == "WorldOptionsPanel" and "only_biome" in cp.rows.btns)
+                cp.__class__.__name__ == "WorldOptionsPanel" and "only_biome" in cp.keys)
         try:
             Window.screenshot(name=os.path.join(OUT, "enter_custom%s.png" % TAG))
         except Exception:
@@ -1821,7 +1821,9 @@ class Tester(main.WildForgeApp):
         # ---- Acımasız: oyun bitti > Yeni Koşu
         g.rules = rules_for("brutal", g.options)
         g.mode = "brutal"
-        g.player.health = 0
+        g.player.invuln = 0
+        g.player.last_damage = "Test"
+        g.player.health = -1000                  # yenilenme bir karede canı geri getirmesin
         for _ in range(16):
             yield 0.25
             if modal() is not None:

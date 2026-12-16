@@ -1,5 +1,14 @@
 # Bilinen Sorunlar ve Sınırlamalar
 
+## v0.6.0
+- **Doğrulanmadı:** gerçek cihazda denenmedi; dokunuş testi test ortamında, APK açılış testi emülatörde.
+- PDF beş mod istiyor; kullanıcının önceden istediği Özelleştirilmiş Dünya altıncı seçenek olarak duruyor.
+- Kayıtlı dünyada mod değiştirme artık kısıtlı (Acımasız ve Kıyamet kilitli, Yaratıcı'dan çıkış yok).
+- Yaratıcı yükselt/alçalt gerçek yükseklik değil, karo türü basamağıdır (derin su → su → kum → çimen → kayalık → dağ).
+- "Bulutlu" hava hafif sis olarak çizilir; ayrı bulut görseli yok.
+- Yaratıcı NPC'ler yakında köy olmalıdır (en yakın köye bağlanır); köy yoksa yerleştirilmez.
+- Geri al/yinele oturum içindedir; oyundan çıkınca geçmiş sıfırlanır (düzenlemeler kalır).
+
 ## v0.1.0
 - **Doğrulanmadı:** Oyun hiçbir sürümde gerçek Kivy penceresinde/Android'de açılmadı (geliştirme ortamında Kivy kurulamadı). Tüm mantık testli; arayüz yalnızca sahte Kivy ile çalıştırıldı.
 - 60 FPS iddia edilmiyor: chunk üretimi masaüstünde ~5 ms; telefonda 20–30 ms olabilir (0.1 sn'de bir chunk ile sınırlı ama kısa takılmalar mümkün). Gerekirse üretim satır satır bölünebilir.

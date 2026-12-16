@@ -1,5 +1,12 @@
 # İlerleme
 
+## v0.6.0 — tamamlandı (Beta, dal: v051-bu-oturum)
+- Beş mod ayrı kurallarla; dünya oluşturma ayarları gerçekten üretimi etkiler; seed paylaşım kodu; başlangıç
+  biyomu tek/çok/rastgele; mod veri güvenliği; Acımasız koşu arşivi ve Yeni Koşu; Kıyamet bölgeleri.
+- Yaratıcı Mod: envanter, 14 araç, geri al/yinele, zaman, hava, canlı/NPC yönetimi, hazır yapılar, uçuş.
+- 396 birim testi geçiyor (31'i v0.6.0). Dokunuş testine dünya ekranı, kategori sekmeleri, Yaratıcı menü/araç
+  çubuğu ve Yeni Koşu eklendi. Gerçek cihazda denenmedi.
+
 ## v0.5.1 — tamamlandı (Beta, ayrı dal: v051-bu-oturum)
 - 13 görsellik düzenleme listesi: envanter, Duraklat, Sağlık, Harita, Günlük/Başarımlar referanslara birebir;
   sikke marketi; dünya özelleştirme, yeniden adlandırma ve kapak; klavye/fare modu; FPS/chunk ayarları;

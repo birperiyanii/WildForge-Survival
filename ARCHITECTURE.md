@@ -268,6 +268,16 @@ Bu, v0.1.0 chunk kalıcılığının temelidir.
   kayıtlara geçiş var.
 - Çok oyunculu: `boat` alanı `PER_PLAYER` listesine eklendi (her oyuncunun kendi teknesi).
 
+## Modlar ve Yaratıcı Mod (v0.6.0)
+- `game/modes.py`: mod kuralları (`rules_for`), mod bilgileri, ayar kategorileri (`options_for_mode`), başlangıç biyomu
+  havuzu, paylaşım kodu (`share_code` / `parse_share_code`), mod değişim kuralları, kayıt doğrulama (`validate_save`).
+- `game/world.py`: ayarların üretime etkisi (nadir biyom, yapı, özel alan, zengin kaynak), Kıyamet bölgeleri
+  (`zone_at`), `biome_over` (yaratıcı biyom değişikliği, kayda yazılır).
+- `game/creative.py` — `CreativeMixin` (Game'e eklenir): otomatik kategoriler (`entries`), araçlar (`creative_apply`),
+  geri alınabilir kayıtlar (karo: eski/yeni değer; nesne: tam kopya; canlı/NPC), zaman/hava/uçuş, kayıt
+  (`creative_state`). `ui/creative.py`: menü, araç çubuğu, onay penceresi.
+- `game/worlds.py`: Acımasız koşu arşivi (`brutal_runs.json`, son 30).
+
 ## APK paketleme
 - `buildozer.spec`, `source.include_exts`: py, png, jpg, kv, atlas, json, wav, bin, ttf, otf, txt. APK iş akışı, oyunun kullandığı her uzantının bu listede olduğunu denetler.
 - Mimariler arm64-v8a ve x86_64 (emülatör testi için).

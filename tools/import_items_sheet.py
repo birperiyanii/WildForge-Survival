@@ -8,7 +8,8 @@ from PIL import Image
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC = os.path.join(ROOT, "assets", "source", "items_sheet400.png")
-OUT = os.path.join(ROOT, "assets", "sprites")
+OUT = os.path.join(ROOT, "assets", "packs", "yeni")          # "Yeni" doku paketi
+CLASSIC = os.path.join(ROOT, "assets", "sprites")
 
 MAP = {
     "acorn": 0, "alchemy": 1, "amethyst": 2, "amethyst_necklace": 3, "ancient_coin": 4, "antidote": 5,

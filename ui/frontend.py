@@ -808,6 +808,8 @@ class OptionsPanel(ModalView):
                                                                 (4, "Çok uzak")), "map"))
             add(self._choice("Göstergeler", "stat_mode", (("icons", "Simge"), ("bars", "Çubuk"),
                                                            ("numbers", "Rakam")), "info"))
+            from ui.sprites import TEXTURE_PACKS
+            add(self._choice("Doku paketi", "texture_pack", tuple(TEXTURE_PACKS), "map"))
             add(self._choice("İnşa çubuğu boyutu", "build_size", (("small", "Küçük"), ("normal", "Normal"),
                                                                    ("large", "Büyük")), "build"))
             add(self._choice("İnşa düğmeleri", "build_buttons", (("icon", "Simge"), ("both", "Simge + Yazı"),

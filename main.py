@@ -345,6 +345,11 @@ class GameScreen(Screen):
 
     def apply_settings(self):
         s = self.app.settings
+        pack = s.get("texture_pack", "yeni")
+        if pack != getattr(self.app.sprites, "requested", pack):
+            self.app.sprites.load(pack)                 # doku paketi canlı değişir
+            self.view.chunk_tex = {}
+            self._inv_version = -1
         self.view.set_options(fov=s["fov"], brightness=s["brightness"], quality=s["quality"])
         r = max(1, min(5, int(s.get("chunk_radius", 2))))          # v0.5.1 chunk mesafesi
         C.CHUNK_LOAD_R, C.CHUNK_KEEP_R = r, r + 1
@@ -1001,7 +1006,7 @@ class GameScreen(Screen):
 
 
 # ====================================================================== UYGULAMA
-DEFAULT_SETTINGS = {"volume": 0.6, "sound_on": True, "sfx_combat": True, "quality": "medium", "brightness": 1.0,
+DEFAULT_SETTINGS = {"texture_pack": "yeni", "volume": 0.6, "sound_on": True, "sfx_combat": True, "quality": "medium", "brightness": 1.0,
                     "fov": 1.0, "show_fps": False, "show_coords": True, "left_handed": False, "button_scale": 1.0,
                     "layout": None, "player_name": "", "big_buttons": False, "hud_hidden": [],
                     "ui_scale": 1.0, "text_scale": 1.0,
@@ -1037,7 +1042,7 @@ class WildForgeApp(App):
         ExceptionManager.add_handler(CrashGuard(self))
         self.store = WorldStore(self.user_data_dir)
         self.map_cache = {}
-        self.sprites = Sprites()
+        self.sprites = Sprites(self.settings.get("texture_pack", "yeni"))
         self.sounds = {}
         folder = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets", "sounds")
         if os.path.isdir(folder):
@@ -1144,12 +1149,17 @@ class WildForgeApp(App):
 
     def set_setting(self, key, value):
         self.settings[key] = value
+        if key == "texture_pack" and value != getattr(self.sprites, "requested", None):
+            self.sprites.load(value)                     # doku paketi hemen değişir (menüde de)
+            gs_ = self.game_screen
+            gs_.view.chunk_tex = {}
+            gs_._inv_version = -1
         if key in ("ui_scale", "text_scale"):
             apply_ui_scale(self.settings.get("ui_scale", 1.0), self.settings.get("text_scale", 1.0))
             Clock.schedule_once(lambda dt: self._rescale_now(), 0)
         if key in ("left_handed", "button_scale", "layout", "fov", "brightness", "quality", "hud_hidden",
                    "show_coords", "ui_scale", "text_scale", "stat_mode", "fps_limit", "chunk_radius", "input_mode",
-                   "build_size", "build_buttons"):
+                   "build_size", "build_buttons", "texture_pack"):
             gs = self.game_screen
             if gs.panel is None and gs.game is not None:
                 gs.apply_settings()

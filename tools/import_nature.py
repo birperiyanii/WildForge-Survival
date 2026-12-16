@@ -8,7 +8,8 @@ from sheetcut import extract, fit, square_icon
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC = os.path.join(ROOT, "assets", "source", "nature_sheet.png")
-OUT = os.path.join(ROOT, "assets", "sprites")
+OUT = os.path.join(ROOT, "assets", "packs", "yeni")          # "Yeni" doku paketi
+CLASSIC = os.path.join(ROOT, "assets", "sprites")
 
 ORES = ["copper_ore", "tin_ore", "coal", "iron_ore", "silver_ore", "gold_ore", "diamond", "emerald", "ruby",
         "sapphire", "amethyst", "obsidian", "crystal_ore", "starstone"]
@@ -34,16 +35,8 @@ TUNE.update({"ore_" + o: dict(warm_min=14, peel=0) for o in ORES})
 
 
 def orig_size(name):
-    for ref in ("HEAD~3", "HEAD"):
-        try:
-            data = subprocess.check_output(["git", "-C", ROOT, "show", "%s:assets/sprites/%s.png" % (ref, name)],
-                                           stderr=subprocess.DEVNULL)
-        except Exception:
-            continue
-        im = Image.open(io.BytesIO(data))
-        if max(im.size) <= 48:
-            return im.size
-    return Image.open(os.path.join(OUT, name + ".png")).size
+    """Dünya boyutu (sanat pikseli): klasik paketteki görselin boyutu."""
+    return Image.open(os.path.join(CLASSIC, name + ".png")).size
 
 
 def recolor(im, pick, col):

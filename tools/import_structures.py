@@ -8,7 +8,8 @@ from PIL import Image
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC = os.path.join(ROOT, "assets", "source", "structures_sheet.png")
-OUT = os.path.join(ROOT, "assets", "sprites")
+OUT = os.path.join(ROOT, "assets", "packs", "yeni")          # "Yeni" doku paketi
+CLASSIC = os.path.join(ROOT, "assets", "sprites")
 HD = 3
 
 BOX = {  # sprite: (y, x, w, h)   (sayfadaki ad)
@@ -84,18 +85,8 @@ def cut(a, box, dark=False):
 
 
 def orig_size(name):
-    """Dünya boyutu: depodaki ilk (piksel sanat) görselin boyutu (git v0.5.1 öncesi sürüm)."""
-    import subprocess, io
-    for ref in ("4e0a1f0", "HEAD"):
-        try:
-            data = subprocess.check_output(["git", "-C", ROOT, "show", "%s:assets/sprites/%s.png" % (ref, name)],
-                                           stderr=subprocess.DEVNULL)
-        except Exception:
-            continue
-        im = Image.open(io.BytesIO(data))
-        if max(im.size) <= 40:
-            return im.size
-    raise SystemExit("eski boyut bulunamadı: " + name)
+    """Dünya boyutu (sanat pikseli): klasik paketteki görselin boyutu."""
+    return Image.open(os.path.join(CLASSIC, name + ".png")).size
 
 
 def fit(im, tw, th):

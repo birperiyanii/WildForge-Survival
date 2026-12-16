@@ -9,7 +9,8 @@ from sheetcut import extract
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC = os.path.join(ROOT, "assets", "source")
-OUT = os.path.join(ROOT, "assets", "sprites")
+OUT = os.path.join(ROOT, "assets", "packs", "yeni")          # "Yeni" doku paketi
+CLASSIC = os.path.join(ROOT, "assets", "sprites")
 COLS1 = [(40, 260), (260, 470), (470, 680), (680, 890), (890, 1100), (1100, 1320)]
 ROWS1 = {"slash": (62, 205), "magic": (256, 390), "dust": (440, 545), "heal": (612, 705)}
 COLS2 = [(i * 192, (i + 1) * 192) for i in range(6)]
@@ -66,6 +67,11 @@ def main():
         for i, f in enumerate(norm(frames)):
             f.save(os.path.join(OUT, "fxa_%s_%d.png" % (kind, i)))
             n += 1
+    # asa mermisi: büyü küresi karesi, klasik mermi boyutunda
+    orb = Image.open(os.path.join(OUT, "fxa_magic_1.png"))
+    orb = orb.crop(orb.getbbox())
+    orb.resize(Image.open(os.path.join(CLASSIC, "proj_staff.png")).size, Image.LANCZOS).save(
+        os.path.join(OUT, "proj_staff.png"))
     print("%d efekt karesi yazıldı" % n)
 
 

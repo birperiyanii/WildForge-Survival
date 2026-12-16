@@ -19,6 +19,28 @@ from game.biomes import (DEEP, WATER, SAND, GRASS, FOREST, ROCKY, MOUNTAIN, MEAD
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SPRITE_DIR = os.path.join(ROOT, "assets", "sprites")
+PACK_ROOT = os.path.join(ROOT, "assets", "packs")
+# Doku paketleri: "klasik" = assets/sprites (eski görünüm); diğerleri assets/packs/<ad>/ içindeki dosyalarla
+# klasik görsellerin üzerine yazar (eksik dosya klasikten gelir).
+TEXTURE_PACKS = [("yeni", "Yeni"), ("klasik", "Klasik")]
+_PACK = None
+
+
+def pack_dir():
+    if _PACK and _PACK != "klasik":
+        d = os.path.join(PACK_ROOT, _PACK)
+        if os.path.isdir(d):
+            return d
+    return None
+
+
+def _path(fn):
+    d = pack_dir()
+    if d:
+        p = os.path.join(d, fn)
+        if os.path.exists(p):
+            return p
+    return os.path.join(SPRITE_DIR, fn)
 PS = 2            # dünya birimi / sanat pikseli
 TPX = 16          # karo başına sanat pikseli
 
@@ -49,9 +71,9 @@ _TILES = None
 def _load_tiles():
     global _TILES
     if _TILES is None:
-        with open(os.path.join(SPRITE_DIR, "tiles.json")) as f:
+        with open(_path("tiles.json")) as f:
             idx = json.load(f)
-        with open(os.path.join(SPRITE_DIR, "tiles.bin"), "rb") as f:
+        with open(_path("tiles.bin"), "rb") as f:
             blob = f.read()
         row = idx["size"] * 4
         tiles = {}
@@ -97,14 +119,14 @@ def build_chunk_texture(world, cx, cy):
 
 
 def _load(name):
-    tex = CoreImage(os.path.join(SPRITE_DIR, name + ".png")).texture
+    tex = CoreImage(_path(name + ".png")).texture
     tex.mag_filter = "nearest"
     tex.min_filter = "nearest"
     return tex
 
 
 def ui_path(name):
-    return os.path.join(SPRITE_DIR, name + ".png")
+    return _path(name + ".png")
 
 
 def _hd_names():
@@ -112,7 +134,10 @@ def _hd_names():
     out = {}
     for fn, k in (("hd3.txt", 3),):
         try:
-            with open(os.path.join(SPRITE_DIR, fn)) as f:
+            d = pack_dir()
+            if not d:
+                break
+            with open(os.path.join(d, fn)) as f:
                 for ln in f:
                     if ln.strip():
                         out[ln.strip()] = k
@@ -122,13 +147,29 @@ def _hd_names():
 
 
 class Sprites:
-    def __init__(self):
+    def __init__(self, pack="klasik"):
         self.tex = {}
         self.hd = {}                 # id(texture) -> yoğunluk (1 = normal piksel sanat)
-        hd_names = _hd_names()
         self.icons = {}
         self.hud = {}
-        for fn in sorted(os.listdir(SPRITE_DIR)):
+        self.ui = {}
+        self.load(pack)
+
+    def load(self, pack):
+        """Doku paketini (yeniden) yükler. Sözlükler yerinde güncellenir: bu nesneyi tutan tüm arayüz
+        parçaları yeni dokuları görür. Zemin karoları önbelleği de sıfırlanır."""
+        global _PACK, _TILES
+        _PACK = pack
+        _TILES = None
+        self.requested = pack
+        self.pack = pack if pack_dir() else "klasik"
+        hd_names = _hd_names()
+        for dct in (self.tex, self.hd, self.icons, self.hud, self.ui):
+            dct.clear()
+        names = set(os.listdir(SPRITE_DIR))
+        if pack_dir():
+            names |= set(os.listdir(pack_dir()))
+        for fn in sorted(names):
             if not fn.endswith(".png") or fn.startswith("ui_"):
                 continue
             name = fn[:-4]
@@ -145,7 +186,7 @@ class Sprites:
         self.white = Texture.create(size=(1, 1))
         self.white.blit_buffer(b"\xff\xff\xff\xff", colorfmt="rgba", bufferfmt="ubyte")
         self.shadow = self.tex["shadow"]
-        self.ui = {fn[:-4]: _load(fn[:-4]) for fn in os.listdir(SPRITE_DIR) if fn.startswith("ui_")}
+        self.ui.update({fn[:-4]: _load(fn[:-4]) for fn in names if fn.startswith("ui_") and fn.endswith(".png")})
 
     def size(self, tex):
         k = self.hd.get(id(tex), 1)

@@ -6,7 +6,8 @@ from PIL import Image, ImageOps
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC = os.path.join(ROOT, "assets", "source", "biome_ground_sheet.png")
-SP = os.path.join(ROOT, "assets", "sprites")
+SP = os.path.join(ROOT, "assets", "sprites")              # klasik karolar (taban)
+PACK = os.path.join(ROOT, "assets", "packs", "yeni")      # "Yeni" doku paketi
 S = 86              # 2x2 bloğun kenarı (sayfa pikseli)
 BLOCKS = {          # karo adı: blok sol-üst köşe   (sayfadaki biyom)
     "grass": (25, 103),          # Yeşil Orman
@@ -55,7 +56,9 @@ def main():
         for o, t in zip(idx["tiles"].get(name, []), quads(im, name, x, y)):
             blob[o:o + 1024] = np.array(t)[::-1].tobytes()          # alttan üste
             n += 1
-    open(os.path.join(SP, "tiles.bin"), "wb").write(bytes(blob))
+    os.makedirs(PACK, exist_ok=True)
+    open(os.path.join(PACK, "tiles.bin"), "wb").write(bytes(blob))
+    open(os.path.join(PACK, "tiles.json"), "w").write(open(os.path.join(SP, "tiles.json")).read())
     print("%d zemin karosu yazıldı (%d tür)" % (n, len(BLOCKS)))
 
 

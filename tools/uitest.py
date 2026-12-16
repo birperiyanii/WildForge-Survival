@@ -602,6 +602,13 @@ class Tester(main.WildForgeApp):
                 yield 1.0
                 Window.screenshot(name=os.path.join(OUT, "yapilar_b%s.png" % TAG))
                 self.ok("Yapılar dünyaya yerleşti (%d)" % len(placed_), len(placed_) == len(kinds_))
+                self.set_setting("texture_pack", "klasik")          # aynı sahne klasik paketle
+                yield 1.0
+                Window.screenshot(name=os.path.join(OUT, "yapilar_klasik_b%s.png" % TAG))
+                self.ok("Doku paketi Klasik'e geçti", self.sprites.pack == "klasik")
+                self.set_setting("texture_pack", "yeni")
+                yield 0.6
+                self.ok("Doku paketi Yeni'ye döndü", self.sprites.pack == "yeni")
                 for ob_ in placed_:
                     w_.remove_object(ob_)
                 from ui.craftpanel import CraftPanel as _CP
@@ -758,6 +765,20 @@ class Tester(main.WildForgeApp):
                     yield 0.6
                     op = modal()
                     self.ok("Duraklat > Ayarlar", op is not None and op.__class__.__name__ == "OptionsPanel")
+                    if op is not None and "texture_pack" in getattr(op, "choice_btns", {}):
+                        tb_ = op.choice_btns["texture_pack"]
+                        sv_ = tb_["klasik"].parent
+                        while sv_ is not None and sv_.__class__.__name__ != "ScrollView":
+                            sv_ = sv_.parent
+                        if sv_ is not None:
+                            sv_.scroll_to(tb_["klasik"], animate=False)
+                            yield 0.4
+                        yield from self.T(tb_["klasik"])
+                        yield 0.4
+                        self.ok("Ayarlar > Doku paketi: Klasik", self.sprites.pack == "klasik")
+                        yield from self.T(tb_["yeni"])
+                        yield 0.4
+                        self.ok("Ayarlar > Doku paketi: Yeni", self.sprites.pack == "yeni")
                     if op is not None:
                         yield from self.T(find(op, text="Kapat"))
                         yield 0.5

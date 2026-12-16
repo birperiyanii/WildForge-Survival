@@ -62,6 +62,33 @@ class Box(Widget):
         self._b.pos, self._b.size = self.pos, self.size
 
 
+class PlankFill(Widget):
+    """Tahta zemin: ui_plank_tile tekrarlanarak döşenir (gerilip bantlaşmaz)."""
+
+    def __init__(self, src="ui_plank_tile", px=48, py=16, **kw):
+        super().__init__(**kw)
+        from kivy.core.image import Image as CoreImage
+        self.tex = CoreImage(ui_path(src)).texture
+        self.tex.wrap = "repeat"
+        self.tex.mag_filter = "nearest"
+        self.px, self.py = px, py
+        self.k = 1.0
+        with self.canvas:
+            Color(1, 1, 1, 1)
+            self._r = Rectangle(texture=self.tex)
+        self.bind(pos=self._u, size=self._u)
+
+    def set_k(self, k):
+        self.k = k
+        self._u()
+
+    def _u(self, *a):
+        tw, th = self.px * 3 * self.k * 0.9, self.py * 3 * self.k * 0.9
+        self._r.pos, self._r.size = self.pos, self.size
+        u, v = self.width / max(1, tw), self.height / max(1, th)
+        self._r.tex_coords = (0, v, u, v, u, 0, 0, 0)
+
+
 def text_label(text, color=CREAM, halign="left", bold=True, **kw):
     return Label(text=text, color=color, bold=bold, halign=halign, valign="middle", markup=True,
                  outline_width=1, outline_color=SHADOW, **kw)

@@ -409,6 +409,8 @@ class EnterScreen(Screen):
         self.items = []
         self.groups = {"new": [], "saved": []}
         put = self._put
+        from .pause import PlankFill
+        put(PlankFill(), (80, 27, 1121, 746))
         put(Box("ui_enter_frame", border=21, disp=20), (68, 15, 1145, 770))
         self.tab_new = put(PButton("green", "sparkle", "Yeni Dünya", 26, 42), (115, 40, 322, 92))
         self.tab_new.bind(on_release=lambda *a: self.set_tab("new"))
@@ -418,6 +420,7 @@ class EnterScreen(Screen):
         self.heading = put(Label(text="Yeni Dünya", bold=True, color=(0.95, 0.79, 0.36, 1), halign="center",
                                  valign="middle", outline_width=2, outline_color=(0.2, 0.1, 0.03, 1)),
                            (500, 48, 280, 76), 44)
+        self.heading.bind(text=lambda *a: Clock.schedule_once(lambda dt: self._fit(), 0))
         self.sw_r = put(Icon_("swords"), (782, 68, 36, 36))
         # ---- yeni dünya formu
         g = self.groups["new"]
@@ -508,6 +511,10 @@ class EnterScreen(Screen):
                 refresh_input(w)
             elif isinstance(w, Label) and fs:
                 w.font_size = fs * k * ts
+                w.text_size = (None, None)
+                w.texture_update()
+                if w.texture_size[0] > w.width > 0:          # sığmazsa küçülür (iki satıra kaymaz)
+                    w.font_size *= w.width / float(w.texture_size[0] + 2)
                 w.text_size = w.size
         if abs(k - self.k) > 0.01:
             self.k = k

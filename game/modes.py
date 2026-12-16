@@ -163,15 +163,22 @@ V100 = (
 )
 MULTI_KEYS = ("start_biomes",)          # birden çok değer seçilebilen ayarlar (liste)
 # ayar kategorileri (dünya oluşturma ekranında sekmeler): temel ve gelişmiş ayrımı
+# v1.0.0 (kullanıcı kararı): "Özelleştir" yalnız oynanış ayarları; "Özelleştirilmiş Dünya" yalnız dünya üretimi
+# ayarları + zorunlu taban mod (5 moddan biri).
 CATEGORIES = (
-    ("basic", "Temel", ("start_biomes", "difficulty", "needs_rate", "resources", "start_kit", "start_coins",
-                        "start_time", "start_season", "map_reveal")),
-    ("gen", "Dünya Üretimi", ("biome_size", "rare_biomes", "structures", "special_sites", "only_biome",
-                               "villages", "ore_amount", "tree_density")),
+    ("basic", "Temel", ("difficulty", "needs_rate", "resources", "start_kit", "start_coins", "start_time",
+                        "start_season", "map_reveal")),
     ("rules", "Dünya Kuralları", ("creatures", "weather_freq", "seasons", "day_cycle", "time_speed", "nights",
                                    "bosses", "hostile_opt", "needs_opt", "tame_speed")),
     ("hard", "Zorluk", ("temp_effects", "hazards", "boss_diff")),
 )
+WORLDGEN_KEYS = ("start_biomes", "only_biome", "villages", "biome_size", "rare_biomes", "structures",
+                 "special_sites", "ore_amount", "tree_density")
+WORLDGEN_CATEGORIES = (
+    ("start", "Başlangıç ve Biyomlar", ("start_biomes", "only_biome", "biome_size", "rare_biomes")),
+    ("gen", "Yapılar ve Kaynaklar", ("villages", "structures", "special_sites", "ore_amount", "tree_density")),
+)
+BASE_MODES = ("infinite", "brutal", "peaceful", "apocalypse", "creative")
 # bir ayar o modda anlamsızsa gizlenir (mod kimliği korunur)
 HIDE_IN = {
     "creative": {"difficulty", "needs_rate", "resources", "start_kit", "start_coins", "nights", "temp_effects",
@@ -182,18 +189,20 @@ HIDE_IN = {
     "infinite": set(),
     "custom": set(),
 }
-CUSTOM_ONLY = {"only_biome", "villages", "hostile_opt", "needs_opt", "ore_amount", "tree_density", "tame_speed"}   # yalnız Özelleştirilmiş Dünya modunda
+CUSTOM_ONLY = set(WORLDGEN_KEYS)                    # yalnız Özelleştirilmiş Dünya penceresinde   # yalnız Özelleştirilmiş Dünya modunda
 
 
 def options_for_mode(mode, cat=None):
     """Bu modda gösterilecek ayar anahtarları (isteğe bağlı kategori süzgeci)."""
+    if mode == "custom":                             # Özelleştirilmiş Dünya: yalnız dünya üretimi
+        return [k for cid, _, keys in WORLDGEN_CATEGORIES if not cat or cid == cat for k in keys]
     hide = HIDE_IN.get(mode, set())
     out = []
     for cid, _, keys in CATEGORIES:
         if cat and cid != cat:
             continue
         for k in keys:
-            if k in hide or (k in CUSTOM_ONLY and mode != "custom"):
+            if k in hide or k in CUSTOM_ONLY:
                 continue
             out.append(k)
     return out
@@ -304,6 +313,37 @@ def mode_change_allowed(old, new):
     if new == "creative":
         return True, "Dünya Yaratıcı moda geçerse bir daha hayatta kalma moduna dönemez."
     return True, ""
+
+
+EDIT_MODES = ("infinite", "peaceful", "apocalypse", "creative")   # v1.0.0: Düzenle'deki mod satırı
+
+
+def mode_change_policy(old, new):
+    """v1.0.0 (kullanıcı kararı) kayıtlı dünyada mod değişimi: ("inplace" | "copy" | "deny", açıklama).
+    Acımasız'a geçiş ve Acımasız/Kıyamet'ten çıkış dünyanın bir kopyasını oluşturur; eski dünya kayıtlı kalır."""
+    if old == new:
+        return "inplace", ""
+    if new == "brutal":
+        return "copy", "Dünyanın Acımasız bir kopyası oluşturulur; bu dünya olduğu gibi kalır."
+    if old in ("brutal", "apocalypse"):
+        return "copy", "%s dünyası değişmez: %s modunda yeni bir kopya oluşturulur." % (
+            MODES[old]["name"], MODES[new]["name"])
+    if new == "apocalypse":
+        return "copy", "Kıyamet kopyası oluşturulur (yeni bölgeler kıyamet dünyası olarak üretilir)."
+    if old == "creative":
+        return "deny", "Yaratıcı dünyadaki sınırsız eşyalar hayatta kalma moduna taşınamaz."
+    if new == "creative":
+        return "inplace", "Dünya Yaratıcı moda geçerse bir daha hayatta kalma moduna dönemez."
+    return "inplace", ""
+
+
+def edit_keys_for_world(mode):
+    """Kayıtlı dünyada düzenlenebilen ayarlar: Acımasız hiçbiri, Kıyamet yalnız Geceler."""
+    if mode == "brutal":
+        return ()
+    if mode == "apocalypse":
+        return ("nights",)
+    return edit_keys_for(mode)
 
 
 def validate_save(data):

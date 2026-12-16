@@ -17,8 +17,9 @@ from game.modes import (CUSTOM, CUSTOM_DEFAULTS, ALL_OPTIONS, PRESET_KEYS, WORLD
                         MULTI_KEYS, CATEGORIES, options_for_mode)
 
 CAT_HELP = {
-    "basic": "Başlangıç biyomları birden çok seçilebilir; dünya bunlardan birinde başlatır. Tehlikeli biyomlar "
-             "başlangıç için listelenmez.",
+    "basic": "Zorluk, ihtiyaçlar, kaynaklar, başlangıç seti, saat, mevsim ve harita.",
+    "start": "Başlangıç biyomları birden çok seçilebilir; dünya bunlardan birinde başlatır. Tehlikeli biyomlar "
+             "başlangıç için listelenmez. Tek biyomlu dünya bütün dünyayı o biyom yapar.",
     "gen": "Dünya üretimini değiştirir ve dünya oluştuktan sonra değişmez. Her dünya bütün biyomları içermez.",
     "rules": "Zaman, hava, mevsim, canlı ve boss kuralları. Modun kimliği (ör. kalıcı ölüm) korunur.",
     "hard": "Sıcaklık, çevresel tehlike ve boss zorluğu çarpanları.",
@@ -111,7 +112,9 @@ class WorldOptionsPanel(WoodModal):
     """Yeni dünya ayarları. keys=PRESET_KEYS: "Dünyayı Özelleştir" (her mod için ön ayarlar);
     keys=WORLD_KEYS+PRESET_KEYS: "Özelleştirilmiş Dünya" modu (biyomlar, köyler, tehditler...)."""
 
-    def __init__(self, values, on_done, keys=None, heading="Dünyayı Özelleştir", note=None, mode=None, **kw):
+    def __init__(self, values, on_done, keys=None, heading="Özelleştir", note=None, mode=None, seed_tools=None,
+                 **kw):
+        from game.modes import WORLDGEN_CATEGORIES, BASE_MODES
         super().__init__(**kw)
         self.values = values
         self.on_done = on_done
@@ -119,7 +122,34 @@ class WorldOptionsPanel(WoodModal):
         self.keys = keys or (options_for_mode(mode) if mode else PRESET_KEYS)
         self.root_box.add_widget(title(heading, 22))
         self.cat_btns = {}
-        self.cats = [c for c in CATEGORIES if not mode or options_for_mode(mode, c[0])] if mode else []
+        self.base_btns = {}
+        src = WORLDGEN_CATEGORIES if mode == "custom" else CATEGORIES
+        self.cats = [c for c in src if not mode or options_for_mode(mode, c[0])] if mode else []
+        if mode == "custom":                            # v1.0.0: taban mod zorunlu (5 moddan biri)
+            br = BoxLayout(size_hint_y=None, height=dp(44), spacing=dp(5))
+            br.add_widget(Label(text="Oyun modu:", color=GOLD, bold=True, font_size=sp(14), size_hint_x=None,
+                                width=dp(96)))
+            for m in BASE_MODES:
+                b = IconButton("", MODES[m]["name"].replace(" Hayatta Kalma", "").replace(" Keşif", ""),
+                               kind="green" if values.get("base_mode") == m else "wood")
+                b.bind(on_release=lambda btn, mm=m: self.pick_base(mm))
+                br.add_widget(b)
+                self.base_btns[m] = b
+            self.root_box.add_widget(br)
+        if seed_tools is not None:                      # v1.0.0: seed araçları Yeni Dünya ekranından buraya taşındı
+            sr = BoxLayout(size_hint_y=None, height=dp(42), spacing=dp(6))
+            self.seed_lbl = Label(text="", markup=True, color=CREAM, font_size=sp(14), halign="left")
+            self.seed_lbl.bind(size=lambda l, s_: setattr(l, "text_size", s_))
+            sr.add_widget(self.seed_lbl)
+            for ic, tx, fn in (("reload", "Rastgele Seed", seed_tools.random_seed),
+                               ("copy", "Paylaşım Kodu Kopyala", seed_tools.copy_share),
+                               ("sync", "Kodu Yapıştır", seed_tools.paste_share)):
+                b = IconButton(ic, tx, kind="wood", size_hint_x=0.55)
+                b.bind(on_release=lambda btn, f=fn: (f(), self._seed_refresh()))
+                sr.add_widget(b)
+            self.seed_tools = seed_tools
+            self.root_box.add_widget(sr)
+            self._seed_refresh()
         if self.cats:                                   # v0.6.0: temel / gelişmiş kategori sekmeleri
             tabs = BoxLayout(size_hint_y=None, height=dp(44), spacing=dp(6))
             for cid, cname, _ in self.cats:
@@ -128,6 +158,7 @@ class WorldOptionsPanel(WoodModal):
                 tabs.add_widget(b)
                 self.cat_btns[cid] = b
             self.root_box.add_widget(tabs)
+        if self.cats and mode != "custom":
             from game.modes import PRESETS                 # v1.0.0 hızlı ön ayarlar
             pr = BoxLayout(size_hint_y=None, height=dp(40), spacing=dp(6))
             pr.add_widget(Label(text="Ön ayar:", color=GOLD, bold=True, font_size=sp(14), size_hint_x=None,
@@ -139,6 +170,7 @@ class WorldOptionsPanel(WoodModal):
                 pr.add_widget(b)
                 self.preset_btns[pid] = b
             self.root_box.add_widget(pr)
+        if self.cats:
             self.cat_help = Label(text="", font_size=sp(13), color=MUTED, size_hint_y=None, height=dp(34),
                                   halign="left", valign="middle")
             self.cat_help.bind(size=lambda l, s_: setattr(l, "text_size", s_))
@@ -159,11 +191,33 @@ class WorldOptionsPanel(WoodModal):
         rs = IconButton("back", "Varsayılan", kind="wood")
         rs.bind(on_release=lambda *a: self._reset())
         ok = IconButton("play", "Tamam", kind="green")
-        ok.bind(on_release=lambda *a: (self.dismiss(), self.on_done()))
+        ok.bind(on_release=lambda *a: self._ok())
         row.add_widget(rs)
         row.add_widget(ok)
         self.root_box.add_widget(row)
         self.btn_ok = ok
+
+    def _ok(self):
+        if self.mode == "custom" and self.values.get("base_mode") not in self.base_btns:
+            self.cat_help.text = "[color=ff9a88]Özelleştirilmiş dünya için önce 5 moddan birini seç.[/color]"
+            self.cat_help.markup = True
+            return
+        self.dismiss()
+        self.on_done()
+
+    def pick_base(self, m):
+        self.values["base_mode"] = m
+        for k, b in self.base_btns.items():
+            b.restyle("green" if k == m else "wood")
+        if hasattr(self, "cat_help"):
+            self.cat_help.markup = True
+            self.cat_help.text = "Kurallar [b]%s[/b] modundan gelir; aşağıdaki ayarlar dünyanın üretimini belirler." \
+                % MODES[m]["name"]
+
+    def _seed_refresh(self):
+        st = self.seed_tools
+        t = st.seed_in.text.strip()
+        self.seed_lbl.text = "Seed: [b]%s[/b]" % (t[:24] if t else "rastgele")
 
     def _fill(self, keys):
         self.sv_holder.clear_widgets()
@@ -203,15 +257,20 @@ class WorldOptionsPanel(WoodModal):
 
 
 class WorldEditPanel(WoodModal):
-    """Kayıtlı dünya: adını ve modunu değiştir, dünyayı bozmayan oynanış ayarlarını düzenle (v1.0.0: moda göre
-    süzülen genişletilmiş güvenli ayarlar)."""
-    KEYS = EDIT_KEYS
+    """Kayıtlı dünya düzenleme (v1.0.0 kullanıcı kuralları):
+    - Mod satırı: Sonsuz, Barışçıl, Kıyamet, Yaratıcı (Özelleştirilmiş ve Acımasız yok).
+    - Acımasız'a geçiş ayrı düğme + onay: dünyanın Acımasız KOPYASI oluşur.
+    - Acımasız dünya: yalnız ad değişir, seed görünür; başka moda geçiş kopya oluşturur.
+    - Kıyamet dünyası: yalnız Geceler; başka moda geçiş kopya oluşturur.
+    - Özelleştirilmiş dünya (üretim) ayarları burada hiç görünmez."""
 
     def __init__(self, app, world, on_done, **kw):
+        from game.modes import EDIT_MODES, edit_keys_for_world
         super().__init__(**kw)
         self.app = app
         self.world = world
         self.on_done = on_done
+        self.orig_mode = world.get("mode", "infinite")
         self.values = dict(CUSTOM_DEFAULTS)
         self.values.update(world.get("options") or {})
         self.root_box.add_widget(title("Dünyayı Düzenle", 22))
@@ -238,59 +297,95 @@ class WorldEditPanel(WoodModal):
                                  background_active=ui_path("ui_input"), border=(12, 12, 12, 12),
                                  foreground_color=(0.96, 0.91, 0.8, 1), cursor_color=(1, 0.85, 0.4, 1))
         col.add_widget(self.name_in)
+        self.seed_lbl = Label(text="Seed: [b]%s[/b]  ·  Mod: %s" % (world.get("seed"),
+                                                                   MODES.get(self.orig_mode, {}).get("name", "?")),
+                              markup=True, color=CREAM, font_size=sp(14), size_hint_y=None, height=dp(22),
+                              halign="left")
+        self.seed_lbl.bind(size=lambda l, s_: setattr(l, "text_size", s_))
+        col.add_widget(self.seed_lbl)
         top.add_widget(col)
         self.root_box.add_widget(top)
-        self.mode = world.get("mode", "infinite")
+        self.mode = self.orig_mode
         mrow = BoxLayout(size_hint_y=None, height=dp(46), spacing=dp(4))
-        ml = Label(text="Mod", color=CREAM, bold=True, font_size=sp(15), size_hint_x=0.12)
-        mrow.add_widget(ml)
+        mrow.add_widget(Label(text="Mod", color=CREAM, bold=True, font_size=sp(15), size_hint_x=0.12))
         self.mode_btns = {}
-        for m in MODE_ORDER:
+        for m in EDIT_MODES:
             b = IconButton("", MODES[m]["name"].replace(" Hayatta Kalma", ""),
                            kind="green" if m == self.mode else "wood")
             b.bind(on_release=lambda btn, mm=m: self._pick_mode(mm))
             mrow.add_widget(b)
             self.mode_btns[m] = b
         self.root_box.add_widget(mrow)
-        from game.modes import edit_keys_for
-        self.KEYS = edit_keys_for(self.mode)
+        self.KEYS = edit_keys_for_world(self.orig_mode)
         self.sv = ScrollView(do_scroll_x=False, bar_width=dp(4))
-        self.sv.add_widget(option_rows(self.values, self.KEYS))
+        self._fill_keys()
         self.root_box.add_widget(self.sv)
-        self.msg = Label(text="", color=CREAM, font_size=sp(13), size_hint_y=None, height=dp(22))
+        self.msg = Label(text="", color=CREAM, font_size=sp(13), size_hint_y=None, height=dp(22), markup=True)
         self.root_box.add_widget(self.msg)
         row = BoxLayout(size_hint_y=None, height=dp(50), spacing=dp(10))
         cancel = IconButton("back", "Vazgeç", kind="wood")
         cancel.bind(on_release=lambda *a: self.dismiss())
+        row.add_widget(cancel)
+        self.btn_brutal = None
+        if self.orig_mode != "brutal":
+            self.btn_brutal = IconButton("skull", "Acımasız Kopya Oluştur", kind="red")
+            self.btn_brutal.bind(on_release=lambda *a: self._brutal_copy())
+            row.add_widget(self.btn_brutal)
+        self._brutal_armed = False
         save = IconButton("save", "Kaydet", kind="green")
         save.bind(on_release=lambda *a: self._save())
-        row.add_widget(cancel)
         row.add_widget(save)
+        self.btn_save = save
         self.root_box.add_widget(row)
 
+    def _fill_keys(self):
+        self.sv.clear_widgets()
+        if self.KEYS:
+            self.sv.add_widget(option_rows(self.values, self.KEYS))
+        else:
+            note = ("Acımasız dünyada yalnız ad değiştirilebilir." if self.orig_mode == "brutal"
+                    else "Bu dünyada değiştirilebilecek ayar yok.")
+            lb = Label(text=note, color=CREAM, font_size=sp(15), size_hint_y=None, height=dp(40))
+            self.sv.add_widget(lb)
+
     def _pick_mode(self, m):
-        from game.modes import mode_change_allowed
-        ok, why = mode_change_allowed(self.world.get("mode", "infinite"), m)
-        self.msg.markup = True
-        if not ok:                                     # v0.6.0: mod kimliği korunur
+        from game.modes import mode_change_policy, edit_keys_for_world
+        kind, why = mode_change_policy(self.orig_mode, m)
+        if kind == "deny":
             self.msg.text = "[color=ff9a88]%s[/color]" % why
             return
         self.mode = m
         for k, b in self.mode_btns.items():
             b.restyle("green" if k == m else "wood")
-        from game.modes import edit_keys_for                 # mod değişince güvenli ayar listesi de değişir
-        self.KEYS = edit_keys_for(m)
-        self.sv.clear_widgets()
-        self.sv.add_widget(option_rows(self.values, self.KEYS))
-        self.msg.text = "[color=ffd27a]%s[/color]" % why if why else ""
+        self.KEYS = edit_keys_for_world(self.orig_mode if kind == "copy" else m)
+        self._fill_keys()
+        self.msg.text = ("[color=ffd27a]%s[/color]" % why) if why else ""
+
+    def _brutal_copy(self):
+        if not self._brutal_armed:                       # onay: ikinci dokunuş
+            self._brutal_armed = True
+            self.btn_brutal.text = "Onayla: Acımasız Kopya"
+            self.msg.text = "[color=ffd27a]Dünyanın Acımasız bir kopyası oluşturulacak (kalıcı ölüm). Bu dünya " \
+                            "olduğu gibi kalır. Onaylamak için tekrar dokun.[/color]"
+            return
+        nid = self.app.store.copy_world(self.world["id"], "brutal")
+        self.dismiss()
+        self.on_done()
+        return nid
 
     def _save(self):
+        from game.modes import mode_change_policy
         name = self.name_in.text.strip()
         if not name:
             self.msg.text = "Ad boş olamaz."
             return
+        kind, _ = mode_change_policy(self.orig_mode, self.mode)
         opts = {k: self.values[k] for k in self.KEYS}
-        self.app.store.update(self.world["id"], name=name, options=opts, mode=self.mode)
+        if kind == "copy":                               # eski dünya kayıtlı kalır, yeni modda kopya açılır
+            self.app.store.update(self.world["id"], name=name, options=opts)
+            self.app.store.copy_world(self.world["id"], self.mode)
+        else:
+            self.app.store.update(self.world["id"], name=name, options=opts, mode=self.mode)
         self.dismiss()
         self.on_done()
 

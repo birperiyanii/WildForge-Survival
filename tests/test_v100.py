@@ -3,6 +3,7 @@ madenler, su baskını, iki oyunculu yardımlaşma (eşya verme, iyileştirme, a
 import os
 import random
 import sys
+import tempfile
 import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -234,6 +235,48 @@ class WorldOptionsV100(unittest.TestCase):
         self.assertTrue(5 < n < 45)
         g.creative_defaults()
         self.assertEqual(g._cr()["hardness"], 100)
+
+
+class WorldRulesV100(unittest.TestCase):
+    """Kullanıcı kuralları: Özelleştir / Özelleştirilmiş Dünya ayrımı, kayıtlı dünyada kopya ile mod geçişi."""
+
+    def test_option_split(self):
+        from game.modes import options_for_mode, WORLDGEN_KEYS
+        for m in ("infinite", "brutal", "peaceful", "apocalypse", "creative"):
+            self.assertFalse(set(options_for_mode(m)) & set(WORLDGEN_KEYS))
+        cu = set(options_for_mode("custom"))
+        self.assertEqual(cu, set(WORLDGEN_KEYS))
+        for k in ("difficulty", "needs_rate", "resources", "start_kit", "start_coins", "start_time", "creatures",
+                  "weather_freq", "seasons", "day_cycle", "time_speed", "nights", "bosses", "hostile_opt",
+                  "needs_opt", "temp_effects", "hazards", "boss_diff"):
+            self.assertNotIn(k, cu)
+
+    def test_mode_change_policy(self):
+        from game.modes import mode_change_policy, edit_keys_for_world, EDIT_MODES
+        self.assertNotIn("brutal", EDIT_MODES)
+        self.assertNotIn("custom", EDIT_MODES)
+        self.assertEqual(mode_change_policy("infinite", "brutal")[0], "copy")
+        self.assertEqual(mode_change_policy("brutal", "infinite")[0], "copy")
+        self.assertEqual(mode_change_policy("apocalypse", "peaceful")[0], "copy")
+        self.assertEqual(mode_change_policy("infinite", "peaceful")[0], "inplace")
+        self.assertEqual(edit_keys_for_world("brutal"), ())
+        self.assertEqual(edit_keys_for_world("apocalypse"), ("nights",))
+
+    def test_copy_world_keeps_original(self):
+        from game.worlds import WorldStore
+        d = tempfile.mkdtemp()
+        st = WorldStore(d)
+        g = Game(seed=77, mode="apocalypse", name="Kül")
+        st.save("kul", g.to_save())
+        nid = st.copy_world("kul", "infinite")
+        ws = {w["id"]: w for w in st.list()}
+        self.assertEqual(ws["kul"]["mode"], "apocalypse")
+        self.assertEqual(ws[nid]["mode"], "infinite")
+        self.assertTrue(ws[nid]["options"].get("gen_apocalypse"))
+        g2 = Game.from_save(st.load(nid))
+        self.assertTrue(g2.world.apocalypse)                     # kıyamet üretimi kopyada korunur
+        st.update("kul", mode="infinite")
+        self.assertEqual(st.load("kul")["mode"], "apocalypse")  # yerinde değişmez
 
 
 class Wildfire(unittest.TestCase):

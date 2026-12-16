@@ -345,13 +345,31 @@ class Tester(main.WildForgeApp):
         except Exception:
             pass
         if cp is not None:
+            yield from self.T(cp.btn_ok)                      # v1.0.0: taban mod seçilmeden kapanmaz
+            yield 0.3
+            self.ok("Özelleştirilmiş Dünya: mod seçmeden Tamam kapanmaz", modal() is cp)
+            self.ok("Özelleştirilmiş Dünya: oynanış ayarı yok", "difficulty" not in cp.keys and
+                    "start_biomes" in cp.keys)
+            yield from self.T(cp.base_btns["infinite"])
+            yield 0.2
             yield from self.T(cp.btn_ok)
             yield 0.4
+            self.ok("Özelleştirilmiş Dünya: taban mod seçildi, pencere kapandı", modal() is None and
+                    en.options.get("base_mode") == "infinite")
+        yield from self.T(en.cards["infinite"])
+        yield 0.2
+        self.ok("Giriş: düğme adı 'Özelleştir'", "Özelleştir" == en.opt_btn.text)
         yield from self.T(en.opt_btn)
         yield 0.6
         op = modal()
-        self.ok("Giriş > Dünyayı Özelleştir", op is not None and "start_time" in op.rows.btns and
-                "only_biome" not in op.rows.btns)
+        self.ok("Giriş > Özelleştir", op is not None and "start_time" in op.rows.btns and
+                "only_biome" not in op.keys and "start_biomes" not in op.keys)
+        if op is not None and hasattr(op, "seed_lbl"):
+            en.seed_in.text = ""
+            b_ = find(op, text="Rastgele Seed")
+            yield from self.T(b_)
+            yield 0.3
+            self.ok("Özelleştir > Rastgele Seed", en.seed_in.text.isdigit() and en.seed_in.text in op.seed_lbl.text)
         if op is not None:
             for cid, cb in list(getattr(op, "cat_btns", {}).items()):      # v0.6.0 kategori sekmeleri
                 yield from self.T(cb)
@@ -375,11 +393,11 @@ class Tester(main.WildForgeApp):
         yield from self.T(en.cards["infinite"])
         yield 0.2
         en.seed_in.text = ""
-        yield from self.T(en.btn_seed_rand)
+        en.random_seed()
         yield 0.3
         self.ok("Giriş > Rastgele seed", en.seed_in.text.isdigit())
         seed_txt = en.seed_in.text
-        yield from self.T(en.btn_seed_copy)
+        en.copy_share()
         yield 0.3
         code = getattr(en, "last_share", "")
         self.ok("Giriş > Paylaşım kodu üretildi", code.startswith("WF-"), code[:24])

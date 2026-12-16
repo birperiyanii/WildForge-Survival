@@ -426,15 +426,9 @@ class EnterScreen(Screen):
         g = self.groups["new"]
         self.name_in = put(self._input("Dünyanın adı"), (115, 152, 510, 90), 26, g)
         icon_in(self.name_in, "globe")
-        self.seed_in = put(self._input("Seed ya da WF- kodu"), (655, 152, 330, 90), 26, g)
+        self.seed_in = put(self._input("Seed (boşsa rastgele)"), (655, 152, 510, 90), 26, g)
         icon_in(self.seed_in, "mushrooms")
-        # v0.6.0 seed: rastgele üret, paylaşım kodunu kopyala, kodu yapıştır
-        self.btn_seed_rand = put(PButton("wood", "reload", "", 20, 40, show_text=False), (995, 160, 52, 74), None, g)
-        self.btn_seed_rand.bind(on_release=lambda *a: self.random_seed())
-        self.btn_seed_copy = put(PButton("wood", "copy", "", 20, 40, show_text=False), (1054, 160, 52, 74), None, g)
-        self.btn_seed_copy.bind(on_release=lambda *a: self.copy_share())
-        self.btn_seed_paste = put(PButton("wood", "sync", "", 20, 40, show_text=False), (1113, 160, 52, 74), None, g)
-        self.btn_seed_paste.bind(on_release=lambda *a: self.paste_share())
+        # v1.0.0 (kullanıcı kararı): eski görünüm; rastgele seed ve paylaşım kodu araçları Özelleştir penceresinde
         put(Deco("hline"), (330, 271, 128, 3), None, g)
         put(Deco("hline"), (822, 271, 128, 3), None, g)
         put(Label(text="Oyun modunu seç", bold=True, color=(0.95, 0.79, 0.36, 1), halign="center", valign="middle",
@@ -453,7 +447,7 @@ class EnterScreen(Screen):
         self.status = put(Label(text="", color=CREAM, halign="center", valign="middle"), (115, 590, 1050, 40), 18, g)
         self.back = put(PButton("red", "back", "Geri", 34, 44), (115, 655, 337, 102), None, g)
         self.back.bind(on_release=lambda *a: app.goto("menu"))
-        self.opt_btn = put(PButton("amber", "gears", "Dünyayı Özelleştir", 27, 44), (470, 655, 337, 102), None, g)
+        self.opt_btn = put(PButton("amber", "gears", "Özelleştir", 27, 44), (470, 655, 337, 102), None, g)
         self.opt_btn.bind(on_release=lambda *a: self._options())
         self.go = put(PButton("green", "sword", "Dünyayı Oluştur", 30, 44), (828, 655, 337, 102), None, g)
         self.go.bind(on_release=lambda *a: self._create())
@@ -563,15 +557,19 @@ class EnterScreen(Screen):
 
     def _options(self):
         from ui.panels6 import WorldOptionsPanel
-        WorldOptionsPanel(self.options, lambda: self._pick(self.mode), mode=self.mode,
-                          heading="Dünyayı Özelleştir — %s" % MODES[self.mode]["name"]).open()
+        m = self.options.get("base_mode") if self.mode == "custom" else self.mode
+        if m not in MODES or m == "custom":
+            self._custom()
+            return
+        WorldOptionsPanel(self.options, lambda: self._pick(self.mode), mode=m, seed_tools=self,
+                          heading="Özelleştir — %s" % MODES[m]["name"]).open()
 
     def _custom(self):
         from ui.panels6 import WorldOptionsPanel
-        WorldOptionsPanel(self.options, lambda: self._pick(self.mode), mode="custom",
+        WorldOptionsPanel(self.options, lambda: self._pick(self.mode), mode="custom", seed_tools=self,
                           heading="Özelleştirilmiş Dünya",
-                          note="Biyom, köy ve dünya ayarları dünya oluşturulurken uygulanır ve sonradan değişmez. "
-                               "Tehditler, ihtiyaçlar ve zorluk Kayıtlı Dünyalar > Düzenle'den değiştirilebilir.").open()
+                          note="Önce 5 moddan birini seç: kurallar o moddan gelir. Bu ayarlar dünyanın üretimini "
+                               "belirler ve dünya oluştuktan sonra değişmez. Oynanış ayarları için Özelleştir.").open()
 
     def on_pre_enter(self, *a):
         self.status.text = ""
@@ -666,8 +664,21 @@ class EnterScreen(Screen):
         if raw.upper().startswith("WF-") and not self.apply_share(raw):
             return
         seed = self.seed_in.text.strip() or None
+        mode, opts = self.mode, dict(self.options)
+        if mode == "custom":                              # v1.0.0: taban mod zorunlu
+            base = opts.get("base_mode")
+            if base not in MODES or base == "custom":
+                self.status.text = "Özelleştirilmiş dünya için önce 5 moddan birini seç."
+                self._custom()
+                return
+            mode = base
+            opts["custom_world"] = True
+        else:
+            from game.modes import WORLDGEN_KEYS
+            for k in WORLDGEN_KEYS:                       # dünya üretimi ayarları yalnız Özelleştirilmiş Dünya'da
+                opts.pop(k, None)
         self.name_in.text = self.seed_in.text = ""
-        self.app.create_world(name, seed, self.mode, dict(self.options))
+        self.app.create_world(name, seed, mode, opts)
 
 
 class Icon_(Widget):

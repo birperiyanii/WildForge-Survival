@@ -83,15 +83,38 @@ class WorldStore:
         if name:
             data["world_name"] = name.strip()[:40]
         if mode:
-            from .modes import MODES, mode_change_allowed
-            if mode in MODES and mode_change_allowed(data.get("mode", "infinite"), mode)[0]:
-                data["mode"] = mode                       # v0.6.0: izin verilmeyen mod değişimi yok sayılır
+            from .modes import MODES, mode_change_policy
+            if mode in MODES and mode_change_policy(data.get("mode", "infinite"), mode)[0] == "inplace":
+                data["mode"] = mode                       # kopya gerektiren ya da yasak değişim burada yapılmaz
         if options is not None:
             o = dict(data.get("options") or {})
             o.update(options)
             data["options"] = o
         write_save(self.path(wid), data)
         return True
+
+    def copy_world(self, wid, mode, name=None):
+        """v1.0.0: dünyanın başka bir modda kopyası (eski dünya kayıtlı kalır). Yeni kimlik ya da None."""
+        import shutil
+        from .modes import MODES
+        data = self.load(wid)
+        if data is None or mode not in MODES:
+            return None
+        old = data.get("mode", "infinite")
+        nm = (name or "").strip() or "%s (%s)" % (data.get("world_name") or wid, MODES[mode]["name"])
+        data = dict(data)
+        data["world_name"] = nm[:40]
+        data["mode"] = mode
+        o = dict(data.get("options") or {})
+        if old == "apocalypse" or o.get("gen_apocalypse"):
+            o["gen_apocalypse"] = True                    # kıyamet dünyası üretimi kopyada korunur
+        o["copied_from"] = wid
+        data["options"] = o
+        nid = self.new_id(nm)
+        self.save(nid, data)
+        if os.path.exists(self.cover_path(wid)):
+            shutil.copyfile(self.cover_path(wid), self.cover_path(nid))
+        return nid
 
     # ---------------------------------------------------------- v0.6.0 Acımasız koşu arşivi
     def runs_path(self):

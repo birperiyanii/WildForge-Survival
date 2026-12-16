@@ -69,7 +69,8 @@ class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, Villa
         self.world_name = name or "Dünya %d" % (self.seed % 10000)
         self.rng = random.Random(self.seed ^ 0x5EED)
         self.world = World(self.seed, scarcity=self.rules["scarcity"],
-                           opts=dict(self.options, _apocalypse=self.rules.get("apocalypse", False)))
+                           opts=dict(self.options, _apocalypse=self.rules.get("apocalypse", False) or
+                                     bool(self.options.get("gen_apocalypse"))))
         import time as _t
         self.world_info = {"id": "%08x-%d" % (self.seed, int(_t.time())), "created": _t.strftime("%Y-%m-%d %H:%M"),
                            "settings": dict(WORLD_SETTINGS)}
@@ -2084,7 +2085,8 @@ class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, Villa
         g.world_name = data.get("world_name") or "Dünya %d" % (g.seed % 10000)
         g.rng = random.Random(g.seed ^ 0x5EED ^ int(data.get("play_time", 0)))
         g.world = World(g.seed, data.get("worldgen_version", 1), scarcity=g.rules["scarcity"],
-                        saved=data.get("world", {}), opts=dict(g.options, _apocalypse=g.rules.get("apocalypse", False)))
+                        saved=data.get("world", {}), opts=dict(g.options, _apocalypse=g.rules.get("apocalypse", False) or
+                                                            bool(g.options.get("gen_apocalypse"))))
         g.world.vlevels = {vid: int(st.get("level", 1)) for vid, st in
                            (data.get("villages", {}).get("states") or {}).items() if isinstance(st, dict)}
         g.world_info = data.get("world_info", {})

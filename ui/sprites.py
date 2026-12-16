@@ -97,19 +97,10 @@ def _tile_name(world, tx, ty, t):
 
 def build_chunk_texture(world, cx, cy):
     """Bir chunk'ın zeminini 256×256 piksellik tek dokuya dizer."""
+    from .tileblend import chunk_rows       # biyomlar arası yumuşak geçiş
     tiles = _load_tiles()
     x0, y0 = cx * CHUNK, cy * CHUNK
-    buf = bytearray()
-    for ly in range(CHUNK):            # alttan üste (GL dokusu)
-        ty = y0 + ly
-        sel = []
-        for lx in range(CHUNK):
-            tx = x0 + lx
-            name = _tile_name(world, tx, ty, world.tile_at(tx, ty))
-            variants = tiles.get(name) or tiles["grass"]
-            sel.append(variants[int(hash2(7, tx, ty) * len(variants)) % len(variants)])
-        for r in range(TPX):
-            buf += b"".join(s[r] for s in sel)
+    buf = chunk_rows(x0, y0, CHUNK, TPX, tiles, lambda tx, ty: _tile_name(world, tx, ty, world.tile_at(tx, ty)))
     size = CHUNK * TPX
     tex = Texture.create(size=(size, size), colorfmt="rgba")
     tex.blit_buffer(bytes(buf), colorfmt="rgba", bufferfmt="ubyte")

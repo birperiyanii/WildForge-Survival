@@ -393,7 +393,10 @@ class WorldView(Widget):
             tex = sp.tex.get("fxa_%s_%d" % (kind, min(5, int(t / dur * 6))))
             if tex is not None:
                 sz = 34 * sc
-                xp.draw(tex, x - sz / 2, y - sz * 0.35, sz, sz)
+                a_ = {"fog": 0.55, "wind": 0.8}.get(kind, 1.0)
+                if kind == "fog":                                  # sis yavaşça belirip söner
+                    a_ *= min(1.0, t / 0.6, (dur - t) / 0.8)
+                xp.draw(tex, x - sz / 2, y - sz * 0.35, sz, sz, (1, 1, 1, max(0.0, a_)))
         for x, y, text, ttl in g.floaters:
             tex = self._text_tex(text)
             tw, th = tex.width / 2, tex.height / 2

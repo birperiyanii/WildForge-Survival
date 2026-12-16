@@ -207,17 +207,17 @@ class MapPanel(RefPanel):
                  ((0.62, 0.5, 0.36, 1), "Mağara Girişi", False), ((0.55, 0.4, 0.8, 1), "Çukur", False),
                  ((0.62, 0.66, 0.7, 1), "Cevher", False), ((0.94, 0.6, 0.25, 1), "Sandık", False),
                  ((1, 0.4, 0.7, 1), "Senin İşaretin", False), ((0.85, 0.72, 0.45, 1), "Yapı", False))
-        cw = 7.4
+        cw = 9.4                                       # okunur boyut (referanstaki gibi)
         widths = [14 + 6 + len(n) * cw for _, n, _ in items]
-        sep = 26
+        sep = 20
         total = sum(widths) + sep * (len(items) - 1)
         x = 25 + max(0, (1162 - total) / 2.0)
         for i, ((col, name, tri), w) in enumerate(zip(items, widths)):
             put(Swatch(col, tri), (x, 731, 13, 13))
-            put(text_label(name, color=(0.91, 0.84, 0.71, 1), bold=False), (x + 19, 724, w - 17, 26), 15)
+            put(text_label(name, color=(0.91, 0.84, 0.71, 1), bold=False), (x + 19, 722, w - 17, 30), 18)
             x += w
             if i < len(items) - 1:
-                put(text_label("•", color=(0.91, 0.84, 0.71, 1), halign="center"), (x, 724, sep, 26), 15)
+                put(text_label("•", color=(0.91, 0.84, 0.71, 1), halign="center"), (x, 722, sep, 30), 18)
                 x += sep
         self.mode = None
         self.zi = 2

@@ -178,7 +178,7 @@ class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, Villa
         self.floaters.append([x, y, text, 1.2])
 
     FX_DUR = {"dust": 0.45, "heal": 0.8, "magic": 0.45, "splash": 0.6, "explosion": 0.7, "slash": 0.18,
-              "fire": 0.6, "wind": 0.6, "fog": 0.9}
+              "fire": 0.6, "wind": 0.9, "fog": 2.4}
 
     def fx(self, kind, x, y, scale=1.0):
         """Kullanıcının efekt sayfasından 6 karelik animasyon (yalnız görsel; oyun durumunu etkilemez)."""
@@ -186,6 +186,28 @@ class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, Villa
         lst.append([kind, float(x), float(y), 0.0, scale])
         if len(lst) > 24:
             del lst[0]
+
+    def _weather_fx(self, dt):
+        """Hava efektleri (yalnız görsel): rüzgârlı havada esinti, sisli havada süzülen sis bulutları."""
+        if getattr(self, "depth", 0) or not hasattr(self, "weather"):
+            return
+        try:
+            w = self.weather() or {}
+            fog = self.fog_level()
+        except Exception:
+            return
+        p = self.player
+        self._wfx_t = getattr(self, "_wfx_t", 0.0) - dt
+        if self._wfx_t > 0:
+            return
+        if w.get("wind"):
+            self.fx("wind", p.x + self.rng.uniform(-260, 260), p.y + self.rng.uniform(-160, 200), 1.6)
+            self._wfx_t = self.rng.uniform(0.7, 1.6)
+        elif fog > 0.15:
+            self.fx("fog", p.x + self.rng.uniform(-300, 300), p.y + self.rng.uniform(-180, 220), 2.6 + fog * 2)
+            self._wfx_t = self.rng.uniform(0.5, 1.2) / max(0.3, fog * 2)
+        else:
+            self._wfx_t = 1.0
 
     def burst(self, x, y, color, n=5):
         for _ in range(n):
@@ -366,6 +388,7 @@ class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, Villa
             if self._lava_t >= 0.5:
                 self._lava_t = 0.0
                 p.damage(4, "Lav yanığı")
+                self.fx("fire", p.x, p.y + 4, 0.8)
                 if "lava" not in self._warned:
                     self._warned.add("lava")
                     self.msg("Lav çok sıcak! Uzak dur.", 2.5)
@@ -527,6 +550,7 @@ class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, Villa
             self.world.drops = [d for d in self.world.drops if d["n"] > 0]
 
     def _update_fx(self, dt):
+        self._weather_fx(dt)
         if getattr(self, "fx_anims", None):
             for a in self.fx_anims:
                 a[3] += dt
@@ -1453,6 +1477,7 @@ class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, Villa
             obj["state"] = "lit"
             self.world.lit_campfires.add(obj["id"])
             self.sound("fire")
+            self.fx("fire", (obj["tx"] + 0.5) * TILE, obj["ty"] * TILE + 10, 0.9)
             return True
         if action == "cook":
             if obj["state"] != "lit":

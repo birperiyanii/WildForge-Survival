@@ -217,3 +217,32 @@ class TestEquipSlot(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class WeatherFx(unittest.TestCase):
+    """Rüzgârlı havada esinti, sisli havada sis efekti oluşur; açık havada oluşmaz (yalnız görsel)."""
+
+    def _game(self):
+        from game.game_state import Game
+        return Game(seed=4242)
+
+    def test_wind_and_fog(self):
+        g = self._game()
+        g.fx_anims = []
+        g.weather = lambda: {"wind": True}
+        g.fog_level = lambda: 0.0
+        g._wfx_t = 0
+        g._weather_fx(0.1)
+        self.assertTrue(any(a[0] == "wind" for a in g.fx_anims))
+        g.fx_anims = []
+        g.weather = lambda: {"fog": 0.45}
+        g.fog_level = lambda: 0.45
+        g._wfx_t = 0
+        g._weather_fx(0.1)
+        self.assertTrue(any(a[0] == "fog" for a in g.fx_anims))
+        g.fx_anims = []
+        g.weather = lambda: {}
+        g.fog_level = lambda: 0.0
+        g._wfx_t = 0
+        g._weather_fx(0.1)
+        self.assertEqual(g.fx_anims, [])

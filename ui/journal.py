@@ -284,8 +284,8 @@ class AchCard(Widget):
         W = self.width / k
         place(self.bg, 0, 0, W, 95)
         place(self.ibox, 7, 5, 88, 85)
-        place(self.icon, 24, 20, 54, 54)
-        self.title.font_size = 32 * k
+        place(self.icon, 16, 13, 70, 70)
+        self.title.font_size = 35 * k
         self.title.text_size = (None, None)
         self.title.texture_update()
         tw = self.title.texture_size[0] / k
@@ -293,10 +293,10 @@ class AchCard(Widget):
         self.title.text_size = (None, None)
         cw = 22 + len(self.chip.text) * 12
         place(self.chip_bg, 122 + tw + 14, 16, cw, 36)
-        place(self.chip, 122 + tw + 14, 16, cw, 36, 23)
-        place(self.desc, 122, 52, 640, 36, 25)
+        place(self.chip, 122 + tw + 14, 16, cw, 36, 24)
+        place(self.desc, 122, 52, 640, 36, 28)
         bx = W - 595
-        place(self.count, bx, 13, 370, 40, 30)
+        place(self.count, bx, 13, 370, 40, 33)
         place(self.bar, bx, 58, 370, 14)
         sw = 178 if self.status != "Kilitli" else 88
         place(self.st_bg, W - 20 - sw, 24, sw, 46)

@@ -633,6 +633,12 @@ class Tester(main.WildForgeApp):
                 self.set_setting("texture_pack", "dogal")
                 yield 0.6
                 self.ok("Doku paketi Doğal'a döndü", self.sprites.pack == "dogal")
+                gs.toggle_build(True)                                  # inşa çubuğu (referans arayüz)
+                yield 1.0
+                Window.screenshot(name=os.path.join(OUT, "build_bar_b%s.png" % TAG))
+                self.ok("İnşa çubuğu açıldı", g_.build is not None)
+                gs.toggle_build(False)
+                yield 0.5
                 for ob_ in placed_:
                     w_.remove_object(ob_)
                 from ui.craftpanel import CraftPanel as _CP

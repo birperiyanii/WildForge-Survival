@@ -22,7 +22,9 @@ SPRITE_DIR = os.path.join(ROOT, "assets", "sprites")
 PACK_ROOT = os.path.join(ROOT, "assets", "packs")
 # Doku paketleri: "klasik" = assets/sprites (eski görünüm); diğerleri assets/packs/<ad>/ içindeki dosyalarla
 # klasik görsellerin üzerine yazar (eksik dosya klasikten gelir).
-TEXTURE_PACKS = [("dogal", "Doğal"), ("yeni", "Yeni"), ("klasik", "Klasik")]
+# v1.0.0: "Yeni" paketi kaldırıldı (kaynakları assets/source/yeni_pack); Gerçekçi, Retro ve Çizgi Film eklendi
+TEXTURE_PACKS = [("dogal", "Doğal"), ("gercekci", "Gerçekçi"), ("retro", "Retro"), ("cizgi", "Çizgi Film"),
+                 ("klasik", "Klasik")]
 _PACK = None
 
 
@@ -167,6 +169,9 @@ class Sprites:
             tex = _load(name)
             if name.startswith("icon_"):
                 self.icons[name[5:]] = tex
+                if name in hd_names:                       # v1.0.0: Gerçekçi pakette ikonlar da 3× ayrıntılı
+                    self.hd[id(tex)] = hd_names[name]
+                    tex.min_filter = "linear"
             elif name.startswith("hud_"):
                 self.hud[name[4:]] = tex
             else:

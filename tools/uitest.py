@@ -446,9 +446,10 @@ class Tester(main.WildForgeApp):
                 yield from self.T(tb_["klasik"])
                 yield 0.4
                 self.ok("Ayarlar > Doku paketi: Klasik (tek dokunuş)", self.sprites.pack == "klasik")
-                yield from self.T(tb_["yeni"])
-                yield 0.4
-                self.ok("Ayarlar > Doku paketi: Yeni (tek dokunuş)", self.sprites.pack == "yeni")
+                for pk in ("gercekci", "retro", "cizgi"):           # v1.0.0 yeni paketler
+                    yield from self.T(tb_[pk])
+                    yield 0.4
+                    self.ok("Ayarlar > Doku paketi: %s (tek dokunuş)" % pk, self.sprites.pack == pk)
                 yield from self.T(tb_["dogal"])
                 yield 0.4
                 self.ok("Ayarlar > Doku paketi: Doğal (tek dokunuş)", self.sprites.pack == "dogal")
@@ -687,9 +688,11 @@ class Tester(main.WildForgeApp):
                 yield 1.0
                 Window.screenshot(name=os.path.join(OUT, "yapilar_klasik_b%s.png" % TAG))
                 self.ok("Doku paketi Klasik'e geçti", self.sprites.pack == "klasik")
-                self.set_setting("texture_pack", "yeni")
-                yield 0.8
-                Window.screenshot(name=os.path.join(OUT, "yapilar_yeni_b%s.png" % TAG))
+                for pk_ in ("gercekci", "retro", "cizgi"):           # v1.0.0: aynı sahne yeni paketlerle
+                    self.set_setting("texture_pack", pk_)
+                    yield 1.0
+                    Window.screenshot(name=os.path.join(OUT, "yapilar_%s_b%s.png" % (pk_, TAG)))
+                    self.ok("Doku paketi %s yüklendi" % pk_, self.sprites.pack == pk_)
                 self.set_setting("texture_pack", "dogal")
                 yield 0.6
                 self.ok("Doku paketi Doğal'a döndü", self.sprites.pack == "dogal")
@@ -871,9 +874,9 @@ class Tester(main.WildForgeApp):
                         yield from self.T(tb_["klasik"])
                         yield 0.4
                         self.ok("Ayarlar > Doku paketi: Klasik", self.sprites.pack == "klasik")
-                        yield from self.T(tb_["yeni"])
+                        yield from self.T(tb_["cizgi"])
                         yield 0.4
-                        self.ok("Ayarlar > Doku paketi: Yeni", self.sprites.pack == "yeni")
+                        self.ok("Ayarlar > Doku paketi: Çizgi Film", self.sprites.pack == "cizgi")
                     if op is not None:
                         yield from self.T(find(op, text="Kapat"))
                         yield 0.5

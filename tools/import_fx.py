@@ -9,7 +9,7 @@ from sheetcut import extract
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC = os.path.join(ROOT, "assets", "source")
-OUT = os.path.join(ROOT, "assets", "packs", "yeni")          # "Yeni" doku paketi
+OUT = os.path.join(ROOT, "assets", "source", "yeni_pack")          # "Yeni" doku paketi
 CLASSIC = os.path.join(ROOT, "assets", "sprites")
 COLS1 = [(40, 260), (260, 470), (470, 680), (680, 890), (890, 1100), (1100, 1320)]
 ROWS1 = {"slash": (62, 205), "magic": (256, 390), "dust": (440, 545), "heal": (612, 705)}

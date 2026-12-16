@@ -7,7 +7,7 @@ sys.path.insert(0, os.path.dirname(__file__))
 from cut_grid_sheet import clean
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-PACK = os.path.join(ROOT, "assets", "packs", "yeni")
+PACK = os.path.join(ROOT, "assets", "source", "yeni_pack")
 ITEMS_SHEET = os.path.join(ROOT, "assets", "source", "items_sheet400.png")
 
 TINT = {"gold": (255, 205, 70), "steel": (178, 186, 198), "copper": (222, 120, 70), "sand": (214, 180, 120),

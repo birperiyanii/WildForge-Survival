@@ -7,7 +7,7 @@ sys.path.insert(0, os.path.dirname(__file__))
 from dogal_style import OUTLINE
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-SRC = os.path.join(ROOT, "assets", "packs", "yeni")
+SRC = os.path.join(ROOT, "assets", "source", "yeni_pack")
 OUT = os.path.join(ROOT, "assets", "packs", "dogal")
 N = 24
 

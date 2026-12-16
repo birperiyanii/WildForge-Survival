@@ -8,7 +8,7 @@ from sheetcut import extract, fit, square_icon
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC = os.path.join(ROOT, "assets", "source", "nature_sheet.png")
-OUT = os.path.join(ROOT, "assets", "packs", "yeni")          # "Yeni" doku paketi
+OUT = os.path.join(ROOT, "assets", "source", "yeni_pack")          # "Yeni" doku paketi
 CLASSIC = os.path.join(ROOT, "assets", "sprites")
 
 ORES = ["copper_ore", "tin_ore", "coal", "iron_ore", "silver_ore", "gold_ore", "diamond", "emerald", "ruby",

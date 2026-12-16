@@ -402,7 +402,7 @@ class WorldView(Widget):
             xp.draw(sp.icon(d["item"]), round(d["x"] - 10), round(d["y"] - 2 + hop + bob), 20, 20)
             if d["n"] > 1:
                 tex = self._text_tex(str(d["n"]), 10)
-                xp.draw(tex, d["x"] + 2, d["y"] - 6 + hop + bob, tex.width / 2, tex.height / 2)
+                xp.draw(tex, d["x"] + 2, d["y"] - 6 + hop + bob, tex.width / 2 / self._dk(tex), tex.height / 2 / self._dk(tex))
         circ = sp.tex.get("zone_circle")
         for b in getattr(g, "bosses", []):            # boss saldırı uyarıları (kırmızı alanlar)
             for z in b.zones:
@@ -424,7 +424,7 @@ class WorldView(Widget):
         for pr in getattr(g, "projectiles", []):
             tex = sp.tex.get("proj_" + pr["kind"]) or sp.tex.get("proj_rock")
             if tex is not None:
-                w_, h_ = tex.width * PS, tex.height * PS
+                w_, h_ = tex.width * PS / self._dk(tex), tex.height * PS / self._dk(tex)
                 xp.draw(tex, pr["x"] - w_ / 2, pr["y"] - h_ / 2, w_, h_, (1, 1, 1, 1), flip=pr["vx"] < 0)
         for x, y, _, _, life, col in g.particles:
             xp.draw(sp.white, x - 1.5, y - 1.5, 3, 3, (col[0], col[1], col[2], min(1, life * 3)))
@@ -439,7 +439,7 @@ class WorldView(Widget):
                 xp.draw(tex, x - sz / 2, y - sz * 0.35, sz, sz, (1, 1, 1, max(0.0, a_)))
         for x, y, text, ttl in g.floaters:
             tex = self._text_tex(text)
-            tw, th = tex.width / 2, tex.height / 2
+            tw, th = tex.width / 2 / self._dk(tex), tex.height / 2 / self._dk(tex)
             xp.draw(tex, x - tw / 2, y, tw, th, (1, 1, 1, min(1, ttl * 2)))
         xp.end()
 
@@ -528,6 +528,10 @@ class WorldView(Widget):
         if kind == "bed":
             return sp.tex["bed_v" if rot else "bed"]
         return sp.tex[kind]
+
+    def _dk(self, tex):
+        """Dokunun yoğunluğu (Gerçekçi pakette 3× ayrıntılı görseller aynı dünya boyunda çizilir)."""
+        return self.sprites.hd.get(id(tex), 1)
 
     def _put(self, pool, tex, cx, by, rgba=(1, 1, 1, 1), flip=False, lift=0, scale=1.0):
         """Dokuyu yatayda cx'e ortalayıp tabanı by'ye oturtarak çizer (sanat pikseline hizalı)."""
@@ -687,7 +691,7 @@ class WorldView(Widget):
         if a.state in ("sleep", "rest", "sit", "ko") and not moving:
             lift = 2                                       # yatıyor: biraz alçak
         self._put(pool, tex, a.x, a.y - a.radius * sc - 3 - lift, rgba, flip=a.face_left, scale=sc)
-        top = a.y - a.radius * sc - 3 + tex.height * PS * sc
+        top = a.y - a.radius * sc - 3 + tex.height * PS * sc / self._dk(tex)
         if a.state == "sleep" or (pet and pet.get("ko")):
             zt = self._text_tex("z", 11, (0.85, 0.9, 1, 1))
             bob = (self.game.play_time * 1.5 + a.uid) % 1.0
@@ -709,9 +713,9 @@ class WorldView(Widget):
             ht = self.sprites.tex.get("fx_heart")
             n_ = 1 if a.trust else min(5, int(a.tame + 0.5))
             if ht is not None:
-                w_ = ht.width * PS * 0.75
+                w_ = ht.width * PS * 0.75 / self._dk(ht)
                 for i in range(n_):
-                    pool.draw(ht, a.x - n_ * w_ / 2 + i * w_, top + 2, w_, ht.height * PS * 0.75,
+                    pool.draw(ht, a.x - n_ * w_ / 2 + i * w_, top + 2, w_, ht.height * PS * 0.75 / self._dk(ht),
                               (1, 1, 1, 1 if a.trust else 0.85))
 
     def _tag(self, pool, x, y, text, col):
@@ -772,7 +776,7 @@ class WorldView(Widget):
             mf = int(mnt.anim * 2) % 2 if p.moving else 0
             mt = self._animal_tex(mnt, mf)
             self._put(pool, mt, p.x, p.y - mnt.radius - 3, (1, 1, 1, 1), flip=(p.dir == "left"))
-            p_lift = mt.height * PS * 0.55
+            p_lift = mt.height * PS * 0.55 / self._dk(mt)
             self._draw_body(pool, p, f, tex, rgba, p.y - p.radius - 2 + p_lift, remote)
         else:
             self._draw_body(pool, p, f, tex, rgba, p.y - p.radius - 2, remote)

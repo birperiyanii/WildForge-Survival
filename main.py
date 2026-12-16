@@ -1114,6 +1114,8 @@ class WildForgeApp(App):
                 self.settings["button_scale"] = 1.2          # eski ayardan geçiş
         except (OSError, ValueError):
             pass
+        if self.settings.get("texture_pack") == "yeni":     # v1.0.0: Yeni paketi kaldırıldı
+            self.settings["texture_pack"] = "dogal"
         apply_ui_scale(self.settings.get("ui_scale", 1.0), self.settings.get("text_scale", 1.0))
         ExceptionManager.add_handler(CrashGuard(self))
         self.store = WorldStore(self.user_data_dir)

@@ -4,8 +4,7 @@ sys.path.insert(0, os.path.dirname(__file__))
 from dogal_style import Img, ramp, OUTLINE
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-OUTS = [os.path.join(ROOT, "assets", "packs", "dogal"), os.path.join(ROOT, "assets", "packs", "yeni"),
-        os.path.join(ROOT, "assets", "sprites")]
+OUTS = [os.path.join(ROOT, "assets", "packs", "dogal"), os.path.join(ROOT, "assets", "sprites")]
 N = 24
 L = ramp("#8a5a32", n=6, spread=0.45)          # deri
 R = ramp("#c8a868", n=6, spread=0.4)           # ip

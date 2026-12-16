@@ -1,5 +1,30 @@
 # Değişiklik Günlüğü
 
+## v1.0.0.1 — Kullanıcı istekleri: dünya ekranları, inşa ve doku paketleri (Beta)
+- **Doku paketleri:** "Yeni" paketi kaldırıldı (hatalı dokular; kaynakları depoda assets/source/yeni_pack olarak
+  duruyor, APK'ya girmez). Üç yeni paket: **Gerçekçi** (3× ayrıntı, yumuşak gölgeli kenarlar, canlı ve doğal
+  tonlar, ince yüzey dokusu), **Retro** (32 renkli sınırlı palet, titreşimli, iri pikselli zeminler), **Çizgi Film**
+  (doygun düz renkler, koyu mürekkep kenarı). Her paket bütün zemin karolarının 12'şer varyantını, ağaçları,
+  bitkileri, ürünleri, yapıları, madenleri, canlıları, efektleri ve bütün eşya ikonlarını kendi üslubunda içerir.
+  Eski ayarlarda "Yeni" seçiliyse Doğal'a döner. Paket sırası: Doğal, Gerçekçi, Retro, Çizgi Film, Klasik.
+- **Biyom geçişleri (bütün paketler):** iki biyom arası artık düz çizgi değil; dalgalı, doğal kıyı ve orman
+  kenarları (çok ölçekli bükülme + kenarda titreşimli karışım). Lav, dağ yüzleri ve duvarlar karışmaz.
+- **L duvar varyantları:** döndürme sırası tek kenar, dört L köşe ve orta.
+- **Odun malzemesi:** inşa çubuğunda "Malzeme" ile odun türü seçilir (Otomatik veya tek tür); yapı o odunun
+  rengini alır.
+- **İnşa çubuğu tuş yerleşiminde:** yeri ve boyutu düzenleyicide taşınıp büyütülüp küçültülebilir.
+- **Yeni Dünya ve Kayıtlı Dünyalar eski görünümüne döndü** (seed alanı tam genişlik).
+- **Özelleştir ile Özelleştirilmiş Dünya ayrıldı:**
+  - "Dünyayı Özelleştir" düğmesinin adı "Özelleştir". Burada yalnız oyun kuralları (zorluk, ihtiyaçlar, kaynaklar,
+    başlangıç, zaman, hava, geceler, boss, tehlikeler…) var; dünya oluşturma ayarları (başlangıç biyomları, tek
+    biyom, köyler, biyom boyutu, nadir biyom sıklığı, yapı/köy yoğunluğu, özel alanlar) yok.
+  - Özelleştirilmiş Dünya yalnız dünya oluşturma ayarlarını içerir; kural ayarları yok. Beş moddan biri seçilmeden
+    dünya oluşturulmaz.
+- **Kayıtlı dünya düzenleme:** mod listesinde Özelleştirilmiş ve Acımasız yok. "Acımasız Kopya Oluştur" onayla
+  dünyanın acımasız kopyasını açar. Acımasız dünyada yalnız ad değişir ve seed görünür; Kıyamet dünyasında yalnız
+  Geceler ayarı. Acımasız ve Kıyamet'ten başka moda geçmek yeni bir kopya oluşturur, eski dünya kayıtlı kalır.
+  Dünya oluşturma ayarları düzenlemede hiç görünmez.
+
 ## v1.0.0 — Son entegrasyon (Beta)
 - Bütün sistemler kodla denetlendi; durum tablosu PROGRESS.md'de (tamam / kısmen / uygulanmadı / test edilmedi).
 - **Genetik ve kalıtım:** hayvan özellikleri ebeveynlerden geçer, nadir değişimler; bitkilerde tohum soyları.

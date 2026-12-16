@@ -278,6 +278,13 @@ Bu, v0.1.0 chunk kalıcılığının temelidir.
   (`creative_state`). `ui/creative.py`: menü, araç çubuğu, onay penceresi.
 - `game/worlds.py`: Acımasız koşu arşivi (`brutal_runs.json`, son 30).
 
+## v1.0.0 modülleri
+- `game/genetics.py`: özellikler, kalıtım, tohum soyları (Kivy'siz, testli).
+- `game/petgear.py` — `PetGearMixin`: aksesuar eşyaları/tarifleri, tak/çıkar, etkiler.
+- `game/coop.py` — `CoopMixin`: eşya verme, iyileştirme, ortak işaretler. Misafir istekleri `coop` / `mark` RPC'leri.
+- `game/wildfire.py` — `WildfireMixin`: yangın, yayılma, söndürme, toparlanma (yüzey dünyasında `fires`).
+- `game/underground.py`: `CAVE_REV = 2`, `new_gen()`, `mine_at()`, mantar mağaraları; eski chunk'lar `cave_old`'da.
+
 ## APK paketleme
 - `buildozer.spec`, `source.include_exts`: py, png, jpg, kv, atlas, json, wav, bin, ttf, otf, txt. APK iş akışı, oyunun kullandığı her uzantının bu listede olduğunu denetler.
 - Mimariler arm64-v8a ve x86_64 (emülatör testi için).

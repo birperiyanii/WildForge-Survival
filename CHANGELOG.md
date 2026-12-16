@@ -1,5 +1,15 @@
 # Değişiklik Günlüğü
 
+## v1.0.0 — Son entegrasyon (Beta)
+- Bütün sistemler kodla denetlendi; durum tablosu PROGRESS.md'de (tamam / kısmen / uygulanmadı / test edilmedi).
+- **Genetik ve kalıtım:** hayvan özellikleri ebeveynlerden geçer, nadir değişimler; bitkilerde tohum soyları.
+- **Evcil hayvan aksesuarları:** tasma, kayış, koşum, heybe, üç renk fular (tarifler, ikonlar, pencere).
+- **Yeraltı:** mantar mağaraları, terk edilmiş maden koridorları, su baskını tehlikesi.
+- **Orman yangını** ve yangın sonrası toparlanma; su kasesiyle söndürme.
+- **İki oyuncu:** haritada arkadaşın konumu, ortak işaretler, eşya verme, iyileştirme ve ayağa kaldırma,
+  birlikte mağara geçidi, misafirin kişisel istatistikleri.
+- Belgeler: INSTALLATION.md, ANDROID_BUILD.md, MULTIPLAYER_SETUP.md, SERVER_SETUP.md, TEST_REPORT.md.
+
 ## v0.6.0 — Oyun modları, dünya oluşturma ve Yaratıcı Mod (Beta)
 - **Beş mod ayrı kurallarla:** Sonsuz, Acımasız (kalıcı ölüm, daha zor değerler, koşu arşivi, Yeni Koşu),
   Barışçıl, Kıyamet (güvenli/tehlikeli/ölümcül bölgeler, kurumuş doğa, ganimet sandıkları, terk edilmiş köyler),

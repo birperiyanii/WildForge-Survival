@@ -201,6 +201,22 @@ Yüzey biyomu altındaki dağılımı etkiler: çöl → altın, volkanik → ya
 - **Mod değişimi:** Acımasız'a ya da Acımasız'dan, Kıyamet'e ya da Kıyamet'ten ve Yaratıcı'dan diğer modlara geçiş
   kapalıdır; Yaratıcı'ya geçiş uyarıyla açıktır.
 
+## v1.0.0 eklemeleri
+- **Genetik:** hayvanlarda boyut, hız, dayanıklılık, ürün verimi, soğuğa/sıcağa uyum (0,70–1,35). Yavru iki
+  ebeveynin ortalamasını alır, küçük sapma olur, %4 nadir değişim; renk varyantı ebeveynlerden birinden geçer.
+  Evcil hayvan penceresinde "Özellikler" satırında görünür. Bitkilerde her ürünün bir **tohum soyu** var (büyüme,
+  miktar, boyut, hastalık/kuraklık/soğuk dayanımı); hasat edilen bitki soya geçer, zor koşulda yetişen bitki o
+  dayanımı biraz artırır.
+- **Evcil hayvan aksesuarları:** Tasma (sadakat yavaş düşer, 30'un altına inmez), Kayış (uzaklaşınca yanına gelir),
+  Koşum (+2 çanta yuvası, binekte %8 hız), Heybe (binekler, +4 yuva), Fular (süs). Evcil Hayvanlar > Aksesuar.
+- **Yeraltı:** Mantar Mağaraları (katman 2–4, mantar ormanı altında sık), terk edilmiş maden koridorları
+  (katman 2–3: raylar, destekler, sonunda sandık), su baskını (gölün yanındaki duvar kazılınca uyarı, 3,5 sn
+  sonra su yayılır). Eski kayıtlarda keşfedilmiş mağaralar değişmez.
+- **Orman yangını:** fırtınada/kuraklıkta yıldırım ağacı tutuşturabilir, yangın komşu ağaçlara sıçrar (en çok 14),
+  yağmur ve su kasesi söndürür; yanan ağaç kurur, 3–5 gün sonra yeniden yeşerir.
+- **İki oyuncu:** haritada ikinci oyuncu, ortak işaretler, eşya verme, iyileştirme/ayağa kaldırma, birlikte
+  katman geçişi, misafirin kişisel istatistikleri.
+
 ## Yaratıcı Mod (v0.6.0)
 - Sol kenardaki Yaratıcı düğmesi menüyü açar: **Envanter** (Bloklar, İnşa, Mobilya ve Dekor, Araçlar, Silahlar,
   Zırhlar, Kaynaklar, Mineraller, Bitkiler, Tarım Ürünleri, Yiyecekler, İksirler, Su Araçları, Özel, Canlılar,

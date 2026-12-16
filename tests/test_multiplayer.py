@@ -447,10 +447,17 @@ class TestSync(unittest.TestCase):
         mp.until(lambda: mp.cg.depth == 1)
         self.assertEqual(mp.cg.depth, 1)
         self.assertLess(math.hypot(mp.gstate("player").x - hp.x, mp.gstate("player").y - hp.y), 200)
-        # misafir katmanı tek başına değiştiremez
+        # misafir katmanı tek başına değiştiremez; v1.0.0: dünya sahibi 6 karo içindeyse ikisi birlikte geçer
+        gp = mp.gstate("player")
+        gx = gp.x
+        gp.x = hp.x + 20 * TILE
         with mp.g.acting(mp.guest):
             self.assertFalse(mp.g.change_depth(2, tx, ty))
         self.assertEqual(mp.g.depth, 1)
+        gp.x = gx
+        with mp.g.acting(mp.guest):
+            self.assertTrue(mp.g.change_depth(2, tx, ty))
+        self.assertEqual(mp.g.depth, 2)
 
     def test_garbage_does_not_crash_host(self):
         mp = self.mp

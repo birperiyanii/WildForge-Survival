@@ -1,5 +1,13 @@
 # Bilinen Sorunlar ve Sınırlamalar
 
+## v1.0.0
+- **Doğrulanmadı:** iki telefonda LAN, internet (aracı sunucu) ve Bluetooth; 60 FPS ölçümü. Bkz. TEST_REPORT.md.
+- Kirlilik sistemi yok (PDF'te var; bilinçli olarak eklenmedi).
+- Misafir NPC'lerle konuşup ticaret yapamaz (yalnız dünya sahibi).
+- Görevler ve başarımlar dünya sahibinde ortaktır; misafirin yalnızca istatistikleri kişisel.
+- Ayrı bir "vinç" yok; dikey taşıma asansörle.
+- Dünya sahibi düşerse arkadaşı onu ayağa kaldıramaz (kendi yeniden doğma noktasında kalkar).
+
 ## v0.6.0
 - **Doğrulanmadı:** gerçek cihazda denenmedi; dokunuş testi test ortamında, APK açılış testi emülatörde.
 - PDF beş mod istiyor; kullanıcının önceden istediği Özelleştirilmiş Dünya altıncı seçenek olarak duruyor.

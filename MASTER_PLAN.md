@@ -18,7 +18,8 @@ Python + Kivy ile Android için 2D top-down sandbox survival oyunu. Yatay ekran,
 | v0.5.0 | Tarım, hayvancılık, balıkçılık, yemek, mevsimler/hava/etkinlikler, keşif ve arkeoloji, müze, kamp, konfor, sal/tekne, karakter, başarımlar | **Kod tamam, emülatörde test edildi, gerçek cihaz testi bekliyor** |
 | v0.5.1 | 13 görsellik arayüz düzenlemesi (referanslara birebir pencereler), sikke marketi, dünya özelleştirme, klavye/fare, FPS/chunk, Bluetooth (Beta) | **Kod tamam, test ortamında 3 ekranda dokunuş testi; Bluetooth ve gerçek cihaz testi bekliyor** (ayrı dal `v051-bu-oturum`) |
 | v0.6.0 | Beş oyun modu (ayrı kurallar), dünya oluşturma ayarları (seed üret/kopyala/paylaş, başlangıç biyomu, üretim ve kural ayarları, temel/gelişmiş kategoriler), mod veri güvenliği, Acımasız koşu arşivi, Kıyamet bölgeleri, Yaratıcı Mod (envanter, düzenleme araçları, geri al/yinele, zaman/hava, canlı/NPC, uçuş) | **Kod tamam, test ortamında 3 ekranda dokunuş testi; gerçek cihaz testi bekliyor** (dal `v051-bu-oturum`) |
-| v1.0.0 → v1.1.0 | Sonraki güncellemeler (kullanıcının PDF'leri sırasıyla) | Planlandı |
+| v1.0.0 | Son entegrasyon: sistem denetimi (PROGRESS.md), genetik ve kalıtım, evcil hayvan aksesuarları, mantar mağaraları, terk edilmiş madenler, su baskını, orman yangını ve toparlanma, iki oyunculu yardımlaşma, ortak işaretler, birlikte katman geçişi, kurulum/sunucu/test belgeleri | **Kod tamam, test ortamında 3 ekranda dokunuş testi; gerçek cihaz, internet ve Bluetooth testi bekliyor** |
+| v1.0.1 → v1.1.0 | Sonraki güncellemeler (kullanıcının PDF'leri sırasıyla) | Planlandı |
 
 ## Değişmez tasarım kararları
 - Oyun modu: Infinite Survival (ölünce aynı dünyada yeniden doğ, envanter ve dünya korunur).

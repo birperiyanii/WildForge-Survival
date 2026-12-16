@@ -1,5 +1,45 @@
 # İlerleme
 
+## v1.0.0 — durum denetimi (kod ve testlerle doğrulandı; belgeye değil koda bakıldı)
+
+Kategoriler: **Tamam** · **Kısmen** · **Uygulanmadı** · **Hatalı** · **Test edilmedi** (gerçek cihaz gerektirenler).
+Bütün "Tamam" maddeler birim testleri ve 3 ekran boyutunda dokunuş testiyle denendi; hiçbiri gerçek telefonda denenmedi.
+
+| Sistem | Durum | Not |
+|---|---|---|
+| Sonsuz dünya, chunk akışı, seed, güvenli başlangıç | Tamam | |
+| 12 ana + 12 özel yüzey biyomu, doğal geçişler | Tamam | |
+| Yeraltı: 5 katman (Yüzey Altı → Özel Derinlik) | Tamam | |
+| Mağara türleri: taş, kristal, buz, **mantar (v1.0.0)**, göl, lav, antik, derin karanlık | Tamam | Eski kayıtlarda keşfedilmiş mağaralar eski haliyle kalır (mağara revizyonu 2) |
+| Gizli odalar, terk edilmiş sandıklar, **terk edilmiş maden koridorları (v1.0.0)** | Tamam | |
+| Yeraltı tehlikeleri: çökme, gaz, lav, **su baskını (v1.0.0)**, karanlık | Tamam | Zehirli bölge = gaz cebi |
+| Yeraltı bossları (Kraliçe Örümcek, Taş Golem) ve diğer bosslar | Tamam | 2 oyuncuda can + hasar + saldırı hızı birlikte ölçeklenir |
+| 14 maden kaynağı, damarlar, derinlik/biyom dağılımı, tükenme | Tamam | |
+| Raylar, maden arabası, asansör | Tamam | |
+| Basit vinç | Kısmen | Dikey taşıma asansörle yapılır; ayrı vinç nesnesi yok |
+| Tarım, hayvancılık, balıkçılık, yemek, mevsimler, hava | Tamam | |
+| **Genetik ve kalıtım (v1.0.0)**: hayvan ve bitki özellikleri | Tamam | |
+| Ekosistem: popülasyon, avcı-av, göç, üreme, aşırı avlanma | Tamam | |
+| **Orman yangını ve toparlanma (v1.0.0)** | Tamam | |
+| Kirlilik | Uygulanmadı | Bilinçli olarak eklenmedi; ileride bölgesel bir değer olarak eklenebilir |
+| NPC'ler, 11 meslek + 2 özel biyom mesleği, köyler, ticaret, görevler | Tamam | |
+| Evcil hayvanlar, binekler, komutlar, çanta; **aksesuarlar (v1.0.0)** | Tamam | Kalıcı evcil hayvan ölümü eklenmedi (önceki karar korundu) |
+| Beş mod + Özelleştirilmiş Dünya, ölüm kuralları, mod güvenliği | Tamam | |
+| Yaratıcı Mod | Tamam | |
+| Keşif günlüğü, koleksiyon, müze, arkeoloji, başarımlar | Tamam | |
+| Harita: oyuncu, **ikinci oyuncu ve ortak işaretler (v1.0.0)** | Tamam | |
+| Kayıt: sürüm geçişi, yedek, bozuk kayıt algılama | Tamam | |
+| Çok oyunculu: 2 oyuncu sınırı, Host onayı, çıkarma, izinler, sohbet, hızlı mesaj, ifade | Tamam | |
+| **Yardımlaşma (v1.0.0)**: eşya verme, iyileştirme, ayağa kaldırma, birlikte katman geçişi | Tamam | Host düşerse kendi yeniden doğma noktasında kalkar |
+| Kişisel / ortak ilerleme ayrımı | Kısmen | Misafirin istatistikleri ayrı; görevler ve başarımlar dünya sahibinde (ortak) |
+| Misafirin NPC ile konuşma/ticareti | Uygulanmadı | Diyalog ve ticaret yalnız Host'ta |
+| LAN bağlantısı | Test edilmedi | Test ortamında iki süreç arasında çalışıyor; iki telefonda denenmedi |
+| İnternet bağlantısı | Kısmen | Aracı sunucu kodu hazır (SERVER_SETUP.md); herkese açık sunucu yok |
+| Bluetooth | Test edilmedi | Gerçek cihazda hiç denenmedi |
+| 60 FPS | Test edilmedi | Gerçek cihazda ölçülmedi |
+| Android APK | Tamam | Emülatörde açılış testi; gerçek cihaz testi bekliyor |
+
+
 ## v0.6.0 — tamamlandı (Beta, dal: v051-bu-oturum)
 - Beş mod ayrı kurallarla; dünya oluşturma ayarları gerçekten üretimi etkiler; seed paylaşım kodu; başlangıç
   biyomu tek/çok/rastgele; mod veri güvenliği; Acımasız koşu arşivi ve Yeni Koşu; Kıyamet bölgeleri.

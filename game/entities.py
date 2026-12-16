@@ -205,6 +205,8 @@ class Animal:
         self.age = "adult"
         self.grow = 0.0
         self.variant = None
+        self.genes = None             # v1.0.0 kalıtsal özellikler (game/genetics.py)
+        self.size_k = 1.0
         self.speed_k = 1.0
         self.glow = False
         self.mother = None
@@ -237,6 +239,8 @@ class Animal:
         d = {"kind": self.kind, "x": round(self.x, 1), "y": round(self.y, 1), "hp": round(self.hp, 1)}
         if self.variant:
             d["v"] = self.variant
+        if self.genes:
+            d["gn"] = self.genes
         if self.age != "adult":
             d["age"] = self.age
             d["grow"] = round(self.grow, 1)
@@ -895,6 +899,12 @@ class AnimalManager(EcoMixin):
                 a.glow = bool(v[3].get("glow"))
             else:
                 a.variant = None
+        gn = d.get("gn")
+        if isinstance(gn, dict):                       # v1.0.0: genler (can kayıtlı olduğu için yalnızca hız/boyut)
+            from .genetics import _clamp
+            a.genes = {k: _clamp(float(v)) for k, v in gn.items() if isinstance(v, (int, float))}
+            a.speed_k *= a.genes.get("speed", 1.0)
+            a.size_k = 0.85 + 0.15 * a.genes.get("size", 1.0)
         a.age = d.get("age", "adult")
         a.grow = float(d.get("grow", 0))
         a.tame = float(d.get("tame", 0))

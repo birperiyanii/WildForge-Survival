@@ -1,0 +1,155 @@
+"""v1.0.0 Orman yangını ve yangın sonrası toparlanma (bölgesel, hafif simülasyon).
+
+- Fırtınada kuru/sıcak iklimde ya da kuraklık/sıcak hava dalgasında, oyuncunun 12–28 karo çevresindeki bir ağaca
+  yıldırım düşebilir (saniyede bir küçük olasılık). Önce uyarı mesajı çıkar.
+- Yanan ağaç 12 sn yanar, komşu ağaçlara (2 karo) sıçrayabilir; bir yangın en fazla 14 ağacı etkiler.
+- Yağmur yangını söndürür. Yanan ağacın yanında duran oyuncu hafif yanık alır (yalnızca ihtiyaçların açık
+  olduğu modlarda); dolu su kasesi ile Kullan yangını söndürür.
+- Yanan ağaç kurumuş ağaca dönüşür ve dibinde kül kalır; 3–5 gün sonra ağaç kendiliğinden yeniden yeşerir
+  (yangın sonrası toparlanma). Bu bir ceza değil, geçici bir değişimdir."""
+import math
+
+from .config import TILE
+from .nature import TREE_KINDS
+
+BURN_TIME = 12.0
+SPREAD_R = 2
+MAX_PER_FIRE = 14
+DRY_CLIMATES = ("hot",)
+FIRE_WEATHER = ("drought", "heatwave")
+
+
+class WildfireMixin:
+    def _fire_state(self):
+        st = self.world.__dict__.get("fires")
+        if st is None:
+            st = self.world.__dict__["fires"] = {"burn": {}, "recover": {}, "n": 0}
+        return st
+
+    def update_wildfire(self, dt):
+        """Saniyede bir çağrılır (yüzeyde)."""
+        if getattr(self, "depth", 0) != 0 or getattr(self, "is_client", False):
+            return
+        st = self._fire_state()
+        w = self.world
+        rain = getattr(self.health, "rain", 0) > 0.2
+        # --- yanan ağaçlar
+        for oid in list(st["burn"]):
+            o = w.objects.get(oid)
+            if o is None:
+                st["burn"].pop(oid, None)
+                continue
+            st["burn"][oid] -= 1.0 * (3.0 if rain else 1.0)
+            x, y = (o["tx"] + 0.5) * TILE, (o["ty"] + 0.8) * TILE
+            if hasattr(self, "fx"):
+                self.fx("fire", x, y, 1.1)
+            p = self.player
+            if self.rules.get("needs") and (p.x - x) ** 2 + (p.y - y) ** 2 < (TILE * 1.2) ** 2:
+                p.damage(3, "Orman yangını")
+            if not rain and st["n"] < MAX_PER_FIRE and self.rng.random() < 0.18:
+                self._fire_spread(o)
+            if st["burn"][oid] <= 0:
+                del st["burn"][oid]
+                self._fire_burnout(o)
+        if rain and st["burn"] and not st.get("rain_msg"):
+            st["rain_msg"] = True
+            self.msg("Yağmur yangını söndürüyor.", 2.5)
+        if not st["burn"]:
+            st["n"] = 0
+            st.pop("rain_msg", None)
+        # --- yeni yangın
+        if not st["burn"] and not rain and self._fire_risk() and self.rng.random() < 0.004:
+            self._fire_lightning()
+        # --- toparlanma
+        day = self.day
+        for oid, info in list(st["recover"].items()):
+            if day >= info["day"]:
+                o = w.objects.get(oid)
+                if o is not None and o["kind"] == "dead_tree":
+                    w.change_kind(o, info["kind"])
+                    w.__dict__.setdefault("dirty_objs", set()).add(oid)
+                del st["recover"][oid]
+
+    def _fire_risk(self):
+        from .seasons import climate_of
+        wid = self.weather_id() if hasattr(self, "weather_id") else None
+        if wid in FIRE_WEATHER:
+            return True
+        return wid == "storm" and climate_of(self.biome) in DRY_CLIMATES + ("temperate",) and self.season == "summer"
+
+    def _fire_lightning(self):
+        w = self.world
+        p = self.player
+        ptx, pty = int(p.x // TILE), int(p.y // TILE)
+        for _ in range(14):
+            a = self.rng.uniform(0, math.tau)
+            r = self.rng.uniform(12, 28)
+            tx, ty = int(ptx + math.cos(a) * r), int(pty + math.sin(a) * r)
+            o = w.obj_at(tx, ty)
+            if o is not None and o["kind"] in TREE_KINDS:
+                self.ignite(o, lightning=True)
+                return True
+        return False
+
+    def ignite(self, o, lightning=False):
+        st = self._fire_state()
+        if o["id"] in st["burn"] or o["kind"] not in TREE_KINDS:
+            return False
+        st["burn"][o["id"]] = BURN_TIME
+        st["n"] += 1
+        if lightning:
+            self.msg("Yıldırım bir ağaca düştü: orman yangını! Uzak dur ya da su ile söndür.", 4)
+            self.journal_event("Orman yangını başladı") if hasattr(self, "journal_event") else None
+            self.sound("thunder") if hasattr(self, "sound") else None
+        return True
+
+    def _fire_spread(self, o):
+        w = self.world
+        cand = []
+        for y in range(o["ty"] - SPREAD_R, o["ty"] + SPREAD_R + 1):
+            for x in range(o["tx"] - SPREAD_R, o["tx"] + SPREAD_R + 1):
+                n = w.obj_at(x, y)
+                if n is not None and n is not o and n["kind"] in TREE_KINDS:
+                    cand.append(n)
+        if cand:
+            self.ignite(self.rng.choice(cand))
+
+    def _fire_burnout(self, o):
+        w = self.world
+        st = self._fire_state()
+        kind = o["kind"]
+        w.change_kind(o, "dead_tree")
+        if o["id"].startswith("g:"):
+            w.modified.add(o["id"])
+        w.__dict__.setdefault("dirty_objs", set()).add(o["id"])
+        st["recover"][o["id"]] = {"kind": kind, "day": self.day + 3 + int(self.rng.random() * 3)}
+        for dx, dy in ((1, 0), (0, 1), (-1, 0), (0, -1)):
+            if w.obj_at(o["tx"] + dx, o["ty"] + dy) is None and not w.tile_blocked(o["tx"] + dx, o["ty"] + dy):
+                w.place("ash_pile", o["tx"] + dx, o["ty"] + dy)
+                break
+
+    def extinguish_at(self, tx, ty, r=1):
+        """Dolu su kasesiyle: çevredeki yanan ağaçları söndürür."""
+        st = self._fire_state()
+        out = 0
+        for oid in list(st["burn"]):
+            o = self.world.objects.get(oid)
+            if o is not None and abs(o["tx"] - tx) <= r and abs(o["ty"] - ty) <= r:
+                del st["burn"][oid]
+                out += 1
+        if out:
+            self.msg("Yangını söndürdün (%d ağaç)." % out, 2)
+        return out
+
+    def burning_ids(self):
+        return set(self._fire_state()["burn"])
+
+    def fires_dump(self):
+        st = self._fire_state()
+        return {"burn": dict(st["burn"]), "recover": dict(st["recover"])}
+
+    def fires_load(self, d):
+        if isinstance(d, dict):
+            st = self._fire_state()
+            st["burn"] = {k: float(v) for k, v in d.get("burn", {}).items()}
+            st["recover"] = {k: v for k, v in d.get("recover", {}).items() if isinstance(v, dict)}

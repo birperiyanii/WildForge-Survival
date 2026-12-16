@@ -635,7 +635,7 @@ class WorldView(Widget):
             f = 1                                          # beslenme: baş aşağı/yukarı
         tex = self._animal_tex(a, f)
         rgba = (1, 0.5, 0.5, 1) if a.hurt > 0 else (1, 1, 1, 1)
-        sc = 0.62 if a.age == "baby" else 1.0
+        sc = (0.62 if a.age == "baby" else 1.0) * getattr(a, "size_k", 1.0)      # v1.0.0 genetik boyut
         if a.hidden > 0:
             rgba = (rgba[0], rgba[1], rgba[2], 0.45)       # çalıda saklanıyor
         pet = a.pet
@@ -661,6 +661,15 @@ class WorldView(Widget):
             bob = (self.game.play_time * 1.5 + a.uid) % 1.0
             pool.draw(zt, a.x + 6, top + bob * 8, zt.width / 2, zt.height / 2, (1, 1, 1, 1 - bob))
         if pet:
+            gear = pet.get("gear")
+            if gear:                                       # v1.0.0: fular / tasma görünür
+                from game.petgear import GEAR
+                h_ = top - a.y
+                for slot, k_ in (("cosmetic", 0.0), ("collar", 0.08)):
+                    iid = gear.get(slot)
+                    if iid:
+                        col = GEAR[iid].get("color", (0.55, 0.33, 0.18))
+                        pool.draw(self.sprites.white, a.x - 5, a.y + h_ * (0.42 - k_), 10, 3, col + (1,))
             p = self.game.player
             if (a.x - p.x) ** 2 + (a.y - p.y) ** 2 < 220 * 220:
                 self._tag(pool, a.x, top + 2, pet["name"], (0.7, 1, 0.7, 1))

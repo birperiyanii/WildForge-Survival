@@ -132,7 +132,8 @@ class ActorMixin:
         with self.acting(actor):
             return {"name": actor.name, "token": actor.token, "player": self.player.to_dict(),
                     "inventory": self.inventory.to_list(), "hotbar_index": self.hotbar_index,
-                    "combat": self.combat_dump(), "health": self.health.to_dict(), "craft_queue": self.craft_queue}
+                    "combat": self.combat_dump(), "health": self.health.to_dict(), "craft_queue": self.craft_queue,
+                    "stats": dict(getattr(actor, "stats", {}))}          # v1.0.0 kişisel istatistikler
 
     def _load_guest_state(self, a, d):
         st = a.state
@@ -152,6 +153,8 @@ class ActorMixin:
         st["craft_queue"] = [list(q) for q in d.get("craft_queue", [])]
         if d.get("health"):
             st["health"].load(d["health"])
+        if isinstance(d.get("stats"), dict):
+            a.stats = {k: float(v) for k, v in d["stats"].items() if isinstance(v, (int, float))}
 
     # ------------------------------------------------------------ misafir zaman adımı (Host)
     def update_guests(self, dt):

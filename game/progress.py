@@ -81,7 +81,9 @@ class ProgressMixin:
                 "cosmetics": sorted(self.cosmetics), "milestones": sorted(self.milestones)}
 
     def stat_add(self, key, n=1):
-        if getattr(self, "is_guest_turn", False):
+        if getattr(self, "is_guest_turn", False):           # v1.0.0: misafirin kişisel istatistiği ayrı tutulur
+            st = self._cur_actor.__dict__.setdefault("stats", {})
+            st[key] = st.get(key, 0.0) + n
             return
         st = self.__dict__.setdefault("stats", {})
         st[key] = st.get(key, 0.0) + n

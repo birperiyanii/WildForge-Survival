@@ -669,7 +669,7 @@ class World:
                     obj["data"]["site"] = self.site_at(tx, ty, t)
                 self._variant(obj)
                 self.objects[oid] = obj
-                self.tile_obj[(tx, ty)] = oid
+                self.layer_of(kind)[(tx, ty)] = oid       # v1.0.0: üretilen raylar zemin katmanında
                 ids.append(oid)
                 if kind in GLOW_KINDS:
                     self.glows.add(oid)
@@ -747,6 +747,8 @@ class World:
                 k = (obj["tx"], obj["ty"])
                 if self.tile_obj.get(k) == oid:
                     del self.tile_obj[k]
+                elif self.floors.get(k) == oid:
+                    del self.floors[k]
         del self.chunks[key]
 
     def ensure_chunks(self, px, py, load_r=2, keep_r=3, budget=1):

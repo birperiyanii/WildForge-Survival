@@ -7,7 +7,7 @@ import math
 
 from . import config as C
 from .biomes import (CAVE_WALLS, CAVE_FLOOR, DIRT_FLOOR, ANCIENT_FLOOR, SECRET_WALL, GAS_FLOOR, CRACKED, RUBBLE,
-                     ICE, BIOMES)
+                     ICE, BIOMES, WATER, DEEP, DEEP_FLOOR, CRYSTAL_FLOOR, MYCEL)
 from .config import TILE
 from .items import ITEMS
 from .nature import NATURE
@@ -72,9 +72,18 @@ class UndergroundMixin:
         old = self.depth
         if new_d == old:
             return False
-        if getattr(self, "is_guest_turn", False):
-            self.msg("Çok oyunculu Beta: katman değiştirmeyi dünya sahibi yapar; o geçince sen de geçersin.", 3)
-            return False
+        if getattr(self, "is_guest_turn", False):      # v1.0.0: misafir de geçidi kullanır, ikisi birlikte geçer
+            me = self.player
+            hp = self.actor_player(self.host_actor)
+            if (hp.x - me.x) ** 2 + (hp.y - me.y) ** 2 > (6 * TILE) ** 2:
+                self.msg("Katman değiştirmek için dünya sahibi yanında olmalı (6 karo); birlikte geçersiniz.", 3)
+                self.run_as(self.host_actor, self.msg, "%s geçitte seni bekliyor (katman değiştirmek için yanına git)."
+                            % self._cur_actor.name, 3)
+                return False
+            ok = self.run_as(self.host_actor, self.change_depth, new_d, tx, ty, portal)
+            if ok:
+                self.msg("Birlikte geçtiniz.", 2)
+            return ok
         if self.ride:
             self.stop_ride()
         dst = self.get_layer(new_d) if new_d > 0 else self.surface
@@ -226,6 +235,7 @@ class UndergroundMixin:
         self.drop_items({"stone": 1}, cx, cy)
         self.sound("crumble")
         self.layer_changed = True
+        self._flood_check(tx, ty)                      # v1.0.0 su baskını
         if t == SECRET_WALL:
             self.journal_event("Gizli oda bulundu (%d. katman)" % self.depth)
             self.msg("Duvarın ardında gizli bir oda var!", 3.5)
@@ -335,11 +345,52 @@ class UndergroundMixin:
             if self._collapse[key] <= 0:
                 del self._collapse[key]
                 self._collapse_at(*key)
+        # --- v1.0.0 su baskını: uyarıdan sonra açılan delikten su yayılır
+        fl = self.__dict__.setdefault("_flood", {})
+        for key in list(fl):
+            fl[key] -= dt
+            if fl[key] <= 0:
+                del fl[key]
+                self._flood_at(*key)
         # --- yeraltı sesleri
         self._drip_t -= dt
         if self._drip_t <= 0:
             self._drip_t = self.rng.uniform(6.0, 14.0)
             self.sound("drip")
+
+    def _flood_check(self, tx, ty):
+        """Yeraltı gölünün yanındaki duvar kazılırsa su sızar: önce uyarı, 3,5 sn sonra su yayılır."""
+        if self.depth < 2:
+            return
+        w = self.world
+        near = any(w.tile_at(x, y) in (WATER, DEEP) for y in range(ty - 2, ty + 3) for x in range(tx - 2, tx + 3)
+                   if (x, y) != (tx, ty))
+        if not near or (tx, ty) in self.__dict__.setdefault("_flood", {}):
+            return
+        self._flood[(tx, ty)] = 3.5
+        self.msg("Duvardan su sızıyor! Su baskını geliyor, geri çekil.", 3)
+        self.sound("drip")
+        self.burst((tx + 0.5) * TILE, (ty + 0.5) * TILE, (0.35, 0.55, 0.95), 6)
+
+    def _flood_at(self, cx, cy):
+        w = self.world
+        floors = (CAVE_FLOOR, DIRT_FLOOR, DEEP_FLOOR, ANCIENT_FLOOR, CRYSTAL_FLOOR, MYCEL)
+        p = self.player
+        ptx, pty = int(p.x // TILE), int(p.y // TILE)
+        seen, todo, n = {(cx, cy)}, [(cx, cy)], 0
+        while todo and n < 9:
+            x, y = todo.pop(0)
+            if w.tile_at(x, y) in floors and abs(x - ptx) + abs(y - pty) > 1 and w.obj_at(x, y) is None:
+                w.set_tile(x, y, WATER)
+                n += 1
+            for nx, ny in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)):
+                if (nx, ny) not in seen and w.tile_at(nx, ny) in floors + (WATER,):
+                    seen.add((nx, ny))
+                    todo.append((nx, ny))
+        self.layer_changed = True
+        if n:
+            self.msg("Su baskını! Geçidin bir kısmı suyla doldu.", 3)
+            self.sound("splash")
 
     def _collapse_at(self, cx, cy):
         w = self.world
@@ -488,6 +539,10 @@ class UndergroundMixin:
     def add_custom_marker(self):
         p = self.player
         n = sum(1 for m in self.map_markers if m["kind"] == "custom") + 1
+        if any(a.connected for a in getattr(self, "guests", {}).values()):      # v1.0.0: ortak işaret
+            self.share_marker(int(p.x // TILE), int(p.y // TILE), self.depth, "İşaret %d" % n, "Host")
+            self.msg("Ortak işaret bırakıldı (arkadaşın da görür).", 1.5)
+            return
         self.add_marker("İşaret %d" % n, "custom", int(p.x // TILE), int(p.y // TILE))
         self.msg("Haritaya işaret bırakıldı.", 1.5)
 

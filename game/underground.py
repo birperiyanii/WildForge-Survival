@@ -12,11 +12,12 @@ mağaralar genişler, tehlikeler ve kaynakların değeri artar."""
 import math
 
 from .biomes import (BIOMES, CAVE_FLOOR, CAVE_WALL, DIRT_FLOOR, CRYSTAL_FLOOR, ANCIENT_FLOOR, ANCIENT_WALL,
-                     SECRET_WALL, GAS_FLOOR, CRACKED, RUBBLE, DEEP_FLOOR, WATER, DEEP, ICE, LAVA, flora_pick)
+                     SECRET_WALL, GAS_FLOOR, CRACKED, RUBBLE, DEEP_FLOOR, WATER, DEEP, ICE, LAVA, MYCEL, flora_pick)
 from .config import TILE
 from .world import World, derive_seed, fbm, hash2
 
 MAX_DEPTH = 5
+CAVE_REV = 2          # 2: v1.0.0 mantar mağaraları, terk edilmiş madenler
 DEPTH_NAMES = {0: "Yüzey", 1: "Yüzey Altı", 2: "Sığ Madenler", 3: "Derin Mağaralar", 4: "Antik Yeraltı",
                5: "Özel Derinlik Bölgeleri"}
 
@@ -62,10 +63,55 @@ class CaveLayer(World):
         self.c_region = derive_seed(seed, "cave-regions")        # özel bölgeler katmanlar arası tutarlı
         self.c_secret = derive_seed(seed, k + "secret")
         self.c_hole = derive_seed(seed, k + "holes")
+        self.c_mush = derive_seed(seed, "cave-mushroom")           # v1.0.0 mantar mağaraları
+        self.c_mine = derive_seed(seed, k + "old-mines")           # v1.0.0 terk edilmiş madenler
         data = dict(saved or {})
         data["spawn_tile"] = [0, 0]                # yeraltında doğuş noktası aranmaz
+        # v1.0.0 mağara revizyonu: eski kayıtta keşfedilmiş chunk'lar eski kurallarla üretilmeye devam eder
+        if saved and saved.get("cave_rev", 1) < CAVE_REV:
+            self.old_chunks = {tuple(c) for c in saved.get("explored", [])}
+        else:
+            self.old_chunks = {tuple(c) for c in (saved or {}).get("cave_old", [])}
         super().__init__(seed, None, 0.0, saved=data)
         self.chunk_rev = {}
+
+    def new_gen(self, tx, ty):
+        return (tx >> 4, ty >> 4) not in self.old_chunks
+
+    def to_save(self):
+        d = super().to_save()
+        d["cave_rev"] = CAVE_REV
+        d["cave_old"] = sorted(list(c) for c in self.old_chunks)
+        return d
+
+    # ------------------------------------------------------------ v1.0.0 terk edilmiş maden koridorları
+    def mine_at(self, tx, ty):
+        """Sığ Madenler (2) ve Derin Mağaralar (3): 64x64 hücre başına en fazla bir düz koridor.
+        Dönüş: None ya da 'floor' / 'rail' / 'support' / 'chest' / 'cart_stop'."""
+        if self.depth not in (2, 3) or not self.new_gen(tx, ty):
+            return None
+        cs = 64
+        cx, cy = tx // cs, ty // cs
+        if hash2(self.c_mine, cx, cy) > 0.42:
+            return None
+        horiz = hash2(self.c_mine + 1, cx, cy) < 0.5
+        ln = 22 + int(hash2(self.c_mine + 2, cx, cy) * 18)
+        a0 = cx * cs + 6 if horiz else cy * cs + 6
+        b0 = (cy * cs + 12 + int(hash2(self.c_mine + 3, cx, cy) * 40)) if horiz else \
+             (cx * cs + 12 + int(hash2(self.c_mine + 3, cx, cy) * 40))
+        a, b = (tx, ty) if horiz else (ty, tx)
+        if not (a0 <= a < a0 + ln and b0 - 1 <= b <= b0 + 1):
+            return None
+        k = a - a0
+        if b == b0:
+            if k == ln - 1:
+                return "chest"
+            if k == 0:
+                return "cart_stop"
+            return "rail"
+        if k % 5 == 2:
+            return "support"
+        return "floor"
 
     # ------------------------------------------------------------ revizyon / biyom
     def rev_at(self, tx, ty):
@@ -76,6 +122,11 @@ class CaveLayer(World):
 
     def biome_at(self, tx, ty):
         d = self.depth
+        if 2 <= d <= 4 and self.new_gen(tx, ty):            # v1.0.0 mantar mağaraları (mantar ormanı altında sık)
+            m = fbm(self.c_mush, tx, ty, 110.0, 2)
+            surf = self.surface.biome_at(tx, ty) if self.surface is not None and m > 0.6 else None
+            if m > (0.6 if surf == "mushroom_forest" else 0.71):
+                return "mushroom_caverns"
         if d >= 3:
             r = self._stretch(fbm(self.c_region, tx, ty, 150.0, 2))
             if d == 5:
@@ -127,6 +178,8 @@ class CaveLayer(World):
         t, _ = self._secret_room(tx, ty)
         if t is not None:
             return t
+        if self.mine_at(tx, ty):
+            return DIRT_FLOOR                     # eski maden koridoru (ahşap destekli)
         d = self.depth
         n1 = fbm(self.c_a, tx, ty, 30.0 + 4 * d, 2)
         n2 = fbm(self.c_b, tx, ty, 19.0, 2)
@@ -153,6 +206,8 @@ class CaveLayer(World):
             return CRACKED
         if biome == "crystal_caverns":
             return CRYSTAL_FLOOR
+        if biome == "mushroom_caverns":
+            return MYCEL
         if frozen:
             return ICE
         if d == 1:
@@ -253,6 +308,9 @@ class CaveLayer(World):
             if (tx, ty) == (c[0] + 1, c[1]) and self.depth >= 4:
                 return "artifact_pile"
             return None
+        mine = self.mine_at(tx, ty)
+        if mine:
+            return {"rail": "rail", "support": "mine_support", "chest": "old_chest", "cart_stop": "rail_stop"}.get(mine)
         if self.depth == 3 and self.nest_at(tx, ty):
             return "spider_nest"                   # boss: Kraliçe Örümcek'in yuvası
         ore = self._vein(tx, ty)

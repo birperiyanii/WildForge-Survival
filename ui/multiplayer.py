@@ -748,6 +748,18 @@ class ChatPanel(ModalView):
             b.bind(on_release=lambda btn, t=e: setattr(self.inp, "text", self.inp.text + " " + t))
             emo.add_widget(b)
         root.add_widget(emo)
+        coop = BoxLayout(size_hint_y=None, height=dp(42), spacing=dp(4))   # v1.0.0 yardımlaşma
+        self.coop_btns = {}
+        for key, txt, fn in (("give", "Seçili Eşyayı Ver", lambda: self._coop("give")),
+                             ("heal", "Arkadaşını İyileştir", lambda: self._coop("heal")),
+                             ("mark", "Ortak İşaret Bırak", self._mark)):
+            b = IconButton("", txt, kind="green" if key != "mark" else "wood")
+            b.bind(on_release=lambda btn, f=fn: f())
+            coop.add_widget(b)
+            self.coop_btns[key] = b
+        root.add_widget(coop)
+        self.coop_lbl = Label(text="", color=MUTED, font_size=sp(12), size_hint_y=None, height=dp(18))
+        root.add_widget(self.coop_lbl)
         row = BoxLayout(size_hint_y=None, height=dp(48), spacing=dp(6))
         self.inp = wood_input("Mesaj yaz…")
         self.inp.bind(on_text_validate=lambda *a: self._send(self.inp.text))
@@ -760,6 +772,21 @@ class ChatPanel(ModalView):
         self._refresh()
         self._ev = Clock.schedule_interval(lambda dt: self._refresh(), 0.5)
         self.bind(on_dismiss=lambda *a: self._ev.cancel())
+
+    def _coop(self, action):
+        g = self.screen.game
+        if g is None:
+            return
+        g.coop_action(action, g.hotbar_index if action == "give" else -1)
+        if g.messages:
+            self.coop_lbl.text = g.messages[-1][0]
+
+    def _mark(self):
+        g = self.screen.game
+        if g is not None:
+            g.add_custom_marker()
+            if g.messages:
+                self.coop_lbl.text = g.messages[-1][0]
 
     def _send(self, text):
         if text.strip():

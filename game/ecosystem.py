@@ -265,7 +265,7 @@ class EcoMixin:
         self._seen_rare = set()
 
     # -------------------------------------------------------------- doğum
-    def eco_new(self, a, baby=False, variant=None):
+    def eco_new(self, a, baby=False, variant=None, genes=None):
         g = self.game
         rng = g.rng
         e = eco(a.kind)
@@ -282,6 +282,9 @@ class EcoMixin:
             a.hp *= b.get("hp", 1.0)
             a.speed_k = b.get("speed", 1.0)
             a.glow = bool(b.get("glow"))
+        from .genetics import wild_genes, apply_animal        # v1.0.0 kalıtsal özellikler
+        a.genes = genes or wild_genes(rng, self._climate_at(a.x, a.y))
+        apply_animal(a)
         if baby:
             a.age = "baby"
             a.grow = e["grow"] * DAY_LENGTH
@@ -681,12 +684,30 @@ class EcoMixin:
             self.birth(a, mate)
             return
 
+    def _climate_at(self, x, y):
+        from .seasons import climate_of
+        from .config import TILE as _T
+        try:
+            return climate_of(self.game.world.biome_at(int(x // _T), int(y // _T)))
+        except Exception:
+            return None
+
     def birth(self, mother, father=None, tamed_owner=None):
-        """Yavru doğar (kalıtsal özellik/genetik yok: yavru türün sıradan bir bireyidir)."""
+        """Yavru doğar. v1.0.0: ebeveynlerin özelliklerini (boyut, hız, dayanıklılık, verim, iklim uyumu) ve
+        birinin renk/kürk varyantını alır; küçük sapmalar ve nadiren belirgin bir değişim olur."""
         from .entities import Animal
+        from .genetics import inherit
         g = self.game
         b = Animal(mother.kind, mother.x + g.rng.uniform(-12, 12), mother.y + g.rng.uniform(-12, 12), g.rng)
-        self.eco_new(b, baby=True)
+        genes, rare = inherit(getattr(mother, "genes", None), getattr(father, "genes", None) if father else None,
+                              g.rng, climate=self._climate_at(mother.x, mother.y))
+        parents = [p for p in (mother, father) if p is not None]
+        r = g.rng.random()
+        variant = parents[0].variant if r < 0.45 else (parents[-1].variant if r < 0.9 else None)
+        self.eco_new(b, baby=True, variant=variant, genes=genes)
+        b.rare_gene = rare
+        if rare and _dist2(b.x, b.y, g.player.x, g.player.y) < 600 * 600:
+            g.msg("Yavru ebeveynlerinden belirgin biçimde farklı görünüyor (nadir özellik)!", 3)
         b.mother = mother.uid
         b.home = mother.home
         mother.breed_cd = 360.0

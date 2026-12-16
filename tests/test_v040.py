@@ -232,7 +232,8 @@ class TestEcosystem(unittest.TestCase):
         self.assertLess(counts.get("white", 0), 200)  # ~%2.5
         a = Animal("wolf", 0, 0, g.rng)
         hp0 = a.hp
-        g.animals.eco_new(a, variant="black")
+        neutral = {"size": 1.0, "hardy": 1.0, "speed": 1.0}          # v1.0.0: genler nötr olunca yalnız varyant
+        g.animals.eco_new(a, variant="black", genes=neutral)
         self.assertAlmostEqual(a.hp, hp0 * 1.12, places=3)
 
 

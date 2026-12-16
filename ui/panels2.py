@@ -446,12 +446,12 @@ class MapPanel(RefPanel):
                     x, y = self._to_screen(*self._px((tx_ + 0.5) * TILE, (ty_ + 0.5) * TILE))
                     if not (v.x - dp(40) <= x <= v.right + dp(40) and v.y - dp(20) <= y <= v.top + dp(20)):
                         continue
-                    r_ = {"village": 7, "quest": 6, "pet": 5, "npc": 3.5}[kind_]
+                    r_ = {"village": 7, "quest": 6, "pet": 5, "npc": 3.5, "player": 6}[kind_]
                     Color(0, 0, 0, 1)
                     Rectangle(pos=(x - dp(r_ + 1.5), y - dp(r_ + 1.5)), size=(dp(2 * r_ + 3), dp(2 * r_ + 3)))
                     Color(*col_)
                     Rectangle(pos=(x - dp(r_), y - dp(r_)), size=(dp(2 * r_), dp(2 * r_)))
-                    if kind_ in ("village", "quest", "pet") or self.zi >= 3:
+                    if kind_ in ("village", "quest", "pet", "player") or self.zi >= 3:
                         tex = self._label_tex(name_, col_)
                         Color(1, 1, 1, 1)
                         Rectangle(texture=tex, pos=(x - tex.width / 2, y + dp(r_ + 2)), size=tex.size)

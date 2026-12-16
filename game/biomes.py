@@ -423,6 +423,16 @@ BIOMES["frozen_caverns"] = dict(_UG, special=True, depth=3, **{
     "fauna": [("ice_beetle", 3), ("bat", 1), ("cave_lurker", 0.4)],
     "temp": -12, "danger": 4, "rare": ["Buz kristali"], "effects": {"hunger": 1.3}})
 
+BIOMES["mushroom_caverns"] = dict(_UG, special=True, depth=2, **{     # v1.0.0
+    "name": "Mantar Mağaraları", "theme": (120, 90, 150), "ground": [MYCEL],
+    "climate": (0.55, 0.85, 0.5), "weight": 0.1, "conditions": "Katman 2-4; mantar ormanlarının altında sık",
+    "rarity": "Nadir", "terrain": "Miselyum zemin, dev ve parlayan mantarlar, nemli hava",
+    "flora": {MYCEL: [("giant_mushroom", 0.03), ("glow_mushroom", 0.04), ("mushroom_purple", 0.03),
+                      ("mushroom", 0.03)]},
+    "resources": ["glowcap", "mushroom", "amethyst"], "rewards": ["glowcap"],
+    "fauna": [("glow_bug", 4), ("bat", 2), ("frog", 1)],
+    "temp": 16, "danger": 2, "rare": ["Dev parlayan mantar"], "effects": {}})
+
 for _b in BIOMES.values():
     _b.setdefault("flora", {})
     _b.setdefault("fauna", [])

@@ -1710,6 +1710,80 @@ class Tester(main.WildForgeApp):
         self.ok("v0.5.0 pencereleri kapandı", modal() is None and gs.panel is None)
         yield from self.v060(gs, g)
 
+    # ------------------------------------------------------------ v1.0.0: aksesuar, mağaralar, yangın
+    def v100(self, gs, g, shot, close_modal):
+        from game.entities import Animal
+        from game.config import TILE
+        from game import config as CC
+        p = g.player
+        a = Animal("horse", p.x + 40, p.y, g.rng)
+        g.animals.eco_new(a)
+        g.animals.animals.append(a)
+        g.make_pet(a)
+        for iid in ("pet_saddlebag", "pet_collar", "pet_bandana_red"):
+            g.inventory.add(iid, 1)
+        gs.open_pets()
+        yield 0.8
+        pm = modal()
+        self.ok("v1.0.0 Evcil Hayvanlar penceresi", pm is not None and pm.__class__.__name__ == "PetsPanel")
+        if pm is not None:
+            pm._select(a)
+            yield 0.4
+            yield from self.T(pm.btn_gear)
+            yield 0.5
+            self.ok("Evcil hayvan > Aksesuar sekmesi", pm.mode == "gear" and len(pm.gear_inv_btns) >= 3)
+            for _ in range(3):
+                if pm.gear_inv_btns:
+                    yield from self.T(pm.gear_inv_btns[0])
+                    yield 0.4
+            gear = a.pet.get("gear", {})
+            self.ok("Aksesuar takıldı (heybe, tasma, fular)", gear.get("body") == "pet_saddlebag" and
+                    gear.get("collar") == "pet_collar" and gear.get("cosmetic") == "pet_bandana_red")
+            shot("pet_gear")
+            yield from self.T(pm.gear_btns["collar"])
+            yield 0.4
+            self.ok("Aksesuar çıkarıldı (tasma)", "collar" not in a.pet["gear"] and g.inventory.count("pet_collar") == 1)
+            yield from close_modal()
+            yield 0.4
+        self.ok("v1.0.0 pencere kapandı", modal() is None)
+        shot("pet_gear_world")
+        # orman yangını
+        ftx, fty = int(p.x // TILE) + 4, int(p.y // TILE) + 1
+        for x in range(ftx, ftx + 3):
+            o = g.world.obj_at(x, fty)
+            if o:
+                g.world.remove_object(o)
+            g.world.place("tree", x, fty)
+        g.health.rain = 0.0
+        g.ignite(g.world.obj_at(ftx, fty), lightning=True)
+        for _ in range(4):
+            g.update_wildfire(1.0)
+            yield 0.3
+        self.ok("Orman yangını başladı", bool(g.burning_ids()))
+        shot("wildfire")
+        g._fire_state()["burn"].clear()
+        # mantar mağarası ve terk edilmiş maden
+        L = g.get_layer(2)
+        spot = next(((x, y) for r in range(0, 400, 6) for x, y in ((r, 0), (-r, 0), (0, r), (0, -r), (r, r))
+                     if L.biome_at(x, y) == "mushroom_caverns"), None)
+        self.ok("Mantar mağarası bulundu", spot is not None)
+        if spot:
+            g.change_depth(2, spot[0], spot[1])
+            yield 1.2
+            self.ok("2. katmana inildi (mantar mağarası)", g.depth == 2 and g.biome == "mushroom_caverns")
+            shot("mushroom_cave")
+            mine = next(((x, y) for y in range(-300, 300) for x in range(-300, 300, 2) if L.mine_at(x, y) == "rail"),
+                        None)
+            self.ok("Terk edilmiş maden koridoru bulundu", mine is not None)
+            if mine:
+                g.player.x, g.player.y = (mine[0] + 0.5) * TILE, (mine[1] + 1.5) * TILE
+                g.world.ensure_chunks(g.player.x, g.player.y, CC.CHUNK_LOAD_R, CC.CHUNK_KEEP_R, budget=99)
+                yield 1.2
+                shot("old_mine")
+            g.change_depth(0, int(g.player.x // TILE), int(g.player.y // TILE))
+            yield 0.8
+        self.ok("Yüzeye dönüldü", g.depth == 0)
+
     # ------------------------------------------------------------ v0.6.0: Yaratıcı Mod ve Acımasız yeni koşu
     def v060(self, gs, g):
         from game.modes import rules_for
@@ -1818,6 +1892,7 @@ class Tester(main.WildForgeApp):
         g.rules, g.mode = old_rules, old_mode
         gs.relayout()
         yield 0.3
+        yield from self.v100(gs, g, shot, close_modal)
         # ---- Acımasız: oyun bitti > Yeni Koşu
         g.rules = rules_for("brutal", g.options)
         g.mode = "brutal"

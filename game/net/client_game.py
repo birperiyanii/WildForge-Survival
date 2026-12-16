@@ -165,6 +165,13 @@ class ClientGame(Game):
                     self.open_campfire = obj
             elif ui.get("kind") == "craft":
                 self.open_craft = ui.get("station") or True
+        if isinstance(m.get("mk"), list):                     # v1.0.0 ortak harita işaretleri
+            own = [x for x in self.map_markers if not x.get("shared")]
+            for row in m["mk"][:40]:
+                if isinstance(row, list) and len(row) == 4 and all(isinstance(v, int) for v in row[:3]):
+                    own.append({"layer": row[0], "kind": "custom", "tx": row[1], "ty": row[2],
+                                "label": str(row[3])[:40], "shared": True})
+            self.map_markers[:] = own
         if session.host_peer is not None and isinstance(m.get("host"), dict):
             session.host_peer.apply(m["host"])
         session.rtt_host = m.get("ping")
@@ -392,6 +399,24 @@ class ClientGame(Game):
         self._dodge_v = (dx * DODGE_DIST / 0.22, dy * DODGE_DIST / 0.22)
         self.sound("dodge")
         return self._rpc("dodge", max(-1.0, min(1.0, float(dx))), max(-1.0, min(1.0, float(dy))))
+
+    def add_custom_marker(self):
+        p = self.player
+        n = sum(1 for m in self.map_markers if m["kind"] == "custom") + 1
+        self._rpc("mark", int(p.x // TILE), int(p.y // TILE), int(getattr(self, "depth", 0)), "İşaret %d" % n)
+        self.msg("Ortak işaret gönderildi.", 1.5)
+
+    def coop_action(self, action, slot=-1):
+        self._rpc("coop", action, int(slot))
+        return True
+
+    def map_points(self):
+        out = super().map_points()
+        hp = getattr(getattr(self, "session", None), "host_peer", None)
+        if hp is not None and getattr(hp, "layer", 0) == getattr(self, "depth", 0):
+            out.append((int(hp.x // TILE), int(hp.y // TILE), getattr(hp, "name", "Host"), (0.45, 0.8, 1.0, 1),
+                        "player"))
+        return out
 
     def respawn(self):
         self.dead = False                   # iyimser: Host onaylayınca durum gelir

@@ -1464,7 +1464,8 @@ class TestV010(unittest.TestCase):
         from game.biomes import BIOMES
         surface = [b for b in BIOMES.values() if not b.get("underground")]
         self.assertEqual(sum(1 for b in surface if not b["special"]), 12)
-        self.assertEqual(sum(1 for b in BIOMES.values() if b["special"]), 14)
+        # 12 yüzey özel biyomu + 3 yeraltı (Kristal, Donmuş, v1.0.0 Mantar Mağaraları)
+        self.assertEqual(sum(1 for b in BIOMES.values() if b["special"]), 15)
         w = World(55)
         counts = {}
         for x in range(-6000, 6000, 61):

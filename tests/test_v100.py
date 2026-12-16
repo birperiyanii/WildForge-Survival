@@ -1,0 +1,289 @@
+"""v1.0.0: genetik ve kalıtım, tohum soyları, evcil hayvan aksesuarları, mantar mağaraları, terk edilmiş
+madenler, su baskını, iki oyunculu yardımlaşma (eşya verme, iyileştirme, ayağa kaldırma), ortak işaretler."""
+import os
+import random
+import sys
+import unittest
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+from game.config import TILE
+from game.entities import Animal, AnimalManager
+from game.game_state import Game
+from game import genetics as GN
+
+
+class Genetics(unittest.TestCase):
+    def test_inherit_average_and_bounds(self):
+        rng = random.Random(1)
+        a = {k: 1.3 for k, _ in GN.ANIMAL_TRAITS}
+        b = {k: 0.9 for k, _ in GN.ANIMAL_TRAITS}
+        rares = 0
+        for _ in range(400):
+            c, rare = GN.inherit(a, b, rng)
+            rares += rare
+            for k, _ in GN.ANIMAL_TRAITS:
+                self.assertTrue(GN.LO <= c[k] <= GN.HI)
+            if not rare:
+                self.assertAlmostEqual(c["speed"], 1.1, delta=0.12)
+        self.assertTrue(0 < rares < 60)                   # nadir değişim ara sıra olur
+
+    def test_birth_inherits_and_saves(self):
+        g = Game(seed=3, mode="peaceful")
+        am = g.animals
+        p = g.player
+        m = Animal("sheep", p.x + 40, p.y, g.rng)
+        f = Animal("sheep", p.x + 60, p.y, g.rng)
+        am.eco_new(m, genes={k: 1.3 for k, _ in GN.ANIMAL_TRAITS})
+        am.eco_new(f, genes={k: 1.3 for k, _ in GN.ANIMAL_TRAITS})
+        b = am.birth(m, f)
+        self.assertGreater(b.genes["size"], 1.15)
+        self.assertGreater(b.size_k, 1.0)
+        d = b.to_dict()
+        b2 = AnimalManager.animal_from(d, g.rng)
+        self.assertEqual(b2.genes, b.genes)
+        self.assertAlmostEqual(b2.speed_k, b.speed_k, places=3)
+
+    def test_wild_animals_have_genes(self):
+        g = Game(seed=4, mode="infinite")
+        for _ in range(30):
+            g.update(0.1, 0, 0)
+        self.assertTrue(all(getattr(a, "genes", None) for a in g.animals.animals))
+
+    def test_plant_lineage(self):
+        g = Game(seed=5, mode="peaceful")
+        p = g.player
+        tx, ty = int(p.x // TILE) + 2, int(p.y // TILE)
+        obj = g.world.place("farmland", tx, ty)
+        g.inventory.add("seed_wheat", 3)
+        g.hotbar_index = next(i for i, s in enumerate(g.inventory.slots) if s and s[0] == "seed_wheat")
+        self.assertTrue(g.plant(obj, "seed_wheat"))
+        self.assertIn("gn", obj["data"])
+        obj["data"]["gn"] = {k: 1.3 for k, _ in GN.PLANT_TRAITS}
+        obj["data"]["g"] = 1.0
+        g.harvest(obj)
+        self.assertGreater(g.seed_genes["wheat"]["amount"], 1.1)     # ebeveyn bitkiden soya geçti
+        g2 = Game.from_save(g.to_save())
+        self.assertEqual(g2.seed_genes["wheat"], g.seed_genes["wheat"])
+
+
+class PetGear(unittest.TestCase):
+    def setUp(self):
+        self.g = Game(seed=6, mode="peaceful")
+        p = self.g.player
+        self.a = Animal("horse", p.x + 30, p.y, self.g.rng)
+        self.g.animals.eco_new(self.a)
+        self.g.animals.animals.append(self.a)
+        self.g.make_pet(self.a)
+
+    def _give(self, iid):
+        self.g.inventory.add(iid, 1)
+        return next(i for i, s in enumerate(self.g.inventory.slots) if s and s[0] == iid)
+
+    def test_recipes_and_items(self):
+        from game.recipes import RECIPE_BY_ID
+        from game.items import ITEMS
+        for iid in ("pet_collar", "pet_leash", "pet_harness", "pet_saddlebag", "pet_bandana_red"):
+            self.assertIn(iid, ITEMS)
+            r = RECIPE_BY_ID[iid]
+            self.assertTrue(all(k in ITEMS for k in r["needs"]))
+
+    def test_equip_unequip_pack(self):
+        g, a = self.g, self.a
+        n0 = len(a.pet["pack"])
+        self.assertTrue(g.pet_equip_gear(a, self._give("pet_saddlebag")))
+        self.assertEqual(len(a.pet["pack"]), n0 + 4)
+        a.pet["pack"][-1] = ["stone", 3]
+        self.assertFalse(g.pet_unequip_gear(a, "body"))            # dolu yuva: çıkarılamaz, eşya kaybolmaz
+        a.pet["pack"][-1] = None
+        self.assertTrue(g.pet_unequip_gear(a, "body"))
+        self.assertEqual(len(a.pet["pack"]), n0)
+        self.assertEqual(g.inventory.count("pet_saddlebag"), 1)
+
+    def test_saddlebag_only_mounts(self):
+        g = self.g
+        d = Animal("rabbit", g.player.x, g.player.y, g.rng)
+        g.animals.eco_new(d)
+        g.animals.animals.append(d)
+        g.make_pet(d)
+        self.assertFalse(g.pet_equip_gear(d, self._give("pet_saddlebag")))
+
+    def test_collar_leash_harness(self):
+        g, a = self.g, self.a
+        g.pet_equip_gear(a, self._give("pet_collar"))
+        self.assertEqual(g.gear_loyalty_floor(a), 30.0)
+        g.pet_equip_gear(a, self._give("pet_harness"))
+        self.assertAlmostEqual(g.gear_mount_k(a), 1.08)
+        g.pet_equip_gear(a, self._give("pet_leash"))
+        a.pet["cmd"] = "follow"
+        a.x = g.player.x + 40 * TILE
+        g.pet_gear_tick(a, 0.1)
+        self.assertLess(abs(a.x - g.player.x), 3 * TILE)
+        d = g.pets_dump()
+        self.assertIn("gear", [x for x in d if x.get("kind") == "horse"][0].get("pet", {}))
+
+
+class Underground(unittest.TestCase):
+    def test_mushroom_caverns_and_mines(self):
+        g = Game(seed=7, mode="infinite")
+        L = g.get_layer(2)
+        biomes = {L.biome_at(x, y) for x in range(-300, 300, 6) for y in range(-300, 300, 6)}
+        self.assertIn("mushroom_caverns", biomes)
+        kinds = set()
+        for y in range(-260, 260):
+            for x in range(-260, 260, 1):
+                m = L.mine_at(x, y)
+                if m:
+                    kinds.add(m)
+        self.assertTrue({"rail", "support", "chest"} <= kinds)
+
+    def test_old_explored_chunks_keep_old_generation(self):
+        g = Game(seed=7, mode="infinite")
+        L = g.get_layer(2)
+        d = L.to_save()
+        d.pop("cave_rev")
+        d["explored"] = [[x, y] for x in range(-20, 20) for y in range(-20, 20)]
+        from game.underground import CaveLayer
+        old = CaveLayer(7, 2, surface=g.world, saved=d)
+        self.assertFalse(any(old.mine_at(x, y) for x in range(-300, 300) for y in range(-300, 300, 3)))
+        self.assertIn("cave_old", old.to_save())
+
+    def test_flood_warning_then_water(self):
+        from game.biomes import WATER, CAVE_WALL, CAVE_FLOOR
+        g = Game(seed=8, mode="infinite")
+        g.change_depth(2, int(g.player.x // TILE), int(g.player.y // TILE))
+        w = g.world
+        tx, ty = int(g.player.x // TILE) + 4, int(g.player.y // TILE)
+        for x in range(tx - 3, tx + 6):
+            for y in range(ty - 3, ty + 4):
+                w.set_tile(x, y, CAVE_FLOOR)
+                o = w.obj_at(x, y)
+                if o:
+                    w.remove_object(o)
+        w.set_tile(tx + 2, ty, WATER)
+        w.set_tile(tx, ty, CAVE_WALL)
+        g._flood_check(tx, ty)
+        self.assertIn((tx, ty), g._flood)
+        for _ in range(45):
+            g.update(0.1, 0, 0)
+        n = sum(1 for x in range(tx - 3, tx + 6) for y in range(ty - 3, ty + 4) if w.tile_at(x, y) == WATER)
+        self.assertGreater(n, 2)
+
+
+class Wildfire(unittest.TestCase):
+    def test_burn_spread_recover_and_save(self):
+        from game.nature import TREE_KINDS
+        g = Game(seed=12, mode="infinite")
+        w = g.world
+        p = g.player
+        tx, ty = int(p.x // TILE) + 6, int(p.y // TILE)
+        for x in range(tx, tx + 3):
+            o = w.obj_at(x, ty)
+            if o:
+                w.remove_object(o)
+            w.place("tree", x, ty)
+        o = w.obj_at(tx, ty)
+        g.health.rain = 0.0
+        self.assertTrue(g.ignite(o))
+        g.rng.seed(1)
+        for _ in range(40):
+            g.update_wildfire(1.0)
+        self.assertEqual(o["kind"], "dead_tree")
+        st = g._fire_state()
+        self.assertIn(o["id"], st["recover"])
+        g2 = Game.from_save(g.to_save())
+        self.assertIn(o["id"], g2.world.fires["recover"])
+        g.day += 6
+        g.update_wildfire(1.0)
+        self.assertIn(o["kind"], TREE_KINDS)                      # yangın sonrası yeniden yeşerdi
+
+    def test_rain_and_water_extinguish(self):
+        g = Game(seed=13, mode="infinite")
+        w = g.world
+        ftx, fty = g.front_tile()
+        o = w.obj_at(ftx, fty)
+        if o:
+            w.remove_object(o)
+        o = w.place("tree", ftx, fty)
+        g.ignite(o)
+        g.inventory.add("bowl_water", 1)
+        g.hotbar_index = next(i for i, s in enumerate(g.inventory.slots) if s and s[0] == "bowl_water")
+        g.use_selected()
+        self.assertFalse(g.burning_ids())
+        self.assertEqual(o["kind"], "tree")
+
+
+class Coop(unittest.TestCase):
+    def setUp(self):
+        self.g = Game(seed=9, mode="infinite")
+        self.guest = self.g.new_guest("Ayşe", "tok")
+
+    def test_give_item_no_dupe(self):
+        g = self.g
+        g.inventory.add("stone", 7)
+        i = next(k for k, s in enumerate(g.inventory.slots) if s and s[0] == "stone")
+        before = g.inventory.count("stone")
+        self.assertTrue(g.coop_action("give", i))
+        gi = self.guest.state["inventory"]
+        self.assertEqual(gi.count("stone"), 7)
+        self.assertEqual(g.inventory.count("stone"), before - 7)
+
+    def test_give_too_far(self):
+        g = self.g
+        self.guest.state["player"].x += 20 * TILE
+        g.inventory.add("stone", 2)
+        i = next(k for k, s in enumerate(g.inventory.slots) if s and s[0] == "stone")
+        self.assertFalse(g.coop_action("give", i))
+
+    def test_heal_and_revive_guest(self):
+        g = self.g
+        gp = self.guest.state["player"]
+        gp.health = 40
+        g.inventory.add("bandage", 2)
+        self.assertTrue(g.coop_action("heal"))
+        self.assertGreater(gp.health, 40)
+        self.guest.state["dead"] = True
+        self.assertTrue(g.coop_action("heal"))
+        self.assertFalse(self.guest.state["dead"])
+
+    def test_guest_heals_host_via_acting(self):
+        g = self.g
+        g.player.health = 30
+        g.run_as(self.guest, lambda: g.inventory.add("health_potion", 1))
+        self.assertTrue(g.run_as(self.guest, g.coop_action, "heal"))
+        self.assertGreater(g.player.health, 30)
+
+    def test_shared_markers(self):
+        g = self.g
+        self.assertTrue(g.share_marker(5, 6, 0, "Maden", "Ayşe"))
+        self.assertFalse(g.share_marker(5, 6, 0, "Maden", "Ayşe"))
+        self.assertFalse(g.share_marker(5, 6, 9, "x", "Ayşe"))           # geçersiz katman
+        self.assertEqual(g.shared_markers_rows()[-1][:3], [0, 5, 6])
+        g.add_custom_marker()
+        self.assertEqual(len(g.shared_markers_rows()), 2)                 # misafir varken Host işareti de ortak
+
+    def test_guest_layer_travel_together(self):
+        g = self.g
+        tx, ty = int(g.player.x // TILE), int(g.player.y // TILE)
+        self.assertTrue(g.run_as(self.guest, g.change_depth, 1, tx, ty))
+        self.assertEqual(g.depth, 1)
+        gp = self.guest.state["player"]
+        self.assertLess(abs(gp.x - g.player.x), 4 * TILE)
+        self.guest.state["player"].x += 30 * TILE                       # uzaktaysa geçemez
+        self.assertFalse(g.run_as(self.guest, g.change_depth, 0, tx, ty))
+        self.assertEqual(g.depth, 1)
+
+    def test_guest_personal_stats(self):
+        g = self.g
+        g.run_as(self.guest, g.stat_add, "harvested", 3)
+        self.assertEqual(self.guest.stats["harvested"], 3)
+        self.assertNotEqual(g.stats.get("harvested"), 3)
+        self.assertEqual(g.guest_dump(self.guest)["stats"]["harvested"], 3)
+
+    def test_partner_on_map(self):
+        pts = self.g.map_points()
+        self.assertTrue(any(p[4] == "player" and p[2] == "Ayşe" for p in pts))
+
+
+if __name__ == "__main__":
+    unittest.main()

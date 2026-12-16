@@ -137,7 +137,10 @@ class FarmMixin:
             self.msg("%s burada yetişmez: %s." % (CROPS[crop]["name"], why), 2.5)
             return False
         self.inventory.remove_from_slot(self.hotbar_index, 1)
-        d.update({"crop": crop, "g": 0.0, "sick": False, "t": self.play_time, "day": self.day})
+        from .genetics import plant_genes
+        store = self.__dict__.setdefault("seed_genes", {})          # v1.0.0: tohum soyu
+        d.update({"crop": crop, "g": 0.0, "sick": False, "t": self.play_time, "day": self.day,
+                  "gn": dict(plant_genes(store, crop)), "st": []})
         self.sound("place")
         self.stat_add("planted", 1)
         self.floater((obj["tx"] + 0.5) * TILE, (obj["ty"] + 1) * TILE,
@@ -223,12 +226,26 @@ class FarmMixin:
                 extra.append("hastalıklı (budama makası)")
             if why:
                 extra.append(why)
-            self.msg(st + ((" · " + ", ".join(extra)) if extra else ""), 2.5)
+            from .genetics import notable, PLANT_TRAITS
+            nt = notable(d.get("gn"), PLANT_TRAITS)
+            if nt:
+                extra.append(nt)
+            self.msg(st + ((" · " + ", ".join(extra)) if extra else ""), 3)
             return True
         item, lo, hi = c["yield"]
         n = self.rng.randint(lo, hi) + (1 if tool == "sickle" else 0) + (1 if d.get("f", 0) > 0 else 0)
         if d.get("sick"):
             n = max(1, n // 2)
+        gn = d.get("gn") or {}
+        n = max(1, int(n * gn.get("amount", 1.0) + self.rng.random()))      # v1.0.0: kalıtsal ürün miktarı
+        if gn.get("fruit", 1.0) >= 1.1 and self.rng.random() < (gn["fruit"] - 1.0) * 2.5:
+            n += 1                                                         # iri ürün
+        from .genetics import plant_harvested, notable, PLANT_TRAITS
+        child, rare = plant_harvested(self.__dict__.setdefault("seed_genes", {}), crop, gn, self.rng,
+                                      d.get("st", ()))
+        nt = notable(child, PLANT_TRAITS)
+        if rare or nt:
+            self.msg("%s tohum soyu: %s%s" % (c["name"], nt or "dengeli", " (nadir değişim!)" if rare else ""), 3)
         drops = {item: n}
         if self.rng.random() < (0.85 if not c.get("regrow") else 0.35):
             drops["seed_" + crop] = 1 + (1 if self.rng.random() < 0.3 else 0)
@@ -276,16 +293,28 @@ class FarmMixin:
             if rain and not roof:
                 d["w"] = now + DAY_LENGTH * 0.4
             watered = d.get("w", -1) >= now
-            fit, _ = self.crop_fit(d["crop"], o)
+            fit, why = self.crop_fit(d["crop"], o)
             if fit <= 0.0:
                 continue                             # mevsim dışı: büyümez (bekler)
+            gn = d.get("gn") or {}
+            st = d.setdefault("st", [])
+            if fit < 1.0 and why and ("soğuk" in why or "kış" in why):     # v1.0.0: soğuk dayanımı
+                fit = min(1.0, fit * gn.get("cold", 1.0))
+                if "cold" not in st:
+                    st.append("cold")
+            ck = crop_k
+            if ck < 1.0:                                                   # kuraklık dayanımı
+                ck = min(1.0, ck * gn.get("drought", 1.0))
+                if "drought" not in st:
+                    st.append("drought")
             rate = 1.0 / (CROPS[d["crop"]]["days"] * DAY_LENGTH)
             rate *= fit * (1.0 if watered else 0.2) * (1.5 if d.get("f", 0) > 0 else 1.0)
             rate *= 0.3 if d.get("sick") else 1.0
-            rate *= crop_k
+            rate *= ck * gn.get("grow", 1.0)
             before = stage_of(d["g"])
             d["g"] = min(1.0, d["g"] + rate * el)
-            if not watered and not d.get("sick") and d["g"] < 1.0 and self.rng.random() < 0.0025 * el:
+            if not watered and not d.get("sick") and d["g"] < 1.0 and \
+                    self.rng.random() < 0.0025 * el * (2.0 - gn.get("disease", 1.0)):
                 d["sick"] = True                    # bakımsız (susuz) bitki hastalanabilir / zararlı
             if stage_of(d["g"]) == 3 and before < 3:
                 w.__dict__.setdefault("dirty_objs", set()).add(oid)
@@ -317,6 +346,8 @@ class FarmMixin:
         if fa.get("needs"):
             self.inventory.remove(fa["needs"], 1)
         n = self.rng.randint(*fa["n"])
+        gy = (getattr(a, "genes", None) or {}).get("yield", 1.0)       # v1.0.0: kalıtsal ürün verimi
+        n = max(1, int(n * gy + self.rng.random()))                    # olasılıklı yuvarlama
         drops = {fa["item"]: n}
         ex = fa.get("extra")
         if ex and self.rng.random() < ex[1]:

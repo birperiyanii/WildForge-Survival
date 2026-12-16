@@ -500,7 +500,7 @@ class PetMixin:
         if a is None:
             return 1.0
         m = eco(a.kind)["mount"]
-        k = m["speed"] * a.speed_k
+        k = m["speed"] * a.speed_k * self.gear_mount_k(a)
         if a.hunger < 10 or a.energy < 15:
             k = 1.0 + (k - 1.0) * 0.4
         return k
@@ -596,13 +596,14 @@ class PetMixin:
         a.love = max(0.0, a.love - dt)
         a.breed_cd = max(0.0, a.breed_cd - dt)
         self._pet_needs(a, dt)
+        self.pet_gear_tick(a, dt)                      # v1.0.0 aksesuarlar (kayış)
         if pt.get("ko"):
             pt["ko"] = max(0.0, pt["ko"] - dt)
             a.vx = a.vy = 0.0
             a.state = "ko"
             if pt["ko"] <= 0:
                 a.hp = self.pet_max_hp(a) * 0.25
-                pt["loyalty"] = max(0.0, pt["loyalty"] - 3)
+                pt["loyalty"] = max(self.gear_loyalty_floor(a), pt["loyalty"] - 3)
                 a.state = "idle"
                 self.msg("%s kendine geldi." % pt["name"], 2.5)
             return
@@ -739,7 +740,8 @@ class PetMixin:
             a._pt = 0.0
             pt = a.pet
             if a.hunger <= 0 or a.thirst <= 0:
-                pt["loyalty"] = max(0.0, pt["loyalty"] - 0.5)
+                pt["loyalty"] = max(self.gear_loyalty_floor(a),
+                                    pt["loyalty"] - (0.25 if self.gear_loyalty_floor(a) else 0.5))
             elif a.hunger > 50 and a.thirst > 40:
                 pt["loyalty"] = min(100.0, pt["loyalty"] + 0.05)
                 if not pt.get("ko"):

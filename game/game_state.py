@@ -27,6 +27,9 @@ from . import items_v050 as _items_v050     # noqa: F401  (v0.5.0 eşya/tarif ka
 from .seasons import SeasonMixin
 from .farming import FarmMixin, CROPS, FARM_ANIMALS
 from .creative import CreativeMixin
+from .petgear import PetGearMixin
+from .coop import CoopMixin
+from .wildfire import WildfireMixin
 from .fishing import FishingMixin
 from .archaeology import ExploreMixin, DISPLAYS
 from .progress import ProgressMixin
@@ -56,7 +59,7 @@ DIRS = {"up": (0, 1), "down": (0, -1), "left": (-1, 0), "right": (1, 0)}
 
 
 class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, VillageMixin, SeasonMixin, FarmMixin,
-           FishingMixin, ExploreMixin, ProgressMixin, TransportMixin, CreativeMixin):
+           FishingMixin, ExploreMixin, ProgressMixin, TransportMixin, CreativeMixin, PetGearMixin, CoopMixin, WildfireMixin):
     def __init__(self, seed=None, mode="infinite", name=None, options=None):
         self.seed = parse_seed(seed)
         self.mode = mode if mode in MODES else "infinite"
@@ -306,6 +309,7 @@ class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, Villa
             self.update_status()
             self.update_journal()
             self.update_seasons()
+            self.update_wildfire(1.0)                 # v1.0.0 orman yangını ve toparlanma
             self._v050_second()
             self._scan_markers()
         self._update_fx(dt)
@@ -1094,6 +1098,12 @@ class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, Villa
         if self.fishing:
             self.reel()
             return
+        if it == "bowl_water" and self.world.__dict__.get("fires", {}).get("burn"):   # v1.0.0: yangın söndür
+            ftx, fty = self.front_tile()
+            if self.extinguish_at(ftx, fty, 1):
+                self.inventory.remove_from_slot(self.hotbar_index, 1)
+                self.inventory.add("wooden_bowl", 1)
+                return
         if info.get("use") == "fish":
             self.start_fishing()
             return
@@ -2035,6 +2045,9 @@ class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, Villa
             "health": self.health.to_dict(),
             "villages": self.villages_dump(),
             "pets": self.pets_dump(),
+            "seed_genes": self.__dict__.get("seed_genes", {}),
+            "fires": self.fires_dump() if getattr(self, "depth", 0) == 0 or not hasattr(self, "surface")
+            else {"burn": {}, "recover": dict(self.surface.__dict__.get("fires", {}).get("recover", {}))},
             "v050": self.v050_dump(),
             "eco": {"hunted": [[k[0], k[1], v] for k, v in self.animals.hunted.items()],
                     "rare": sorted(self.animals._seen_rare)},
@@ -2110,6 +2123,16 @@ class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, Villa
         g.saved_guests = {k: v for k, v in data.get("guests", {}).items() if isinstance(v, dict)}
         g._init_villages(data.get("villages", {}))
         g._init_pets(data.get("pets", []))
+        fd = data.get("fires")
+        if isinstance(fd, dict):                       # v1.0.0 yangın / toparlanma (yüzey dünyası)
+            sw = getattr(g, "surface", None) or g.world
+            sw.fires = {"burn": {k: float(v) for k, v in fd.get("burn", {}).items()},
+                        "recover": {k: v for k, v in fd.get("recover", {}).items() if isinstance(v, dict)}, "n": 0}
+        sg = data.get("seed_genes")
+        if isinstance(sg, dict):                       # v1.0.0 tohum soyları
+            from .genetics import _clamp
+            g.seed_genes = {c: {k: _clamp(float(v)) for k, v in gd.items() if isinstance(v, (int, float))}
+                            for c, gd in sg.items() if isinstance(gd, dict)}
         g.fishing = None
         g._init_v050(data.get("v050"))
         if data.get("_rebuild_regrow"):

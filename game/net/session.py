@@ -592,7 +592,7 @@ class HostSession:
            "campfire_action": (str, str), "upgrade": (list, str), "repair": (list,), "dodge": (float, float),
            "respawn": (), "close_ui": (), "creative_supply": (), "build": (str, int, int, int),
            "build_remove": (int, int), "set_hotbar": (int,), "use_slot": (int,), "destroy_slot": (int,),
-           "equip_to": (int, str)}
+           "equip_to": (int, str), "coop": (str, int), "mark": (int, int, int, str)}
 
     def _rpc(self, name, args):
         g = self.g
@@ -619,7 +619,14 @@ class HostSession:
         perms = self.perms
         if st["dead"] and name != "respawn":
             return
+        if name == "mark":                                 # v1.0.0 ortak harita işareti
+            g.share_marker(conv[0], conv[1], conv[2], conv[3], a.name)
+            return
         with g.acting(a):
+            if name == "coop":                             # v1.0.0 eşya ver / iyileştir (sunucuda doğrulanır)
+                if conv[0] in ("give", "heal") and (conv[0] != "give" or 0 <= conv[1] < inv_n):
+                    g.coop_action(conv[0], conv[1])
+                return
             if name == "interact":
                 if self._interact_allowed():
                     g.interact()
@@ -879,7 +886,7 @@ class HostSession:
               if abs(f[0] - px) < rx and abs(f[1] - py) < ry][-12:]
         self.conn.send({"t": "state", "tm": round(g.time, 5), "day": g.day, "pt": round(g.play_time, 2),
                         "depth": getattr(g, "depth", 0), "me": me, "host": host, "an": an, "dr": dr, "bo": bo,
-                        "pr": pr, "fl": fl, "ping": round((self.rtt or 0) * 1000),
+                        "pr": pr, "fl": fl, "ping": round((self.rtt or 0) * 1000), "mk": g.shared_markers_rows(),
                         "np": [npc_row(n) for n in getattr(g, "active_npcs", [])
                                if abs(n.x - px) < rx and abs(n.y - py) < ry][:14]})
 

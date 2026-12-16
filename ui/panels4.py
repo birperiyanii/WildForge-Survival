@@ -399,7 +399,7 @@ class PetsPanel(BasePanel):
         e = eco(a.kind)
         sp_ = self.screen.sprites
         tex = sp_.tex.get("%s@%s_0" % (a.kind, a.variant)) if a.variant else None
-        if self.mode in ("pack", "rename"):
+        if self.mode in ("pack", "rename", "gear"):
             head = BoxLayout(size_hint_y=None, height=dp(70), spacing=dp(8))
             head.add_widget(tex_image(tex or sp_.tex.get("%s_0" % a.kind), (dp(80), dp(64))))
             self.head_lbl = wrap_label("", 14, h=dp(66))
@@ -409,6 +409,8 @@ class PetsPanel(BasePanel):
             self._bars(bars=False)
             if self.mode == "pack":
                 self._pack_view(a)
+            elif self.mode == "gear":
+                self._gear_view(a)
             else:
                 self._rename_view(a)
             return
@@ -451,6 +453,11 @@ class PetsPanel(BasePanel):
             b = flat_button("Çanta (%d)" % e["pack"], style="wood", size_hint_y=None, height=dp(42), font_size=sp(13))
             b.bind(on_release=lambda *x: self._mode("pack"))
             grid.add_widget(b)
+        b = flat_button("Aksesuar (%d)" % len(a.pet.get("gear", {})), style="wood", size_hint_y=None, height=dp(42),
+                        font_size=sp(13))
+        b.bind(on_release=lambda *x: self._mode("gear"))          # v1.0.0 tasma, kayış, koşum, heybe, fular
+        grid.add_widget(b)
+        self.btn_gear = b
         b = flat_button("Yeniden Adlandır", style="wood", size_hint_y=None, height=dp(42), font_size=sp(13))
         b.bind(on_release=lambda *x: self._mode("rename"))
         grid.add_widget(b)
@@ -475,8 +482,11 @@ class PetsPanel(BasePanel):
             from game.ecosystem import variant_info
             vi = variant_info(a.kind, a.variant)
             v = "  ·  [color=e0c0ff]%s[/color]" % vi[1] if vi else ""
-        self.head_lbl.text = "[b]%s[/b] · %s%s · %s\n%s\n[color=a0a0a0]Yetenekler: %s[/color]" % (
-            a.pet["name"], a.spec["name"], v, "Yavru" if a.age == "baby" else "Yetişkin", g.pet_status(a), helpers)
+        from game.genetics import notable
+        gtxt = notable(getattr(a, "genes", None)) or "dengeli"
+        self.head_lbl.text = "[b]%s[/b] · %s%s · %s\n%s\n[color=a0a0a0]Yetenekler: %s · Özellikler: %s[/color]" % (
+            a.pet["name"], a.spec["name"], v, "Yavru" if a.age == "baby" else "Yetişkin", g.pet_status(a), helpers,
+            gtxt)
         self.bar_box.clear_widgets()
         if not bars:
             return
@@ -509,6 +519,49 @@ class PetsPanel(BasePanel):
         b = flat_button("Geri", style="wood", size_hint_y=None, height=dp(40))
         b.bind(on_release=lambda *x: self._mode("main"))
         self.detail.add_widget(b)
+
+    def _gear_view(self, a):
+        """v1.0.0: takılı aksesuarlar (dokun = çıkar) ve çantadaki aksesuarlar (dokun = tak)."""
+        from game.petgear import GEAR, SLOT_NAMES
+        g = self.game
+        gear = a.pet.setdefault("gear", {})
+        self.detail.add_widget(Label(text="Takılı aksesuarlar (dokun = çıkar)", size_hint_y=None, height=dp(22),
+                                     color=GOLD_TXT))
+        row = GridLayout(cols=4, spacing=dp(6), size_hint_y=None, height=dp(48))
+        self.gear_btns = {}
+        for slot, nm in SLOT_NAMES.items():
+            iid = gear.get(slot)
+            b = flat_button("%s: %s" % (nm, GEAR[iid]["name"] if iid else "boş"),
+                            style="green" if iid else "wood", font_size=sp(12))
+            b.bind(on_release=lambda w, s_=slot: (g.pet_unequip_gear(a, s_), self._gear_msg(), self.refresh()))
+            row.add_widget(b)
+            self.gear_btns[slot] = b
+        self.detail.add_widget(row)
+        self.detail.add_widget(Label(text="Çantandaki aksesuarlar (dokun = tak)", size_hint_y=None, height=dp(22),
+                                     color=GOLD_TXT))
+        items = g.pet_gear_items()
+        lst = GridLayout(cols=2, spacing=dp(5), size_hint_y=None)
+        lst.bind(minimum_height=lst.setter("height"))
+        self.gear_inv_btns = []
+        for i, iid in items:
+            b = flat_button("%s  [size=11sp](%s)[/size]" % (GEAR[iid]["name"], GEAR[iid]["desc"]), style="wood",
+                            size_hint_y=None, height=dp(46), font_size=sp(13), markup=True)
+            b.bind(on_release=lambda w, k=i: (g.pet_equip_gear(a, k), self._gear_msg(), self.refresh()))
+            lst.add_widget(b)
+            self.gear_inv_btns.append(b)
+        if not items:
+            lst.add_widget(wrap_label("Çantanda aksesuar yok. Deri tezgâhında tasma, kayış, koşum ve heybe; dokuma "
+                                      "tezgâhında fular üretebilirsin.", 13, h=dp(60)))
+        sv = ScrollView()
+        sv.add_widget(lst)
+        self.detail.add_widget(sv)
+        b = flat_button("Geri", style="wood", size_hint_y=None, height=dp(40))
+        b.bind(on_release=lambda *x: self._mode("main"))
+        self.detail.add_widget(b)
+
+    def _gear_msg(self):
+        if self.game.messages:
+            self.msg.text = self.game.messages[-1][0]
 
     def _rename_view(self, a):
         ti = TextInput(text=a.pet["name"], multiline=False, size_hint_y=None, height=dp(44), font_size=sp(16))

@@ -84,7 +84,7 @@ def default_layout(W, H, left=False):
     put("mp", m + BOX_SIZE["mp"][0] * h / 2, H - 0.43 * h)
     put("msg", W / 2, 0.66 * h)
     put("pets", m + 0.065 * h, H - 0.545 * h)
-    put("creative", m + 0.065 * h, H - 0.66 * h)
+    put("creative", m + 0.19 * h, H - 0.545 * h)       # evcil hayvan düğmesinin sağı (yön çubuğundan uzak)
     put("stats", m + 0.26 * 0.65 * h, H - m - 0.1275 * 0.65 * h)
     if left:                                   # sol el: yatay ayna (yalnızca alt kontroller)
         for k in ("act", "use", "block", "dodge", "joy"):

@@ -447,5 +447,7 @@ class CreativeToolBar(BoxLayout):
             self.btns[k].disabled = not area
 
     def place_on(self, W, H):
-        self.size = (min(W * 0.92, dp(720)), dp(48))
-        self.pos = ((W - self.width) / 2.0, H - self.height - dp(66))
+        """Göstergelerin ve saat kutusunun altında, mini haritanın solunda: hiçbir HUD öğesini örtmez."""
+        m = 0.014 * H
+        self.size = (min(W - 0.36 * H - 2 * m, dp(760)), dp(46))
+        self.pos = (m, H - 0.25 * H - self.height)

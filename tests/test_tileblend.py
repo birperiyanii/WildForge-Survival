@@ -28,6 +28,13 @@ class TileBlend(unittest.TestCase):
         self.assertTrue(all(px(buf, 4, 16, y) == (0, 200, 0) for y in range(64)))     # şerit dışında çim
         self.assertTrue(all(px(buf, 4, x, y) == (230, 200, 120) for x in range(32, 64) for y in range(64)))
 
+    def test_corner_blend(self):
+        # yalnız (2,2) karosu kum: (1,1) çim karosunun sağ-üst köşesine kum taşar
+        buf = chunk_rows(0, 0, 4, 16, TILES, lambda tx, ty: "sand" if (tx, ty) == (2, 2) else "grass")
+        corner = [px(buf, 4, 31 - dx, 31 - dy) for dx in range(2) for dy in range(2)]
+        self.assertTrue(any(c == (230, 200, 120) for c in corner))
+        self.assertEqual(px(buf, 4, 16, 16), (0, 200, 0))
+
     def test_water_not_blended(self):
         self.assertEqual(blend_sides("grass", {"l": "water"}), [])
         self.assertEqual(blend_sides("water", {"l": "sand"}), [])

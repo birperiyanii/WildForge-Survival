@@ -6,7 +6,7 @@ karışır, iki chunk arasında da dikiş oluşmaz. Su, dağ/uçurum yüzleri, l
 Satırlar alttan üste (GL dokusu): r=0 karonun alt kenarı."""
 from game.world import hash2
 
-BAND = 5
+BAND = 8
 BLEND_PRIO = {
     # yüzey: düşük olan altta kalır, yüksek olan üstüne taşar
     "marsh": 1, "mud": 2, "forest": 3, "jungle": 3, "moss": 4, "grass": 5, "leaves": 6, "meadow": 6,
@@ -34,10 +34,17 @@ def blended(self_name, self_rows, sides, seed):
     for side, _n, nrows in sides:
         for r in range(size):
             for x in range(size):
-                d = x if side == "l" else (size - 1 - x) if side == "r" else r if side == "d" else size - 1 - r
+                if len(side) == 2:                       # köşe: çapraz komşu, çeyrek daire
+                    dx = x if side[0] == "l" else size - 1 - x
+                    dy = r if side[1] == "d" else size - 1 - r
+                    d = (dx * dx + dy * dy) ** 0.5 * 1.3
+                else:
+                    d = x if side == "l" else (size - 1 - x) if side == "r" else r if side == "d" else size - 1 - r
+                    along = r if side in "lr" else x     # kenar boyunca yumuşak dalgalanma
+                    d += (hash2(seed + 3, along // 4, "lrdu".index(side)) - 0.5) * 4.0
                 if d >= BAND:
                     continue
-                if _noise(x, r, seed * 7 + "lrdu".index(side)) < 1.0 - (d + 0.5) / BAND:
+                if _noise(x, r, seed * 7 + len(side) * 5 + "lrdu".index(side[-1])) < 1.0 - (d + 0.5) / BAND:
                     o = x * 4
                     out[r][o:o + 4] = nrows[r][o:o + 4]
     res = [bytes(rw) for rw in out]
@@ -57,6 +64,13 @@ def blend_sides(name, nbr_names):
         n = nbr_names.get(side)
         q = BLEND_PRIO.get(n)
         if n != name and q is not None and q > p:
+            out.append((side, n))
+    for side in ("ld", "lu", "rd", "ru"):           # köşe: yalnız iki yan kenar o türü getirmiyorsa
+        n = nbr_names.get(side)
+        q = BLEND_PRIO.get(n)
+        if n is None or n == name or q is None or q <= p:
+            continue
+        if nbr_names.get(side[0]) != n and nbr_names.get(side[1]) != n:
             out.append((side, n))
     return out
 
@@ -81,10 +95,12 @@ def chunk_rows(x0, y0, n, tpx, tiles, name_at):
             name = names[(tx, ty)]
             rows = rows_of(name, tx, ty)
             nb = {"l": names[(tx - 1, ty)], "r": names[(tx + 1, ty)], "d": names[(tx, ty - 1)],
-                  "u": names[(tx, ty + 1)]}
+                  "u": names[(tx, ty + 1)], "ld": names[(tx - 1, ty - 1)], "lu": names[(tx - 1, ty + 1)],
+                  "rd": names[(tx + 1, ty - 1)], "ru": names[(tx + 1, ty + 1)]}
             sides = blend_sides(name, nb)
             if sides:
-                off = {"l": (-1, 0), "r": (1, 0), "d": (0, -1), "u": (0, 1)}
+                off = {"l": (-1, 0), "r": (1, 0), "d": (0, -1), "u": (0, 1), "ld": (-1, -1), "lu": (-1, 1),
+                       "rd": (1, -1), "ru": (1, 1)}
                 rows = blended(name, rows, [(s, nn, rows_of(nn, tx + off[s][0], ty + off[s][1]))
                                             for s, nn in sides], int(hash2(11, tx, ty) * 4))
             sel.append(rows)

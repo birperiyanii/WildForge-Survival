@@ -120,6 +120,44 @@ class TestElevator(unittest.TestCase):
         self.assertIn("elevator", RECIPE_BY_ID)
 
 
+class TestCustomWorld(unittest.TestCase):
+    def test_only_biome(self):
+        g = Game(seed=5, mode="custom", options={"only_biome": "tundra"})
+        w = g.world
+        self.assertEqual({w.planned_biome_at(x, y) for x in range(-300, 300, 37) for y in range(-300, 300, 41)},
+                         {"tundra"})
+        from game.game_state import Game as G2
+        g2 = G2.from_save(g.to_save())
+        self.assertEqual(g2.world.planned_biome_at(999, -999), "tundra")      # kayıttan da aynı
+
+    def test_start_biome(self):
+        g = Game(seed=8, mode="custom", options={"start_biome": "desert"})
+        tx, ty = g.world.spawn_tile
+        self.assertEqual(g.world.planned_biome_at(tx, ty), "desert")
+
+    def test_rules_and_villages(self):
+        g = Game(seed=9, mode="custom", options={"hostile_opt": "off", "needs_opt": "off", "villages": "off",
+                                                  "start_time": "evening"})
+        self.assertFalse(g.rules["hostile"])
+        self.assertFalse(g.rules["needs"])
+        self.assertTrue(g.world.no_villages)
+        self.assertAlmostEqual(g.time, 0.70, places=2)
+        from game.villages import village_at
+        self.assertIsNone(village_at(g.world, 0, 0))
+
+    def test_edit_mode_and_name(self):
+        import tempfile
+        from game.worlds import WorldStore
+        st = WorldStore(tempfile.mkdtemp())
+        g = Game(seed=4)
+        wid = st.new_id(g.world_name)
+        st.save(wid, g.to_save())
+        st.update(wid, name="Yeni Ad", mode="peaceful", options={"difficulty": "hard"})
+        d = st.load(wid)
+        self.assertEqual((d["world_name"], d["mode"]), ("Yeni Ad", "peaceful"))
+        self.assertEqual(d["options"]["difficulty"], "hard")
+
+
 class TestEquipSlot(unittest.TestCase):
     def test_equip_to_spare(self):
         g = Game(seed=3)

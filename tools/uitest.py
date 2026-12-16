@@ -176,6 +176,39 @@ class Tester(main.WildForgeApp):
         # kaydırılabilir listelerde Kivy dokunuşu parmak kalktıktan 0.2 sn sonra iletir
         Clock.schedule_once(self.step, max(0.45, wait if wait is not None else 0.45))
 
+    def saved_worlds_check(self):
+        gs = self.game_screen
+        try:
+            gs.save_game(quiet=True)
+        except Exception:
+            pass
+        m0 = modal()
+        if m0 is not None:
+            m0.dismiss()
+        yield 0.3
+        en = self.enter
+        self.sm.current = "enter"
+        yield 0.5
+        en.set_tab("saved")
+        yield 0.8
+        Window.screenshot(name=os.path.join(OUT, "enter_saved_b%s.png" % TAG))
+        cards = [c for c in en.list.children if c.__class__.__name__ == "WorldCard"]
+        self.ok("Kayıtlı Dünyalar: dünya kartı var", len(cards) >= 1)
+        if cards:
+            yield from self.T(cards[-1].b_edit)
+            yield 0.7
+            ep = modal()
+            self.ok("Kayıtlı Dünyalar > Düzenle (ad + mod)", ep is not None and hasattr(ep, "mode_btns"))
+            Window.screenshot(name=os.path.join(OUT, "enter_edit_b%s.png" % TAG))
+            if ep is not None:
+                ep.dismiss()
+                yield 0.3
+        en.set_tab("new")
+        yield 0.3
+        Window.screenshot(name=os.path.join(OUT, "enter_new_b%s.png" % TAG))
+        self.sm.current = "game"
+        yield 0.6
+
     def guest_join(self):
         """Wi-Fi/IP ile katılma: aynı süreçte bir Host dünyası açılır (gerçek TCP, 127.0.0.1), uygulama
         Çok Oyunculu ekranından IP ile katılır; misafir oyun ekranı, Duraklat ve Çanta denetlenir."""
@@ -278,7 +311,7 @@ class Tester(main.WildForgeApp):
         yield 0.2
         self.ok("Giriş > mod kartı (Barışçıl)", en.mode == "peaceful")
         from kivy.metrics import sp as _sp
-        self.ok("Giriş: seçilen modun açıklaması okunur boyutta", "Barışçıl" in en.mode_desc.text and
+        self.ok("Giriş: seçilen modun açıklaması okunur boyutta", "Barışçıl" in en.desc_title.text and
                 en.mode_desc.font_size >= _sp(13) and en.cards["peaceful"].lbl.font_size >= _sp(12))
         st_y = en.status.to_window(en.status.x, en.status.y)[1]
         go_top = en.go.to_window(en.go.x, en.go.top)[1]
@@ -290,11 +323,37 @@ class Tester(main.WildForgeApp):
         yield from self.T(en.cards["infinite"])
         yield 0.2
         yield from self.T(en.tab_saved)
-        yield 0.3
+        yield 0.6
         self.ok("Giriş > Kayıtlı Dünyalar sekmesi", en.tab == "saved")
+        try:
+            Window.screenshot(name=os.path.join(OUT, "enter_saved%s.png" % TAG))
+        except Exception:
+            pass
         yield from self.T(en.tab_new)
         yield 0.3
         self.ok("Giriş > Yeni Dünya sekmesi", en.tab == "new")
+        yield from self.T(en.cards["custom"])
+        yield 0.6
+        cp = modal()
+        self.ok("Giriş > Özelleştirilmiş Dünya ayar penceresi", cp is not None and
+                cp.__class__.__name__ == "WorldOptionsPanel" and "only_biome" in cp.rows.btns)
+        try:
+            Window.screenshot(name=os.path.join(OUT, "enter_custom%s.png" % TAG))
+        except Exception:
+            pass
+        if cp is not None:
+            yield from self.T(cp.btn_ok)
+            yield 0.4
+        yield from self.T(en.opt_btn)
+        yield 0.6
+        op = modal()
+        self.ok("Giriş > Dünyayı Özelleştir", op is not None and "start_time" in op.rows.btns and
+                "only_biome" not in op.rows.btns)
+        if op is not None:
+            yield from self.T(op.btn_ok)
+            yield 0.4
+        yield from self.T(en.cards["infinite"])
+        yield 0.2
         yield from self.T(find(en, contains="Geri"))
         yield 0.3
         self.ok("Giriş > Geri", sm.current == "menu")
@@ -519,6 +578,7 @@ class Tester(main.WildForgeApp):
                     yield from self.T(find(jm_, text="Kapat"))
                     yield 0.5
                     self.ok("Günlük > Kapat", modal() is None)
+                yield from self.saved_worlds_check()
                 yield from self.guest_join()
                 self.finish()
                 return

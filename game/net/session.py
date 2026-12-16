@@ -20,7 +20,7 @@ from ..recipes import RECIPE_BY_ID
 from .protocol import PROTO_VERSION, valid, clean_name
 from .transport import Server, Beacon, Conn, connect, relay_open, relay_wait_pair, local_ips
 
-MP_MODES = ("infinite", "peaceful", "creative")
+MP_MODES = ("infinite", "peaceful", "creative", "custom")
 MP_BLOCKED = {"brutal": "Acımasız Hayatta Kalma'da ölüm kalıcıdır ve dünya silinir; iki oyuncuda bu kural "
                         "adil uygulanamadığı için çok oyunculu kapalı.",
               "apocalypse": "Kıyamet modu tek oyuncu dengesiyle tasarlandı; çok oyunculu bu sürümde kapalı."}

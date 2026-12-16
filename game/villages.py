@@ -159,6 +159,8 @@ def starter_cell(world):
 
 def village_at(world, vx, vy):
     """(vx, vy) hücresindeki köyün özeti ya da None. Sonuç dünya nesnesinde önbelleklenir."""
+    if getattr(world, "no_villages", False):       # v0.5.1 özel dünya: köyler kapalı
+        return None
     cache = world.__dict__.setdefault("_vcells", {})
     key = (vx, vy)
     if key in cache:

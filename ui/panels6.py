@@ -13,7 +13,7 @@ from kivy.uix.textinput import TextInput
 from kivy.uix.widget import Widget
 
 from game.items import ITEMS
-from game.modes import CUSTOM, CUSTOM_DEFAULTS
+from game.modes import CUSTOM, CUSTOM_DEFAULTS, ALL_OPTIONS, PRESET_KEYS, WORLD_KEYS, EDIT_KEYS, MODES, MODE_ORDER
 from game import market as M
 from .hud import PANEL_BORDER, panel_bg
 from .sprites import ui_path
@@ -30,17 +30,24 @@ class WoodModal(ModalView):
 
 
 def option_rows(values, keys=None, on_change=None):
-    """CUSTOM seçeneklerinden satırlar; values sözlüğü yerinde değişir."""
-    grid = GridLayout(cols=1, spacing=dp(5), size_hint_y=None)
+    """Seçenek satırları (ALL_OPTIONS); values sözlüğü yerinde değişir. Çok seçenekli satırlar (biyomlar)
+    birkaç satıra sarılır."""
+    grid = GridLayout(cols=1, spacing=dp(6), size_hint_y=None)
     grid.bind(minimum_height=grid.setter("height"))
     btns = {}
-    for key, name, opts, default in CUSTOM:
+    for key, name, opts, default in ALL_OPTIONS:
         if keys is not None and key not in keys:
             continue
-        row = BoxLayout(size_hint_y=None, height=dp(46), spacing=dp(6))
-        lb = Label(text=name, color=CREAM, font_size=sp(15), size_hint_x=0.34, halign="left", valign="middle")
+        many = len(opts) > 4
+        cols = 4 if many else len(opts)
+        nrows = (len(opts) + cols - 1) // cols
+        row = BoxLayout(size_hint_y=None, height=dp(46) * nrows + dp(4) * (nrows - 1), spacing=dp(6))
+        lb = Label(text=name, color=CREAM, font_size=sp(15), size_hint_x=0.26, halign="left", valign="middle",
+                   bold=True)
         lb.bind(size=lambda l, s_: setattr(l, "text_size", s_))
         row.add_widget(lb)
+        box = GridLayout(cols=cols, spacing=dp(4))
+        row.add_widget(box)
         btns[key] = {}
         for v, nm in opts:
             b = IconButton("", nm, kind="green" if values.get(key, default) == v else "wood")
@@ -52,7 +59,7 @@ def option_rows(values, keys=None, on_change=None):
                 if on_change:
                     on_change()
             b.bind(on_release=pick)
-            row.add_widget(b)
+            box.add_widget(b)
             btns[key][v] = b
         grid.add_widget(row)
     grid.btns = btns
@@ -61,7 +68,7 @@ def option_rows(values, keys=None, on_change=None):
 
 def summary(values):
     parts = []
-    for key, name, opts, default in CUSTOM:
+    for key, name, opts, default in ALL_OPTIONS:
         v = values.get(key, default)
         if v != default:
             parts.append("%s: %s" % (name, dict(opts)[v]))
@@ -69,21 +76,24 @@ def summary(values):
 
 
 class WorldOptionsPanel(WoodModal):
-    """Yeni dünya: düşman gücü, açlık hızı, kaynaklar, geceler, başlangıç seti ve sikkesi."""
+    """Yeni dünya ayarları. keys=PRESET_KEYS: "Dünyayı Özelleştir" (her mod için ön ayarlar);
+    keys=WORLD_KEYS+PRESET_KEYS: "Özelleştirilmiş Dünya" modu (biyomlar, köyler, tehditler...)."""
 
-    def __init__(self, values, on_done, **kw):
+    def __init__(self, values, on_done, keys=None, heading="Dünyayı Özelleştir", note=None, **kw):
         super().__init__(**kw)
         self.values = values
         self.on_done = on_done
-        self.root_box.add_widget(title("Dünya Ayarları", 22))
+        self.keys = keys or PRESET_KEYS
+        self.root_box.add_widget(title(heading, 22))
         sv = ScrollView(do_scroll_x=False, bar_width=dp(4))
-        self.rows = option_rows(values)
+        self.rows = option_rows(values, self.keys)
         sv.add_widget(self.rows)
         self.root_box.add_widget(sv)
-        self.root_box.add_widget(Label(text="Modun kendi kuralları korunur (ör. Acımasız'da ölüm kalıcıdır). "
-                                            "Başlangıç sikkesiyle Market'ten alışveriş yapabilirsin.",
-                                       font_size=sp(13), color=MUTED, size_hint_y=None, height=dp(38),
-                                       halign="center", text_size=(dp(620), None)))
+        self.root_box.add_widget(Label(
+            text=note or "Modun kendi kuralları korunur (ör. Acımasız'da ölüm kalıcıdır). Başlangıç sikkesiyle "
+                         "Market'ten alışveriş yapabilirsin.",
+            font_size=sp(13), color=MUTED, size_hint_y=None, height=dp(38), halign="center",
+            text_size=(dp(640), None)))
         row = BoxLayout(size_hint_y=None, height=dp(50), spacing=dp(10))
         rs = IconButton("back", "Varsayılan", kind="wood")
         rs.bind(on_release=lambda *a: self._reset())
@@ -92,18 +102,19 @@ class WorldOptionsPanel(WoodModal):
         row.add_widget(rs)
         row.add_widget(ok)
         self.root_box.add_widget(row)
+        self.btn_ok = ok
 
     def _reset(self):
-        self.values.clear()
-        self.values.update(CUSTOM_DEFAULTS)
+        for k in self.keys:
+            self.values[k] = CUSTOM_DEFAULTS[k]
         for k, bs in self.rows.btns.items():
             for v, b in bs.items():
                 b.restyle("green" if v == CUSTOM_DEFAULTS[k] else "wood")
 
 
 class WorldEditPanel(WoodModal):
-    """Kayıtlı dünya: adını değiştir, oynanış ayarlarını düzenle."""
-    KEYS = ("difficulty", "needs_rate", "nights")
+    """Kayıtlı dünya: adını ve modunu değiştir, dünyayı bozmayan oynanış ayarlarını düzenle."""
+    KEYS = EDIT_KEYS
 
     def __init__(self, app, world, on_done, **kw):
         super().__init__(**kw)
@@ -138,10 +149,23 @@ class WorldEditPanel(WoodModal):
         col.add_widget(self.name_in)
         top.add_widget(col)
         self.root_box.add_widget(top)
-        self.root_box.add_widget(option_rows(self.values, self.KEYS))
+        self.mode = world.get("mode", "infinite")
+        mrow = BoxLayout(size_hint_y=None, height=dp(46), spacing=dp(4))
+        ml = Label(text="Mod", color=CREAM, bold=True, font_size=sp(15), size_hint_x=0.12)
+        mrow.add_widget(ml)
+        self.mode_btns = {}
+        for m in MODE_ORDER:
+            b = IconButton("", MODES[m]["name"].replace(" Hayatta Kalma", ""),
+                           kind="green" if m == self.mode else "wood")
+            b.bind(on_release=lambda btn, mm=m: self._pick_mode(mm))
+            mrow.add_widget(b)
+            self.mode_btns[m] = b
+        self.root_box.add_widget(mrow)
+        sv = ScrollView(do_scroll_x=False, bar_width=dp(4))
+        sv.add_widget(option_rows(self.values, self.KEYS))
+        self.root_box.add_widget(sv)
         self.msg = Label(text="", color=CREAM, font_size=sp(13), size_hint_y=None, height=dp(22))
         self.root_box.add_widget(self.msg)
-        self.root_box.add_widget(Widget())
         row = BoxLayout(size_hint_y=None, height=dp(50), spacing=dp(10))
         cancel = IconButton("back", "Vazgeç", kind="wood")
         cancel.bind(on_release=lambda *a: self.dismiss())
@@ -151,13 +175,21 @@ class WorldEditPanel(WoodModal):
         row.add_widget(save)
         self.root_box.add_widget(row)
 
+    def _pick_mode(self, m):
+        self.mode = m
+        for k, b in self.mode_btns.items():
+            b.restyle("green" if k == m else "wood")
+        self.msg.text = ("[color=ff9a88]Acımasız modda ölüm kalıcıdır: karakter ölünce dünya silinir.[/color]"
+                         if m == "brutal" else "")
+        self.msg.markup = True
+
     def _save(self):
         name = self.name_in.text.strip()
         if not name:
             self.msg.text = "Ad boş olamaz."
             return
         opts = {k: self.values[k] for k in self.KEYS}
-        self.app.store.update(self.world["id"], name=name, options=opts)
+        self.app.store.update(self.world["id"], name=name, options=opts, mode=self.mode)
         self.dismiss()
         self.on_done()
 

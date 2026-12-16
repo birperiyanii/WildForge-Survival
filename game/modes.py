@@ -46,7 +46,13 @@ MODES = {
         "toggles": ("needs", "hostile"),
     },
 }
-MODE_ORDER = ["infinite", "brutal", "peaceful", "apocalypse", "creative"]
+MODES["custom"] = {
+    "name": "Özelleştirilmiş Dünya",
+    "desc": "Biyomları, köyleri, tehditleri ve ihtiyaçları sen belirle. Varsayılan dünya özelliklerini düzenle; "
+            "ölünce envanterin ve dünyan korunur.",
+    "rules": {},
+}
+MODE_ORDER = ["infinite", "brutal", "peaceful", "apocalypse", "creative", "custom"]
 
 
 # v0.5.1 dünya özelleştirmesi: (anahtar, ad, [(değer, ad)], varsayılan). Bütün modlarda geçerli; modun kendi
@@ -59,7 +65,36 @@ CUSTOM = (
     ("start_kit", "Başlangıç", (("none", "Boş"), ("basic", "Temel set"), ("explorer", "Kâşif seti")), "none"),
     ("start_coins", "Başlangıç sikkesi", ((0, "0"), (50, "50"), (150, "150")), 0),
 )
-CUSTOM_DEFAULTS = {k: d for k, _, _, d in CUSTOM}
+CUSTOM = CUSTOM + (
+    ("start_time", "Başlangıç saati", (("morning", "Sabah"), ("noon", "Öğle"), ("evening", "Akşam")), "morning"),
+)
+
+
+def _biome_choices(first):
+    from .biomes import BIOMES, available
+    out = [first]
+    for b in available():
+        if not BIOMES[b].get("underground"):
+            out.append((b, BIOMES[b]["name"]))
+    return tuple(out)
+
+
+# Yalnızca "Özelleştirilmiş Dünya" modunda (dünya üretimini değiştirir; sonradan değiştirilemez)
+WORLD_CUSTOM = (
+    ("start_biome", "Başlangıç biyomu", _biome_choices(("random", "Rastgele")), "random"),
+    ("only_biome", "Tek biyomlu dünya", _biome_choices(("none", "Kapalı")), "none"),
+    ("biome_size", "Biyom boyutu", (("small", "Küçük"), ("normal", "Normal"), ("large", "Büyük")), "normal"),
+    ("villages", "Köyler", (("on", "Açık"), ("off", "Kapalı")), "on"),
+    ("hostile_opt", "Saldırgan canlılar", (("on", "Açık"), ("off", "Kapalı")), "on"),
+    ("needs_opt", "Açlık / susuzluk baskısı", (("on", "Açık"), ("off", "Kapalı")), "on"),
+)
+ALL_OPTIONS = CUSTOM + WORLD_CUSTOM
+CUSTOM_DEFAULTS = {k: d for k, _, _, d in ALL_OPTIONS}
+PRESET_KEYS = tuple(k for k, _, _, _ in CUSTOM)                 # "Dünyayı Özelleştir" (her mod)
+WORLD_KEYS = tuple(k for k, _, _, _ in WORLD_CUSTOM)            # Özelleştirilmiş Dünya modu
+# Kayıtlı dünyada güvenle değiştirilebilen (dünyayı bozmayan) ayarlar
+EDIT_KEYS = ("difficulty", "needs_rate", "nights", "hostile_opt", "needs_opt")
+START_TIMES = {"morning": 0.30, "noon": 0.48, "evening": 0.70}
 START_KITS = {"basic": {"axe": 1, "pickaxe": 1, "cooked_meat": 3, "torch": 3},
               "explorer": {"axe": 1, "pickaxe": 1, "fishing_rod": 1, "cooked_meat": 5, "torch": 5, "camp_kit": 1,
                            "bowl_water": 2}}
@@ -73,6 +108,10 @@ def rules_for(mode, overrides=None):
             if k in overrides:
                 r[k] = bool(overrides[k])
     o = overrides or {}
+    if o.get("hostile_opt") in ("on", "off"):          # v0.5.1: dünya ayarı olarak tehditler / ihtiyaçlar
+        r["hostile"] = o["hostile_opt"] == "on" and r["hostile"] if mode != "custom" else o["hostile_opt"] == "on"
+    if o.get("needs_opt") in ("on", "off"):
+        r["needs"] = o["needs_opt"] == "on" and r["needs"] if mode != "custom" else o["needs_opt"] == "on"
     d = {"easy": 0.7, "normal": 1.0, "hard": 1.35}.get(o.get("difficulty"), 1.0)
     r["enemy_dmg"] *= d
     r["enemy_hp"] *= d

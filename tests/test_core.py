@@ -1510,7 +1510,7 @@ class TestV010(unittest.TestCase):
 class TestBeta006(unittest.TestCase):
     def test_mode_rules_isolated(self):
         from game.modes import MODES, rules_for
-        self.assertEqual(len(MODES), 5)
+        self.assertEqual(len(MODES), 6)                    # v0.5.1: + Özelleştirilmiş Dünya
         self.assertTrue(rules_for("brutal")["permadeath"])
         self.assertFalse(rules_for("infinite")["permadeath"])
         self.assertFalse(rules_for("peaceful")["hostile"])

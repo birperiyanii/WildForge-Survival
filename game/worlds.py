@@ -76,12 +76,16 @@ class WorldStore:
     def cover_path(self, wid):
         return os.path.join(self.dir, wid + ".png")
 
-    def update(self, wid, name=None, options=None):
+    def update(self, wid, name=None, options=None, mode=None):
         data = self.load(wid)
         if data is None:
             return False
         if name:
             data["world_name"] = name.strip()[:40]
+        if mode:
+            from .modes import MODES
+            if mode in MODES:
+                data["mode"] = mode
         if options is not None:
             o = dict(data.get("options") or {})
             o.update(options)

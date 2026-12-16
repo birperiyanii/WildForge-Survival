@@ -168,9 +168,17 @@ class World:
     çevresinde yüklenir, uzaklaşınca bellekten atılır. Oyuncu değişiklikleri (modified,
     removed, placed, drops, regrow) her zaman bellekte kalır ve kayda yazılır."""
 
-    def __init__(self, seed, gen_version=None, scarcity=0.0, saved=None):
+    def __init__(self, seed, gen_version=None, scarcity=0.0, saved=None, opts=None):
         from .config import WORLDGEN_VERSION
         self.seed = seed
+        # v0.5.1 Özelleştirilmiş Dünya: tek biyomlu dünya, biyom boyutu, başlangıç biyomu
+        o = opts or {}
+        fb = o.get("only_biome")
+        self.force_biome = fb if fb and fb != "none" else None
+        self.biome_scale = {"small": 0.6, "normal": 1.0, "large": 1.8}.get(o.get("biome_size"), 1.0)
+        self.no_villages = o.get("villages") == "off"
+        sb = o.get("start_biome")
+        self.start_biome = sb if sb and sb not in ("random", "none") and not self.force_biome else None
         self.scarcity = float(scarcity)
         self.gen_version = WORLDGEN_VERSION if gen_version is None else int(gen_version)
         self.w = WORLD_W            # yalnızca gen_version 1 sınırları için
@@ -217,6 +225,10 @@ class World:
                 return
         self._memo = {}          # yalnızca başlangıç aramasında kullanılan önbellek
         self.spawn_tile = self._find_spawn()
+        if self.start_biome:
+            t = self.find_biome_spawn(self.start_biome)
+            if t:
+                self.spawn_tile = t
         self._memo = None
         self.ensure_chunks(*self.spawn_px, budget=99)
 
@@ -269,7 +281,27 @@ class World:
             self._bcache[key] = b
         return b
 
+    def find_biome_spawn(self, bid, limit=2600, step=24):
+        """v0.5.1: istenen biyomda, yürünebilir ve yakınında su olan bir başlangıç karosu (halka araması)."""
+        for r in range(0, limit, step):
+            pts = [(0, 0)] if r == 0 else []
+            for k in range(-r, r + 1, step):
+                pts += [(k, -r), (k, r), (-r, k), (r, k)]
+            for dx, dy in pts:
+                if self.planned_biome_at(dx, dy) != bid:
+                    continue
+                for ox in range(-6, 7, 3):
+                    for oy in range(-6, 7, 3):
+                        tx, ty = dx + ox, dy + oy
+                        if self.gen_tile(tx, ty) in _LW and self.planned_biome_at(tx, ty) == bid:
+                            return (tx, ty)
+        return None
+
     def planned_biome_at(self, tx, ty):
+        if self.force_biome:                         # v0.5.1: tek biyomlu özel dünya
+            return self.force_biome
+        if self.biome_scale != 1.0:                  # v0.5.1: biyom boyutu
+            tx, ty = int(tx / self.biome_scale), int(ty / self.biome_scale)
         h = int(hash2(self.s_jit, tx, ty) * 25)       # sınırları doğal, dişli yapar
         return self._planned_cell((tx + h % 5 - 2) >> 2, (ty + h // 5 - 2) >> 2)
 

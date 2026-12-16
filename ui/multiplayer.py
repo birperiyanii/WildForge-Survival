@@ -552,29 +552,61 @@ class MultiplayerScreen(Screen):
         self.show("lobby")
 
     def _sec_bt(self, c):
-        """v0.5.1 Bluetooth (Classic RFCOMM, Android). Gerçek iki telefonda denenmedi."""
+        """v0.5.1 Bluetooth (Classic RFCOMM, Android). Önce izin istenir, sonra eşleşmiş cihazlar listelenir."""
         from game.net import bt
         self._heading(c, "Bluetooth")
         ok, why = bt.adapter_state()
         c.add_widget(wrap_label(
-            "1) İki telefonu önce Android [b]Ayarlar > Bluetooth[/b] bölümünden eşleştir.\n"
+            "1) İki telefonu önce Android [b]Bluetooth ayarlarından[/b] eşleştir.\n"
             "2) Host: dünyasını açıp [b]Duraklat > Bluetooth[/b] düğmesine dokunur.\n"
-            "3) Sen: aşağıdaki eşleşmiş cihazlardan Host'un telefonunu seç.\n"
-            "[color=ffd27a]Bu özellik Beta: gerçek iki telefonda henüz denenmedi. Sorun olursa Wi-Fi "
-            "(hotspot) yöntemini kullan.[/color]", 14))
+            "3) Sen: aşağıda Host'un telefonunu seç.\n"
+            "[color=ffd27a]Beta: iki gerçek telefonda henüz doğrulanmadı; sorun olursa Wi-Fi (hotspot) kullan.[/color]",
+            14))
         c.add_widget(wrap_label("[color=%s]%s[/color]" % ("a8f0a0" if ok else "ff9a88", why), 14))
+        row = BoxLayout(size_hint_y=None, height=dp(48), spacing=dp(8))
+        rb = IconButton("reload", "Yenile", kind="wood")
+        rb.bind(on_release=lambda *a: self._bt_refresh())
+        sb = IconButton("bluetooth", "Bluetooth Ayarları", kind="wood")
+        sb.bind(on_release=lambda *a: bt.open_settings())
+        row.add_widget(rb)
+        row.add_widget(sb)
+        c.add_widget(row)
         if not ok:
             c.add_widget(Widget())
+            return
+        if not bt.has_permission():
+            c.add_widget(wrap_label("[color=ffd27a]Eşleşmiş cihazları görmek için Bluetooth izni gerekiyor. "
+                                    "Açılan pencerede 'İzin ver'e dokun.[/color]", 14))
+            pb = IconButton("bluetooth", "İzin Ver", kind="green", size_hint_y=None, height=dp(50))
+            pb.bind(on_release=lambda *a: self._bt_refresh())
+            c.add_widget(pb)
+            c.add_widget(Widget())
+            if not getattr(self, "_bt_auto", False):          # yalnızca bir kez kendiliğinden sorulur
+                self._bt_auto = True
+                Clock.schedule_once(lambda dt: self._bt_refresh(), 0.3)
             return
         grid = self._scroll(c)
         devs = bt.bonded_devices()
         if not devs:
-            grid.add_widget(wrap_label("Eşleşmiş cihaz yok. Önce telefonları Android ayarlarından eşleştir.", 14,
+            err = bt.last_error()
+            grid.add_widget(wrap_label("Eşleşmiş cihaz bulunamadı. Telefonları Bluetooth ayarlarından eşleştirip "
+                                       "'Yenile'ye dokun." + ("\n[color=ff9a88]%s[/color]" % err if err else ""), 14,
                                        MUTED))
         for name, addr in devs:
             b = IconButton("bluetooth", "%s  ·  %s" % (name, addr), kind="wood", size_hint_y=None, height=dp(50))
             b.bind(on_release=lambda btn, a=addr: self._join_bt(a))
             grid.add_widget(b)
+
+    def _bt_refresh(self):
+        from game.net import bt
+        if getattr(self, "_bt_asking", False):
+            return
+        self._bt_asking = True
+
+        def done(granted):
+            self._bt_asking = False
+            Clock.schedule_once(lambda dt: self.show("bt"), 0)
+        bt.request_permissions(done)
 
     def _join_bt(self, addr):
         from game.net import bt

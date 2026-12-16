@@ -72,7 +72,8 @@ class PButton(ButtonBehavior, Widget):
     text = StringProperty("")
     k = NumericProperty(1.0)
 
-    BG = {"green": "ui_pbtn_green", "wood": "ui_pbtn_wood", "blue": "ui_pbtn_blue", "red": "ui_pbtn_red"}
+    BG = {"green": "ui_pbtn_green", "wood": "ui_pbtn_wood", "blue": "ui_pbtn_blue", "red": "ui_pbtn_red",
+          "amber": "ui_pbtn_amber"}
 
     def __init__(self, kind, icon, text, fs, ic, lay="row", align="center", sub="", sub_fs=0, show_text=True,
                  **kw):

@@ -960,6 +960,310 @@ def elevator_sprites():
     ic.save(os.path.join(OUT, "icon_elevator.png"))
 
 
+def metal_corners(im, n, size=4):
+    """Köşelere gri metal L plaka + perçin."""
+    M, D, L = h("6e747a"), h("3f444a"), h("a8aeb4")
+    for cx, cy, fx, fy in ((0, 0, 1, 1), (n - size, 0, -1, 1), (0, n - size, 1, -1), (n - size, n - size, -1, -1)):
+        rect(im, cx, cy, cx + size, cy + size, D)
+        rect(im, cx + 1 if fx > 0 else cx, cy + 1 if fy > 0 else cy, cx + size - (0 if fx > 0 else 1),
+             cy + size - (0 if fy > 0 else 1), M)
+        im.putpixel((cx + (1 if fx > 0 else size - 2), cy + (1 if fy > 0 else size - 2)), L)
+
+
+def enter_parts():
+    """Yeni Dünya / Kayıtlı Dünyalar ekranı parçaları (referans görseller)."""
+    n = 32
+    im = Image.new("RGBA", (n, n), (0, 0, 0, 0))
+    rect(im, 0, 0, n, n, h("291307"))
+    rect(im, 1, 1, n - 1, n - 1, h("4a2511"))
+    rect(im, 1, 1, n - 1, 2, h("6d3a1b"))
+    rect(im, 3, 3, n - 3, n - 3, h("291307"))
+    rect(im, 4, 4, n - 4, n - 4, h("b57a42"))
+    for y in range(6, n - 4, 5):
+        rect(im, 4, y, n - 4, y + 1, h("9a6230"))
+        rect(im, 4, y + 1, n - 4, y + 2, h("c88d52"))
+    metal_corners(im, n, 6)
+    save("ui_enter_frame", im)
+    im = Image.new("RGBA", (16, 16), (0, 0, 0, 0))
+    rect(im, 0, 0, 16, 16, h("2a1406"))
+    rect(im, 1, 1, 15, 15, h("8f5e2e"))
+    rect(im, 2, 2, 14, 14, h("4d2e16"))
+    rect(im, 2, 2, 14, 3, h("331d0c"))
+    save("ui_enter_input", im)
+    im = Image.new("RGBA", (16, 16), (0, 0, 0, 0))
+    rect(im, 0, 0, 16, 16, h("2a1406"))
+    rect(im, 1, 1, 15, 15, h("9e6b34"))
+    rect(im, 2, 2, 14, 14, h("4a2b14"))
+    metal_corners(im, 16, 3)
+    save("ui_enter_desc", im)
+    im = Image.new("RGBA", (16, 16), (0, 0, 0, 0))
+    rect(im, 0, 0, 16, 16, h("2a1406"))
+    rect(im, 1, 1, 15, 15, h("8f5e2e"))
+    rect(im, 2, 2, 14, 14, h("4d2e16"))
+    rect(im, 2, 13, 14, 14, h("3a200c"))
+    metal_corners(im, 16, 3)
+    save("ui_world_card", im)
+    for name, fill, hi, sh, rim in (("ui_mode_card", "8a5628", "a66c37", "5c3615", "4a2a10"),
+                                    ("ui_mode_card_sel", "368a38", "58b85c", "226126", "7ce068")):
+        im = Image.new("RGBA", (16, 16), (0, 0, 0, 0))
+        rect(im, 0, 0, 16, 16, h("2a1406"))
+        rect(im, 1, 1, 15, 15, h(rim))
+        rect(im, 2, 2, 14, 14, h("d4a843") if name.endswith("sel") else h("6a3e18"))
+        rect(im, 3, 3, 13, 13, h(fill))
+        rect(im, 3, 3, 13, 4, h(hi))
+        rect(im, 3, 12, 13, 13, h(sh))
+        for cx, cy in ((2, 2), (12, 2), (2, 12), (12, 12)):
+            rect(im, cx, cy, cx + 2, cy + 2, h("d4a843"))
+        save(name, im)
+    c = [h(x) for x in ("4d2b08", "c99a4a", "e8a43c", "c98224", "8c5412")]
+    button("ui_pbtn_amber", *c)
+    button("ui_pbtn_amber", *c, down=True)
+
+
+ICONS.update({
+    "mode2_infinite": ([
+        "K..............K",
+        "KwK..........KwK",
+        ".KwK..KK.KK.KwK.",
+        "..KwKKrrKrrKwK..",
+        "...KwKrrrrKwK...",
+        "..KrrKwrrKwKrK..",
+        "..KrrrKwwKrrrK..",
+        "..KrrrKwwKrrrK..",
+        "...KrKwrrKwKK...",
+        "....KwKrrrKwK...",
+        "...KwK.KrK.KwK..",
+        "..KwK...K...KwK.",
+        ".KbK.........KbK",
+        ".KK...........KK",
+        "................",
+        "................"], {"K": K, "w": h("d8dce0"), "r": h("e0353d"), "b": h("8a5226")}),
+    "mode2_brutal": ([
+        "....KKKKKKK.....",
+        "...KwwwwwwwK....",
+        "..KwwwwwwwwwK...",
+        "..KwwwwwwwwwK...",
+        "..KwKKKwKKKwK...",
+        "..KwKKKwKKKwK...",
+        "..KwwwwKwwwwK...",
+        "...KwwwwwwwK....",
+        "....KwKwKwK.....",
+        "....KwwwwwK.....",
+        ".....KKKKK......",
+        "................",
+        "................",
+        "................",
+        "................",
+        "................"], {"K": h("1a1a1a"), "w": h("f4f4f0")}),
+    "mode2_peaceful": ([
+        "......KKK.......",
+        ".....KwwwKyy....",
+        ".....KwKwKyyy...",
+        ".....KwwwK......",
+        "......KwK.......",
+        "......KwK.......",
+        "..KK..KwwK......",
+        ".KwwKKwwwwKK....",
+        "KwwwwwwwwwwwK...",
+        "KwwwwwwwwwwwK...",
+        ".KwwwwwwwwwK..g.",
+        "..KwwwwwwwK..gg.",
+        "...KKKKKKK..g...",
+        "....yy..yy......",
+        "................",
+        "................"], {"K": h("3a3a3a"), "w": h("f4f4f0"), "y": h("f0a030"), "g": h("4ad85a")}),
+    "mode2_apocalypse": ([
+        ".......K........",
+        "......KrK.......",
+        ".....KrrK..K....",
+        ".....KrorK.KK...",
+        "..K..KroorKrK...",
+        "..KK.KrooorrK...",
+        ".KrrKrooyoorrK..",
+        ".KrrrooyyyoorK..",
+        ".KrroooyyyyorK..",
+        ".KrrooyyyyyorK..",
+        "..KrooyyyyyorK..",
+        "..KrroyyyyorK...",
+        "...KrrooooorK...",
+        "....KKKKKKKK....",
+        "................",
+        "................"], {"K": h("5a1a06"), "r": h("e0402a"), "o": h("f08a28"), "y": h("ffd147")}),
+    "mode2_creative": ([
+        ".......K........",
+        ".......y........",
+        "......KyK.......",
+        "..y...yyy...y...",
+        "......yyy.......",
+        ".....yyyyy......",
+        "KyyyyyylyyyyyyK.",
+        ".....yyyyy......",
+        "......yyy.......",
+        "..y...yyy...y...",
+        "......KyK.......",
+        ".......y........",
+        ".......K........",
+        "................",
+        "................",
+        "................"], {"K": h("a87a10"), "y": h("f7d24a"), "l": h("ffffff")}),
+    "mode2_custom": ([
+        "..........KKK...",
+        ".....KKKKKwwwK..",
+        "...KKbbggKwKKK..",
+        "..KbbbgggKwK....",
+        ".KbggbbgbKwwK...",
+        ".KggggbbKwwK....",
+        "KbgggbbKwwK.....",
+        "KbbggbKwwKbbK...",
+        "KbbbgKwwKbbbK...",
+        "KbbbKwwKbbbbK...",
+        ".KKwwwKbbbbK....",
+        ".KwwwKbbbbbK....",
+        "..KKKbbbbbK.....",
+        "...KKbbbbKK.....",
+        ".....KKKKK......",
+        "................"], {"K": h("10304e"), "b": h("3d8ee0"), "g": h("4ab84a"), "w": h("c8ccd0")}),
+    "sparkle2": ([
+        ".......K........",
+        ".......y........",
+        "......yyy.......",
+        "......yly.......",
+        ".....yyyyy......",
+        "KyyyyylllyyyyyK.",
+        ".....yyyyy......",
+        "......yly.......",
+        "......yyy.......",
+        ".......y........",
+        ".......K........",
+        "................",
+        "................",
+        "................",
+        "................",
+        "................"], {"K": h("a87a10"), "y": h("f7d24a"), "l": h("ffffff")}),
+    "swords": ([
+        "KK..........KK..",
+        "KwK........KwK..",
+        ".KwK......KwK...",
+        "..KwK....KwK....",
+        "...KwK..KwK.....",
+        "....KwKKwK......",
+        ".....KwwK.......",
+        ".....KwwK.......",
+        "....KwKKwK......",
+        "..KKwK..KwKK....",
+        "..KyK....KyK....",
+        ".KyKK....KKyK...",
+        "KyK........KyK..",
+        "KK..........KK..",
+        "................",
+        "................"], {"K": h("2a1406"), "w": h("d8c090"), "y": h("e8b84b")}),
+    "redbook": ([
+        "..KKKKKKKKKK....",
+        ".KrrrrrrrrrrK...",
+        ".KrllrrrrrrrK...",
+        ".KrlrrKKKKrrK...",
+        ".KrlrrKyyKrrK...",
+        ".KrlrrKKKKrrK...",
+        ".KrlrrrrrrrrK...",
+        ".KrlrrrrrrrrK...",
+        ".KrlrrrrrrrrK...",
+        ".KrlrrrrrrrrK...",
+        ".KrwwwwwwwwwK...",
+        ".KKKKKKKKKKKK...",
+        "................",
+        "................",
+        "................",
+        "................"], {"K": h("3a0a06"), "r": h("d8312e"), "l": h("ff7a6a"), "y": h("f4d06f"),
+                             "w": h("f6ebd7")}),
+    "mushrooms": ([
+        "................",
+        "................",
+        "......KKKK......",
+        ".....KbbbbK.....",
+        "....KbwbbbbK....",
+        "....KKKKKKKK.KK.",
+        "......KcK...KbbK",
+        "......KcK..KKKKK",
+        "......KcK....KcK",
+        ".....KccK....KcK",
+        "..gg.KKKKgg.KKKg",
+        ".gggggggggggggg.",
+        "................",
+        "................",
+        "................",
+        "................"], {"K": h("3a1e0a"), "b": h("b8743a"), "w": h("f0d8a8"), "c": h("e8d0a8"),
+                             "g": h("4a9a3a")}),
+    "trash": ([
+        "......KKKK......",
+        "..KKKKwwwwKKKK..",
+        "..KwwwwwwwwwwK..",
+        "..KKKKKKKKKKKK..",
+        "...KwKwKwKwKK...",
+        "...KwKwKwKwKK...",
+        "...KwKwKwKwKK...",
+        "...KwKwKwKwKK...",
+        "...KwKwKwKwKK...",
+        "...KwKwKwKwKK...",
+        "...KwwwwwwwwK...",
+        "....KKKKKKKK....",
+        "................",
+        "................",
+        "................",
+        "................"], {"K": h("4a1008"), "w": h("f0d8d0")}),
+    "pencil": ([
+        "...........KK...",
+        "..........KppK..",
+        ".........KppK...",
+        "........KyyK....",
+        ".......KyyK.....",
+        "......KyyK......",
+        ".....KyyK.......",
+        "....KyyK........",
+        "...KyyK.........",
+        "..KwwK..........",
+        "..KwK...........",
+        "..KK............",
+        "................",
+        "................",
+        "................",
+        "................"], {"K": h("3a1e0a"), "p": h("e07a90"), "y": h("e8b84b"), "w": h("f0d8a8")}),
+    "back2": ([
+        "................",
+        ".....KK.........",
+        "....KwK.........",
+        "...KwwK.........",
+        "..KwwwKKKKKKKK..",
+        ".KwwwwwwwwwwwK..",
+        "KwwwwwwwwwwwwK..",
+        ".KwwwwwwwwwwwK..",
+        "..KwwwKKKKKKKK..",
+        "...KwwK.........",
+        "....KwK.........",
+        ".....KK.........",
+        "................",
+        "................",
+        "................",
+        "................"], {"K": h("3a1206"), "w": h("f0e0c8")}),
+    "globegear": ([
+        "................",
+        "......KKKKK.....",
+        "....KKbbggbKK...",
+        "...KbbbgggbbbK..",
+        "..KbggbbgbbbbbK.",
+        "..KggggbbbbggbK.",
+        ".KbgggbbbbbgggbK",
+        ".KbbggbbbKKbggbK",
+        ".KbbbgbbKssKbbbK",
+        ".KbbbbbKsKKsKbbK",
+        "..KbbbbKsKKsKbK.",
+        "..KbbbbbKssKbbK.",
+        "...KbbbbbKKbbK..",
+        "....KKbbbbbKK...",
+        "......KKKKK.....",
+        "................"], {"K": h("10304e"), "b": h("3d8ee0"), "g": h("4ab84a"), "s": h("c8ccd0")}),
+})
+
+
 def main():
     pal = {
         "ui_pbtn_green": ("163f1a", "c99a4a", "5ec468", "389e44", "236b2c"),
@@ -976,6 +1280,7 @@ def main():
     frame()
     menu_parts()
     elevator_sprites()
+    enter_parts()
     for name, (rows, p) in ICONS.items():
         icon(name, rows, p)
 

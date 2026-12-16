@@ -41,6 +41,38 @@ def request_permissions(cb=None):
         cb(True)
 
 
+def has_permission():
+    """Android 12+: BLUETOOTH_CONNECT verilmeden eşleşmiş cihazlar okunamaz (liste boş görünür)."""
+    try:
+        from android.permissions import check_permission, Permission
+        if hasattr(Permission, "BLUETOOTH_CONNECT"):
+            return bool(check_permission(Permission.BLUETOOTH_CONNECT))
+    except Exception:
+        pass
+    return True
+
+
+def open_settings():
+    """Android Bluetooth ayarlarını açar (telefonları eşleştirmek için)."""
+    try:
+        autoclass = _jni()
+        Intent = autoclass("android.content.Intent")
+        Settings = autoclass("android.provider.Settings")
+        act = autoclass("org.kivy.android.PythonActivity").mActivity
+        it = Intent(Settings.ACTION_BLUETOOTH_SETTINGS)
+        act.startActivity(it)
+        return True
+    except Exception:
+        return False
+
+
+def last_error():
+    return _LAST.get("err", "")
+
+
+_LAST = {}
+
+
 def adapter_state():
     """(açık mı, açıklama)"""
     try:
@@ -55,14 +87,22 @@ def adapter_state():
 
 
 def bonded_devices():
-    """Eşleşmiş cihazlar: [(ad, adres)]."""
+    """Eşleşmiş cihazlar: [(ad, adres)]. Hata olursa nedeni last_error() ile okunur."""
     out = []
+    _LAST["err"] = ""
     try:
         a = _jni()("android.bluetooth.BluetoothAdapter").getDefaultAdapter()
-        for d in a.getBondedDevices().toArray():
-            out.append((d.getName() or d.getAddress(), d.getAddress()))
-    except Exception:
-        pass
+        devs = a.getBondedDevices()
+        it = devs.iterator()
+        while it.hasNext():
+            d = it.next()
+            try:
+                nm = d.getName()
+            except Exception:
+                nm = None
+            out.append((nm or d.getAddress(), d.getAddress()))
+    except Exception as e:
+        _LAST["err"] = _short(e)
     return out
 
 

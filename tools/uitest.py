@@ -311,8 +311,11 @@ class Tester(main.WildForgeApp):
         yield 0.2
         self.ok("Giriş > mod kartı (Barışçıl)", en.mode == "peaceful")
         from kivy.metrics import sp as _sp
+        # v0.5.1: yazılar referans görsele göre ekranla orantılı (ekran yüksekliğinin ~%2,5'i)
         self.ok("Giriş: seçilen modun açıklaması okunur boyutta", "Barışçıl" in en.desc_title.text and
-                en.mode_desc.font_size >= _sp(13) and en.cards["peaceful"].lbl.font_size >= _sp(12))
+                en.mode_desc.font_size >= Window.height * 0.02 and
+                en.cards["peaceful"].lbl.font_size >= Window.height * 0.019,
+                "%.1f / %.1f / H=%d" % (en.mode_desc.font_size, en.cards["peaceful"].lbl.font_size, Window.height))
         st_y = en.status.to_window(en.status.x, en.status.y)[1]
         go_top = en.go.to_window(en.go.x, en.go.top)[1]
         self.ok("Giriş: form alt düğmelerle çakışmıyor", st_y >= go_top - 1, "%d < %d" % (st_y, go_top))

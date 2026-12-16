@@ -678,7 +678,7 @@ class JournalPanel(RefPanel):
         put(HCard("4a2a12", "8A582C"), 512, 266, 52, 30)
         put(text_label("%d%%" % pct, halign="center", bold=False), 512, 266, 52, 30, 20)
         fx = 879
-        for key, name, ic in [("all", "Tümü", "grid4")] + [(c, c, {"Keşif": "needle", "Savaş": "sword2",
+        for key, name, ic in [("all", "Tümü", "grid4")] + [(c, c, {"Keşif": "compass", "Savaş": "sword2",
                                                                     "Üretim": "anvil"}.get(c, "trophy2"))
                                                            for c in pref]:
             w = 54 + len(name) * 13
@@ -693,15 +693,26 @@ class JournalPanel(RefPanel):
             fx += w + 30
         box = GridLayout(cols=1, spacing=15.5 * k, size_hint_y=None, padding=(6 * k, 4 * k, 14 * k, 4 * k))
         box.bind(minimum_height=box.setter("height"))
-        icon_of = {"Keşif": "needle", "Tarım": "sprout", "Balıkçılık": "fish2", "Avcılık": "sword2",
+        icon_of = {"Keşif": "compass", "Tarım": "sprout", "Balıkçılık": "fish2", "Avcılık": "sword2",
                    "Koleksiyon": "trophy2", "Arkeoloji": "urn", "Üretim": "anvil", "İnşa": "house",
                    "Canlılar": "rabbit", "Köy": "house", "Savaş": "sword2", "Hayatta kalma": "sun2"}
+        ach_icon = {   # referans: her başarımın kendi ikonu
+            "explore_1": "compass", "explore_2": "bag", "explore_3": "globe", "walk_1": "map", "walk_2": "dash",
+            "farm_1": "seeds", "farm_2": "sprout", "farm_3": "leaf", "ranch_1": "paw", "fish_1": "fish2",
+            "fish_2": "fish_orange", "fish_c": "book", "hunt_1": "target", "hunt_2": "skull", "col_1": "chest",
+            "col_2": "medal", "arch_1": "relic", "arch_2": "urn", "craft_1": "hammer", "cook_1": "food",
+            "cook_2": "meat", "build_1": "house", "comfort_1": "bed", "pet_1": "dog", "pet_2": "rabbit",
+            "village_1": "handshake", "village_2": "store", "quest_1": "quest", "fight_1": "sword2",
+            "fight_2": "trophy2", "survive_1": "sun2", "survive_2": "sunrise", "event_1": "sparkle", "dig_1": "pick",
+            "camp_1": "fire", "boat_1": "wave"}
         for aid, cat, name, desc, stat, need, rew in ACH:
             if self.filt != "all" and cat != self.filt:
                 continue
             done = aid in g.achievements
             have = min(need, g.stat_value(stat))
-            ic = icon_of.get(cat, "trophy2") if (done or have) else "lock"
+            ic = ach_icon.get(aid) or icon_of.get(cat, "trophy2")
+            if not (done or have):
+                ic = "lock"
             box.add_widget(AchCard(k, ic, name, cat, desc, have, need, done))
         self.sv.add_widget(box)
 

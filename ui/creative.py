@@ -182,8 +182,10 @@ class CreativePanel(BasePanel):
         sp_ = self.screen.app.sprites
         self.tiles = []
         sv = ScrollView(bar_width=dp(4))
-        gl = GridLayout(cols=5, size_hint_y=None, spacing=dp(5), padding=dp(2))
+        gl = GridLayout(cols=max(2, int((self.grid_holder.width - dp(12)) // dp(89)) or 4), size_hint_y=None,
+                        spacing=dp(5), padding=dp(2))
         gl.bind(minimum_height=gl.setter("height"))
+        sv.bind(width=lambda w, v: setattr(gl, "cols", max(2, int((v - dp(12)) // dp(89)))))   # sığan sütun sayısı
         for e in ents[:240]:
             t = EntryTile(sp_, e)
             t.bind(on_release=self._select)
@@ -238,7 +240,9 @@ class CreativePanel(BasePanel):
             b = flat_button(nm, style="green" if st["tool"] == tid else "wood", font_size=sp(13))
             b.bind(on_release=lambda btn, t=tid: self._use_tool(t))
             tools.append(b)
-        col.add_widget(self._grid_sv(4, tools, dp(46)))
+        tsv = self._grid_sv(5, tools, dp(40))
+        tsv.size_hint_y = 1.25
+        col.add_widget(tsv)
         r = BoxLayout(size_hint_y=None, height=dp(44), spacing=dp(6))
         r.add_widget(_lbl("Alan yarıçapı: [b]%d[/b] (%d×%d)" % (st["radius"], st["radius"] * 2 + 1,
                                                                 st["radius"] * 2 + 1), 14))

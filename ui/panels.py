@@ -759,12 +759,13 @@ def section(text):
 
 class DeathPanel(BasePanel):
     def __init__(self, screen, **kw):
-        super().__init__(screen, size_hint=(0.55, 0.66), **kw)
-        self.overlay_color = (0.3, 0, 0, 0.55)
-        g = self.game
+        g = screen.game
         over = g.game_over
+        super().__init__(screen, size_hint=(0.62, 0.84) if over else (0.55, 0.66), **kw)
+        self.overlay_color = (0.3, 0, 0, 0.55)
         self.root_box.add_widget(Label(text="[b]%s[/b]" % ("Macera Sona Erdi" if over else "Öldün"), markup=True,
-                                       font_size=sp(30), color=(1, 0.45, 0.4, 1)))
+                                       font_size=sp(30), color=(1, 0.45, 0.4, 1), size_hint_y=None,
+                                       height=dp(56)))
         if over:
             info = "Sebep: %s\n\nAcımasız modda ölüm kalıcıdır.\n%d gün hayatta kaldın. Bu dünya silindi.\n" \
                    "Hiçbir eşya ya da ilerleme yeni koşuya aktarılmaz." % (g.death_cause, g.day)
@@ -775,7 +776,9 @@ class DeathPanel(BasePanel):
                                                                        len(runs))
         else:
             info = "Sebep: %s\n\nEnvanterin ve dünyan korunuyor." % g.death_cause
-        self.root_box.add_widget(Label(text=info, font_size=sp(15), halign="center", color=TEXT_LIGHT))
+        il = Label(text=info, font_size=sp(15), halign="center", valign="middle", color=TEXT_LIGHT)
+        il.bind(size=lambda l, s_: setattr(l, "text_size", s_))     # metin kutusuna sığar, düğmelere taşmaz
+        self.root_box.add_widget(il)
         if over:                                          # v0.6.0: yeni koşu = yeni dünya + yeni karakter
             row = BoxLayout(size_hint_y=None, height=dp(54), spacing=dp(10))
             nb = flat_button("Yeni Koşu", style="green")

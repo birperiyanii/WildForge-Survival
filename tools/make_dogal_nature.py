@@ -629,6 +629,188 @@ SMALL = {
 TREES.update(SMALL)
 
 
+# ------------------------------------------------------------------ ekinler (16x20, 4 evre) ve tarla
+SOIL = ramp("#6e4a2e", n=6, spread=0.36)
+
+
+def farmland(name, wet=False):
+    w, h = size_of(name)
+    rng = np.random.default_rng(50 + wet)
+    img = Img(w, h)
+    R = ramp("#4e3524" if wet else "#7a5434", n=6, spread=0.34)
+    for y in range(h):
+        for x in range(w):
+            row = y % 4
+            k = 3 if row == 0 else 4 if row == 1 else 2 if row == 2 else 1      # sürülmüş sıralar (sırt/oluk)
+            if rng.random() < 0.18:
+                k = max(0, min(5, k + int(rng.integers(-1, 2))))
+            img.px(x, y, R[k])
+    for _ in range(3):
+        img.px(int(rng.integers(1, w - 1)), int(rng.integers(1, h - 1)), R[5])
+    if wet:
+        for _ in range(4):
+            x, y = int(rng.integers(1, w - 2)), int(rng.integers(0, h // 4)) * 4 + 3
+            img.px(x, y, (90, 120, 150, 255)); img.px(x + 1, y, (120, 150, 180, 255))
+    return img
+
+
+def leaf_pair(img, x, y, L, size=1):
+    for q in range(1, size + 1):
+        img.px(x - q, y - q + 1, L[4]); img.px(x + q, y - q + 1, L[3])
+    img.px(x - size - 1, y - size + 1, L[5] if size > 1 else L[4])
+
+
+def stem(img, x, y0, y1, L):
+    for y in range(y1, y0 + 1):
+        img.px(x, y, L[2])
+
+
+def crop(name, kind, stage, leaf="#4f9a40", fruit=(210, 50, 50, 255), seed=0):
+    w, h = 16, 20
+    rng = np.random.default_rng(seed * 10 + stage)
+    img = Img(w, h)
+    L = ramp(leaf, n=6, spread=0.46)
+    F = ramp("#%02x%02x%02x" % fruit[:3], n=5, spread=0.42)
+    by = h - 2
+    for x in range(4, 12):                                     # toprak tümseği
+        img.px(x, by + 1, SOIL[1]); img.px(x, by, SOIL[2] if 5 < x < 11 else SOIL[1])
+    if stage == 0:                                             # fide: iki yaprak
+        stem(img, 8, by - 1, by - 3, L)
+        img.px(7, by - 3, L[4]); img.px(6, by - 4, L[4]); img.px(9, by - 3, L[3]); img.px(10, by - 4, L[3])
+        img.outline(L[0])
+        return img
+    hgt = {1: 0.45, 2: 0.7, 3: 1.0}[stage]
+    top = int(by - (h - 5) * hgt)
+    if kind in ("grain",):                                    # ayrık ince saplar, uçta sarkık başak
+        stalk = L if stage < 3 else ramp("#b89a48", n=6, spread=0.4)
+        for i, x in enumerate((5, 8, 11)):
+            t = top + (1 if i == 1 else 2)
+            for y in range(t, by):
+                img.px(x, y, stalk[2 if y > t + 2 else 3])
+            img.px(x - 1, (t + by) // 2 + 1, L[3]); img.px(x - 2, (t + by) // 2, L[4])   # yaprak
+            if stage >= 2:
+                c = F if stage == 3 else L
+                lean = 1 if i == 2 else -1 if i == 0 else 0
+                for k in range(4):
+                    y = t - 1 - k
+                    x2 = x + (lean if k >= 2 else 0)
+                    img.px(x2, y, c[4] if k % 2 else c[3]); img.px(x2 + 1, y, c[2])
+                img.px(x + lean, t - 5, c[4])
+    elif kind == "corn":                                       # kalın sap, geniş yapraklar, kabuklu koçan
+        for y in range(top, by):
+            img.px(7, y, L[3]); img.px(8, y, L[2])
+        for j, y in enumerate(range(top + 2, by - 1, 3)):
+            if j % 2:
+                for q in range(1, 5):
+                    img.px(8 + q, y - (q // 2), L[3 if q < 3 else 4])
+            else:
+                for q in range(1, 5):
+                    img.px(7 - q, y - (q // 2), L[4 if q < 3 else 3])
+        img.px(7, top - 1, (200, 170, 90, 255)); img.px(8, top - 2, (220, 190, 110, 255))
+        if stage == 3:
+            for (x, y) in ((9, top + 6), (4, top + 9)):
+                for k in range(5):
+                    img.px(x, y + k, F[4 if k < 2 else 3]); img.px(x + 1, y + k, F[2])
+                img.px(x - 1, y + 2, L[3]); img.px(x + 2, y + 3, L[2]); img.px(x, y - 1, (170, 120, 60, 255))
+    elif kind == "root":                                      # yelpaze gibi açılan yapraklar
+        n = 3 + stage
+        for i in range(n):
+            ang = -np.pi / 2 + (i - (n - 1) / 2) * 0.42
+            ln = (by - top) * (0.75 + 0.25 * (i % 2))
+            for t in np.linspace(0, 1, 14):
+                x = 8 + np.cos(ang) * ln * t * 0.7
+                y = by - 1 + np.sin(ang) * ln * t
+                img.px(int(round(x)), int(round(y)), L[4] if t > 0.6 else L[3] if t > 0.3 else L[2])
+                if name.startswith("crop_carrot") and 0.3 < t < 0.9 and int(t * 14) % 2:
+                    img.px(int(round(x)) + 1, int(round(y)), L[4])
+        if stage == 3:
+            if name.startswith("crop_onion"):
+                img.ellipse(8.5, by - 0.5, 2.6, 2.0, F[3]); img.px(7, by - 2, F[4]); img.px(10, by, F[1])
+            else:
+                for x in (6, 9):
+                    img.px(x, by, F[3]); img.px(x + 1, by, F[2]); img.px(x, by - 1, F[4]); img.px(x + 1, by - 1, F[3])
+    elif kind in ("bushfruit", "vine"):
+        blobs = clamp_blobs([(8, top + 3 + (by - top) * 0.3, 3 + stage), (5.5, by - 4, 2.5 + stage * 0.6),
+                             (10.5, by - 4, 2.5 + stage * 0.6)], w, h - 2)
+        canopy(img, blobs, L, rng)
+        if kind == "vine":                                     # sırık
+            for y in range(top - 1, by):
+                img.px(8, y, (140, 100, 60, 255)) if img.a[y, 8, 3] == 0 else None
+        if stage >= 2:                                         # meyveler: ham (yeşil) -> olgun (renkli), 2x2
+            col = F if stage == 3 else ramp("#8ac050", n=5, spread=0.4)
+            ys, xs = np.nonzero(img.a[..., 3] > 0)
+            ok = [(int(x), int(y)) for x, y in zip(xs, ys) if 2 <= y < by - 2 and 2 <= x < w - 3]
+            rng.shuffle(ok)
+            placed = []
+            for x, y in ok:
+                if len(placed) >= (6 if stage == 3 else 3):
+                    break
+                if all(abs(x - px_) + abs(y - py_) > 3 for px_, py_ in placed):
+                    img.px(x, y, col[3]); img.px(x + 1, y, col[2]); img.px(x, y + 1, col[2]); img.px(x + 1, y + 1, col[1])
+                    img.px(x, y, col[4])
+                    placed.append((x, y))
+    elif kind == "ground":                                    # yerde iri meyve (kabak/kavun/karpuz)
+        blobs = clamp_blobs([(5, by - 3, 2.6 + stage * 0.5), (11, by - 4, 2.4 + stage * 0.5), (8, by - 6, 2.2 + stage * 0.4)],
+                            w, h - 2)
+        canopy(img, blobs, L, rng)
+        if stage >= 2:
+            r = 2.6 if stage == 2 else 4.2
+            cx, cy = 9, by - r + 0.5
+            for y in range(int(cy - r), int(cy + r) + 1):
+                for x in range(int(cx - r - 1), int(cx + r + 2)):
+                    if ((x + .5 - cx) / (r + 0.8)) ** 2 + ((y + .5 - cy) / r) ** 2 <= 1:
+                        lit = -(x - cx) / (r + 1) * 0.6 - (y - cy) / r * 0.7
+                        img.px(x, y, F[max(0, min(4, int(round((lit + 1) / 2 * 4))))])
+            if name.startswith("crop_watermelon"):
+                for x in range(int(cx - r), int(cx + r) + 1, 2):
+                    for y in range(int(cy - r) + 1, int(cy + r)):
+                        if img.a[y, x, 3] and tuple(img.a[y, x][:3]) in [tuple(c[:3]) for c in F]:
+                            img.px(x, y, F[0])
+            img.px(int(cx), int(cy - r), (110, 80, 40, 255))
+    elif kind == "cotton":
+        stem(img, 8, by - 1, top, ramp("#7a6040", n=6)); stem(img, 6, by - 1, top + 3, ramp("#7a6040", n=6))
+        for y in range(top + 2, by - 1, 3):
+            leaf_pair(img, 8, y, L, 1)
+        if stage == 3:
+            for (x, y) in ((8, top), (6, top + 3), (10, top + 4)):
+                img.ellipse(x + .5, y + .5, 1.8, 1.5, (246, 244, 238, 255)); img.px(x, y, (255, 255, 255, 255))
+    elif kind == "herb":
+        blobs = clamp_blobs([(8, by - 4, 2.5 + stage), (5, by - 3, 2 + stage * 0.5), (11, by - 3, 2 + stage * 0.5)], w, h - 2)
+        canopy(img, blobs, L, rng)
+        if stage == 3:
+            for (x, y) in ((7, by - 8), (10, by - 6), (5, by - 5)):
+                img.px(x, y, (250, 250, 240, 255)); img.px(x, y - 1, (240, 230, 150, 255))
+    elif kind == "glow":
+        C = ramp("#3ab8d8", n=6, spread=0.46)
+        for (x, y, r) in ((6, by - 3, 1.6 + stage * 0.5), (10, by - 4, 1.4 + stage * 0.6), (8, by - 6, 1.2 + stage * 0.5)):
+            for yy in range(int(y), by):
+                img.px(int(x), yy, (230, 224, 210, 255))
+            img.ellipse(x + .5, y, r + 0.6, r * 0.75, C[3]); img.px(int(x - r * 0.4), int(y - r * 0.4), C[5])
+    img.outline(L[0])
+    return img
+
+
+CROP_KINDS = {
+    "wheat": ("grain", "#7aa040", (226, 190, 80, 255)), "rice": ("grain", "#5a9a48", (230, 214, 150, 255)),
+    "corn": ("corn", "#5a9a40", (240, 206, 70, 255)),
+    "carrot": ("root", "#4f9a40", (236, 130, 40, 255)), "potato": ("root", "#5a8a40", (190, 150, 96, 255)),
+    "onion": ("root", "#6a9a4a", (220, 180, 120, 255)),
+    "tomato": ("vine", "#4f9040", (220, 52, 44, 255)), "strawberry": ("bushfruit", "#4f9a40", (226, 40, 60, 255)),
+    "blueberry": ("bushfruit", "#3f7a50", (70, 90, 200, 255)), "grape": ("vine", "#4f8a3e", (130, 60, 160, 255)),
+    "ember_pepper": ("bushfruit", "#4a8a3a", (236, 90, 30, 255)), "beans": ("vine", "#3f8a40", (186, 214, 96, 255)),
+    "pumpkin": ("ground", "#4f9040", (232, 130, 40, 255)), "melon": ("ground", "#5a9a40", (220, 200, 90, 255)),
+    "watermelon": ("ground", "#4f9040", (70, 150, 70, 255)),
+    "cotton": ("cotton", "#5a8a40", (246, 244, 238, 255)), "herb": ("herb", "#3f9a50", (250, 250, 240, 255)),
+    "glowcap": ("glow", "#3f8a60", (60, 190, 220, 255)),
+}
+for _i, (_c, (_k, _lf, _fr)) in enumerate(CROP_KINDS.items()):
+    for _st in range(4):
+        TREES["crop_%s_%d" % (_c, _st)] = (lambda c=_c, k=_k, lf=_lf, fr=_fr, st=_st, sd=_i:
+                                           crop("crop_%s_%d" % (c, st), k, st, lf, fr, sd))
+TREES["farmland"] = lambda: farmland("farmland")
+TREES["farmland_wet"] = lambda: farmland("farmland_wet", True)
+
+
 def main(only=None):
     os.makedirs(OUT, exist_ok=True)
     n = 0

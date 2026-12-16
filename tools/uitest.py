@@ -765,6 +765,11 @@ class Tester(main.WildForgeApp):
                     yield 0.6
                     op = modal()
                     self.ok("Duraklat > Ayarlar", op is not None and op.__class__.__name__ == "OptionsPanel")
+                    if op is not None and "video" in getattr(op, "tab_btns", {}):
+                        yield from self.T(op.tab_btns["video"])
+                        yield 0.4
+                    self.ok("Ayarlar > Görüntü > Doku paketi seçeneği var",
+                            op is not None and "texture_pack" in getattr(op, "choice_btns", {}))
                     if op is not None and "texture_pack" in getattr(op, "choice_btns", {}):
                         tb_ = op.choice_btns["texture_pack"]
                         sv_ = tb_["klasik"].parent

@@ -13,7 +13,16 @@ from kivy.uix.textinput import TextInput
 from kivy.uix.widget import Widget
 
 from game.items import ITEMS
-from game.modes import CUSTOM, CUSTOM_DEFAULTS, ALL_OPTIONS, PRESET_KEYS, WORLD_KEYS, EDIT_KEYS, MODES, MODE_ORDER
+from game.modes import (CUSTOM, CUSTOM_DEFAULTS, ALL_OPTIONS, PRESET_KEYS, WORLD_KEYS, EDIT_KEYS, MODES, MODE_ORDER,
+                        MULTI_KEYS, CATEGORIES, options_for_mode)
+
+CAT_HELP = {
+    "basic": "Başlangıç biyomları birden çok seçilebilir; dünya bunlardan birinde başlatır. Tehlikeli biyomlar "
+             "başlangıç için listelenmez.",
+    "gen": "Dünya üretimini değiştirir ve dünya oluştuktan sonra değişmez. Her dünya bütün biyomları içermez.",
+    "rules": "Zaman, hava, mevsim, canlı ve boss kuralları. Modun kimliği (ör. kalıcı ölüm) korunur.",
+    "hard": "Sıcaklık, çevresel tehlike ve boss zorluğu çarpanları.",
+}
 from game import market as M
 from .hud import PANEL_BORDER, panel_bg
 from .sprites import ui_path
@@ -49,13 +58,31 @@ def option_rows(values, keys=None, on_change=None):
         box = GridLayout(cols=cols, spacing=dp(4))
         row.add_widget(box)
         btns[key] = {}
-        for v, nm in opts:
-            b = IconButton("", nm, kind="green" if values.get(key, default) == v else "wood")
+        multi = key in MULTI_KEYS
 
-            def pick(btn, k=key, vv=v):
-                values[k] = vv
+        def is_on(k, vv, default=default, multi=multi):
+            cur = values.get(k, default)
+            if multi:
+                cur = list(cur or [])
+                return (vv in cur) if vv != "random" else not cur
+            return cur == vv
+        for v, nm in opts:
+            b = IconButton("", nm, kind="green" if is_on(key, v) else "wood")
+
+            def pick(btn, k=key, vv=v, multi=multi):
+                if multi:                                   # v0.6.0 çoklu seçim; "Rastgele" seçimi temizler
+                    cur = list(values.get(k) or [])
+                    if vv == "random":
+                        cur = []
+                    elif vv in cur:
+                        cur.remove(vv)
+                    else:
+                        cur.append(vv)
+                    values[k] = cur
+                else:
+                    values[k] = vv
                 for v2, b2 in btns[k].items():
-                    b2.restyle("green" if v2 == vv else "wood")
+                    b2.restyle("green" if is_on(k, v2) else "wood")
                 if on_change:
                     on_change()
             b.bind(on_release=pick)
@@ -70,7 +97,12 @@ def summary(values):
     parts = []
     for key, name, opts, default in ALL_OPTIONS:
         v = values.get(key, default)
-        if v != default:
+        if key in MULTI_KEYS:
+            v = list(v or [])
+            if v:
+                parts.append("%s: %s" % (name, ", ".join(dict(opts).get(x, x) for x in v)))
+            continue
+        if v != default and v in dict(opts):
             parts.append("%s: %s" % (name, dict(opts)[v]))
     return " · ".join(parts) if parts else "Varsayılan ayarlar"
 
@@ -79,16 +111,34 @@ class WorldOptionsPanel(WoodModal):
     """Yeni dünya ayarları. keys=PRESET_KEYS: "Dünyayı Özelleştir" (her mod için ön ayarlar);
     keys=WORLD_KEYS+PRESET_KEYS: "Özelleştirilmiş Dünya" modu (biyomlar, köyler, tehditler...)."""
 
-    def __init__(self, values, on_done, keys=None, heading="Dünyayı Özelleştir", note=None, **kw):
+    def __init__(self, values, on_done, keys=None, heading="Dünyayı Özelleştir", note=None, mode=None, **kw):
         super().__init__(**kw)
         self.values = values
         self.on_done = on_done
-        self.keys = keys or PRESET_KEYS
+        self.mode = mode
+        self.keys = keys or (options_for_mode(mode) if mode else PRESET_KEYS)
         self.root_box.add_widget(title(heading, 22))
-        sv = ScrollView(do_scroll_x=False, bar_width=dp(4))
-        self.rows = option_rows(values, self.keys)
-        sv.add_widget(self.rows)
-        self.root_box.add_widget(sv)
+        self.cat_btns = {}
+        self.cats = [c for c in CATEGORIES if not mode or options_for_mode(mode, c[0])] if mode else []
+        if self.cats:                                   # v0.6.0: temel / gelişmiş kategori sekmeleri
+            tabs = BoxLayout(size_hint_y=None, height=dp(44), spacing=dp(6))
+            for cid, cname, _ in self.cats:
+                b = IconButton("", cname, kind="wood")
+                b.bind(on_release=lambda btn, c=cid: self.show_cat(c))
+                tabs.add_widget(b)
+                self.cat_btns[cid] = b
+            self.root_box.add_widget(tabs)
+            self.cat_help = Label(text="", font_size=sp(13), color=MUTED, size_hint_y=None, height=dp(34),
+                                  halign="left", valign="middle")
+            self.cat_help.bind(size=lambda l, s_: setattr(l, "text_size", s_))
+            self.root_box.add_widget(self.cat_help)
+        self.sv_holder = BoxLayout()
+        self.root_box.add_widget(self.sv_holder)
+        self.all_btns = {}
+        if self.cats:
+            self.show_cat(self.cats[0][0])
+        else:
+            self._fill(self.keys)
         self.root_box.add_widget(Label(
             text=note or "Modun kendi kuralları korunur (ör. Acımasız'da ölüm kalıcıdır). Başlangıç sikkesiyle "
                          "Market'ten alışveriş yapabilirsin.",
@@ -104,12 +154,29 @@ class WorldOptionsPanel(WoodModal):
         self.root_box.add_widget(row)
         self.btn_ok = ok
 
+    def _fill(self, keys):
+        self.sv_holder.clear_widgets()
+        sv = ScrollView(do_scroll_x=False, bar_width=dp(4))       # her içerik değişiminde yeni ScrollView
+        self.rows = option_rows(self.values, keys)
+        self.all_btns.update(self.rows.btns)
+        sv.add_widget(self.rows)
+        self.sv_holder.add_widget(sv)
+
+    def show_cat(self, cid):
+        self.cat = cid
+        for c, b in self.cat_btns.items():
+            b.restyle("green" if c == cid else "wood")
+        self.cat_help.text = CAT_HELP.get(cid, "")
+        self._fill(options_for_mode(self.mode, cid))
+
     def _reset(self):
         for k in self.keys:
-            self.values[k] = CUSTOM_DEFAULTS[k]
-        for k, bs in self.rows.btns.items():
-            for v, b in bs.items():
-                b.restyle("green" if v == CUSTOM_DEFAULTS[k] else "wood")
+            d = CUSTOM_DEFAULTS[k]
+            self.values[k] = list(d) if k in MULTI_KEYS else d
+        if self.cats:
+            self.show_cat(self.cat)
+        else:
+            self._fill(self.keys)
 
 
 class WorldEditPanel(WoodModal):
@@ -176,12 +243,16 @@ class WorldEditPanel(WoodModal):
         self.root_box.add_widget(row)
 
     def _pick_mode(self, m):
+        from game.modes import mode_change_allowed
+        ok, why = mode_change_allowed(self.world.get("mode", "infinite"), m)
+        self.msg.markup = True
+        if not ok:                                     # v0.6.0: mod kimliği korunur
+            self.msg.text = "[color=ff9a88]%s[/color]" % why
+            return
         self.mode = m
         for k, b in self.mode_btns.items():
             b.restyle("green" if k == m else "wood")
-        self.msg.text = ("[color=ff9a88]Acımasız modda ölüm kalıcıdır: karakter ölünce dünya silinir.[/color]"
-                         if m == "brutal" else "")
-        self.msg.markup = True
+        self.msg.text = "[color=ffd27a]%s[/color]" % why if why else ""
 
     def _save(self):
         name = self.name_in.text.strip()

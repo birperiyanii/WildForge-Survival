@@ -766,15 +766,36 @@ class DeathPanel(BasePanel):
         self.root_box.add_widget(Label(text="[b]%s[/b]" % ("Macera Sona Erdi" if over else "Öldün"), markup=True,
                                        font_size=sp(30), color=(1, 0.45, 0.4, 1)))
         if over:
-            info = "Sebep: %s\n\nAcımasız modda ölüm kalıcıdır.\n%d gün hayatta kaldın. Bu dünya silindi." % (
-                g.death_cause, g.day)
+            info = "Sebep: %s\n\nAcımasız modda ölüm kalıcıdır.\n%d gün hayatta kaldın. Bu dünya silindi.\n" \
+                   "Hiçbir eşya ya da ilerleme yeni koşuya aktarılmaz." % (g.death_cause, g.day)
+            runs = screen.app.store.runs() if hasattr(screen.app, "store") else []
+            if runs:
+                best = max(runs, key=lambda r: r.get("days", 0))
+                info += "\n\nEn iyi koşu: %d gün (%s) · Arşivde %d koşu" % (best.get("days", 0), best.get("name", "?"),
+                                                                       len(runs))
         else:
             info = "Sebep: %s\n\nEnvanterin ve dünyan korunuyor." % g.death_cause
         self.root_box.add_widget(Label(text=info, font_size=sp(15), halign="center", color=TEXT_LIGHT))
-        b = flat_button("Ana Menü" if over else "Yeniden Doğ", style="red" if over else "green",
-                        size_hint_y=None, height=dp(54))
-        b.bind(on_release=lambda *a: self._go())
-        self.root_box.add_widget(b)
+        if over:                                          # v0.6.0: yeni koşu = yeni dünya + yeni karakter
+            row = BoxLayout(size_hint_y=None, height=dp(54), spacing=dp(10))
+            nb = flat_button("Yeni Koşu", style="green")
+            nb.bind(on_release=lambda *a: self._new_run())
+            mb = flat_button("Ana Menü", style="red")
+            mb.bind(on_release=lambda *a: self._go())
+            row.add_widget(nb)
+            row.add_widget(mb)
+            self.root_box.add_widget(row)
+            self.btn_new_run = nb
+        else:
+            b = flat_button("Yeniden Doğ", style="green", size_hint_y=None, height=dp(54))
+            b.bind(on_release=lambda *a: self._go())
+            self.root_box.add_widget(b)
+
+    def _new_run(self):
+        opts = {k: v for k, v in (self.game.options or {}).items() if not k.startswith("_")}
+        self.dismiss()
+        self.screen.end_adventure()
+        self.screen.app.new_brutal_run(opts)
 
     def _go(self):
         if self.game.game_over:

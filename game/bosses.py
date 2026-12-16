@@ -312,6 +312,9 @@ class BossMixin:
 
     def try_summon(self, shrine):
         """Sunak/yuva etkileşimi. Koşullar sağlanırsa boss karşılaşmasını başlatır."""
+        if not self.rules.get("bosses", True):                   # v0.6.0: boss etkinliği kapalı
+            self.msg("Bu dünyada boss etkinliği kapalı.", 2.5)
+            return False
         bid = SHRINE_BOSS[shrine["kind"]]
         b = BOSSES[bid]
         if any(x.alive for x in self.bosses):
@@ -330,6 +333,10 @@ class BossMixin:
                 self.inventory.remove(i, n)
         x, y = (shrine["tx"] + 0.5) * TILE, (shrine["ty"] + 2.5) * TILE
         boss = Boss(bid, x, y, max(BOSS_BALANCE["players"], 1 + len(getattr(self, "guests", {}))))
+        bm = self.rules.get("boss_mult", 1.0)                                   # v0.6.0 boss zorluğu
+        boss.max_hp *= bm
+        boss.hp = boss.max_hp
+        boss.dmg_m *= bm
         self.bosses.append(boss)
         st = self.boss_state.setdefault(bid, {"defeated": 0, "encounters": 0})
         st["encounters"] = st.get("encounters", 0) + 1

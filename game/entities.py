@@ -303,6 +303,7 @@ class AnimalManager(EcoMixin):
                 wgt *= spec.get("day", 1.0)
             if spec["ai"] == "predator":
                 wgt *= 1.0 + g.rules["extra_wolves"] / 4.0
+                wgt *= (1.0, 2.2, 4.0)[getattr(self, "_zone", 0)]       # v0.6.0 Kıyamet tehlike bölgesi
             if wgt > 0:
                 out.append((kind, wgt))
         return out
@@ -326,6 +327,7 @@ class AnimalManager(EcoMixin):
             if (not wet and tile not in LAND_WALK) or w.tile_blocked(tx, ty) and not wet:
                 continue
             pf = 1.0 if air else self.pop_factor((tx + 0.5) * TILE, (ty + 0.5) * TILE)
+            self._zone = w.zone_at(tx, ty) if hasattr(w, "zone_at") else 0
             opts = [(o[0], o[1] * (pf if SPECS[o[0]]["ai"] in ("prey", "hunter", "scavenger") else 1.0))
                     for o in self._weights(w.biome_at(tx, ty), air) if self._habitat_ok(o[0], tile, w, tx, ty)]
             if not opts:
@@ -452,9 +454,9 @@ class AnimalManager(EcoMixin):
         self.respawn_timer -= dt
         if self.respawn_timer <= 0:
             self.respawn_timer = 4.0
-            if self.count_group(False) < self.LAND_TARGET:
+            if self.count_group(False) < int(self.LAND_TARGET * self.game.rules.get("creature_mult", 1.0)):
                 self.spawn_random(False)
-            if self.count_group(True) < self.AIR_TARGET:
+            if self.count_group(True) < int(self.AIR_TARGET * self.game.rules.get("creature_mult", 1.0)):
                 self.spawn_random(True, min_dist=300)
 
     def _step(self, a, dt):

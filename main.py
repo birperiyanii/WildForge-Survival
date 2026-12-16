@@ -564,6 +564,10 @@ class GameScreen(Screen):
                 if g.build is not None:
                     self.toggle_build(False)
                 if g.game_over and self.world_id:
+                    self.app.store.archive_run({              # v0.6.0: koşu istatistikleri arşivlenir
+                        "name": g.world_name, "days": g.day, "cause": g.death_cause, "seed": g.seed,
+                        "kills": int(g.stats.get("kills", 0)) if hasattr(g, "stats") else 0,
+                        "when": int(time.time())})
                     self.app.store.delete(self.world_id)     # Acımasız: dünya silinir
                     self.world_id = None
                 self.open_panel(DeathPanel(self))
@@ -1227,12 +1231,21 @@ class WildForgeApp(App):
             return g
         self.loading.run(gen(), lambda g: setattr(self.sm, "current", "game"), lambda e: self.goto("enter"))
 
+    def new_brutal_run(self, options=None):
+        """v0.6.0: Acımasız koşu bitti -> yeni dünya + yeni karakter (hiçbir şey aktarılmaz)."""
+        n = len(self.store.runs()) + 1
+        self.create_world("Acımasız Koşu %d" % n, None, "brutal", dict(options or {}))
+
     def play_world(self, wid):
         def gen():
             yield 0.15, "Kayıt okunuyor…"
             data = self.store.load(wid)
             if data is None:
                 raise ValueError("kayıt bulunamadı ya da bozuk")
+            from game.modes import validate_save
+            ok, why = validate_save(data)               # v0.6.0: yanlış/bozuk mod güvenli biçimde reddedilir
+            if not ok:
+                raise ValueError(why)
             yield 0.5, "Dünya yükleniyor…"
             g = Game.from_save(data)
             yield 0.9, "Hazırlanıyor…"

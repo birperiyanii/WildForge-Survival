@@ -426,8 +426,15 @@ class EnterScreen(Screen):
         g = self.groups["new"]
         self.name_in = put(self._input("Dünyanın adı"), (115, 152, 510, 90), 26, g)
         icon_in(self.name_in, "globe")
-        self.seed_in = put(self._input("Seed (boşsa rastgele)"), (655, 152, 510, 90), 26, g)
+        self.seed_in = put(self._input("Seed ya da WF- kodu"), (655, 152, 330, 90), 26, g)
         icon_in(self.seed_in, "mushrooms")
+        # v0.6.0 seed: rastgele üret, paylaşım kodunu kopyala, kodu yapıştır
+        self.btn_seed_rand = put(PButton("wood", "reload", "", 20, 40, show_text=False), (995, 160, 52, 74), None, g)
+        self.btn_seed_rand.bind(on_release=lambda *a: self.random_seed())
+        self.btn_seed_copy = put(PButton("wood", "copy", "", 20, 40, show_text=False), (1054, 160, 52, 74), None, g)
+        self.btn_seed_copy.bind(on_release=lambda *a: self.copy_share())
+        self.btn_seed_paste = put(PButton("wood", "sync", "", 20, 40, show_text=False), (1113, 160, 52, 74), None, g)
+        self.btn_seed_paste.bind(on_release=lambda *a: self.paste_share())
         put(Deco("hline"), (330, 271, 128, 3), None, g)
         put(Deco("hline"), (822, 271, 128, 3), None, g)
         put(Label(text="Oyun modunu seç", bold=True, color=(0.95, 0.79, 0.36, 1), halign="center", valign="middle",
@@ -541,25 +548,27 @@ class EnterScreen(Screen):
         self.mode = m
         for k, b in self.cards.items():
             b.restyle("sel" if k == m else "wood")
-        warn = {"brutal": "  [color=ff9a88](ölüm kalıcı)[/color]"}.get(m, "")
+        from game.modes import MODE_INFO
         from ui.panels6 import summary
+        info = MODE_INFO.get(m, {})
+        warn = "  [color=ff9a88][size=%d]%s[/size][/color]" % (int(18 * self.k * _ts()), info["warn"]) \
+            if info.get("warn") else ""
         self.desc_title.text = "%s%s" % (MODES[m]["name"], warn)
         sm_ = summary(getattr(self, "options", {}))
-        self.mode_desc.text = MODES[m]["desc"] + ("" if sm_ == "Varsayılan ayarlar" else
-                                                  "  [color=a8d0f0](%s)[/color]" % sm_)
+        self.mode_desc.text = "%s\n[b]Zorluk:[/b] %s  ·  [b]Ölüm:[/b] %s%s" % (
+            MODES[m]["desc"], info.get("difficulty", ""), info.get("death", ""),
+            "" if sm_ == "Varsayılan ayarlar" else "\n[color=a8d0f0]%s[/color]" % sm_)
         if ask and m == "custom":
             self._custom()
 
     def _options(self):
         from ui.panels6 import WorldOptionsPanel
-        from game.modes import PRESET_KEYS
-        WorldOptionsPanel(self.options, lambda: self._pick(self.mode), keys=PRESET_KEYS,
-                          heading="Dünyayı Özelleştir").open()
+        WorldOptionsPanel(self.options, lambda: self._pick(self.mode), mode=self.mode,
+                          heading="Dünyayı Özelleştir — %s" % MODES[self.mode]["name"]).open()
 
     def _custom(self):
         from ui.panels6 import WorldOptionsPanel
-        from game.modes import PRESET_KEYS, WORLD_KEYS
-        WorldOptionsPanel(self.options, lambda: self._pick(self.mode), keys=WORLD_KEYS + PRESET_KEYS,
+        WorldOptionsPanel(self.options, lambda: self._pick(self.mode), mode="custom",
                           heading="Özelleştirilmiş Dünya",
                           note="Biyom, köy ve dünya ayarları dünya oluşturulurken uygulanır ve sonradan değişmez. "
                                "Tehditler, ihtiyaçlar ve zorluk Kayıtlı Dünyalar > Düzenle'den değiştirilebilir.").open()
@@ -598,10 +607,64 @@ class EnterScreen(Screen):
             self._confirm = wid
         self.set_tab("saved")
 
+    # ---------------------------------------------------------------- v0.6.0 seed sistemi
+    def random_seed(self):
+        import random
+        self.seed_in.text = str(random.randrange(1, 2 ** 31 - 1))
+        self.status.text = "Rastgele seed üretildi."
+
+    def copy_share(self):
+        from kivy.core.clipboard import Clipboard
+        from game.modes import share_code
+        txt = self.seed_in.text.strip()
+        if not txt or txt.upper().startswith("WF-"):
+            self.random_seed()
+            txt = self.seed_in.text
+        from game.game_state import parse_seed
+        code = share_code(parse_seed(txt), self.mode, self.options)
+        self.last_share = code
+        try:
+            Clipboard.copy(code)
+            self.status.text = "Paylaşım kodu kopyalandı (seed + mod + ayarlar)."
+        except Exception:
+            self.status.text = "Kod: %s" % code
+
+    def paste_share(self):
+        from kivy.core.clipboard import Clipboard
+        try:
+            txt = (Clipboard.paste() or "").strip()
+        except Exception:
+            txt = ""
+        if not txt:
+            self.status.text = "Panoda kod ya da seed yok."
+            return
+        self.seed_in.text = txt[:200]
+        self.apply_share(txt)
+
+    def apply_share(self, txt):
+        """WF- kodunu çözüp seed, mod ve ayarları uygular. Düz metin/sayı ise seed olarak kalır."""
+        from game.modes import parse_share_code
+        res = parse_share_code(txt)
+        if res is None:
+            if txt.upper().startswith("WF-"):
+                self.status.text = "Kod geçersiz ya da bozuk."
+                return False
+            return True
+        seed, mode, opts = res
+        self.seed_in.text = str(seed)
+        self.options.clear()
+        self.options.update(opts)
+        self._pick(mode)
+        self.status.text = "Kod uygulandı: %s, seed %s." % (MODES[mode]["name"], seed)
+        return True
+
     def _create(self):
         if self.tab != "new":
             return
         name = self.name_in.text.strip() or None
+        raw = self.seed_in.text.strip()
+        if raw.upper().startswith("WF-") and not self.apply_share(raw):
+            return
         seed = self.seed_in.text.strip() or None
         self.name_in.text = self.seed_in.text = ""
         self.app.create_world(name, seed, self.mode, dict(self.options))

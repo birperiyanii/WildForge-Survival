@@ -172,11 +172,25 @@ class VillageMixin:
         self.world.__dict__.setdefault("vlevels", {})[vid] = 1
         rng = random.Random(shash(vid) ^ self.seed)
         n = 3
+        if self.rules.get("apocalypse"):                 # v0.6.0 Kıyamet: terk edilmiş yerleşim
+            st["abandoned"] = True
+            st["damage"] = 0.8
+            n = 0
+            for k in range(3):
+                tx = v["cx"] + rng.randint(-6, 6)
+                ty = v["cy"] + rng.randint(-6, 6)
+                if self.world.obj_at(tx, ty) is None and not self.world.tile_blocked(tx, ty):
+                    o = self.world.place("supply_crate", tx, ty)
+                    o["data"]["apoc"] = 1
         for i in range(n):
             self._add_npc(vid, lay, st, rng)
         comm = STYLES[v["style"]].get("community")
         label = "%s (%s)" % (v["name"], STYLES[v["style"]]["name"])
-        self.msg("Bir köy keşfettin: %s" % label, 4)
+        if st.get("abandoned"):
+            label = "%s (terk edilmiş)" % v["name"]
+            self.msg("Terk edilmiş bir yerleşim buldun: %s. Sandıkları ara!" % v["name"], 4)
+        else:
+            self.msg("Bir köy keşfettin: %s" % label, 4)
         self._journal_mark("villages", vid, "Köy keşfedildi: %s" % label)
         if comm:
             self._journal_mark("communities", comm, "Topluluk: %s ile tanıştın" % COMMUNITIES[comm]["name"])
@@ -209,6 +223,8 @@ class VillageMixin:
         return npc
 
     def _village_daily(self, vid, st):
+        if st.get("abandoned"):                          # terk edilmiş yerleşim büyümez, NPC gelmez
+            return
         day = self.day
         if st.get("nday") == day:
             return

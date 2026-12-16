@@ -83,15 +83,38 @@ class WorldStore:
         if name:
             data["world_name"] = name.strip()[:40]
         if mode:
-            from .modes import MODES
-            if mode in MODES:
-                data["mode"] = mode
+            from .modes import MODES, mode_change_allowed
+            if mode in MODES and mode_change_allowed(data.get("mode", "infinite"), mode)[0]:
+                data["mode"] = mode                       # v0.6.0: izin verilmeyen mod değişimi yok sayılır
         if options is not None:
             o = dict(data.get("options") or {})
             o.update(options)
             data["options"] = o
         write_save(self.path(wid), data)
         return True
+
+    # ---------------------------------------------------------- v0.6.0 Acımasız koşu arşivi
+    def runs_path(self):
+        return os.path.join(self.base, "brutal_runs.json")
+
+    def archive_run(self, rec):
+        import json
+        runs = self.runs()
+        runs.insert(0, rec)
+        try:
+            with open(self.runs_path(), "w") as f:
+                json.dump(runs[:30], f, ensure_ascii=False)
+        except OSError:
+            pass
+
+    def runs(self):
+        import json
+        try:
+            with open(self.runs_path()) as f:
+                r = json.load(f)
+            return r if isinstance(r, list) else []
+        except (OSError, ValueError):
+            return []
 
     def write_cover(self, wid, w, h, rgb_rows):
         """rgb_rows: h satır, her satır w*3 bayt. Saf Python PNG (bağımlılık yok)."""

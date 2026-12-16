@@ -259,9 +259,10 @@ class UndergroundMixin:
         self.world.mark_changed(obj)
         self.sound("chop")
         if obj["hp"] <= 0:
-            self.drop_items(loot_for(self.depth or 1, self.rng, 2), cx, cy)
+            apoc = obj.get("data", {}).get("apoc") or (self.rules.get("apocalypse") and not self.depth)
+            self.drop_items(loot_for(3 if apoc else (self.depth or 1), self.rng, 4 if apoc else 2), cx, cy)
             self.world.remove_object(obj)
-            self.msg("Eski maden deposunu açtın.", 2)
+            self.msg("Ganimet sandığını açtın!" if apoc else "Eski maden deposunu açtın.", 2)
 
     # ================================================================ gizli tarifler
     def use_scroll(self, slot_idx):

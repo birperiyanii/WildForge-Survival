@@ -134,6 +134,10 @@ class WorldView(Widget):
         built = 0
         g = self.game
         tint = g.season_tint() if hasattr(g, "season_tint") else (1, 1, 1)
+        if getattr(g.world, "apocalypse", False) and not getattr(g, "depth", 0):   # v0.6.0 Kıyamet atmosferi
+            z = getattr(g, "zone", 0)
+            k = (0.9, 0.84, 0.82) if z < 2 else (0.92, 0.76, 0.72)
+            tint = (tint[0] * k[0], tint[1] * k[1], tint[2] * k[2])
         m = max(tint)
         trgba = (tint[0] / m, tint[1] / m, tint[2] / m, 1)          # v0.5.0 mevsim rengi
         for cy in range(cy0, cy1 + 1):

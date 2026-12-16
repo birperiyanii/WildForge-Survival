@@ -175,7 +175,7 @@ def village_at(world, vx, vy):
             if site:
                 res = {"vid": vid_of(vx, vy), "cell": key, "cx": ss[0], "cy": ss[1], "biome": site[0],
                        "style": site[1], "name": village_name(seed, vx, vy), "starter": True}
-        elif _h(seed, vx, vy, 1) < V_CHANCE:
+        elif _h(seed, vx, vy, 1) < min(0.9, V_CHANCE * getattr(world, "structure_mult", 1.0)):
             cx = vx * VCELL + 22 + int(_h(seed, vx, vy, 5) * (VCELL - 44))
             cy = vy * VCELL + 22 + int(_h(seed, vx, vy, 6) * (VCELL - 44))
             far = abs(cx - st[0]) >= 26 or abs(cy - st[1]) >= 26

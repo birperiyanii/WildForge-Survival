@@ -177,8 +177,16 @@ class World:
         self.force_biome = fb if fb and fb != "none" else None
         self.biome_scale = {"small": 0.6, "normal": 1.0, "large": 1.8}.get(o.get("biome_size"), 1.0)
         self.no_villages = o.get("villages") == "off"
-        sb = o.get("start_biome")
-        self.start_biome = sb if sb and sb not in ("random", "none") and not self.force_biome else None
+        from .modes import start_biome_pool
+        pool = start_biome_pool(o) if not self.force_biome else None
+        # v0.6.0: çoklu seçimde dünya seed'e göre BİR başlangıç biyomu seçer (bütün seçilenlerde aynı anda doğulmaz)
+        self.start_biome_pool = pool
+        self.start_biome = pool[int(hash2(derive_seed(seed, "startpick"), 0, 0) * len(pool)) % len(pool)] if pool else None
+        self.rare_mult = {"low": 0.8, "high": 1.22}.get(o.get("rare_biomes"), 1.0)
+        self.structure_mult = {"low": 0.45, "high": 1.6}.get(o.get("structures"), 1.0)
+        self.special_mult = {"low": 0.5, "high": 1.5}.get(o.get("special_sites"), 1.0)
+        self.rich = o.get("resources") == "rich"
+        self.apocalypse = bool(o.get("_apocalypse"))
         self.scarcity = float(scarcity)
         self.gen_version = WORLDGEN_VERSION if gen_version is None else int(gen_version)
         self.w = WORLD_W            # yalnızca gen_version 1 sınırları için
@@ -190,6 +198,7 @@ class World:
         self.s_river = derive_seed(seed, "river")
         self.s_temp = derive_seed(seed, "temperature")
         self.s_rare = derive_seed(seed, "rare")
+        self.s_zone = derive_seed(seed, "apoc_zone")
         self.s_humid = derive_seed(seed, "humidity")
         self.s_jit = derive_seed(seed, "biome-jitter")
         self.s_cliff = derive_seed(seed, "cliff")
@@ -261,6 +270,8 @@ class World:
         h = self._stretch(fbm(self.s_humid, tx, ty, 260.0, 2))
         e = self._stretch(fbm(self.s_cont, tx, ty, 240.0, 3))
         rare = self._stretch(fbm(self.s_rare, tx, ty, 180.0, 2))
+        if getattr(self, "rare_mult", 1.0) != 1.0:      # v0.6.0 nadir biyom sıklığı
+            rare = min(1.0, rare * self.rare_mult)
         d = math.hypot(tx, ty)
         if d < START_CALM_R:          # başlangıç bölgesi ılıman ve tanıdık
             f = min(1.0, (START_CALM_R - d) / (START_CALM_R - 90.0))
@@ -490,12 +501,30 @@ class World:
             return GRASS if moist > 0.6 else MEADOW
         return FOREST if moist > 0.53 else GRASS
 
+    ZONE_NAMES = ("Güvenli Bölge", "Riskli Bölge", "Ölümcül Bölge")
+
+    def zone_at(self, tx, ty):
+        """v0.6.0 Kıyamet: 0 güvenli, 1 riskli, 2 ölümcül. Başlangıç çevresi her zaman güvenlidir."""
+        if not getattr(self, "apocalypse", False) or getattr(self, "depth", 0):
+            return 0
+        sx, sy = getattr(self, "spawn_tile", (0, 0))
+        d = math.hypot(tx - sx, ty - sy)
+        if d < 55:
+            return 0
+        v = fbm(self.s_zone, tx, ty, 150.0, 2)
+        if d < 110:
+            v -= (110 - d) / 110 * 0.25                  # başlangıçtan uzaklaştıkça tehlike artar
+        return 2 if v > 0.64 else 1 if v > 0.5 else 0
+
     def entrance_at(self, tx, ty, tile):
         """v0.2.0: biyoma uygun doğal mağara girişleri (40×40 karo hücre başına en fazla bir)."""
         if tile not in ENTRANCE_TILES:
             return False
         cs = 40
         cx, cy = tx // cs, ty // cs
+        sm = getattr(self, "special_mult", 1.0)
+        if sm < 1.0 and hash2(self.s_cave + 3, cx, cy) > sm:      # v0.6.0: özel alanlar az
+            return False
         hx = cx * cs + 4 + int(hash2(self.s_cave, cx, cy) * (cs - 8))
         hy = cy * cs + 4 + int(hash2(self.s_cave + 1, cx, cy) * (cs - 8))
         if (tx, ty) != (hx, hy):
@@ -512,7 +541,7 @@ class World:
             return False
         cs = 50
         cx, cy = tx // cs, ty // cs
-        if hash2(self.s_cave + 5, cx, cy) > 0.7:
+        if hash2(self.s_cave + 5, cx, cy) > min(0.95, 0.7 * getattr(self, "special_mult", 1.0)):
             return False
         hx = cx * cs + 6 + int(hash2(self.s_cave + 6, cx, cy) * (cs - 12))
         hy = cy * cs + 6 + int(hash2(self.s_cave + 7, cx, cy) * (cs - 12))
@@ -524,7 +553,7 @@ class World:
             return None
         cs = 40
         cx, cy = tx // cs, ty // cs
-        if hash2(self.s_cave + 11, cx, cy) > 0.55:
+        if hash2(self.s_cave + 11, cx, cy) > min(0.95, 0.55 * getattr(self, "special_mult", 1.0)):
             return None
         hx = cx * cs + 4 + int(hash2(self.s_cave + 12, cx, cy) * (cs - 8))
         hy = cy * cs + 4 + int(hash2(self.s_cave + 13, cx, cy) * (cs - 8))
@@ -606,6 +635,21 @@ class World:
                 if vclear:
                     continue
                 kind = self.gen_object_kind(tx, ty, t)
+                if not kind and getattr(self, "rich", False) and hash2(self.s_obj + 13, tx, ty) < 0.07 \
+                        and self.gen_version != 1 and self.rev_at(tx, ty) > 0:
+                    kind = flora_pick(self.biome_at(tx, ty), t, hash2(self.s_obj + 14, tx, ty))   # bol kaynak
+                if getattr(self, "apocalypse", False) and self.gen_version != 1:    # v0.6.0 Kıyamet dünyası
+                    hz = hash2(self.s_obj + 21, tx, ty)
+                    if kind in ("tree", "oak", "beech", "birch_yellow", "maple_red", "maple_orange") and hz < 0.35:
+                        kind = "dead_tree"                       # kurumuş ağaçlar
+                    elif kind in ("bush", "bush_berries", "flower_red", "flower_yellow", "flower_blue") and hz < 0.4:
+                        kind = "dead_bush"
+                    elif not kind and t in _LW:
+                        z = self.zone_at(tx, ty)
+                        if hz < 0.004 * z:
+                            kind = "supply_crate"                # tehlikeli bölgede değerli ganimet
+                        elif hz > 0.992:
+                            kind = "ash_pile"                    # çevresel bozulma
                 if not kind or (abs(tx - sx) <= 2 and abs(ty - sy) <= 2):
                     continue
                 if self.scarcity and hash2(self.s_obj + 9, tx, ty) < self.scarcity:

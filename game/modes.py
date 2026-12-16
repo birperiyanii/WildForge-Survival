@@ -15,6 +15,17 @@ BASE = {
     "extra_wolves": 0,
     "escalation": 0.0,       # her gün düşman gücüne eklenen oran
     "creative": False,       # ücretsiz üretim ve inşa, bütün tarifler
+    # v0.6.0 dünya kuralları / zorluk
+    "creature_mult": 1.0,    # canlı yoğunluğu
+    "weather_mult": 1.0,     # hava olaylarının sıklığı
+    "seasons": True,         # mevsim döngüsü
+    "day_cycle": True,       # gündüz/gece döngüsü (kapalıysa hep gündüz)
+    "time_speed": 1.0,       # zaman akış hızı
+    "bosses": True,          # boss etkinliği
+    "temp_mult": 1.0,        # sıcaklık etkileri
+    "hazard_mult": 1.0,      # çevresel tehlikeler (lav, zehir, düşme)
+    "boss_mult": 1.0,        # boss zorluğu
+    "apocalypse": False,     # Kıyamet dünyası: terk edilmiş yerleşimler, tehlike bölgeleri, ganimet sandıkları
 }
 
 MODES = {
@@ -26,7 +37,8 @@ MODES = {
     "brutal": {
         "name": "Acımasız Hayatta Kalma",
         "desc": "Ölüm kalıcıdır. Karakter ölünce macera biter, dünya silinir. Hiçbir şey aktarılmaz.",
-        "rules": {"permadeath": True},
+        "rules": {"permadeath": True, "hunger": 1.25, "thirst": 1.2, "enemy_dmg": 1.3, "enemy_hp": 1.2,
+                  "temp_mult": 1.2, "hazard_mult": 1.2, "boss_mult": 1.2},
     },
     "peaceful": {
         "name": "Barışçıl Keşif",
@@ -37,7 +49,8 @@ MODES = {
         "name": "Kıyamet",
         "desc": "Güçlü düşmanlar, uzun geceler, kıt kaynaklar ve hızlı acıkma. Düşmanlar her gün güçlenir.",
         "rules": {"hunger": 1.5, "thirst": 1.3, "enemy_dmg": 1.5, "enemy_hp": 1.4, "detect": 1.4,
-                  "night_ext": 0.06, "scarcity": 0.35, "extra_wolves": 3, "escalation": 0.06},
+                  "night_ext": 0.06, "scarcity": 0.35, "extra_wolves": 3, "escalation": 0.06, "apocalypse": True,
+                  "hazard_mult": 1.3},
     },
     "creative": {
         "name": "Yaratıcı",
@@ -53,6 +66,34 @@ MODES["custom"] = {
     "rules": {},
 }
 MODE_ORDER = ["infinite", "brutal", "peaceful", "apocalypse", "creative", "custom"]
+
+# v0.6.0 mod seçim ekranı bilgileri: temel özellikler, zorluk, ölüm kuralı, (varsa) uyarı
+MODE_INFO = {
+    "infinite": {"features": "İhtiyaçlar, üretim, inşa, tarım, balık, köyler, bosslar",
+                 "difficulty": "Orta", "death": "Aynı dünyada yeniden doğarsın; envanter ve dünya korunur."},
+    "brutal": {"features": "Daha sert ihtiyaçlar, tehlikeli düşmanlar, ağır sonuçlar",
+               "difficulty": "Çok zor", "death": "KALICI ÖLÜM: koşu biter, dünya silinir, hiçbir şey aktarılmaz.",
+               "warn": "Dikkat: Bu modda ölüm geri alınamaz ve mod sonradan değiştirilemez."},
+    "peaceful": {"features": "Keşif, tarım, balık, inşa, köy, koleksiyon, evcil hayvanlar",
+                 "difficulty": "Kolay", "death": "Ölüm yok sayılır gibi: aynı dünyada yeniden doğarsın."},
+    "apocalypse": {"features": "Terk edilmiş yerleşimler, tehlike bölgeleri, değerli ganimet, uzun geceler",
+                   "difficulty": "Zor", "death": "Aynı dünyada yeniden doğarsın; dünya ve envanter korunur.",
+                   "warn": "Özel tehlikeler: ölümcül bölgeler, kıt kaynaklar, her gün güçlenen düşmanlar."},
+    "creative": {"features": "Sınırsız eşya, serbest inşa, dünya düzenleme, zaman/hava, canlı oluşturma",
+                 "difficulty": "Yok", "death": "Hayatta kalma kuralları uygulanmaz.",
+                 "warn": "Yaratıcı dünyadaki eşyalar başka modlara taşınamaz."},
+    "custom": {"features": "Biyomlar, köyler, tehditler ve ihtiyaçları sen belirlersin",
+               "difficulty": "Ayarlarına göre", "death": "Aynı dünyada yeniden doğarsın; envanter ve dünya korunur."},
+}
+
+
+def mode_card_text(mode):
+    i = MODE_INFO.get(mode, {})
+    out = "%s\n\n[b]Özellikler:[/b] %s\n[b]Zorluk:[/b] %s\n[b]Ölüm:[/b] %s" % (
+        MODES[mode]["desc"], i.get("features", ""), i.get("difficulty", ""), i.get("death", ""))
+    if i.get("warn"):
+        out += "\n[color=ff7a6a][b]%s[/b][/color]" % i["warn"]
+    return out
 
 
 # v0.5.1 dünya özelleştirmesi: (anahtar, ad, [(değer, ad)], varsayılan). Bütün modlarda geçerli; modun kendi
@@ -70,25 +111,97 @@ CUSTOM = CUSTOM + (
 )
 
 
-def _biome_choices(first):
+START_MAX_DANGER = 3        # başlangıç için güvenli biyomlar (tehlike 4-5 olanlar seçilemez)
+
+
+def _biome_choices(first, start=False):
     from .biomes import BIOMES, available
     out = [first]
     for b in available():
         if not BIOMES[b].get("underground"):
+            if start and BIOMES[b].get("danger", 1) > START_MAX_DANGER:
+                continue
             out.append((b, BIOMES[b]["name"]))
     return tuple(out)
 
 
 # Yalnızca "Özelleştirilmiş Dünya" modunda (dünya üretimini değiştirir; sonradan değiştirilemez)
 WORLD_CUSTOM = (
-    ("start_biome", "Başlangıç biyomu", _biome_choices(("random", "Rastgele")), "random"),
     ("only_biome", "Tek biyomlu dünya", _biome_choices(("none", "Kapalı")), "none"),
     ("biome_size", "Biyom boyutu", (("small", "Küçük"), ("normal", "Normal"), ("large", "Büyük")), "normal"),
     ("villages", "Köyler", (("on", "Açık"), ("off", "Kapalı")), "on"),
     ("hostile_opt", "Saldırgan canlılar", (("on", "Açık"), ("off", "Kapalı")), "on"),
     ("needs_opt", "Açlık / susuzluk baskısı", (("on", "Açık"), ("off", "Kapalı")), "on"),
 )
-ALL_OPTIONS = CUSTOM + WORLD_CUSTOM
+# v0.6.0 dünya üretimi, dünya kuralları ve zorluk ayarları (dünya oluşturulurken seçilir; üretime/kurallara etki eder)
+LMH = (("low", "Az"), ("normal", "Normal"), ("high", "Çok"))
+ONOFF = (("on", "Açık"), ("off", "Kapalı"))
+V060 = (
+    ("start_biomes", "Başlangıç biyomları (çoklu)", _biome_choices(("random", "Rastgele"), start=True), ()),
+    ("rare_biomes", "Nadir biyom sıklığı", LMH, "normal"),
+    ("structures", "Yapı / köy yoğunluğu", LMH, "normal"),
+    ("special_sites", "Özel alanlar (mağara, sunak, kazı)", LMH, "normal"),
+    ("creatures", "Canlı yoğunluğu", LMH, "normal"),
+    ("weather_freq", "Hava olayı sıklığı", LMH, "normal"),
+    ("seasons", "Mevsim döngüsü", ONOFF, "on"),
+    ("day_cycle", "Gündüz / gece döngüsü", (("on", "Açık"), ("off", "Hep gündüz")), "on"),
+    ("time_speed", "Zaman akışı", (("slow", "Yavaş"), ("normal", "Normal"), ("fast", "Hızlı")), "normal"),
+    ("bosses", "Boss etkinliği", ONOFF, "on"),
+    ("temp_effects", "Sıcaklık etkileri", (("mild", "Hafif"), ("normal", "Normal"), ("harsh", "Sert")), "normal"),
+    ("hazards", "Çevresel tehlikeler", (("mild", "Hafif"), ("normal", "Normal"), ("harsh", "Sert")), "normal"),
+    ("boss_diff", "Boss zorluğu", (("easy", "Kolay"), ("normal", "Normal"), ("hard", "Zor")), "normal"),
+)
+MULTI_KEYS = ("start_biomes",)          # birden çok değer seçilebilen ayarlar (liste)
+# ayar kategorileri (dünya oluşturma ekranında sekmeler): temel ve gelişmiş ayrımı
+CATEGORIES = (
+    ("basic", "Temel", ("start_biomes", "difficulty", "needs_rate", "resources", "start_kit", "start_coins",
+                        "start_time")),
+    ("gen", "Dünya Üretimi", ("biome_size", "rare_biomes", "structures", "special_sites", "only_biome",
+                               "villages")),
+    ("rules", "Dünya Kuralları", ("creatures", "weather_freq", "seasons", "day_cycle", "time_speed", "nights",
+                                   "bosses", "hostile_opt", "needs_opt")),
+    ("hard", "Zorluk", ("temp_effects", "hazards", "boss_diff")),
+)
+# bir ayar o modda anlamsızsa gizlenir (mod kimliği korunur)
+HIDE_IN = {
+    "creative": {"difficulty", "needs_rate", "resources", "start_kit", "start_coins", "nights", "temp_effects",
+                 "hazards", "boss_diff", "hostile_opt", "needs_opt"},
+    "peaceful": {"difficulty", "boss_diff", "hostile_opt", "needs_opt", "needs_rate", "temp_effects"},
+    "brutal": {"hostile_opt", "needs_opt"},
+    "apocalypse": {"hostile_opt", "needs_opt"},
+    "infinite": set(),
+    "custom": set(),
+}
+CUSTOM_ONLY = {"only_biome", "villages", "hostile_opt", "needs_opt"}   # yalnız Özelleştirilmiş Dünya modunda
+
+
+def options_for_mode(mode, cat=None):
+    """Bu modda gösterilecek ayar anahtarları (isteğe bağlı kategori süzgeci)."""
+    hide = HIDE_IN.get(mode, set())
+    out = []
+    for cid, _, keys in CATEGORIES:
+        if cat and cid != cat:
+            continue
+        for k in keys:
+            if k in hide or (k in CUSTOM_ONLY and mode != "custom"):
+                continue
+            out.append(k)
+    return out
+
+
+def start_biome_pool(opts):
+    """Seçilen başlangıç biyomları (rastgele/boş -> None). Çoklu seçimde dünya bunlardan birini seçer."""
+    v = (opts or {}).get("start_biomes") or ()
+    if isinstance(v, str):
+        v = (v,)
+    v = [b for b in v if b and b not in ("random", "none")]
+    old = (opts or {}).get("start_biome")                     # v0.5.1 tekli seçim (geri uyumluluk)
+    if not v and old and old not in ("random", "none"):
+        v = [old]
+    return v or None
+
+
+ALL_OPTIONS = CUSTOM + WORLD_CUSTOM + V060
 CUSTOM_DEFAULTS = {k: d for k, _, _, d in ALL_OPTIONS}
 PRESET_KEYS = tuple(k for k, _, _, _ in CUSTOM)                 # "Dünyayı Özelleştir" (her mod)
 WORLD_KEYS = tuple(k for k, _, _, _ in WORLD_CUSTOM)            # Özelleştirilmiş Dünya modu
@@ -124,4 +237,80 @@ def rules_for(mode, overrides=None):
     elif res == "rich":
         r["scarcity"] = 0.0
     r["night_ext"] += {"short": -0.04, "long": 0.05}.get(o.get("nights"), 0.0)
+    # v0.6.0 dünya kuralları ve zorluk (mod kimliği korunur: Acımasız'da kalıcı ölüm, Barışçıl'da tehdit yok)
+    r["creature_mult"] = {"low": 0.6, "high": 1.5}.get(o.get("creatures"), 1.0)
+    r["weather_mult"] = {"low": 0.5, "high": 1.6}.get(o.get("weather_freq"), 1.0)
+    r["seasons"] = o.get("seasons") != "off"
+    r["day_cycle"] = o.get("day_cycle") != "off"
+    r["time_speed"] = {"slow": 0.6, "fast": 1.6}.get(o.get("time_speed"), 1.0)
+    r["bosses"] = o.get("bosses") != "off"
+    r["temp_mult"] *= {"mild": 0.6, "harsh": 1.4}.get(o.get("temp_effects"), 1.0)
+    r["hazard_mult"] *= {"mild": 0.6, "harsh": 1.5}.get(o.get("hazards"), 1.0)
+    r["boss_mult"] *= {"easy": 0.75, "hard": 1.35}.get(o.get("boss_diff"), 1.0)
+    if mode == "brutal":
+        r["permadeath"] = True                          # hiçbir ayar kalıcı ölümü kaldıramaz
+    if mode == "peaceful":
+        r["hostile"] = False
     return r
+
+
+def mode_change_allowed(old, new):
+    """v0.6.0 modlar arası veri güvenliği: kayıtlı dünyada mod değişimi. (izin, açıklama)"""
+    if old == new:
+        return True, ""
+    if old == "brutal":
+        return False, "Acımasız dünyanın modu değiştirilemez (kalıcı ölüm atlatılamaz)."
+    if new == "brutal":
+        return False, "Acımasız koşu yeni bir dünya ve karakterle başlar; var olan dünya çevrilemez."
+    if old == "creative":
+        return False, "Yaratıcı dünyadaki sınırsız eşyalar hayatta kalma moduna taşınamaz."
+    if "apocalypse" in (old, new):
+        return False, "Kıyamet dünyası kendine özgü üretilir; başka modla değiştirilemez."
+    if new == "creative":
+        return True, "Dünya Yaratıcı moda geçerse bir daha hayatta kalma moduna dönemez."
+    return True, ""
+
+
+def validate_save(data):
+    """Kayıt doğrulama: bilinmeyen mod ya da bozuk alanlar. (geçerli mi, açıklama)"""
+    if not isinstance(data, dict):
+        return False, "kayıt bozuk"
+    m = data.get("mode", "infinite")
+    if m not in MODES:
+        return False, "bilinmeyen oyun modu: %s" % m
+    if not isinstance(data.get("options", {}) or {}, dict):
+        return False, "dünya ayarları bozuk"
+    return True, ""
+
+
+def share_code(seed, mode, options):
+    """v0.6.0 seed paylaşımı: seed + mod + dünya ayarları tek bir koda ("WF-…")."""
+    import base64, json, zlib
+    o = {k: v for k, v in (options or {}).items() if not str(k).startswith("_")}
+    raw = json.dumps({"v": 1, "s": seed, "m": mode, "o": o}, separators=(",", ":"), ensure_ascii=False)
+    return "WF-" + base64.urlsafe_b64encode(zlib.compress(raw.encode("utf-8"), 9)).decode("ascii").rstrip("=")
+
+
+def parse_share_code(code):
+    """Paylaşım kodunu çözer: (seed, mod, ayarlar) ya da geçersizse None. Bilinmeyen ayar/mod süzülür."""
+    import base64, json, zlib
+    if not isinstance(code, str) or not code.strip().upper().startswith("WF-"):
+        return None
+    body = code.strip()[3:]
+    try:
+        data = json.loads(zlib.decompress(base64.urlsafe_b64decode(body + "=" * (-len(body) % 4))).decode("utf-8"))
+    except Exception:
+        return None
+    mode = data.get("m") if data.get("m") in MODES else "infinite"
+    known = {k: (opts, d) for k, _, opts, d in ALL_OPTIONS}
+    clean = {}
+    for k, v in (data.get("o") or {}).items():
+        if k not in known:
+            continue
+        allowed = [o[0] for o in known[k][0]]
+        if k in MULTI_KEYS:
+            v = [x for x in (v or []) if x in allowed]
+        elif v not in allowed:
+            continue
+        clean[k] = v
+    return data.get("s"), mode, clean

@@ -267,7 +267,8 @@ class Health:
             elif amb > 24.0:
                 amb -= (amb - 24.0) * g.resist("res_heat")
         self.ambient = amb
-        target = max(33.0, min(39.5, 37.0 + (amb - 20.0) * 0.085))
+        tm = getattr(g, "rules", {}).get("temp_mult", 1.0)                    # v0.6.0 sıcaklık etkileri
+        target = max(33.0, min(39.5, 37.0 + (amb - 20.0) * 0.085 * tm))
         rate = 0.02 if target < self.body_temp else 0.05
         self.body_temp += (target - self.body_temp) * min(1.0, rate * dt)
         # Soğuk algınlığı: uzun süre üşümek

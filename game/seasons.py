@@ -91,17 +91,17 @@ def climate_of(biome):
     return CLIMATE.get(biome, "temperate")
 
 
-def weather_of(seed, day, biome):
-    """O gün o biyomdaki hava olayı kimliği ya da None (deterministik)."""
+def weather_of(seed, day, biome, mult=1.0, season_day=None):
+    """O gün o biyomdaki hava olayı kimliği ya da None (deterministik). mult: v0.6.0 hava sıklığı."""
     cl = climate_of(biome)
-    s = season_of_day(day)
+    s = season_of_day(day if season_day is None else season_day)
     h = _h(seed, "weather", day)
     cands = [w for w, d in WEATHER.items() if cl in d["climates"] and s in d["seasons"]
              and ("biomes" not in d or biome in d["biomes"])]
     if not cands:
         return None
     w = cands[h % len(cands)]
-    if (h >> 8) % 1000 / 1000.0 < WEATHER[w]["p"] * 1.6:
+    if (h >> 8) % 1000 / 1000.0 < WEATHER[w]["p"] * 1.6 * mult:
         if w == "snow" and cl == "temperate" and s != "winter":
             return None                    # ılıman bölgede yalnızca kışın kar
         return w
@@ -134,6 +134,8 @@ class SeasonMixin:
 
     @property
     def season(self):
+        if not getattr(self, "rules", {}).get("seasons", True):      # v0.6.0: mevsim döngüsü kapalı
+            return season_of_day(1)
         return season_of_day(self.day)
 
     @property
@@ -151,7 +153,11 @@ class SeasonMixin:
     def weather_id(self):
         if getattr(self, "depth", 0) > 0:
             return None
-        return weather_of(self.seed, self.day, self.biome)
+        ov = getattr(self, "weather_override", None)                   # v0.6.0 Yaratıcı: hava kontrolü
+        if ov is not None:
+            return ov or None
+        return weather_of(self.seed, self.day, self.biome, getattr(self, "rules", {}).get("weather_mult", 1.0),
+                          None if getattr(self, "rules", {}).get("seasons", True) else 1)
 
     def weather(self):
         w = self.weather_id()

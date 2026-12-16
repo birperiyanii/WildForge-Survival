@@ -43,9 +43,9 @@ def parse_seed(seed):
         return random.randrange(1, 2 ** 31 - 1)
     if isinstance(seed, int):
         return seed
-    s = str(seed).strip()
+    s = str(seed).strip()[:64]                     # v0.6.0: geçersiz/uzun girişler güvenli biçimde işlenir
     if s.lstrip("-").isdigit():
-        return int(s)
+        return abs(int(s)) % (2 ** 31 - 1) or 1
     import zlib
     return zlib.crc32(s.encode("utf-8")) & 0x7FFFFFFF
 BUILD_RANGE = 4.5 * TILE
@@ -63,7 +63,8 @@ class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, Villa
         self.rules = rules_for(self.mode, self.options)
         self.world_name = name or "Dünya %d" % (self.seed % 10000)
         self.rng = random.Random(self.seed ^ 0x5EED)
-        self.world = World(self.seed, scarcity=self.rules["scarcity"], opts=self.options)
+        self.world = World(self.seed, scarcity=self.rules["scarcity"],
+                           opts=dict(self.options, _apocalypse=self.rules.get("apocalypse", False)))
         import time as _t
         self.world_info = {"id": "%08x-%d" % (self.seed, int(_t.time())), "created": _t.strftime("%Y-%m-%d %H:%M"),
                            "settings": dict(WORLD_SETTINGS)}
@@ -133,6 +134,8 @@ class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, Villa
 
     # ================================================================ zaman
     def is_night(self):
+        if not self.rules.get("day_cycle", True):        # v0.6.0: hep gündüz
+            return False
         e = self.rules["night_ext"]
         return self.time < 0.22 + e or self.time > 0.80 - e
 
@@ -140,6 +143,8 @@ class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, Villa
         """0 = tam aydınlık, ~0.82 = en karanlık. Kıyamet modunda gece uzar."""
         if getattr(self, "depth", 0) > 0:
             return 0.8                    # yeraltı: güneş yok (ekran yine de tam karartılmaz)
+        if not self.rules.get("day_cycle", True):
+            return 0.0
         t = self.time
         e = self.rules["night_ext"]
         if 0.30 + e <= t <= 0.70 - e:
@@ -243,7 +248,8 @@ class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, Villa
         if self.dead:
             return
         self.play_time += dt
-        self.time += dt / C.DAY_LENGTH
+        if not getattr(self, "time_frozen", False):        # v0.6.0 Yaratıcı: zamanı durdur
+            self.time += dt / C.DAY_LENGTH * self.rules.get("time_speed", 1.0)
         if self.time >= 1.0:
             self.time -= 1.0
             self.day += 1
@@ -303,6 +309,7 @@ class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, Villa
             self._scan_markers()
         self._update_fx(dt)
         self._lava_check(dt)
+        self._zone_check(dt)
         self._update_underground(dt)
         self.update_combat(dt)
         if self.bosses and self.guests:          # boss en yakın oyuncuyu hedefler
@@ -378,6 +385,19 @@ class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, Villa
             if a.recover > 1.0:
                 a.vx = a.vy = 0.0
 
+    def _zone_check(self, dt):
+        """v0.6.0 Kıyamet: bölge değişince uyar; ölümcül bölgede canlılar daha sık doğar."""
+        w = self.world
+        if not getattr(w, "apocalypse", False):
+            return
+        z = w.zone_at(int(self.player.x // TILE), int(self.player.y // TILE))
+        if z != getattr(self, "zone", 0):
+            self.zone = z
+            self.msg(("Güvenli bölgeye döndün." , "Riskli bölgeye girdin. Dikkatli ol!",
+                      "ÖLÜMCÜL BÖLGE! Düşmanlar burada çok daha yoğun.")[z], 3)
+        if z == 2 and hasattr(self, "animals"):
+            self.animals.respawn_timer = min(self.animals.respawn_timer, 2.0)
+
     def _lava_check(self, dt):
         """Lavın yanı çok sıcak: bitişikte durmak yakar (Barışçıl/Yaratıcı hariç)."""
         if not self.rules["needs"] or self.dead:
@@ -387,7 +407,7 @@ class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, Villa
             self._lava_t = getattr(self, "_lava_t", 0.0) + dt
             if self._lava_t >= 0.5:
                 self._lava_t = 0.0
-                p.damage(4, "Lav yanığı")
+                p.damage(4 * self.rules.get("hazard_mult", 1.0), "Lav yanığı")
                 self.fx("fire", p.x, p.y + 4, 0.8)
                 if "lava" not in self._warned:
                     self._warned.add("lava")
@@ -1977,6 +1997,11 @@ class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, Villa
         return {
             "game_version": C.VERSION,
             "worldgen_version": self.surface.gen_version,
+            # v0.6.0: gerçek başlangıç biyomu, başlangıç koordinatları, kurallar özeti (doğrulama için)
+            "start_biome": getattr(self.surface, "start_biome", None) or self.surface.biome_at(
+                *getattr(self.surface, "spawn_tile", (0, 0))),
+            "start_tile": list(getattr(self.surface, "spawn_tile", (0, 0))),
+            "creative_edits": getattr(self, "edit_history_meta", {}),
             "world_info": self.world_info,
             "seed": self.seed,
             "time": self.time,
@@ -2031,7 +2056,7 @@ class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, Villa
         g.world_name = data.get("world_name") or "Dünya %d" % (g.seed % 10000)
         g.rng = random.Random(g.seed ^ 0x5EED ^ int(data.get("play_time", 0)))
         g.world = World(g.seed, data.get("worldgen_version", 1), scarcity=g.rules["scarcity"],
-                        saved=data.get("world", {}), opts=g.options)
+                        saved=data.get("world", {}), opts=dict(g.options, _apocalypse=g.rules.get("apocalypse", False)))
         g.world.vlevels = {vid: int(st.get("level", 1)) for vid, st in
                            (data.get("villages", {}).get("states") or {}).items() if isinstance(st, dict)}
         g.world_info = data.get("world_info", {})

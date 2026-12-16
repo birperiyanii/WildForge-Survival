@@ -374,6 +374,24 @@ class Tester(main.WildForgeApp):
             yield from self.T(find(p, text="Orta"))
             yield 0.3
             self.ok("Ayarlar > Görüntü kalitesi Orta", self.settings["quality"] == "medium")
+            tb_ = getattr(p, "choice_btns", {}).get("texture_pack")
+            self.ok("Ayarlar > Görüntü > Doku paketi seçeneği var", tb_ is not None)
+            if tb_:
+                sv_ = tb_["klasik"].parent
+                while sv_ is not None and sv_.__class__.__name__ != "ScrollView":
+                    sv_ = sv_.parent
+                if sv_ is not None:
+                    sv_.scroll_to(tb_["klasik"], animate=False)
+                    yield 0.4
+                yield from self.T(tb_["klasik"])
+                yield 0.4
+                self.ok("Ayarlar > Doku paketi: Klasik (tek dokunuş)", self.sprites.pack == "klasik")
+                yield from self.T(tb_["yeni"])
+                yield 0.4
+                self.ok("Ayarlar > Doku paketi: Yeni (tek dokunuş)", self.sprites.pack == "yeni")
+                if sv_ is not None:
+                    sv_.scroll_y = 1
+                    yield 0.3
             before = self.settings["show_coords"]
             row = find(p, text="Koordinatlar").parent
             btn = [c for c in row.children if getattr(c, "text", "") in ("Açık", "Kapalı")][0]

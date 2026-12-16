@@ -35,9 +35,9 @@ def option_rows(values, keys=None, on_change=None):
     grid = GridLayout(cols=1, spacing=dp(6), size_hint_y=None)
     grid.bind(minimum_height=grid.setter("height"))
     btns = {}
-    for key, name, opts, default in ALL_OPTIONS:
-        if keys is not None and key not in keys:
-            continue
+    by_key = {o[0]: o for o in ALL_OPTIONS}
+    order = [by_key[k] for k in keys if k in by_key] if keys is not None else list(ALL_OPTIONS)
+    for key, name, opts, default in order:                 # verilen sırayla (özel dünya ayarları önce)
         many = len(opts) > 4
         cols = 4 if many else len(opts)
         nrows = (len(opts) + cols - 1) // cols

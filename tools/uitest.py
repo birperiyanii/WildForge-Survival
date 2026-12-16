@@ -581,6 +581,18 @@ class Tester(main.WildForgeApp):
                     yield from self.T(find(jm_, text="Kapat"))
                     yield 0.5
                     self.ok("Günlük > Kapat", modal() is None)
+                from ui.craftpanel import CraftPanel as _CP
+                gs.open_panel(_CP(gs))
+                yield 1.0
+                Window.screenshot(name=os.path.join(OUT, "craft_b%s.png" % TAG))
+                cpm = modal()
+                self.ok("Üretim penceresi (referans) açıldı", cpm is not None and len(cpm.browser.tabs) == 12)
+                if cpm is not None:
+                    yield from self.T(cpm.browser.tabs["build"])
+                    yield 0.3
+                    self.ok("Üretim > Yapı sekmesi", cpm.browser.cat == "build")
+                    yield from self.T(find(cpm, text="Kapat"))
+                    yield 0.5
                 yield from self.saved_worlds_check()
                 yield from self.guest_join()
                 self.finish()

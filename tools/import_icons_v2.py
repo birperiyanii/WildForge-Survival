@@ -69,8 +69,8 @@ def main(size=64):
                 x0, x1 = int(off + j * pitch), int(off + (j + 1) * pitch)
             cell = im.crop((x0, y0, x1, y1))
             ca = np.asarray(cell)[..., 3] > 40
-            cr = rows_of(ca.any(axis=0), gap=4)             # komşu ikondan taşan kırıntıları at
-            rr = rows_of(ca.any(axis=1), gap=4)
+            cr = rows_of(ca.any(axis=0), gap=12)            # komşu ikondan taşan kırıntıları at
+            rr = rows_of(ca.any(axis=1), gap=12)
             if not cr or not rr:
                 continue
             cx0, cx1 = max(cr, key=lambda r: r[1] - r[0])

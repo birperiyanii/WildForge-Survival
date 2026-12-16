@@ -107,9 +107,25 @@ def ui_path(name):
     return os.path.join(SPRITE_DIR, name + ".png")
 
 
+def _hd_names():
+    """Kullanıcı sayfalarından gelen yüksek yoğunluklu görseller (ad -> yoğunluk). Dünyada eski boyutta çizilir."""
+    out = {}
+    for fn, k in (("hd3.txt", 3),):
+        try:
+            with open(os.path.join(SPRITE_DIR, fn)) as f:
+                for ln in f:
+                    if ln.strip():
+                        out[ln.strip()] = k
+        except OSError:
+            pass
+    return out
+
+
 class Sprites:
     def __init__(self):
         self.tex = {}
+        self.hd = {}                 # id(texture) -> yoğunluk (1 = normal piksel sanat)
+        hd_names = _hd_names()
         self.icons = {}
         self.hud = {}
         for fn in sorted(os.listdir(SPRITE_DIR)):
@@ -123,14 +139,17 @@ class Sprites:
                 self.hud[name[4:]] = tex
             else:
                 self.tex[name] = tex
+                if name in hd_names:
+                    self.hd[id(tex)] = hd_names[name]
+                    tex.min_filter = "linear"       # küçültülerek çizilir: kırpışmasın
         self.white = Texture.create(size=(1, 1))
         self.white.blit_buffer(b"\xff\xff\xff\xff", colorfmt="rgba", bufferfmt="ubyte")
         self.shadow = self.tex["shadow"]
         self.ui = {fn[:-4]: _load(fn[:-4]) for fn in os.listdir(SPRITE_DIR) if fn.startswith("ui_")}
 
-    @staticmethod
-    def size(tex):
-        return tex.width * PS, tex.height * PS
+    def size(self, tex):
+        k = self.hd.get(id(tex), 1)
+        return tex.width * PS / k, tex.height * PS / k
 
     def icon(self, item_id):
         return self.icons.get(item_id) or self.icons.get("stone")

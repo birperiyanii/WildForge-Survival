@@ -581,6 +581,29 @@ class Tester(main.WildForgeApp):
                     yield from self.T(find(jm_, text="Kapat"))
                     yield 0.5
                     self.ok("Günlük > Kapat", modal() is None)
+                # kullanıcı sayfasından gelen yapılar dünyada doğru boyutta mı (ekran görüntüsü)
+                g_ = gs.game
+                w_ = g_.world
+                ptx, pty = int(g_.player.x // 32), int(g_.player.y // 32)
+                kinds_ = ["workbench", "furnace", "anvil", "weapon_bench", "armor_bench", "leather_bench", "loom",
+                          "stonecutter", "jewelry", "alchemy", "mechanic", "crystal_table", "chest", "bed", "table",
+                          "chair", "shelf", "lamp", "stove", "oven", "ember_grill", "cooking_pot", "campfire",
+                          "display_case", "aquarium", "pedestal", "flower_pot", "tent", "camp_flag", "feeder",
+                          "water_trough", "pet_bed", "minecart", "rug", "painting"]
+                placed_ = []
+                for i_, k_ in enumerate(kinds_):
+                    tx_, ty_ = ptx - 6 + (i_ % 9) * 2 - (i_ // 9) % 2, pty + 1 + (i_ // 9) * 2
+                    ob_ = w_.obj_at(tx_, ty_)
+                    if ob_ is not None:
+                        w_.remove_object(ob_)
+                    placed_.append(w_.place(k_, tx_, ty_))
+                    if k_ == "campfire" and i_ % 2:
+                        placed_[-1]["state"] = "lit"
+                yield 1.0
+                Window.screenshot(name=os.path.join(OUT, "yapilar_b%s.png" % TAG))
+                self.ok("Yapılar dünyaya yerleşti (%d)" % len(placed_), len(placed_) == len(kinds_))
+                for ob_ in placed_:
+                    w_.remove_object(ob_)
                 from ui.craftpanel import CraftPanel as _CP
                 gs.open_panel(_CP(gs))
                 yield 1.0

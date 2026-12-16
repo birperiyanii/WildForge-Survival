@@ -471,7 +471,8 @@ class WorldView(Widget):
 
     def _put(self, pool, tex, cx, by, rgba=(1, 1, 1, 1), flip=False, lift=0, scale=1.0):
         """Dokuyu yatayda cx'e ortalayıp tabanı by'ye oturtarak çizer (sanat pikseline hizalı)."""
-        w, h = tex.width * PS * scale, tex.height * PS * scale
+        k = self.sprites.hd.get(id(tex), 1)                 # kullanıcı sayfası görselleri yüksek yoğunluklu
+        w, h = tex.width * PS * scale / k, tex.height * PS * scale / k
         x = round((cx - w / 2) / PS) * PS
         pool.draw(tex, x, by - lift, w, h, rgba, flip)
 

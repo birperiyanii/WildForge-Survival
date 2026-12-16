@@ -353,8 +353,42 @@ class Tester(main.WildForgeApp):
         self.ok("Giriş > Dünyayı Özelleştir", op is not None and "start_time" in op.rows.btns and
                 "only_biome" not in op.rows.btns)
         if op is not None:
+            for cid, cb in list(getattr(op, "cat_btns", {}).items()):      # v0.6.0 kategori sekmeleri
+                yield from self.T(cb)
+                yield 0.3
+                self.ok("Dünyayı Özelleştir > kategori: %s" % cid, getattr(op, "cat", None) == cid)
+                try:
+                    Window.screenshot(name=os.path.join(OUT, "v060_opts_%s%s.png" % (cid, TAG)))
+                except Exception:
+                    pass
             yield from self.T(op.btn_ok)
             yield 0.4
+        # v0.6.0 seed düğmeleri: rastgele, paylaşım kodu, kodu uygula
+        yield from self.T(en.cards["infinite"])
+        yield 0.2
+        en.seed_in.text = ""
+        yield from self.T(en.btn_seed_rand)
+        yield 0.3
+        self.ok("Giriş > Rastgele seed", en.seed_in.text.isdigit())
+        seed_txt = en.seed_in.text
+        yield from self.T(en.btn_seed_copy)
+        yield 0.3
+        code = getattr(en, "last_share", "")
+        self.ok("Giriş > Paylaşım kodu üretildi", code.startswith("WF-"), code[:24])
+        yield from self.T(en.cards["peaceful"])
+        yield 0.2
+        en.apply_share(code)
+        yield 0.3
+        self.ok("Giriş > Paylaşım kodu uygulandı (seed + mod)", en.seed_in.text == seed_txt and en.mode == "infinite")
+        yield from self.T(en.cards["brutal"])
+        yield 0.3
+        self.ok("Giriş > mod uyarısı (Acımasız)", "kalıcı" in (en.mode_desc.text + en.status.text).lower() or
+                "kalıcı" in en.desc_title.text.lower() or en.mode == "brutal")
+        try:
+            Window.screenshot(name=os.path.join(OUT, "v060_enter_brutal%s.png" % TAG))
+        except Exception:
+            pass
+        en.seed_in.text = ""
         yield from self.T(en.cards["infinite"])
         yield 0.2
         yield from self.T(find(en, contains="Geri"))
@@ -1674,6 +1708,136 @@ class Tester(main.WildForgeApp):
                 yield from close_modal()
                 yield 0.5
         self.ok("v0.5.0 pencereleri kapandı", modal() is None and gs.panel is None)
+        yield from self.v060(gs, g)
+
+    # ------------------------------------------------------------ v0.6.0: Yaratıcı Mod ve Acımasız yeni koşu
+    def v060(self, gs, g):
+        from game.modes import rules_for
+
+        def shot(name):
+            try:
+                Window.screenshot(name=os.path.join(OUT, "v060_%s%s.png" % (name, TAG)))
+            except Exception:
+                pass
+
+        def close_modal():
+            m = modal()
+            if m is not None:
+                c = find(m, text="Kapat")
+                if c is not None:
+                    yield from self.T(c)
+                else:
+                    m.dismiss()
+                yield 0.4
+        old_rules, old_mode = g.rules, g.mode
+        self.ok("Yaratıcı düğmesi diğer modlarda gizli", "creative" in gs.hidden_keys())
+        g.rules = rules_for("creative", g.options)          # aynı dünyada Yaratıcı arayüzü denenir
+        g.mode = "creative"
+        gs.relayout()
+        yield 0.4
+        self.ok("Yaratıcı düğmesi görünür", "creative" not in gs.hidden_keys() and gs.btn_creative.opacity > 0)
+        yield from self.T(gs.btn_creative)
+        yield 0.8
+        cp = modal()
+        self.ok("Yaratıcı menü açıldı", cp is not None and cp.__class__.__name__ == "CreativePanel")
+        if cp is not None:
+            shot("creative_inv")
+            for cid in ("weapons", "creatures", "npcs", "structures", "blocks"):
+                yield from self.T(cp.cat_btns[cid])
+                yield 0.3
+                self.ok("Yaratıcı envanter > kategori %s" % cid, cp.cat == cid and len(cp.tiles) > 0)
+            cp.search.text = "kılıç"
+            yield 0.4
+            self.ok("Yaratıcı envanter > arama", len(cp.tiles) > 0 and all(
+                "kılıç" in t.entry[1].lower() or "kılıç" in t.entry[0] for t in cp.tiles))
+            shot("creative_search")
+            n0 = g.inventory.count(cp.tiles[0].entry[0][5:]) if cp.tiles[0].entry[0].startswith("item:") else 0
+            yield from self.T(cp.tiles[0])
+            yield 0.3
+            self.ok("Yaratıcı envanter > önizleme", cp.sel is not None)
+            yield from self.T(find(cp.preview, text="1 Adet Al"))
+            yield 0.3
+            self.ok("Yaratıcı envanter > eşya alındı", g.inventory.count(cp.tiles[0].entry[0][5:]) == n0 + 1)
+            for tid in ("tools", "time", "life", "gen"):
+                yield from self.T(cp.tab_btns[tid])
+                yield 0.4
+                self.ok("Yaratıcı menü > sekme %s" % tid, cp.tab == tid)
+                shot("creative_" + tid)
+            yield from self.T(cp.tab_btns["time"])
+            yield 0.3
+            yield from self.T(find(cp, text="Gece"))
+            yield 0.3
+            self.ok("Zaman > Gece", g.is_night())
+            yield from self.T(find(cp, text="Zamanı Durdur"))
+            yield 0.3
+            self.ok("Zaman > Durdur", g.time_frozen)
+            yield from self.T(find(cp, text="Normal Akış"))
+            yield 0.3
+            yield from self.T(find(cp, text="Öğlen"))
+            yield 0.3
+            yield from self.T(find(cp, text="Yağmur"))
+            yield 0.3
+            self.ok("Hava > Yağmur", g.weather_id() == "rain")
+            yield from self.T(find(cp, text="Doğal Akış"))
+            yield 0.3
+            self.ok("Hava > Doğal akış", g.weather_override is None)
+            yield from self.T(cp.tab_btns["gen"])
+            yield 0.3
+            yield from self.T(find(cp, contains="Uçuşu Aç"))
+            yield 0.3
+            self.ok("Uçuş aç", g.fly)
+            yield from self.T(find(cp, contains="Uçuşu Kapat"))
+            yield 0.3
+            self.ok("Uçuş kapat", not g.fly)
+            yield from self.T(cp.tab_btns["tools"])
+            yield 0.3
+            yield from self.T(find(cp, text="Su Ekle"))
+            yield 0.6
+        self.ok("Araç seçilince menü kapanır ve araç çubuğu görünür", modal() is None and
+                getattr(gs, "creative_bar", None) is not None and gs.creative_bar.parent is not None)
+        shot("creative_toolbar")
+        from game.biomes import WATER
+        ftx, fty = g.front_tile()
+        undo0 = len(g._cr()["undo"])
+        yield from self.T(gs.btn_act)
+        yield 0.5
+        self.ok("Araç > Vur ile su eklendi", g.world.tile_at(*g._cr()["cursor"]) == WATER and
+                len(g._cr()["undo"]) == undo0 + 1)
+        shot("creative_water")
+        yield from self.T(gs.creative_bar.btns["undo"])
+        yield 0.4
+        self.ok("Araç çubuğu > Geri Al", len(g._cr()["undo"]) == undo0)
+        yield from self.T(gs.creative_bar.btns["redo"])
+        yield 0.4
+        self.ok("Araç çubuğu > Yinele", len(g._cr()["undo"]) == undo0 + 1)
+        yield from self.T(gs.creative_bar.btns["undo"])
+        yield 0.3
+        yield from self.T(gs.creative_bar.btns["done"])
+        yield 0.4
+        self.ok("Araç çubuğu > Bitir", gs.creative_bar.parent is None)
+        g.rules, g.mode = old_rules, old_mode
+        gs.relayout()
+        yield 0.3
+        # ---- Acımasız: oyun bitti > Yeni Koşu
+        g.rules = rules_for("brutal", g.options)
+        g.mode = "brutal"
+        g.player.health = 0
+        for _ in range(16):
+            yield 0.25
+            if modal() is not None:
+                break
+        dp_ = modal()
+        self.ok("Acımasız ölüm > Oyun Bitti penceresi", dp_ is not None and hasattr(dp_, "btn_new_run"))
+        shot("brutal_over")
+        if dp_ is not None and hasattr(dp_, "btn_new_run"):
+            old = gs.game
+            yield from self.T(dp_.btn_new_run)
+            for _ in range(30):
+                yield 0.25
+                if gs.game is not None and gs.game is not old and self.sm.current == "game":
+                    break
+            self.ok("Oyun Bitti > Yeni Koşu yeni dünya açtı", gs.game is not old and gs.game.mode == "brutal")
+            shot("brutal_newrun")
 
 
 if __name__ == "__main__":

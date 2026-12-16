@@ -26,6 +26,7 @@ from .village_life import VillageMixin
 from . import items_v050 as _items_v050     # noqa: F401  (v0.5.0 eşya/tarif kaydı)
 from .seasons import SeasonMixin
 from .farming import FarmMixin, CROPS, FARM_ANIMALS
+from .creative import CreativeMixin
 from .fishing import FishingMixin
 from .archaeology import ExploreMixin, DISPLAYS
 from .progress import ProgressMixin
@@ -55,7 +56,7 @@ DIRS = {"up": (0, 1), "down": (0, -1), "left": (-1, 0), "right": (1, 0)}
 
 
 class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, VillageMixin, SeasonMixin, FarmMixin,
-           FishingMixin, ExploreMixin, ProgressMixin, TransportMixin):
+           FishingMixin, ExploreMixin, ProgressMixin, TransportMixin, CreativeMixin):
     def __init__(self, seed=None, mode="infinite", name=None, options=None):
         self.seed = parse_seed(seed)
         self.mode = mode if mode in MODES else "infinite"
@@ -453,6 +454,9 @@ class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, Villa
             coll = self.boat_collides
         else:
             coll = self._mount_collides if mounted and self.mount_swims() else self.world.collides
+        if getattr(self, "fly", False) and self.rules.get("creative"):     # v0.6.0 Yaratıcı: uçuş
+            speed = C.PLAYER_SPEED * 2.2
+            coll = lambda *a: False                                       # noqa: E731
         nx = p.x + mx * speed * dt
         if not coll(nx, p.y, p.radius):
             p.x = nx
@@ -1773,6 +1777,12 @@ class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, Villa
                 obj = o
         role = (obj["data"].get("role") or "")
         st = self.vstates.get(vid)
+        if obj["data"].get("creative") and st is None:            # v0.6.0: yaratıcıda yerleştirilen hazır yapı
+            if obj["kind"] in ("v_well", "v_oasis_well"):
+                self.drink_from_well()
+            else:
+                self.msg("%s (yaratıcı yapı)" % obj["data"].get("name", "Yapı"), 2)
+            return
         if st is None:
             self.msg("Köy sakinleri seni henüz tanımıyor.", 2)
             return
@@ -2002,6 +2012,7 @@ class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, Villa
                 *getattr(self.surface, "spawn_tile", (0, 0))),
             "start_tile": list(getattr(self.surface, "spawn_tile", (0, 0))),
             "creative_edits": getattr(self, "edit_history_meta", {}),
+            "creative_state": self.creative_save(),
             "world_info": self.world_info,
             "seed": self.seed,
             "time": self.time,
@@ -2053,6 +2064,7 @@ class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, Villa
             g.mode = "infinite"          # v0.1.0 ve öncesi: "infinite_survival"
         g.options = dict(data.get("options", {}))
         g.rules = rules_for(g.mode, g.options)
+        g.creative_load(data.get("creative_state") if g.rules.get("creative") else None)
         g.world_name = data.get("world_name") or "Dünya %d" % (g.seed % 10000)
         g.rng = random.Random(g.seed ^ 0x5EED ^ int(data.get("play_time", 0)))
         g.world = World(g.seed, data.get("worldgen_version", 1), scarcity=g.rules["scarcity"],

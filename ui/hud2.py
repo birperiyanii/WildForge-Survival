@@ -18,19 +18,19 @@ from ui.sprites import ui_path, MAP_COLORS
 from ui.theme import CREAM, IconButton, outline_rect
 
 EDITABLE = ("joy", "act", "use", "block", "dodge", "hotbar", "msg", "journal", "pause",
-            "minimap", "coords", "mp", "clock", "chat", "pets")
+            "minimap", "coords", "mp", "clock", "chat", "pets", "creative")
 EDIT_NAMES = {"joy": "Hareket", "act": "Vur / Topla", "use": "Kullan", "block": "Savun", "dodge": "Kaçın",
               "build": "İnşa Et", "bag": "Çanta", "hotbar": "Hızlı erişim + Çanta", "msg": "Mesaj kutusu",
               "equip": "Ekipman", "journal": "Günlük", "pause": "Duraklat", "minimap": "Mini harita",
               "coords": "Koordinatlar", "mp": "Çok oyunculu", "clock": "Gün / saat / biyom", "chat": "Sohbet",
-              "pets": "Evcil hayvanlar", "stats": "Göstergeler"}
-HIDEABLE = ("msg", "journal", "pause", "minimap", "coords", "mp", "clock", "chat", "pets",
+              "pets": "Evcil hayvanlar", "stats": "Göstergeler", "creative": "Yaratıcı menü"}
+HIDEABLE = ("msg", "journal", "pause", "minimap", "coords", "mp", "clock", "chat", "pets", "creative",
             "use", "block", "dodge", "hotbar", "act", "stats")     # v0.4.1: yön çubuğu dışında hepsi
 BASE_SIZE = {"joy": 0.34, "act": 0.27, "use": 0.185, "block": 0.155, "dodge": 0.155,
              "build": 0.135, "bag": 0.135}       # ekran yüksekliğinin kesri (kare/yuvarlak)
 BOX_SIZE = {"msg": (0.95, 0.14), "equip": (0.25, 0.085), "journal": (0.25, 0.085), "pause": (0.085, 0.085),
             "minimap": (0.3, 0.3), "coords": (0.27, 0.058), "mp": (0.5, 0.075), "clock": (0.34, 0.105),
-            "chat": (0.1, 0.1), "pets": (0.1, 0.1)}   # (genişlik, yükseklik), yükseklik biriminde
+            "chat": (0.1, 0.1), "pets": (0.1, 0.1), "creative": (0.1, 0.1)}   # (genişlik, yükseklik), yükseklik biriminde
 HOTBAR_N = 9
 
 
@@ -84,6 +84,7 @@ def default_layout(W, H, left=False):
     put("mp", m + BOX_SIZE["mp"][0] * h / 2, H - 0.43 * h)
     put("msg", W / 2, 0.66 * h)
     put("pets", m + 0.065 * h, H - 0.545 * h)
+    put("creative", m + 0.065 * h, H - 0.66 * h)
     put("stats", m + 0.26 * 0.65 * h, H - m - 0.1275 * 0.65 * h)
     if left:                                   # sol el: yatay ayna (yalnızca alt kontroller)
         for k in ("act", "use", "block", "dodge", "joy"):

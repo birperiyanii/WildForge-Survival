@@ -73,6 +73,7 @@ class GameScreen(Screen):
         self.root = FloatLayout()
         self.add_widget(self.root)
         self.view = WorldView(app.sprites, size_hint=(1, 1))
+        self.view.screen_ref = self
         self.root.add_widget(self.view)
         self._build_hud()
 
@@ -113,11 +114,13 @@ class GameScreen(Screen):
         self.btn_chat.bind(on_release=lambda *a: self.open_chat())
         self.btn_pets = IconButton("paw", "", kind="square", size_hint=(None, None))     # v0.4.0
         self.btn_pets.bind(on_release=lambda *a: self.open_pets())
+        self.btn_creative = IconButton("mode_creative", "", kind="square", size_hint=(None, None))   # v0.6.0
+        self.btn_creative.bind(on_release=lambda *a: self.open_creative())
         self.minimap = MiniMap(size_hint=(None, None))
         self.minimap.bind(on_release=lambda *a: self.open_panel(MapPanel(self)))
         self.coord_plate = Plate(size_hint=(None, None))
         for w in (self.btn_journal, self.btn_pause, self.clock_plate, self.mp_plate, self.btn_chat,
-                  self.minimap, self.coord_plate, self.btn_pets):
+                  self.minimap, self.coord_plate, self.btn_pets, self.btn_creative):
             root.add_widget(w)
         self.tags_lbl = Label(text="", markup=True, size_hint=(None, None), halign="right", valign="top",
                               outline_width=2, outline_color=(0, 0, 0, 1))
@@ -164,7 +167,7 @@ class GameScreen(Screen):
                          "msg": self.msg_lbl, "journal": self.btn_journal,
                          "pause": self.btn_pause, "minimap": self.minimap, "coords": self.coord_plate,
                          "mp": self.mp_plate, "clock": self.clock_plate, "chat": self.btn_chat,
-                         "pets": self.btn_pets}
+                         "pets": self.btn_pets, "creative": self.btn_creative}
         for k in ("act", "use", "block", "dodge", "hotbar"):
             root.add_widget(self.controls[k])
         self.hint = Label(text="", font_size=sp(12), size_hint=(None, None), size=(dp(460), dp(20)),
@@ -199,6 +202,8 @@ class GameScreen(Screen):
         g = self.game
         if g is None or getattr(g, "is_client", False) or not g.all_pets():
             h.add("pets")                            # evcil hayvan yokken düğme görünmez
+        if g is None or not g.rules.get("creative") or getattr(g, "is_client", False):
+            h.add("creative")                        # v0.6.0: yalnızca Yaratıcı Mod
         return h
 
     def user_hidden(self):
@@ -548,9 +553,16 @@ class GameScreen(Screen):
                     self.build_bar._confirm()
                 self._build_held = held
                 held = False
+            elif g.rules.get("creative") and g.__dict__.get("_creative", {}).get("tool"):
+                if held and not getattr(self, "_build_held", False):     # v0.6.0: Vur = aracı öndeki karoya uygula
+                    self.creative_tap(*g.front_tile())
+                self._build_held = held
+                held = False
             g.interact_held = held
             g.set_blocking(blk)
             g.update(dt, mx, my, run=run)
+            if g.rules.get("creative"):
+                self._creative_bar_sync()
         if sess is not None and not client:
             sess.poll(dt)
             for e in sess.events:
@@ -623,6 +635,41 @@ class GameScreen(Screen):
         if self.game is not None and not getattr(self.game, "is_client", False):
             from ui.panels5 import CharacterPanel
             self.open_panel(CharacterPanel(self))
+
+    def open_creative(self, tab="inv"):
+        g = self.game
+        if g is not None and g.rules.get("creative") and not getattr(g, "is_client", False):
+            from ui.creative import CreativePanel
+            self.open_panel(CreativePanel(self, tab=tab))
+
+    def creative_tap(self, tx, ty):
+        """Yaratıcı araç: dokunulan karoda uygula (büyük temizleme onay ister)."""
+        g = self.game
+        st = g._cr()
+        st["cursor"] = (tx, ty)
+        st["cursor_t"] = g.play_time
+        r = g.creative_apply(tx, ty)
+        if r == "confirm":
+            from ui.creative import ConfirmBox
+            self.open_panel(ConfirmBox(self, "Bu alandaki bütün nesneler silinecek (yarıçap %d). Emin misin?\n"
+                                             "İstersen sonra Geri Al ile geri getirebilirsin." % st["radius"],
+                                       lambda: g.creative_apply(tx, ty, confirm=True)))
+        self._creative_bar_sync()
+
+    def _creative_bar_sync(self):
+        g = self.game
+        on = g is not None and g.rules.get("creative") and bool(g.__dict__.get("_creative", {}).get("tool"))
+        bar = getattr(self, "creative_bar", None)
+        if on:
+            if bar is None:
+                from ui.creative import CreativeToolBar
+                bar = self.creative_bar = CreativeToolBar(self)
+            if bar.parent is None:
+                bar.place_on(self.root.width, self.root.height)
+                self.root.add_widget(bar)
+            bar.refresh()
+        elif bar is not None and bar.parent is not None:
+            self.root.remove_widget(bar)
 
     def open_pets(self):
         if self.game is not None and not getattr(self.game, "is_client", False):

@@ -117,6 +117,11 @@ class WorldView(Widget):
             wx, wy = self.screen_to_world(*touch.pos)
             g.build_set_cursor(int(wx // TILE), int(wy // TILE))
             return True
+        if g is not None and g.rules.get("creative") and g.__dict__.get("_creative", {}).get("tool") \
+                and self.collide_point(*touch.pos) and getattr(self, "screen_ref", None) is not None:
+            wx, wy = self.screen_to_world(*touch.pos)            # v0.6.0: yaratıcı araç dokunulan karoya
+            self.screen_ref.creative_tap(int(wx // TILE), int(wy // TILE))
+            return True
         return super().on_touch_down(touch)
 
     def set_game(self, game):
@@ -332,6 +337,16 @@ class WorldView(Widget):
                 if rf:
                     near = under_roof and abs(tx - ptx) <= 8 and abs(ty - pty) <= 8
                     op.draw(sp.tex["wood_roof"], tx * TILE, ty * TILE + 8, TILE, TILE, (1, 1, 1, 0.22 if near else 1))
+        cst = g.__dict__.get("_creative") if g.rules.get("creative") else None
+        if cst and cst.get("tool") and not g.dead:               # v0.6.0: araç alanı vurgusu
+            from game.creative import TOOL_AREA
+            cur = cst.get("cursor") if g.play_time - cst.get("cursor_t", -9) < 3.0 else None
+            ctx, cty = cur or g.front_tile()
+            r = cst["radius"] if TOOL_AREA.get(cst["tool"]) else 0
+            x0, y0, n = (ctx - r) * TILE, (cty - r) * TILE, (2 * r + 1) * TILE
+            op.draw(sp.white, x0, y0, n, n, (0.4, 0.9, 1, 0.16))
+            for (ax, ay, aw, ah) in ((x0, y0, n, 2), (x0, y0 + n - 2, n, 2), (x0, y0, 2, n), (x0 + n - 2, y0, 2, n)):
+                op.draw(sp.white, ax, ay, aw, ah, (0.4, 0.9, 1, 0.9))
         if not g.dead:
             if g.build is not None:
                 if g.build["remove"]:

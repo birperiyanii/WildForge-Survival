@@ -58,6 +58,12 @@ WEATHER = {
     "spores": {"name": "Spor bulutu", "climates": ("tropical",), "seasons": ("spring", "autumn"), "p": 0.3,
                "biomes": ("mushroom_forest",), "fog": 0.25, "spores": True},
 }
+
+# v0.6.0 Yaratıcı hava kontrolü: doğal döngüde rastgele seçilmeyen, yalnızca elle seçilen durumlar
+CREATIVE_WEATHER = {
+    "rain": {"name": "Yağmur", "rain": 0.9, "rain_all": True, "temp": -1},
+    "cloudy": {"name": "Bulutlu", "fog": 0.14, "temp": -1},
+}
 # dünya etkinlikleri
 EVENTS = {
     "bloom": {"name": "İlkbahar Çiçeklenmesi", "seasons": ("spring",), "p": 0.35,
@@ -161,7 +167,7 @@ class SeasonMixin:
 
     def weather(self):
         w = self.weather_id()
-        return WEATHER.get(w) if w else None
+        return (WEATHER.get(w) or CREATIVE_WEATHER.get(w)) if w else None
 
     def event_id(self):
         return event_of(self.seed, self.day)
@@ -197,12 +203,14 @@ class SeasonMixin:
 
     def rain_override(self, r):
         """Mevsim ve hava olayına göre yağış: kuraklıkta yağmur yok, fırtınada sağanak; kışın ılıman yağmur kara döner."""
+        if getattr(self, "weather_override", None) == "":
+            return 0.0                                   # yaratıcı: açık hava seçildi
         w = self.weather()
         if w and w.get("norain"):
             return 0.0
         if w and w.get("rain"):
             hour = self.time * 24
-            if 9 <= hour <= 20:
+            if w.get("rain_all") or 9 <= hour <= 20:
                 r = max(r, w["rain"] * 0.8)
         return r
 
@@ -238,7 +246,7 @@ class SeasonMixin:
                 self._journal_mark("world_events", e, "Etkinlik: %s" % ev["name"])
             w = self.weather_id()
             if w:
-                self.msg("Hava: %s" % WEATHER[w]["name"], 3)
+                self.msg("Hava: %s" % (WEATHER.get(w) or CREATIVE_WEATHER[w])["name"], 3)
                 self._journal_mark("weather", w)
 
     def event_mult(self, kind):

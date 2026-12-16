@@ -203,5 +203,162 @@ class Apocalypse(unittest.TestCase):
         self.assertEqual(st["npcs"], [])
 
 
+class Creative(unittest.TestCase):
+    """v0.6.0 Yaratıcı Mod: envanter, araçlar, geri al/yinele, zaman, hava, canlı/NPC, uçuş, kayıt."""
+
+    def setUp(self):
+        self.g = Game(seed=5, mode="creative")
+        p = self.g.player
+        self.tx, self.ty = int(p.x // 32) + 5, int(p.y // 32) + 3
+
+    def test_inventory_categories_from_data(self):
+        from game import creative as CR
+        from game.items import ITEMS
+        cats = {c for c, _ in CR.CATEGORIES}
+        for need in ("blocks", "build", "furniture", "tools", "weapons", "armor", "resources", "minerals",
+                     "plants", "farm", "food", "potions", "vehicles", "special", "creatures", "mounts", "npcs",
+                     "nature", "structures"):
+            self.assertIn(need, cats)
+        listed = {e[0][5:] for c in cats for e in CR.entries(c) if e[0].startswith("item:")}
+        real = {i for i in ITEMS if not i.startswith("any_")}
+        self.assertEqual(listed, real)                       # her eşya otomatik olarak bir kategoride
+        self.assertTrue(CR.entries("", "kılıç"))             # arama bütün kategorilerde
+        self.assertTrue(self.g.creative_take("item:" + sorted(real)[0]))
+
+    def test_creative_only(self):
+        g = Game(seed=5, mode="infinite")
+        self.assertFalse(g.creative_take("item:stone"))
+        g.creative_set_tool("fill")
+        self.assertFalse(g.creative_apply(1, 1))
+
+    def test_fill_undo_redo_and_limit(self):
+        from game import creative as CR
+        g, tx, ty = self.g, self.tx, self.ty
+        before = g.world.tile_at(tx, ty)
+        g.creative_set_tool("fill", radius=2, paint=8)
+        self.assertTrue(g.creative_apply(tx, ty))
+        self.assertEqual(g.world.tile_at(tx, ty), 8)
+        g.creative_undo()
+        self.assertEqual(g.world.tile_at(tx, ty), before)
+        g.creative_redo()
+        self.assertEqual(g.world.tile_at(tx, ty), 8)
+        g.creative_set_tool("fill", radius=0)
+        for i in range(CR.HISTORY_LIMIT + 10):
+            g.creative_set_tool("fill", paint=8 if i % 2 else 3)
+            g.creative_apply(tx + 20, ty)
+        self.assertLessEqual(len(g._cr()["undo"]), CR.HISTORY_LIMIT)
+
+    def test_terrain_water_biome_tools(self):
+        from game.biomes import WATER
+        g, tx, ty = self.g, self.tx, self.ty
+        g.creative_set_tool("water_add", radius=1)
+        g.creative_apply(tx, ty)
+        self.assertEqual(g.world.tile_at(tx, ty), WATER)
+        g.creative_set_tool("water_del", radius=1)
+        g.creative_apply(tx, ty)
+        self.assertNotEqual(g.world.tile_at(tx, ty), WATER)
+        g.creative_set_tool("biome", radius=1, biome="desert")
+        g.creative_apply(tx, ty)
+        self.assertEqual(g.world.biome_at(tx, ty), "desert")
+        g.creative_set_tool("raise", radius=0)
+        t0 = g.world.tile_at(tx + 3, ty)
+        g.creative_apply(tx + 3, ty)
+        self.assertNotEqual(g.world.tile_at(tx + 3, ty), t0)
+
+    def test_clear_confirm_and_plant(self):
+        g, tx, ty = self.g, self.tx, self.ty
+        g.creative_set_tool("plant", radius=2, plant="tree")
+        g.creative_apply(tx, ty)
+        g.creative_set_tool("clear", radius=5)
+        self.assertEqual(g.creative_apply(tx, ty), "confirm")
+        self.assertTrue(g.creative_apply(tx, ty, confirm=True))
+        self.assertIsNone(g.world.obj_at(tx, ty))
+
+    def test_prefab_move_copy_delete(self):
+        g, tx, ty = self.g, self.tx, self.ty
+        g.creative_take("prefab:0")
+        self.assertTrue(g.creative_apply(tx, ty))
+        self.assertEqual(g.world.obj_at(tx, ty)["kind"], "v_house")
+        g.creative_set_tool("delete")
+        g.creative_apply(tx - 1, ty + 1)                     # ayak izinin herhangi bir karosu bütün yapıyı siler
+        self.assertIsNone(g.world.obj_at(tx, ty))
+        g.creative_undo()
+        self.assertEqual(g.world.obj_at(tx, ty)["kind"], "v_house")
+        g.creative_set_tool("plant", radius=0, plant="rock")
+        g.creative_apply(tx + 8, ty)
+        g.creative_set_tool("copy")
+        self.assertEqual(g.creative_apply(tx + 8, ty), "picked")
+        self.assertTrue(g.creative_apply(tx + 9, ty))
+        self.assertEqual(g.world.obj_at(tx + 9, ty)["kind"], "rock")
+        self.assertIsNotNone(g.world.obj_at(tx + 8, ty))
+        g.creative_set_tool("move")
+        g.creative_apply(tx + 9, ty)
+        g.creative_apply(tx + 10, ty)
+        self.assertIsNone(g.world.obj_at(tx + 9, ty))
+        self.assertEqual(g.world.obj_at(tx + 10, ty)["kind"], "rock")
+
+    def test_time_weather_fly(self):
+        g = self.g
+        g.creative_set_time("night")
+        self.assertTrue(g.is_night())
+        g.creative_set_time("freeze")
+        t = g.time
+        for _ in range(20):
+            g.update(0.1, 0, 0)
+        self.assertEqual(g.time, t)
+        g.creative_set_time("normal")
+        for w in ("", "cloudy", "rain", "storm", "fog", "snow", "sandstorm"):
+            self.assertTrue(g.creative_set_weather(w))
+            self.assertEqual(g.weather_id(), w or None)
+        self.assertFalse(g.creative_set_weather("bogus"))
+        g.creative_set_weather("rain")
+        g.time = 0.95
+        g.update(0.1, 0, 0)
+        self.assertGreater(g.health.rain, 0)
+        g.creative_set_weather("")
+        g.update(0.1, 0, 0)
+        self.assertEqual(g.health.rain, 0)
+        self.assertTrue(g.creative_toggle_fly())
+        x0 = g.player.x
+        for _ in range(40):
+            g.update(0.05, 1.0, 0.0)
+        self.assertGreater(g.player.x - x0, 32 * 8)
+
+    def test_creatures_and_npcs(self):
+        g, tx, ty = self.g, self.tx, self.ty
+        n0 = len(g.animals.animals)
+        g.creative_take("creature:horse")
+        g.creative_apply(tx, ty)
+        self.assertEqual(len(g.animals.animals), n0 + 1)
+        a = g.animals.animals[-1]
+        self.assertTrue(g.creative_tame(a))
+        self.assertTrue(a.pet)
+        g.creative_move_entity(a, g.player.x, g.player.y)
+        self.assertEqual(a.x, g.player.x)
+        g.creative_take("npc:farmer")
+        g.creative_apply(tx + 2, ty)
+        self.assertEqual(sum(1 for n in g.npcs.values() if n.d.get("creative")), 1)
+        npc = [n for n in g.npcs.values() if n.d.get("creative")][0]
+        self.assertTrue(g.creative_set_profession(npc, "merchant"))
+        self.assertEqual(npc.prof, "merchant")
+        g.creative_undo()                                    # NPC yerleştirme geri alınır
+        self.assertNotIn(npc.id, g.npcs)
+        self.assertTrue(g.creative_remove_creature(a))
+
+    def test_save_load_keeps_edits(self):
+        g, tx, ty = self.g, self.tx, self.ty
+        g.creative_set_tool("biome", radius=0, biome="desert")
+        g.creative_apply(tx, ty)
+        g.creative_set_weather("snow")
+        g.creative_set_time("freeze")
+        g.creative_toggle_fly()
+        d = g.to_save()
+        self.assertIn("creative_edits", d)
+        g2 = Game.from_save(d)
+        self.assertEqual(g2.world.biome_at(tx, ty), "desert")
+        self.assertEqual(g2.weather_id(), "snow")
+        self.assertTrue(g2.time_frozen and g2.fly)
+
+
 if __name__ == "__main__":
     unittest.main()

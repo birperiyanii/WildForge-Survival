@@ -317,6 +317,11 @@ class World:
         return self._planned_cell((tx + h % 5 - 2) >> 2, (ty + h // 5 - 2) >> 2)
 
     def biome_at(self, tx, ty):
+        bo = self.__dict__.get("biome_over")
+        if bo:
+            b = bo.get((tx, ty))                    # v0.6.0 Yaratıcı: biyom değiştirme aracı
+            if b:
+                return b
         if self.gen_version == 1:
             return "green_forest"
         rev = self.rev_at(tx, ty)
@@ -692,7 +697,7 @@ class World:
             return []
         out = []
         for obj in make_objects(self, lay, it, self.village_level(lay["v"]["vid"])):
-            if obj["id"] in self.objects:
+            if obj["id"] in self.objects or obj["id"] in self.removed:   # v0.6.0: yaratıcıda silinen yapı
                 continue
             self.objects[obj["id"]] = obj
             self.tile_obj[(obj["tx"], obj["ty"])] = obj["id"]
@@ -1202,6 +1207,7 @@ class World:
                 "explored": sorted(list(c) for c in self.explored),
                 "chunk_rev": self._revs_dump(),
                 "tile_over": [[k[0], k[1], v] for k, v in self.tile_over.items()],
+                "biome_over": [[k[0], k[1], v] for k, v in self.__dict__.get("biome_over", {}).items()],
                 "modified": modified, "removed": sorted(self.removed),
                 "placed": placed,
                 "drops": [{k: d[k] for k in ("item", "n", "x", "y", "dur", "meta") if k in d} for d in self.drops],
@@ -1216,6 +1222,9 @@ class World:
     def apply_save(self, data):
         for x, y, t in data.get("tile_over", []):
             self.set_tile(int(x), int(y), int(t))
+        bo = {(int(x), int(y)): b for x, y, b in data.get("biome_over", []) if isinstance(b, str)}
+        if bo:
+            self.biome_over = bo
         self.explored.update(tuple(c) for c in data.get("explored", []))
         for oid in data.get("removed", []):
             obj = self.objects.get(oid)

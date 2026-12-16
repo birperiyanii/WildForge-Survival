@@ -223,7 +223,9 @@ class Health:
         p = g.player
         if not g.rules["needs"]:
             # Barışçıl / Yaratıcı: sıcaklık, hastalık ve beslenme baskısı yok
-            self.rain = weather_rain(g.seed, g.day, g.time)
+            self.rain = self._biome_rain(g)
+            if hasattr(g, "rain_override"):       # v0.6.0: yaratıcı hava kontrolü yağmuru da yönetir
+                self.rain = g.rain_override(self.rain)
             self.body_temp, self.wet, self.contamination, self.cold_exposure = 37.0, 0.0, 0.0, 0.0
             self.nutrition = 100.0
             if self.conditions:

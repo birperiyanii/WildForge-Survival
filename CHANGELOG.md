@@ -93,6 +93,15 @@
 - Dokunuş testi (3 ekran boyutu) yeni pencerelerin açılmasını, düğmelerin tek dokunuşla çalışmasını ve
   Duraklat'ta hiçbir öğenin ekran dışına taşmadığını denetler; her pencerenin ekran görüntüsünü alır.
 
+### Doku paketi (kullanıcı görsel sayfaları)
+- Ayarlar > Görüntü > **Doku paketi: Yeni / Klasik** — oyun içinde canlı geçiş; Klasik = önceki görünüm.
+- Yeni paket (`assets/packs/yeni`): 342 eşya ikonu (400'lük sayfa + türetilmiş 12 + obsidyen/safir/yıldız taşı),
+  48 yapı, 14 maden kayası, 14 ağaç, 19 çalı/çiçek/mantar, 18 ekin (3 evre), 17 zemin türü, 9 efekt animasyonu.
+- Efekt sistemi: kılıç darbesi (6 kare), ağaç devrilme/kaya kırılma tozu, iyileşme, olta su sıçraması,
+  asa büyü küresi + çarpma, boss yenilince patlama. Klasik pakette efekt kareleri yoksa eski görünüm kullanılır.
+- Araçlar: tools/import_items_sheet.py, import_structures.py, import_nature.py, import_tiles.py, import_fx.py,
+  derive_icons.py (paketi kaynak sayfalardan yeniden üretir).
+
 ## v0.5.0 — Tarım, Balıkçılık, Mevsimler, Keşif ve Yaşam
 
 Ayrıntılı kurallar ve tablolar: `docs/V050_SYSTEMS.md`.

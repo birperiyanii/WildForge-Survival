@@ -9,7 +9,7 @@ from game.world import hash2
 BAND = 8
 BLEND_PRIO = {
     # yüzey: düşük olan altta kalır, yüksek olan üstüne taşar (sığ su en altta: kara kıyıya düzensiz taşar)
-    "water": 0, "water_edge": 0, "marsh": 1, "mud": 2, "forest": 3, "jungle": 3, "moss": 4, "grass": 5, "leaves": 6, "meadow": 6,
+    "deep": -1, "water": 0, "water_edge": 0, "marsh": 1, "mud": 2, "forest": 3, "jungle": 3, "moss": 4, "grass": 5, "leaves": 6, "meadow": 6,
     "mycel": 6, "basalt": 4, "ash": 7, "dry": 7, "rocky": 8, "sand": 9, "dune": 9, "snow": 10,
     # yeraltı zeminleri
     "dirt_floor": 1, "deep_floor": 2, "cave_floor": 3, "rubble": 4, "cracked": 4, "gas_floor": 5,

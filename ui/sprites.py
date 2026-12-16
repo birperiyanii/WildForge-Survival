@@ -22,7 +22,7 @@ SPRITE_DIR = os.path.join(ROOT, "assets", "sprites")
 PACK_ROOT = os.path.join(ROOT, "assets", "packs")
 # Doku paketleri: "klasik" = assets/sprites (eski görünüm); diğerleri assets/packs/<ad>/ içindeki dosyalarla
 # klasik görsellerin üzerine yazar (eksik dosya klasikten gelir).
-TEXTURE_PACKS = [("yeni", "Yeni"), ("klasik", "Klasik")]
+TEXTURE_PACKS = [("dogal", "Doğal"), ("yeni", "Yeni"), ("klasik", "Klasik")]
 _PACK = None
 
 

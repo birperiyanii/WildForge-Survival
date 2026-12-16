@@ -389,6 +389,9 @@ class Tester(main.WildForgeApp):
                 yield from self.T(tb_["yeni"])
                 yield 0.4
                 self.ok("Ayarlar > Doku paketi: Yeni (tek dokunuş)", self.sprites.pack == "yeni")
+                yield from self.T(tb_["dogal"])
+                yield 0.4
+                self.ok("Ayarlar > Doku paketi: Doğal (tek dokunuş)", self.sprites.pack == "dogal")
                 if sv_ is not None:
                     sv_.scroll_y = 1
                     yield 0.3
@@ -625,8 +628,11 @@ class Tester(main.WildForgeApp):
                 Window.screenshot(name=os.path.join(OUT, "yapilar_klasik_b%s.png" % TAG))
                 self.ok("Doku paketi Klasik'e geçti", self.sprites.pack == "klasik")
                 self.set_setting("texture_pack", "yeni")
+                yield 0.8
+                Window.screenshot(name=os.path.join(OUT, "yapilar_yeni_b%s.png" % TAG))
+                self.set_setting("texture_pack", "dogal")
                 yield 0.6
-                self.ok("Doku paketi Yeni'ye döndü", self.sprites.pack == "yeni")
+                self.ok("Doku paketi Doğal'a döndü", self.sprites.pack == "dogal")
                 for ob_ in placed_:
                     w_.remove_object(ob_)
                 from ui.craftpanel import CraftPanel as _CP

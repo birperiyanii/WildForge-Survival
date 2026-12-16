@@ -345,7 +345,7 @@ class GameScreen(Screen):
 
     def apply_settings(self):
         s = self.app.settings
-        pack = s.get("texture_pack", "yeni")
+        pack = s.get("texture_pack", "dogal")
         if pack != getattr(self.app.sprites, "requested", pack):
             self.app.sprites.load(pack)                 # doku paketi canlı değişir
             self.view.chunk_tex = {}
@@ -1006,7 +1006,7 @@ class GameScreen(Screen):
 
 
 # ====================================================================== UYGULAMA
-DEFAULT_SETTINGS = {"texture_pack": "yeni", "volume": 0.6, "sound_on": True, "sfx_combat": True, "quality": "medium", "brightness": 1.0,
+DEFAULT_SETTINGS = {"texture_pack": "dogal", "volume": 0.6, "sound_on": True, "sfx_combat": True, "quality": "medium", "brightness": 1.0,
                     "fov": 1.0, "show_fps": False, "show_coords": True, "left_handed": False, "button_scale": 1.0,
                     "layout": None, "player_name": "", "big_buttons": False, "hud_hidden": [],
                     "ui_scale": 1.0, "text_scale": 1.0,
@@ -1042,7 +1042,7 @@ class WildForgeApp(App):
         ExceptionManager.add_handler(CrashGuard(self))
         self.store = WorldStore(self.user_data_dir)
         self.map_cache = {}
-        self.sprites = Sprites(self.settings.get("texture_pack", "yeni"))
+        self.sprites = Sprites(self.settings.get("texture_pack", "dogal"))
         self.sounds = {}
         folder = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets", "sounds")
         if os.path.isdir(folder):

@@ -68,6 +68,27 @@
   bir katmanı canlı tutuyor; ayrı katman için Host'un iki katmanı birden simüle etmesi gerekir), misafirin
   NPC'lerle konuşması/ticareti, herkese açık aracı sunucu (sunucu kiralamayı gerektirir).
 
+### Üçüncü tur (kullanıcı geri bildirimi ve yeni referanslar)
+- **Yeni Dünya** ve **Kayıtlı Dünyalar** ekranları referans görsellere birebir: başlık düğmeleri, girişler, 6 mod
+  kartı, açıklama kutusu, Geri / Dünyayı Özelleştir / Dünyayı Oluştur; kayıtlı dünyada harita önizlemesi,
+  ad + mod, tarih, Sil / Düzenle / Oyna.
+- **Özelleştirilmiş Dünya modu** (6. kart): başlangıç biyomu, tek biyomlu dünya, biyom boyutu, köyler, saldırgan
+  canlılar ve açlık/susuzluk baskısı + bütün ön ayarlar. Bu dünya ayarları kayıtla saklanır.
+- **Dünyayı Özelleştir** (her mod): zorluk, ihtiyaç hızı, kaynaklar, gece, başlangıç seti/sikkesi ve yeni
+  başlangıç saati.
+- **Kayıtlı dünyayı düzenle:** ad, mod ve dünyayı bozmayan ayarlar (zorluk, ihtiyaç hızı, geceler, tehditler,
+  ihtiyaç baskısı).
+- **İnşa çubuğu** referansa göre: YER SEÇ | Üretilebilir, xN rozetli adlı parça karoları, sağ üstte Döndür /
+  Yerleştir / Kaldır / Çık. Ayarlar'dan boyut (Küçük/Normal/Büyük) ve düğme gösterimi (Simge / Simge + Yazı /
+  Yazı). İnşa modunda **Vur / Topla** yerleştirir ya da kaldırır.
+- **Duvarlar:** karonun kenarına oturur (zeminin bittiği kenar otomatik seçilir; Döndür ile Otomatik → Güney →
+  Batı → Kuzey → Doğu → Orta). Ortadaki duvarlar komşularıyla L/T/+ köşe yapar; kenar duvarları köşede birleşir.
+  Kenar duvarı yalnızca kenarı kapatır (karonun içinde durulabilir).
+- **Üretim penceresi** referansa göre: 12 simgeli kategori, liste, ayrıntı + Üret, arama, Üretim kuyruğu, Kapat.
+- **Bluetooth:** eşleşmiş cihazlar artık izin verildikten sonra okunuyor (Android 12+'da liste boş görünüyordu);
+  Yenile ve Bluetooth Ayarları düğmeleri.
+- **İkonlar:** kullanıcının arayüz ikon sayfası kesilip oyuna alındı (`tools/import_icons_v2.py`, 133 dosya).
+
 ### Testler
 - Dokunuş testi (3 ekran boyutu) yeni pencerelerin açılmasını, düğmelerin tek dokunuşla çalışmasını ve
   Duraklat'ta hiçbir öğenin ekran dışına taşmadığını denetler; her pencerenin ekran görüntüsünü alır.

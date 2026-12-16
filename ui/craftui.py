@@ -86,10 +86,37 @@ def search_input(hint="Ara..."):
     return ti
 
 
+def own_hint(ti):
+    """Kivy TextInput'un ipucu yazısı bazı boyut değişimlerinden sonra kutunun dışına kayıyor. İpucu kendimiz
+    çizilir: kutunun solunda, dikeyde ortalı; yazı girilince gizlenir."""
+    from kivy.core.text import Label as CoreLabel
+    hint = ti.hint_text
+    if not hint or getattr(ti, "_own_hint", False):
+        return
+    ti._own_hint = True
+    ti.hint_text = ""
+    with ti.canvas.after:
+        c = Color(0.79, 0.70, 0.58, 1)
+        r = Rectangle()
+
+    def upd(*a):
+        fs = max(6, ti.font_size)
+        lab = CoreLabel(text=hint, font_size=fs)
+        lab.refresh()
+        tex = lab.texture
+        r.texture = tex
+        r.size = tex.size
+        r.pos = (ti.x + ti.padding[0], ti.center_y - tex.size[1] / 2.0)
+        c.a = 0 if ti.text else 1
+    ti.bind(pos=upd, size=upd, text=upd, font_size=upd, padding=upd)
+    upd()
+
+
 def refresh_input(ti):
     """Kivy TextInput boyut/dolgu değişince ipucu yazısını eski yerinde bırakabiliyor (kutunun üstünde görünür):
-    yazı ve çizim yeniden hesaplatılır."""
+    ipucu kendimiz çizilir ve kaydırma payı sıfırlanır."""
     from kivy.clock import Clock as _Ck
+    own_hint(ti)
 
     def go(dt):
         for name in ("_trigger_refresh_text", "_trigger_update_graphics"):

@@ -158,6 +158,54 @@ class TestCustomWorld(unittest.TestCase):
         self.assertEqual(d["options"]["difficulty"], "hard")
 
 
+class TestEdgeWalls(unittest.TestCase):
+    def setUp(self):
+        self.g = Game(seed=7)
+        self.tx, self.ty = flat_area(self.g)
+
+    def test_auto_side_on_floor_edge(self):
+        g, tx, ty = self.g, self.tx, self.ty
+        for x in range(tx, tx + 3):
+            for y in range(ty, ty + 3):
+                g.world.place("wood_floor", x, y)
+        self.assertEqual(g.wall_side_for(tx + 1, ty, 0), "s")          # zeminin güney sınırı
+        self.assertEqual(g.wall_side_for(tx, ty + 1, 0), "w")
+        self.assertEqual(g.wall_side_for(tx + 1, ty + 3, 0), "s")      # zeminsiz karo, kuzeyinde zemin -> ...
+        self.assertEqual(g.wall_side_for(tx + 1, ty + 1, 0), "c")      # her yanı zemin
+
+    def test_edge_wall_collision_thin(self):
+        g, tx, ty = self.g, self.tx + 4, self.ty
+        o = g.world.place("wood_wall", tx, ty, 0, side="s")
+        T = TILE
+        self.assertFalse(g.world.collides((tx + 0.5) * T, (ty + 0.6) * T, 8))     # karonun içinde durulur
+        self.assertTrue(g.world.collides((tx + 0.5) * T, ty * T, 8))              # kenardan geçilemez
+        self.assertEqual(g.world.wall_side(o), "s")
+
+    def test_manual_rotation_sides(self):
+        g = self.g
+        self.assertEqual([g.wall_side_for(0, 0, r) for r in range(1, 6)], ["s", "w", "n", "e", "c"])
+
+    def test_center_walls_connect(self):
+        g, tx, ty = self.g, self.tx, self.ty
+        for p in ((tx, ty), (tx + 1, ty), (tx + 1, ty + 1)):
+            g.world.place("wood_wall", p[0], p[1], 0, side="c")
+        self.assertEqual(g.world.wall_mask(tx + 1, ty), (True, False, False, True))   # L köşe
+
+    def test_build_flow_places_side(self):
+        g, tx, ty = self.g, self.tx, self.ty
+        g.world.place("wood_floor", tx + 2, ty + 2)
+        g.inventory.add("wood_wall", 3)
+        g.build_toggle(True)
+        g.build_select("wood_wall")
+        g.build_set_cursor(tx + 2, ty + 2)
+        prev = g.build_preview()
+        if prev and prev[3]:
+            g.build_confirm()
+            o = g.world.obj_at(tx + 2, ty + 2)
+            self.assertEqual(o["kind"], "wood_wall")
+            self.assertIn(g.world.wall_side(o), ("s", "w", "n", "e"))
+
+
 class TestEquipSlot(unittest.TestCase):
     def test_equip_to_spare(self):
         g = Game(seed=3)

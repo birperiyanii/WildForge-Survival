@@ -755,6 +755,29 @@ class Tester(main.WildForgeApp):
             yield from self.T(bb.b_ok)
             yield 0.4
             self.ok("İnşa > Kaldırma Modu + Kaldır", g.world.obj_at(tx, ty) is None)
+            # v0.5.1: Vur / Topla ile inşa ve kaldırma; döndür düğmesi inşa modunda
+            yield from self.T(bb.b_rm)
+            yield 0.3
+            tx, ty = g.build_target()
+            yield from self.T(gs.btn_act)
+            yield 0.5
+            o = g.world.obj_at(tx, ty)
+            self.ok("İnşa > Vur / Topla ile yerleştir", o is not None and o["kind"] == "wood_wall")
+            r0 = g.build.get("rot", 0)
+            yield from self.T(bb.b_rot)
+            yield 0.2
+            self.ok("İnşa > Döndür", g.build.get("rot", 0) != r0)
+            yield from self.T(bb.b_rm)
+            yield 0.3
+            yield from self.T(gs.btn_act)
+            yield 0.5
+            self.ok("İnşa > Vur / Topla ile kaldır", g.world.obj_at(tx, ty) is None)
+            try:
+                Window.screenshot(name=os.path.join(OUT, "build_bar%s.png" % TAG))
+            except Exception:
+                pass
+            yield from self.T(bb.b_rm)
+            yield 0.2
             yield from self.T(find(bb, text="Çık"))
             yield 0.4
             self.ok("İnşa > Çık", g.build is None and gs.build_bar.parent is None)
@@ -1473,11 +1496,15 @@ class Tester(main.WildForgeApp):
         cp = modal()
         self.ok("Ocağa dokun > üretim penceresi", cp is not None and cp.__class__.__name__ == "CraftPanel")
         if cp is not None:
+            # v0.5.1 Üretim penceresi: tarif seçilir, ayrıntıdaki "Üret" düğmesine basılır
+            from game.items import ITEMS as _IT
+            br = cp.browser
+            rid = next((r["id"] for _, _, r, st in br.recipes() if "Sebze Çorbası" in _IT[r["out"]]["name"]), None)
             btn = None
-            for row in cp.list.children:
-                labs = [w for w in row.children if isinstance(w, _L) and "Sebze Çorbası" in w.text]
-                if labs:
-                    btn = next((w for w in row.children if getattr(w, "text", "") == "Üret"), None)
+            if rid is not None and rid in br.rows:
+                yield from self.T(br.rows[rid])
+                yield 0.3
+                btn = br.btn_make if br.sel == rid else None
             self.ok("Ocakta 'Sebze Çorbası' tarifi var ve üretilebilir", btn is not None and not btn.disabled)
             if btn is not None:
                 yield from self.T(btn)

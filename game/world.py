@@ -856,6 +856,28 @@ class World:
         obj = self.obj_at(tx, ty)
         return bool(obj and self.obj_blocks(obj))
 
+    # ---------------------------------------------------------------- v0.5.1 kenar duvarları
+    WALL_T = 12.0                                   # duvar kalınlığı (dünya pikseli)
+
+    @staticmethod
+    def wall_side(obj):
+        return (obj.get("data") or {}).get("side", "c") if obj else "c"
+
+    def wall_rect(self, obj):
+        """Kenar duvarının çarpışma dikdörtgeni (x, y, w, h); merkez duvarda None (bütün karo)."""
+        sd = self.wall_side(obj)
+        if sd == "c":
+            return None
+        t, h = TILE, self.WALL_T / 2.0
+        x, y = obj["tx"] * t, obj["ty"] * t
+        if sd == "s":
+            return (x - h, y - h, t + 2 * h, 2 * h)
+        if sd == "n":
+            return (x - h, y + t - h, t + 2 * h, 2 * h)
+        if sd == "w":
+            return (x - h, y - h, 2 * h, t + 2 * h)
+        return (x + t - h, y - h, 2 * h, t + 2 * h)
+
     def collides(self, px, py, r):
         t = TILE
         x0 = int((px - r) // t)
@@ -865,7 +887,20 @@ class World:
         for ty in range(y0, y1 + 1):
             for tx in range(x0, x1 + 1):
                 if self.tile_blocked(tx, ty):
+                    o = self.obj_at(tx, ty)
+                    if o and o["kind"] == "wood_wall" and self.wall_side(o) != "c" and \
+                            self.tile_at(tx, ty) not in BLOCKING_TILES:
+                        continue                    # kenar duvarı: aşağıda ince dikdörtgen olarak sınanır
                     return True
+        for ty in range(y0 - 1, y1 + 2):           # kenar duvarları komşu karoya taşar
+            for tx in range(x0 - 1, x1 + 2):
+                o = self.obj_at(tx, ty)
+                if o and o["kind"] == "wood_wall" and self.wall_side(o) != "c":
+                    rx, ry, rw, rh = self.wall_rect(o)
+                    cx = min(max(px, rx), rx + rw)
+                    cy = min(max(py, ry), ry + rh)
+                    if (cx - px) ** 2 + (cy - py) ** 2 < r * r:
+                        return True
         return False
 
     def water_near(self, px, py, dist):
@@ -930,12 +965,14 @@ class World:
         obj = self.obj_at(tx, ty)
         return bool(obj and obj["kind"] not in STRUCTURES and self.obj_blocks(obj))
 
-    def place(self, kind, tx, ty, rot=0):
+    def place(self, kind, tx, ty, rot=0, side=None):
         oid = "p%d" % self.next_id
         self.next_id += 1
         obj = self._new_obj(oid, kind, tx, ty)
         if kind in ROTATABLE:
             obj["rot"] = rot % 2
+        if kind == "wood_wall" and side:
+            obj["data"]["side"] = side
         if kind in ("wood_door", "mech_door"):
             obj["state"] = "closed"
         if kind in STORAGE:
@@ -964,10 +1001,11 @@ class World:
         layer[(tx, ty)] = obj["id"]
 
     def wall_mask(self, tx, ty):
-        """Duvar/kapı komşuları: (sol, sağ, alt, üst) birleşimi için."""
+        """Duvar/kapı komşuları: (sol, sağ, alt, üst) birleşimi için (yalnızca karo ortasındaki duvarlar)."""
         def is_wall(x, y):
             o = self.obj_at(x, y)
-            return bool(o and o["kind"] in ("wood_wall", "wood_door"))
+            return bool(o and o["kind"] in ("wood_wall", "wood_door") and
+                        (o["kind"] == "wood_door" or self.wall_side(o) == "c"))
         return (is_wall(tx - 1, ty), is_wall(tx + 1, ty), is_wall(tx, ty - 1), is_wall(tx, ty + 1))
 
     def fence_mask(self, tx, ty):

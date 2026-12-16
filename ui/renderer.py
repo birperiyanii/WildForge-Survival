@@ -400,10 +400,60 @@ class WorldView(Widget):
 
     def _ghost(self, pool, kind, tx, ty, ok, rot):
         sp = self.sprites
-        tex = self._piece_tex(kind, tx, ty, rot)
         rgba = (0.4, 1, 0.4, 0.65) if ok else (1, 0.3, 0.3, 0.65)
         pool.draw(sp.white, tx * TILE, ty * TILE, TILE, TILE, (rgba[0], rgba[1], rgba[2], 0.25))
+        if kind == "wood_wall":                      # v0.5.1: duvarın oturacağı kenar önizlenir
+            g = self.game
+            self._draw_wall(pool, tx, ty, g.wall_side_for(tx, ty, rot), rot % 2, rgba)
+            return
+        tex = self._piece_tex(kind, tx, ty, rot)
         self._put(pool, tex, (tx + 0.5) * TILE, ty * TILE, rgba)
+
+    def _draw_wall(self, pool, tx, ty, side, rot, rgba=(1, 1, 1, 1), shake=0.0):
+        """v0.5.1 duvar: ince (12 px) duvar, ya karonun bir kenarında (s/n/w/e) ya da ortasında. Ortadaki
+        duvarlar komşularına kollarla bağlanır (L, T ve + köşeler); kenar duvarları köşede üst üste biner."""
+        t = self.sprites.tex
+        T, H, F = TILE, 6.0, 28.0
+        x0, y0 = tx * T + shake, ty * T
+
+        def hseg(xa, xb, y):
+            pool.draw(t["wall_face"], xa, y - H - F, xb - xa, F, rgba)
+            pool.draw(t["wall_cap_h"], xa, y - H, xb - xa, 2 * H, rgba)
+
+        def vseg(x, ya, yb, face=True):
+            if face:
+                pool.draw(t["wall_face"], x - H, ya - F, 2 * H, F, rgba)
+            pool.draw(t["wall_cap_v"], x - H, ya, 2 * H, yb - ya, rgba)
+        w = self.game.world
+        if side == "s":
+            hseg(x0 - H, x0 + T + H, y0)
+        elif side == "n":
+            hseg(x0 - H, x0 + T + H, y0 + T)
+        elif side in ("w", "e"):
+            x = x0 if side == "w" else x0 + T
+            below = w.obj_at(tx, ty - 1)
+            cont = bool(below and below["kind"] == "wood_wall" and w.wall_side(below) == side)
+            vseg(x, y0 - (H if not cont else 0), y0 + T + H, face=not cont)
+        else:
+            l, r_, d, u = w.wall_mask(tx, ty)
+            cx, cy = x0 + T / 2.0, y0 + T / 2.0
+            if not (l or r_ or d or u):
+                if rot == 1:
+                    vseg(cx, y0, y0 + T)
+                else:
+                    hseg(x0, x0 + T, cy)
+                return
+            if d:
+                vseg(cx, y0, cy + H, face=False)
+            elif u:
+                pool.draw(t["wall_face"], cx - H, cy - H - F, 2 * H, F, rgba)
+            if u:
+                vseg(cx, cy - H, y0 + T, face=False)
+            if l:
+                hseg(x0, cx + H, cy)
+            if r_:
+                hseg(cx - H, x0 + T, cy)
+            pool.draw(t["wall_post"], cx - H, cy - H, 2 * H, 2 * H, rgba)
 
     def _piece_tex(self, kind, tx, ty, rot, state=""):
         """Duvar/kapı için komşulara göre yatay/dikey görünüm seçer."""
@@ -489,14 +539,8 @@ class WorldView(Widget):
                 v = 0.6 + 0.4 * r
                 rgba = (v + 0.1 * (1 - r), v, v, 1)
         if k == "wood_wall":
-            l, r_, d, u = g.world.wall_mask(obj["tx"], obj["ty"])
-            rot = obj.get("rot", 0)
-            hor = l or r_ or (not (u or d) and rot == 0)
-            ver = u or d or (not (l or r_) and rot == 1)
-            if ver:
-                self._put(pool, sp.tex["wall_v"], cx, by)
-            if hor:
-                self._put(pool, sp.tex["wall_h"], cx, by)
+            self._draw_wall(pool, obj["tx"], obj["ty"], g.world.wall_side(obj), obj.get("rot", 0), rgba,
+                            shake=cx - (obj["tx"] + 0.5) * TILE)
         elif k == "wood_door":
             self._put(pool, self._piece_tex(k, obj["tx"], obj["ty"], obj.get("rot", 0), obj["state"]), cx, by)
         elif k in TREE_KINDS:

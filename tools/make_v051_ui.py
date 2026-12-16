@@ -1269,6 +1269,30 @@ ICONS.update({
 })
 
 
+def wall_parts():
+    """v0.5.1 kenar duvarları: üst kapak (tahta uçları) ve ön yüz parçaları; köşelerde birleşen ince duvarlar."""
+    L, M, D, X, Y = h("dcb07a"), h("c08d58"), h("a06e40"), h("7e532f"), h("4a2c1b")
+    cap = Image.new("RGBA", (16, 6), M)
+    rect(cap, 0, 0, 16, 1, L)
+    rect(cap, 0, 5, 16, 6, X)
+    for x in (4, 9, 13):
+        rect(cap, x, 1, x + 1, 5, D)
+    cap.save(os.path.join(OUT, "wall_cap_h.png"))
+    capv = cap.rotate(90, expand=True)
+    capv.save(os.path.join(OUT, "wall_cap_v.png"))
+    face = Image.new("RGBA", (16, 14), M)
+    for y in (0, 4, 8, 12):
+        rect(face, 0, y, 16, y + 1, L if y == 0 else D)
+    rect(face, 0, 13, 16, 14, Y)
+    for x, y0 in ((5, 1), (11, 5), (3, 9), (12, 9)):
+        rect(face, x, y0, x + 1, y0 + 3, X)
+    face.save(os.path.join(OUT, "wall_face.png"))
+    post = Image.new("RGBA", (6, 6), D)
+    rect(post, 1, 1, 5, 5, M)
+    post.putpixel((2, 2), L)
+    post.save(os.path.join(OUT, "wall_post.png"))
+
+
 def main():
     pal = {
         "ui_pbtn_green": ("163f1a", "c99a4a", "5ec468", "389e44", "236b2c"),
@@ -1286,6 +1310,7 @@ def main():
     menu_parts()
     elevator_sprites()
     enter_parts()
+    wall_parts()
     for name, (rows, p) in ICONS.items():
         icon(name, rows, p)
 

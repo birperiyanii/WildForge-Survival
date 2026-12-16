@@ -1487,9 +1487,33 @@ class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, Villa
             self.build["piece"] = item_id
             self.build["remove"] = False
 
+    WALL_SIDES = (None, "s", "w", "n", "e", "c")
+    WALL_SIDE_NAMES = {"s": "güney kenarı", "w": "batı kenarı", "n": "kuzey kenarı", "e": "doğu kenarı",
+                       "c": "karo ortası"}
+
+    def wall_side_for(self, tx, ty, rot):
+        """v0.5.1: duvarın oturacağı kenar. rot 0 = otomatik: zemin döşeliyse zeminin bittiği kenara, zeminsiz
+        karoda yanındaki zemine bakan kenara; ikisi de yoksa karo ortasına (komşularla köşe bağlar)."""
+        sd = self.WALL_SIDES[rot % 6] if rot else None
+        if sd:
+            return sd
+        w = self.world
+        here = w.floor_at(tx, ty) is not None
+        nb = (("s", 0, -1), ("w", -1, 0), ("n", 0, 1), ("e", 1, 0))
+        if here:
+            for sd, dx, dy in nb:
+                if w.floor_at(tx + dx, ty + dy) is None:
+                    return sd
+            return "c"
+        for sd, dx, dy in nb:
+            if w.floor_at(tx + dx, ty + dy) is not None:
+                return sd
+        return "c"
+
     def build_rotate(self):
         if self.build is not None:
-            self.build["rot"] = (self.build["rot"] + 1) % 2
+            n = 6 if self.build.get("piece") == "wood_wall" else 2     # duvar: oto, G, B, K, D, orta
+            self.build["rot"] = (self.build["rot"] + 1) % n
 
     def build_set_remove(self, on):
         if self.build is not None:
@@ -1550,7 +1574,10 @@ class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, Villa
         cost = self.build_cost(self.build["piece"])
         for it, n in cost.items():
             self.inventory.remove(it, n)
-        self.world.place(kind, tx, ty, rot)
+        if kind == "wood_wall":
+            self.world.place(kind, tx, ty, rot, side=self.wall_side_for(tx, ty, rot))
+        else:
+            self.world.place(kind, tx, ty, rot)
         self.note_build(kind, tx, ty)
         if not any(e[2].startswith("İlk yapı") for e in self.journal["events"]):
             self.journal_event("İlk yapı kuruldu: %s" % item_name(self.build["piece"]))

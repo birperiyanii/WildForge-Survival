@@ -808,6 +808,10 @@ class OptionsPanel(ModalView):
                                                                 (4, "Çok uzak")), "map"))
             add(self._choice("Göstergeler", "stat_mode", (("icons", "Simge"), ("bars", "Çubuk"),
                                                            ("numbers", "Rakam")), "info"))
+            add(self._choice("İnşa çubuğu boyutu", "build_size", (("small", "Küçük"), ("normal", "Normal"),
+                                                                   ("large", "Büyük")), "build"))
+            add(self._choice("İnşa düğmeleri", "build_buttons", (("icon", "Simge"), ("both", "Simge + Yazı"),
+                                                                  ("text", "Yazı")), "hammer"))
             add(self._toggle("Koordinatlar", "show_coords", "coords"))
             add(self._toggle("FPS göstergesi", "show_fps", "quality"))
             add(Label(text="Chunk mesafesi arttıkça daha uzağı yüklenir; telefonda Normal önerilir.",

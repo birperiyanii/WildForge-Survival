@@ -422,7 +422,7 @@ class InventoryPanel(BasePanel):
 
 
 # ---------------------------------------------------------------- üretim
-class CraftPanel(BasePanel):
+class CraftPanelOld(BasePanel):
     """Üretim. Bir istasyonla etkileşince o istasyonun tarifleri açılır (v0.3.0)."""
     FORGE = ("anvil", "leather_bench", "crystal_table")
 
@@ -787,3 +787,4 @@ class DeathPanel(BasePanel):
 
 from .pause import PauseMenu  # noqa: E402,F401  (v0.5.1: görsel 2 birebir)
 from .healthui import HealthPanel  # noqa: E402,F401  (v0.5.1: görsel 4 birebir)
+from .craftpanel import CraftPanel  # noqa: E402,F401  (v0.5.1: referans görsel)

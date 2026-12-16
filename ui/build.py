@@ -1,68 +1,232 @@
-"""İnşa modu arayüzü: parça seçimi, döndürme, onay/iptal, kaldırma.
+"""v0.5.1 inşa modu arayüzü — kullanıcının referans görseli (1280×800 ekran görüntüsü) birebir.
+
+Görselde çubuk x 258…1025, y 597…785 (767×188): solda "YER SEÇ | Üretilebilir: N", sağ üstte simge düğmeleri
+(Döndür, İnşa, Kaldır, Çık), altta sayılı (xN) ve adlı parça karoları. Bütün ölçüler bu alana göre görsel
+pikselidir ve tek ölçekle (k) çizilir. Boyut ve düğme gösterimi (simge / simge + yazı / yazı) Ayarlar'dan
+değiştirilir. İnşa modunda Vur / Topla tuşu seçili parçayı yerleştirir ya da kaldırma modunda yapıyı kaldırır.
 Dünyaya dokunmak hedef karoyu seçer (WorldView bu çubuğa iletir)."""
 
-from kivy.graphics import Color, RoundedRectangle
-from kivy.metrics import dp, sp
-from kivy.uix.boxlayout import BoxLayout
-from kivy.uix.button import Button
+from kivy.graphics import BorderImage, Color, Rectangle
+from kivy.properties import StringProperty
+from kivy.uix.behaviors import ButtonBehavior
+from kivy.uix.floatlayout import FloatLayout
 from kivy.uix.label import Label
+from kivy.uix.relativelayout import RelativeLayout
 from kivy.uix.scrollview import ScrollView
+from kivy.uix.widget import Widget
 
 from game.game_state import BUILD_PIECES
 from game.items import ITEMS
-from .hud import SlotView, flat_button, panel_bg
+from .sprites import ui_path
+
+DW, DH = 767.0, 188.0
+CREAM = (0.96, 0.92, 0.84, 1)
+GOLD = (0.97, 0.80, 0.36, 1)
+SIZE_SCALE = {"small": 0.8, "normal": 1.0, "large": 1.2}
 
 
-class BuildBar(BoxLayout):
+class BarButton(ButtonBehavior, Widget):
+    """Sağ üstteki kare düğmeler. Gösterim: icon / both / text (Ayarlar > İnşa düğmeleri)."""
+    text = StringProperty("")
+
+    def __init__(self, icon, text, kind="wood", **kw):
+        super().__init__(**kw)
+        self.icon, self.kind, self.k, self.show = icon, kind, 1.0, "icon"
+        self.text = text
+        with self.canvas:
+            Color(1, 1, 1, 1)
+            self._bg = BorderImage(source=ui_path("ui_pbtn_" + kind), border=(12, 12, 12, 12))
+            self._ic = Rectangle(source=ui_path("ui_ic_" + icon))
+        self.lbl = Label(text=text, bold=True, color=CREAM, halign="center", valign="middle", outline_width=1,
+                         outline_color=(0.15, 0.08, 0.03, 1))
+        self.add_widget(self.lbl)
+        self.bind(pos=self._lay, size=self._lay, state=self._st)
+
+    def restyle(self, kind):
+        self.kind = kind
+        self._st()
+
+    def _st(self, *a):
+        self._bg.source = ui_path("ui_pbtn_" + self.kind + ("_down" if self.state == "down" else ""))
+
+    def set_icon(self, icon):
+        self.icon = icon
+        self._ic.source = ui_path("ui_ic_" + icon)
+
+    def _lay(self, *a):
+        k = self.k
+        self._bg.pos, self._bg.size = self.pos, self.size
+        self._bg.display_border = [7 * k] * 4
+        self.lbl.text = self.text
+        h = self.height
+        if self.show == "text":
+            self._ic.size = (0, 0)
+            self.lbl.size = (self.width - 6 * k, h)
+            self.lbl.pos = (self.x + 3 * k, self.y)
+            self.lbl.font_size = min(h * 0.36, 15 * k)
+        elif self.show == "both":
+            s = h * 0.5
+            self._ic.size = (s, s)
+            self._ic.pos = (self.center_x - s / 2.0, self.top - s - h * 0.08)
+            self.lbl.size = (self.width - 4 * k, h * 0.36)
+            self.lbl.pos = (self.x + 2 * k, self.y + h * 0.04)
+            self.lbl.font_size = h * 0.24
+        else:
+            s = h * 0.7
+            self._ic.size = (s, s)
+            self._ic.pos = (self.center_x - s / 2.0, self.center_y - s / 2.0)
+            self.lbl.size = (0, 0)
+            self.lbl.font_size = 1
+        self.lbl.text_size = self.lbl.size
+        self.lbl.opacity = 0 if self.show == "icon" else 1
+
+
+class PieceTile(ButtonBehavior, Widget):
+    """Parça karosu: koyu yuva, ortada parça simgesi, sağ üstte xN rozeti; seçiliyse altın çerçeve."""
+
+    def __init__(self, sprites, item, **kw):
+        super().__init__(**kw)
+        self.item_id = item
+        self.k = 1.0
+        with self.canvas:
+            self._selc = Color(1, 0.85, 0.4, 0)
+            self._sel = Rectangle()
+            Color(1, 1, 1, 1)
+            self._bg = BorderImage(source=ui_path("ui_enter_input"), border=(9, 9, 9, 9))
+            self._icc = Color(1, 1, 1, 1)
+            self._ic = Rectangle(texture=sprites.icon(item))
+            Color(0.16, 0.09, 0.04, 0.95)
+            self._bd = Rectangle()
+            Color(0.75, 0.55, 0.3, 1)
+            self._bd2 = Rectangle()
+        self.badge = Label(text="", bold=True, color=CREAM, halign="center", valign="middle")
+        self.add_widget(self.badge)
+        self.bind(pos=self._lay, size=self._lay)
+
+    def set_state(self, n, sel, ok):
+        self.badge.text = "x%d" % n
+        self._selc.a = 1 if sel else 0
+        self._icc.a = 1 if ok else 0.4
+
+    def _lay(self, *a):
+        k = self.k
+        x, y, w, h = self.x, self.y, self.width, self.height
+        self._sel.pos, self._sel.size = (x - 3 * k, y - 3 * k), (w + 6 * k, h + 6 * k)
+        self._bg.pos, self._bg.size = (x, y), (w, h)
+        self._bg.display_border = [6 * k] * 4
+        s = w * 0.68
+        self._ic.size = (s, s)
+        self._ic.pos = (x + (w - s) / 2.0, y + (h - s) / 2.0 - 3 * k)
+        bw, bh = 34 * k, 22 * k
+        self._bd.pos, self._bd.size = (x + w - bw - 2 * k, y + h - bh - 2 * k), (bw, bh)
+        self._bd2.pos, self._bd2.size = (x + w - bw - 2 * k, y + h - bh - 2 * k), (bw, 2 * k)
+        self.badge.pos, self.badge.size = self._bd.pos, (bw, bh)
+        self.badge.font_size = 14 * k
+        self.badge.text_size = self.badge.size
+
+
+class BuildBar(FloatLayout):
     def __init__(self, screen, **kw):
-        # v0.5.1 (görsel 3): "YER SEÇ" başlığı + seçilen parça, adlı büyük karolar, simgeli düğmeler
-        super().__init__(orientation="vertical", spacing=dp(4), padding=(dp(14), dp(8)), **kw)
-        from .theme import IconButton
+        super().__init__(**kw)
+        from .pause import Box
         self.screen = screen
-        panel_bg(self, "ui_panel_wood")
-        head = BoxLayout(size_hint_y=None, height=dp(28), spacing=dp(8))
-        head.add_widget(Label(text="[b]YER SEÇ[/b]", markup=True, font_size=sp(18), color=(1, 0.86, 0.45, 1),
-                              size_hint_x=0.3, halign="left", valign="middle", text_size=(dp(150), None)))
-        self.sel_lbl = Label(text="", markup=True, font_size=sp(14), halign="right", valign="middle",
-                             color=(0.96, 0.91, 0.8, 1))
-        self.sel_lbl.bind(size=lambda l, s_: setattr(l, "text_size", s_))
-        head.add_widget(self.sel_lbl)
-        self.add_widget(head)
-        self.info = Label(text="", markup=True, font_size=sp(12), size_hint_y=None, height=dp(18),
-                          halign="left", valign="middle", color=(0.85, 0.8, 0.68, 1))
-        self.info.bind(size=lambda l, s: setattr(l, "text_size", s))
-        self.add_widget(self.info)
-        sv = ScrollView(do_scroll_y=False, size_hint_y=None, height=dp(78), bar_width=dp(3))
-        self.row = BoxLayout(size_hint_x=None, spacing=dp(6))
-        self.row.bind(minimum_width=self.row.setter("width"))
-        sv.add_widget(self.row)
-        self.add_widget(sv)
-        self.slots = {}
-        for it in BUILD_PIECES:
-            box = BoxLayout(orientation="vertical", size_hint_x=None, width=dp(64))
-            s_ = SlotView(screen.app.sprites)
-            s_.item_id = it
-            s_.bind(on_release=self._pick)
-            box.add_widget(s_)
-            nm = Label(text=ITEMS[it]["name"], font_size=sp(10), size_hint_y=None, height=dp(14), shorten=True,
-                       color=(0.92, 0.86, 0.7, 1))
-            nm.bind(width=lambda l, w: setattr(l, "text_size", (w, None)))
-            box.add_widget(nm)
-            self.row.add_widget(box)
-            self.slots[it] = s_
-        btns = BoxLayout(size_hint_y=None, height=dp(46), spacing=dp(6))
-        self.b_rot = IconButton("rotate", "Döndür", kind="wood")
+        self.k = 1.0
+        self.frame = Box("ui_pause_frame", border=18, disp=10)
+        self.add_widget(self.frame)
+        self.title = Label(text="YER SEÇ", bold=True, color=GOLD, halign="left", valign="middle",
+                           outline_width=1, outline_color=(0.15, 0.08, 0.03, 1))
+        self.sep = Widget()
+        with self.sep.canvas:
+            Color(0.85, 0.7, 0.45, 0.8)
+            self._sep = Rectangle()
+        self.sep.bind(pos=lambda w, v: setattr(self._sep, "pos", w.pos),
+                      size=lambda w, v: setattr(self._sep, "size", w.size))
+        self.sel_lbl = Label(text="", markup=True, color=CREAM, halign="left", valign="middle", shorten=True)
+        self.info = Label(text="", markup=True, color=(0.86, 0.80, 0.68, 1), halign="left", valign="middle",
+                          shorten=True)
+        for w in (self.title, self.sep, self.sel_lbl, self.info):
+            self.add_widget(w)
+        self.b_rot = BarButton("rotate", "Döndür")
         self.b_rot.bind(on_release=lambda *a: self._game().build_rotate())
-        self.b_ok = IconButton("build", "Yerleştir", kind="green")
+        self.b_ok = BarButton("house", "Yerleştir", kind="green")
         self.b_ok.bind(on_release=self._confirm)
-        self.b_rm = IconButton("pick", "Kaldırma Modu", kind="sel")
+        self.b_rm = BarButton("pickaxe", "Kaldır")
         self.b_rm.bind(on_release=self._toggle_remove)
-        b_exit = IconButton("exit", "Çık", kind="red")
-        b_exit.bind(on_release=lambda *a: self.screen.toggle_build(False))
-        for b_ in (self.b_rot, self.b_ok, self.b_rm, b_exit):
-            btns.add_widget(b_)
-        self.add_widget(btns)
+        self.b_exit = BarButton("exit", "Çık", kind="red")
+        self.b_exit.bind(on_release=lambda *a: self.screen.toggle_build(False))
+        self.btns = (self.b_rot, self.b_ok, self.b_rm, self.b_exit)
+        for b in self.btns:
+            self.add_widget(b)
+        self.sv = ScrollView(do_scroll_y=False, bar_width=3, bar_color=(0.8, 0.6, 0.3, 0.8))
+        self.row = RelativeLayout(size_hint=(None, 1))
+        self.sv.add_widget(self.row)
+        self.add_widget(self.sv)
+        self.slots = {}
+        self.names = {}
+        for it in BUILD_PIECES:
+            t = PieceTile(screen.app.sprites, it, size_hint=(None, None))
+            t.bind(on_release=self._pick)
+            self.row.add_widget(t)
+            nm = Label(text=ITEMS[it]["name"], color=CREAM, halign="center", valign="middle", shorten=True,
+                       size_hint=(None, None))
+            self.row.add_widget(nm)
+            self.slots[it] = t
+            self.names[it] = nm
         self._sig = None
+        self.bind(pos=self._lay, size=self._lay)
+
+    # ------------------------------------------------------------------ yerleşim
+    def place_on(self, root_w, root_h):
+        """Ekranda boyut ve konum: görselde ekran genişliğinin %60'ı, altta ortalı. Ayarlar'daki boyut çarpanı."""
+        st = self.screen.app.settings
+        sc = SIZE_SCALE.get(st.get("build_size", "normal"), 1.0)
+        k = min(root_w * 0.6 * sc / DW, root_h * 0.30 * sc / DH)
+        self.size_hint = (None, None)
+        self.size = (DW * k, DH * k)
+        self.pos = ((root_w - self.width) / 2.0, root_h * 0.012)
+
+    def _lay(self, *a):
+        k = self.width / DW
+        if k <= 0:
+            return
+        self.k = k
+        x0, top = self.x, self.top
+        show = self.screen.app.settings.get("build_buttons", "icon")
+
+        def place(w, x, y, ww, hh):
+            w.size_hint = (None, None)
+            w.size = (ww * k, hh * k)
+            w.pos = (x0 + x * k, top - (y + hh) * k)
+        place(self.frame, 0, 0, DW, DH)
+        self.frame.set_k(k)
+        place(self.title, 22, 16, 108, 34)
+        self.title.font_size = 22 * k
+        place(self.sep, 128, 22, 2, 22)
+        bw = {"icon": 40, "both": 58, "text": 74}[show]
+        nb = len(self.btns)
+        bx0 = DW - 18 - nb * bw - (nb - 1) * 6
+        place(self.sel_lbl, 140, 14, bx0 - 150, 26)
+        place(self.info, 140, 38, bx0 - 150, 18)
+        self.sel_lbl.font_size = 17 * k
+        self.info.font_size = 12 * k
+        for w in (self.title, self.sel_lbl, self.info):
+            w.text_size = w.size
+        for i, b in enumerate(self.btns):
+            place(b, bx0 + i * (bw + 6), 14, bw, 40)
+            b.k, b.show = k, show
+            b._lay()
+        place(self.sv, 20, 64, DW - 40, 118)
+        tw, gap = 86, 18
+        self.row.width = (len(self.slots) * (tw + gap) + 4) * k
+        for i, it in enumerate(BUILD_PIECES):
+            t, nm = self.slots[it], self.names[it]
+            t.k = k
+            t.size = (tw * k, 78 * k)
+            t.pos = ((2 + i * (tw + gap)) * k, 34 * k)
+            nm.size = ((tw + gap - 4) * k, 26 * k)
+            nm.pos = ((i * (tw + gap) - gap / 2.0 + 4) * k, 4 * k)
+            nm.font_size = 13 * k
+            nm.text_size = nm.size
 
     def _game(self):
         return self.screen.game
@@ -78,46 +242,62 @@ class BuildBar(BoxLayout):
 
     def _confirm(self, *a):
         g = self._game()
+        if g.build is None:
+            return
         if g.build["remove"]:
             g.build_remove()
         else:
             g.build_confirm()
         self._sig = None
 
+    def placeable(self, it):
+        """Elde olan + malzemeden yapılabilecek parça sayısı."""
+        g = self._game()
+        have = g.inventory.count(it)
+        cost = g.build_full_cost(it) if g.build_cost(it) is not None or not have else None
+        n = 0
+        if cost:
+            try:
+                n = min(g.inventory.count(m) // v for m, v in cost.items() if v > 0)
+            except ValueError:
+                n = 0
+        if getattr(g, "rules", {}).get("creative"):
+            return 99
+        return have + n
+
     def update(self):
         g = self._game()
         b = g.build
         if b is None:
             return
-        sig = (b["piece"], b["remove"], g.inventory.version)
+        sig = (b["piece"], b["remove"], g.inventory.version, self.screen.app.settings.get("build_buttons"))
         if sig != self._sig:
             self._sig = sig
+            total = 0
             for it, s in self.slots.items():
-                n = g.inventory.count(it)
-                s.set([it, max(1, n)], selected=(it == b["piece"] and not b["remove"]),
-                      highlight=g.build_cost(it) is not None)
-                s.count_lbl.text = str(n) if n else ""
-                s._iconc.a = 1 if g.build_cost(it) is not None else 0.35
-            self.b_rm.text = "İnşa Modu" if b["remove"] else "Kaldırma Modu"
+                n = self.placeable(it)
+                total += 1 if n > 0 else 0
+                s.set_state(n, it == b["piece"] and not b["remove"], n > 0)
+            self.title.text = "KALDIR" if b["remove"] else "YER SEÇ"
             self.b_ok.text = "Kaldır" if b["remove"] else "Yerleştir"
             self.b_ok.restyle("red" if b["remove"] else "green")
+            self.b_ok.set_icon("pickaxe" if b["remove"] else "house")
+            self.b_rm.text = "İnşa" if b["remove"] else "Kaldır"
+            self.b_rm.set_icon("hammer" if b["remove"] else "pickaxe")
             self.b_rot.disabled = b["remove"]
-            self.b_rot.opacity = 0.5 if b["remove"] else 1
+            self.b_rot.opacity = 0.45 if b["remove"] else 1
+            self._total = total
+            self._lay()
         if b["remove"]:
             t = g.build_remove_target()
             self.sel_lbl.text = "[color=ff9a88]Kaldırma modu[/color]"
-            self.info.text = ("Kaldırılacak: [b]%s[/b]  (parça iade edilir)" % ITEMS[t["kind"]]["name"]) if t else \
-                "Kaldırmak istediğin yapıya dokun."
+            self.info.text = ("Kaldırılacak: [b]%s[/b] · Vur / Topla ile kaldır (parça iade edilir)" %
+                              ITEMS[t["kind"]]["name"]) if t else "Kaldırmak istediğin yapıya dokun."
             return
         prev = g.build_preview()
         it = b["piece"]
-        have = g.inventory.count(it)
-        if have:
-            cost = "Hazır parça: %d" % have
-        else:
-            parts = ["%s %d/%d" % (ITEMS[k]["name"], g.inventory.count(k), v) for k, v in g.build_full_cost(it).items()]
-            cost = "Malzeme: " + ", ".join(parts)
-        status = "[color=88ee88]Uygun[/color]" if prev and prev[3] else "[color=ff7777]%s[/color]" % (prev[4] if prev else "")
-        self.sel_lbl.text = "Seçilen: [b]%s[/b]%s" % (ITEMS[it]["name"], (" (x%d)" % have) if have else "")
-        self.info.text = "%s  ·  %s  ·  Dünyaya dokunarak yer seç" % (cost, status)
-
+        status = "[color=88ee88]Uygun[/color]" if prev and prev[3] else \
+            "[color=ff7777]%s[/color]" % (prev[4] if prev else "")
+        self.sel_lbl.text = "Üretilebilir: [b]%d[/b]   [color=e8c070]%s[/color]" % (
+            getattr(self, "_total", 0), ITEMS[it]["name"])
+        self.info.text = "%s · Yer seç, Vur / Topla ile yerleştir" % status

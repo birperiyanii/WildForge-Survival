@@ -170,7 +170,7 @@ class GameScreen(Screen):
         self.hint = Label(text="", font_size=sp(12), size_hint=(None, None), size=(dp(460), dp(20)),
                           outline_width=2, outline_color=(0, 0, 0, 1))
         root.add_widget(self.hint)
-        self.build_bar = BuildBar(self, size_hint=(0.66, None), height=dp(206), pos_hint={"center_x": 0.5, "y": 0.01})
+        self.build_bar = BuildBar(self)
         root.bind(size=lambda *a: self.relayout())
         Clock.schedule_once(lambda dt: self.relayout(), 0)
 
@@ -213,6 +213,9 @@ class GameScreen(Screen):
     def relayout(self):
         """Ekran boyutu ya da ayar değişince bütün HUD'u yerleştirir."""
         W, H = self.root.size
+        if getattr(self, "build_bar", None) is not None and self.build_bar.parent is not None and W >= 10:
+            self.build_bar.place_on(W, H)
+            self.build_bar._sig = None
         if W < 10:
             return
         m = 0.014 * H
@@ -408,6 +411,7 @@ class GameScreen(Screen):
             for w in (self.hotbar_box, self.hint):
                 w.opacity, w.disabled = 0, True
                 w.x -= 10 * self.root.width
+            self.build_bar.place_on(self.root.width, self.root.height)
             self.root.add_widget(self.build_bar)
         elif not on and self.build_bar.parent is not None:
             self.root.remove_widget(self.build_bar)
@@ -534,6 +538,11 @@ class GameScreen(Screen):
                 g.update_crafting(dt)       # panel açıkken dünya durur ama üretim sürer
         else:
             mx, my, run, held, blk = self._controls()
+            if g.build is not None:          # v0.5.1: inşa modunda Vur / Topla yerleştirir ya da kaldırır
+                if held and not getattr(self, "_build_held", False):
+                    self.build_bar._confirm()
+                self._build_held = held
+                held = False
             g.interact_held = held
             g.set_blocking(blk)
             g.update(dt, mx, my, run=run)
@@ -716,7 +725,9 @@ class GameScreen(Screen):
         self._ctx_t = getattr(self, "_ctx_t", 0) + 1
         if self._ctx_t % 3 == 0 and not getattr(g, "is_client", False):   # bağlama göre eylem tuşu
             label = "Vur / Topla"
-            if g.npc_in_front() is not None:
+            if g.build is not None:
+                label = "Kaldır" if g.build["remove"] else "İnşa Et"
+            elif g.npc_in_front() is not None:
                 label = "Konuş"
             elif getattr(g, "mount", None) is not None:
                 label = "İn / Vur"
@@ -996,6 +1007,7 @@ DEFAULT_SETTINGS = {"volume": 0.6, "sound_on": True, "sfx_combat": True, "qualit
                     "ui_scale": 1.0, "text_scale": 1.0,
                     # v0.5.1
                     "stat_mode": "icons", "fps_limit": 60, "chunk_radius": 2, "input_mode": "touch",
+                    "build_size": "normal", "build_buttons": "icon",
                     "keybinds": {}}
 
 
@@ -1136,7 +1148,8 @@ class WildForgeApp(App):
             apply_ui_scale(self.settings.get("ui_scale", 1.0), self.settings.get("text_scale", 1.0))
             Clock.schedule_once(lambda dt: self._rescale_now(), 0)
         if key in ("left_handed", "button_scale", "layout", "fov", "brightness", "quality", "hud_hidden",
-                   "show_coords", "ui_scale", "text_scale", "stat_mode", "fps_limit", "chunk_radius", "input_mode"):
+                   "show_coords", "ui_scale", "text_scale", "stat_mode", "fps_limit", "chunk_radius", "input_mode",
+                   "build_size", "build_buttons"):
             gs = self.game_screen
             if gs.panel is None and gs.game is not None:
                 gs.apply_settings()

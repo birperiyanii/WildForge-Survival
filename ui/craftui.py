@@ -22,6 +22,39 @@ CATS = (("all", "Tümü", "list"), ("tool", "Aletler", "pick"), ("weapon", "Sila
         ("armor", "Zırh", "helmet"), ("build", "Yapı", "house"), ("material", "Malzeme", "leaf"))
 
 
+# v0.5.1 ayrıntılı Üretim penceresi (referans görsel): daha çok sekme
+STRUCT = {"wood_floor", "wood_wall", "wood_door", "wood_roof", "wood_fence", "stone_floor", "stone_wall",
+          "mech_door", "rail", "rail_stop", "pressure_plate", "spike_trap", "bear_trap", "elevator", "farmland"}
+CATS_FULL = (("all", "Tümü", "list"), ("tool", "Aletler", "pickaxe"), ("weapon", "Silah", "sword"),
+             ("armor", "Zırh", "helmet"), ("accessory", "Aksesuar", "medal"), ("build", "Yapı", "house"),
+             ("furniture", "Mobilya", "bed"), ("station", "İstasyon", "anvil"), ("food", "Yiyecek", "food"),
+             ("medical", "Şifa", "heart"), ("material", "Malzeme", "leaf"), ("other", "Diğer", "grid4"))
+
+
+def recipe_cat_full(r):
+    it = r["out"]
+    c = ITEMS[it].get("cat")
+    if c == "tool":
+        return "tool"
+    if c == "weapon":
+        return "weapon"
+    if c == "armor":
+        return "armor"
+    if c == "accessory":
+        return "accessory"
+    if c == "placeable":
+        if it in STATIONS:
+            return "station"
+        return "build" if it in STRUCT or ITEMS[it].get("place") in STRUCT else "furniture"
+    if c in ("food", "drink"):
+        return "food"
+    if c == "medical":
+        return "medical"
+    if c in ("resource", "material"):
+        return "material"
+    return "other"
+
+
 def recipe_cat(r):
     c = ITEMS[r["out"]]["cat"]
     if c == "tool":
@@ -150,8 +183,10 @@ class RecipeRow(ButtonBehavior, BoxLayout):
 class CraftBrowser(BoxLayout):
     """Arama + kategori + liste + ayrıntı. extra_filter: (ad, işlev) çifti listesi (ör. istasyon)."""
 
-    def __init__(self, panel, compact=False, station=None, **kw):
+    def __init__(self, panel, compact=False, station=None, cats=None, **kw):
         super().__init__(orientation="vertical", spacing=dp(5), **kw)
+        self.cats = cats or CATS
+        self.cat_fn = recipe_cat_full if cats is not None else recipe_cat
         self.panel = panel
         self.game = panel.game
         self.sprites = panel.screen.sprites
@@ -174,7 +209,7 @@ class CraftBrowser(BoxLayout):
         tabs = GridLayout(rows=1, spacing=dp(3), size_hint_y=None, height=dp(52))
         self._tabs = tabs
         self.tabs = {}
-        for key, name, icon in CATS:
+        for key, name, icon in self.cats:
             t = IconTab(icon, name)
             t.bind(on_release=lambda b, k=key: self.set_cat(k))
             tabs.add_widget(t)
@@ -274,7 +309,7 @@ class CraftBrowser(BoxLayout):
                 continue
             if self.station and r["station"] != self.station:
                 continue
-            if self.cat != "all" and recipe_cat(r) != self.cat:
+            if self.cat != "all" and self.cat_fn(r) != self.cat:
                 continue
             if self.only_ok and st != "ok":
                 continue

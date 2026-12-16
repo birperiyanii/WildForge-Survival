@@ -664,12 +664,18 @@ class GameScreen(Screen):
             if bar is None:
                 from ui.creative import CreativeToolBar
                 bar = self.creative_bar = CreativeToolBar(self)
-            if bar.parent is None:
-                bar.place_on(self.root.width, self.root.height)
+            if bar.parent is None:                   # İnşa çubuğu gibi: hızlı erişim yerine altta durur
+                bar.place_on(self.root.width, self.root.height, self.hotbar_box)
+                for w in (self.hotbar_box, self.hint):
+                    w.opacity, w.disabled = 0, True
+                    w.x -= 10 * self.root.width
                 self.root.add_widget(bar)
             bar.refresh()
         elif bar is not None and bar.parent is not None:
             self.root.remove_widget(bar)
+            for w in (self.hotbar_box, self.hint):
+                w.opacity, w.disabled = 1, False
+            self.relayout()
 
     def open_pets(self):
         if self.game is not None and not getattr(self.game, "is_client", False):

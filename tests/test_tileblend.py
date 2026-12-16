@@ -36,8 +36,9 @@ class TileBlend(unittest.TestCase):
         self.assertEqual(px(buf, 4, 16, 16), (0, 200, 0))
 
     def test_water_not_blended(self):
-        self.assertEqual(blend_sides("grass", {"l": "water"}), [])
-        self.assertEqual(blend_sides("water", {"l": "sand"}), [])
+        self.assertEqual(blend_sides("grass", {"l": "water"}), [])        # su karaya taşmaz
+        self.assertEqual(blend_sides("water", {"l": "sand"}), [("l", "sand")])   # kıyı: kara suya taşar
+        self.assertEqual(blend_sides("deep", {"l": "sand"}), [])          # derin su karışmaz
 
 
 if __name__ == "__main__":

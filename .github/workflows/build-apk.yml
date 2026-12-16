@@ -73,7 +73,7 @@ jobs:
           NAME="WildForge-Survival-$VER.apk"
           mkdir -p /tmp/out && cp bin/*.apk "/tmp/out/$NAME"
           TAG="${GITHUB_REF_NAME}"
-          case "$TAG" in v[0-9]*) ;; *) TAG="v$VER" ;; esac
+          case "$TAG" in v[0-9]*.[0-9]*) ;; *) TAG="v$VER" ;; esac
           git config user.name "github-actions"
           git config user.email "actions@github.com"
           # 1) Önce APK dalı (Release başarısız olsa bile APK kaybolmasın)

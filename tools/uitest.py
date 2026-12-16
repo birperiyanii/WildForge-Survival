@@ -1626,14 +1626,21 @@ class Tester(main.WildForgeApp):
         site = g.world.place("dig_site", tx0 - 2, ty0)
         site["data"]["site"] = "settlement"
         hold("brush")
+        dig_log_ = []
         for _ in range(5):                                   # 3 katman; bekleme süresine denk gelen dokunuş için pay
             if site["id"] not in g.world.objects:
                 break
             p.action_cd = 0
+            face_right()
+            tg_ = g.find_target_object()
+            dig_log_.append("%s@%s sel=%s L=%s" % (tg_ and tg_["kind"], tg_ and (tg_["tx"], tg_["ty"]),
+                                                   g.selected_item(), site["data"].get("layer")))
             yield from self.T(gs.btn_use)
             yield 0.5
         self.ok("Fırça + Kullan x3 > kazı bitti, eser bulundu", site["id"] not in g.world.objects and
-                len(g.journal.get("artifacts", {})) >= 1)
+                len(g.journal.get("artifacts", {})) >= 1,
+                "site=%s art=%d %s" % (site["id"] in g.world.objects, len(g.journal.get("artifacts", {})),
+                                       " | ".join(dig_log_)))
         # ---- müze
         case = g.world.place("display_case", tx0 - 2, ty0)
         art = next((s_[0] for s_ in inv.slots if s_ and s_[0] in __import__("game.archaeology",

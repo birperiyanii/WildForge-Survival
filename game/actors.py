@@ -17,7 +17,8 @@ PER_PLAYER = ("player", "inventory", "health", "hotbar_index", "equipment", "buf
               "dodge_t", "dodge_cd", "_dodge_v", "slow_t", "attack_anim", "open_chest", "open_campfire",
               "open_craft", "interact_held", "build", "sitting", "warm", "shelter", "_near_water", "running",
               "_run_req", "_slide", "ride", "dead", "death_cause", "craft_queue", "messages", "sounds",
-              "_biome", "_gas_t", "_warned", "spawn_bed", "mount", "ui_request", "fishing", "last_attacker", "boat")
+              "_biome", "_gas_t", "_warned", "spawn_bed", "mount", "ui_request", "fishing", "last_attacker", "boat",
+              "pstatus", "ammo_sel")                                   # v1.1.0
 
 
 class Actor:
@@ -57,13 +58,14 @@ class ActorMixin:
                    "_near_water": False, "running": False, "_run_req": False, "_slide": [0.0, 0.0], "ride": None,
                    "dead": False, "death_cause": "", "craft_queue": [], "messages": [], "sounds": [],
                    "_biome": getattr(self, "_biome", None), "_gas_t": 0.0, "_warned": set(), "spawn_bed": None,
-                   "mount": None, "ui_request": None, "fishing": None, "last_attacker": None, "boat": None})
+                   "mount": None, "ui_request": None, "fishing": None, "last_attacker": None, "boat": None,
+                   "pstatus": {}, "ammo_sel": {}})
         a.state = st
         # Health nesnesi oyuna bağlı (Game referansı); ortak oyun nesnesiyle oluşturulur
         st["health"] = Health(self)
         if saved:
             self._load_guest_state(a, saved)
-        p.mitigate = lambda amount, cause, _a=a: self.run_as(_a, self.mitigate_damage, amount, cause)
+        p.mitigate = lambda amount, cause, dtype=None, _a=a: self.run_as(_a, self.mitigate_damage, amount, cause, dtype)
         self.guests[name] = a
         return a
 
@@ -150,6 +152,10 @@ class ActorMixin:
             if s in st["equipment"] and v and v[0] in ITEMS:
                 st["equipment"][s] = list(v)
         st["buffs"] = {k: list(v) for k, v in cb.get("buffs", {}).items()}
+        ext = cb.get("ext") or {}                                         # v1.1.0
+        from .combat_ext import STATUS
+        st["pstatus"] = {k: list(v) for k, v in (ext.get("pstatus") or {}).items() if k in STATUS}
+        st["ammo_sel"] = dict(ext.get("ammo_sel") or {})
         st["craft_queue"] = [list(q) for q in d.get("craft_queue", [])]
         if d.get("health"):
             st["health"].load(d["health"])

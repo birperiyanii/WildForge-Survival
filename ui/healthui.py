@@ -153,6 +153,12 @@ class HealthPanel(RefPanel):
             conds.append((spec["name"] + (" (sarıldı)" if stt.get("treated") else ""), "Tedavi: " + cure))
         for d in h.derived():
             conds.append((DERIVED[d], ""))
+        from game.combat_ext import STATUS as _ST                 # v1.1.0 savaş durum etkileri
+        for sid, v in getattr(self.game, "pstatus", {}).items():
+            sp_ = _ST[sid]
+            cure = ", ".join(ITEMS[c]["name"] for c in sp_.get("cure", ()) if c in ITEMS)
+            conds.append(("%s%s (%d sn)" % (sp_["name"], " ×%d" % v[2] if v[2] > 1 else "", v[0] + 0.99),
+                          ("Tedavi: " + cure) if cure else ""))
         put(text_label("Sağlık Durumu & Etkiler"), (131, 492, 400, 30), 20)
         if not conds:
             put(Icon("check"), (64, 501, 52, 52))

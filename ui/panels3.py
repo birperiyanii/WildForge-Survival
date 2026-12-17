@@ -73,12 +73,28 @@ class EquipPanel(BasePanel):
                 res.append("%s %%%d" % (nm, v * 100))
         buffs = ["%s (%d sn)" % (k, v[1]) for k, v in g.buffs.items()]
         sh = g.equipment.get("offhand")
-        self.stats.text = ("[b]Saldırı:[/b] %.1f  ·  [b]Kritik:[/b] %%%d  ·  [b]Hız:[/b] %.2f sn\n"
-                           "[b]Savunma:[/b] %.1f  (alınan hasar ×%.2f)\n"
-                           "[b]Kalkan:[/b] %s\n[b]Direnç:[/b] %s\n[b]Hareket:[/b] %+d%%\n[b]İksirler:[/b] %s") % (
-            st["damage"], st["crit"] * 100, st["cd"], g.defense(), 100.0 / (100 + 4 * g.defense()),
-            ("%%%d engelleme (Savun düğmesi)" % (ITEMS[sh[0]]["block"] * 100)) if sh else "yok",
-            ", ".join(res) or "yok", g.move_bonus() * 100, ", ".join(buffs) or "yok")
+        from game.combat_ext import RES_NAMES, DTYPES, set_bonuses, SHIELD_SPECIALS   # v1.1.0
+        el = ["%s %+d%%" % (RES_NAMES[k].split()[0], v * 100) for k, v in g.resist_table().items() if abs(v) >= 0.005]
+        bon, cnt = set_bonuses(g.equipment)
+        sets = [b[1] for b in bon] + ["%s %d/5" % (m, n) for m, n in cnt.items() if 2 <= n < 5]
+        wpn, _ws = g.weapon()
+        shs = ""
+        if sh:
+            si = ITEMS[sh[0]]
+            shs = "%%%d engelleme, kapasite %%%d%s%s" % (si["block"] * 100, si.get("cap", 0.2) * 100,
+                                                         (" · " + SHIELD_SPECIALS.get(si.get("special"), ""))
+                                                         if si.get("special") else "",
+                                                         "  [color=ff9a88](iki elli silahla kullanılamaz)[/color]"
+                                                         if g.two_handed() else "")
+        self.stats.text = ("[b]Saldırı:[/b] %.1f %s  ·  [b]Kritik:[/b] %%%d ×%.1f  ·  [b]Hız:[/b] %.2f sn\n"
+                           "[b]Savunma:[/b] %.1f  (fiziksel hasar ×%.2f)\n"
+                           "[b]Kalkan:[/b] %s\n[b]Direnç:[/b] %s\n[b]Element direnci:[/b] %s\n"
+                           "[b]Set bonusu:[/b] %s\n[b]Yük:[/b] %.1f kg  ·  [b]Hareket:[/b] %+d%%\n"
+                           "[b]İksirler:[/b] %s") % (
+            st["damage"], DTYPES.get(st.get("dtype"), "") if wpn else "", st["crit"] * 100,
+            st.get("crit_mult", 1.8), st["cd"], g.defense(), 100.0 / (100 + 4 * g.defense()),
+            shs or "yok", ", ".join(res) or "yok", ", ".join(el) or "yok", "; ".join(sets) or "yok",
+            g.gear_weight(), g.move_bonus() * 100, ", ".join(buffs) or "yok")
         self.list.clear_widgets()
         for i, s in enumerate(g.inventory.slots):
             if not s or ITEMS[s[0]]["cat"] not in ("armor", "accessory"):

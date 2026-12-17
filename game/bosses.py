@@ -142,6 +142,12 @@ class Boss:
             g.msg("%s öfkelendi! (%d. aşama)" % (BOSSES[self.bid]["name"], idx + 1), 3)
             g.sound("roar")
         self._resolve_zones(dt, g)
+        from .combat_ext import enemy_move_mods                  # v1.1.0 donma / sersemleme / yavaşlama
+        em_ = enemy_move_mods(self)
+        if em_ and em_["stop"]:
+            self.vx = self.vy = 0.0
+            return
+        self.rate_slow = em_["slow"] if em_ else 1.0
         if self.action:
             self._run_action(dt, g, target)
             return
@@ -169,6 +175,8 @@ class Boss:
             self._move(g, -dx / dist * sp * 0.6, -dy / dist * sp * 0.6, dt)
 
     def _move(self, g, vx, vy, dt):
+        k_ = getattr(self, "rate_slow", 1.0)
+        vx, vy = vx * k_, vy * k_
         self.vx, self.vy = vx, vy
         nx, ny = self.x + vx * dt, self.y + vy * dt
         if not g.world.collides(nx, self.y, self.radius * 0.6):
@@ -269,8 +277,12 @@ class Boss:
                 continue
             for p in g.boss_players():
                 if self._in_zone(z, p.x, p.y, p.radius):
-                    if p.damage(z["dmg"], BOSSES[self.bid]["name"]) and z.get("effect") == "burn" and g.rules["needs"]:
+                    fire_ = z.get("effect") == "burn"
+                    if p.damage(z["dmg"], BOSSES[self.bid]["name"], "fire" if fire_ else "blunt") and fire_ \
+                            and g.rules["needs"]:
                         g.health.body_temp = min(40.5, g.health.body_temp + 0.6)
+                        if p is g.player:
+                            g.add_status("burn")                  # v1.1.0 yanma etkisi
             g.burst(z["x"], z["y"], (1, 0.5, 0.2), 6)
             g.sound("slam")
         self.zones = keep

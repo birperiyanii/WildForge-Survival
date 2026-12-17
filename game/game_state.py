@@ -29,6 +29,7 @@ from .farming import FarmMixin, CROPS, FARM_ANIMALS
 from .creative import CreativeMixin
 from .petgear import PetGearMixin
 from .character import CharacterMixin
+from .combat_ext import CombatExtMixin
 from .coop import CoopMixin
 from .wildfire import WildfireMixin
 from . import woods as _woods                 # noqa: F401  (v1.0.0 biyoma göre odun türleri)
@@ -62,7 +63,7 @@ DIRS = {"up": (0, 1), "down": (0, -1), "left": (-1, 0), "right": (1, 0)}
 
 class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, VillageMixin, SeasonMixin, FarmMixin,
            FishingMixin, ExploreMixin, ProgressMixin, TransportMixin, CreativeMixin, PetGearMixin, CoopMixin, WildfireMixin,
-           CharacterMixin):
+           CharacterMixin, CombatExtMixin):
     def __init__(self, seed=None, mode="infinite", name=None, options=None):
         self.seed = parse_seed(seed)
         self.mode = mode if mode in MODES else "infinite"
@@ -1114,6 +1115,10 @@ class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, Villa
         if self.fishing:
             self.reel()
             return
+        if info.get("ammo") and info.get("ranged"):                   # v1.1.0: Kullan = mühimmat değiştir
+            self.cycle_ammo(info["ammo"])
+            self.inventory.version += 1
+            return
         if it == "bowl_water" and self.world.__dict__.get("fires", {}).get("burn"):   # v1.0.0: yangın söndür
             ftx, fty = self.front_tile()
             if self.extinguish_at(ftx, fty, 1):
@@ -1170,7 +1175,8 @@ class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, Villa
         info = ITEMS[s[0]]
         p = self.player
         if info.get("treat"):
-            if not self.health.treat(s[0]):
+            cured_ = self.cure_by_item(s[0])                          # v1.1.0: bandaj kanamayı durdurur
+            if not self.health.treat(s[0]) and not cured_:
                 self.msg("%s şu anki durumuna iyi gelmez." % info["name"], 2.5)
                 return False
             self.inventory.remove_from_slot(slot_idx, 1)
@@ -1213,6 +1219,7 @@ class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, Villa
             p.damage(info["harm"], "Çiğ et")
             self.msg("Çiğ et midene dokundu. Pişirmeyi dene.", 2.5)
         self.floater(p.x, p.y + 20, ("%s içtin" if info["cat"] == "drink" else "%s yedin") % info["name"])
+        self.cure_by_item(s[0])                                       # v1.1.0 durum etkisi temizleme
         self.sound("eat")
         return True
 

@@ -858,7 +858,11 @@ class GameScreen(Screen):
             if self.mp_plate.text != txt:
                 self.mp_plate.text = txt
         from game.health import CONDITIONS, DERIVED
-        names = ["[color=ff9a88]%s[/color]" % CONDITIONS[c]["name"] for c in g.health.conditions] + \
+        from game.combat_ext import STATUS as _ST                 # v1.1.0 savaş durum etkileri (renkli, süreli)
+        sts_ = ["[color=%02x%02x%02x]%s %d[/color]" % (int(_ST[s]["color"][0] * 255), int(_ST[s]["color"][1] * 255),
+                                                       int(_ST[s]["color"][2] * 255), _ST[s]["name"], v[0] + 0.99)
+                for s, v in sorted(getattr(g, "pstatus", {}).items(), key=lambda kv: -kv[1][0])]
+        names = sts_ + ["[color=ff9a88]%s[/color]" % CONDITIONS[c]["name"] for c in g.health.conditions] + \
                 ["[color=ffd27a]%s[/color]" % DERIVED[d] for d in g.health.derived()]
         txt = ("  ".join(names[:2]) + ("  +%d" % (len(names) - 2) if len(names) > 2 else "")) if names else \
             "[color=a8f0a0]Sağlıklı[/color]"
@@ -954,6 +958,12 @@ class GameScreen(Screen):
                 tip = {"food": "Kullan = ye", "drink": "Kullan = iç", "medical": "Kullan = tedavi", "other": "Kullan",
                        "placeable": "Kullan = önüne yerleştir",
                        "tool": "Vur/Topla ile kullan", "weapon": "Vur/Topla ile saldır"}.get(cat, "")
+                if ITEMS[it].get("ammo"):                                   # v1.1.0 mühimmat seçimi
+                    am_ = g.pick_ammo(ITEMS[it]["ammo"])
+                    tip = "Vur/Topla: at · Kullan: mühimmat (%s %d)" % (
+                        ITEMS[am_]["name"] if am_ else "yok", g.inventory.count(am_) if am_ else 0)
+                if ITEMS[it].get("two") and g.equipment.get("offhand"):
+                    tip += " · iki elli"
                 self.hint.text = "%s  ·  %s" % (ITEMS[it]["name"], tip) if tip else ITEMS[it]["name"]
             else:
                 self.hint.text = ""

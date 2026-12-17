@@ -28,12 +28,12 @@ class Player:
         self.last_damage = ""
         self.damage_log = []      # (miktar, sebep) — oyun döngüsünde işlenir
 
-    def damage(self, amount, cause):
+    def damage(self, amount, cause, dtype=None):
         if self.invuln > 0 or self.health <= 0:
             return False
         mit = getattr(self, "mitigate", None)
         if mit is not None:
-            amount = mit(amount, cause)              # zırh, kalkan, kaçınma, dirençler (v0.3.0)
+            amount = mit(amount, cause, dtype)       # zırh, kalkan, kaçınma, dirençler (v0.3.0, v1.1.0 element)
             if amount <= 0.01:
                 return False
         self.health = max(0.0, self.health - amount)
@@ -481,7 +481,23 @@ class AnimalManager(EcoMixin):
             if a.state == "broken":           # onarılmamış kurmalı böcek: hareketsiz
                 a.vx = a.vy = 0.0
                 return
+            st_ = a.__dict__.get("st")                    # v1.1.0 durum etkileri
+            if st_:
+                if g.enemy_status_tick(a, dt):
+                    a.alive = False
+                    self.note_kill(a, by_player=True)
+                    g._loot_animal(a)
+                    return
             getattr(self, "_ai_" + a.spec["ai"])(a, dt)
+            if st_:
+                from .combat_ext import status_mods
+                em = status_mods(st_)
+                if em["stop"]:
+                    a.vx = a.vy = 0.0
+                    a.attack_cd = max(a.attack_cd, 0.25)
+                elif em["slow"] < 1.0:
+                    a.vx *= em["slow"]
+                    a.vy *= em["slow"]
             if a.ambient:
                 nx, ny = a.x + a.vx * dt, a.y + a.vy * dt
                 if a.spec.get("habitat") == "water" and g.world.tile_at(int(nx // TILE), int(ny // TILE)) not in SWIM:
@@ -671,9 +687,19 @@ class AnimalManager(EcoMixin):
             a.vx *= 0.2
             a.vy *= 0.2
             if a.attack_cd <= 0:
-                hit = p.damage(a.spec["damage"] * g.rules["enemy_dmg"] * self.power(), a.spec.get("attack", "Hayvan saldırısı"))
+                from .combat_ext import ENEMY_PROFILE, enemy_move_mods
+                prof = ENEMY_PROFILE.get(a.kind, {})
+                em = enemy_move_mods(a)
+                if em and g.rng.random() < em["miss"]:          # v1.1.0 körlük: ıska
+                    hit = False
+                    g.floater(a.x, a.y + 30, "Iska")
+                else:
+                    hit = p.damage(a.spec["damage"] * g.rules["enemy_dmg"] * self.power() * (em["dmg"] if em else 1),
+                                   a.spec.get("attack", "Hayvan saldırısı"), prof.get("atk"))
                 if hit:
                     g.last_attacker = a.uid       # "Savun" komutundaki evcil hayvanlar için
+                    if prof.get("status") and g.rules["needs"] and g.rng.random() < prof["status"][1]:
+                        g.add_status(prof["status"][0])
                 a.attack_cd = 1.3
                 a.recover = 0.35                    # vuruştan sonra kısa toparlanma (geri çekilir)
                 if hit and a.spec.get("venom") and g.rules["needs"] and g.rng.random() < a.spec["venom"]:
@@ -735,7 +761,9 @@ class AnimalManager(EcoMixin):
         reach = (a.radius + p.radius + 12) if style == "heavy" else 72
         if _dist2(a.x, a.y, p.x, p.y) < reach * reach and p.health > 0:
             mult = 1.6 if style == "heavy" else 1.0
-            if p.damage(a.spec["damage"] * mult * g.rules["enemy_dmg"] * self.power(), a.spec.get("attack", "Saldırı")):
+            from .combat_ext import ENEMY_PROFILE
+            if p.damage(a.spec["damage"] * mult * g.rules["enemy_dmg"] * self.power(), a.spec.get("attack", "Saldırı"),
+                        ENEMY_PROFILE.get(a.kind, {}).get("atk")):
                 if style == "heavy":
                     g.health.add("bruise")
         g.burst(a.x, a.y, (0.9, 0.6, 0.3), 6)

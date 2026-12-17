@@ -125,6 +125,7 @@ class WorldOptionsPanel(WoodModal):
         self.cat_btns = {}
         self.base_btns = {}
         self.head = []                                  # v1.0.0.1: kaydırılan üst satırlar (telefon yüksekliği dar)
+        self.basic_only = []                            # v1.1.0: seed ve ön ayar yalnız ilk (Temel) sekmede görünür
         self.tail = []
         src = WORLDGEN_CATEGORIES if mode == "custom" else CATEGORIES
         self.cats = [c for c in src if not mode or options_for_mode(mode, c[0])] if mode else []
@@ -152,6 +153,7 @@ class WorldOptionsPanel(WoodModal):
                 sr.add_widget(b)
             self.seed_tools = seed_tools
             self.head.append(sr)
+            self.basic_only.append(sr)
             self._seed_refresh()
         if self.cats:                                   # v0.6.0: temel / gelişmiş kategori sekmeleri
             tabs = BoxLayout(size_hint_y=None, height=dp(44), spacing=dp(6))
@@ -173,6 +175,7 @@ class WorldOptionsPanel(WoodModal):
                 pr.add_widget(b)
                 self.preset_btns[pid] = b
             self.head.append(pr)
+            self.basic_only.append(pr)
         if self.cats:
             self.cat_help = Label(text="", font_size=sp(13), color=MUTED, size_hint_y=None, height=dp(34),
                                   halign="left", valign="middle")
@@ -231,9 +234,12 @@ class WorldOptionsPanel(WoodModal):
         self.all_btns.update(self.rows.btns)
         box = GridLayout(cols=1, spacing=dp(6), size_hint_y=None)  # mod, seed, açıklama ve not da kayar
         box.bind(minimum_height=box.setter("height"))
+        basic = not self.cats or getattr(self, "cat", None) == self.cats[0][0]
         for w in self.head:
             if w.parent is not None:
                 w.parent.remove_widget(w)
+            if w in self.basic_only and not basic:
+                continue
             box.add_widget(w)
         box.add_widget(self.rows)
         for w in self.tail:

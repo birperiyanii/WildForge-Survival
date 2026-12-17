@@ -403,6 +403,12 @@ class Tester(main.WildForgeApp):
                 except Exception:
                     pass
             if getattr(op, "preset_btns", None):                      # v1.0.0 ön ayarlar
+                pr_row = op.basic_only[-1]
+                self.ok("Özelleştir: ön ayar/seed başka sekmede gizli", pr_row.parent is None)
+                yield from self.T(op.cat_btns[op.cats[0][0]])             # v1.1.0: yalnız Temel'de görünür
+                yield 0.3
+                self.ok("Özelleştir > Temel: ön ayar ve seed görünür",
+                        all(w.parent is not None for w in op.basic_only))
                 yield from self.T(op.preset_btns["hard"])
                 yield 0.3
                 self.ok("Dünyayı Özelleştir > ön ayar Zor", op.values.get("difficulty") == "hard" and

@@ -123,6 +123,8 @@ class WorldOptionsPanel(WoodModal):
         self.root_box.add_widget(title(heading, 22))
         self.cat_btns = {}
         self.base_btns = {}
+        self.head = []                                  # v1.0.0.1: kaydırılan üst satırlar (telefon yüksekliği dar)
+        self.tail = []
         src = WORLDGEN_CATEGORIES if mode == "custom" else CATEGORIES
         self.cats = [c for c in src if not mode or options_for_mode(mode, c[0])] if mode else []
         if mode == "custom":                            # v1.0.0: taban mod zorunlu (5 moddan biri)
@@ -135,7 +137,7 @@ class WorldOptionsPanel(WoodModal):
                 b.bind(on_release=lambda btn, mm=m: self.pick_base(mm))
                 br.add_widget(b)
                 self.base_btns[m] = b
-            self.root_box.add_widget(br)
+            self.head.append(br)
         if seed_tools is not None:                      # v1.0.0: seed araçları Yeni Dünya ekranından buraya taşındı
             sr = BoxLayout(size_hint_y=None, height=dp(42), spacing=dp(6))
             self.seed_lbl = Label(text="", markup=True, color=CREAM, font_size=sp(14), halign="left")
@@ -148,7 +150,7 @@ class WorldOptionsPanel(WoodModal):
                 b.bind(on_release=lambda btn, f=fn: (f(), self._seed_refresh()))
                 sr.add_widget(b)
             self.seed_tools = seed_tools
-            self.root_box.add_widget(sr)
+            self.head.append(sr)
             self._seed_refresh()
         if self.cats:                                   # v0.6.0: temel / gelişmiş kategori sekmeleri
             tabs = BoxLayout(size_hint_y=None, height=dp(44), spacing=dp(6))
@@ -169,12 +171,19 @@ class WorldOptionsPanel(WoodModal):
                 b.bind(on_release=lambda btn, p_=pid: self.apply_preset(p_))
                 pr.add_widget(b)
                 self.preset_btns[pid] = b
-            self.root_box.add_widget(pr)
+            self.head.append(pr)
         if self.cats:
             self.cat_help = Label(text="", font_size=sp(13), color=MUTED, size_hint_y=None, height=dp(34),
                                   halign="left", valign="middle")
-            self.cat_help.bind(size=lambda l, s_: setattr(l, "text_size", s_))
-            self.root_box.add_widget(self.cat_help)
+            self.cat_help.bind(size=lambda l, s_: setattr(l, "text_size", (s_[0], None)),
+                               texture_size=lambda l, ts: setattr(l, "height", max(dp(30), ts[1] + dp(6))))
+            self.head.append(self.cat_help)
+        nl = Label(text=note or "Modun kendi kuralları korunur (ör. Acımasız'da ölüm kalıcıdır). Başlangıç sikkesiyle "
+                                "Market'ten alışveriş yapabilirsin.",
+                   font_size=sp(13), color=MUTED, size_hint_y=None, height=dp(38), halign="center")
+        nl.bind(size=lambda l, s_: setattr(l, "text_size", (s_[0], None)),
+                texture_size=lambda l, ts: setattr(l, "height", max(dp(30), ts[1] + dp(6))))
+        self.tail.append(nl)
         self.sv_holder = BoxLayout()
         self.root_box.add_widget(self.sv_holder)
         self.all_btns = {}
@@ -182,11 +191,6 @@ class WorldOptionsPanel(WoodModal):
             self.show_cat(self.cats[0][0])
         else:
             self._fill(self.keys)
-        self.root_box.add_widget(Label(
-            text=note or "Modun kendi kuralları korunur (ör. Acımasız'da ölüm kalıcıdır). Başlangıç sikkesiyle "
-                         "Market'ten alışveriş yapabilirsin.",
-            font_size=sp(13), color=MUTED, size_hint_y=None, height=dp(38), halign="center",
-            text_size=(dp(640), None)))
         row = BoxLayout(size_hint_y=None, height=dp(50), spacing=dp(10))
         rs = IconButton("back", "Varsayılan", kind="wood")
         rs.bind(on_release=lambda *a: self._reset())
@@ -224,8 +228,20 @@ class WorldOptionsPanel(WoodModal):
         sv = ScrollView(do_scroll_x=False, bar_width=dp(4))       # her içerik değişiminde yeni ScrollView
         self.rows = option_rows(self.values, keys)
         self.all_btns.update(self.rows.btns)
-        sv.add_widget(self.rows)
+        box = GridLayout(cols=1, spacing=dp(6), size_hint_y=None)  # mod, seed, açıklama ve not da kayar
+        box.bind(minimum_height=box.setter("height"))
+        for w in self.head:
+            if w.parent is not None:
+                w.parent.remove_widget(w)
+            box.add_widget(w)
+        box.add_widget(self.rows)
+        for w in self.tail:
+            if w.parent is not None:
+                w.parent.remove_widget(w)
+            box.add_widget(w)
+        sv.add_widget(box)
         self.sv_holder.add_widget(sv)
+        self.scroll = sv
 
     def apply_preset(self, pid):
         from game.modes import PRESETS

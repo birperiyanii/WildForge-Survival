@@ -352,6 +352,26 @@ class Tester(main.WildForgeApp):
                     "start_biomes" in cp.keys)
             yield from self.T(cp.base_btns["infinite"])
             yield 0.2
+            bb_ = cp.rows.btns.get("start_biomes", {})              # v1.0.0.1: çoklu başlangıç biyomu
+            picks_ = [k_ for k_ in bb_ if k_ != "random"][:2]
+            for k_ in picks_:
+                cp.scroll.scroll_to(bb_[k_], animate=False)
+                yield 0.3
+                yield from self.T(bb_[k_])
+                yield 0.2
+            self.ok("Özelleştirilmiş Dünya: iki başlangıç biyomu birlikte seçildi",
+                    sorted(cp.values.get("start_biomes") or []) == sorted(picks_), str(cp.values.get("start_biomes")))
+            try:
+                Window.screenshot(name=os.path.join(OUT, "enter_custom_biomes%s.png" % TAG))
+            except Exception:
+                pass
+            cp.scroll.scroll_to(bb_["random"], animate=False)
+            yield 0.3
+            yield from self.T(bb_["random"])
+            yield 0.2
+            self.ok("Özelleştirilmiş Dünya: Rastgele seçimi temizler", not cp.values.get("start_biomes"))
+            cp.scroll.scroll_y = 1
+            yield 0.2
             yield from self.T(cp.btn_ok)
             yield 0.4
             self.ok("Özelleştirilmiş Dünya: taban mod seçildi, pencere kapandı", modal() is None and

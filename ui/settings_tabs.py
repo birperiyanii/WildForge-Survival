@@ -272,6 +272,7 @@ def tab_lang(panel, add):
     add(note("Yüzde: menülerin ve ayarların çevrilen kısmı. Eşya adları, görevler ve diyaloglar şimdilik "
              "Türkçe; sonraki güncellemelerde eklenecek.", 40))
     add(note("Fransızca, İtalyanca, İspanyolca ve Almanca çeviriler gözden geçirilmeyi bekliyor."))
+    add(note("Menüler hemen değişir; oyun ekranındaki düğmeler oyunu yeniden açınca yeni dile geçer."))
 
 
 def tab_beta(panel, add):

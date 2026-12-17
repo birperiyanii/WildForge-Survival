@@ -111,5 +111,30 @@ class Apply(unittest.TestCase):
         self.assertIn("OK", r.stdout, r.stdout[-1500:] + r.stderr[-3000:])
 
 
+
+class Language(unittest.TestCase):
+    def test_all_keys_translated(self):
+        import json
+        root = os.path.join(os.path.dirname(__file__), "..", "assets", "lang")
+        keys = json.load(open(os.path.join(root, "keys.json"), encoding="utf-8"))
+        for code in ("en", "fr", "it", "es", "de"):
+            tab = json.load(open(os.path.join(root, code + ".json"), encoding="utf-8"))
+            miss = [k for k in keys if not tab.get(k)]
+            self.assertEqual(miss, [], code)
+
+    def test_T_switches_and_falls_back(self):
+        from ui import i18n
+        try:
+            i18n.set_language("en")
+            self.assertEqual(i18n.T("Ayarlar"), "Settings")
+            self.assertEqual(i18n.T("bilinmeyen metin"), "bilinmeyen metin")
+            i18n.set_language("de")
+            self.assertEqual(i18n.T("Kapat"), "Schließen")
+            self.assertEqual(i18n.coverage("fr"), 1.0)
+        finally:
+            i18n.set_language("tr")
+        self.assertEqual(i18n.T("Ayarlar"), "Ayarlar")
+
+
 if __name__ == "__main__":
     unittest.main()

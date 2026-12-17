@@ -139,6 +139,8 @@ class MenuButton(ButtonBehavior, Widget):
     def __init__(self, icon, text, plank, badge="", **kw):
         super().__init__(**kw)
         from kivy.graphics import BorderImage
+        from ui.i18n import T
+        text, badge = T(text), T(badge)               # v1.1.1 dil
         self.text = text
         self.k = 1.0
         with self.canvas:
@@ -228,7 +230,8 @@ class MenuScreen(Screen):
         mk = MenuButton("store", "Market", "wood", size_hint=(None, None))
         mk.bind(on_release=lambda *a: app.open_market_menu())
         self._put(mk, (24, 722, 210, 62))
-        self.ver = Label(text="Sürüm %s" % C.VERSION_LABEL, color=(0.85, 0.87, 0.78, 0.9), bold=True,
+        from ui.i18n import T
+        self.ver = Label(text=T("Sürüm") + " " + C.VERSION_LABEL, color=(0.85, 0.87, 0.78, 0.9), bold=True,
                          halign="right", valign="middle", size_hint=(None, None), outline_width=1,
                          outline_color=(0.1, 0.1, 0.05, 0.6))
         self._put(self.ver, (1000, 762, 260, 26), 15)

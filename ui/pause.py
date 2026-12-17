@@ -102,7 +102,8 @@ class PlankFill(Widget):
 
 
 def text_label(text, color=CREAM, halign="left", bold=True, **kw):
-    return Label(text=text, color=color, bold=bold, halign=halign, valign="middle", markup=True,
+    from ui.i18n import T
+    return Label(text=T(text), color=color, bold=bold, halign=halign, valign="middle", markup=True,
                  outline_width=1, outline_color=SHADOW, **kw)
 
 
@@ -117,6 +118,8 @@ class PButton(ButtonBehavior, Widget):
     def __init__(self, kind, icon, text, fs, ic, lay="row", align="center", sub="", sub_fs=0, show_text=True,
                  **kw):
         super().__init__(**kw)
+        from ui.i18n import T
+        text, sub = T(text), T(sub)                  # v1.1.1 dil
         self.kind, self.lay, self.align = kind, lay, align
         self.fs, self.ic, self.sub_fs = fs, ic, sub_fs
         self.ts = 1.0

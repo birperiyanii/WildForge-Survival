@@ -43,6 +43,8 @@ def brand(name):
 
 
 def title(text, size=26, **kw):
+    from ui.i18n import T
+    text = T(text)
     kw.setdefault("size_hint_y", None)
     kw.setdefault("height", dp(size * 1.7))
     return Label(text=text, font_name=TITLE_FONT, font_size=sp(size), color=GOLD, outline_width=2,
@@ -115,6 +117,8 @@ class IconButton(ButtonBehavior, Widget):
 
     def __init__(self, icon="", text="", kind="round", **kw):
         super().__init__(**kw)
+        from ui.i18n import T
+        text = T(text)                               # v1.1.1 dil (çevirisi yoksa aynen)
         self.kind = kind
         self.icon = icon
         self.text = text
@@ -270,6 +274,8 @@ class WoodSlider(Slider):
 
 def setting_row(label, widget, icon=None, value_text=None, height=50):
     """Ayar satırı: [ikon] Etiket ............ denetim [değer]"""
+    from ui.i18n import T
+    label = T(label)
     row = BoxLayout(size_hint_y=None, height=dp(height), spacing=dp(10), padding=(dp(6), 0))
     if icon:
         ic = Widget(size_hint_x=None, width=dp(30))

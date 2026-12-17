@@ -6,6 +6,9 @@ source.dir = .
 source.include_exts = py,png,jpg,kv,atlas,json,wav,bin,ttf,otf,txt
 source.exclude_dirs = tests,bin,.buildozer,tools,.github,shots
 version = 1.0.0.3.1
+# v1.0.0.3.1: 5 haneli sürüm otomatik hesapta versionCode'yu 2.1 milyar sınırını
+# aşıp Gradle'in "Value is null" hatasına yol açıyordu; elle geçerli değer veriliyor.
+android.numeric_version = 102410031
 requirements = python3,kivy==2.3.0
 orientation = landscape
 presplash.filename = %(source.dir)s/assets/branding/presplash.png

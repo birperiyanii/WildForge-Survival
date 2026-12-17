@@ -1850,6 +1850,114 @@ class Tester(main.WildForgeApp):
         yield from self.v060(gs, g)
 
     # ------------------------------------------------------------ v1.0.0: aksesuar, mağaralar, yangın
+    def v110(self, gs, g):
+        """v1.1.0 Silah ve Savunma: büyü çubuğu, Büyü Kitabı, Güçlü saldırı, Hedef, Savaş penceresi, rünler."""
+        from game.entities import Animal
+        from kivy.uix.modalview import ModalView
+
+        def mod():
+            m_ = None
+            for w in Window.children:
+                if isinstance(w, ModalView):
+                    m_ = w
+            return m_
+        p = g.player
+        g.animals.animals = [a for a in g.animals.animals if a.pet]
+        p.facing, p.dir = (1.0, 0.0), "right"
+        self.ok("v1.1.0: büyü bilinmezken büyü çubuğu gizli", gs.spell_bar.opacity == 0 or gs.spell_bar.x < 0)
+        g.inventory.add("spellbook_fire", 1)
+        g.hotbar_index = next(i for i, s_ in enumerate(g.inventory.slots) if s_ and s_[0] == "spellbook_fire")
+        yield from self.T(gs.btn_use)
+        yield 0.8
+        self.ok("v1.1.0: Kullan ile büyü kitabı okundu", len(g.spells) == 1, str(g.spells))
+        self.ok("v1.1.0: büyü çubuğu göründü", gs.spell_bar.opacity == 1 and gs.spell_bar.x >= 0)
+        sid_ = g.quick[0]
+        a = Animal("wolf", p.x + 90, p.y, g.rng)
+        g.animals.eco_new(a)
+        g.animals.animals.append(a)
+        a.hp, a.angry = 999, 5
+        m0 = g.mana
+        yield from self.T(gs.spell_bar.slots[0])
+        yield 0.8
+        self.ok("v1.1.0: hızlı yuvaya dokununca büyü yapıldı (mana harcandı)", g.mana < m0 or g.spell_cd.get(sid_, 0) > 0,
+                "%s %.1f %.1f" % (sid_, m0, g.mana))
+        Window.screenshot(name=os.path.join(OUT, "v110_spellbar%s.png" % TAG))
+        yield from self.T(gs.spell_bar.btn_book)
+        yield 0.8
+        sb = mod()
+        self.ok("v1.1.0: Büyü Kitabı açıldı", sb is not None and sb.__class__.__name__ == "SpellbookPanel")
+        if sb is not None:
+            yield from self.T(sb.tab_btns["ice"])
+            yield 0.4
+            self.ok("v1.1.0: Büyü Kitabı > Buz sekmesi", sb.el == "ice")
+            Window.screenshot(name=os.path.join(OUT, "v110_spellbook%s.png" % TAG))
+            yield from self.T(sb.tab_btns["fire"])
+            yield 0.4
+            g.spells[sid_]["lvl"] = 2
+            g.spells[sid_]["pending"] = 1
+            sb.select(sid_)
+            yield 0.3
+            ub_ = list(getattr(sb, "up_btns", {}).values())
+            if ub_:
+                yield from self.T(ub_[0])
+                yield 0.3
+            self.ok("v1.1.0: Büyü Kitabı > geliştirme seçildi", g.spells[sid_]["pending"] == 0 and
+                    len(g.spells[sid_]["ups"]) == 1)
+            yield from self.T(sb.slot_btns[2])
+            yield 0.3
+            self.ok("v1.1.0: Büyü Kitabı > hızlı yuvaya atama", g.quick[2] == sid_)
+            Window.screenshot(name=os.path.join(OUT, "v110_spellbook_up%s.png" % TAG))
+            yield from self.T(find(sb, text="Kapat"))
+            yield 0.5
+        g.inventory.add("steel_heavy_sword", 1)
+        g.hotbar_index = next(i for i, s_ in enumerate(g.inventory.slots) if s_ and s_[0] == "steel_heavy_sword")
+        a.x, a.y = p.x + 28, p.y
+        yield 0.6
+        self.ok("v1.1.0: silah tutunca Güçlü düğmesi göründü", gs.btn_power.opacity > 0 and gs.btn_power.x >= 0)
+        hp0 = a.hp
+        g.health.stamina = 100
+        yield from self.T(gs.btn_power)
+        yield 0.5
+        self.ok("v1.1.0: Güçlü saldırı (tek dokunuş)", a.hp < hp0 and g.power_cd > 0, "%.1f" % a.hp)
+        yield from self.T(gs.btn_target)
+        yield 0.4
+        self.ok("v1.1.0: Hedef düğmesi kilitledi", g.lock_uid == a.uid)
+        Window.screenshot(name=os.path.join(OUT, "v110_combat_hud%s.png" % TAG))
+        a.alive = False
+        from ui.panels import InventoryPanel
+        gs.open_panel(InventoryPanel(gs))
+        yield 0.8
+        inv_ = mod()
+        if inv_ is not None and hasattr(inv_, "btn_combat"):
+            yield from self.T(inv_.btn_combat)
+            yield 1.0
+        cp_ = mod()
+        self.ok("v1.1.0: Çanta > Savaş penceresi", cp_ is not None and cp_.__class__.__name__ == "CombatPanel")
+        if cp_ is not None:
+            Window.screenshot(name=os.path.join(OUT, "v110_combat_stats%s.png" % TAG))
+            yield from self.T(cp_.tab_btns["spec"])
+            yield 0.5
+            self.ok("v1.1.0: Savaş > Uzmanlık", cp_.tab == "spec")
+            Window.screenshot(name=os.path.join(OUT, "v110_combat_spec%s.png" % TAG))
+            g.rules["creative"] = True                           # rün takma: masa yakınlığı yaratıcıda aranmaz
+            s_ = g.inventory.slots[g.hotbar_index]
+            g._ensure_meta(s_)["r"] = 3
+            g.inventory.add("rune_fire", 1)
+            cp_.sel = ("inv", g.hotbar_index)
+            yield from self.T(cp_.tab_btns["runes"])
+            yield 0.5
+            rb_ = getattr(cp_, "rune_btns", {}).get("rune_fire")
+            if rb_ is not None:
+                yield from self.T(rb_)
+                yield 0.5
+            self.ok("v1.1.0: Savaş > Rün takıldı (tek dokunuş)",
+                    "rune_fire" in g._ensure_meta(g.inventory.slots[g.hotbar_index]).get("sk", []))
+            Window.screenshot(name=os.path.join(OUT, "v110_combat_runes%s.png" % TAG))
+            g.rules["creative"] = False
+            yield from self.T(find(cp_, text="Kapat"))
+            yield 0.5
+        self.ok("v1.1.0 pencereleri kapandı", mod() is None)
+
     def appearance(self, gs, g):
         """v1.0.0.2 görünüm sistemi: aynı oyun sahnesi bütün tarzlarda ve birkaç çözünürlükte; arayüz teması."""
         w_ = g.world
@@ -2087,6 +2195,7 @@ class Tester(main.WildForgeApp):
         gs.relayout()
         yield 0.3
         yield from self.v100(gs, g, shot, close_modal)
+        yield from self.v110(self.game_screen, g)
         yield from self.appearance(self.game_screen, g)
         # ---- Acımasız: oyun bitti > Yeni Koşu
         g.rules = rules_for("brutal", g.options)

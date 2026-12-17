@@ -210,7 +210,7 @@ class WeaponsAndAmmo(unittest.TestCase):
         g.inventory.add("arrow", 5)
         g.inventory.add("arrow_fire", 3)
         g.ammo_sel["arrow"] = "arrow_fire"
-        a = spawn(g, "wolf", dx=60)
+        a = spawn(g, "boar", dx=60)                                  # yaban domuzu oklardan kaçınmaz
         a.hp = 999
         g.player.action_cd = 0
         g.interact()

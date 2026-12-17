@@ -270,6 +270,7 @@ class TestEquipment(unittest.TestCase):
         g.equip(idx)
         g.set_blocking(True)
         self.assertTrue(g.blocking)
+        g.play_time += 1.0                       # v1.1.0: zamanlamalı değil, sıradan blok (kusursuz savunma değil)
         p.health = 100
         p.invuln = 0
         st0 = g.health.stamina

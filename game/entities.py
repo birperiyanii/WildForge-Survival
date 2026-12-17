@@ -698,6 +698,10 @@ class AnimalManager(EcoMixin):
                                    a.spec.get("attack", "Hayvan saldırısı"), prof.get("atk"))
                 if hit:
                     g.last_attacker = a.uid       # "Savun" komutundaki evcil hayvanlar için
+                    g.on_hurt_by(a)                                   # v1.1.0 kalkan büyüsü dikenleri
+                    rf_ = g.buff_value("reflect")
+                    if rf_ > 0:                                       # Enerji Yansıtma
+                        a.hp -= a.spec["damage"] * rf_
                     if prof.get("status") and g.rules["needs"] and g.rng.random() < prof["status"][1]:
                         g.add_status(prof["status"][0])
                 a.attack_cd = 1.3

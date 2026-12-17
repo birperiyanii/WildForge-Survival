@@ -25,6 +25,8 @@ PRICE = {
     "obsidian": 10, "polished_obsidian": 18, "ash": 1, "ancient_coin": 15, "relic": 40, "poison_herb": 4,
     "saddle": 60, "pet_treat": 6, "fishing_rod": 10, "wood_fence": 3, "feeder": 10, "water_trough": 10,
     "pet_bed": 8, "chest": 10, "lamp": 18, "miner_lantern": 30, "gear": 16, "spring": 24, "seed_pouch": 3,
+    # v1.1.0 büyü öğrenme ve mana
+    "spellbook_light": 90, "spellbook_nature": 90, "spell_scroll": 70, "mana_potion": 30, "paper": 3,
 }
 SELL_RATE = 0.45          # NPC oyuncudan alırken temel değerin oranı
 SATURATE = 0.06           # aynı eşyayı satmaya devam ettikçe fiyat düşer (günlük yenilenir)
@@ -62,11 +64,13 @@ PROFS = {
               "quests": ["explore_depth", "special", "boss"], "likes": ["torch", "cooked_meat", "amethyst"]},
     "merchant": {"name": "Tüccar", "sells": [("rope", 6, 1), ("bandage", 4, 1), ("torch", 8, 1), ("pet_treat", 4, 1),
                                             ("cloth", 4, 2), ("saddle", 1, 2), ("amethyst", 1, 3), ("ruby", 1, 4),
-                                            ("health_potion", 2, 3)],
+                                            ("health_potion", 2, 3), ("spell_scroll", 1, 3), ("paper", 8, 1)],
                  "buys": ["*"], "barter": [({"ancient_coin": 2}, {"health_potion": 1}, 1)],
                  "quests": ["special", "explore", "gather"], "likes": ["ancient_coin", "relic", "amethyst"]},
     "healer": {"name": "Şifacı", "sells": [("bandage", 6, 1), ("herbal_remedy", 4, 1), ("antidote", 2, 1),
-                                          ("medicine", 2, 2), ("health_potion", 2, 3)],
+                                          ("medicine", 2, 2), ("health_potion", 2, 3),
+                                          ("spellbook_light", 1, 2), ("spellbook_nature", 1, 2),
+                                          ("mana_potion", 2, 2)],                           # v1.1.0 büyü öğretmeni
                "buys": ["flower", "moss", "poison_herb", "glow_mushroom"],
                "barter": [({"flower": 4, "moss": 2}, {"herbal_remedy": 1}, 3)],
                "quests": ["gather", "creature"], "likes": ["flower", "moss", "berry"]},
@@ -353,6 +357,8 @@ def make_quest(g, npc, lay, rng):
                 {"pet_treat": 4}
         elif cat == "hunt" and rng.random() < 0.4:
             q["reward"]["items"] = {"pet_treat": 3}
+        elif cat in ("boss", "explore", "special") and rng.random() < 0.5:     # v1.1.0 büyü öğrenme ödülü
+            q["reward"]["items"] = {"spell_scroll": 1}
         return q
     return None
 

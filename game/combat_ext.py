@@ -626,6 +626,8 @@ class CombatExtMixin:
         if key in LEGACY_RES:
             v += 0.5 * self.stat(LEGACY_RES[key])
         v += status_mods(self.pstatus)["res"]
+        if hasattr(self, "buff_value"):
+            v += self.buff_value(key)                            # büyü kalkanları / zırhları
         return clamp_res(v)
 
     def resist_table(self):

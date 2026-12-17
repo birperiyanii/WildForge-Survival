@@ -421,11 +421,26 @@ class WorldView(Widget):
             if getattr(a, "windup", 0) > 0:
                 rr = (a.radius + 22) if a.spec.get("style") == "heavy" else 72
                 xp.draw(circ, a.x - rr, a.y - rr, rr * 2, rr * 2, (1, 0.2, 0.1, 0.5 - a.windup * 0.4))
+        for z in getattr(g, "spell_zones", ()):                 # v1.1.0 kalıcı büyü alanları
+            from game.magic import ELEMENTS as _EL
+            c_ = _EL[z["el"]][1]
+            pul = 0.22 + 0.08 * math.sin(g.play_time * 6 + z["x"])
+            xp.draw(circ, z["x"] - z["r"], z["y"] - z["r"], z["r"] * 2, z["r"] * 2, (c_[0], c_[1], c_[2], pul))
         for pr in getattr(g, "projectiles", []):
-            tex = sp.tex.get("proj_" + pr["kind"]) or sp.tex.get("proj_rock")
+            kind_ = "staff" if pr["kind"] == "spell" else pr["kind"]
+            if pr.get("thrown"):                                     # fırlatılan bıçak/balta: kendi ikonu
+                tex = sp.icon(pr["thrown"])
+            else:
+                tex = sp.tex.get("proj_" + kind_) or sp.tex.get("proj_rock")
             if tex is not None:
                 w_, h_ = tex.width * PS / self._dk(tex), tex.height * PS / self._dk(tex)
-                xp.draw(tex, pr["x"] - w_ / 2, pr["y"] - h_ / 2, w_, h_, (1, 1, 1, 1), flip=pr["vx"] < 0)
+                if pr.get("thrown"):
+                    w_ = h_ = 18
+                tint = pr.get("tint")
+                col_ = (tint[0], tint[1], tint[2], 1) if tint else (1, 1, 1, 1)
+                if tint:                                             # büyü: renkli parıltı
+                    xp.draw(circ, pr["x"] - 10, pr["y"] - 10, 20, 20, (tint[0], tint[1], tint[2], 0.45))
+                xp.draw(tex, pr["x"] - w_ / 2, pr["y"] - h_ / 2, w_, h_, col_, flip=pr["vx"] < 0)
         for x, y, _, _, life, col in g.particles:
             xp.draw(sp.white, x - 1.5, y - 1.5, 3, 3, (col[0], col[1], col[2], min(1, life * 3)))
         for kind, x, y, t, sc in getattr(g, "fx_anims", ()):          # kare animasyonlu efektler

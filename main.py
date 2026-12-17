@@ -165,12 +165,16 @@ class GameScreen(Screen):
         from ui.hud2 import BuildBarGhost
         self.build_ghost = BuildBarGhost(size_hint=(None, None))
         root.add_widget(self.build_ghost)
+        from ui.spellui import SpellBar                  # v1.1.0 büyü çubuğu
+        self.spell_bar = SpellBar(self, size_hint=(None, None))
+        root.add_widget(self.spell_bar)
         self.controls = {"joy": self.joy, "act": self.btn_act, "use": self.btn_use, "block": self.btn_block,
                          "dodge": self.btn_dodge, "hotbar": bar, "stats": self.stats,
                          "msg": self.msg_lbl, "journal": self.btn_journal,
                          "pause": self.btn_pause, "minimap": self.minimap, "coords": self.coord_plate,
                          "mp": self.mp_plate, "clock": self.clock_plate, "chat": self.btn_chat,
-                         "pets": self.btn_pets, "creative": self.btn_creative, "buildbar": self.build_ghost}
+                         "pets": self.btn_pets, "creative": self.btn_creative, "buildbar": self.build_ghost,
+                         "spells": self.spell_bar}
         for k in ("act", "use", "block", "dodge", "hotbar"):
             root.add_widget(self.controls[k])
         self.hint = Label(text="", font_size=sp(12), size_hint=(None, None), size=(dp(460), dp(20)),
@@ -208,7 +212,9 @@ class GameScreen(Screen):
         if g is None or not g.rules.get("creative") or getattr(g, "is_client", False):
             h.add("creative")                        # v0.6.0: yalnızca Yaratıcı Mod
         if getattr(self, "edit", None) is None:
-            h.add("buildbar")                        # v1.0.0: yalnız tuş yerleşimi düzenleyicisinde görünen yer tutucu
+            h.add("buildbar")
+            if g is None or not getattr(g, "spells", None):
+                h.add("spells")                      # v1.1.0: büyü bilinmiyorsa çubuk görünmez                        # v1.0.0: yalnız tuş yerleşimi düzenleyicisinde görünen yer tutucu
         return h
 
     def user_hidden(self):
@@ -654,6 +660,13 @@ class GameScreen(Screen):
             from ui.panels5 import CharacterPanel
             self.open_panel(CharacterPanel(self))
 
+    def open_spellbook(self, el=None):
+        """v1.1.0 Büyü Kitabı penceresi."""
+        if self.game is None:
+            return
+        from ui.spellui import SpellbookPanel
+        self.open_panel(SpellbookPanel(self, el))
+
     def open_creative(self, tab="inv"):
         g = self.game
         if g is not None and g.rules.get("creative") and not getattr(g, "is_client", False):
@@ -835,6 +848,12 @@ class GameScreen(Screen):
             if self.btn_act.text != label:
                 self.btn_act.text = label
         self.minimap.update(g, 1 / 30.0)
+        vis_ = bool(getattr(g, "spells", None))                   # v1.1.0 büyü çubuğu
+        if vis_ != getattr(self, "_spells_vis", None):
+            self._spells_vis = vis_
+            self.apply_layout(self.layout)
+        if vis_:
+            self.spell_bar.update(g)
         sess = getattr(self, "session", None)
         on = sess is not None
         if on != getattr(self, "_mp_vis", None):
@@ -999,7 +1018,9 @@ class GameScreen(Screen):
                     "health": lambda: self.open_panel(HealthPanel(self)),
                     "map": lambda: self.open_panel(MapPanel(self)), "journal": lambda: self.open_panel(JournalPanel(self)),
                     "build": lambda: self.toggle_build(), "dodge": lambda: self.game.dodge(*self._move_vec()),
-                    "pets": lambda: self.open_pets()}
+                    "pets": lambda: self.open_pets(), "spellbook": lambda: self.open_spellbook(),
+                    "spell1": lambda: self.spell_bar.cast(0), "spell2": lambda: self.spell_bar.cast(1),
+                    "spell3": lambda: self.spell_bar.cast(2), "spell4": lambda: self.spell_bar.cast(3)}
             by_key = {v: a for a, v in kb.items() if a in acts or a == "rotate"}
             if len(name) == 1 and name in "123456789":
                 self.game.hotbar_index = int(name) - 1

@@ -43,10 +43,12 @@ class CombatMixin:
         self.slow_t = 0.0
         self.player.mitigate = self.mitigate_damage
         self._init_combat_ext(data.get("ext"))                   # v1.1.0 durum etkileri, mühimmat seçimi
+        self._init_magic(data.get("magic"))                      # v1.1.0 mana ve büyüler
 
     def combat_dump(self):
         return {"equipment": {s: v for s, v in self.equipment.items() if v},
-                "buffs": {k: v for k, v in self.buffs.items()}, "ext": self.combat_ext_dump()}
+                "buffs": {k: v for k, v in self.buffs.items()}, "ext": self.combat_ext_dump(),
+                "magic": self.magic_dump()}
 
     # ================================================================ kuşanma
     def equip_slot_for(self, item_id, target=None):
@@ -131,7 +133,7 @@ class CombatMixin:
             if it and ITEMS[it[0]]["cat"] == "armor" and s != "offhand" and s not in SPARE_SLOTS and \
                     (len(it) < 3 or it[2] > 0):
                 d += armor_value(it[0], meta_of(it))
-        return d + self.stat("def")
+        return d + self.stat("def") + self.buff_value("def") + self.set_stat("def")
 
     def resist(self, key):
         return max(0.0, min(0.9, self.stat(key)))
@@ -161,6 +163,10 @@ class CombatMixin:
         d_ = norm_dtype(dtype)
         amp = status_mods(self.pstatus)["amp"].get(d_, 1.0)      # ıslakken yıldırım daha çok çarpar
         amount *= amp
+        amount = self.absorb_ward(amount)                        # v1.1.0 büyü kalkanı önce emer
+        if amount <= 0.01:
+            self.floater(self.player.x, self.player.y + 40, "Kalkan emdi")
+            return 0.0
         shield = self.equipment.get("offhand")
         if self.blocking and shield and shield[2] > 0 and self.health.stamina > 4 and not self.two_handed():
             sinfo = ITEMS[shield[0]]
@@ -229,6 +235,14 @@ class CombatMixin:
         st["pierce_armor"] = info.get("pierce_armor", 0.0)
         st["dmg_mult"] = status_mods(self.pstatus)["dmg"]
         st["damage"] *= st["dmg_mult"]
+        wel = self.buff_value("weapon_el", None)                   # v1.1.0 Alevli Silah vb.
+        if wel and it and not info.get("ranged"):
+            st["dtype"] = wel
+            st["status"] = self.buff_value("weapon_st", None) or st["status"]
+        st["damage"] *= 1 + self.buff_value("dmg")
+        st["cd"] *= 1 - min(0.5, self.buff_value("atk_speed"))
+        if hasattr(self, "spec_bonus"):
+            st["damage"] *= 1 + self.spec_bonus("dmg", it)
         return st
 
     def roll_damage(self, st, target_spec, kind=""):
@@ -426,6 +440,17 @@ class CombatMixin:
                 for a in [b for b in getattr(self, "bosses", []) if b.alive] + self.animals.animals:
                     if a.alive and not getattr(a, "ambient", False) and \
                             (a.x - pr["x"]) ** 2 + (a.y - pr["y"]) ** 2 < (a.radius + 5) ** 2:
+                        if pr.get("spell"):                        # v1.1.0 büyü mermisi
+                            if id(a) in pr.setdefault("_hit", []):
+                                continue
+                            self.spell_hit(a, pr["spell"], pr["st"]["damage"], pr["st"].get("status"))
+                            pr["_hit"].append(id(a))
+                            self.fx("magic", pr["x"], pr["y"], 0.8)
+                            if pr.get("pierce", 0) > 0:            # delici büyü: birkaç hedeften geçer
+                                pr["pierce"] -= 1
+                                break
+                            hit = True
+                            break
                         self.hit_target(a, pr["st"], pr.get("fx"))
                         hit = True
                         if pr.get("thrown") and self.rng.random() < 0.6:    # fırlatılan silah yere düşer
@@ -514,6 +539,7 @@ class CombatMixin:
         if regen > 0:
             self.health.stamina = min(100.0, self.health.stamina + 4.0 * regen * dt)
         self.status_tick_player(dt)                                # v1.1.0 durum etkileri
+        self.magic_tick(dt)                                        # v1.1.0 mana, büyü süreleri
 
     def combat_world_tick(self, dt):
         for a in self.animals.animals:                        # eski kayıtlardaki zehir sayacı
@@ -527,6 +553,7 @@ class CombatMixin:
             if b.alive and b.__dict__.get("st") and self.enemy_status_tick(b, dt):
                 b.hp = min(b.hp, 0.0)
                 b.take_hit(0.0, "physical", self)
+        self.update_spell_zones(dt)
         self.update_projectiles(dt)
 
     # ================================================================ iksirler
@@ -537,6 +564,12 @@ class CombatMixin:
         if pt.get("heal") and self.potion_cd > 0:
             self.msg("Sağlık iksiri için %d sn bekle." % (self.potion_cd + 1), 1.5)
             return False
+        if pt.get("mana"):                                         # v1.1.0 mana iksiri
+            if self.mana_cd > 0:
+                self.msg("Mana iksiri için %d sn bekle." % (self.mana_cd + 1), 1.5)
+                return False
+            self.mana = min(self.max_mana(), self.mana + pt["mana"])
+            self.mana_cd = 15.0
         buff = pt.get("buff")
         if buff:
             key = buff[0]

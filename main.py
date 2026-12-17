@@ -1081,7 +1081,7 @@ class GameScreen(Screen):
 
 
 # ====================================================================== UYGULAMA
-DEFAULT_SETTINGS = {"texture_pack": "dogal", "volume": 0.6, "sound_on": True, "sfx_combat": True, "quality": "medium", "brightness": 1.0,
+DEFAULT_SETTINGS = {"texture_pack": "dogal", "ui_theme": "klasik", "volume": 0.6, "sound_on": True, "sfx_combat": True, "quality": "medium", "brightness": 1.0,
                     "fov": 1.0, "show_fps": False, "show_coords": True, "left_handed": False, "button_scale": 1.0,
                     "layout": None, "player_name": "", "big_buttons": False, "hud_hidden": [],
                     "ui_scale": 1.0, "text_scale": 1.0,
@@ -1120,6 +1120,8 @@ class WildForgeApp(App):
         ExceptionManager.add_handler(CrashGuard(self))
         self.store = WorldStore(self.user_data_dir)
         self.map_cache = {}
+        from ui.sprites import set_ui_theme
+        self._theme_built = set_ui_theme(self.settings.get("ui_theme", "klasik"))   # v1.0.0.2 arayüz teması
         self.sprites = Sprites(self.settings.get("texture_pack", "dogal"))
         self.sounds = {}
         folder = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets", "sounds")
@@ -1232,6 +1234,12 @@ class WildForgeApp(App):
             gs_ = self.game_screen
             gs_.view.chunk_tex = {}
             gs_._inv_version = -1
+        if key == "ui_theme":                            # v1.0.0.2: ekranlar yeni temayla yeniden kurulur
+            from ui.sprites import set_ui_theme, ui_theme
+            if set_ui_theme(value) != getattr(self, "_theme_built", "klasik"):
+                self._theme_built = ui_theme()
+                self.sprites.reload_ui()
+                Clock.schedule_once(lambda dt: self._rescale_now(), 0)
         if key in ("ui_scale", "text_scale"):
             apply_ui_scale(self.settings.get("ui_scale", 1.0), self.settings.get("text_scale", 1.0))
             Clock.schedule_once(lambda dt: self._rescale_now(), 0)

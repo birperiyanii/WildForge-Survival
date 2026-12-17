@@ -1,5 +1,21 @@
 # Değişiklik Günlüğü
 
+## v1.0.0.3 — Görünüm sistemi: arayüz teması + oyun içi doku + birleşik modlar (Beta)
+- Kullanıcı kararları: Ayarlar'da 3 seçim (Birleşik mod, Arayüz teması, Oyun içi doku); her çözünürlük ayrı paket;
+  Gece / Gündüz iki sabit tema (koyu / açık); bütün tarzlar ilk turda.
+- **12 tarz:** Klasik, Doğal, Gerçekçi, Retro, Çizgi Film, Kıyamet, Pastel, Minimalist, Vahşi, 8 Bit,
+  Gündüz (açık), Gece (koyu). **5 çözünürlük:** 8×8, 16×16, 32×32, 48×48, 64×64 → 59 ayrı doku paketi. Her paket
+  bütün görselleri kapsar: zemin karoları (12 varyant), ağaçlar, bitkiler, ürünler, yapılar ve mobilyalar (inşa
+  ettiklerin dahil), madenler, canlılar, NPC'ler, karakter katmanları, efektler ve bütün eşya ikonları.
+  - 8×8: iri piksel (zemin dahil). 32/48/64: 2/3/4 kat yoğunluk (piksel tarzlarında kenar koruyan Scale2x/3x,
+    boyalı tarzlarda yumuşak büyütme). Dünyada aynı boyutta çizilir. 32 ve üstünde zemin karoları 16×16 kalır
+    (telefonda bölge başına 4–16 kat bellek ve harmanlama süresi gerekirdi).
+  - Karakter katmanları her tarzda gri kalır, seçtiğin ten / saç / kıyafet renkleri bozulmaz.
+- **Arayüz temaları (11):** Klasik (mevcut) ve 10 tarz; pencere çerçeveleri, düğmeler ve simgeler. Krem
+  yazıların okunması için açık temalarda zemin koyulaştırılır. Tema değişince ekranlar yeniden kurulur (oyun sürer).
+- **Birleşik mod (12):** arayüz + doku birlikte (Gerçekçi 48×48 ile gelir); sonra ayrı ayrı değiştirilebilir.
+- Paketler depoya eklenmez; tools/make_appearance.py CI'da (APK, dokunuş testi) üretir. APK ~140 MB büyür.
+
 ## v1.0.0.2 — Karakter ekranı ve hata düzeltmeleri (Beta)
 - **Hata:** Özelleştirilmiş Dünya'da başlangıç biyomları seçilince yeşile dönmüyordu (değer kaydediliyor, düğme
   güncellenmiyordu; geç bağlanan fonksiyon). Ayrıca dar telefon ekranında ayar listesi çok küçük kalıyordu:

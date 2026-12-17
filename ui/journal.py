@@ -113,7 +113,8 @@ class Card(BoxLayout):
         def lay(w, v):
             bg.pos, bg.size = (w.x + dp(2), w.y + dp(2)), (w.width - dp(4), w.height - dp(4))
             if r is not None:
-                k = max(1, int(min((w.width - dp(10)) / tex.width, (w.height - dp(10)) / tex.height)))
+                k = min((w.width - dp(10)) / tex.width, (w.height - dp(10)) / tex.height)
+                k = max(1, int(k)) if k >= 1 else k          # yüksek çözünürlüklü paket: sığacak kadar küçült
                 r.size = (tex.width * k, tex.height * k)
                 r.pos = (w.center_x - r.size[0] / 2, w.center_y - r.size[1] / 2)
             if lock is not None:

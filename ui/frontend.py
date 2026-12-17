@@ -110,7 +110,8 @@ class MenuBackground(Widget):
             items.sort(key=lambda it: -it[2])
             for name, fx, fy in items:
                 t = tex[name]
-                w, h = t.width * s * 1.5, t.height * s * 1.5
+                dk = self.sp.hd.get(id(t), 1)                     # v1.0.0.2: yüksek çözünürlüklü paket
+                w, h = t.width * s * 1.5 / dk, t.height * s * 1.5 / dk
                 Rectangle(texture=t, pos=(self.x + fx * self.width - w / 2, self.y + fy * self.height), size=(w, h))
             Color(0.02, 0.04, 0.03, self.shade)
             Rectangle(pos=self.pos, size=self.size)
@@ -882,8 +883,7 @@ class OptionsPanel(ModalView):
                                                                 (4, "Çok uzak")), "map"))
             add(self._choice("Göstergeler", "stat_mode", (("icons", "Simge"), ("bars", "Çubuk"),
                                                            ("numbers", "Rakam")), "info"))
-            from ui.sprites import TEXTURE_PACKS
-            add(self._choice("Doku paketi", "texture_pack", tuple(TEXTURE_PACKS), "map"))
+            self._appearance(add)                          # v1.0.0.2 birleşik mod + arayüz teması + doku
             add(self._choice("Oyun içi düğmeler", "button_style", (("icon", "Simge"), ("both", "Simge + Yazı"),
                                                                     ("text", "Yazı")), "layout"))
             add(self._choice("İnşa çubuğu boyutu", "build_size", (("xsmall", "%65"), ("small", "%80"),
@@ -930,6 +930,71 @@ class OptionsPanel(ModalView):
             msg = ("Düzenleme ekranında tuşları sürükle; seçtiğin tuşu Büyüt/Küçült ile ayarla."
                    if self._in_game() else "Tuş yerleşimi oyun içinde düzenlenir (Duraklat > Ayarlar > Kontroller).")
             add(Label(text=msg, font_size=sp(12), color=MUTED, size_hint_y=None, height=dp(22)))
+
+    def _grid_choice(self, label, key, opts, icon, cols, cur, on_pick):
+        """Çok seçenekli ayar: başlık satırı + ızgara düğmeler (dar ekranda sığar)."""
+        box = GridLayout(cols=1, size_hint_y=None, spacing=dp(4))
+        rows = (len(opts) + cols - 1) // cols
+        gl = GridLayout(cols=cols, spacing=dp(5), size_hint_y=None, height=dp(44) * rows + dp(5) * (rows - 1))
+        btns = {}
+
+        def pick(v):
+            on_pick(v)
+            self._appearance_sync()
+        for v, name in opts:
+            b = IconButton("", name, kind="green" if v == cur else "wood")
+            b.bind(on_release=lambda btn, vv=v: pick(vv))
+            gl.add_widget(b)
+            btns[v] = b
+        head = setting_row(label, Widget(), icon, height=34)
+        box.add_widget(head)
+        box.add_widget(gl)
+        box.height = head.height + gl.height + dp(4)
+        self.choice_btns = getattr(self, "choice_btns", {})
+        self.choice_btns[key] = btns
+        return box
+
+    def _appearance(self, add):
+        """v1.0.0.2 (kullanıcı kararları): Birleşik mod ikisini birden ayarlar; arayüz teması ve oyun içi doku
+        (tarz × çözünürlük) ayrı ayrı da seçilir."""
+        from ui.sprites import COMBOS, UI_THEMES, TEXTURE_STYLES, RESOLUTIONS, split_pack, pack_name
+        app = self.app
+        st, rs = split_pack(app.settings.get("texture_pack", "dogal"))
+        ui = app.settings.get("ui_theme", "klasik")
+        combo = next((c[0] for c in COMBOS if c[2] == ui and pack_name(c[3], c[4]) == pack_name(st, rs)), None)
+
+        def set_combo(cid):
+            c = next(c for c in COMBOS if c[0] == cid)
+            app.set_setting("texture_pack", pack_name(c[3], c[4]))
+            app.set_setting("ui_theme", c[2])
+
+        def set_style(v):
+            app.set_setting("texture_pack", pack_name(v, split_pack(app.settings.get("texture_pack"))[1]))
+
+        def set_res(v):
+            app.set_setting("texture_pack", pack_name(split_pack(app.settings.get("texture_pack"))[0], v))
+        add(self._grid_choice("Birleşik mod (arayüz + oyun içi)", "combo", [(c[0], c[1]) for c in COMBOS],
+                              "sparkle2", 4, combo, set_combo))
+        add(self._grid_choice("Arayüz teması", "ui_theme", UI_THEMES, "layout", 4, ui,
+                              lambda v: app.set_setting("ui_theme", v)))
+        add(self._grid_choice("Oyun içi doku (tarz)", "texture_pack", TEXTURE_STYLES, "map", 4, st, set_style))
+        add(self._grid_choice("Doku çözünürlüğü", "texture_res", RESOLUTIONS, "grid4", 5, rs, set_res))
+        add(Label(text="Doku paketi; eşyalar, canlılar, bitkiler, yapılar ve inşa ettiklerinin hepsine uygulanır. "
+                       "32×32 ve üstünde zemin karoları 16×16 kalır (telefon belleği ve akıcılık).",
+                  font_size=sp(12), color=MUTED, size_hint_y=None, height=dp(40), halign="center",
+                  text_size=(dp(600), None)))
+
+    def _appearance_sync(self):
+        from ui.sprites import COMBOS, split_pack, pack_name
+        s = self.app.settings
+        st, rs = split_pack(s.get("texture_pack", "dogal"))
+        ui = s.get("ui_theme", "klasik")
+        cur = {"texture_pack": st, "texture_res": rs, "ui_theme": ui,
+               "combo": next((c[0] for c in COMBOS if c[2] == ui and pack_name(c[3], c[4]) == pack_name(st, rs)),
+                             None)}
+        for key, v in cur.items():
+            for k2, b2 in getattr(self, "choice_btns", {}).get(key, {}).items():
+                b2.restyle("green" if k2 == v else "wood")
 
     def _choice(self, label, key, opts, icon, on_change=None):
         row = BoxLayout(spacing=dp(5))

@@ -24,6 +24,10 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y -qq xvfb libgl1-mesa-dri libgl1 libmtdev1 > /dev/null
           pip install -q "kivy[base]==2.3.0" pillow pytest
+      - name: Doku paketleri ve arayüz temaları (v1.0.0.2, üretilir)
+        run: |
+          pip install -q numpy opencv-python-headless pillow
+          python tools/make_appearance.py | tail -3
       - name: Dokunuş testi (3 ekran boyu)
         env:
           SDL_AUDIODRIVER: dummy

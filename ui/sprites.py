@@ -23,9 +23,33 @@ PACK_ROOT = os.path.join(ROOT, "assets", "packs")
 # Doku paketleri: "klasik" = assets/sprites (eski görünüm); diğerleri assets/packs/<ad>/ içindeki dosyalarla
 # klasik görsellerin üzerine yazar (eksik dosya klasikten gelir).
 # v1.0.0: "Yeni" paketi kaldırıldı (kaynakları assets/source/yeni_pack); Gerçekçi, Retro ve Çizgi Film eklendi
-TEXTURE_PACKS = [("dogal", "Doğal"), ("gercekci", "Gerçekçi"), ("retro", "Retro"), ("cizgi", "Çizgi Film"),
-                 ("klasik", "Klasik")]
+# v1.0.0.2 görünüm sistemi (kullanıcı kararları): oyun içi doku = tarz × çözünürlük (her biri ayrı paket:
+# <tarz> = 16×16, <tarz>_<n>); arayüz teması ayrı (assets/themes/<tema>); birleşik mod ikisini birden ayarlar.
+# Paketler tools/make_appearance.py ile üretilir (CI'da, depoya eklenmez).
+TEXTURE_STYLES = [("klasik", "Klasik"), ("dogal", "Doğal"), ("gercekci", "Gerçekçi"), ("retro", "Retro"),
+                  ("cizgi", "Çizgi Film"), ("kiyamet", "Kıyamet"), ("pastel", "Pastel"),
+                  ("minimalist", "Minimalist"), ("vahsi", "Vahşi"), ("bit8", "8 Bit"),
+                  ("gunduz", "Gündüz (açık)"), ("gece", "Gece (koyu)")]
+RESOLUTIONS = [(8, "8×8"), (16, "16×16"), (32, "32×32"), (48, "48×48"), (64, "64×64")]
+UI_THEMES = [(k, n) for k, n in TEXTURE_STYLES if k != "dogal"]          # Klasik = mevcut arayüz
+# birleşik mod: (ad, arayüz teması, doku tarzı, çözünürlük)
+COMBOS = [(k, n, "klasik" if k == "dogal" else k, k, 48 if k == "gercekci" else 16) for k, n in TEXTURE_STYLES]
+TEXTURE_PACKS = [(k, n) for k, n in TEXTURE_STYLES]                       # eski adlar (16×16)
+THEME_ROOT = os.path.join(ROOT, "assets", "themes")
 _PACK = None
+_THEME = None
+
+
+def pack_name(style, res):
+    return style if int(res) == 16 else "%s_%d" % (style, int(res))
+
+
+def split_pack(pack):
+    """"dogal_32" -> ("dogal", 32); "retro" -> ("retro", 16)."""
+    st, _, r = (pack or "dogal").rpartition("_")
+    if st and r.isdigit():
+        return st, int(r)
+    return pack or "dogal", 16
 
 
 def pack_dir():
@@ -36,13 +60,38 @@ def pack_dir():
     return None
 
 
-def _path(fn):
+def _pack_chain():
+    """Paket klasörü, sonra base.txt'teki paket (32 ve üstünde zemin karoları 16×16 paketinden)."""
     d = pack_dir()
-    if d:
+    out = []
+    while d and d not in out and len(out) < 3:
+        out.append(d)
+        try:
+            with open(os.path.join(d, "base.txt")) as f:
+                b = f.read().strip()
+        except OSError:
+            break
+        d = os.path.join(PACK_ROOT, b) if b and b != "klasik" and os.path.isdir(os.path.join(PACK_ROOT, b)) else None
+    return out
+
+
+def _path(fn):
+    for d in _pack_chain():
         p = os.path.join(d, fn)
         if os.path.exists(p):
             return p
     return os.path.join(SPRITE_DIR, fn)
+
+
+def set_ui_theme(theme):
+    """Arayüz teması (assets/themes/<tema>/ui_*.png); "klasik" ya da eksik dosya: mevcut arayüz."""
+    global _THEME
+    _THEME = theme if theme and theme != "klasik" and os.path.isdir(os.path.join(THEME_ROOT, theme)) else None
+    return _THEME or "klasik"
+
+
+def ui_theme():
+    return _THEME or "klasik"
 PS = 2            # dünya birimi / sanat pikseli
 TPX = 16          # karo başına sanat pikseli
 
@@ -118,18 +167,29 @@ def _load(name):
     return tex
 
 
+def _load_ui(name):
+    tex = CoreImage(ui_path(name)).texture
+    tex.mag_filter = "nearest"
+    tex.min_filter = "nearest"
+    return tex
+
+
 def ui_path(name):
+    if _THEME:
+        p = os.path.join(THEME_ROOT, _THEME, name + ".png")
+        if os.path.exists(p):
+            return p
     return _path(name + ".png")
 
 
 def _hd_names():
     """Kullanıcı sayfalarından gelen yüksek yoğunluklu görseller (ad -> yoğunluk). Dünyada eski boyutta çizilir."""
     out = {}
-    for fn, k in (("hd3.txt", 3),):
+    d = pack_dir()
+    if not d:
+        return out
+    for fn, k in (("hd2.txt", 2), ("hd3.txt", 3), ("hd4.txt", 4)):      # v1.0.0.2: 32 / 48 / 64
         try:
-            d = pack_dir()
-            if not d:
-                break
             with open(os.path.join(d, fn)) as f:
                 for ln in f:
                     if ln.strip():
@@ -182,7 +242,12 @@ class Sprites:
         self.white = Texture.create(size=(1, 1))
         self.white.blit_buffer(b"\xff\xff\xff\xff", colorfmt="rgba", bufferfmt="ubyte")
         self.shadow = self.tex["shadow"]
-        self.ui.update({fn[:-4]: _load(fn[:-4]) for fn in names if fn.startswith("ui_") and fn.endswith(".png")})
+        self.ui.update({fn[:-4]: _load_ui(fn[:-4]) for fn in names if fn.startswith("ui_") and fn.endswith(".png")})
+
+    def reload_ui(self):
+        """Arayüz teması değişince arayüz dokuları yeniden yüklenir."""
+        for name in list(self.ui):
+            self.ui[name] = _load_ui(name)
 
     def size(self, tex):
         k = self.hd.get(id(tex), 1)

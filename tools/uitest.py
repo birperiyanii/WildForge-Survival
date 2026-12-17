@@ -476,6 +476,19 @@ class Tester(main.WildForgeApp):
                 yield from self.T(tb_["dogal"])
                 yield 0.4
                 self.ok("Ayarlar > Doku paketi: Doğal (tek dokunuş)", self.sprites.pack == "dogal")
+                rb_ = p.choice_btns.get("texture_res", {})            # v1.0.0.2 çözünürlük ve birleşik mod
+                if rb_:
+                    if sv_ is not None:
+                        sv_.scroll_to(rb_[32], animate=False)
+                        yield 0.4
+                    yield from self.T(rb_[32])
+                    yield 0.6
+                    self.ok("Ayarlar > Doku çözünürlüğü 32×32", self.sprites.pack == "dogal_32", self.sprites.pack)
+                    yield from self.T(rb_[16])
+                    yield 0.6
+                    self.ok("Ayarlar > Doku çözünürlüğü 16×16", self.sprites.pack == "dogal")
+                self.ok("Ayarlar > Birleşik mod ve Arayüz teması seçenekleri",
+                        len(p.choice_btns.get("combo", {})) == 12 and len(p.choice_btns.get("ui_theme", {})) == 11)
                 if sv_ is not None:
                     sv_.scroll_y = 1
                     yield 0.3
@@ -1837,6 +1850,54 @@ class Tester(main.WildForgeApp):
         yield from self.v060(gs, g)
 
     # ------------------------------------------------------------ v1.0.0: aksesuar, mağaralar, yangın
+    def appearance(self, gs, g):
+        """v1.0.0.2 görünüm sistemi: aynı oyun sahnesi bütün tarzlarda ve birkaç çözünürlükte; arayüz teması."""
+        w_ = g.world
+        p_ = g.player
+        ptx, pty = int(p_.x // 32), int(p_.y // 32)
+        kinds_ = ["workbench", "furnace", "anvil", "chest", "bed", "campfire", "tent", "flower_pot", "feeder",
+                  "lamp", "table", "chair"]
+        for i_, k_ in enumerate(kinds_):
+            tx_, ty_ = ptx - 5 + (i_ % 6) * 2, pty + 2 + (i_ // 6) * 2
+            ob_ = w_.obj_at(tx_, ty_)
+            if ob_ is not None:
+                w_.remove_object(ob_)
+            o_ = w_.place(k_, tx_, ty_)
+            if k_ == "campfire":
+                o_["state"] = "lit"
+        from ui.sprites import pack_name
+        packs_ = [pack_name(s_, 16) for s_ in ("klasik", "dogal", "gercekci", "retro", "cizgi", "kiyamet", "pastel",
+                                                "minimalist", "vahsi", "bit8", "gunduz", "gece")]
+        packs_ += ["bit8_8", "retro_32", "gercekci_48", "cizgi_64"]
+        for pk_ in packs_:
+            self.set_setting("texture_pack", pk_)
+            yield 0.9
+            Window.screenshot(name=os.path.join(OUT, "pack_%s%s.png" % (pk_, TAG)))
+            self.ok("Doku paketi oyunda: %s" % pk_, self.sprites.pack == pk_, self.sprites.pack)
+        hd_ = self.sprites.hd.get(id(self.sprites.tex.get("workbench")), 1)
+        self.ok("64×64 paket 4× yoğunlukta yüklendi", hd_ == 4, str(hd_))
+        self.set_setting("texture_pack", "dogal")
+        yield 0.6
+        self.set_setting("ui_theme", "kiyamet")              # arayüz teması oyun sürerken
+        yield 1.5
+        gs2 = self.game_screen
+        yield from self.T(gs2.btn_pause)
+        yield 1.0
+        Window.screenshot(name=os.path.join(OUT, "theme_kiyamet_pause%s.png" % TAG))
+        from ui.sprites import ui_theme
+        self.ok("Arayüz teması Kıyamet (oyun sürüyor)", ui_theme() == "kiyamet" and self.game_screen.game is g)
+        m_ = None
+        from kivy.uix.modalview import ModalView
+        for w in Window.children:
+            if isinstance(w, ModalView):
+                m_ = w
+        if m_ is not None:
+            m_.dismiss()
+            yield 0.5
+        self.set_setting("ui_theme", "klasik")
+        yield 1.5
+        self.ok("Arayüz teması Klasik'e döndü", ui_theme() == "klasik")
+
     def v100(self, gs, g, shot, close_modal):
         from game.entities import Animal
         from game.config import TILE
@@ -2026,6 +2087,7 @@ class Tester(main.WildForgeApp):
         gs.relayout()
         yield 0.3
         yield from self.v100(gs, g, shot, close_modal)
+        yield from self.appearance(self.game_screen, g)
         # ---- Acımasız: oyun bitti > Yeni Koşu
         g.rules = rules_for("brutal", g.options)
         g.mode = "brutal"

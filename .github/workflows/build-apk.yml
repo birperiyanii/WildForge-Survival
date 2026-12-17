@@ -22,6 +22,10 @@ jobs:
         with:
           distribution: temurin
           java-version: "17"
+      - name: Doku paketleri ve arayüz temaları (v1.0.0.2, üretilir)
+        run: |
+          pip install -q numpy opencv-python-headless pillow
+          python tools/make_appearance.py | tail -3
       - name: Sistem paketleri
         run: |
           sudo apt-get update

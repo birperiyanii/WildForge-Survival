@@ -5,9 +5,9 @@ package.domain = org.wildforge
 source.dir = .
 source.include_exts = py,png,jpg,kv,atlas,json,wav,bin,ttf,otf,txt
 source.exclude_dirs = tests,bin,.buildozer,tools,.github,shots,assets/source
-version = 1.0.0.4
+version = 1.0.0.4.1
 # v1.0.0.4: 4 parçalı sürüm otomatik hesapta versionCode'yu sınırı aşıyor; elle geçerli değer veriliyor.
-android.numeric_version = 102410004
+android.numeric_version = 1024100041
 requirements = python3,kivy==2.3.0
 orientation = landscape
 presplash.filename = %(source.dir)s/assets/branding/presplash.png

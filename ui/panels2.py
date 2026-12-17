@@ -371,8 +371,9 @@ class MapPanel(RefPanel):
             kind_ = "danger" if self.mode == "danger" else "custom"
             n = sum(1 for m in g.map_markers if m["kind"] == kind_) + 1
             if g.add_marker(("Tehlike %d" if kind_ == "danger" else "İşaret %d") % n, kind_, tx, ty, layer=self.layer):
+                rx_, ry_ = self._rel(tx, ty)
                 g.msg("Haritaya %s bırakıldı (X %d, Y %d)." % (
-                    ("tehlike işareti" if kind_ == "danger" else "işaret"),) + tuple(self._rel(tx, ty)), 2)
+                    "tehlike işareti" if kind_ == "danger" else "işaret", rx_, ry_), 2)
             self.mode = None
             self.set_mode(None) if False else self._refresh_mode()
         elif self.mode == "erase":

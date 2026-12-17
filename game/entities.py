@@ -540,6 +540,14 @@ class AnimalManager(EcoMixin):
         if abs(a.vx) + abs(a.vy) > 1:
             a.anim += dt * (4 + math.hypot(a.vx, a.vy) / 30)
 
+    def _chase(self, a, tx, ty, speed):
+        """v1.1.1: kovalayan canlı engelin (duvar, ev, kaya) etrafından A* ile dolaşır (önceden düz çizgide
+        takılıyordu). Görüş açıksa doğrudan gider; yol arama saniyede en çok birkaç kez yapılır."""
+        if not a.ambient and a.spec.get("ai") not in ("flyer",):
+            from .pathfind import waypoint
+            tx, ty = waypoint(self.game.world, a, tx, ty, self.game.play_time, radius=18)
+        self._set_vel(a, tx - a.x, ty - a.y, speed)
+
     def _set_vel(self, a, dx, dy, speed):
         d = math.hypot(dx, dy)
         if d < 0.001:
@@ -681,7 +689,7 @@ class AnimalManager(EcoMixin):
         a.state = "chase"
         if self._styled(a, p):
             return
-        self._set_vel(a, p.x - a.x, p.y - a.y, a.spec["run"])
+        self._chase(a, p.x, p.y, a.spec["run"])
         reach = a.radius + p.radius + 6
         if _dist2(a.x, a.y, p.x, p.y) < reach * reach:
             a.vx *= 0.2
@@ -746,7 +754,7 @@ class AnimalManager(EcoMixin):
             if dist < 130:
                 self._set_vel(a, a.x - p.x, a.y - p.y, a.spec["run"] * 0.8)
             elif dist > 240:
-                self._set_vel(a, p.x - a.x, p.y - a.y, a.spec["run"])
+                self._chase(a, p.x, p.y, a.spec["run"])
             else:
                 a.vx = a.vy = 0.0
             if a.attack_cd <= 0 and dist < 280:
@@ -826,7 +834,7 @@ class AnimalManager(EcoMixin):
             a.foe = None
             return False
         a.state = "chase"
-        self._set_vel(a, t.x - a.x, t.y - a.y, a.spec["run"])
+        self._chase(a, t.x, t.y, a.spec["run"])
         reach = a.radius + 14
         if _dist2(a.x, a.y, t.x, t.y) < reach * reach:
             a.vx *= 0.2

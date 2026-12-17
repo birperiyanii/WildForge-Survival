@@ -290,6 +290,28 @@ class VillageBlocked(unittest.TestCase):
         self.assertTrue(w.obj_at(fx, fy)["id"].startswith("v:"))
 
 
+class CreaturePathfinding(unittest.TestCase):
+    def test_predator_goes_around_wall(self):
+        import math
+        g = fresh()
+        clear_around(g, g.player.x, g.player.y, 12)
+        p = g.player
+        tx, ty = int(p.x // TILE), int(p.y // TILE)
+        for x in range(tx - 4, tx + 5):
+            g.world.place("boulder", x, ty + 3)
+        wolf = Animal("wolf", (tx + 0.5) * TILE, (ty + 6.5) * TILE, g.rng)
+        wolf.angry = 20
+        g.animals.animals.append(wolf)
+        p.max_health = p.health = 10 ** 6
+        best = 1e9
+        for _ in range(150):
+            p.invuln = 0
+            g.update(0.1)
+            best = min(best, math.hypot(wolf.x - p.x, wolf.y - p.y))
+            p.x, p.y = (tx + 0.5) * TILE, (ty + 0.5) * TILE
+        self.assertLess(best, 60)
+
+
 class GuestLook(unittest.TestCase):
     def test_guest_look_reaches_host_and_back(self):
         mp = MP()

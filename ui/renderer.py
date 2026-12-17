@@ -460,6 +460,11 @@ class WorldView(Widget):
             tex = self._text_tex(text)
             tw, th = tex.width / 2 / self._dk(tex), tex.height / 2 / self._dk(tex)
             xp.draw(tex, x - tw / 2, y, tw, th, (1, 1, 1, min(1, ttl * 2)))
+        tt = getattr(self, "tut_target", None)                     # v1.1.1 öğretici oku (hedefin üstünde zıplar)
+        arr = self.sprites.tex.get("tut_arrow") if tt is not None else None
+        if arr is not None:
+            bob = abs(math.sin(g.play_time * 4.0)) * 8
+            xp.draw(arr, tt[0] - 9, tt[1] + 26 + bob, 18, 22, (1, 1, 1, 0.95))
         xp.end()
 
         self._draw_darkness(g)

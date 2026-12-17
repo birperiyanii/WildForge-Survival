@@ -102,6 +102,11 @@ class GameScreen(Screen):
                              outline_width=2, outline_color=(0, 0, 0, 1))      # v1.1.1 açıklamalı alt yazı
         self.cap_lbl.bind(size=lambda l, s_: setattr(l, "text_size", s_))
         root.add_widget(self.cap_lbl)
+        self.tut_lbl = Label(text="", font_size=sp(14), size_hint=(None, None), size=(dp(520), dp(48)),
+                             halign="center", valign="middle", markup=True, color=(1, 0.95, 0.8, 1),
+                             outline_width=2, outline_color=(0, 0, 0, 1))         # v1.1.1 öğretici görev
+        self.tut_lbl.bind(size=lambda l, s_: setattr(l, "text_size", s_))
+        root.add_widget(self.tut_lbl)
         # sağ üst: düğmeler, gün/saat plakası, mini harita, koordinat
         # v0.4.1: ekipman artık çantanın içinde (özel yuvalar); ekranda ayrı tuş yok
         self.btn_journal = IconButton("book", "Günlük", kind="wood", size_hint=(None, None))
@@ -255,6 +260,7 @@ class GameScreen(Screen):
         self.boss_bar.pos = (W * 0.3, H * 0.74)
         self.fps_lbl.pos = (W / 2 - dp(40), H - dp(20))
         self.cap_lbl.pos = (W - dp(312), H * 0.30)
+        self.tut_lbl.pos = (W / 2 - dp(260), H - dp(96))
         self.apply_layout(self.layout)
 
     def apply_layout(self, lay):
@@ -1039,6 +1045,7 @@ class GameScreen(Screen):
             txt = ""
         if self.cap_lbl.text != txt:
             self.cap_lbl.text = txt
+        self._tutorial_tick()
         if g.inventory.version != self._inv_version or g.hotbar_index != self._hot_index:
             self._inv_version = g.inventory.version
             self._hot_index = g.hotbar_index
@@ -1109,6 +1116,48 @@ class GameScreen(Screen):
             elif name == "enter" and self.game.build is not None:
                 self.build_bar._confirm()
         return False
+
+    def _tutorial_tick(self):
+        """v1.1.1 Öğretici mod: sıradaki görev üstte; tamamlanınca bir sonrakine geçer; ok hedefin üstünde."""
+        g = self.game
+        st = self.app.settings
+        view = self.view
+        if g is None or not st.get("tutorial", True) or g.rules.get("creative") or getattr(g, "is_client", False) \
+                or getattr(g.player, "ghost", False) or self.panel is not None:
+            if self.tut_lbl.text:
+                self.tut_lbl.text = ""
+            view.tut_target = None
+            return
+        import time as _t
+        now = _t.time()
+        if now - getattr(self, "_tut_t", 0) < 0.5:
+            return
+        self._tut_t = now
+        from game import tutorial as TU
+        from ui.i18n import T
+        done = list(st.get("tutorial_done") or [])
+        step = TU.current(done)
+        if step is None:
+            if self.tut_lbl.text:
+                self.tut_lbl.text = ""
+            view.tut_target = None
+            return
+        prog = min(step["goal"], int(step["prog"](g)))
+        if prog >= step["goal"]:
+            done.append(step["id"])
+            self.app.set_setting("tutorial_done", done)
+            g.msg(T("Öğretici: görev tamam!") + " ✓ " + T(step["text"]), 3)
+            g.sound("achievement")
+            nxt = TU.current(done)
+            if nxt is None:
+                g.msg(T("Öğretici bitti. Artık kendi başınasın!"), 4)
+            return
+        i = [s_["id"] for s_ in TU.STEPS].index(step["id"]) + 1
+        txt = "[b]%s %d/%d:[/b] %s  [color=ffd27a](%d/%d)[/color]\n[size=%d][color=e6dcc4]%s[/color][/size]" % (
+            T("Öğretici"), i, len(TU.STEPS), T(step["text"]), prog, step["goal"], int(sp(12)), T(step["hint"]))
+        if self.tut_lbl.text != txt:
+            self.tut_lbl.text = txt
+        view.tut_target = TU.target_point(g, step)
 
     @property
     def dpad(self):

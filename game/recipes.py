@@ -44,7 +44,7 @@ RECIPES = [
      "station": "workbench", "time": 8.0},
     {"id": "rail_stop", "out": "rail_stop", "n": 1, "needs": {"wood": 3, "stone": 2}, "station": "workbench", "time": 2.0},
     {"id": "miner_lantern", "out": "miner_lantern", "n": 1, "needs": {"coal": 3, "copper_ore": 2, "wood": 2},
-     "station": "workbench", "time": 4.0, "hidden": True},
+     "station": "workbench", "time": 4.0, "hidden": True, "tier": 1},   # v1.0.1: ilk öğrenilen gizli tarif (açık kademe)
     {"id": "wooden_bowl", "out": "wooden_bowl", "n": 1, "needs": {"wood": 2}, "station": "workbench", "time": 1.5},
 ]
 

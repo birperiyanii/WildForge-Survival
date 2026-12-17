@@ -19,6 +19,7 @@ from kivy.uix.floatlayout import FloatLayout
 from kivy.uix.image import Image
 from kivy.uix.label import Label
 from kivy.uix.modalview import ModalView
+from kivy.uix.stencilview import StencilView
 from kivy.uix.widget import Widget
 
 from game.character import (BEARDS, BEARD_NAMES, EYE_TYPES, EYE_TYPE_NAMES, PANTS_STYLES, PANTS_NAMES, POSES,
@@ -104,7 +105,7 @@ def draw_look(canvas, sprites, look, d, x, y, s, head_only=False, f=0):
                 Rectangle(texture=tex, pos=(x, y), size=(16 * s, 24 * s))
 
 
-class Preview(Widget):
+class Preview(StencilView):
     """Orman zemini + taş platform + 4 yön (ön, sağ, arka, sol)."""
 
     def __init__(self, panel, **kw):
@@ -164,18 +165,18 @@ class HeadIcon(ButtonBehavior, Widget):
         look = dict(g.look, hair=self.style, hat="none", beard="none")
         sel = g.look["hair"] == self.style
         ok = g.cosmetic_unlocked(self.style)
-        self.canvas.before.clear()
+        self.canvas.before.clear()                   # çocuk etiket ana tuvalde: yalnız before/after temizlenir
+        self.canvas.after.clear()
         with self.canvas.before:
             Color(0x3A / 255., 0x21 / 255., 0x10 / 255., 0.9)
             Rectangle(pos=self.pos, size=self.size)
             Color(*(GOLD if sel else (0x9E / 255., 0x6E / 255., 0x38 / 255., 1)))
             Line(rectangle=(self.x + 1, self.y + 1, self.width - 2, self.height - 2), width=2.2 if sel else 1.1)
-        self.canvas.clear()
         s = min(self.width * 0.62 / 16, self.height * 0.62 / 13)
-        draw_look(self.canvas, p.screen.sprites, look, "down", self.center_x - 8 * s, self.y + self.height * 0.3, s,
-                  head_only=True)
+        draw_look(self.canvas.before, p.screen.sprites, look, "down", self.center_x - 8 * s,
+                  self.y + self.height * 0.3, s, head_only=True)
         if not ok:
-            with self.canvas:
+            with self.canvas.after:
                 Color(0, 0, 0, 0.45)
                 Rectangle(pos=self.pos, size=self.size)
         self.lbl.font_size = self.height * 0.2
@@ -377,8 +378,11 @@ class CharacterPanel(ModalView):
                 bgr = Rectangle()
                 Color(0x4A / 255., 0x25 / 255., 0x11 / 255., 0.35)
                 bgl = Line(width=1)
-            bg.bind(pos=lambda w, v, r=bgr, l=bgl: (setattr(r, "pos", w.pos), setattr(l, "points", (w.x, w.y, w.right, w.y))),
-                    size=lambda w, v, r=bgr, l=bgl: (setattr(r, "size", w.size), setattr(l, "points", (w.x, w.y, w.right, w.y))))
+            def upd_bg(w, *a, r=bgr, l=bgl):
+                r.pos, r.size = w.pos, w.size
+                l.points = (w.x, w.y, w.right, w.y)
+            bg.bind(pos=upd_bg, size=upd_bg)
+            upd_bg(bg)
             self.row_bg[key] = (bgc, tab)
             self.place(Image(source=ui_path("ui_ic_" + icon), allow_stretch=True), 552, y + 2, 22, 22)
             self.place(self._lbl(label, 15.5, CREAM), 582, y, 232, h)
@@ -425,6 +429,7 @@ class CharacterPanel(ModalView):
             Color(0x4A / 255., 0x25 / 255., 0x11 / 255., 1)
             lr = Rectangle()
         line.bind(pos=lambda w, v: setattr(lr, "pos", w.pos), size=lambda w, v: setattr(lr, "size", w.size))
+        lr.pos, lr.size = line.pos, line.size
         self.place(Image(source=ui_path("ui_ic_chest"), allow_stretch=True), 552, 620, 24, 24)
         self.place(self._lbl("Başlangıç Eşyası", 16, CREAM), 582, 618, 232, 28)
         b1 = self.place(IB("", "<", kind="wood"), 818, 619, 24, 26)
@@ -570,8 +575,8 @@ class CharacterPanel(ModalView):
         si = look.get("start_item")
         given = getattr(g, "start_item_given", False)
         self.vals["start_item"].text = START_NAMES.get(si, si)
-        self.start_note.text = ("Bu dünyada başlangıç eşyası verildi; değiştirmek yeni eşya vermez." if given else
-                                "Seçilen başlangıç eşyası envanterinize eklenir (Kaydet ve Oyna).")
+        self.start_note.text = ("Bu dünyada verildi (dünya başına bir kez)." if given else
+                                "Seçilen başlangıç eşyası envanterinize eklenir.")
         self.armor_btn.text = "Zırhı Göster: %s" % ("Açık" if look.get("armor", True) else "Kapalı")
         self.armor_btn.restyle("green" if look.get("armor", True) else "wood")
         self.info.text = ("Kilitli görünüm: %d. Başarımlar ve üretilen kıyafetler (hasır şapka, kâşif ceketi, "

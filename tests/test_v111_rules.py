@@ -395,6 +395,70 @@ class Pollution(unittest.TestCase):
         self.assertGreaterEqual(g.pollution_at(p.x, p.y), 4.0)
 
 
+class Crane(unittest.TestCase):
+    def test_crane_moves_items_between_layers(self):
+        g = fresh()
+        g.unlocked = set(getattr(g, "unlocked", set())) | {1}
+        tx, ty = g.front_tile()
+        o = g.world.place("crane", tx, ty)
+        inv = g.chest_inventory(o)
+        self.assertEqual(inv.size, 8)
+        inv.add("wood", 30)
+        g.store_chest(o, inv)
+        self.assertEqual(g.crane_send(o, -1), 0)          # yüzeyin üstü yok
+        self.assertEqual(g.crane_send(o, 1), 1)
+        self.assertFalse(any(g.chest_inventory(o).slots))
+        dst = g.get_layer(1)
+        o2 = dst.obj_at(tx, ty)
+        self.assertEqual(o2["kind"], "crane")
+        self.assertEqual(g.chest_inventory(o2).count("wood"), 30)
+        g2 = Game.from_save(g.to_save())                    # kayıtta kalır
+        o3 = g2.get_layer(1).obj_at(tx, ty)
+        self.assertEqual(g2.chest_inventory(o3).count("wood"), 30)
+
+    def test_recipe_exists(self):
+        from game.recipes import RECIPE_BY_ID
+        self.assertEqual(RECIPE_BY_ID["crane"]["station"], "workbench")
+
+
+class GuestNpc(unittest.TestCase):
+    def test_guest_talks_and_trades(self):
+        from test_v040 import to_village
+        mp = MP()
+        try:
+            g = mp.g
+            to_village(g)
+            n = next(x for x in g.active_npcs if x.d.get("stock"))
+            gp = mp.gstate("player")
+            gp.x, gp.y = n.x - 20, n.y
+            gp.dir, gp.facing, gp.action_cd = "right", (1, 0), 0
+            n.state, n.inside = "idle", False
+            mp.host._rpc("interact", [])
+            self.assertTrue(mp.until(lambda: getattr(mp.cg, "guest_npc", None)))
+            snap = mp.cg.guest_npc
+            self.assertEqual(snap["id"], n.id)
+            self.assertTrue(snap["text"])
+            topics = [t for _l, t in snap["opts"]]
+            self.assertIn("trade", topics)
+            self.assertNotIn("work", topics)             # görevler Host'a özel
+            mp.cg.guest_npc = None
+            mp.gstate("inventory").add("coin", 500)
+            gp.x, gp.y = n.x - 20, n.y
+            mp.cg.npc_action("trade", n.id)
+            self.assertTrue(mp.until(lambda: getattr(mp.cg, "guest_npc", None)))
+            self.assertEqual(mp.cg.guest_npc["mode"], "trade")
+            mp.cg.guest_npc = None
+            item = n.d["stock"][0][0]
+            before = mp.gstate("inventory").count(item)
+            gp.x, gp.y = n.x - 20, n.y
+            mp.cg.npc_action("buy", n.id, 0)
+            self.assertTrue(mp.until(lambda: getattr(mp.cg, "guest_npc", None)))
+            self.assertEqual(mp.gstate("inventory").count(item), before + 1)
+            self.assertLess(mp.gstate("inventory").count("coin"), 500)
+        finally:
+            mp.close()
+
+
 class GuestLook(unittest.TestCase):
     def test_guest_look_reaches_host_and_back(self):
         mp = MP()

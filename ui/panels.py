@@ -610,21 +610,30 @@ class ChestPanel(BasePanel):
         super().__init__(screen, **kw)
         self.chest = chest
         self.chest_inv = self.game.chest_inventory(chest)
-        self.root_box.add_widget(title_label("Sandık  —  dokunduğun yığın karşı tarafa aktarılır"))
+        crane = chest.get("kind") == "crane"                  # v1.1.1 vinç: aynı pencere + gönder düğmeleri
+        self.root_box.add_widget(title_label(("Vinç" if crane else "Sandık") +
+                                             "  —  dokunduğun yığın karşı tarafa aktarılır"))
         body = BoxLayout(spacing=dp(16))
         left = BoxLayout(orientation="vertical")
         left.add_widget(Label(text="Envanterin", size_hint_y=None, height=dp(22), bold=True))
         self.pgrid = GridLayout(cols=6, spacing=dp(5))
         left.add_widget(self.pgrid)
         right = BoxLayout(orientation="vertical", size_hint_x=0.55)
-        right.add_widget(Label(text="Sandık (12 yuva)", size_hint_y=None, height=dp(22), bold=True))
+        right.add_widget(Label(text="%s (%d yuva)" % ("Vinç" if crane else "Sandık", self.chest_inv.size),
+                               size_hint_y=None, height=dp(22), bold=True))
         self.cgrid = GridLayout(cols=4, spacing=dp(5))
         right.add_widget(self.cgrid)
         right.add_widget(Widget(size_hint_y=0.33))
         body.add_widget(left)
         body.add_widget(right)
         self.root_box.add_widget(body)
-        self.root_box.add_widget(self.close_row())
+        extra = []
+        if crane and not getattr(self.game, "is_client", False):
+            for txt, stp in (("Yukarı gönder", -1), ("Aşağı gönder", 1)):
+                b = flat_button(txt, style="green")
+                b.bind(on_release=lambda *_a, stp=stp: self._crane(stp))
+                extra.append(b)
+        self.root_box.add_widget(self.close_row(extra))
         self.pslots, self.cslots = [], []
         for i in range(self.game.inventory.size):
             s = SlotView(screen.sprites, index=i)
@@ -637,6 +646,13 @@ class ChestPanel(BasePanel):
             self.cgrid.add_widget(s)
             self.cslots.append(s)
         self.bind(on_dismiss=lambda *a: self._save())
+        self.refresh()
+
+    def _crane(self, step):
+        self._save()
+        self.game.crane_send(self.chest, step)
+        self.chest_inv = self.game.chest_inventory(self.chest)
+        self.game.open_chest = self.chest
         self.refresh()
 
     def _save(self):

@@ -620,7 +620,53 @@ class HostSession:
            # v1.1.0 savaş ve büyü (Host doğrular ve uygular)
            "cast": (str,), "power": (), "target": (), "spell_up": (str, str), "quick": (int, str),
            "socket": (list, int), "unsocket": (list, int), "quality": (list,), "block": (int,),
-           "look": (list,)}                                   # v1.1.1 misafirin karakter görünümü
+           "look": (list,),                                   # v1.1.1 misafirin karakter görünümü
+           "npc": (str, str, int)}                            # v1.1.1 misafir köylü konuşması/ticaret
+
+    GUEST_TOPICS = ("greet", "chat", "self", "news", "gift", "trade", "bye")
+
+    def _npc_snap(self, g, npc, topic):
+        """Misafir için köylü penceresi: konuşma metni + seçenekler + (ticaret) stok ve fiyatlar.
+        Görevler ve köy yönetimi Host'a özel kalır (dünya geneli kayıtlar)."""
+        from ..npcs import PROFS, tier, TIER_NAMES, buy_price, will_buy
+        d = npc.d
+        snap = {"kind": "npc", "id": npc.id, "name": npc.name, "prof": npc.prof,
+                "pname": PROFS[npc.prof]["name"], "rel": TIER_NAMES[tier(d["friend"])],
+                "friend": round(d["friend"], 1), "mode": "talk"}
+        if topic == "trade":
+            st = g.vstates[d["vid"]]
+            snap["mode"] = "trade"
+            snap["stock"] = [[it, left, buy_price(it, st["level"], d["friend"])] for it, left in (d.get("stock") or [])]
+            snap["sell"] = sorted({i for i, s_ in enumerate(g.inventory.slots) if s_ and len(s_) <= 2 and will_buy(d, s_[0])})
+            snap["purse"] = d.get("purse", 0)
+            return snap
+        text, opts = g.talk(npc, topic)
+        if topic == "bye" or (not opts and not text):
+            return {"kind": "npc", "id": npc.id, "mode": "close"}
+        snap["text"] = text
+        snap["opts"] = [[lbl, t] for lbl, t in opts if t in self.GUEST_TOPICS]
+        return snap
+
+    def _npc_rpc(self, g, a, topic, nid, arg):
+        npc = g.npc_by_id(nid)
+        if npc is None or npc not in g.active_npcs or npc.inside:
+            return
+        p = a.state["player"]
+        if (npc.x - p.x) ** 2 + (npc.y - p.y) ** 2 > 90 ** 2:     # uzaklaştıysa pencere kapanır
+            self._npc_ui = {"kind": "npc", "id": nid, "mode": "close"}
+            return
+        with g.acting(a):
+            if topic == "buy":
+                ok, m = g.trade_buy(npc, arg) if arg >= 0 else (False, "")
+                m and g.msg(m, 2)
+                self._npc_ui = self._npc_snap(g, npc, "trade")
+            elif topic == "sell":
+                if 0 <= arg < g.inventory.size and g.inventory.slots[arg]:
+                    ok, m = g.trade_sell(npc, arg, 1)
+                    m and g.msg(m, 2)
+                self._npc_ui = self._npc_snap(g, npc, "trade")
+            elif topic in self.GUEST_TOPICS:
+                self._npc_ui = self._npc_snap(g, npc, topic)
 
     def _rpc(self, name, args):
         g = self.g
@@ -664,9 +710,18 @@ class HostSession:
                 if conv[0] in ("give", "heal") and (conv[0] != "give" or 0 <= conv[1] < inv_n):
                     g.coop_action(conv[0], conv[1])
                 return
+            if name == "npc":
+                self._npc_rpc(g, a, *conv)
+                return
             if name == "interact":
                 if self._interact_allowed():
                     g.interact()
+                    req = g.ui_request
+                    if req and req[0] == "npc":            # v1.1.1 köylü penceresi misafire gönderilir
+                        g.ui_request = None
+                        npc = g.npc_by_id(req[1])
+                        if npc is not None:
+                            self._npc_ui = self._npc_snap(g, npc, "greet")
             elif name == "use_selected":
                 it = g.selected_item()
                 if it and ITEMS[it]["cat"] == "placeable" and not perms["build"]:
@@ -941,6 +996,9 @@ class HostSession:
         elif st["open_craft"]:
             ui = {"kind": "craft", "station": st["open_craft"] if isinstance(st["open_craft"], str) else ""}
             st["open_craft"] = False
+        if getattr(self, "_npc_ui", None):                   # v1.1.1 köylü penceresi
+            ui = self._npc_ui
+            self._npc_ui = None
         if ui:
             me["ui"] = ui
         # dünya geneli

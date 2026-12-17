@@ -691,6 +691,11 @@ class GameScreen(Screen):
                 self.open_panel(CraftPanel(self, station=st))
             elif getattr(g, "ui_request", None):
                 self._ui_request(g)
+            elif getattr(g, "guest_npc", None):              # v1.1.1 misafir köylü penceresi
+                snap, g.guest_npc = g.guest_npc, None
+                if snap.get("mode") != "close":
+                    from ui.guestnpc import GuestNpcPanel
+                    self.open_panel(GuestNpcPanel(self, snap))
             self.autosave_t += dt
             iv_ = self.app.settings.get("autosave_min", 1.5)                # v1.1.1 Genel ayar (dk; 0 = kapalı)
             if iv_ and self.autosave_t >= float(iv_) * 60.0 and not g.dead:

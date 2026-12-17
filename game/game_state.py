@@ -67,10 +67,11 @@ from .deep_sleep import DeepSleepMixin                                      # v1
 from .ghost import GhostMixin                                               # v1.1.1
 from .tnt import TntMixin                                                   # v1.1.1
 from .pollution import PollutionMixin                                       # v1.1.1
+from .crane import CraneMixin                                               # v1.1.1 vinç
 
 class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, VillageMixin, SeasonMixin, FarmMixin,
            FishingMixin, ExploreMixin, ProgressMixin, TransportMixin, CreativeMixin, PetGearMixin, CoopMixin, WildfireMixin,
-           CharacterMixin, CombatExtMixin, MagicMixin, CombatAdvMixin, DeepSleepMixin, GhostMixin, TntMixin, PollutionMixin):
+           CharacterMixin, CombatExtMixin, MagicMixin, CombatAdvMixin, DeepSleepMixin, GhostMixin, TntMixin, PollutionMixin, CraneMixin):
     def __init__(self, seed=None, mode="infinite", name=None, options=None):
         self.seed = parse_seed(seed)
         self.mode = mode if mode in MODES else "infinite"
@@ -815,6 +816,12 @@ class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, Villa
             self.disembark()
             return
         # v0.4.0: önündeki NPC ile konuş, evcil hayvanınla etkileşime geç
+        if getattr(self, "is_guest_turn", False):        # v1.1.1 misafir de köylüyle konuşur / ticaret yapar
+            npc = self.npc_in_front()
+            if npc is not None:
+                self.ui_request = ("npc", npc.id)
+                p.action_cd = 0.4
+                return
         if not getattr(self, "is_guest_turn", False):
             npc = self.npc_in_front()
             if npc is not None:

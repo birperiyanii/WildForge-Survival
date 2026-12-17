@@ -200,6 +200,8 @@ class ClientGame(Game):
                     self.open_campfire = obj
             elif ui.get("kind") == "craft":
                 self.open_craft = ui.get("station") or True
+            elif ui.get("kind") == "npc":                      # v1.1.1 köylü konuşması / ticaret
+                self.guest_npc = ui
         if isinstance(m.get("mk"), list):                     # v1.0.0 ortak harita işaretleri
             own = [x for x in self.map_markers if not x.get("shared")]
             for row in m["mk"][:40]:
@@ -363,6 +365,10 @@ class ClientGame(Game):
     def _rpc(self, m, *a):
         self.session.rpc(m, *a)
         return True
+
+    def npc_action(self, topic, nid, arg=0):
+        """v1.1.1: misafirin köylü konuşması/ticaret isteği (Host doğrular, cevabı pencereye gelir)."""
+        return self._rpc("npc", str(topic), str(nid), int(arg))
 
     def send_look(self):
         """v1.1.1: kendi karakter görünümünü Host'a gönderir (diğer oyuncular seni böyle görür)."""

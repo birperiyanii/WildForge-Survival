@@ -362,6 +362,39 @@ class PetDeath(unittest.TestCase):
         self.assertEqual(RECIPE_BY_ID["revive_potion"]["station"], "alchemy")
 
 
+class Pollution(unittest.TestCase):
+    def test_sources_cleanup_effects_save(self):
+        g = fresh()
+        p = g.player
+        tx, ty = int(p.x // TILE), int(p.y // TILE)
+        for _ in range(20):
+            g.on_tree_felled(tx, ty)
+        g.pollute(tx, ty, 40)
+        self.assertGreater(g.pollution_at(p.x, p.y), 60)
+        self.assertGreater(g.pollution_factor(p.x, p.y), 0.4)
+        before = g.pollution_at(p.x, p.y)
+        g.update_pollution(60.0)
+        self.assertAlmostEqual(g.pollution_at(p.x, p.y), before - 1.5, delta=0.01)
+        g2 = Game.from_save(g.to_save())
+        self.assertAlmostEqual(g2.pollution_at(p.x, p.y), g.pollution_at(p.x, p.y), delta=0.11)
+        # fidan dik: bölge temizlenir, bir günde ağaç olur
+        g.inventory.add("acorn", 1)
+        g.hotbar_index = [i for i, s_ in enumerate(g.inventory.slots) if s_ and s_[0] == "acorn"][0]
+        p.dir, p.facing = "up", (0.0, 1.0)
+        v0 = g.pollution_at(p.x, p.y)
+        self.assertTrue(g.plant_sapling())
+        self.assertLess(g.pollution_at(p.x, p.y), v0)
+        ftx, fty = g.front_tile()
+        self.assertEqual(g.world.obj_at(ftx, fty)["kind"], "stump")
+
+    def test_furnace_pollutes(self):
+        g = fresh()
+        p = g.player
+        g.craft_queue = [["smelt_iron_ingot", 0.0]]
+        g.update_crafting(0.1)
+        self.assertGreaterEqual(g.pollution_at(p.x, p.y), 4.0)
+
+
 class GuestLook(unittest.TestCase):
     def test_guest_look_reaches_host_and_back(self):
         mp = MP()

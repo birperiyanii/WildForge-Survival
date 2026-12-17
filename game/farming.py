@@ -311,6 +311,8 @@ class FarmMixin:
             rate *= fit * (1.0 if watered else 0.2) * (1.5 if d.get("f", 0) > 0 else 1.0)
             rate *= 0.3 if d.get("sick") else 1.0
             rate *= ck * gn.get("grow", 1.0)
+            if hasattr(self, "pollution_factor"):                         # v1.1.1 kirli bölgede yavaş büyür
+                rate *= 1.0 - 0.5 * self.pollution_factor((o["tx"] + 0.5) * TILE, (o["ty"] + 0.5) * TILE)
             before = stage_of(d["g"])
             d["g"] = min(1.0, d["g"] + rate * el)
             if not watered and not d.get("sick") and d["g"] < 1.0 and \

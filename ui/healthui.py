@@ -153,6 +153,11 @@ class HealthPanel(RefPanel):
             conds.append((spec["name"] + (" (sarıldı)" if stt.get("treated") else ""), "Tedavi: " + cure))
         for d in h.derived():
             conds.append((DERIVED[d], ""))
+        pf = self.game.pollution_factor(self.game.player.x, self.game.player.y) \
+            if hasattr(self.game, "pollution_factor") else 0.0
+        if pf > 0:                                                 # v1.1.1 kirlilik
+            conds.append(("Kirli bölge (%%%d)" % int(self.game.pollution_at(self.game.player.x, self.game.player.y)),
+                          "Ekinler yavaş büyür, ham su daha kirli. Fidan dik ya da uzak dur."))
         if getattr(self.game, "ds_on", False):                    # v1.1.0 derin uyku
             conds.append(("Derin uyku", "Açlık ve susuzluk durdu; hareket edince uyanırsın."))
         from game.combat_ext import STATUS as _ST                 # v1.1.0 savaş durum etkileri

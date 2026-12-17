@@ -200,6 +200,7 @@ class UndergroundMixin:
             if obj["hp"] <= 0:
                 lo, hi = o["drop"]
                 self.drop_items({ore: self.rng.randint(lo, hi)}, cx, cy)
+                self.pollute(obj["tx"], obj["ty"], 0.6)          # v1.1.1 kirlilik (yalnız yüzeyde sayılır)
                 if self.rng.random() < 0.5:
                     self.drop_items({"stone": 1}, cx, cy)
                 self.world.remove_object(obj)        # damar tükendi (kayda geçer)

@@ -66,10 +66,11 @@ DIRS = {"up": (0, 1), "down": (0, -1), "left": (-1, 0), "right": (1, 0)}
 from .deep_sleep import DeepSleepMixin                                      # v1.1.0
 from .ghost import GhostMixin                                               # v1.1.1
 from .tnt import TntMixin                                                   # v1.1.1
+from .pollution import PollutionMixin                                       # v1.1.1
 
 class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, VillageMixin, SeasonMixin, FarmMixin,
            FishingMixin, ExploreMixin, ProgressMixin, TransportMixin, CreativeMixin, PetGearMixin, CoopMixin, WildfireMixin,
-           CharacterMixin, CombatExtMixin, MagicMixin, CombatAdvMixin, DeepSleepMixin, GhostMixin, TntMixin):
+           CharacterMixin, CombatExtMixin, MagicMixin, CombatAdvMixin, DeepSleepMixin, GhostMixin, TntMixin, PollutionMixin):
     def __init__(self, seed=None, mode="infinite", name=None, options=None):
         self.seed = parse_seed(seed)
         self.mode = mode if mode in MODES else "infinite"
@@ -145,13 +146,14 @@ class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, Villa
         self._meteor_day = int(data.get("meteor_day", 0))
         self._init_deep_sleep(data.get("deep_sleep"))        # v1.1.0
         self.ghost_mode, self._spec_return, self._ghost_warn_t = None, None, -9.0     # v1.1.1 hayalet/seyirci
+        self._init_pollution(data.get("pollution"))                                  # v1.1.1 kirlilik
         for w_ in getattr(self, "layers", {}).values() or [self.world]:
             w_.on_village_blocked = self._village_blocked_note                      # v1.1.1
 
     def v050_dump(self):
         return {"seasons": self.seasons_dump(), "progress": self.progress_dump(),
                 "transport": {"look": self.look, "start_given": self.start_item_given}, "comfort_best": self._comfort_best, "meteor_day": self._meteor_day,
-                "deep_sleep": self.deep_sleep_dump()}
+                "deep_sleep": self.deep_sleep_dump(), "pollution": self.pollution_dump()}
 
     def sound(self, name):
         if len(self.sounds) < 8:
@@ -335,6 +337,7 @@ class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, Villa
             self.update_journal()
             self.update_seasons()
             self.update_wildfire(1.0)                 # v1.0.0 orman yangını ve toparlanma
+            self.update_pollution(1.0)                # v1.1.1 kirlilik zamanla azalır
             self._v050_second()
             self._scan_markers()
         self._update_fx(dt)
@@ -950,6 +953,7 @@ class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, Villa
                 if obj["hp"] <= 0:
                     self.drop_items(self._roll(spec), cx, cy)
                     if t == "tree":
+                        self.on_tree_felled(obj["tx"], obj["ty"])     # v1.1.1 kirlilik
                         obj["data"]["was"] = k
                         w.change_kind(obj, "stump")
                         w.schedule(now, spec["regrow"], obj["id"], "tree")
@@ -965,6 +969,7 @@ class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, Villa
                 self.sound("mine")
                 if obj["hp"] <= 0:
                     self.drop_items(self._roll(spec), cx, cy)
+                    self.pollute(obj["tx"], obj["ty"], 0.6)        # v1.1.1 kirlilik: madencilik
                     w.remove_object(obj)
                     self.sound("crumble")
                     self.fx("dust", cx, cy, 1.0)
@@ -1100,6 +1105,7 @@ class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, Villa
                 self.sound("chop")
                 if obj["hp"] <= 0:
                     self.drop_items({"wood": 4, "fiber": 1}, cx, cy)
+                    self.on_tree_felled(obj["tx"], obj["ty"])     # v1.1.1 kirlilik
                     w.change_kind(obj, "stump")
                     w.schedule(now, REGROW["tree"], obj["id"], "tree")
                     self.sound("fall")
@@ -1117,6 +1123,7 @@ class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, Villa
                 self.sound("mine")
                 if obj["hp"] <= 0:
                     self.drop_items({"stone": 4 if k == "rock" else 8}, cx, cy)
+                    self.pollute(obj["tx"], obj["ty"], 0.6)            # v1.1.1 kirlilik: madencilik
                     w.remove_object(obj)   # büyük kayalar yenilenmez
                     self.sound("crumble")
                     self.fx("dust", cx, cy, 1.0 if k == "rock" else 1.4)
@@ -1203,7 +1210,8 @@ class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, Villa
         p.thirst = min(100.0, p.thirst + C.DRINK_AMOUNT)
         marsh = self.world.tile_near(p.x, p.y, C.INTERACT_RANGE * 0.8, {MARSH}) and \
             not self.world.tile_near(p.x, p.y, C.INTERACT_RANGE * 0.8, {WATER, DEEP, ICE})
-        self.health.add_contamination(32 if marsh else 12)      # kaynatılmamış su; bataklık suyu çok kirli
+        self.health.add_contamination((32 if marsh else 12) +
+                                      20 * self.pollution_factor(self.player.x, self.player.y))   # v1.1.1 kirli bölge
         if marsh:
             self.msg("Bataklık suyu çok kirli! Kaynatmadan içmek hastalık riski.", 2.5)
         fx, fy = self.front_point()
@@ -1254,6 +1262,8 @@ class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, Villa
             o = self.find_target_object()
             if o is not None and o["kind"] in ("feeder", "water_trough") and self.fill_pen(o):
                 return
+        if it == "acorn" and self.plant_sapling():           # v1.1.1 fidan dik (kirliliği temizler)
+            return
         if info.get("potion"):
             self.drink_potion(self.hotbar_index)
         elif is_consumable(it):
@@ -1506,6 +1516,9 @@ class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, Villa
         self.craft_queue.pop(0)
         r = RECIPE_BY_ID[job[0]]
         info = ITEMS[r["out"]]
+        if r.get("station") == "furnace":                     # v1.1.1 kirlilik: eritme ve alaşım
+            p_ = self.player
+            self.pollute(int(p_.x // TILE), int(p_.y // TILE), 4.0)
         if info["cat"] in ("weapon", "armor", "accessory") or (info.get("durability") and info.get("material")):
             meta = new_meta(r["out"], rng=self.rng)        # nadirlik ve nitelikler
             left = 0

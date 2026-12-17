@@ -319,9 +319,52 @@ class BossMixin:
         data = data or {}
         self.boss_state = {k: dict(v) for k, v in data.get("state", {}).items() if k in BOSSES}
         self.bosses = []
+        f = data.get("fight")
+        self._boss_fight = f if isinstance(f, dict) and f.get("bid") in BOSSES else None
 
     def boss_dump(self):
-        return {"state": self.boss_state}
+        d = {"state": self.boss_state}
+        live = [b for b in self.bosses if b.alive and getattr(b, "shrine_at", None)]
+        if live:                                  # v1.1.1: savaşın ortasında kayıt -> yüklenince sunağa dönülür
+            b = live[0]
+            d["fight"] = {"bid": b.bid, "tx": b.shrine_at[0], "ty": b.shrine_at[1],
+                          "depth": getattr(self, "depth", 0), "refund": dict(BOSSES[b.bid].get("summon") or {})}
+        return d
+
+    def resume_boss_fight(self):
+        """v1.1.1 (PDF): boss savaşı sırasında kaydedilen dünya yüklenince boss yeniden başlamaz; oyuncu sunağın
+        önüne döner ve adak geri verilir, böylece savaşı baştan başlatabilir (savaş yarıda kaldı)."""
+        f = getattr(self, "_boss_fight", None)
+        self._boss_fight = None
+        if not f or f.get("depth", 0) != getattr(self, "depth", 0):
+            return False
+        p = self.player
+        w = self.world
+        tx, ty = int(f["tx"]), int(f["ty"])
+        spot = None
+        for r in range(2, 6):
+            for dy in range(-r, r + 1):
+                for dx in range(-r, r + 1):
+                    if max(abs(dx), abs(dy)) != r:
+                        continue
+                    x, y = (tx + dx + 0.5) * TILE, (ty + dy + 0.5) * TILE
+                    if not w.collides(x, y, p.radius):
+                        spot = (x, y)
+                        break
+                if spot:
+                    break
+            if spot:
+                break
+        if spot:
+            p.x, p.y = spot
+        if not self.rules.get("creative"):
+            for i, n in (f.get("refund") or {}).items():
+                if i in ITEMS:
+                    left = self.inventory.add(i, int(n))
+                    if left:
+                        self.world.spawn_drop([i, left], p.x, p.y)
+        self.msg("%s savaşı yarıda kalmıştı: sunağın önüne döndün, adağın geri verildi." % BOSSES[f["bid"]]["name"], 5)
+        return True
 
     def boss_players(self):
         return [self.player]
@@ -361,6 +404,7 @@ class BossMixin:
                 self.inventory.remove(i, n)
         x, y = (shrine["tx"] + 0.5) * TILE, (shrine["ty"] + 2.5) * TILE
         boss = Boss(bid, x, y, max(BOSS_BALANCE["players"], 1 + len(getattr(self, "guests", {}))))
+        boss.shrine_at = (shrine["tx"], shrine["ty"])                       # v1.1.1 kayıt/yükleme için
         bm = self.rules.get("boss_mult", 1.0)                                   # v0.6.0 boss zorluğu
         boss.max_hp *= bm
         boss.hp = boss.max_hp

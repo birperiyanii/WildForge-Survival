@@ -206,6 +206,30 @@ class FriendlyFire(unittest.TestCase):
             mp.close()
 
 
+class BossSaveMidFight(unittest.TestCase):
+    def test_reload_returns_to_altar_and_refunds(self):
+        from game.bosses import BOSSES
+        g = fresh()
+        tx, ty = int(g.player.x // TILE) + 4, int(g.player.y // TILE) + 4
+        sh = g.world.place("fire_shrine", tx, ty)
+        need = BOSSES["ember_wyrm"]["summon"] or {}
+        for i, n in need.items():
+            g.inventory.add(i, n)
+        self.assertTrue(g.try_summon(sh))
+        for i, n in need.items():
+            self.assertEqual(g.inventory.count(i), 0)
+        g.player.x += 300
+        g2 = Game.from_save(g.to_save())
+        self.assertEqual(g2.bosses, [])
+        self.assertLess(abs(g2.player.x - (tx + 0.5) * TILE), 6 * TILE)
+        self.assertLess(abs(g2.player.y - (ty + 0.5) * TILE), 6 * TILE)
+        for i, n in need.items():
+            self.assertEqual(g2.inventory.count(i), n)
+        g3 = Game.from_save(g2.to_save())                     # ikinci yükleme: tekrar iade yok
+        for i, n in need.items():
+            self.assertEqual(g3.inventory.count(i), n)
+
+
 class GuestLook(unittest.TestCase):
     def test_guest_look_reaches_host_and_back(self):
         mp = MP()

@@ -2333,4 +2333,5 @@ class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, Villa
             g._rebuild_regrow()
         if g.player.health <= 0:
             g.respawn()
+        g.resume_boss_fight()                          # v1.1.1 boss savaşında kayıt: sunağa dönüş
         return g

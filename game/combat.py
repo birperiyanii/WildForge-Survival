@@ -196,6 +196,7 @@ class CombatMixin:
             st = {"damage": dmg, "cd": C.ACTION_COOLDOWN, "crit": 0.04, "reach": ITEMS[tool].get("reach", 0) if tool else 0,
                   "range": 0, "dtype": "blunt"}
         st["damage"] *= 1 + self.stat("dmg")          # güç iksiri (zırhta hasar niteliği yok)
+        st["damage"] *= self.trait("damage")          # v1.0.0.1 Savaşçı kişiliği
         st["crit"] += self.stat("crit")               # elmas yüzük vb.
         return st
 

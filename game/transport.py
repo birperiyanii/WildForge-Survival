@@ -15,8 +15,9 @@ BOATS = {"raft": {"name": "Sal", "speed": 1.05, "deep": False, "hp": 120},
 WATERS = (WATER, DEEP, MARSH)
 
 # ---------------------------------------------------------------- karakter görünümü
-HAIR_STYLES = ("short", "long", "tied", "spiky", "bald")
-HAIR_NAMES = {"short": "Kısa", "long": "Uzun", "tied": "Topuz", "spiky": "Dik", "bald": "Kazınmış"}
+HAIR_STYLES = ("short", "messy", "long", "braid", "tied", "spiky", "bald")     # v1.0.0.1: + Dağınık, Örgülü
+HAIR_NAMES = {"short": "Kısa", "messy": "Dağınık", "long": "Uzun", "braid": "Örgülü", "tied": "Topuz",
+              "spiky": "Dikenli", "bald": "Kazınmış"}
 SHIRT_STYLES = ("tunic", "vest", "jacket", "noble")
 SHIRT_NAMES = {"tunic": "Tunik", "vest": "Yelek", "jacket": "Kâşif Ceketi", "noble": "Soylu Giysi"}
 HATS = ("none", "cap", "hood", "hat_straw", "hat_explorer", "hat_fisher", "hat_chef", "hat_sailor")
@@ -28,14 +29,17 @@ ACC_NAMES = {"none": "Yok", "acc_scarf": "Atkı", "acc_monocle": "Monokl", "acc_
 SKIN_TONES = ((251, 211, 176), (232, 180, 142), (196, 138, 104), (143, 90, 67), (94, 60, 42))
 HAIR_COLORS = ((58, 36, 22), (20, 18, 16), (150, 96, 46), (226, 196, 120), (190, 72, 40), (200, 200, 205),
                (70, 110, 200))
-EYE_COLORS = ((28, 28, 40), (60, 110, 170), (70, 140, 70), (120, 80, 40))
+EYE_COLORS = ((28, 28, 40), (60, 110, 170), (70, 140, 70), (120, 80, 40), (120, 128, 140))   # v1.0.0.1: + gri
 CLOTH_COLORS = ((46, 122, 110), (60, 102, 168), (168, 60, 52), (90, 140, 60), (200, 160, 60), (110, 70, 150),
                 (60, 60, 70), (220, 220, 210))
 # kilitli görünümler (başarım ya da üretilen eşya ile açılır); "free": baştan açık
-FREE_COSMETICS = {"none", "cap", "hood", "short", "long", "tied", "spiky", "bald", "tunic", "vest"}
+FREE_COSMETICS = {"none", "cap", "hood", "short", "messy", "long", "braid", "tied", "spiky", "bald", "tunic",
+                  "vest"}
 UNLOCK_BY_ITEM = {"straw_hat": "hat_straw", "explorer_jacket": "jacket", "wool_scarf": "acc_scarf"}
 DEFAULT_LOOK = {"hair": "short", "hair_c": 0, "skin": 2, "eyes": 0, "shirt": "tunic", "shirt_c": 0, "pants_c": 6,
                 "hat": "none", "hat_c": 4, "acc": "none", "acc_c": 2, "armor": True}
+from .character import NEW_LOOK_DEFAULTS as _NLD                    # v1.0.0.1 Karakter ekranı
+DEFAULT_LOOK.update(_NLD)
 
 
 def tint(rgb):
@@ -49,6 +53,7 @@ class TransportMixin:
         look = dict(DEFAULT_LOOK)
         look.update({k: v for k, v in (data.get("look") or {}).items() if k in DEFAULT_LOOK})
         self.look = look
+        self.start_item_given = bool(data.get("start_given", False))     # v1.0.0.1: dünya başına bir kez
 
     # -------------------------------------------------------------- tekne
     def place_boat(self, slot_idx):

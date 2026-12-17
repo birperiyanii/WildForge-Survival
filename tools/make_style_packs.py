@@ -165,6 +165,22 @@ def _palette_map(rgb, dither=True):
     return PAL[d.argmin(1)].reshape(h, w, 3)
 
 
+def _tint_layer(name):
+    """Oyunda seçilen renkle boyanan gri tonlu katmanlar (karakter): renk paleti uygulanmaz, gri kalır."""
+    return name.startswith("pc_")
+
+
+def retro_gray(a):
+    """Gri katmanlar: 4 gri tona indirilir (titreşimli), renk eklenmez."""
+    lum = a[..., :3].astype(np.float32).mean(-1)
+    h, w = lum.shape
+    b = np.tile(BAYER4, (h // 4 + 1, w // 4 + 1))[:h, :w]
+    q = np.clip(np.round((lum + b * 40) / 85.0) * 85.0, 0, 255)
+    res = np.dstack([q, q, q, np.where(a[..., 3] > 100, 255, 0)]).astype(np.uint8)
+    res[res[..., 3] == 0] = 0
+    return res
+
+
 def retro_sprite(a):
     alpha = a[..., 3]
     rgb = _sat(a[..., :3].astype(np.float32), 1.15)
@@ -266,6 +282,10 @@ def build(style):
             res = sfn(a, hd=use_hd)
             if use_hd:
                 hd_list.append(name)
+        elif style == "retro" and _tint_layer(name):
+            res = retro_gray(a)
+        elif style == "cizgi" and _tint_layer(name):
+            res = a                                         # boyanan katman: çizgi film kenarı oyun içinde bozulur
         else:
             res = sfn(a)
         Image.fromarray(res, "RGBA").save(os.path.join(out_dir, fn))

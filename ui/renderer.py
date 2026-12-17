@@ -636,23 +636,14 @@ class WorldView(Widget):
             if hurt:
                 r, g_, b = min(1, r * 1.2 + 0.2), g_ * 0.6, b * 0.6
             return (r, g_, b, a)
-        layers = [("pc_body_%s_%d" % (d, f), SKIN_TONES[look["skin"] % len(SKIN_TONES)]),
-                  ("pc_pants_%s_%d" % (d, f), CLOTH_COLORS[look["pants_c"] % len(CLOTH_COLORS)])]
-        if look.get("acc") == "acc_cape" and d != "up":
-            layers.insert(0, ("pc_acc_cape_%s" % d, None))
-        layers.append(("pc_shirt_%s_%s_%d" % (look["shirt"], d, f), CLOTH_COLORS[look["shirt_c"] % len(CLOTH_COLORS)]))
-        layers.append(("pc_eyew_%s" % d, None))
-        layers.append(("pc_eye_%s" % d, EYE_COLORS[look["eyes"] % len(EYE_COLORS)]))
-        layers.append(("pc_hair_%s_%s" % (look["hair"], d), HAIR_COLORS[look["hair_c"] % len(HAIR_COLORS)]))
-        if look.get("acc") in ("acc_scarf", "acc_monocle") or (look.get("acc") == "acc_cape" and d == "up"):
-            layers.append(("pc_%s_%s" % (look["acc"], d), None))
-        if look.get("hat") and look["hat"] != "none":
-            hc = CLOTH_COLORS[look.get("hat_c", 4) % len(CLOTH_COLORS)] if look["hat"] in ("cap", "hood") else None
-            layers.append(("pc_hat_%s_%s" % (look["hat"], d), hc))
+        from game.character import player_layers, pose_offset            # v1.0.0.1 ortak katman listesi
+        layers = player_layers(look, d, f, (SKIN_TONES, HAIR_COLORS, EYE_COLORS, CLOTH_COLORS))
+        ox, oy = pose_offset(look, g.play_time, getattr(p, "moving", False))
+        px_, by = p.x + ox * PS, by + oy * PS
         for name, c in layers:
             lt = t.get(name)
             if lt is not None:
-                self._put(pool, lt, p.x, by, col(c) if c else (1, 1, 1, a))
+                self._put(pool, lt, px_, by, col(c) if c else (1, 1, 1, a))
 
     def _animal_tex(self, a, f):
         t = self.sprites.tex

@@ -28,6 +28,7 @@ from .seasons import SeasonMixin
 from .farming import FarmMixin, CROPS, FARM_ANIMALS
 from .creative import CreativeMixin
 from .petgear import PetGearMixin
+from .character import CharacterMixin
 from .coop import CoopMixin
 from .wildfire import WildfireMixin
 from . import woods as _woods                 # noqa: F401  (v1.0.0 biyoma göre odun türleri)
@@ -60,7 +61,8 @@ DIRS = {"up": (0, 1), "down": (0, -1), "left": (-1, 0), "right": (1, 0)}
 
 
 class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, VillageMixin, SeasonMixin, FarmMixin,
-           FishingMixin, ExploreMixin, ProgressMixin, TransportMixin, CreativeMixin, PetGearMixin, CoopMixin, WildfireMixin):
+           FishingMixin, ExploreMixin, ProgressMixin, TransportMixin, CreativeMixin, PetGearMixin, CoopMixin, WildfireMixin,
+           CharacterMixin):
     def __init__(self, seed=None, mode="infinite", name=None, options=None):
         self.seed = parse_seed(seed)
         self.mode = mode if mode in MODES else "infinite"
@@ -137,7 +139,7 @@ class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, Villa
 
     def v050_dump(self):
         return {"seasons": self.seasons_dump(), "progress": self.progress_dump(),
-                "transport": {"look": self.look}, "comfort_best": self._comfort_best, "meteor_day": self._meteor_day}
+                "transport": {"look": self.look, "start_given": self.start_item_given}, "comfort_best": self._comfort_best, "meteor_day": self._meteor_day}
 
     def sound(self, name):
         if len(self.sounds) < 8:
@@ -286,6 +288,7 @@ class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, Villa
             self._chunk_t = 0.1
             budget = 1
         self.world.ensure_chunks(p.x, p.y, C.CHUNK_LOAD_R, C.CHUNK_KEEP_R, budget=budget)
+        self.explore_bonus()                                          # v1.0.0.1 Kâşif kişiliği
         if self.interact_held and p.action_cd <= 0 and self.open_chest is None:
             self.interact()
         self._update_survival(dt)
@@ -509,7 +512,8 @@ class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, Villa
             return
         run = 1.6 if self.running else 1.0
         be = BIOMES[self.biome]["effects"]
-        p.hunger = max(0.0, p.hunger - C.HUNGER_DECAY * dt * e["hunger"] * self.rules["hunger"] * run * be.get("hunger", 1.0))
+        p.hunger = max(0.0, p.hunger - C.HUNGER_DECAY * dt * e["hunger"] * self.rules["hunger"] * run * be.get("hunger", 1.0)
+                       * self.trait("hunger"))
         p.thirst = max(0.0, p.thirst - C.THIRST_DECAY * dt * e["thirst"] * self.rules["thirst"] * run * be.get("thirst", 1.0)
                        * self.thirst_factor())
         if p.hunger <= 0:
@@ -519,7 +523,7 @@ class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, Villa
             p.health -= C.DEHYDRATE_DAMAGE * dt
             p.last_damage = "Susuzluk"
         if p.hunger > C.REGEN_THRESHOLD and p.thirst > C.REGEN_THRESHOLD:
-            rate = C.REGEN_RATE * e["regen"]
+            rate = C.REGEN_RATE * e["regen"] * self.trait("regen")
             if self.sitting:
                 rate *= 3
             if self.warm:
@@ -662,9 +666,10 @@ class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, Villa
 
     def _weapon_damage(self):
         it = self.selected_item()
+        k = self.trait("damage")                       # v1.0.0.1 Savaşçı kişiliği
         if it and ITEMS[it].get("damage"):
-            return ITEMS[it]["damage"], ITEMS[it].get("reach", 0)
-        return 1, 0
+            return ITEMS[it]["damage"] * k, ITEMS[it].get("reach", 0)
+        return 1 * k, 0
 
     def find_target_object(self):
         p = self.player
@@ -1118,6 +1123,9 @@ class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, Villa
         if info.get("use") == "fish":
             self.start_fishing()
             return
+        if info.get("use") == "compass":                              # v1.0.0.1 Kâşif Pusulası
+            self.use_compass()
+            return
         if self._use_v050(it, info):
             return
         if is_consumable(it) or it in ("saddle", "bond_charm", "gear", "spring", "fiber", "pet_treat"):
@@ -1186,7 +1194,7 @@ class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, Villa
             if self.inventory.add(info["returns"], 1):
                 self.world.spawn_drop([info["returns"], 1], p.x, p.y, delay=2.5)
         bonus = 1.25 if info.get("food") and self.near_kind("table", 1.6) else 1.0
-        p.hunger = min(100.0, p.hunger + info.get("food", 0) * bonus)
+        p.hunger = min(100.0, p.hunger + info.get("food", 0) * bonus * self.trait("food"))
         p.thirst = min(100.0, p.thirst + info.get("water", 0))
         if info.get("stamina"):
             self.health.stamina = min(100.0, self.health.stamina + info["stamina"])

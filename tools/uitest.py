@@ -361,6 +361,9 @@ class Tester(main.WildForgeApp):
                 yield 0.2
             self.ok("Özelleştirilmiş Dünya: iki başlangıç biyomu birlikte seçildi",
                     sorted(cp.values.get("start_biomes") or []) == sorted(picks_), str(cp.values.get("start_biomes")))
+            self.ok("Özelleştirilmiş Dünya: seçilen biyomlar yeşil, Rastgele değil",
+                    all(bb_[k_].kind == "green" for k_ in picks_) and bb_["random"].kind == "wood",
+                    str([(k_, b_.kind) for k_, b_ in bb_.items()][:4]))
             try:
                 Window.screenshot(name=os.path.join(OUT, "enter_custom_biomes%s.png" % TAG))
             except Exception:
@@ -1780,9 +1783,56 @@ class Tester(main.WildForgeApp):
                 yield 0.3
                 self.ok("Karakter > kilitli şapka atlandı", g.cosmetic_unlocked(g.look["hat"]) and
                         g.look["hat"] != hat0)
+                # v1.0.0.1 yeni Karakter ekranı (kullanıcı görseli + ölçü belgesi)
+                yield from self.T(cm.tab_btns["face"])
+                yield 0.2
+                self.ok("Karakter > sekme Yüz / Göz", cm.tab == "face")
+                yield from self.T(cm.mini[1])                          # Dağınık
+                yield 0.2
+                self.ok("Karakter > mini saç ikonu (Dağınık)", g.look["hair"] == "messy")
+                sw_ = cm.swatch["skin"]
+                yield from self.T(sw_)                                  # şerit ortası: 3. ton
+                yield 0.2
+                self.ok("Karakter > ten rengi şeridi", g.look["skin"] == 2, str(g.look["skin"]))
+                b0_ = g.look["beard"]
+                yield from self.T(cm.btn_ids["beard"][1])
+                yield 0.2
+                self.ok("Karakter > sakal seçici", g.look["beard"] != b0_)
+                p0_ = g.look["pants"]
+                yield from self.T(cm.vals["pants"])
+                yield 0.2
+                self.ok("Karakter > değer kutusuna dokunma (alt giyim)", g.look["pants"] != p0_)
+                yield from self.T(cm.trait_slots["sword"])
+                yield 0.2
+                self.ok("Karakter > Kişilik: Savaşçı", g.look["trait"] == "sword" and g.trait("damage") > 1)
+                yield from self.T(cm.btn_voice)
+                yield 0.5
+                self.ok("Karakter > Ses Test Et", getattr(cm, "last_voice", "").startswith("voice_"))
+                yield from self.T(cm.btn_ids["voice"][1])
+                yield 0.2
+                self.ok("Karakter > ses tonu", g.look["voice"] != "young")
+                yield from self.T(cm.btn_random)
+                yield 0.3
+                self.ok("Karakter > Rastgele (kilitli görünüm yok)", all(g.cosmetic_unlocked(g.look[k_])
+                                                                          for k_ in ("hair", "shirt", "hat", "acc")))
+                yield from self.T(cm.btn_ids["start_item"][1])
+                yield 0.2
+                si_ = g.look["start_item"]
                 shot("character")
+                had_ = g.inventory.count(si_)
+                yield from self.T(cm.btn_save)
+                yield 0.5
+                self.ok("Karakter > Kaydet ve Oyna: başlangıç eşyası verildi, pencere kapandı",
+                        modal() is None and g.start_item_given and g.inventory.count(si_) > had_)
+                lk_ = dict(g.look)
+                gs.open_panel(type(cm)(gs))
+                yield 0.6
+                cm = modal()
+                yield from self.T(cm.btn_ids["hair"][1])
+                yield 0.2
                 yield from close_modal()
                 yield 0.5
+                self.ok("Karakter > Kapat değişikliği geri alır", g.look == lk_)
         self.ok("v0.5.0 pencereleri kapandı", modal() is None and gs.panel is None)
         yield from self.v060(gs, g)
 

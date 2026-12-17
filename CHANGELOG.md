@@ -1,5 +1,24 @@
 # Değişiklik Günlüğü
 
+## v1.0.0.2 — Karakter ekranı ve hata düzeltmeleri (Beta)
+- **Hata:** Özelleştirilmiş Dünya'da başlangıç biyomları seçilince yeşile dönmüyordu (değer kaydediliyor, düğme
+  güncellenmiyordu; geç bağlanan fonksiyon). Ayrıca dar telefon ekranında ayar listesi çok küçük kalıyordu:
+  mod, seed ve açıklama satırları artık listeyle birlikte kayar.
+- **Karakter ekranı baştan (kullanıcı görseli + ölçü belgesi):** Kapat / Karakter / Kaydet ve Oyna; orman zeminli
+  4 yönlü önizleme; Zırhı Göster, Rastgele, Sıfırla; kilitli görünüm parşömeni; 5 sekme; seçici satırlar,
+  renk şeritleri ve mini saç ikonları; Başlangıç Eşyası, Varsayılan, Ses Test Et.
+  - Yeni seçenekler: saç Dağınık ve Örgülü; Yüz Kılları (Hafif Kirli, Kısa Sakal, Gür Sakal, Bıyık); Göz Tipi
+    (Meraklı, Sakin, Keskin, Neşeli) ve gri göz; Alt Giyim (Gezgin Pantolonu, Şort); Duruş (Ayakta, Rahat,
+    Hareketli: dururken nefes/sallanma); Ses / Ton (5 ton, oyunun ürettiği kısa heceler; köylüyle konuşurken
+    çalar).
+  - Kişilik / Özellik (kullanıcı kararı: küçük bonus): Tok Gözlü (açlık %10 yavaş), Savaşçı (+%8 hasar), Kâşif
+    (haritada çevre daha geniş açılır), Aşçı (yiyecek %15 daha doyurucu), Şifacı (can %20 hızlı yenilenir).
+  - Başlangıç eşyası dünya başına bir kez verilir (Kaydet ve Oyna). Yeni eşya: Kâşif Pusulası (doğma noktasının
+    yönü ve uzaklığı).
+  - Kapat değişiklikleri geri alır. Karakter ekranı yalnız Duraklat'tan açılır (kullanıcı kararı).
+  - Küçük hedefler için: değer kutusunun sol/sağ yarısı da önceki/sonraki; renk şeridinde dokunulan kutu seçilir.
+- Retro pakette karakter katmanları gri kalır (önceden renk paletine çevrilip ten/kıyafet renklerini bozuyordu).
+
 ## v1.0.0.1 — Kullanıcı istekleri: dünya ekranları, inşa ve doku paketleri (Beta)
 - **Doku paketleri:** "Yeni" paketi kaldırıldı (hatalı dokular; kaynakları depoda assets/source/yeni_pack olarak
   duruyor, APK'ya girmez). Üç yeni paket: **Gerçekçi** (3× ayrıntı, yumuşak gölgeli kenarlar, canlı ve doğal

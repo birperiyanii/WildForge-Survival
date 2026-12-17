@@ -402,6 +402,7 @@ icon_ember_skewer
 icon_emerald
 icon_emerald_ring
 icon_explorer_amulet
+icon_explorer_compass
 icon_explorer_jacket
 icon_farmer_sickle_old
 icon_feather

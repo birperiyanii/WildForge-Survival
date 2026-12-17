@@ -52,8 +52,8 @@ def option_rows(values, keys=None, on_change=None):
         cols = 4 if many else len(opts)
         nrows = (len(opts) + cols - 1) // cols
         row = BoxLayout(size_hint_y=None, height=dp(46) * nrows + dp(4) * (nrows - 1), spacing=dp(6))
-        lb = Label(text=name, color=CREAM, font_size=sp(15), size_hint_x=0.26, halign="left", valign="middle",
-                   bold=True)
+        lb = Label(text=name, color=CREAM, font_size=sp(15), size_hint_x=0.26, halign="left",
+                   valign="top" if nrows > 1 else "middle", bold=True)
         lb.bind(size=lambda l, s_: setattr(l, "text_size", s_))
         row.add_widget(lb)
         box = GridLayout(cols=cols, spacing=dp(4))
@@ -70,7 +70,8 @@ def option_rows(values, keys=None, on_change=None):
         for v, nm in opts:
             b = IconButton("", nm, kind="green" if is_on(key, v) else "wood")
 
-            def pick(btn, k=key, vv=v, multi=multi):
+            def pick(btn, k=key, vv=v, multi=multi, is_on=is_on):     # v1.0.0.1: satırın kendi is_on'u
+                                                                    # (geç bağlama: çoklu biyom yeşil olmuyordu)
                 if multi:                                   # v0.6.0 çoklu seçim; "Rastgele" seçimi temizler
                     cur = list(values.get(k) or [])
                     if vv == "random":

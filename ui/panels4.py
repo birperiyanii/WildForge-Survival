@@ -119,9 +119,18 @@ class DialoguePanel(BasePanel):
         for label, t in opts:
             style = "red" if t == "bye" else ("green" if t.startswith(("accept", "turnin", "trade")) else "wood")
             b = flat_button(label, style=style, size_hint_y=None, height=dp(44), font_size=sp(14))
-            b.bind(on_release=lambda btn, tt=t: self._show(tt))
+            b.bind(on_release=lambda btn, tt=t: self._say(tt))
             self.opts.add_widget(b)
         self._refresh_head()
+
+    def _say(self, topic):
+        """v1.0.0.1 Ses / Ton: oyuncu konuşunca seçtiği tonda kısa hece sesi."""
+        from game.character import voice_clip
+        g = self.game
+        if topic != "bye":
+            self._vn = getattr(self, "_vn", 0) + 1
+            self.screen.app.play(voice_clip(getattr(g, "look", None), self._vn))
+        self._show(topic)
 
 
 # ======================================================================================= ticaret

@@ -299,7 +299,7 @@ class WorldView(Widget):
                     if not w.floor_at(tx, ty + 1): fp.draw(sp.white, x0, y0 + TILE - 2, TILE, 2, edge)
                 obj = w.obj_at(tx, ty)
                 if obj:
-                    drawables.append((ty * TILE, 0, obj))
+                    drawables.append((self._wall_key(obj) if obj["kind"] == "wood_wall" else ty * TILE, 0, obj))
         fp.end()
 
         mount_uid = getattr(g, "mount", None)
@@ -472,6 +472,17 @@ class WorldView(Widget):
             return
         tex = self._piece_tex(kind, tx, ty, rot)
         self._put(pool, tex, (tx + 0.5) * TILE, ty * TILE, rgba)
+
+    def _wall_key(self, obj):
+        """v1.1.0: duvarın çizim sırası, karonun alt kenarına göre değil, duvarın gerçekten durduğu çizgiye göre.
+        Üst kenar (n) duvarı önünde duran oyuncunun üstüne çizilmez; köşe direği ve orta duvar kendi çizgisinde."""
+        y0 = obj["ty"] * TILE
+        side = self.game.world.wall_side(obj)
+        if side.startswith("x"):
+            return y0 + (TILE if "n" in side[1:] else 0)
+        if side == "c":
+            return y0 + TILE / 2.0
+        return y0 + TILE if ("n" in side and "s" not in side) else y0
 
     def _draw_wall(self, pool, tx, ty, side, rot, rgba=(1, 1, 1, 1), shake=0.0):
         """v0.5.1 duvar: ince (12 px) duvar, ya karonun bir kenarında (s/n/w/e) ya da ortasında. Ortadaki

@@ -920,6 +920,8 @@ class World:
 
     # ---------------------------------------------------------------- v0.5.1 kenar duvarları
     WALL_T = 12.0                                   # duvar kalınlığı (dünya pikseli)
+    WALL_FACE = 12.0                                # v1.1.0: çarpışma çizginin bu kadar altına iner (ön yüz 34 px
+                                                    # sarkar; oyuncunun ayağı ön yüzün altında kalır)
 
     WALL_NB = (("s", 0, -1), ("w", -1, 0), ("n", 0, 1), ("e", 1, 0))
     WALL_DIAG = (("sw", -1, -1), ("se", 1, -1), ("nw", -1, 1), ("ne", 1, 1))
@@ -961,17 +963,18 @@ class World:
         if sd.startswith("x"):                       # köşe direği
             cx = x + (t if "e" in sd[1:] else 0)
             cy = y + (t if "n" in sd[1:] else 0)
-            return [(cx - h, cy - h, 2 * h, 2 * h)]
+            return [(cx - h, cy - self.WALL_FACE, 2 * h, h + self.WALL_FACE)]
         out = []
-        for c in sd:
+        d = self.WALL_FACE                           # v1.1.0: duvarın ön yüzü çizgiden aşağı sarkar; çarpışma da
+        for c in sd:                                 # o kadar uzar, oyuncu ön yüzün içine giremez
             if c == "s":
-                out.append((x - h, y - h, t + 2 * h, 2 * h))
+                out.append((x - h, y - d, t + 2 * h, h + d))
             elif c == "n":
-                out.append((x - h, y + t - h, t + 2 * h, 2 * h))
+                out.append((x - h, y + t - d, t + 2 * h, h + d))
             elif c == "w":
-                out.append((x - h, y - h, 2 * h, t + 2 * h))
+                out.append((x - h, y - d, 2 * h, t + h + d))
             elif c == "e":
-                out.append((x + t - h, y - h, 2 * h, t + 2 * h))
+                out.append((x + t - h, y - d, 2 * h, t + h + d))
         return out
 
     def wall_rect(self, obj):

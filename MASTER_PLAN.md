@@ -1,5 +1,7 @@
 # WildForge Survival — Master Plan
 
+> **v1.1.0 (tamamlandı): silah, savaş, savunma, büyü, zırh, rün ve uzmanlaşma sistemleri. Sonraki: kısmen yapılanların tamamlanması, sonra hiç yapılmayanlar, ardından v1.0.1 (kullanıcı onayıyla).**
+
 Python + Kivy ile Android için 2D top-down sandbox survival oyunu. Yatay ekran, dokunmatik kontrol, 60 FPS hedefi.
 
 ## Sürüm yol haritası

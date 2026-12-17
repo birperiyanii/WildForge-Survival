@@ -1,5 +1,7 @@
 # Mimari — v0.4.0
 
+> **v1.1.0: Game sınıfına CombatExtMixin (game/combat_ext.py: hasar türleri, dirençler, durum etkileri, yeni silah/zırh/kalkan verisi), MagicMixin (game/magic.py: mana, büyüler), CombatAdvMixin (game/combat_adv.py: aktif savunma, rünler, uzmanlık, düşman/boss davranışları) eklendi. Oyuncu başı alanlar actors.PER_PLAYER'da; kayıtta combat dump "ext", "magic", "adv". Arayüz: ui/spellui.py (büyü çubuğu, Büyü Kitabı), ui/combatui.py (Savaş penceresi).**
+
 ```
 main.py              Kivy App, ekranlar (menü/oyun), ana döngü, giriş, kayıt çağrıları
 game/                Kivy'den bağımsız oyun mantığı (testlenebilir)

@@ -1,5 +1,11 @@
 # İlerleme
 
+## v1.1.0 — tamamlandı (Beta, dal: v051-bu-oturum)
+- Uygulandı: silah türleri, mühimmat, 12 hasar türü, 9 direnç, 15 durum etkisi, aktif savunma, kalkanlar, mana ve 48
+  büyü, zırh sınıfları ve setler, rünler, savaş iksirleri, düşman/boss savaş davranışları, uzmanlaşma, Savaş penceresi,
+  çok oyunculu senkron, kayıt.
+- Planlanan: ayrı büyü ağacı ekranı, yeni silahlar için elde çizim, gerçek cihaz testi.
+
 ## v1.0.0 — durum denetimi (kod ve testlerle doğrulandı; belgeye değil koda bakıldı)
 
 Kategoriler: **Tamam** · **Kısmen** · **Uygulanmadı** · **Hatalı** · **Test edilmedi** (gerçek cihaz gerektirenler).

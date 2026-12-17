@@ -1,5 +1,11 @@
 # Bilinen Sorunlar ve Sınırlamalar
 
+## v1.1.0
+- Gerçek telefonda test edilmedi; dokunmatik zamanlamalı blok (0.25 sn) gerçek cihazda ayar isteyebilir.
+- Yeni silahlar elde mevcut silah tipinin çizimiyle görünür (ikonları kendine özgü).
+- Ayrı büyü ağacı ekranı yok (ustalık büyü seviyelerinden hesaplanır).
+- Düşmanların kaçınması yalnız mermilere karşı; yakın dövüşte kaçınma yok.
+
 ## v1.0.0
 - **Doğrulanmadı:** iki telefonda LAN, internet (aracı sunucu) ve Bluetooth; 60 FPS ölçümü. Bkz. TEST_REPORT.md.
 - Kirlilik sistemi yok (PDF'te var; bilinçli olarak eklenmedi).

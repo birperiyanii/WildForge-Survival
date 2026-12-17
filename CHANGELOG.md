@@ -1,5 +1,30 @@
 # Değişiklik Günlüğü
 
+## v1.1.0 — Silah, savaş, savunma, büyü ve ekipman sistemleri (Beta)
+- Ayrıntılar: WEAPON_SYSTEM.md, COMBAT_SYSTEM.md, DEFENSE_SYSTEM.md, MAGIC_SYSTEM.md, ARMOR_SYSTEM.md.
+- **Silahlar:** 5 yeni yakın dövüş türü (ağır kılıç, çift hançer, çift elli balta, uzun mızrak, hafif çekiç) × 5
+  malzeme, Kristal Pala, Rünlü Kılıç, 4 biyom silahı; kısa/uzun yay, hafif/ağır arbalet, mekanik fırlatıcı;
+  fırlatma bıçağı ve baltası. Her türün hasar, hız, erişim, kritik, ağırlık, tek/iki el ve özel yeteneği farklı.
+  13 mühimmat (alevli, buz, zehirli, yıldırım, ışık, delici ok/cıvata …). Kullanım gereksinimi (uzmanlık seviyesi),
+  "Benzersiz" kalite (yalnız boss), Savaş penceresinde kalite yükseltme.
+- **Savaş:** 12 hasar türü, 9 direnç (-%50…+%75), 15 durum etkisi (yanma, donma, yavaşlama, zehir, sersemleme,
+  elektrik, bağlanma, körlük, zayıflama, kanama, lanet, kutsanma, yenilenme, enerji emme, ıslaklık), Güçlü saldırı ve
+  silah özel yetenekleri, hedef kilitleme, karşı saldırı penceresi, 9 dallı uzmanlaşma (10 seviye).
+- **Savunma:** zamanlamalı blok / kusursuz savunma (0.25 sn), kalkan darbesi, kısa sıyrılma; 10 yeni kalkan ve özel
+  etkileri; büyü kalkanları.
+- **Büyü:** mana sistemi, 8 element × 6 = 48 büyü, büyü kitapları / parşömenler / Kadim Büyü Cildi ile öğrenme,
+  kullanımla seviye (en çok 5) ve her seviyede iki geliştirmeden birini seçme, element kombinasyonları, HUD büyü
+  çubuğu (mana + 4 hızlı yuva) ve Büyü Kitabı, 3 mana iksiri.
+- **Zırh:** 10 yeni malzeme × 5 parça; Hafif/Orta/Ağır/Büyücü sınıfları, ağırlık yükü, sınıf ve element set
+  bonusları; 12 rün × 3 seviye ve yuvalar.
+- **Düşmanlar ve bosslar:** element profilleri, düşman büyüleri, mermiden kaçınma, karşı saldırı; Taş Golem kabuğu,
+  Örümcek Kraliçe sıçraması, Kor Ejderi yanan zemin; bosslar kontrol etkilerinden çabuk kurtulur.
+- **Arayüz:** HUD'a Güçlü ve Hedef düğmeleri, büyü çubuğu (hepsi Tuş yerleşiminde taşınır/gizlenir); Çanta > Savaş
+  penceresi (Durum, Uzmanlık, Rünler ve Kalite); durum etkileri süreleriyle; 146 yeni ikon (her görünüm paketinde).
+- **Çok oyunculu:** misafir istekleri Host'ta doğrulanır; mana, büyü, etki, uzmanlık durumları misafire gider.
+- Kayıt uyumu: eski kayıtlar açılır (yeni alanlar boş başlar).
+- Gerçek cihazda test edilmedi.
+
 ## v1.0.0.3 — Görünüm sistemi: arayüz teması + oyun içi doku + birleşik modlar (Beta)
 - Kullanıcı kararları: Ayarlar'da 3 seçim (Birleşik mod, Arayüz teması, Oyun içi doku); her çözünürlük ayrı paket;
   Gece / Gündüz iki sabit tema (koyu / açık); bütün tarzlar ilk turda.

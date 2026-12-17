@@ -40,3 +40,13 @@ PDF madde 1 gereği kod incelemesiyle hazırlandı (2026-12-17). Sınıflar: **�
 4. **G:** Çok oyunculu senkron, kayıt geçişi, belgeler, 3 test döngüsü, APK.
 
 Her aşama bittikçe bu tablo güncellenir. Uygulanmamış bir özellik "tamam" yazılmaz.
+
+## Sonuç (v1.1.0 sonu)
+
+Yukarıdaki "Yok / Kısmen" satırlarının hepsi uygulandı ve birim testleriyle doğrulandı (tests/test_v110*.py, 80 test).
+Ayrıntılar: WEAPON_SYSTEM.md, COMBAT_SYSTEM.md, DEFENSE_SYSTEM.md, MAGIC_SYSTEM.md, ARMOR_SYSTEM.md.
+
+**Planlanan / yapılmayan (bilinçli):**
+- Ayrı "büyü yeteneği ağacı" ekranı yok: element ustalığı büyü seviyelerinden hesaplanıyor, geliştirmeler büyü başına seçiliyor.
+- Silah geliştirmesinde yeni grafik yok: yeni silahlar ve rünler ikon olarak var, elde çizim mevcut silah tipinin çizimini kullanıyor.
+- Gerçek Android cihaz testi yapılmadı (cihaz yok); masaüstü + emülatör sonuçları gerçek cihaz testi değildir.

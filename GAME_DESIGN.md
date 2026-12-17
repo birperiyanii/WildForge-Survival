@@ -1,5 +1,7 @@
 # Oyun Tasarımı — v0.5.0
 
+> **v1.1.0 savaş tasarımı: WEAPON_SYSTEM.md, COMBAT_SYSTEM.md, DEFENSE_SYSTEM.md, MAGIC_SYSTEM.md, ARMOR_SYSTEM.md.**
+
 ## Dünya (v0.1.0): sonsuz, seed tabanlı
 Yeni dünyalar teorik olarak sonsuzdur. Ayarlar: Infinite · Natural · Regional · Balanced.
 - Seed: boş bırakılırsa rastgele, sayı ya da kelime girilebilir (kelime deterministik olarak sayıya çevrilir). Seed duraklatma menüsünde görünür. Aynı seed + aynı üretim sürümü = aynı arazi, biyom, nehir/göl, kaynak ve başlangıç noktası.

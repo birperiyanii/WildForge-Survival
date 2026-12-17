@@ -89,7 +89,8 @@ class UndergroundMixin:
         dst = self.get_layer(new_d) if new_d > 0 else self.surface
         p = self.player
         px, py = (tx + 0.5) * TILE, (ty + 0.5) * TILE
-        dst.ensure_chunks(px, py, C.CHUNK_LOAD_R, C.CHUNK_KEEP_R, budget=99)
+        dst.ensure_chunks(px, py, C.CHUNK_LOAD_R, C.CHUNK_KEEP_R, budget=0)   # v1.0.1: yalnız 3×3 hemen; dış
+                                                                                # halka kare kare (geçiş takılması)
         if portal == "elevator":            # v0.5.1: asansörle iniş/çıkış, varışta da asansör kurulur
             if new_d > 0:
                 dst.carve_landing(tx, ty, 2)

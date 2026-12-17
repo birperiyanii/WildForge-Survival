@@ -977,6 +977,15 @@ class WorldView(Widget):
                 y = (fy_ * H + math.sin(t + i) * 10) % H
                 rp.draw(white, x, y, 10 * sp_, 1.2, (0.95, 0.85, 0.6, 0.4))
 
+    def _dark_fill(self, cr, cg, cb, base):
+        key = (cr, cg, cb, base)
+        if getattr(self, "_dark_fill_key", None) != key:
+            self._dark_fill_key = key
+            self._dark_fill_buf = bytes((cr, cg, cb, max(0, min(255, base)))) * (DARK_W * DARK_H)
+        if not hasattr(self, "_dark_lit"):
+            self._dark_lit = [0.0] * (DARK_W * DARK_H)
+        return self._dark_fill_buf
+
     def _draw_darkness(self, g):
         d = g.darkness()
         if d <= 0.01:
@@ -1021,20 +1030,30 @@ class WorldView(Widget):
         cr, cg, cb = (8, 6, 4) if under else (5, 8, 28)
         buf = self._dark_buf
         base = int(d * 255 * (1.0 - max(0.0, self.brightness - 1.0) * 1.2))
-        i = 0
-        for y in range(DARK_H):
-            for x in range(DARK_W):
-                lit = 0.0
-                for lx, ly, rx, ry in lights:
-                    dx = (x + 0.5 - lx) / rx
-                    dy = (y + 0.5 - ly) / ry
-                    q = dx * dx + dy * dy
-                    if q < 1.0:
-                        v = 1.0 - q
-                        if v > lit:
-                            lit = v
-                a = int(base * (1.0 - lit))
-                buf[i] = cr; buf[i + 1] = cg; buf[i + 2] = cb; buf[i + 3] = a
-                i += 4
+        buf[:] = self._dark_fill(cr, cg, cb, base)           # v1.0.1 hızlandırma: önce tüm maske karanlık,
+        lit = self._dark_lit                                   # sonra her ışık yalnız kendi kutusunu gezer
+        for k in range(len(lit)):                              # (önceden her piksel × her ışık: yer altında
+            lit[k] = 0.0                                       # 64×36×(ışık) iç döngü, telefonda yavaştı)
+        for lx, ly, rx, ry in lights:
+            if rx <= 0 or ry <= 0:
+                continue
+            x0, x1 = max(0, int(lx - rx)), min(DARK_W - 1, int(lx + rx) + 1)
+            y0, y1 = max(0, int(ly - ry)), min(DARK_H - 1, int(ly + ry) + 1)
+            irx, iry = 1.0 / rx, 1.0 / ry
+            for y in range(y0, y1 + 1):
+                dy = (y + 0.5 - ly) * iry
+                dy2 = dy * dy
+                if dy2 >= 1.0:
+                    continue
+                row = y * DARK_W
+                for x in range(x0, x1 + 1):
+                    dx = (x + 0.5 - lx) * irx
+                    v = 1.0 - dx * dx - dy2
+                    if v > lit[row + x]:
+                        lit[row + x] = v
+        for k in range(len(lit)):
+            v = lit[k]
+            if v > 0.0:
+                buf[k * 4 + 3] = int(base * (1.0 - v))
         self.dark_tex.blit_buffer(bytes(buf), colorfmt="rgba", bufferfmt="ubyte")
         self.dark_rect.texture = self.dark_tex

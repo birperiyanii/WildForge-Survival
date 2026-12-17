@@ -349,6 +349,17 @@ class ClientGame(Game):
         self.session.rpc(m, *a)
         return True
 
+    def send_look(self):
+        """v1.1.1: kendi karakter görünümünü Host'a gönderir (diğer oyuncular seni böyle görür)."""
+        lk = getattr(self, "look", None) or {}
+        return self._rpc("look", [[k, v] for k, v in lk.items() if isinstance(v, (str, int))])
+
+    def set_look(self, key, value):
+        ok = super().set_look(key, value)
+        if ok:
+            self.send_look()
+        return ok
+
     # ------------------------------------------------------------ Host'a yönlendirilen işlemler
     def interact(self):
         p = self.player

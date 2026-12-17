@@ -206,5 +206,24 @@ class FriendlyFire(unittest.TestCase):
             mp.close()
 
 
+class GuestLook(unittest.TestCase):
+    def test_guest_look_reaches_host_and_back(self):
+        mp = MP()
+        try:
+            cg = mp.cg
+            cg.look["hair"] = (cg.look.get("hair", 0) + 2) % 5 if isinstance(cg.look.get("hair"), int) else "messy"
+            want = cg.look["hair"]
+            cg.send_look()
+            mp.step(10)
+            self.assertEqual(mp.gstate("look").get("hair"), want)
+            from game.net.session import avatar_state
+            st = avatar_state(mp.g, mp.guest)
+            self.assertEqual(st["look"]["hair"], want)
+            d = mp.g.guest_dump(mp.guest)                     # kayıtta da saklanır
+            self.assertEqual(d["look"]["hair"], want)
+        finally:
+            mp.close()
+
+
 if __name__ == "__main__":
     unittest.main()

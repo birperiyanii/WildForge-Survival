@@ -1341,7 +1341,7 @@ DEFAULT_SETTINGS = {"texture_pack": "dogal", "ui_theme": "klasik", "volume": 0.6
                     "tutorial": True, "tutorial_done": [], "language": "tr", "autosave_min": 1.5,
                     "mods_enabled": [], "beta_seen": False,
                     "mouse_aim": True, "mouse_wheel": True, "mouse_wheel_invert": False, "mouse_right": "use",
-                    "mouse_middle": "dodge"}
+                    "mouse_middle": "dodge", "my_look": None}
 
 
 class WildForgeApp(App):

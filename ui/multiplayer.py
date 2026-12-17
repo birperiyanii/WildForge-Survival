@@ -439,6 +439,13 @@ class MultiplayerScreen(Screen):
             s.close("yüklenemedi")
             return
         w = s.welcome or {}
+        lk = self.app.settings.get("my_look")                # v1.1.1: misafirin kendi görünümü
+        if isinstance(lk, dict):
+            g.look.update({k: v for k, v in lk.items() if k in g.look})
+        try:
+            g.send_look()
+        except Exception:
+            pass
         self.store.add_history("Katıldı", w.get("host", "?"), s.addr[0] if s.addr else "?")
         self.store.add_friend(w.get("host", "?"), "%s" % (s.addr[1] if s.addr else "?"))
         self.app.game_screen.start(g, None, session=s)

@@ -100,6 +100,8 @@ class RemoteAvatar:
         self.max_health = float(d.get("mhp", self.max_health))
         self.dead = bool(d.get("dead"))
         self.ghost = bool(d.get("gh"))
+        if isinstance(d.get("look"), dict):                  # v1.1.1 diğer oyuncunun karakter görünümü
+            self.look = d["look"]
         held = d.get("held")
         self.held = held if held in ITEMS else None
         eq = d.get("eq")
@@ -124,6 +126,7 @@ class RemoteAvatar:
 def avatar_state(g, actor):
     """Bir oyuncunun diğer tarafa gönderilen görünüm durumu."""
     with g.acting(actor):
+        look = getattr(g, "look", None)                    # v1.1.1 karakter görünümü (oyuncu başına)
         p = g.player
         it = g.selected_item()
         eq = {s: v[0] for s, v in g.equipment.items() if v and s in ("head", "chest", "offhand")}
@@ -131,7 +134,8 @@ def avatar_state(g, actor):
                 "mv": bool(p.moving), "hp": round(p.health, 1), "mhp": p.max_health, "dead": bool(g.dead),
                 "held": it, "eq": eq, "blk": bool(g.blocking), "atk": round(getattr(g, "attack_anim", 0), 2),
                 "hurt": round(p.hurt_flash, 2), "acd": round(p.action_cd, 2), "layer": getattr(g, "depth", 0),
-                "gh": bool(getattr(p, "ghost", False))}                     # v1.1.1 hayalet/seyirci görünmez
+                "gh": bool(getattr(p, "ghost", False)),                     # v1.1.1 hayalet/seyirci görünmez
+                "look": dict(look) if isinstance(look, dict) else None}
 
 
 def chunk_listing(w, cx, cy):
@@ -609,7 +613,8 @@ class HostSession:
            "equip_to": (int, str), "coop": (str, int), "mark": (int, int, int, str),
            # v1.1.0 savaş ve büyü (Host doğrular ve uygular)
            "cast": (str,), "power": (), "target": (), "spell_up": (str, str), "quick": (int, str),
-           "socket": (list, int), "unsocket": (list, int), "quality": (list,), "block": (int,)}
+           "socket": (list, int), "unsocket": (list, int), "quality": (list,), "block": (int,),
+           "look": (list,)}                                   # v1.1.1 misafirin karakter görünümü
 
     def _rpc(self, name, args):
         g = self.g
@@ -638,6 +643,15 @@ class HostSession:
             return
         if name == "mark":                                 # v1.0.0 ortak harita işareti
             g.share_marker(conv[0], conv[1], conv[2], conv[3], a.name)
+            return
+        if name == "look":                                 # v1.1.1 görünüm: yalnız bilinen anahtarlar, kısa değerler
+            from ..transport import DEFAULT_LOOK
+            lk = {}
+            for pair in conv[0][:40]:
+                if isinstance(pair, list) and len(pair) == 2 and pair[0] in DEFAULT_LOOK and \
+                        isinstance(pair[1], (str, int)) and not isinstance(pair[1], bool) and len(str(pair[1])) < 40:
+                    lk[pair[0]] = pair[1]
+            st["look"].update(lk)
             return
         with g.acting(a):
             if name == "coop":                             # v1.0.0 eşya ver / iyileştir (sunucuda doğrulanır)

@@ -556,6 +556,13 @@ class CharacterPanel(ModalView):
         g = self.game
         if not getattr(g, "start_item_given", False):
             g.give_start_item()
+        try:                                              # v1.1.1: görünüm profilde de saklanır (misafirken
+            app = self.screen.app                         # kullanılır) ve misafirsen Host'a gönderilir
+            app.set_setting("my_look", dict(g.look))
+            if getattr(g, "is_client", False):
+                g.send_look()
+        except Exception:
+            pass
         self.dismiss()
 
     def refresh(self):

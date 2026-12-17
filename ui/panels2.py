@@ -36,7 +36,7 @@ def chunk_map_pixels(world, cx, cy):
 
 MARKER_COLORS = {"cave_entrance": (0.75, 0.55, 0.3, 1), "cave_hole": (0.55, 0.4, 0.8, 1), "cave_up": (0.6, 0.85, 0.5, 1),
                  "ore": (0.4, 0.9, 1, 1), "chest": (1, 0.85, 0.3, 1), "secret": (1, 0.5, 0.9, 1),
-                 "custom": (1, 1, 1, 1)}
+                 "custom": (1, 1, 1, 1), "danger": (1, 0.32, 0.25, 1)}       # v1.1.1 tehlike işareti
 
 
 class MapView(Widget):
@@ -250,7 +250,8 @@ class MapPanel(RefPanel):
         elif kind == "build":
             pts = [(o["tx"], o["ty"]) for o in world.objects.values() if o["id"].startswith("p")]
         else:
-            pts = [(m["tx"], m["ty"]) for m in g.map_markers if m["layer"] == self.layer and m["kind"] == kind]
+            kinds = ("cave_hole", "danger") if kind == "cave_hole" else (kind,)     # v1.1.1: Tehlike = ikisi
+            pts = [(m["tx"], m["ty"]) for m in g.map_markers if m["layer"] == self.layer and m["kind"] in kinds]
         if not pts:
             self.ctrl_lbl.text = "[color=ffb0a0]Haritada henüz %s işareti yok.[/color]" % name.lower()
             return
@@ -347,24 +348,37 @@ class MapPanel(RefPanel):
         b._state()
 
     def set_mode(self, mode):
-        self.mode = None if self.mode == mode else mode
-        self._style(self.btn_mark, "blue" if self.mode == "mark" else "green")
+        if mode == "mark" and self.mode == "mark":
+            mode = "danger"                         # v1.1.1: İşaret Koy'a ikinci basış = Tehlike işareti
+        elif mode == "mark" and self.mode == "danger":
+            mode = None
+            self.mode = None
+        else:
+            mode = None if self.mode == mode else mode
+        self.mode = mode
+        self.btn_mark.lbl.text = "Tehlike Koy" if self.mode == "danger" else "İşaret Koy"
+        if self.mode in ("mark", "danger"):
+            self.status.text = ("Haritaya dokun: tehlike işareti (kırmızı)." if self.mode == "danger" else
+                                "Haritaya dokun: işaret koy. Tehlike işareti için bir kez daha bas.")
+        self._style(self.btn_mark, "red" if self.mode == "danger" else ("blue" if self.mode == "mark" else "green"))
         self._style(self.btn_erase, "blue" if self.mode == "erase" else "wood")
         self._draw()
 
     def tap(self, sx, sy):
         g = self.game
         tx, ty = self._to_tile(sx, sy)
-        if self.mode == "mark":
-            n = sum(1 for m in g.map_markers if m["kind"] == "custom") + 1
-            if g.add_marker("İşaret %d" % n, "custom", tx, ty, layer=self.layer):
-                g.msg("Haritaya işaret bırakıldı (X %d, Y %d)." % self._rel(tx, ty), 2)
+        if self.mode in ("mark", "danger"):
+            kind_ = "danger" if self.mode == "danger" else "custom"
+            n = sum(1 for m in g.map_markers if m["kind"] == kind_) + 1
+            if g.add_marker(("Tehlike %d" if kind_ == "danger" else "İşaret %d") % n, kind_, tx, ty, layer=self.layer):
+                g.msg("Haritaya %s bırakıldı (X %d, Y %d)." % (("tehlike işareti" if kind_ == "danger" else "işaret"),)
+                      + self._rel(tx, ty), 2)
             self.mode = None
             self.set_mode(None) if False else self._refresh_mode()
         elif self.mode == "erase":
             best, bd = None, None
             for m in g.map_markers:
-                if m["layer"] != self.layer or m["kind"] != "custom":
+                if m["layer"] != self.layer or m["kind"] not in ("custom", "danger"):
                     continue
                 x, y = self._to_screen(*self._px((m["tx"] + 0.5) * TILE, (m["ty"] + 0.5) * TILE))
                 d = (x - sx) ** 2 + (y - sy) ** 2
@@ -380,6 +394,7 @@ class MapPanel(RefPanel):
         self._draw()
 
     def _refresh_mode(self):
+        self.btn_mark.lbl.text = "İşaret Koy"
         self._style(self.btn_mark, "green")
         self._style(self.btn_erase, "wood")
 

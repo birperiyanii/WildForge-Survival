@@ -659,7 +659,7 @@ class WorldView(Widget):
         """v0.5.0 karakter görünümü: gri tonlu katmanlar seçilen renklerle boyanır. Uzak oyuncu eski görünümü
         kullanır (görünüm henüz ağ üzerinden gönderilmiyor)."""
         g = self.game
-        look = None if remote else getattr(g, "look", None)
+        look = getattr(p, "look", None) if remote else getattr(g, "look", None)    # v1.1.1 uzak oyuncu da
         t = self.sprites.tex
         if not look or "pc_body_down_0" not in t:
             self._put(pool, tex, p.x, by, rgba)

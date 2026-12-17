@@ -1,5 +1,26 @@
 # Değişiklik Günlüğü
 
+## v1.1.1 — Ayarlar, dil, modlar, hayalet, yeni dünya kuralları (Beta)
+- Kararlar: KARARLAR_2026-12-17.md.
+- **Ayarlar 9 sekme:** Genel (öğretici mod, otomatik kayıt, göstergeler, düğmeler), Video, Ses (9 kanal: genel,
+  müzik, efekt, çevre, bloklar, düşman, dost canlılar, oyuncular, hava), Kontroller (Dokunmatik: joystick ya da
+  4 yön tuşu; Klavye/Fare: bütün tuşlar + fare ayarları; Oyun kumandası: hareket ve atanabilir düğmeler),
+  Erişilebilirlik (açıklamalı alt yazılar, efektleri kapatma, havayı gizleme), Görünüm (Oyun içi / Arayüz /
+  Tüm oyun), Dil, Beta (sonraki güncelleme duyuruları), Modlar.
+- **6 dil:** Türkçe, İngilizce, Fransızca, İtalyanca, İspanyolca, Almanca (menüler, ayarlar, duraklatma, HUD,
+  alt yazılar, öğretici; eşya adları ve diyaloglar şimdilik Türkçe).
+- **Arka plan müziği** (kodla üretilen döngü) ve ses kanalları.
+- **Öğretici mod:** 9 adım (odun → yatak), ipucu ve hedefin üstünde ok.
+- **Mod sistemi:** yeni canlı, NPC, boss, doku, davranış, kaynak ve arayüz paketleri; yalnız veri ve görsel
+  (kod çalıştırmaz); telefondaki .zip'ten güvenli yükleme (Android dosya seçici), oyun içi canlı oluşturucu,
+  7 örnek mod; çok oyunculuda mod uyumu denetimi.
+- **Acımasız hayalet** (ölünce sıfır etkileşimle dolaşma, engellerden geçme) ve **Hileler > Seyirci modu**.
+- **Yeni dünya kuralları:** ateş yayılımı, TNT patlamaları (TNT ve Barut eklendi), mob ganimeti, doğal can
+  yenilenmesi, geceyi uyuyarak atlama, hemen yeniden doğma, dost ateşi. **Hileler:** envanteri koru, cesetten
+  eşyaları geri alma, seyirci modu. Ölünce eşyalar artık öldüğün yerde cesette kalır (haritada işaretli).
+- **Arayüz gölgeleri** (düğmeler, pencereler, çerçeveler; bütün temalarda).
+- Gerçek cihazda ve gerçek oyun kumandasıyla test edilmedi.
+
 ## v1.0.1 — Denetim ve hata düzeltme (Beta)
 - Ayrıntı: V101_DENETIM_RAPORU.md. Görsel yenileme yapılmadı (kullanıcı kararı); yalnız hatalılar düzeltildi.
 - **Düzeltildi:** v1.1.0'ın 110 tarifi üretim penceresinde görünmüyordu (yeni silahlar, zırhlar, kalkanlar,

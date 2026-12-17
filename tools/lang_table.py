@@ -412,6 +412,23 @@ TABLE = {
         "I menu cambiano subito; i pulsanti della schermata di gioco cambiano al prossimo avvio.",
         "Los menús cambian al instante; los botones de la pantalla de juego cambian al reiniciar el juego.",
         "Menüs wechseln sofort; die Tasten im Spielbildschirm wechseln nach einem Neustart."),
+    "Fare": ("Mouse", "Souris", "Mouse", "Ratón", "Maus"),
+    "Klavye": ("Keyboard", "Clavier", "Tastiera", "Teclado", "Tastatur"),
+    "Fareyle nişan alma": ("Aim with mouse", "Viser avec la souris", "Mira con il mouse", "Apuntar con el ratón",
+                           "Mit Maus zielen"),
+    "Sağ tık": ("Right click", "Clic droit", "Clic destro", "Clic derecho", "Rechtsklick"),
+    "Orta tık": ("Middle click", "Clic molette", "Clic centrale", "Clic central", "Mittelklick"),
+    "Tekerlekle yuva değiştir": ("Wheel changes slot", "La molette change d'emplacement",
+                                 "La rotellina cambia slot", "La rueda cambia de ranura", "Mausrad wechselt Platz"),
+    "Tekerlek yönünü ters çevir": ("Invert wheel direction", "Inverser la molette", "Inverti la rotellina",
+                                   "Invertir la rueda", "Mausrad umkehren"),
+    "Sol tık = Vur/Topla. 1-9 yuvalar, 0 çanta, Esc duraklat. Bir eyleme dokun, sonra yeni tuşa bas.": (
+        "Left click = Hit/Gather. 1-9 slots, 0 bag, Esc pause. Tap an action, then press the new key.",
+        "Clic gauche = Frapper/Récolter. 1-9 emplacements, 0 sac, Échap pause. Touche une action puis la nouvelle "
+        "touche.",
+        "Clic sinistro = Colpisci/Raccogli. 1-9 slot, 0 borsa, Esc pausa. Tocca un'azione, poi il nuovo tasto.",
+        "Clic izquierdo = Golpear/Recoger. 1-9 ranuras, 0 bolsa, Esc pausa. Toca una acción y pulsa la nueva tecla.",
+        "Linksklick = Schlagen/Sammeln. 1-9 Plätze, 0 Tasche, Esc Pause. Tippe eine Aktion an, dann die neue Taste."),
     "Erken erişim": ("Early access", "Accès anticipé", "Accesso anticipato", "Acceso anticipado", "Früher Zugang"),
     "Bu menüde yakında denemeye açılacak özellikler duyurulur. Şimdilik bir sonraki güncellemede gelecekler:": (
         "Features opening for testing soon are announced here. For now, coming in the next update:",

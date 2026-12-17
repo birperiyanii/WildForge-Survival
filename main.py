@@ -531,6 +531,7 @@ class GameScreen(Screen):
             mx, my = mx / mag, my / mag
         g = self.game
         if getattr(self, "_mouse_pos", None) and self.app.settings.get("input_mode") == "kbm" and g is not None \
+                and self.app.settings.get("mouse_aim", True) \
                 and g.player is not None and not (mx or my) and self.panel is None:
             self._face_mouse()                       # fareyle nişan: karakter imlece döner
         return mx, my, run, held, blk
@@ -566,9 +567,17 @@ class GameScreen(Screen):
         if self.kbm() and getattr(t, "device", "") == "mouse" and self.panel is None and self.game is not None \
                 and self.edit is None and self.game.build is None:
             btn = getattr(t, "button", "left")
+            st_ = self.app.settings
             if btn in ("scrollup", "scrolldown"):
+                if not st_.get("mouse_wheel", True):              # v1.1.1 fare ayarı
+                    return True
                 d = 1 if btn == "scrolldown" else -1
+                if st_.get("mouse_wheel_invert"):
+                    d = -d
                 self.game.hotbar_index = (self.game.hotbar_index + d) % HOTBAR
+                return True
+            if btn == "middle" and st_.get("mouse_middle", "dodge") == "dodge":
+                self.game.dodge(*self._move_vec())
                 return True
             if not self._over_hud(t.pos):
                 self._mouse_pos = t.pos
@@ -577,6 +586,10 @@ class GameScreen(Screen):
                     t.grab(self)
                     return True
                 if btn == "right":
+                    if st_.get("mouse_right", "use") == "block":          # v1.1.1: sağ tık = Savun (basılı)
+                        self._mouse_r_block = True
+                        t.grab(self)
+                        return True
                     self._face_mouse()
                     self.game.use_selected()
                     return True
@@ -591,7 +604,10 @@ class GameScreen(Screen):
     def on_touch_up(self, t):
         if t.grab_current is self:
             t.ungrab(self)
-            self._mouse_l = False
+            if getattr(t, "button", "left") == "right":
+                self._mouse_r_block = False
+            else:
+                self._mouse_l = False
             return True
         return super().on_touch_up(t)
 
@@ -1323,7 +1339,9 @@ DEFAULT_SETTINGS = {"texture_pack": "dogal", "ui_theme": "klasik", "volume": 0.6
                     "subtitles": False, "effects": True, "hide_weather": False, "screen_shake": True,
                     "move_control": "joystick", "pad_binds": {}, "pad_enabled": True,
                     "tutorial": True, "tutorial_done": [], "language": "tr", "autosave_min": 1.5,
-                    "mods_enabled": [], "beta_seen": False}
+                    "mods_enabled": [], "beta_seen": False,
+                    "mouse_aim": True, "mouse_wheel": True, "mouse_wheel_invert": False, "mouse_right": "use",
+                    "mouse_middle": "dodge"}
 
 
 class WildForgeApp(App):

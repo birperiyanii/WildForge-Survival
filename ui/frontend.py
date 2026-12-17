@@ -949,8 +949,17 @@ class OptionsPanel(ModalView):
         """Klavye/fare: her eylemin tuşu; dokun ve yeni tuşa bas."""
         from ui.inputmap import ACTIONS, bindings, label as klabel
         kb = bindings(self.app.settings)
-        add(Label(text="Fare: sol tık = Vur/Topla, sağ tık = Kullan, tekerlek = hızlı erişim. 1-9 yuvalar, "
-                       "0 çanta, Esc duraklat.", font_size=sp(13), color=MUTED, size_hint_y=None, height=dp(40),
+        from ui.i18n import T
+        add(Label(text=T("Fare"), color=GOLD, bold=True, size_hint_y=None, height=dp(26)))     # v1.1.1 fare
+        add(self._toggle(T("Fareyle nişan alma"), "mouse_aim", "target"))
+        add(self._choice(T("Sağ tık"), "mouse_right", (("use", T("Kullan")), ("block", T("Savun (basılı)"))),
+                         "hand"))
+        add(self._choice(T("Orta tık"), "mouse_middle", (("dodge", T("Kaçın")), ("none", T("Kapalı"))), "dodge"))
+        add(self._toggle(T("Tekerlekle yuva değiştir"), "mouse_wheel", "grid4"))
+        add(self._toggle(T("Tekerlek yönünü ters çevir"), "mouse_wheel_invert", "reload"))
+        add(Label(text=T("Klavye"), color=GOLD, bold=True, size_hint_y=None, height=dp(26)))
+        add(Label(text=T("Sol tık = Vur/Topla. 1-9 yuvalar, 0 çanta, Esc duraklat. Bir eyleme dokun, sonra yeni "
+                         "tuşa bas."), font_size=sp(13), color=MUTED, size_hint_y=None, height=dp(40),
                   halign="center", text_size=(dp(560), None)))
         grid = GridLayout(cols=2, spacing=dp(5), size_hint_y=None, height=dp(((len(ACTIONS) + 1) // 2) * 46))
         self.key_btns = {}

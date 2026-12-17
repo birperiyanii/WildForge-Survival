@@ -188,8 +188,17 @@ def tl_minimal(t, seed):
 
 
 def tl_bit8(t, seed):
-    rgb = kmeans_colors(t[..., :3].astype(np.float32), np.ones(t.shape[:2], bool), 3)
-    return pack_out(nearest_pal(rgb, NES_PAL), t[..., 3])
+    """8 bit zemin: karonun ortalama rengi + en çok bir NES tonu farkı (gürültüsüz)."""
+    rgb = t[..., :3].astype(np.float32)
+    m = rgb.reshape(-1, 3).mean(0)
+    base = nearest_pal(m.reshape(1, 1, 3), NES_PAL).reshape(3)
+    L = lum(rgb)
+    dark = L < np.percentile(L, 22)                    # en koyu %22: tek bir gölge tonu
+    sh = nearest_pal((m * 0.72).reshape(1, 1, 3), NES_PAL).reshape(3)
+    if np.allclose(sh, base):
+        sh = base * 0.8
+    out = np.where(dark[..., None], sh, base)
+    return pack_out(out, t[..., 3])
 
 
 # id: (ad, görsel işlevi, karo işlevi, büyütme türü: "pixel" | "smooth" | "real", kaynak: "dogal" | "base")

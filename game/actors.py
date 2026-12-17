@@ -206,6 +206,8 @@ class ActorMixin:
         p.hurt_flash = max(0.0, p.hurt_flash - dt)
         if self.interact_held and p.action_cd <= 0 and self.open_chest is None:
             self.interact()
+        if self.ride:                                  # v1.1.1 misafirin maden arabası Host'ta işler
+            self._update_ride(dt, *getattr(a, "ride_in", (0.0, 0.0)))
         self._update_survival(dt)
         self._process_damage()
         self.health.update(dt, p.moving, bool(self.sitting), self.shelter.get("sheltered", False), self.warm,

@@ -91,6 +91,11 @@ class ClientGame(Game):
                     p.x = nx
                 if not self.world.collides(p.x, ny, p.radius):
                     p.y = ny
+            elif getattr(self, "ride_remote", None):    # v1.1.1 arabadayken konum Host'tan gelir
+                rx, ry = self.ride_remote
+                p.x += (rx - p.x) * min(1.0, dt * 12)
+                p.y += (ry - p.y) * min(1.0, dt * 12)
+                p.moving = False
             else:
                 speed_mult = 0.55 if self.slow_t > 0 else (0.5 if self.blocking else 1.0)
                 self._move_player(dt, mx * speed_mult, my * speed_mult)
@@ -154,6 +159,8 @@ class ClientGame(Game):
                 self.spell_cd = dict(me["scd"])
             if isinstance(me.get("spec"), dict):
                 self.spec_xp = dict(me["spec"])
+            rd = me.get("ride")                                            # v1.1.1 maden arabası
+            self.ride_remote = (float(rd[0]), float(rd[1])) if isinstance(rd, list) and len(rd) == 2 else None
             if isinstance(me.get("ds"), list) and len(me["ds"]) == 2:          # v1.1.0 derin uyku
                 self.ds_on, self.ds_free = bool(me["ds"][0]), int(me["ds"][1])
             if isinstance(me.get("sbuf"), dict):

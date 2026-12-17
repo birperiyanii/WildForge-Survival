@@ -454,6 +454,11 @@ class UndergroundMixin:
         if not w.is_rail(cart["tx"], cart["ty"]):
             self.msg("Araba rayın üstünde olmalı.", 2)
             return False
+        me = getattr(self, "_cur_actor", None)                      # v1.1.1: iki oyuncu aynı arabaya binemez
+        for a in (self.all_actors() if hasattr(self, "all_actors") else []):
+            if a is not me and (self.actor_state(a, "ride") or {}).get("oid") == cart["id"]:
+                self.msg("Bu arabayı diğer oyuncu kullanıyor.", 2)
+                return False
         self.ride = {"oid": cart["id"], "tx": cart["tx"], "ty": cart["ty"], "dir": None, "t": 0.0}
         p = self.player
         p.x, p.y = (cart["tx"] + 0.5) * TILE, (cart["ty"] + 0.5) * TILE

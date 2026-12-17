@@ -589,6 +589,12 @@ class HostSession:
             g.set_blocking(bool(m["blk"]))
         if st["dead"]:
             return
+        if st.get("ride"):                          # v1.1.1 misafir arabada: konumu Host belirler, istemci yön verir
+            jx, jy = m.get("jx", 0.0), m.get("jy", 0.0)
+            ok_ = all(isinstance(v, (int, float)) and not isinstance(v, bool) and v == v for v in (jx, jy))
+            a.ride_in = (max(-1.0, min(1.0, float(jx))), max(-1.0, min(1.0, float(jy)))) if ok_ else (0.0, 0.0)
+            self.last_input = (time.time(), p.x, p.y)
+            return
         now = time.time()
         nx, ny = float(m["x"]), float(m["y"])
         last = self.last_input or (now - 0.1, p.x, p.y)
@@ -894,7 +900,8 @@ class HostSession:
               "scd": {k: round(v, 2) for k, v in st["spell_cd"].items()}, "spec": st["spec_xp"],
               "lock": st["lock_uid"], "pwcd": round(st["power_cd"], 2),
               "sbuf": {k: [round(v[0], 1), v[1]] for k, v in st["spell_buffs"].items()},
-              "ds": [int(st.get("ds_on", False)), st.get("ds_free", 3)]}                # v1.1.0 derin uyku
+              "ds": [int(st.get("ds_on", False)), st.get("ds_free", 3)],                # v1.1.0 derin uyku
+              "ride": [round(p.x, 1), round(p.y, 1)] if st.get("ride") else None}       # v1.1.1 maden arabası
         now = time.time()
         if now - self._last_health_t > 0.4:
             self._last_health_t = now
@@ -1110,7 +1117,8 @@ class ClientSession:
                 p = g.player
                 c.send({"t": "input", "x": round(p.x, 1), "y": round(p.y, 1), "fx": round(p.facing[0], 3),
                         "fy": round(p.facing[1], 3), "dir": p.dir, "mv": bool(p.moving), "run": bool(run),
-                        "held": bool(held), "hb": g.hotbar_index, "blk": bool(blocking), "seq": self._seq})
+                        "held": bool(held), "hb": g.hotbar_index, "blk": bool(blocking), "seq": self._seq,
+                        "jx": round(float(mx), 2), "jy": round(float(my), 2)})      # v1.1.1 araba yönü
             g.flush_local_changes()
         self._t_ping -= dt
         if self._t_ping <= 0:

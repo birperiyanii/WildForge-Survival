@@ -230,6 +230,29 @@ class BossSaveMidFight(unittest.TestCase):
             self.assertEqual(g3.inventory.count(i), n)
 
 
+class GuestMinecart(unittest.TestCase):
+    def test_guest_rides_and_cart_is_exclusive(self):
+        mp = MP()
+        try:
+            g = mp.g
+            gp = mp.gstate("player")
+            tx, ty = int(gp.x // TILE), int(gp.y // TILE)
+            clear_around(g, gp.x, gp.y, 8)
+            for x in range(tx, tx + 8):
+                g.world.place("rail", x, ty + 1)
+            cart = g.world.place("minecart", tx, ty + 1)
+            with g.acting(mp.guest):
+                self.assertTrue(g.start_ride(cart))
+            x0 = gp.x
+            for _ in range(40):
+                mp.step(1, mx=1.0)
+            self.assertGreater(gp.x - x0, 3 * TILE)                 # Host'ta arabayla ilerledi
+            self.assertLess(abs(mp.cg.player.x - gp.x), TILE)       # istemci Host konumunu izledi
+            self.assertFalse(g.start_ride(cart))                     # Host aynı arabaya binemez
+        finally:
+            mp.close()
+
+
 class GuestLook(unittest.TestCase):
     def test_guest_look_reaches_host_and_back(self):
         mp = MP()

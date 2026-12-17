@@ -40,7 +40,18 @@ class ClientGame(Game):
 
     def takeover_save(self):
         """v0.5.1 Host devri: misafirin elindeki dünya (Host'tan gelen bütün değişikliklerle) ve kendi
-        karakteri, tek oyunculu bir kayıt olarak. Ağ alanları kaydedilmez."""
+        karakteri, tek oyunculu bir kayıt olarak. Ağ alanları kaydedilmez.
+        v1.1.1: Host'tan tam kayıt geldiyse (Host devri, Beta) dünya o kayıttan kurulur, eski Host misafir olur."""
+        sess = getattr(self, "session", None)
+        full = getattr(sess, "mig_save", None) if sess is not None else None
+        if full:
+            from .migration import swap_roles
+            host = sess.welcome["host"] if sess.welcome else "Host"
+            live = {"player": self.player.to_dict(), "inventory": self.inventory.to_list(),
+                    "health": self.health.to_dict()}
+            d = swap_roles(full, sess.name, host, live)
+            if d is not None:
+                return d
         data = Game.to_save(self)
         data["world_name"] = (self.world_name or "Dünya") + " (devralındı)"
         data.pop("guests", None)

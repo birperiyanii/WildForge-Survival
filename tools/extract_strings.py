@@ -14,7 +14,7 @@ TABLES = {"ui/settings_tabs.py": ("TABS", "BETA_NEXT"), "ui/audio.py": ("CHANNEL
           "ui/gamepad.py": ("PAD_ACTIONS",), "ui/inputmap.py": ("ACTIONS",), "ui/hud2.py": ("EDIT_NAMES",),
           "game/tutorial.py": ("STEPS",), "game/mods.py": ("TYPES",), "ui/modpanel.py": ("TINTS",)}
 FILES = ["main.py", "ui/settings_tabs.py", "ui/modpanel.py", "ui/frontend.py", "ui/pause.py", "ui/theme.py",
-         "ui/panels.py", "ui/hud.py", "ui/hud2.py", "ui/spellui.py", "ui/combatui.py", "ui/panels6.py"]
+         "ui/panels.py", "ui/hud.py", "ui/hud2.py", "ui/spellui.py", "ui/combatui.py", "ui/panels6.py", "ui/guestnpc.py"]
 ID_RE = re.compile(r"^[a-z0-9_]+$")
 EXTRA = ["Giriş", "Çok Oyunculu", "Oyun Hakkında", "Market", "Sürüm", "Yeni Dünya", "Kayıtlı Dünyalar",
          "Oyun Duraklatıldı", "Sağlıklı", "Derin uyku", "Çanta", "Harita", "Duraklat", "Tuş yerleşimi",

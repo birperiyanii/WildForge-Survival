@@ -73,5 +73,36 @@ class Crypto(unittest.TestCase):
         s2.close()
 
 
+class HostMigration(unittest.TestCase):
+    def test_guest_takes_over_full_world(self):
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        from test_multiplayer import MP
+        from game.game_state import Game
+        mp = MP()
+        try:
+            mp.step(5)
+            mp.g.inventory.add("iron_ore", 7)
+            mp.gstate("inventory").add("crystal_shard", 3)
+            mp.host._t_mig = 0.0
+            self.assertTrue(mp.until(lambda: mp.client.mig_save is not None))
+            self.assertTrue(mp.until(lambda: mp.cg.inventory.count("crystal_shard") == 3))
+            self.assertTrue(mp.host.conn.encrypted)
+            d = mp.cg.takeover_save()
+            self.assertIn("Kaan", d["guests"])                       # eski Host misafir olarak saklanır
+            self.assertNotIn("Ayşe", d["guests"])
+            g2 = Game.from_save(d)
+            self.assertEqual(g2.inventory.count("crystal_shard"), 3)
+            self.assertEqual(g2.inventory.count("iron_ore"), 0)
+            self.assertEqual(len(g2.vstates), len(mp.g.vstates))    # tam dünya (köyler dahil)
+            from game.items import ITEMS
+            old = g2.saved_guests["Kaan"]
+            got = sum(s[1] for s in old["inventory"] if s and s[0] == "iron_ore")
+            self.assertGreaterEqual(got, 7)
+            self.assertLess(abs(g2.player.x - mp.cg.player.x), 1.0)
+            self.assertTrue(ITEMS)
+        finally:
+            mp.close()
+
+
 if __name__ == "__main__":
     unittest.main()

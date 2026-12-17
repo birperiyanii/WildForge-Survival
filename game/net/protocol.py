@@ -45,8 +45,9 @@ SCHEMA = {
     "fix": ("h", {"x": NUM, "y": NUM}),
     "perms": ("h", {"perms": dict}),
     "layer": ("h", {"depth": int, "x": NUM, "y": NUM}),
+    "mig": ("h", {"save": dict}),                    # v1.1.1 Host devri için tam dünya kaydı
 }
-BIG_TYPES = {"start", "world"}
+BIG_TYPES = {"start", "world", "mig"}
 
 
 class ProtocolError(Exception):

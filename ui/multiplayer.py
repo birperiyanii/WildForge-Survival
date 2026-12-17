@@ -890,7 +890,9 @@ class TakeoverPanel(ModalView):
             "Bağlantı sona erdi (%s).\n\nDünyanın elindeki güncel kopyasını kendi cihazına kaydedip "
             "[b]sen sürdürebilirsin[/b]: karakterin, çantan ve Host'tan gelen bütün değişiklikler korunur. "
             "Bu, Host'un dünyasından ayrı bir kopyadır; istersen sonra arkadaşını davet edip yeni Host sen olursun."
-            % why, 15))
+            % why + ("\n\n[color=a8f0a0]Host devri (Beta): Host'tan tam dünya kaydı geldi. Bütün dünya devralınır; "
+                     "eski Host'un karakteri saklanır, onu davet edince kaldığı yerden misafir olarak sürdürür.[/color]"
+                     if isinstance(snap, dict) and snap.get("guests") else ""), 15))
         row = BoxLayout(size_hint_y=None, height=dp(54), spacing=dp(10))
         yes = IconButton("play", "Devral ve Devam Et", kind="green")
         yes.bind(on_release=lambda *a: self._yes())

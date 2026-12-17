@@ -21,6 +21,26 @@
 - **Arayüz gölgeleri** (düğmeler, pencereler, çerçeveler; bütün temalarda).
 - Gerçek cihazda ve gerçek oyun kumandasıyla test edilmedi.
 
+### v1.1.1 — Kısmen yapılanların tamamlanması ve hiç yapılmayanlar
+- Evcil hayvan kalıcı ölümü (bütün modlar): bayılan evcil hayvan 60 sn içinde Canlandırma İksiri ile
+  kurtarılmazsa ölür. Canlandırma İksiri: Simya masası, 1 iyileştirme iksiri + 1 kristal parçası + 2 çiçek.
+- Kirlilik (basit ve dengeli): fırında eritme, madencilik ve aşırı ağaç kesimi bölgeyi (16×16 karo) kirletir;
+  %30'un üstünde ekinler yavaşlar (en çok %50), ham su daha kirli olur. Zamanla azalır; Meşe Palamudu dikilince
+  fidan olur (bir oyun gününde ağaç) ve bölgeyi temizler. Sağlık penceresinde "Kirli bölge" görünür.
+- Misafir köylülerle konuşur ve ticaret yapar (al/sat; Host doğrular). Görevler ve köy yönetimi Host'ta kalır.
+  Hayvan evcilleştirme misafirde zaten vardı (v0.5.1).
+- Vinç: Atölyede 8 odun + 3 demir cevheri + 6 lif + 2 taş. 8 yuvalı; "Yukarı/Aşağı gönder" ile eşyaları
+  bir üst/alt katmandaki aynı karodaki vince taşır (yoksa kurar).
+- Ağ şifrelemesi (Beta): bütün bağlantılar (LAN, aracı, Bluetooth) Diffie-Hellman anahtar değişimi + BLAKE2b
+  şifreleme ve doğrulama etiketiyle; değiştirilen/tekrarlanan paket bağlantıyı kapatır. Kimlik doğrulama yok
+  (araya giren etkin saldırgana karşı korumaz). Eski sürümle bağlantı kurulmaz.
+- Host devri (Beta): Host misafire 45 sn'de bir tam dünya kaydı gönderir; Host düşünce misafir bütün dünyayı
+  devralır, eski Host'un karakteri kayıtlı misafir olarak saklanır.
+- Harita: "İşaret Koy"a ikinci basış Tehlike işareti; misafirin karakter görünümü ağda; kış kar örtüsü ve donmuş
+  göller; boss savaşı ortasında kayıt; misafir maden arabası; köyde engellenen yapının yeniden denenmesi;
+  canlıların engel çevresinde yol bulması; katman geçişinde yalnız 3×3 bölgenin hemen yüklenmesi; misafirin
+  kişisel başarımları.
+
 ## v1.0.1 — Denetim ve hata düzeltme (Beta)
 - Ayrıntı: V101_DENETIM_RAPORU.md. Görsel yenileme yapılmadı (kullanıcı kararı); yalnız hatalılar düzeltildi.
 - **Düzeltildi:** v1.1.0'ın 110 tarifi üretim penceresinde görünmüyordu (yeni silahlar, zırhlar, kalkanlar,

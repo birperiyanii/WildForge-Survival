@@ -8,7 +8,8 @@
 | IP + port ile elle bağlanma | Çalışıyor (aynı test) |
 | İnternet (aracı sunucu + oda kodu) | Çalışıyor (yerel aracı sunucuyla test edildi). **Herkese açık sunucu yok**, kendin çalıştırmalısın |
 | Bluetooth | **Yok.** Kapalı; oyunda nedeni yazıyor |
-| Host devri (Host kapanınca misafirin devam etmesi) | **Yok.** Oturum biter, dünya Host'ta kalır |
+| Host devri (Host kapanınca misafirin devam etmesi) | **Beta (v1.1.1).** Host 45 sn'de bir tam kayıt gönderir; misafir bütün dünyayı devralır, eski Host kayıtlı misafir olur |
+| Ağ şifrelemesi | **Beta (v1.1.1).** DH (RFC 3526 grup 14) + BLAKE2b; dinlemeye ve değiştirmeye karşı. Kimlik doğrulama yok (MITM) |
 
 ## Oyun modları
 - Destekleyen modlar: **Sonsuz Hayatta Kalma, Barışçıl Keşif, Yaratıcı.**

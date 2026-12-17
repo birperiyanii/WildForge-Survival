@@ -11,7 +11,7 @@
 - Kirlilik sistemi yok (PDF'te var; bilinçli olarak eklenmedi).
 - Misafir NPC'lerle konuşup ticaret yapamaz (yalnız dünya sahibi).
 - Görevler ve başarımlar dünya sahibinde ortaktır; misafirin yalnızca istatistikleri kişisel.
-- Ayrı bir "vinç" yok; dikey taşıma asansörle.
+- (Düzeldi v1.1.1) Ayrı "Vinç" nesnesi eklendi: eşyaları katmanlar arasında taşır.
 - Dünya sahibi düşerse arkadaşı onu ayağa kaldıramaz (kendi yeniden doğma noktasında kalkar).
 
 ## v0.6.0
@@ -145,7 +145,7 @@
 ### Bilinen (açık)
 - Bluetooth çok oyunculu yok.
 - Herkese açık bir internet aracı sunucusu yok.
-- Host devri yok: Host kapanınca oturum bitiyor.
+- (Düzeldi v1.1.1, Beta) Host devri: misafir tam dünyayı devralır. Gerçek iki cihazda denenmedi.
 - Misafir katmanı tek başına değiştiremiyor ve maden arabasına binemiyor (Beta sınırı).
 - Ağ trafiği şifreli değil.
 - Boss savaşının ortasında kaydedip yüklenince boss sunağına çekiliyor (v0.3.0'dan beri).

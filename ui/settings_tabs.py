@@ -20,12 +20,9 @@ TABS = (("general", "Genel", "gear"), ("video", "Video", "sun"), ("sound", "Ses"
 
 # Beta menüsü (kullanıcı kararı): şimdilik bir sonraki güncellemede gelecekler hakkında bilgilendirme.
 BETA_NEXT = (
-    ("Kirlilik sistemi", "Fırın, madencilik ve aşırı ağaç kesimi bölgeyi kirletir; ağaç dikerek temizlenir."),
-    ("Evcil hayvanların kalıcı ölümü", "Bütün modlarda; canlandırma yok."),
-    ("Ev sahibi değişimi", "Ev sahibi çıkınca bir misafir dünyayı devralır."),
-    ("Misafir ile NPC etkileşimi", "Misafirler de konuşabilecek, ticaret yapabilecek, hayvan evcilleştirebilecek."),
-    ("Ayrı vinç nesnesi", "Asansöre ek olarak yükleri taşıyan vinç."),
-    ("Ağ şifrelemesi", "Çok oyunculu bağlantıların şifrelenmesi."),
+    ("Misafirin tek başına katman değiştirmesi", "Misafir, dünya sahibinden ayrı bir katmanda oynayabilecek."),
+    ("Herkese açık aracı sunucu", "Farklı ağlardaki oyuncuların doğrudan bağlanabilmesi."),
+    ("Günlük kartlarının yeni görünümü", "Keşif günlüğünün iç kartları yeni arayüz tasarımına taşınacak."),
 )
 
 

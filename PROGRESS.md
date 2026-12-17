@@ -22,7 +22,7 @@ Bütün "Tamam" maddeler birim testleri ve 3 ekran boyutunda dokunuş testiyle d
 | Yeraltı bossları (Kraliçe Örümcek, Taş Golem) ve diğer bosslar | Tamam | 2 oyuncuda can + hasar + saldırı hızı birlikte ölçeklenir |
 | 14 maden kaynağı, damarlar, derinlik/biyom dağılımı, tükenme | Tamam | |
 | Raylar, maden arabası, asansör | Tamam | |
-| Basit vinç | Kısmen | Dikey taşıma asansörle yapılır; ayrı vinç nesnesi yok |
+| Basit vinç | Tamam (v1.1.1) | Vinç nesnesi: katmanlar arası eşya taşıma |
 | Tarım, hayvancılık, balıkçılık, yemek, mevsimler, hava | Tamam | |
 | **Genetik ve kalıtım (v1.0.0)**: hayvan ve bitki özellikleri | Tamam | |
 | Ekosistem: popülasyon, avcı-av, göç, üreme, aşırı avlanma | Tamam | |

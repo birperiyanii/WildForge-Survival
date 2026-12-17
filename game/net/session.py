@@ -18,6 +18,7 @@ from ..config import TILE
 from ..items import ITEMS
 from ..recipes import RECIPE_BY_ID
 from .protocol import PROTO_VERSION, valid, clean_name
+from .migration import MIG_INTERVAL
 from .transport import Server, Beacon, Conn, connect, relay_open, relay_wait_pair, local_ips
 
 MP_MODES = ("infinite", "peaceful", "creative", "custom")
@@ -314,6 +315,10 @@ class HostSession:
                 if self._t_world <= 0:
                     self._t_world = 1.0 / WORLD_HZ
                     self._send_world()
+                self._t_mig = getattr(self, "_t_mig", 5.0) - dt     # v1.1.1 Host devri (Beta)
+                if self._t_mig <= 0:
+                    self._t_mig = MIG_INTERVAL
+                    self._send_mig()
             self._t_ping -= dt
             if self._t_ping <= 0:
                 self._t_ping = 1.0
@@ -622,6 +627,16 @@ class HostSession:
            "socket": (list, int), "unsocket": (list, int), "quality": (list,), "block": (int,),
            "look": (list,),                                   # v1.1.1 misafirin karakter görünümü
            "npc": (str, str, int)}                            # v1.1.1 misafir köylü konuşması/ticaret
+
+    def _send_mig(self):
+        """v1.1.1: Host devri için tam dünya kaydı (misafir bağlantısı şifreli; ayrıntı net/migration.py)."""
+        if self.conn is None or self.conn.closed or self.g.dead:
+            return
+        try:
+            save = self.g.to_save()
+        except Exception:
+            return
+        self.conn.send({"t": "mig", "save": save})
 
     GUEST_TOPICS = ("greet", "chat", "self", "news", "gift", "trade", "bye")
 
@@ -1083,6 +1098,7 @@ class ClientSession:
         self.host_peer = None
         self.ended = False
         self.end_reason = ""
+        self.mig_save, self.mig_time = None, 0.0          # v1.1.1 Host devri
         self._t_in = 0.0
         self._t_ping = 0.0
         self._seq = 0
@@ -1250,6 +1266,9 @@ class ClientSession:
                 self.game.player.x, self.game.player.y = float(m["x"]), float(m["y"])
             elif t == "layer":
                 self.game.apply_layer(m["depth"], m["x"], m["y"], m.get("tiles") or [])
+            elif t == "mig":                                   # v1.1.1 Host devri: son tam kayıt
+                self.mig_save = m["save"]
+                self.mig_time = time.time()
 
     def build_game(self):
         """start mesajı geldiğinde (ana iş parçacığında) misafir oyununu kurar."""

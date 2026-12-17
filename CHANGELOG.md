@@ -1,5 +1,13 @@
 # Değişiklik Günlüğü
 
+## v1.0.1 — Denetim ve hata düzeltme (Beta)
+- Ayrıntı: V101_DENETIM_RAPORU.md. Görsel yenileme yapılmadı (kullanıcı kararı); yalnız hatalılar düzeltildi.
+- **Düzeltildi:** v1.1.0'ın 110 tarifi üretim penceresinde görünmüyordu (yeni silahlar, zırhlar, kalkanlar,
+  mühimmat); tema değişince HUD ve açık pencereler eski temada kalıyordu; Pastel ve Gündüz temalarında yazılar
+  okunmuyordu; 5 eşyanın ikonu bir sette eksikti; uyurken üretim kuyruğu ilerlemiyordu.
+- **Yeni denetim araçları:** tools/audit_names.py, audit_data.py, audit_soak.py, audit_mp_soak.py ve
+  tests/test_v101_audit.py.
+
 ## v1.1.0 — Silah, savaş, savunma, büyü ve ekipman sistemleri (Beta)
 - Ayrıntılar: WEAPON_SYSTEM.md, COMBAT_SYSTEM.md, DEFENSE_SYSTEM.md, MAGIC_SYSTEM.md, ARMOR_SYSTEM.md.
 - **Silahlar:** 5 yeni yakın dövüş türü (ağır kılıç, çift hançer, çift elli balta, uzun mızrak, hafif çekiç) × 5

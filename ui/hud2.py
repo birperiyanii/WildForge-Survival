@@ -372,6 +372,93 @@ class DpadJoystick(Joystick):
         self.knob.size = (2 * k, 2 * k)
 
 
+class DirButtons(Widget):
+    """v1.1.1 dokunmatik yön tuşları (Ayarlar > Kontroller: Joystick yerine). Joystick'in yerini ve boyutunu
+    kullanır (Tuş yerleşiminde "Joystick" taşınınca bu da taşınır). Dört ayrı tuş: basılan tuşun yönü; parmak iki
+    tuş arasına kayarsa çapraz (8 yön). Çıkış: vec = (x, y) her biri -1, 0 ya da 1 (çaprazda normalize)."""
+
+    DIRS = (("up", 0, 1), ("down", 0, -1), ("left", -1, 0), ("right", 1, 0))
+
+    def __init__(self, **kw):
+        super().__init__(size_hint=(None, None), **kw)
+        self.home_frac = (0.15, 0.2)
+        self.base_r = dp(56)
+        self.vec = (0.0, 0.0)
+        self._touch = None
+        self._rects, self._cols, self._tris = {}, {}, {}
+        with self.canvas:
+            for name, dx, dy in self.DIRS:
+                self._cols[name] = Color(1, 1, 1, 0.85)
+                self._rects[name] = Rectangle(source=ui_path("ui_square"))
+            Color(0.95, 0.9, 0.78, 0.95)
+            for name, dx, dy in self.DIRS:
+                self._tris[name] = Triangle()
+
+    def place(self, W, H):
+        cx, cy = self.home_frac[0] * W, self.home_frac[1] * H
+        r = self.base_r
+        cx = max(r * 1.1, cx)
+        cy = max(r * 1.1, cy)
+        self.size = (2.4 * r, 2.4 * r)
+        self.center = (cx, cy)
+        k = r * 0.72                                    # tuş kenarı
+        for name, dx, dy in self.DIRS:
+            bx, by = cx + dx * r * 0.78, cy + dy * r * 0.78
+            self._rects[name].pos = (bx - k / 2, by - k / 2)
+            self._rects[name].size = (k, k)
+            a = k * 0.26
+            if dx == 0:
+                pts = (bx, by + dy * a, bx - a, by - dy * a * 0.6, bx + a, by - dy * a * 0.6)
+            else:
+                pts = (bx + dx * a, by, bx - dx * a * 0.6, by - a, bx - dx * a * 0.6, by + a)
+            self._tris[name].points = pts
+
+    def _set(self, x, y):
+        cx, cy = self.center
+        dx, dy = x - cx, y - cy
+        r = self.base_r
+        if dx * dx + dy * dy < (r * 0.25) ** 2:
+            vx = vy = 0.0
+        else:
+            import math
+            ang = math.atan2(dy, dx)
+            octant = int(round(ang / (math.pi / 4))) % 8      # 8 yön
+            vx, vy = ((1, 0), (1, 1), (0, 1), (-1, 1), (-1, 0), (-1, -1), (0, -1), (1, -1))[octant]
+            if vx and vy:
+                vx, vy = vx * 0.7071, vy * 0.7071
+        self.vec = (vx, vy)
+        for name, ddx, ddy in self.DIRS:
+            on = (ddx and vx * ddx > 0) or (ddy and vy * ddy > 0)
+            self._cols[name].rgba = (1, 0.92, 0.6, 1) if on else (1, 1, 1, 0.85)
+
+    def on_touch_down(self, t):
+        if self.disabled or self.opacity == 0 or not self.collide_point(*t.pos):
+            return False
+        self._touch = t.uid
+        self._set(*t.pos)
+        return True
+
+    def on_touch_move(self, t):
+        if t.uid != self._touch:
+            return False
+        self._set(*t.pos)
+        return True
+
+    def on_touch_up(self, t):
+        if t.uid != self._touch:
+            return False
+        self._touch = None
+        self._set(*self.center)
+        return True
+
+    def reset(self):
+        self._touch = None
+        if self.width:
+            self._set(*self.center)
+        else:
+            self.vec = (0.0, 0.0)
+
+
 # ---------------------------------------------------------------------- yerleşim düzenleyici
 class BuildBarGhost(Widget):
     """v1.0.0: tuş yerleşimi düzenleyicisinde inşa çubuğunun yerini ve boyutunu gösteren yer tutucu."""

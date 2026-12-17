@@ -286,6 +286,17 @@ class GameScreen(Screen):
                 w.pos, w.size = (0, 0), (rx, min(H * 0.6, cy * H + w.base_r * 2.4))
                 w._idle()
                 kb_ = "joy" in hidden                 # klavye/fare modunda sanal çubuk yok
+                use_dpad = self.app.settings.get("move_control") == "dpad" and not kb_ and self.edit is None
+                dp_ = self.dpad                       # v1.1.1 yön tuşları joystick'in yerini alır
+                dp_.home_frac, dp_.base_r = (cx, cy), w.base_r
+                if use_dpad:
+                    if dp_.parent is None:
+                        w.parent.add_widget(dp_)
+                    dp_.place(W, H)
+                    dp_.reset()
+                elif dp_.parent is not None:
+                    dp_.parent.remove_widget(dp_)
+                kb_ = kb_ or use_dpad
                 w.opacity = 0 if kb_ else 1
                 w.disabled = kb_
                 if kb_:
@@ -416,11 +427,15 @@ class GameScreen(Screen):
 
     def on_enter(self, *a):
         Window.bind(on_key_down=self._kdown, on_key_up=self._kup, mouse_pos=self._mouse_motion)
+        Window.bind(on_joy_axis=self._joy_axis, on_joy_hat=self._joy_hat,           # v1.1.1 oyun kumandası
+                    on_joy_button_down=self._joy_down, on_joy_button_up=self._joy_up)
         self.apply_settings()
         self._ev = Clock.schedule_interval(self.tick, self.tick_interval())
 
     def on_leave(self, *a):
         Window.unbind(on_key_down=self._kdown, on_key_up=self._kup, mouse_pos=self._mouse_motion)
+        Window.unbind(on_joy_axis=self._joy_axis, on_joy_hat=self._joy_hat,
+                      on_joy_button_down=self._joy_down, on_joy_button_up=self._joy_up)
         if self._ev is not None:
             self._ev.cancel()
             self._ev = None
@@ -431,6 +446,8 @@ class GameScreen(Screen):
         self.panel = panel
         self.game.interact_held = False
         self.joy.reset()                          # yürürken açılan pencere çubuğu takılı bırakmasın
+        if getattr(self, "_dpad", None) is not None:
+            self._dpad.reset()
         self.btn_act.held = False
         self.btn_block.held = False
         self.keys.clear()
@@ -488,6 +505,23 @@ class GameScreen(Screen):
         held = self.btn_act.held or self._act_tap or pressed(ks, kb["attack"]) or getattr(self, "_mouse_l", False)
         self._act_tap = False
         blk = self.btn_block.held or pressed(ks, kb["block"]) or getattr(self, "_mouse_r_block", False)
+        dp_ = getattr(self, "dpad", None)                  # v1.1.1 dokunmatik yön tuşları (joystick yerine)
+        if dp_ is not None and dp_.parent is not None:
+            mx += dp_.vec[0]
+            my += dp_.vec[1]
+        pad = getattr(self, "_pad", None)                  # v1.1.1 oyun kumandası
+        if pad is not None and pad.connected and self._pad_ok():
+            from ui.gamepad import pad_bindings
+            pb = pad_bindings(self.app.settings)
+            px_, py_ = pad.move()
+            mx += px_
+            my += py_
+            held = held or pad.held(pb["attack"])
+            blk = blk or pad.held(pb["block"])
+            run = run or pad.held(pb["run"])
+        mag = (mx * mx + my * my) ** 0.5
+        if mag > 1.0:
+            mx, my = mx / mag, my / mag
         g = self.game
         if getattr(self, "_mouse_pos", None) and self.app.settings.get("input_mode") == "kbm" and g is not None \
                 and g.player is not None and not (mx or my) and self.panel is None:
@@ -631,7 +665,8 @@ class GameScreen(Screen):
             elif getattr(g, "ui_request", None):
                 self._ui_request(g)
             self.autosave_t += dt
-            if self.autosave_t >= C.AUTOSAVE_INTERVAL and not g.dead:
+            iv_ = self.app.settings.get("autosave_min", 1.5)                # v1.1.1 Genel ayar (dk; 0 = kapalı)
+            if iv_ and self.autosave_t >= float(iv_) * 60.0 and not g.dead:
                 self.save_game(quiet=True)
         if g.sounds:
             for name in set(g.sounds):
@@ -1070,6 +1105,79 @@ class GameScreen(Screen):
                 self.build_bar._confirm()
         return False
 
+    @property
+    def dpad(self):
+        d = getattr(self, "_dpad", None)
+        if d is None:
+            from ui.hud2 import DirButtons
+            d = self._dpad = DirButtons()
+        return d
+
+    # ------------------------------------------------------------ v1.1.1 oyun kumandası
+    @property
+    def pad(self):
+        p = getattr(self, "_pad", None)
+        if p is None:
+            from ui.gamepad import Pad
+            p = self._pad = Pad()
+            p.on_press = self._pad_press
+        return p
+
+    def _pad_ok(self):
+        return self.app.settings.get("pad_enabled", True)
+
+    def _joy_axis(self, win, stickid, axisid, value):
+        if self._pad_ok():
+            self.pad.axis(axisid, value)
+        return False
+
+    def _joy_hat(self, win, stickid, hatid, value):
+        if self._pad_ok():
+            self.pad.hat(value)
+        return False
+
+    def _joy_down(self, win, stickid, buttonid):
+        if self._pad_ok():
+            self.pad.button(buttonid, True)
+        return False
+
+    def _joy_up(self, win, stickid, buttonid):
+        if self._pad_ok():
+            self.pad.button(buttonid, False)
+        return False
+
+    def _pad_press(self, code):
+        """Bir kez basılan kumanda düğmesi -> eylem (basılı tutulan eylemler _controls'ta okunur)."""
+        from ui.gamepad import pad_bindings, HELD
+        g = self.game
+        if g is None:
+            return
+        act = next((a for a, c in pad_bindings(self.app.settings).items() if c == code), None)
+        if act is None or act in HELD:
+            return
+        if act == "pause":
+            if self.panel is not None:
+                try:
+                    self.panel.dismiss()
+                except Exception:
+                    pass
+            else:
+                self.open_panel(PauseMenu(self))
+            return
+        if self.panel is not None:
+            return
+        from game.game_state import HOTBAR
+        acts = {"use": lambda: g.use_selected(), "dodge": lambda: g.dodge(*self._move_vec()),
+                "inventory": lambda: self.open_panel(InventoryPanel(self)),
+                "craft": lambda: self.open_panel(CraftPanel(self)), "map": lambda: self.open_panel(MapPanel(self)),
+                "journal": lambda: self.open_panel(JournalPanel(self)), "build": lambda: self.toggle_build(),
+                "spellbook": lambda: self.open_spellbook(), "power": lambda: g.power_attack(),
+                "target": lambda: g.cycle_target(),
+                "hot_prev": lambda: setattr(g, "hotbar_index", (g.hotbar_index - 1) % HOTBAR),
+                "hot_next": lambda: setattr(g, "hotbar_index", (g.hotbar_index + 1) % HOTBAR)}
+        if act in acts:
+            acts[act]()
+
     def _move_vec(self):
         mx, my, *_ = self._controls()
         return (mx, my) if (mx or my) else self.joy.vec
@@ -1160,7 +1268,7 @@ DEFAULT_SETTINGS = {"texture_pack": "dogal", "ui_theme": "klasik", "volume": 0.6
                     "vol_hostile": 1.0, "vol_friendly": 1.0, "vol_players": 1.0, "vol_weather": 1.0,
                     "subtitles": False, "effects": True, "hide_weather": False, "screen_shake": True,
                     "move_control": "joystick", "pad_binds": {}, "pad_enabled": True,
-                    "tutorial": True, "tutorial_done": [], "language": "tr", "autosave_min": 5,
+                    "tutorial": True, "tutorial_done": [], "language": "tr", "autosave_min": 1.5,
                     "mods_enabled": [], "beta_seen": False}
 
 

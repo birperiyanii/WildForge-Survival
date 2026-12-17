@@ -1,0 +1,21 @@
+FATAL Traceback (most recent call last):
+  File "/home/runner/work/WildForge-Survival/WildForge-Survival/tools/autoshot.py", line 503, in <module>
+    ShotApp().run()
+  File "/opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/site-packages/kivy/app.py", line 955, in run
+    self._run_prepare()
+  File "/opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/site-packages/kivy/app.py", line 925, in _run_prepare
+    root = self.build()
+           ^^^^^^^^^^^^
+  File "/home/runner/work/WildForge-Survival/WildForge-Survival/main.py", line 1179, in build
+    self.menu = MenuScreen(self)
+                ^^^^^^^^^^^^^^^^
+  File "/home/runner/work/WildForge-Survival/WildForge-Survival/ui/frontend.py", line 216, in __init__
+    self.rebuild()
+  File "/home/runner/work/WildForge-Survival/WildForge-Survival/ui/frontend.py", line 226, in rebuild
+    self._put(self.logo, (273, 23, 734, 288))
+  File "/home/runner/work/WildForge-Survival/WildForge-Survival/ui/frontend.py", line 246, in _put
+    self.root_fl.add_widget(w)
+    ^^^^^^^^^^^^
+AttributeError: 'MenuScreen' object has no attribute 'root_fl'
+
+süre 0.1 sn

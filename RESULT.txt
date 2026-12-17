@@ -1,0 +1,15 @@
+FAIL
+
+Açılış (ana menü): UYGULAMA ÖNDE DEĞİL / KAPANDI
+Giriş ekranı: UYGULAMA ÖNDE DEĞİL / KAPANDI
+Dünya oluşturma ve oyun ekranı: UYGULAMA ÖNDE DEĞİL / KAPANDI
+Envanter (I tuşu): UYGULAMA ÖNDE DEĞİL / KAPANDI
+Üretim (C tuşu): UYGULAMA ÖNDE DEĞİL / KAPANDI
+Harita (M tuşu): UYGULAMA ÖNDE DEĞİL / KAPANDI
+Ekipman yuvaları çantada (K tuşu): UYGULAMA ÖNDE DEĞİL / KAPANDI
+Vur/Topla ve Kullan tuşları: UYGULAMA ÖNDE DEĞİL / KAPANDI
+Mini haritaya dokunma (harita açılır): UYGULAMA ÖNDE DEĞİL / KAPANDI
+Geri tuşu oyunda (Duraklat açılır, oyundan atmaz): UYGULAMA ÖNDE DEĞİL / KAPANDI
+Geri tuşu Duraklat'ı kapatır: UYGULAMA ÖNDE DEĞİL / KAPANDI
+Yeniden açılış ve kayıtlı dünyalar: UYGULAMA ÖNDE DEĞİL / KAPANDI
+Dokunuş günlüğü: 0 dokunuş işlendi, 0 kopya dokunuş yok sayıldı (ayrıntı: touches.txt)

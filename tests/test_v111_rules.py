@@ -253,6 +253,43 @@ class GuestMinecart(unittest.TestCase):
             mp.close()
 
 
+class VillageBlocked(unittest.TestCase):
+    def test_blocked_building_rises_after_demolish(self):
+        from game.world import CHUNK
+        g = Game(seed=4242)
+        w = g.world
+        px, py = int(g.player.x // TILE) // CHUNK, int(g.player.y // TILE) // CHUNK
+        found = None
+        for r in range(0, 12):
+            for cx in range(px - r, px + r + 1):
+                for cy in range(py - r, py + r + 1):
+                    lays = w._chunk_villages(cx, cy)
+                    if lays:
+                        found = lays[0]
+                        break
+                if found:
+                    break
+            if found:
+                break
+        self.assertIsNotNone(found)
+        it = [i for i in found["items"] if i["min"] <= 1][0]
+        fx, fy = it["foot"][0]
+        w.ensure_chunks((fx + 0.5) * TILE, (fy + 0.5) * TILE, 1, 2, budget=99)
+        for c in it["foot"]:
+            o = w.obj_at(*c)
+            if o:
+                w.remove_object(o)
+        wall = w.place("wood_wall", fx, fy)
+        notes = []
+        w.on_village_blocked = lambda lay, i: notes.append(i["foot"][0])
+        self.assertEqual(w._place_village_item(found, it), [])
+        self.assertEqual(len(notes), 1)
+        self.assertEqual(w._place_village_item(found, it), [])
+        self.assertEqual(len(notes), 1)                          # bir kez haber verilir
+        g._demolish(wall)
+        self.assertTrue(w.obj_at(fx, fy)["id"].startswith("v:"))
+
+
 class GuestLook(unittest.TestCase):
     def test_guest_look_reaches_host_and_back(self):
         mp = MP()

@@ -145,6 +145,8 @@ class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, Villa
         self._meteor_day = int(data.get("meteor_day", 0))
         self._init_deep_sleep(data.get("deep_sleep"))        # v1.1.0
         self.ghost_mode, self._spec_return, self._ghost_warn_t = None, None, -9.0     # v1.1.1 hayalet/seyirci
+        for w_ in getattr(self, "layers", {}).values() or [self.world]:
+            w_.on_village_blocked = self._village_blocked_note                      # v1.1.1
 
     def v050_dump(self):
         return {"seasons": self.seasons_dump(), "progress": self.progress_dump(),
@@ -638,6 +640,18 @@ class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, Villa
         self.journal_event("Öldün (%s)" % self.death_cause)
         self.open_chest = None
         self.interact_held = False
+
+    def _village_blocked_note(self, lay, it):
+        """v1.1.1: oyuncu yapısı yüzünden yerleşemeyen köy yapısı için bir kez haber (günlük + mesaj)."""
+        fx, fy = it["foot"][0]
+        try:
+            sx, sy = self.surface.spawn_tile
+        except Exception:
+            sx = sy = 0
+        txt = "Köyde yeni bir yapı için yer gerekiyor (X %d, Y %d): oradaki yapını kaldırırsan yükselir." % (
+            fx - sx, fy - sy)
+        self.journal_event(txt)
+        self.msg(txt, 5)
 
     def _drop_corpse(self):
         """v1.1.1 (kullanıcı kararı): ölünce envanter öldüğün yerde bir cesette kalır; cesede dokununca geri
@@ -1881,6 +1895,8 @@ class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, Villa
         if self.open_chest is obj:
             self.open_chest = None
         self.world.remove_object(obj)   # nesne silindiği için ikinci kez iade imkânsız
+        if self.world.retry_village_at(obj["tx"], obj["ty"]):        # v1.1.1 bekleyen köy yapısı yükselir
+            self.msg("Açtığın yerde köyün yeni yapısı yükseldi.", 3)
         item_id = obj["kind"]
         if self.inventory.add(item_id, 1):
             self.world.spawn_drop([item_id, 1], cx, cy, delay=0.4)

@@ -704,9 +704,26 @@ class World:
         return chunk_villages(self, cx, cy)
 
     def _place_village_item(self, lay, it):
-        """Bir köy yapısını (ayak izi dahil) yükler; oyuncunun yapısı varsa o yapıyı atlar."""
-        if any(c in self.tile_obj and not self.tile_obj[c].startswith("v:") for c in it["foot"]):
+        """Bir köy yapısını (ayak izi dahil) yükler; oyuncunun yapısı varsa o yapıyı atlar.
+        v1.1.1: atlanan yapı hatırlanır; oyuncu yapısını kaldırınca (retry_village_at) yapı yerinde yükselir ve
+        oyuncuya bir kez haber verilir (önceden yapı sessizce hiç görünmüyordu)."""
+        if any(c in self.tile_obj and not self.tile_obj[c].startswith("v:") and
+               not self.tile_obj[c].startswith("g:") for c in it["foot"]):
+            key = (lay["v"]["vid"], tuple(it["foot"][0]))
+            blocked = self.__dict__.setdefault("village_blocked", {})
+            if key not in blocked:
+                blocked[key] = (lay, it)
+                cb = getattr(self, "on_village_blocked", None)
+                if cb is not None:
+                    try:
+                        cb(lay, it)
+                    except Exception:
+                        pass
             return []
+        for c in it["foot"]:                            # yerdeki doğal nesneler (çalı, ot) yapıya yer açar
+            o = self.obj_at(*c)
+            if o is not None and o["id"].startswith("g:"):
+                self.remove_object(o)
         out = []
         for obj in make_objects(self, lay, it, self.village_level(lay["v"]["vid"])):
             if obj["id"] in self.objects or obj["id"] in self.removed:   # v0.6.0: yaratıcıda silinen yapı
@@ -716,6 +733,23 @@ class World:
             out.append(obj["id"])
             if obj["data"]["spr"] in ("lamp", "v_glowtotem", "v_brazier", "campfire_lit"):
                 self.lamps.add(obj["id"]) if obj["kind"] != "v_block" else None
+        return out
+
+    def retry_village_at(self, tx, ty):
+        """v1.1.1: oyuncu (tx, ty)'deki yapısını kaldırınca, orada bekleyen köy yapısını yerleştirmeyi dener.
+        Döndürür: yerleşen yapının nesne kimlikleri."""
+        blocked = self.__dict__.get("village_blocked") or {}
+        out = []
+        for key, (lay, it) in list(blocked.items()):
+            if (tx, ty) not in [tuple(c) for c in it["foot"]]:
+                continue
+            ids = self._place_village_item(lay, it)
+            if ids:
+                blocked.pop(key, None)
+                fx, fy = it["foot"][0]
+                ck = (fx // CHUNK, fy // CHUNK)
+                self.chunk_objs.setdefault(ck, []).extend(ids)
+                out.extend(ids)
         return out
 
     def refresh_village(self, vid):

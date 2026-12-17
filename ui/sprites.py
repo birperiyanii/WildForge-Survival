@@ -75,7 +75,20 @@ def _pack_chain():
     return out
 
 
+MOD_TEX_DIRS = []        # v1.1.1 etkin doku/canlı modlarının görsel klasörleri (paketten önce aranır)
+MOD_UI_DIRS = []         # v1.1.1 etkin arayüz modlarının klasörleri (temadan önce aranır)
+
+
+def set_mod_dirs(tex_dirs, ui_dirs):
+    MOD_TEX_DIRS[:] = [d for d in tex_dirs if os.path.isdir(d)]
+    MOD_UI_DIRS[:] = [d for d in ui_dirs if os.path.isdir(d)]
+
+
 def _path(fn):
+    for d in MOD_TEX_DIRS:
+        p = os.path.join(d, fn)
+        if os.path.exists(p):
+            return p
     for d in _pack_chain():
         p = os.path.join(d, fn)
         if os.path.exists(p):
@@ -175,6 +188,10 @@ def _load_ui(name):
 
 
 def ui_path(name):
+    for d in MOD_UI_DIRS:
+        p = os.path.join(d, name + ".png")
+        if os.path.exists(p):
+            return p
     if _THEME:
         p = os.path.join(THEME_ROOT, _THEME, name + ".png")
         if os.path.exists(p):
@@ -222,6 +239,8 @@ class Sprites:
         names = set(os.listdir(SPRITE_DIR))
         if pack_dir():
             names |= set(os.listdir(pack_dir()))
+        for d in MOD_TEX_DIRS:                             # v1.1.1 modların yeni görselleri (ör. yeni canlı)
+            names |= {f for f in os.listdir(d) if f.endswith(".png")}
         for fn in sorted(names):
             if not fn.endswith(".png") or fn.startswith("ui_"):
                 continue

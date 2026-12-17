@@ -403,7 +403,8 @@ class GameScreen(Screen):
             self.app.sprites.load(pack)                 # doku paketi canlı değişir
             self.view.chunk_tex = {}
             self._inv_version = -1
-        self.view.set_options(fov=s["fov"], brightness=s["brightness"], quality=s["quality"])
+        self.view.set_options(fov=s["fov"], brightness=s["brightness"], quality=s["quality"],
+                              effects=s.get("effects", True), hide_weather=s.get("hide_weather", False))
         r = max(1, min(5, int(s.get("chunk_radius", 2))))          # v0.5.1 chunk mesafesi
         C.CHUNK_LOAD_R, C.CHUNK_KEEP_R = r, r + 1
         if getattr(self, "_ev", None) is not None and self.app.sm.current == "game":
@@ -1304,6 +1305,9 @@ class WildForgeApp(App):
         self.map_cache = {}
         from ui.sprites import set_ui_theme
         self._theme_built = set_ui_theme(self.settings.get("ui_theme", "klasik"))   # v1.0.0.2 arayüz teması
+        from ui.i18n import set_language
+        set_language(self.settings.get("language", "tr"))                         # v1.1.1 dil
+        self.apply_mods()                                                          # v1.1.1 modlar
         self.sprites = Sprites(self.settings.get("texture_pack", "dogal"))
         self.sounds = {}
         folder = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets", "sounds")
@@ -1403,6 +1407,19 @@ class WildForgeApp(App):
         caps.append((text, now))
         self.captions = caps[-5:]
 
+    def apply_mods(self, data=True):
+        """v1.1.1: etkin modlar. Veri modları açılışta bir kez; doku ve arayüz modları her çağrıda."""
+        from game import mods
+        from ui.sprites import set_mod_dirs
+        try:
+            mods.set_root(os.path.join(self.user_data_dir, "mods"))
+            en = [m for m in (self.settings.get("mods_enabled") or []) if isinstance(m, str)]
+            if data:
+                mods.apply_data(en)
+            set_mod_dirs(mods.image_dirs(en, {"texturepack", "creature"}), mods.image_dirs(en, {"ui"}))
+        except Exception as e:                      # mod sorunu oyunu açılmaz hale getirmesin
+            print("mod hatası:", e)
+
     def music_update(self, playing):
         """v1.1.1 arka plan müziği: oyun ekranında ya da menüde döngüde, kanal düzeyiyle."""
         snd = self.sounds.get("music")
@@ -1459,6 +1476,11 @@ class WildForgeApp(App):
                 tex_map = self.sprites.reload_ui()
                 Clock.schedule_once(lambda dt: self._rescale_now(), 0)
                 Clock.schedule_once(lambda dt: self._retheme_live(tex_map), 0.05)   # v1.0.1
+        if key == "language":                            # v1.1.1: ekranlar yeni dille baştan kurulur
+            from ui.i18n import set_language, language
+            if language() != value:
+                set_language(value)
+                Clock.schedule_once(lambda dt: self._rescale_now(), 0)
         if key.startswith("vol_") or key in ("sound_on", "hide_weather"):    # v1.1.1 ses düzeyi hemen
             self.music_update(True)
             if key in ("vol_weather", "vol_master", "sound_on", "hide_weather"):
@@ -1468,7 +1490,8 @@ class WildForgeApp(App):
             Clock.schedule_once(lambda dt: self._rescale_now(), 0)
         if key in ("left_handed", "button_scale", "layout", "fov", "brightness", "quality", "hud_hidden",
                    "show_coords", "ui_scale", "text_scale", "stat_mode", "fps_limit", "chunk_radius", "input_mode",
-                   "build_size", "build_buttons", "texture_pack", "button_style", "creative_bar"):
+                   "build_size", "build_buttons", "texture_pack", "button_style", "creative_bar", "effects",
+                   "hide_weather", "move_control", "language"):
             gs = self.game_screen
             if gs.panel is None and gs.game is not None:
                 gs.apply_settings()

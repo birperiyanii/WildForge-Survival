@@ -199,8 +199,12 @@ class WorldView(Widget):
         self.dark_rect.size = self.size
         self.flash_rect.size = self.size
 
-    def set_options(self, fov=1.0, brightness=1.0, quality="medium"):
-        """Ayarlar: görüş alanı (yakınlaştırma), parlaklık, görüntü kalitesi."""
+    def set_options(self, fov=1.0, brightness=1.0, quality="medium", effects=True, hide_weather=False):
+        """Ayarlar: görüş alanı (yakınlaştırma), parlaklık, görüntü kalitesi.
+        v1.1.1 Erişilebilirlik: effects=False parçacık ve kare animasyonlu efektleri çizmez, hasar parlamasını
+        yumuşatır; hide_weather=True yağmur, kar, sis, kum, kül, spor ve yaprak katmanlarını çizmez."""
+        self.effects = bool(effects)
+        self.hide_weather = bool(hide_weather)
         self.fov = float(fov)
         self.brightness = float(brightness)
         self.quality = quality
@@ -441,9 +445,9 @@ class WorldView(Widget):
                 if tint:                                             # büyü: renkli parıltı
                     xp.draw(circ, pr["x"] - 10, pr["y"] - 10, 20, 20, (tint[0], tint[1], tint[2], 0.45))
                 xp.draw(tex, pr["x"] - w_ / 2, pr["y"] - h_ / 2, w_, h_, col_, flip=pr["vx"] < 0)
-        for x, y, _, _, life, col in g.particles:
+        for x, y, _, _, life, col in (g.particles if getattr(self, "effects", True) else ()):
             xp.draw(sp.white, x - 1.5, y - 1.5, 3, 3, (col[0], col[1], col[2], min(1, life * 3)))
-        for kind, x, y, t, sc in getattr(g, "fx_anims", ()):          # kare animasyonlu efektler
+        for kind, x, y, t, sc in (getattr(g, "fx_anims", ()) if getattr(self, "effects", True) else ()):
             dur = g.FX_DUR.get(kind, 0.5)
             tex = sp.tex.get("fxa_%s_%d" % (kind, min(5, int(t / dur * 6))))
             if tex is not None:
@@ -460,7 +464,7 @@ class WorldView(Widget):
 
         self._draw_darkness(g)
         self._draw_rain(g)
-        self.flash_color.a = p.hurt_flash * 0.8
+        self.flash_color.a = p.hurt_flash * (0.8 if getattr(self, "effects", True) else 0.25)
 
     def _ghost(self, pool, kind, tx, ty, ok, rot):
         sp = self.sprites
@@ -679,7 +683,11 @@ class WorldView(Widget):
             vt = t.get("%s@%s_%d" % (a.kind, a.variant, f))
             if vt is not None:
                 return vt
-        return t.get("%s_%d" % (a.kind, f)) or t["rabbit_0"]
+        tx_ = t.get("%s_%d" % (a.kind, f))
+        if tx_ is None:                                    # v1.1.1 mod canlısı: kendi görseli yoksa temel canlının
+            base = a.spec.get("sprite_base") if isinstance(getattr(a, "spec", None), dict) else None
+            tx_ = t.get("%s_%d" % (base, f)) if base else None
+        return tx_ or t["rabbit_0"]
 
     def _draw_animal(self, pool, a):
         moving = abs(a.vx) + abs(a.vy) > 1
@@ -688,6 +696,9 @@ class WorldView(Widget):
             f = 1                                          # beslenme: baş aşağı/yukarı
         tex = self._animal_tex(a, f)
         rgba = (1, 0.5, 0.5, 1) if a.hurt > 0 else (1, 1, 1, 1)
+        tint_ = a.spec.get("tint") if isinstance(getattr(a, "spec", None), dict) else None
+        if tint_ and a.hurt <= 0:                          # v1.1.1 mod canlısı renk tonu
+            rgba = (min(1.0, tint_[0]), min(1.0, tint_[1]), min(1.0, tint_[2]), 1)
         sc = (0.62 if a.age == "baby" else 1.0) * getattr(a, "size_k", 1.0)      # v1.0.0 genetik boyut
         if a.hidden > 0:
             rgba = (rgba[0], rgba[1], rgba[2], 0.45)       # çalıda saklanıyor
@@ -744,7 +755,12 @@ class WorldView(Widget):
         sp_ = self.sprites
         fr = (1 + int(n.anim) % 2) if n.moving else (1 if n.state in ("work", "fight") and int(n.anim) % 2 else 0)
         d = n.dir
-        tex = sp_.tex.get("npc_%s_%s_%d" % (n.prof, d, fr)) or sp_.tex["player_%s_%d" % (d, fr)]
+        tex = sp_.tex.get("npc_%s_%s_%d" % (n.prof, d, fr))
+        if tex is None:                                    # v1.1.1 mod NPC'si: temel mesleğin görseli
+            from game.npcs import PROFS as _PR
+            b_ = _PR.get(n.prof, {}).get("sprite_base")
+            tex = sp_.tex.get("npc_%s_%s_%d" % (b_, d, fr)) if b_ else None
+        tex = tex or sp_.tex["player_%s_%d" % (d, fr)]
         rgba = (1, 0.6, 0.6, 1) if n.hurt > 0 else (1, 1, 1, 1)
         if n.state == "ko":
             rgba = (0.6, 0.6, 0.65, 0.9)
@@ -844,7 +860,7 @@ class WorldView(Widget):
     def _draw_rain(self, g):
         rp = self.rain_pool
         rp.begin()
-        r = g.health.rain
+        r = 0.0 if getattr(self, "hide_weather", False) else g.health.rain      # v1.1.1 havayı gizle
         if r > 0 and not (hasattr(g, "snowing") and g.snowing()):
             t = g.play_time
             W, H = self.width, self.height
@@ -880,8 +896,10 @@ class WorldView(Widget):
             tgt["snow"] = 1.0
         if hasattr(g, "season") and g.season == "autumn" and g.climate() == "temperate":
             tgt["leaves"] = max(tgt["leaves"], 0.6)
+        if getattr(self, "hide_weather", False):                      # v1.1.1: yalnız biyom karanlığı kalır
+            tgt = {k: (v if k == "dark" else 0.0) for k, v in tgt.items()}
         for k, v in tgt.items():
-            fx[k] = fx.get(k, 0.0) + (v - fx.get(k, 0.0)) * 0.02
+            fx[k] = fx.get(k, 0.0) + (v - fx.get(k, 0.0)) * (0.2 if getattr(self, "hide_weather", False) else 0.02)
         W, H = self.width, self.height
         t = g.play_time
         white = self.sprites.white

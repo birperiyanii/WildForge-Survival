@@ -1,0 +1,9 @@
+{
+ "id": "ornek_mor_dugmeler",
+ "name": "Örnek: Mor Düğmeler",
+ "type": "ui",
+ "author": "WildForge",
+ "description": "Yeşil düğmeleri mora çevirir (arayüz paketi örneği).",
+ "content": {},
+ "version": "1.0"
+}

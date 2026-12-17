@@ -455,6 +455,9 @@ class Tester(main.WildForgeApp):
         p = modal()
         self.ok("Ana menü > Ayarlar penceresi açıldı", p is not None)
         if p is not None:
+            self.ok("Ayarlar: 9 sekme (Genel, Video, Ses, Kontroller, Erişilebilirlik, Görünüm, Dil, Beta, Modlar)",
+                    set(p.tab_btns) == {"general", "video", "sound", "controls", "access", "look", "lang", "beta",
+                                        "mods"})
             yield from self.T(p.tab_btns["video"])
             yield 0.3
             yield from self.T(find(p, text="Düşük"))
@@ -463,51 +466,47 @@ class Tester(main.WildForgeApp):
             yield from self.T(find(p, text="Orta"))
             yield 0.3
             self.ok("Ayarlar > Görüntü kalitesi Orta", self.settings["quality"] == "medium")
+            # v1.1.1 Görünüm: üç bölüm (Oyun içi / Arayüz / Tüm oyun)
+            yield from self.T(p.tab_btns["look"])
+            yield 0.4
             tb_ = getattr(p, "choice_btns", {}).get("texture_pack")
-            self.ok("Ayarlar > Görüntü > Doku paketi seçeneği var", tb_ is not None)
+            self.ok("Ayarlar > Görünüm > Oyun içi: doku seçenekleri", tb_ is not None and len(tb_) == 12)
             if tb_:
-                sv_ = tb_["klasik"].parent
-                while sv_ is not None and sv_.__class__.__name__ != "ScrollView":
-                    sv_ = sv_.parent
-                if sv_ is not None:
-                    sv_.scroll_to(tb_["klasik"], animate=False)
-                    yield 0.4
-                yield from self.T(tb_["klasik"])
-                yield 0.4
-                self.ok("Ayarlar > Doku paketi: Klasik (tek dokunuş)", self.sprites.pack == "klasik")
-                for pk in ("gercekci", "retro", "cizgi"):           # v1.0.0 yeni paketler
+                for pk in ("klasik", "gercekci", "retro", "cizgi", "dogal"):
                     yield from self.T(tb_[pk])
                     yield 0.4
                     self.ok("Ayarlar > Doku paketi: %s (tek dokunuş)" % pk, self.sprites.pack == pk)
-                yield from self.T(tb_["dogal"])
-                yield 0.4
-                self.ok("Ayarlar > Doku paketi: Doğal (tek dokunuş)", self.sprites.pack == "dogal")
-                rb_ = p.choice_btns.get("texture_res", {})            # v1.0.0.2 çözünürlük ve birleşik mod
+                rb_ = p.choice_btns.get("texture_res", {})
                 if rb_:
-                    if sv_ is not None:
-                        sv_.scroll_to(rb_[32], animate=False)
-                        yield 0.4
                     yield from self.T(rb_[32])
                     yield 0.6
                     self.ok("Ayarlar > Doku çözünürlüğü 32×32", self.sprites.pack == "dogal_32", self.sprites.pack)
                     yield from self.T(rb_[16])
                     yield 0.6
                     self.ok("Ayarlar > Doku çözünürlüğü 16×16", self.sprites.pack == "dogal")
-                self.ok("Ayarlar > Birleşik mod ve Arayüz teması seçenekleri",
-                        len(p.choice_btns.get("combo", {})) == 12 and len(p.choice_btns.get("ui_theme", {})) == 11)
-                if sv_ is not None:
-                    sv_.scroll_y = 1
-                    yield 0.3
+            yield from self.T(find(p, text="Arayüz"))
+            yield 0.4
+            self.ok("Ayarlar > Görünüm > Arayüz: 11 tema", len(p.choice_btns.get("ui_theme", {})) == 11 and
+                    "texture_pack" not in p.choice_btns)
+            yield from self.T(find(p, text="Tüm oyun"))
+            yield 0.4
+            self.ok("Ayarlar > Görünüm > Tüm oyun: 12 birleşik mod", len(p.choice_btns.get("combo", {})) == 12 and
+                    "ui_theme" not in p.choice_btns)
+            yield from self.T(p.tab_btns["general"])
+            yield 0.3
             before = self.settings["show_coords"]
             row = find(p, text="Koordinatlar").parent
             btn = [c for c in row.children if getattr(c, "text", "") in ("Açık", "Kapalı")][0]
             yield from self.T(btn)
             yield 0.3
-            self.ok("Ayarlar > Koordinatlar aç/kapa", self.settings["show_coords"] != before)
+            self.ok("Ayarlar > Genel > Koordinatlar aç/kapa", self.settings["show_coords"] != before)
             yield from self.T(btn)
             yield 0.2
             yield from self.T(p.tab_btns["sound"])
             yield 0.3
+            from ui.theme import WoodSlider as _WS
+            n_sl = sum(1 for w in p.body.walk() if isinstance(w, _WS))
+            self.ok("Ayarlar > Ses: 9 ses kanalı", n_sl == 9, str(n_sl))
             row = find(p, text="Sesler").parent
             btn = [c for c in row.children if getattr(c, "text", "") in ("Açık", "Kapalı")][0]
             before = self.settings["sound_on"]
@@ -516,7 +515,21 @@ class Tester(main.WildForgeApp):
             self.ok("Ayarlar > Sesler aç/kapa", self.settings["sound_on"] != before)
             yield from self.T(btn)
             yield 0.2
+            yield from self.T(p.tab_btns["access"])                  # v1.1.1 erişilebilirlik
+            yield 0.3
+            for lbl_, key_ in (("Açıklamalı alt yazılar", "subtitles"), ("Oyun içi efektler", "effects"),
+                               ("Hava durumunu gizle", "hide_weather")):
+                row = find(p, text=lbl_).parent
+                btn = [c for c in row.children if getattr(c, "text", "") in ("Açık", "Kapalı")][0]
+                before = self.settings[key_]
+                yield from self.T(btn)
+                yield 0.3
+                self.ok("Ayarlar > Erişilebilirlik > %s" % lbl_, self.settings[key_] != before)
+                yield from self.T(btn)
+                yield 0.2
             yield from self.T(p.tab_btns["controls"])
+            yield 0.4
+            yield from self.T(find(p, text="Dokunmatik"))
             yield 0.4
             b = find(p, contains="Günlük:")
             yield from self.T(b)
@@ -532,6 +545,42 @@ class Tester(main.WildForgeApp):
             self.ok("Ayarlar > Sol el düzeni", self.settings["left_handed"] is True)
             yield from self.T(btn)
             yield 0.3
+            yield from self.T(p.choice_btns["move_control"]["dpad"])
+            yield 0.3
+            self.ok("Ayarlar > Kontroller > Hareket: Yön tuşları", self.settings["move_control"] == "dpad")
+            yield from self.T(p.choice_btns["move_control"]["joystick"])
+            yield 0.3
+            yield from self.T(find(p, text="Oyun kumandası"))
+            yield 0.4
+            self.ok("Ayarlar > Kontroller > Oyun kumandası: düğme listesi", find(p, contains="Vur / Topla") is not None)
+            yield from self.T(find(p, text="Dokunmatik"))
+            yield 0.3
+            yield from self.T(p.tab_btns["lang"])                    # v1.1.1 dil
+            yield 0.3
+            yield from self.T(find(p, contains="English"))
+            yield 0.8
+            p = modal()
+            self.ok("Ayarlar > Dil > English", self.settings["language"] == "en" and p is not None and
+                    find(p, text="Settings") is not None)
+            try:
+                Window.screenshot(name=os.path.join(OUT, "v111_settings_en%s.png" % TAG))
+            except Exception:
+                pass
+            yield from self.T(find(p, contains="Türkçe"))
+            yield 0.8
+            p = modal()
+            self.ok("Ayarlar > Dil > Türkçe'ye dönüş", self.settings["language"] == "tr" and
+                    find(p, text="Ayarlar") is not None)
+            yield from self.T(p.tab_btns["beta"])
+            yield 0.3
+            self.ok("Ayarlar > Beta: bilgilendirme", find(p, contains="Kirlilik") is not None)
+            yield from self.T(p.tab_btns["mods"])
+            yield 0.4
+            self.ok("Ayarlar > Modlar açıldı", find(p, contains="Mod") is not None)
+            try:
+                Window.screenshot(name=os.path.join(OUT, "v111_mods%s.png" % TAG))
+            except Exception:
+                pass
             yield from self.T(find(p, text="Kapat"))
             yield 0.5
             self.ok("Ayarlar > Kapat", modal() is None)
@@ -900,8 +949,8 @@ class Tester(main.WildForgeApp):
                     yield 0.6
                     op = modal()
                     self.ok("Duraklat > Ayarlar", op is not None and op.__class__.__name__ == "OptionsPanel")
-                    if op is not None and "video" in getattr(op, "tab_btns", {}):
-                        yield from self.T(op.tab_btns["video"])
+                    if op is not None and "look" in getattr(op, "tab_btns", {}):
+                        yield from self.T(op.tab_btns["look"])
                         yield 0.4
                     self.ok("Ayarlar > Görüntü > Doku paketi seçeneği var",
                             op is not None and "texture_pack" in getattr(op, "choice_btns", {}))

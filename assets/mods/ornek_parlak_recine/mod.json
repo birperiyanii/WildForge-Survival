@@ -1,0 +1,29 @@
+{
+ "id": "ornek_parlak_recine",
+ "name": "Örnek: Parlayan Reçine",
+ "type": "resource",
+ "author": "WildForge",
+ "description": "Odun ve meyveden Atölyede yapılan yeni bir malzeme (satılabilir).",
+ "content": {
+  "items": [
+   {
+    "id": "glow_resin",
+    "name": "Parlayan Reçine",
+    "cat": "resource",
+    "stack": 50,
+    "price": 12,
+    "desc": "Mod eşyası: ışıl ışıl bir reçine.",
+    "recipe": {
+     "needs": {
+      "wood": 2,
+      "berry": 2
+     },
+     "station": "workbench",
+     "time": 2.0,
+     "n": 2
+    }
+   }
+  ]
+ },
+ "version": "1.0"
+}

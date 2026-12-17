@@ -1,0 +1,35 @@
+{
+ "id": "ornek_buz_kurdu",
+ "name": "Örnek: Buz Kurdu",
+ "type": "creature",
+ "author": "WildForge",
+ "description": "Karlı biyomlarda yaşayan, mavi tonlu, daha dayanıklı bir kurt.",
+ "content": {
+  "creatures": [
+   {
+    "id": "frost_wolf",
+    "base": "wolf",
+    "name": "Buz Kurdu",
+    "hp": 34,
+    "damage": 11,
+    "speed": 70,
+    "run": 145,
+    "tint": [
+     0.7,
+     0.88,
+     1.2
+    ],
+    "biomes": [
+     "tundra",
+     "snowy_forest"
+    ],
+    "weight": 1.5,
+    "drops": {
+     "raw_meat": 2,
+     "hide": 1
+    }
+   }
+  ]
+ },
+ "version": "1.0"
+}

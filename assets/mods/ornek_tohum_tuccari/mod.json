@@ -1,0 +1,28 @@
+{
+ "id": "ornek_tohum_tuccari",
+ "name": "Örnek: Tohum Tüccarı",
+ "type": "npc",
+ "author": "WildForge",
+ "description": "Tarım ve ahşap köylerinde tohum satan yeni bir köylü.",
+ "content": {
+  "npcs": [
+   {
+    "id": "seed_trader",
+    "base": "farmer",
+    "name": "Tohumcu",
+    "sells": [
+     "seed_corn",
+     "seed_potato",
+     "seed_onion",
+     "seed_beans",
+     "seed_herb"
+    ],
+    "villages": [
+     "farm",
+     "wood"
+    ]
+   }
+  ]
+ },
+ "version": "1.0"
+}

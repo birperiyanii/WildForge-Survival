@@ -1,0 +1,20 @@
+{
+ "id": "ornek_hizli_tavsanlar",
+ "name": "Örnek: Çevik Av Hayvanları",
+ "type": "behavior",
+ "author": "WildForge",
+ "description": "Tavşanlar ve geyikler daha hızlı kaçar, daha erken fark eder.",
+ "content": {
+  "creatures": {
+   "rabbit": {
+    "run": 210,
+    "flee_r": 150
+   },
+   "deer": {
+    "run": 185,
+    "flee_r": 220
+   }
+  }
+ },
+ "version": "1.0"
+}

@@ -816,19 +816,20 @@ class LoadingScreen(Screen):
 
 # ---------------------------------------------------------------------- ayarlar (menü ve oyunda aynı)
 class OptionsPanel(ModalView):
-    TABS = (("sound", "Ses", "sound"), ("video", "Görüntü", "sun"), ("controls", "Kontroller", "layout"))
+    from ui.settings_tabs import TABS                 # v1.1.1: 9 sekme (Genel ... Modlar)
 
     def __init__(self, app, screen=None, **kw):
-        super().__init__(size_hint=(0.8, 0.92), auto_dismiss=False, background=ui_path("ui_panel_wood"),
+        from ui.i18n import T
+        super().__init__(size_hint=(0.86, 0.94), auto_dismiss=False, background=ui_path("ui_panel_wood"),
                          border=PANEL_BORDER, background_color=(1, 1, 1, 1), overlay_color=(0, 0, 0, 0.55), **kw)
         self.app = app
         self.screen = screen
         root = BoxLayout(orientation="vertical", padding=(dp(24), dp(14), dp(24), dp(18)), spacing=dp(8))
-        root.add_widget(title("Ayarlar", 24))
-        tabs = BoxLayout(size_hint_y=None, height=dp(48), spacing=dp(8))
+        root.add_widget(title(T("Ayarlar"), 24))
+        tabs = GridLayout(cols=5, size_hint_y=None, height=dp(2 * 44 + 6), spacing=dp(6))
         self.tab_btns = {}
         for key, name, icon in self.TABS:
-            b = IconButton(icon, name, kind="wood")
+            b = IconButton(icon, T(name), kind="wood")
             b.bind(on_release=lambda btn, k=key: self.show(k))
             tabs.add_widget(b)
             self.tab_btns[key] = b
@@ -837,99 +838,24 @@ class OptionsPanel(ModalView):
         self.body = GridLayout(cols=1, spacing=dp(4), size_hint_y=None)
         self.body.bind(minimum_height=self.body.setter("height"))
         sv.add_widget(self.body)
+        self.scroll = sv
         root.add_widget(sv)
-        close = IconButton("back", "Kapat", kind="green", size_hint_y=None, height=dp(50))
+        close = IconButton("back", T("Kapat"), kind="green", size_hint_y=None, height=dp(50))
         close.bind(on_release=lambda *a: self.dismiss())
         root.add_widget(close)
         self.add_widget(root)
-        self.show("sound")
+        self.show("general")
 
     def show(self, key):
-        self.tab = key
+        from ui.settings_tabs import TAB_FUNCS
+        if key == "sound_old":
+            key = "sound"
+        self.tab = key if key in TAB_FUNCS else "general"
         for k, b in self.tab_btns.items():
-            b.restyle("green" if k == key else "wood")
+            b.restyle("green" if k == self.tab else "wood")
         self.body.clear_widgets()
-        s = self.app.settings
-        add = self.body.add_widget
-        if key == "sound":
-            add(self._slider("Ses düzeyi", "volume", 0, 1, "sound", fmt=lambda v: "%%%d" % (v * 100)))
-            add(self._toggle("Sesler", "sound_on", "sound"))
-            add(self._toggle("Ses efektleri: savaş", "sfx_combat", "sword"))
-        elif key == "video":
-            row = BoxLayout(spacing=dp(6))
-            qbtns = {}
-
-            def pick_q(qq):
-                self.app.set_setting("quality", qq)
-                for k2, b2 in qbtns.items():
-                    b2.restyle("green" if k2 == qq else "wood")
-            for q, name in (("low", "Düşük"), ("medium", "Orta"), ("high", "Yüksek")):
-                b = IconButton("", name, kind="green" if s["quality"] == q else "wood")
-                b.bind(on_release=lambda btn, qq=q: pick_q(qq))
-                row.add_widget(b)
-                qbtns[q] = b
-            add(setting_row("Görüntü kalitesi", row, "quality"))
-            add(self._slider("Parlaklık", "brightness", 0.6, 1.4, "sun", fmt=lambda v: "%%%d" % (v * 100)))
-            add(self._slider("Görüş alanı (FOV)", "fov", 0.75, 1.5, "fov", fmt=lambda v: "%.2fx" % v))
-            add(self._slider("Arayüz boyutu", "ui_scale", 0.7, 1.4, "layout", fmt=lambda v: "%%%d" % (v * 100),
-                             live=False))
-            add(self._slider("Yazı boyutu", "text_scale", 0.7, 1.6, "info", fmt=lambda v: "%%%d" % (v * 100),
-                             live=False))
-            add(Label(text="Arayüz ve yazı boyutu bütün ekranlara (menüler, pencereler, oyun) hemen uygulanır.",
-                      font_size=sp(12), color=MUTED, size_hint_y=None, height=dp(22)))
-            add(self._choice("FPS sınırı", "fps_limit", ((30, "30"), (60, "60"), (90, "90"), (120, "120"),
-                                                          (0, "Sınırsız")), "quality"))
-            add(self._choice("Chunk mesafesi", "chunk_radius", ((1, "Yakın"), (2, "Normal"), (3, "Uzak"),
-                                                                (4, "Çok uzak")), "map"))
-            add(self._choice("Göstergeler", "stat_mode", (("icons", "Simge"), ("bars", "Çubuk"),
-                                                           ("numbers", "Rakam")), "info"))
-            self._appearance(add)                          # v1.0.0.2 birleşik mod + arayüz teması + doku
-            add(self._choice("Oyun içi düğmeler", "button_style", (("icon", "Simge"), ("both", "Simge + Yazı"),
-                                                                    ("text", "Yazı")), "layout"))
-            add(self._choice("İnşa çubuğu boyutu", "build_size", (("xsmall", "%65"), ("small", "%80"),
-                                                                   ("normal", "%100"), ("large", "%120"),
-                                                                   ("xlarge", "%140")), "build"))
-            add(self._choice("İnşa düğmeleri", "build_buttons", (("icon", "Simge"), ("both", "Simge + Yazı"),
-                                                                  ("text", "Yazı")), "hammer"))
-            add(self._choice("Yaratıcı araç çubuğu", "creative_bar", (("row", "Tek sıra"), ("grid", "2×3 ızgara")),
-                             "grid4"))
-            add(self._toggle("Koordinatlar", "show_coords", "coords"))
-            add(self._toggle("FPS göstergesi", "show_fps", "quality"))
-            add(Label(text="Chunk mesafesi arttıkça daha uzağı yüklenir; telefonda Normal önerilir.",
-                      font_size=sp(12), color=MUTED, size_hint_y=None, height=dp(22)))
-            add(Label(text="Düşük kalite: daha az ışık ve parçacık, 30 FPS sınırı (pil dostu).", font_size=sp(12),
-                      color=MUTED, size_hint_y=None, height=dp(22)))
-        else:
-            add(self._choice("Kontrol türü", "input_mode", (("touch", "Dokunmatik"), ("kbm", "Klavye / Fare")),
-                             "keyboard", on_change=lambda v: self.show("controls")))
-            if s.get("input_mode") == "kbm":
-                self._keybinds(add)
-                return
-            add(self._slider("Tuş boyutu", "button_scale", 0.7, 1.5, "layout", fmt=lambda v: "%%%d" % (v * 100)))
-            add(self._toggle("Sol el düzeni", "left_handed", "hand"))
-            row = BoxLayout(spacing=dp(6))
-            ed = IconButton("layout", "Tuş yerleşimini düzenle", kind="green")
-            ed.bind(on_release=lambda *a: self._edit())
-            rs = IconButton("back", "Varsayılana dön", kind="wood")
-            rs.bind(on_release=lambda *a: (self.app.set_setting("layout", None), self.show("controls")))
-            row.add_widget(ed)
-            row.add_widget(rs)
-            add(setting_row("Yerleşim", row, "layout", height=54))
-            from ui.hud2 import HIDEABLE, EDIT_NAMES
-            add(Label(text="Ekranda göster", color=GOLD, bold=True, size_hint_y=None, height=dp(24)))
-            rows_ = (len(HIDEABLE) + 2) // 3
-            grid = GridLayout(cols=3, spacing=dp(5), size_hint_y=None, height=dp(rows_ * 47))
-            hidden = set(s.get("hud_hidden") or [])
-            for k in HIDEABLE:
-                on = k not in hidden
-                b = IconButton("", "%s: %s" % (EDIT_NAMES[k], "Açık" if on else "Kapalı"),
-                               kind="green" if on else "wood")
-                b.bind(on_release=lambda btn, kk=k: self._toggle_hud(kk, btn))
-                grid.add_widget(b)
-            add(grid)
-            msg = ("Düzenleme ekranında tuşları sürükle; seçtiğin tuşu Büyüt/Küçült ile ayarla."
-                   if self._in_game() else "Tuş yerleşimi oyun içinde düzenlenir (Duraklat > Ayarlar > Kontroller).")
-            add(Label(text=msg, font_size=sp(12), color=MUTED, size_hint_y=None, height=dp(22)))
+        self.choice_btns = {}
+        TAB_FUNCS[self.tab](self, self.body.add_widget)
 
     def _grid_choice(self, label, key, opts, icon, cols, cur, on_pick):
         """Çok seçenekli ayar: başlık satırı + ızgara düğmeler (dar ekranda sığar)."""
@@ -1102,13 +1028,15 @@ class OptionsPanel(ModalView):
         return setting_row(label, sl, icon, val)
 
     def _toggle(self, label, key, icon):
+        from ui.i18n import T
         on = self.app.settings[key]
-        b = IconButton("", "Açık" if on else "Kapalı", kind="green" if on else "wood", size_hint_x=None, width=dp(130))
+        b = IconButton("", T("Açık") if on else T("Kapalı"), kind="green" if on else "wood", size_hint_x=None,
+                       width=dp(130))
 
         def tap(*a):
             v = not self.app.settings[key]
             self.app.set_setting(key, v)
-            b.text = "Açık" if v else "Kapalı"
+            b.text = T("Açık") if v else T("Kapalı")
             b.restyle("green" if v else "wood")
         b.bind(on_release=tap)
         r = setting_row(label, Widget(), icon)

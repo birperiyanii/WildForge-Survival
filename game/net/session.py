@@ -48,6 +48,15 @@ def mp_allowed(mode):
 
 
 # ---------------------------------------------------------------------- uzak oyuncu çizimi
+
+def _mod_sig():
+    """v1.1.1: bu oturumda uygulanan veri modlarının imzası (çok oyunculu uyum denetimi)."""
+    try:
+        from .. import mods
+        return mods.data_signature(mods._applied)
+    except Exception:
+        return ""
+
 class RemoteAvatar:
     """Diğer oyuncunun ekrandaki görüntüsü (yumuşatılmış konum)."""
     radius = 10
@@ -340,6 +349,9 @@ class HostSession:
             why = "Oyun sürümü farklı (Host %s, sen %s). İki cihazda aynı sürüm olmalı." % (C.VERSION, m["ver"])
         elif m["save"] != C.SAVE_VERSION or m["gen"] != C.WORLDGEN_VERSION:
             why = "Kayıt/dünya üretim sürümü uyumsuz."
+        elif m.get("mods", "") != _mod_sig():
+            why = ("Modlar farklı. İki cihazda aynı veri modları açık olmalı (Ayarlar > Modlar). Host: %s"
+                   % (_mod_sig() or "mod yok"))
         elif not mp_allowed(g.mode):
             why = MP_BLOCKED.get(g.mode, "Bu modda çok oyunculu yok.")
         elif self.conn is not None and not self.conn.closed:
@@ -1025,7 +1037,8 @@ class ClientSession:
                     s = relay_open(self.addr[1], self.addr[2], "join", self.addr[3] or RELAY_PORT)
                     c = Conn(s, "relay")
                 c.send({"t": "hello", "name": self.name, "token": self.token, "ver": C.VERSION,
-                        "proto": PROTO_VERSION, "save": C.SAVE_VERSION, "gen": C.WORLDGEN_VERSION})
+                        "proto": PROTO_VERSION, "save": C.SAVE_VERSION, "gen": C.WORLDGEN_VERSION,
+                        "mods": _mod_sig()})
                 self.conn = c
                 self.status = "Host onayı bekleniyor…"
             except OSError as e:

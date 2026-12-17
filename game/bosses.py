@@ -89,6 +89,7 @@ class Boss:
         self.spec = {"name": d["name"], "weak": d["weak"], "armor": d["armor"], "ai": "boss"}
         self.kind = bid
         hp_m, self.dmg_m, self.rate_m = scale(players)
+        self.dmg_m *= BOSSES[bid].get("mod_dmg", 1.0) if bid in BOSSES else 1.0      # v1.1.1 boss modu
         self.max_hp = d["hp"] * hp_m
         self.hp = self.max_hp
         self.x, self.y = x, y

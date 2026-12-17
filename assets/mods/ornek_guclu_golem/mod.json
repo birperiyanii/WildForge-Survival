@@ -1,0 +1,17 @@
+{
+ "id": "ornek_guclu_golem",
+ "name": "Örnek: Kadim Taş Golemi",
+ "type": "boss",
+ "author": "WildForge",
+ "description": "Taş Golemi %50 daha fazla can ve %20 daha fazla hasarla.",
+ "content": {
+  "bosses": {
+   "stone_golem": {
+    "name": "Kadim Taş Golemi",
+    "hp_mult": 1.5,
+    "dmg_mult": 1.2
+   }
+  }
+ },
+ "version": "1.0"
+}

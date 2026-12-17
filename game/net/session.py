@@ -903,6 +903,11 @@ class HostSession:
               "ds": [int(st.get("ds_on", False)), st.get("ds_free", 3)],                # v1.1.0 derin uyku
               "ride": [round(p.x, 1), round(p.y, 1)] if st.get("ride") else None}       # v1.1.1 maden arabası
         now = time.time()
+        if now - getattr(self, "_last_prog_t", 0.0) > 2.0:         # v1.1.1 kişisel ilerleme (2 sn'de bir)
+            self._last_prog_t = now
+            me["prog"] = {"stats": {k: round(v, 1) for k, v in getattr(a, "stats", {}).items()},
+                          "ach": dict(getattr(a, "achievements", {})),
+                          "cos": sorted(getattr(a, "cosmetics", set()))}
         if now - self._last_health_t > 0.4:
             self._last_health_t = now
             me["health"] = h.to_dict()

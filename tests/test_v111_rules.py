@@ -312,6 +312,26 @@ class CreaturePathfinding(unittest.TestCase):
         self.assertLess(best, 60)
 
 
+class GuestProgress(unittest.TestCase):
+    def test_guest_achievements_personal_and_synced(self):
+        import time as _t
+        mp = MP()
+        try:
+            a = mp.guest
+            a.stats = {"planted": 1, "kills": 30}
+            t0 = _t.time()
+            while _t.time() - t0 < 6 and "hunt_1" not in getattr(mp.cg, "achievements", {}):
+                mp.step(5)
+            self.assertIn("farm_1", a.achievements)
+            self.assertIn("hunt_1", a.achievements)
+            self.assertNotIn("hunt_1", mp.g.achievements)           # Host'unkine sayılmaz
+            self.assertIn("hunt_1", mp.cg.achievements)              # misafirin ekranına gelir
+            self.assertEqual(mp.cg.stats.get("kills"), 30)
+            self.assertIn("hunt_1", mp.g.guest_dump(a)["ach"])       # kaydedilir
+        finally:
+            mp.close()
+
+
 class GuestLook(unittest.TestCase):
     def test_guest_look_reaches_host_and_back(self):
         mp = MP()

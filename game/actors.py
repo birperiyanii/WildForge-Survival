@@ -150,7 +150,9 @@ class ActorMixin:
                     "combat": self.combat_dump(), "health": self.health.to_dict(), "craft_queue": self.craft_queue,
                     "stats": dict(getattr(actor, "stats", {})),          # v1.0.0 kişisel istatistikler
                     "deep_sleep": self.deep_sleep_dump(),                 # v1.1.0
-                    "look": dict(self.look or {})}                       # v1.1.1 (acting içinde: misafirinki)
+                    "look": dict(self.look or {}),                       # v1.1.1 (acting içinde: misafirinki)
+                    "ach": dict(getattr(actor, "achievements", {})),     # v1.1.1 kişisel başarımlar
+                    "cosmetics": sorted(getattr(actor, "cosmetics", set()))}
 
     def _load_guest_state(self, a, d):
         st = a.state
@@ -187,6 +189,10 @@ class ActorMixin:
         st["craft_queue"] = [list(q) for q in d.get("craft_queue", [])]
         if d.get("health"):
             st["health"].load(d["health"])
+        if isinstance(d.get("ach"), dict):                                # v1.1.1 kişisel başarımlar
+            a.achievements = {k: v for k, v in d["ach"].items() if isinstance(k, str)}
+        if isinstance(d.get("cosmetics"), list):
+            a.cosmetics = {c for c in d["cosmetics"] if isinstance(c, str)}
         if isinstance(d.get("stats"), dict):
             a.stats = {k: float(v) for k, v in d["stats"].items() if isinstance(v, (int, float))}
 
@@ -218,6 +224,7 @@ class ActorMixin:
         if a.status_t <= 0:
             a.status_t = 1.0
             self.update_status()
+            self.guest_progress(a)                              # v1.1.1 kişisel başarımlar
         self._lava_check(dt)
         self._update_underground(dt)
         self.combat_player_tick(dt)

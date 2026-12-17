@@ -159,6 +159,14 @@ class ClientGame(Game):
                 self.spell_cd = dict(me["scd"])
             if isinstance(me.get("spec"), dict):
                 self.spec_xp = dict(me["spec"])
+            pr = me.get("prog")                                            # v1.1.1 kişisel ilerleme
+            if isinstance(pr, dict):
+                if isinstance(pr.get("stats"), dict):
+                    self.stats = {k: float(v) for k, v in pr["stats"].items() if isinstance(v, (int, float))}
+                if isinstance(pr.get("ach"), dict):
+                    self.achievements = dict(pr["ach"])
+                if isinstance(pr.get("cos"), list):
+                    self.cosmetics = {c for c in pr["cos"] if isinstance(c, str)}
             rd = me.get("ride")                                            # v1.1.1 maden arabası
             self.ride_remote = (float(rd[0]), float(rd[1])) if isinstance(rd, list) and len(rd) == 2 else None
             if isinstance(me.get("ds"), list) and len(me["ds"]) == 2:          # v1.1.0 derin uyku

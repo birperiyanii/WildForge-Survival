@@ -144,6 +144,29 @@ class ProgressMixin:
                                                                                    "minerals": "mineral"}[cat]), 3.5)
                     self.give(dict(items))
 
+    def guest_progress(self, a):
+        """v1.1.1 kişisel ilerleme: misafirin kendi istatistiklerinden kendi başarımları (acting içinde çağrılır).
+        Günlüğe (dünyanın keşif kayıtlarına) bağlı başarımlar dünyanın ortak başarımı olarak kalır; ödül eşyaları
+        misafirin çantasına gider, kozmetikler misafirin kendi görünüm listesine."""
+        a.ach_t = getattr(a, "ach_t", 0.0) + 1.0
+        if a.ach_t < 2.0:
+            return
+        a.ach_t = 0.0
+        st = getattr(a, "stats", {})
+        mine = a.__dict__.setdefault("achievements", {})
+        cos = a.__dict__.setdefault("cosmetics", set())
+        for aid, cat, name, desc, key, need, reward in ACH:
+            if aid in mine or key.startswith("_") or key == "biomes":
+                continue
+            if st.get(key, 0.0) >= need:
+                mine[aid] = self.day
+                self.msg("Başarım açıldı: %s!" % name, 4)
+                self.sound("achievement")
+                if reward.get("items"):
+                    self.give(dict(reward["items"]))
+                if reward.get("cosmetic"):
+                    cos.add(reward["cosmetic"])
+
     def _give_reward(self, r):
         if r.get("items"):
             self.give(dict(r["items"]))

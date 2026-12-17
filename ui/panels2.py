@@ -524,8 +524,8 @@ class GameSettingsPanel(BasePanel):
         self.root_box.add_widget(title_label("Ayarlar"))
         row = BoxLayout(size_hint_y=None, height=dp(48), spacing=dp(10))
         row.add_widget(Label(text="Ses düzeyi", size_hint_x=0.35, color=TEXT_LIGHT, font_size=sp(15)))
-        sl = Slider(min=0, max=1, value=s["volume"])
-        sl.bind(value=lambda w, v: app.set_setting("volume", round(v, 2)))
+        sl = Slider(min=0, max=1, value=s.get("vol_master", s.get("volume", 0.6)))
+        sl.bind(value=lambda w, v: app.set_setting("vol_master", round(v, 2)))
         row.add_widget(sl)
         self.root_box.add_widget(row)
         for key, label in (("show_fps", "FPS göstergesi"), ("big_buttons", "Büyük dokunmatik düğmeler"),

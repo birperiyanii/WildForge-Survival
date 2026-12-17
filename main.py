@@ -97,6 +97,11 @@ class GameScreen(Screen):
         self.fps_lbl = Label(text="", font_size=sp(11), size_hint=(None, None), size=(dp(80), dp(18)),
                              outline_width=1, outline_color=(0, 0, 0, 1))
         root.add_widget(self.fps_lbl)
+        self.cap_lbl = Label(text="", font_size=sp(13), size_hint=(None, None), size=(dp(300), dp(110)),
+                             halign="right", valign="bottom", markup=True, color=(1, 1, 1, 1),
+                             outline_width=2, outline_color=(0, 0, 0, 1))      # v1.1.1 açıklamalı alt yazı
+        self.cap_lbl.bind(size=lambda l, s_: setattr(l, "text_size", s_))
+        root.add_widget(self.cap_lbl)
         # sağ üst: düğmeler, gün/saat plakası, mini harita, koordinat
         # v0.4.1: ekipman artık çantanın içinde (özel yuvalar); ekranda ayrı tuş yok
         self.btn_journal = IconButton("book", "Günlük", kind="wood", size_hint=(None, None))
@@ -249,6 +254,7 @@ class GameScreen(Screen):
         self.boss_bar.size = (W * 0.4, dp(40))
         self.boss_bar.pos = (W * 0.3, H * 0.74)
         self.fps_lbl.pos = (W / 2 - dp(40), H - dp(20))
+        self.cap_lbl.pos = (W - dp(312), H * 0.30)
         self.apply_layout(self.layout)
 
     def apply_layout(self, lay):
@@ -983,6 +989,16 @@ class GameScreen(Screen):
                                                       "  +%d" % (len(g.craft_queue) - 1) if len(g.craft_queue) > 1 else ""))
         self.msg_lbl.text = "\n".join(msgs)
         self.fps_lbl.text = ("FPS %d" % Clock.get_fps()) if self.app.settings["show_fps"] else ""
+        if self.app.settings.get("subtitles"):          # v1.1.1 alt yazılar: son 3 sn'deki sesler
+            import time as _t
+            now = _t.time()
+            caps = [c for c in getattr(self.app, "captions", []) if now - c[1] < 3.0]
+            txt = "\n".join("[color=%s]%s[/color]" % ("ffffff" if now - c[1] < 2.0 else "bbbbbb", c[0])
+                            for c in caps)
+        else:
+            txt = ""
+        if self.cap_lbl.text != txt:
+            self.cap_lbl.text = txt
         if g.inventory.version != self._inv_version or g.hotbar_index != self._hot_index:
             self._inv_version = g.inventory.version
             self._hot_index = g.hotbar_index
@@ -1138,7 +1154,14 @@ DEFAULT_SETTINGS = {"texture_pack": "dogal", "ui_theme": "klasik", "volume": 0.6
                     "stat_mode": "icons", "fps_limit": 60, "chunk_radius": 2, "input_mode": "touch",
                     "build_size": "normal", "build_buttons": "icon", "button_style": "both",
                     "creative_bar": "row",
-                    "keybinds": {}}
+                    "keybinds": {},
+                    # v1.1.1 ayarlar (kullanıcı kararları 2026-12-17)
+                    "vol_master": 0.6, "vol_music": 0.5, "vol_sfx": 1.0, "vol_ambient": 1.0, "vol_blocks": 1.0,
+                    "vol_hostile": 1.0, "vol_friendly": 1.0, "vol_players": 1.0, "vol_weather": 1.0,
+                    "subtitles": False, "effects": True, "hide_weather": False, "screen_shake": True,
+                    "move_control": "joystick", "pad_binds": {}, "pad_enabled": True,
+                    "tutorial": True, "tutorial_done": [], "language": "tr", "autosave_min": 5,
+                    "mods_enabled": [], "beta_seen": False}
 
 
 class WildForgeApp(App):
@@ -1161,6 +1184,8 @@ class WildForgeApp(App):
                         self.settings[k] = v
             if self.settings.get("big_buttons") and self.settings.get("button_scale", 1.0) == 1.0:
                 self.settings["button_scale"] = 1.2          # eski ayardan geçiş
+            if "vol_master" not in data and "volume" in data:   # v1.1.1: eski tek ses düzeyi -> genel ses
+                self.settings["vol_master"] = data["volume"]
         except (OSError, ValueError):
             pass
         if self.settings.get("texture_pack") == "yeni":     # v1.0.0: Yeni paketi kaldırıldı
@@ -1196,6 +1221,7 @@ class WildForgeApp(App):
         for sc in screens:
             self.sm.add_widget(sc)
         Window.bind(on_keyboard=self._back)
+        Clock.schedule_interval(lambda dt: self.music_update(True), 1.0)      # v1.1.1 arka plan müziği
         return self.sm
 
     def goto(self, name):
@@ -1228,9 +1254,11 @@ class WildForgeApp(App):
         snd = self.sounds.get("rain")
         if snd is None:
             return
-        on = level > 0.05 and self.settings["volume"] > 0 and self.settings.get("sound_on", True)
+        from ui.audio import volume
+        base = volume(self.settings, "rain")                  # v1.1.1: Hava durumu kanalı
+        on = level > 0.05 and base > 0 and not self.settings.get("hide_weather", False)
         if on:
-            vol = round(self.settings["volume"] * min(1.0, level) * 0.55, 2)
+            vol = round(base * min(1.0, level) * 0.55, 2)
             if snd.state != "play":
                 snd.loop = True
                 snd.volume = vol
@@ -1241,15 +1269,48 @@ class WildForgeApp(App):
             snd.stop()
 
     def play(self, name):
+        """v1.1.1: ses kanalları (genel × kanal) ve açıklamalı alt yazı."""
+        from ui.audio import volume, caption
+        if self.settings.get("subtitles", False):
+            cap = caption(name)
+            if cap:
+                self.add_caption(cap)
         snd = self.sounds.get(name)
-        if snd and self.settings["volume"] > 0 and self.settings.get("sound_on", True):
+        vol = volume(self.settings, name)
+        if snd and vol > 0:
             if not self.settings.get("sfx_combat", True) and name in ("swing", "crit", "block", "dodge", "shoot",
                                                                        "zap", "roar", "slam"):
                 return
-            snd.volume = self.settings["volume"]
+            snd.volume = vol
             if snd.state == "play":
                 snd.stop()
             snd.play()
+
+    def add_caption(self, text):
+        """v1.1.1 Erişilebilirlik: son sesler ekranın sağ altında kısa süre yazılır (aynı yazı yenilenir)."""
+        import time as _t
+        caps = getattr(self, "captions", [])
+        now = _t.time()
+        caps = [c for c in caps if now - c[1] < 3.0 and c[0] != text]
+        caps.append((text, now))
+        self.captions = caps[-5:]
+
+    def music_update(self, playing):
+        """v1.1.1 arka plan müziği: oyun ekranında ya da menüde döngüde, kanal düzeyiyle."""
+        snd = self.sounds.get("music")
+        if snd is None:
+            return
+        from ui.audio import volume
+        vol = round(volume(self.settings, "music") * 0.6, 2)
+        if playing and vol > 0 and not getattr(self, "_in_bg", False):
+            if snd.state != "play":
+                snd.loop = True
+                snd.volume = vol
+                snd.play()
+            elif abs(snd.volume - vol) > 0.02:
+                snd.volume = vol
+        elif snd.state == "play":
+            snd.stop()
 
     def rebuild_screens(self):
         """v0.5.1: arayüz/yazı boyutu değişince menü ekranları yeni ölçüyle baştan kurulur (her ekran aynı anda
@@ -1290,6 +1351,10 @@ class WildForgeApp(App):
                 tex_map = self.sprites.reload_ui()
                 Clock.schedule_once(lambda dt: self._rescale_now(), 0)
                 Clock.schedule_once(lambda dt: self._retheme_live(tex_map), 0.05)   # v1.0.1
+        if key.startswith("vol_") or key in ("sound_on", "hide_weather"):    # v1.1.1 ses düzeyi hemen
+            self.music_update(True)
+            if key in ("vol_weather", "vol_master", "sound_on", "hide_weather"):
+                self.rain_loop(0)
         if key in ("ui_scale", "text_scale"):
             apply_ui_scale(self.settings.get("ui_scale", 1.0), self.settings.get("text_scale", 1.0))
             Clock.schedule_once(lambda dt: self._rescale_now(), 0)
@@ -1406,10 +1471,15 @@ class WildForgeApp(App):
 
     def on_pause(self):
         self.rain_loop(0)                          # arka planda yağmur sesi çalmasın
+        self._in_bg = True                         # v1.1.1: arka planda müzik de çalmasın
+        self.music_update(False)
         gs = self.game_screen
         if self.sm.current == "game" and gs.game and not gs.game.dead:
             gs.save_game(quiet=True)
         return True
+
+    def on_resume(self):
+        self._in_bg = False
 
     def on_stop(self):
         self.on_pause()

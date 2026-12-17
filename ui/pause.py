@@ -433,7 +433,7 @@ class PauseMenu(RefPanel):
         app = screen.app
         put(Box("ui_pause_inset", border=12, disp=6), (38, 485, 406, 127))
         self.sliders = {}
-        for i, (name, key, lo, hi, ic) in enumerate((("Müzik & Ses", "volume", 0, 1, "sound"),
+        for i, (name, key, lo, hi, ic) in enumerate((("Müzik & Ses", "vol_master", 0, 1, "sound"),
                                                        ("Parlaklık", "brightness", 0.6, 1.4, "sun"))):
             y = 489 + i * 60
             put(text_label(name, color=(0.93, 0.82, 0.62, 1)), (52, y, 240, 28), 19)

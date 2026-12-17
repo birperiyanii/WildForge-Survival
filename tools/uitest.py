@@ -2025,6 +2025,60 @@ class Tester(main.WildForgeApp):
         self.set_setting("ui_theme", "klasik")
         yield 1.5
         self.ok("Arayüz teması Klasik'e döndü", ui_theme() == "klasik")
+        # v1.0.1: tema değişince HUD eski temada kalmasın, düğmeler kaymasın; her temada ekran görüntüsü
+        gs3 = self.game_screen
+
+        def hud_pos():
+            return {k: (round(w.x), round(w.y), round(w.width), round(w.height))
+                    for k, w in getattr(gs3, "controls", {}).items() if w.parent is not None and w.opacity > 0}
+
+        def hud_sources():
+            from ui.retheme import PATH_ATTRS, _canvas_items
+            out = []
+            for w in gs3.walk(restrict=True):
+                for a_ in PATH_ATTRS:
+                    v_ = getattr(w, a_, None)
+                    if isinstance(v_, str) and os.path.basename(v_).startswith("ui_"):
+                        out.append(v_)
+                cv = getattr(w, "canvas", None)
+                for part in (getattr(cv, "before", None), cv, getattr(cv, "after", None)):
+                    for ins in _canvas_items(part):
+                        v_ = getattr(ins, "source", None)
+                        if isinstance(v_, str) and os.path.basename(v_).startswith("ui_"):
+                            out.append(v_)
+            return out
+        p0 = hud_pos()
+        from ui.sprites import UI_THEMES as _UIT
+        for tid in [t[0] for t in _UIT if t[0] != "klasik"]:
+            self.set_setting("ui_theme", tid)
+            yield 1.2
+            srcs = hud_sources()
+            stale = [x for x in srcs if ("themes" + os.sep + tid) not in x and
+                     os.path.exists(os.path.join("assets", "themes", tid, os.path.basename(x)))]
+            self.ok("Tema %s: HUD yeni temada (eski görsel kalmadı)" % tid, not stale, ", ".join(stale[:3]))
+            p1 = hud_pos()
+            moved = [k for k in p0 if k in p1 and p0[k] != p1[k]]
+            self.ok("Tema %s: HUD düğmeleri kaymadı" % tid, not moved, ", ".join("%s %s->%s" % (k, p0[k], p1[k])
+                                                                               for k in moved[:3]))
+            try:
+                Window.screenshot(name=os.path.join(OUT, "theme_%s_hud%s.png" % (tid, TAG)))
+            except Exception:
+                pass
+            yield from self.T(gs3.btn_pause)
+            yield 0.8
+            try:
+                Window.screenshot(name=os.path.join(OUT, "theme_%s_pause%s.png" % (tid, TAG)))
+            except Exception:
+                pass
+            for w in list(Window.children):
+                if isinstance(w, ModalView):
+                    w.dismiss()
+            yield 0.4
+        self.set_setting("ui_theme", "klasik")
+        yield 1.2
+        p2 = hud_pos()
+        self.ok("Klasik'e dönünce HUD aynı yerde", p0 == p2,
+                ", ".join(k for k in p0 if p2.get(k) != p0[k])[:200])
 
     def v100(self, gs, g, shot, close_modal):
         from game.entities import Animal

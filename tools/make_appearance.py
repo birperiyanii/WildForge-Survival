@@ -50,6 +50,34 @@ def lum(rgb):
     return rgb[..., 0] * 0.3 + rgb[..., 1] * 0.59 + rgb[..., 2] * 0.11
 
 
+CREAM_REL = 0.83                                       # krem yazı (245, 235, 214) bağıl parlaklığı
+
+
+def rel_lum(rgb):
+    c = np.clip(rgb, 0, 255) / 255.0
+    c = np.where(c <= 0.03928, c / 12.92, ((c + 0.055) / 1.055) ** 2.4)
+    return 0.2126 * c[..., 0] + 0.7152 * c[..., 1] + 0.0722 * c[..., 2]
+
+
+def keep_contrast(rgb, alpha, target=4.5):
+    """v1.0.1: orta bölgenin ortanca parlaklığı krem yazıyla `target` karşıtlığın altındaysa bütün görseli
+    orantılı koyulaştırır. Döndürür: yeni rgb (float)."""
+    h, w = rgb.shape[:2]
+    c, a = rgb[h // 4:3 * h // 4, w // 4:3 * w // 4], alpha[h // 4:3 * h // 4, w // 4:3 * w // 4]
+    m = a > 128
+    if not m.any():
+        return rgb
+    want = (CREAM_REL + 0.05) / target - 0.05
+    for _ in range(12):
+        L = float(np.median(rel_lum(c[m])))
+        if L <= want:
+            break
+        k = max(0.5, ((want + 0.05) / (L + 0.05)) ** (1 / 2.2))
+        rgb = rgb * k
+        c = c * k
+    return rgb
+
+
 def sat(rgb, k):
     return MSP._sat(rgb, k)
 
@@ -431,7 +459,14 @@ def ui_image(a, name, style):
         L = lum(rgb)
         cap = 150.0 if style != "gunduz" else 165.0
         k = np.where(L > cap, cap / np.maximum(L, 1), 1.0)
-        b = pack_out(rgb * k[..., None], b[..., 3])
+        rgb = rgb * k[..., None]
+        # v1.0.1: tek tek parlak pikselleri kırpmak yetmiyordu (Pastel ve Gündüz'de yazılar okunmuyordu).
+        # Zeminin orta kısmının ortanca bağıl parlaklığı krem yazıyla en az 4.5:1 karşıtlık verecek kadar
+        # bütün görsel orantılı koyulaştırılır (doku ve gölgeler korunur). Altın düğme bilinçli olarak parlak
+        # kalır (yazısı kalın kenar çizgili); onun için hedef 3:1.
+        target = 3.0 if "gold" in name else 4.5
+        rgb = keep_contrast(rgb, b[..., 3], target)
+        b = pack_out(rgb, b[..., 3])
     if style == "gece" and not name.startswith("ui_ic_"):
         b = pack_out(b[..., :3].astype(np.float32) * 0.85, b[..., 3])
     return b

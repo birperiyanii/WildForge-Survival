@@ -48,5 +48,6 @@ jobs:
           git config user.name "github-actions"; git config user.email "actions@github.com"
           git checkout --orphan "uitest-${GITHUB_REF_NAME}"
           git rm -rf . > /dev/null
+          git clean -fdxq                      # v1.0.1: üretilen paketler ve __pycache__ sonuç dalına girmesin
           cp /tmp/u/* .
           git add -f . && git commit -m "Dokunuş testi ${GITHUB_SHA::7}" && git push -f origin "uitest-${GITHUB_REF_NAME}"

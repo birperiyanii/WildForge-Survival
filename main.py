@@ -1287,8 +1287,9 @@ class WildForgeApp(App):
             from ui.sprites import set_ui_theme, ui_theme
             if set_ui_theme(value) != getattr(self, "_theme_built", "klasik"):
                 self._theme_built = ui_theme()
-                self.sprites.reload_ui()
+                tex_map = self.sprites.reload_ui()
                 Clock.schedule_once(lambda dt: self._rescale_now(), 0)
+                Clock.schedule_once(lambda dt: self._retheme_live(tex_map), 0.05)   # v1.0.1
         if key in ("ui_scale", "text_scale"):
             apply_ui_scale(self.settings.get("ui_scale", 1.0), self.settings.get("text_scale", 1.0))
             Clock.schedule_once(lambda dt: self._rescale_now(), 0)
@@ -1305,6 +1306,25 @@ class WildForgeApp(App):
                 json.dump(self.settings, f)
         except OSError:
             pass
+
+    def _retheme_live(self, tex_map=None):
+        """v1.0.1: baştan kurulmayan oyun ekranı (HUD) ve açık pencereler yeni temaya geçer."""
+        from ui.retheme import retheme_tree
+        n = 0
+        try:
+            for scr in self.sm.screens:
+                n += retheme_tree(scr, tex_map)
+            for w in list(Window.children):
+                n += retheme_tree(w, tex_map)
+            from kivy.uix.widget import Widget as _W
+            gs = self.game_screen                    # o an ekranda olmayan HUD parçaları (ör. inşa çubuğu)
+            for v in list(vars(gs).values()):
+                if isinstance(v, _W) and v.parent is None:
+                    n += retheme_tree(v, tex_map)
+        except Exception as e:                       # tema değişimi oyunu asla düşürmesin
+            print("retheme hatası:", e)
+        self._retheme_count = n
+        return n
 
     def _rescale_now(self):
         from kivy.uix.modalview import ModalView

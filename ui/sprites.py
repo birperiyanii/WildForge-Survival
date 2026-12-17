@@ -245,9 +245,14 @@ class Sprites:
         self.ui.update({fn[:-4]: _load_ui(fn[:-4]) for fn in names if fn.startswith("ui_") and fn.endswith(".png")})
 
     def reload_ui(self):
-        """Arayüz teması değişince arayüz dokuları yeniden yüklenir."""
+        """Arayüz teması değişince arayüz dokuları yeniden yüklenir.
+        v1.0.1: eski doku -> yeni doku eşlemesini döndürür (ekrandaki öğeler ui/retheme.py ile güncellenir)."""
+        tex_map = {}
         for name in list(self.ui):
+            old = self.ui[name]
             self.ui[name] = _load_ui(name)
+            tex_map[id(old)] = self.ui[name]
+        return tex_map
 
     def size(self, tex):
         k = self.hd.get(id(tex), 1)

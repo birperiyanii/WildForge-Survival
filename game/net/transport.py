@@ -10,6 +10,7 @@ import threading
 import time
 
 from .protocol import encode, Decoder, ProtocolError, LAN_PORT, BEACON_PORT, RELAY_PORT, PROTO_VERSION
+from . import crypto                                     # v1.1.1 ağ şifrelemesi (Beta)
 
 SEND_QUEUE_MAX = 400
 
@@ -33,6 +34,10 @@ class Conn:
         self.bytes_in = 0
         self.bytes_out = 0
         self.last_recv = time.time()
+        self._x, self._pub = crypto.keypair()                 # v1.1.1 her bağlantıya geçici anahtar
+        self._tx = None
+        self._ready = threading.Event()
+        self.encrypted = False
         self._r = threading.Thread(target=self._reader, daemon=True)
         self._w = threading.Thread(target=self._writer, daemon=True)
         self._r.start()
@@ -40,6 +45,9 @@ class Conn:
 
     def _reader(self):
         dec = Decoder()
+        hs = bytearray()
+        need = len(crypto.MAGIC) + crypto.PUB_LEN
+        sec = None
         try:
             while not self.closed:
                 data = self.sock.recv(65536)
@@ -48,8 +56,23 @@ class Conn:
                     break
                 self.bytes_in += len(data)
                 self.last_recv = time.time()
-                for m in dec.feed(data):
+                if sec is None:                              # v1.1.1 önce anahtar değişimi
+                    hs += data
+                    if len(hs) < need:
+                        continue
+                    if bytes(hs[:len(crypto.MAGIC)]) != crypto.MAGIC:
+                        raise ProtocolError("şifreli el sıkışma yok (eski sürüm?)")
+                    tx, rx = crypto.derive(self._x, self._pub, bytes(hs[len(crypto.MAGIC):need]))
+                    self._tx, sec = tx, crypto.SecureReader(rx)
+                    self.encrypted = True
+                    self._ready.set()
+                    data = bytes(hs[need:])
+                    if not data:
+                        continue
+                for m in dec.feed(sec.feed(data)):
                     self.inbox.put(m)
+        except crypto.CryptoError as e:
+            self.error = "şifre doğrulanamadı: %s" % e
         except ProtocolError as e:
             self.error = "geçersiz veri: %s" % e
         except OSError as e:
@@ -59,10 +82,16 @@ class Conn:
 
     def _writer(self):
         try:
+            self.sock.sendall(crypto.hello_bytes(self._pub))
+            while not self.closed and not self._ready.wait(0.25):
+                pass
             while not self.closed:
                 item = self.outbox.get()
                 if item is None:
                     break
+                if self._tx is None:                         # el sıkışma olmadan kapanıyor
+                    break
+                item = self._tx.seal(item)                   # v1.1.1 şifreli + doğrulama etiketli
                 self.sock.sendall(item)
                 self.bytes_out += len(item)
         except OSError as e:
@@ -95,6 +124,7 @@ class Conn:
     def close(self, flush=False):
         if self.closed:
             return
+        self._ready.set()              # yazıcı beklemedeyse çıksın
         if flush:                      # bekleyen mesajlar (ör. 'bye') gönderilsin
             t0 = time.time()
             while not self.outbox.empty() and time.time() - t0 < 0.6:

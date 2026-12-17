@@ -97,6 +97,11 @@ class GameScreen(Screen):
         self.fps_lbl = Label(text="", font_size=sp(11), size_hint=(None, None), size=(dp(80), dp(18)),
                              outline_width=1, outline_color=(0, 0, 0, 1))
         root.add_widget(self.fps_lbl)
+        self.subtitle_lbl = Label(text="", font_size=sp(14), size_hint=(None, None), halign="center",
+                                  valign="middle", color=(1, 1, 0.9, 0.95),
+                                  outline_width=1, outline_color=(0, 0, 0, 1))
+        self.subtitle_lbl.bind(size=lambda w, v: setattr(w, "text_size", w.size))
+        root.add_widget(self.subtitle_lbl)
         # sağ üst: düğmeler, gün/saat plakası, mini harita, koordinat
         # v0.4.1: ekipman artık çantanın içinde (özel yuvalar); ekranda ayrı tuş yok
         self.btn_journal = IconButton("book", "Günlük", kind="wood", size_hint=(None, None))
@@ -237,6 +242,8 @@ class GameScreen(Screen):
         self.boss_bar.size = (W * 0.4, dp(40))
         self.boss_bar.pos = (W * 0.3, H * 0.74)
         self.fps_lbl.pos = (W / 2 - dp(40), H - dp(20))
+        self.subtitle_lbl.size = (min(W * 0.7, dp(700)), dp(44))
+        self.subtitle_lbl.pos = (W / 2 - self.subtitle_lbl.width / 2, H * 0.18)
         self.apply_layout(self.layout)
 
     def apply_layout(self, lay):
@@ -334,6 +341,24 @@ class GameScreen(Screen):
             w.center = (cx * W, cy * H)
             self._clamp(w, W, H)
             show(k, w)
+        # Kontrol modu / D-pad görünürlüğü (ayarlar)
+        if self.edit is None:
+            cmode = self.app.settings.get("control_mode", "touch")
+            show_dpad = bool(self.app.settings.get("show_dpad", True))
+            touch_controls = ("joy", "act", "use", "block", "inv", "build")
+            if cmode == "keyboard_mouse":
+                for k in touch_controls:
+                    w = self.controls.get(k)
+                    if w is not None:
+                        w.opacity = 0
+                        w.disabled = True
+                        w.x = -10 * W
+            elif not show_dpad:
+                w = self.controls.get("joy")
+                if w is not None:
+                    w.opacity = 0
+                    w.disabled = True
+                    w.x = -10 * W
         self.tags_lbl.size = (0.42 * H, 0.2 * H)
         self.tags_lbl.text_size = self.tags_lbl.size
         self.tags_lbl.font_size = 0.03 * H * ts
@@ -943,6 +968,16 @@ class GameScreen(Screen):
                                                       "  +%d" % (len(g.craft_queue) - 1) if len(g.craft_queue) > 1 else ""))
         self.msg_lbl.text = "\n".join(msgs)
         self.fps_lbl.text = ("FPS %d" % Clock.get_fps()) if self.app.settings["show_fps"] else ""
+        # Erişilebilirlik altyazıları
+        sq = getattr(self.app, "subtitle_queue", [])
+        if self.app.settings.get("subtitles", False) and sq:
+            now_t = 1/60.0
+            for it in sq:
+                it["t"] = it.get("t", 0) - now_t
+            sq[:] = [it for it in sq if it.get("t", 0) > 0]
+            self.subtitle_lbl.text = " | ".join(it["text"] for it in sq[-2:])
+        else:
+            self.subtitle_lbl.text = ""
         if g.inventory.version != self._inv_version or g.hotbar_index != self._hot_index:
             self._inv_version = g.inventory.version
             self._hot_index = g.hotbar_index
@@ -1089,6 +1124,15 @@ DEFAULT_SETTINGS = {"texture_pack": "dogal", "ui_theme": "klasik", "volume": 0.6
                     "stat_mode": "icons", "fps_limit": 60, "chunk_radius": 2, "input_mode": "touch",
                     "build_size": "normal", "build_buttons": "icon", "button_style": "both",
                     "creative_bar": "row",
+                    # v1.0.4 yeni ayarlar (genel/şartlar/ses/kontrol/erisim/dil/beta/mod)
+                    "tutorial_mode": True,
+                    "music_volume": 0.6, "ambient_volume": 0.6, "sfx_volume": 0.8, "block_volume": 0.8,
+                    "hostile_mob_volume": 0.8, "friendly_mob_volume": 0.8, "player_volume": 0.8, "weather_volume": 0.7,
+                    "subtitles": False, "subtitles_all_sounds": True, "visual_effects": True, "hide_weather": False,
+                    "control_mode": "touch", "gamepad_enabled": False, "show_dpad": True,
+                    "language": "tr",
+                    "beta_features": {},
+                    "mods_enabled": [],
                     "keybinds": {}}
 
 
@@ -1174,33 +1218,90 @@ class WildForgeApp(App):
             return True
         return False
 
+    # -------------------------------------------------------- ses kanalları / altyazı
+    _SOUND_CATEGORY = {
+        "rain": "weather", "wind": "weather", "storm": "weather",
+        "hit": "player", "pickup": "player", "craft": "player", "eat": "player", "walk": "player",
+        "swing": "combat", "crit": "combat", "block": "combat", "dodge": "combat", "shoot": "combat",
+        "zap": "combat", "roar": "hostile", "slam": "hostile",
+        "cow": "friendly", "sheep": "friendly", "pig": "friendly", "chicken": "friendly",
+        "wolf": "hostile", "bear": "hostile", "boar": "hostile",
+        "place": "block", "break": "block", "chest": "block", "door": "block",
+        "music": "music", "ambient": "ambient", "discover": "ambient",
+    }
+    _SOUND_SUBTITLE = {
+        "rain": "Yağmur sesi", "wind": "Rüzgar uğultusu", "storm": "Fırtına", "hit": "Darbe sesi",
+        "pickup": "Eşya alındı", "craft": "Üretim sesi", "eat": "Yeme sesi", "walk": "Adım sesi",
+        "swing": "Saldırı", "crit": "Kritik vuruş", "block": "Bloklama", "dodge": "Kaçınma",
+        "shoot": "Atış", "zap": "Elektrik çarpması", "roar": "Kükreme", "slam": "Çarpma",
+        "cow": "İnek böğürüyor", "sheep": "Koyun sesi", "pig": "Domuz sesi", "chicken": "Tavuk sesi",
+        "wolf": "Kurt sesi", "bear": "Ayı sesi", "boar": "Yaban domuzu sesi",
+        "place": "Blok yerleştirildi", "break": "Blok kırıldı", "chest": "Sandık açıldı", "door": "Kapı sesi",
+        "discover": "Keşif sesi", "ambient": "Ortam sesi", "music": "Müzik",
+    }
+
+    def _sound_volume(self, name, level=1.0):
+        s = self.settings
+        if not s.get("sound_on", True):
+            return 0.0
+        master = float(s.get("volume", 0.6))
+        cat = self._SOUND_CATEGORY.get(name, "sfx")
+        cat_key = {
+            "music": "music_volume", "ambient": "ambient_volume", "weather": "weather_volume",
+            "block": "block_volume", "hostile": "hostile_mob_volume", "friendly": "friendly_mob_volume",
+            "player": "player_volume", "combat": "sfx_volume", "sfx": "sfx_volume",
+        }.get(cat, "sfx_volume")
+        return round(master * float(s.get(cat_key, 0.8)) * max(0.0, min(1.0, level)), 3)
+
+    def push_subtitle(self, text, duration=1.8):
+        """Erişilebilirlik altyazısı için olay kuyruğu (UI varsa gösterir)."""
+        if not self.settings.get("subtitles", False) or not text:
+            return
+        q = getattr(self, "subtitle_queue", None)
+        if q is None:
+            q = self.subtitle_queue = []
+        q.append({"text": str(text), "t": float(duration)})
+        del q[:-6]
+
     def rain_loop(self, level):
-        """v0.5.0 yağmur sesi: yağmur şiddetine göre döngüde çalar (BUGS listesindeki eksik)."""
+        """Yağmur sesi: yağmur şiddetine göre döngüde çalar."""
         snd = self.sounds.get("rain")
         if snd is None:
             return
-        on = level > 0.05 and self.settings["volume"] > 0 and self.settings.get("sound_on", True)
+        if self.settings.get("hide_weather", False):
+            level = 0
+        vol = self._sound_volume("rain", level) * 0.55
+        on = level > 0.05 and vol > 0
         if on:
-            vol = round(self.settings["volume"] * min(1.0, level) * 0.55, 2)
             if snd.state != "play":
                 snd.loop = True
                 snd.volume = vol
                 snd.play()
             elif abs(snd.volume - vol) > 0.04:
                 snd.volume = vol
+            self.push_subtitle(self._SOUND_SUBTITLE.get("rain", "Yağmur sesi"), 1.0)
         elif snd.state == "play":
             snd.stop()
 
     def play(self, name):
         snd = self.sounds.get(name)
-        if snd and self.settings["volume"] > 0 and self.settings.get("sound_on", True):
-            if not self.settings.get("sfx_combat", True) and name in ("swing", "crit", "block", "dodge", "shoot",
-                                                                       "zap", "roar", "slam"):
-                return
-            snd.volume = self.settings["volume"]
-            if snd.state == "play":
-                snd.stop()
-            snd.play()
+        if not snd:
+            return
+        vol = self._sound_volume(name, 1.0)
+        if vol <= 0:
+            return
+        cat = self._SOUND_CATEGORY.get(name, "sfx")
+        if not self.settings.get("sfx_combat", True) and name in ("swing", "crit", "block", "dodge", "shoot",
+                                                                   "zap", "roar", "slam"):
+            return
+        if cat == "weather" and self.settings.get("hide_weather", False):
+            return
+        snd.volume = vol
+        if snd.state == "play":
+            snd.stop()
+        snd.play()
+        if self.settings.get("subtitles", False) and (self.settings.get("subtitles_all_sounds", True) or cat in ("ambient", "weather", "hostile", "friendly")):
+            self.push_subtitle(self._SOUND_SUBTITLE.get(name, name), 1.6)
 
     def rebuild_screens(self):
         """v0.5.1: arayüz/yazı boyutu değişince menü ekranları yeni ölçüyle baştan kurulur (her ekran aynı anda
@@ -1242,10 +1343,11 @@ class WildForgeApp(App):
                 Clock.schedule_once(lambda dt: self._rescale_now(), 0)
         if key in ("ui_scale", "text_scale"):
             apply_ui_scale(self.settings.get("ui_scale", 1.0), self.settings.get("text_scale", 1.0))
-            Clock.schedule_once(lambda dt: self._rescale_now(), 0)
+            self.refresh_scale()                    # v0.5.0 Beta (A3): açık ekran/pencere aynı anda tazelenir
         if key in ("left_handed", "button_scale", "layout", "fov", "brightness", "quality", "hud_hidden",
                    "show_coords", "ui_scale", "text_scale", "stat_mode", "fps_limit", "chunk_radius", "input_mode",
-                   "build_size", "build_buttons", "texture_pack", "button_style", "creative_bar"):
+                   "build_size", "build_buttons", "texture_pack", "button_style", "creative_bar",
+                   "control_mode", "show_dpad", "hide_weather", "visual_effects", "subtitles", "language"):
             gs = self.game_screen
             if gs.panel is None and gs.game is not None:
                 gs.apply_settings()
@@ -1257,31 +1359,36 @@ class WildForgeApp(App):
         except OSError:
             pass
 
-    def _rescale_now(self):
-        from kivy.uix.modalview import ModalView
-        reopen = None
-        for w in list(Window.children):
-            if isinstance(w, OptionsPanel):
-                reopen = (w.screen, getattr(w, "tab", "video"))
-                w.dismiss()
-            elif isinstance(w, ModalView):
-                w.dismiss()                      # diğer pencereler yeni ölçüyle yeniden açılır
-        self.rebuild_screens()
-        if reopen is not None:
-            p = OptionsPanel(self, reopen[0])
-            p.show(reopen[1])
-            if reopen[0] is self.game_screen:
-                p.bind(on_dismiss=lambda *a: self.game_screen.apply_settings())
-            p.open()
+    def refresh_scale(self):
+        """v0.5.0 Beta (A3): Arayüz/yazı boyutu değişince içinde bulunulan ekran (menü, dünya listesi,
+        hakkında) yeni ölçülerle yeniden kurulur ve açık Ayarlar penceresi tazelenir; oyun içi HUD
+        set_setting'deki mevcut dal ile uygulanır. Bir sonraki karede çalışır (dokunuş bittikten sonra)."""
+        def _go(dt):
+            try:
+                sc = self.sm.get_screen(self.sm.current)
+            except Exception:
+                sc = None
+            if hasattr(sc, "rebuild"):
+                sc.rebuild()
+            p = getattr(self, "_options", None)
+            if p is not None and getattr(p, "current_tab", None):
+                p.rebuild()
+        Clock.schedule_once(_go, 0)
 
     def open_settings(self, screen):
         gs = self.game_screen
         if getattr(gs, "joy", None) is not None:
             gs.joy.reset()
         p = OptionsPanel(self, screen)
+        self._options = p
+        p.bind(on_dismiss=lambda *a: self._options_closed(p))
         if screen is self.game_screen:
             p.bind(on_dismiss=lambda *a: self.game_screen.apply_settings())
         p.open()
+
+    def _options_closed(self, p):
+        if getattr(self, "_options", None) is p:
+            self._options = None
 
     open_settings_panel = open_settings      # eski çağrılar için
 
@@ -1302,7 +1409,7 @@ class WildForgeApp(App):
     def create_world(self, name, seed, mode, options=None):
         def gen():
             yield 0.1, "Dünya oluşturuluyor…"
-            g = Game(seed=seed, mode=mode, name=name, options=options)
+            g = Game(seed=seed, mode=mode, name=name, options=options or {})
             yield 0.7, "Çevre hazırlanıyor…"
             wid = self.store.new_id(g.world_name)
             yield 0.85, "Kaydediliyor…"

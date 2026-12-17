@@ -8,6 +8,7 @@ from kivy.uix.gridlayout import GridLayout
 from kivy.uix.label import Label
 from kivy.uix.modalview import ModalView
 from kivy.uix.scrollview import ScrollView
+from kivy.uix.textinput import TextInput
 from kivy.uix.widget import Widget
 
 from game.items import ITEMS, CATEGORY_NAMES
@@ -55,8 +56,12 @@ class BasePanel(ModalView):
 
 # ---------------------------------------------------------------- envanter
 class InventoryPanel(BasePanel):
-    """v0.3.2 çanta: 6×6 ızgara + altta 9 yuvalı hızlı erişim çubuğu; kullan, böl, bırak, sil, sırala, üret.
-    Bir eşyaya dokun = seç; başka yuvaya dokun = taşı / birleştir / yer değiştir."""
+    """v0.5.0 Beta (görsel 01): solda ekipman (envanterin tam üstünde) + 9×4 çanta + hızlı erişim
+    çubuğu, sağda gömülü üretim bölümü (arama + kategoriler + tarif detayı + Üret) ve 3×3 işlem
+    düğmeleri. Bir eşyaya dokun = seç; başka yuvaya dokun = taşı / birleştir / yer değiştir."""
+
+    CATS = (("all", "Tümü"), ("tool", "Aletler"), ("weapon", "Silah"),
+            ("armor", "Zırh"), ("placeable", "Yapı"), ("material", "Malzeme"))
 
     # v0.5.1: görsel 1 piksel piksel ölçüldü (1344×756 görselde pencere 1260×716). Bütün öğeler bu tasarım
     # koordinatlarında (pencerenin sol üstüne göre, piksel) tanımlıdır ve pencereye tek bir ölçekle sığdırılır:
@@ -68,62 +73,116 @@ class InventoryPanel(BasePanel):
     BAR_LY, BAR_Y = 599, 627
 
     def __init__(self, screen, **kw):
-        from kivy.core.window import Window as _W
-        h = min(_W.height * 716 / 756.0, _W.width * (1260 / 1344.0) * 716 / 1260.0)
-        kw.setdefault("size_hint", (None, None))    # pencere görseldeki orana sahip (geniş ekranda boş kenar yok)
-        kw.setdefault("size", (h * 1260 / 716.0, h))
+        kw.setdefault("size_hint", (0.97, 0.96))
         super().__init__(screen, **kw)
-        from kivy.uix.floatlayout import FloatLayout
-        from game.equipment import EQUIP_SLOTS, SLOT_NAMES
-        from ui.theme import IconButton
-        self.remove_widget(self.root_box)
-        self.root_box = BoxLayout()                # eski kodla uyum (kullanılmaz)
+        self.root_box.padding = (dp(14), dp(10))
+        self.root_box.spacing = dp(6)
         self.sel = None
         self.confirm_del = False
-        self.design = FloatLayout()
-        self.add_widget(self.design)
-        self.items = []                            # (widget, (x, y, w, h), yazı boyu ya da None)
-
-        def put(w, rect, fs=None):
-            self.design.add_widget(w)
-            self.items.append((w, rect, fs))
-            return w
-        self.eq_lbl = put(Label(text="", markup=True, color=GOLD_TXT, halign="left", valign="middle", bold=True),
-                          (26, 14, 420, 40), 22)
-        # geri bildirim satırı görselde yok: nesne korunur (testler/iç durum) ama ekranda gösterilmez
-        self.status = Label(text="", markup=True)
-        self.info = self.status
+        self.craft_sel = None
+        self.cat = "all"
+        self.search = ""
+        body = BoxLayout(spacing=dp(10))
+        # ------------------------------------------------------------- SOL: ekipman + çanta
+        left = BoxLayout(orientation="vertical", spacing=dp(4), size_hint_x=0.56)
+        self.left_box = left
+        self.eq_lbl = Label(text="[b]Ekipman[/b]  ·  Savunma 0.0", markup=True, font_size=sp(14),
+                            color=GOLD_TXT, size_hint_y=None, height=dp(20), halign="left")
+        self.eq_lbl.bind(size=lambda l, s_: setattr(l, "text_size", s_))
+        left.add_widget(self.eq_lbl)
+        from game.equipment import EQUIP_SLOTS, SLOT_NAMES
+        self.eq_grid = GridLayout(cols=9, spacing=dp(4), size_hint=(None, None))
         self.eq_slots = {}
-        for i, k in enumerate(EQUIP_SLOTS):
-            r, c = divmod(i, 9)
+        for k in EQUIP_SLOTS:
+            cell = BoxLayout(orientation="vertical")
             sv = SlotView(screen.sprites)
             sv.eq = k
             sv.bind(on_release=self._tap_eq)
-            put(sv, (self.X0 + c * self.PITCH, self.EQ_Y[r], self.SLOT, self.SLOT))
-            put(Label(text=SLOT_NAMES[k], color=(0.92, 0.84, 0.66, 1), halign="center", valign="middle"),
-                (self.X0 + c * self.PITCH - 4, self.EQ_LY[r] - 11, self.SLOT + 8, 22), 15)
+            cell.add_widget(sv)
+            cell.add_widget(Label(text=SLOT_NAMES[k], font_size=sp(9), size_hint_y=None, height=dp(14),
+                                 color=(0.85, 0.78, 0.6, 1)))
+            self.eq_grid.add_widget(cell)
             self.eq_slots[k] = sv
+        for _ in range(18 - len(EQUIP_SLOTS)):      # görsel 01'deki yedek yuvalar kadar boş çerçeve
+            cell = BoxLayout(orientation="vertical")
+            cell.add_widget(SlotView(screen.sprites))
+            cell.add_widget(Label(text="", size_hint_y=None, height=dp(14)))
+            self.eq_grid.add_widget(cell)
+        left.add_widget(self.eq_grid)
+        self.grid = GridLayout(cols=9, rows=4, spacing=dp(4), size_hint=(None, None))
         self.slots = []
         inv_n = self.game.inventory.size
-        for j, i in enumerate(range(HOTBAR, inv_n)):
-            r, c = divmod(j, 9)
-            sv = SlotView(screen.sprites, index=i)
-            sv.bind(on_release=self._tap)
-            put(sv, (self.X0 + c * self.PITCH, self.INV_Y[r], self.SLOT, self.SLOT))
-            self.slots.append(sv)
-        self.bar_lbl = put(Label(text="Hızlı erişim çubuğu", color=(0.95, 0.86, 0.62, 1), bold=True,
-                                 halign="center", valign="middle"),
-                           (self.X0, self.BAR_LY - 14, 9 * self.PITCH - 9, 28), 19)
+        for i in list(range(HOTBAR, inv_n)):
+            s = SlotView(screen.sprites, index=i)
+            s.bind(on_release=self._tap)
+            self.grid.add_widget(s)
+            self.slots.append(s)
+        left.add_widget(self.grid)
+        self.bar_lbl = Label(text="Hızlı erişim çubuğu", font_size=sp(12), color=(0.9, 0.82, 0.6, 1),
+                             size_hint_y=None, height=dp(16))
+        left.add_widget(self.bar_lbl)
+        self.bar = GridLayout(cols=HOTBAR, rows=1, spacing=dp(4), size_hint=(None, None))
         for i in range(HOTBAR):
-            sv = SlotView(screen.sprites, index=i)
-            sv.bind(on_release=self._tap)
-            put(sv, (self.X0 + i * self.PITCH, self.BAR_Y, self.SLOT, self.SLOT))
-            self.slots.append(sv)
-        self.grid = type("G", (), {"cols": 9})()   # eski testlerle uyum: çanta ızgarası 9 sütun
-        put(Label(text="[b]Üretim[/b]", markup=True, color=GOLD_TXT, halign="center", valign="middle"),
-            (868, 12, 262, 44), 28)
-        from .craftui import CraftBrowser
-        self.craft = put(CraftBrowser(self, compact=True), (768, 62, 463, 468))
+            s = SlotView(screen.sprites, index=i)
+            s.bind(on_release=self._tap)
+            self.bar.add_widget(s)
+            self.slots.append(s)
+        left.add_widget(self.bar)
+        self.info = Label(text="", font_size=sp(12), halign="left", valign="top", markup=True,
+                          size_hint_y=None, height=dp(36), color=TEXT_LIGHT)
+        self.info.bind(size=lambda l, s: setattr(l, "text_size", s))
+        left.add_widget(self.info)
+        body.add_widget(left)
+        # ---------------------------------------------------------- SAĞ: üretim + işlemler
+        right = BoxLayout(orientation="vertical", spacing=dp(4), size_hint_x=0.44)
+        right.add_widget(Label(text="Üretim", font_size=sp(19), bold=True, color=GOLD_TXT,
+                               size_hint_y=None, height=dp(28), outline_width=2,
+                               outline_color=(0.12, 0.07, 0.03, 1)))
+        self.search_in = TextInput(hint_text="Ara...", multiline=False, size_hint_y=None, height=dp(34),
+                                   font_size=sp(14), padding=(dp(10), dp(8)), background_normal="",
+                                   background_disabled_normal="", background_color=(0.17, 0.12, 0.08, 1),
+                                   foreground_color=(0.95, 0.9, 0.8, 1), hint_text_color=(0.62, 0.56, 0.46, 1),
+                                   cursor_color=(0.95, 0.9, 0.8, 1), write_tab=False)
+        self.search_in.bind(text=lambda *a: self._on_search())
+        right.add_widget(self.search_in)
+        cats = BoxLayout(size_hint_y=None, height=dp(40), spacing=dp(3))
+        self.cat_btns = {}
+        for key, name in self.CATS:
+            b = flat_button(name, style="wood", font_size=sp(11))
+            b.bind(on_release=lambda btn, k=key: self._set_cat(k))
+            cats.add_widget(b)
+            self.cat_btns[key] = b
+        right.add_widget(cats)
+        mid = BoxLayout(spacing=dp(6))
+        svw = ScrollView(do_scroll_x=False, bar_width=dp(4))
+        self.craft_list = GridLayout(cols=1, spacing=dp(4), size_hint_y=None)
+        self.craft_list.bind(minimum_height=self.craft_list.setter("height"))
+        svw.add_widget(self.craft_list)
+        mid.add_widget(svw)
+        detail = BoxLayout(orientation="vertical", spacing=dp(4), size_hint_x=0.46)
+        self.d_icon = SlotView(screen.sprites, size_hint=(None, None), size=(dp(46), dp(46)),
+                               pos_hint={"center_x": 0.5})
+        detail.add_widget(self.d_icon)
+        self.d_name = Label(text="", font_size=sp(14), bold=True, size_hint_y=None, height=dp(32),
+                            color=GOLD_TXT, halign="center")
+        self.d_name.bind(size=lambda l, s: setattr(l, "text_size", s))
+        detail.add_widget(self.d_name)
+        self.d_desc = Label(text="", markup=True, font_size=sp(12), size_hint_y=None, height=dp(64),
+                            color=(0.85, 0.8, 0.7, 1), halign="left", valign="top")
+        self.d_desc.bind(size=lambda l, s: setattr(l, "text_size", s))
+        detail.add_widget(self.d_desc)
+        self.d_need = Label(text="", font_size=sp(12), markup=True, size_hint_y=None, height=dp(46),
+                            halign="left", valign="top", color=TEXT_LIGHT)
+        self.d_need.bind(size=lambda l, s: setattr(l, "text_size", s))
+        detail.add_widget(self.d_need)
+        detail.add_widget(Widget(size_hint_y=1))
+        self.d_craft = flat_button("Üret", size_hint_y=None, height=dp(42), font_size=sp(15))
+        self.d_craft.bind(on_release=lambda *a: self._craft_one())
+        detail.add_widget(self.d_craft)
+        mid.add_widget(detail)
+        right.add_widget(mid)
+        actions = GridLayout(cols=3, spacing=dp(4), size_hint_y=None)
+        actions.bind(minimum_height=actions.setter("height"))
         self.btn_use = flat_button("Kullan")
         self.btn_use.bind(on_release=self._use)
         self.btn_split = flat_button("Böl", style="wood")
@@ -136,55 +195,45 @@ class InventoryPanel(BasePanel):
         self.btn_del.bind(on_release=self._delete)
         self.btn_sort = flat_button("Sırala", style="wood")
         self.btn_sort.bind(on_release=self._sort)
-        self.btn_build = IconButton("hammer", "İnşa Et", kind="gold")
-        self.btn_build.bind(on_release=self._build)
-        self.btn_craft_more = IconButton("anvil", "Üret", kind="green")    # ayrıntılı üretim penceresi
-        self.btn_craft_more.bind(on_release=self._craft)
+        self.btn_build = flat_button("İnşa Et", style="wood")
+        self.btn_build.bind(on_release=self._build_mode)
+        self.btn_craft = flat_button("Üret")
+        self.btn_craft.bind(on_release=self._open_craft)
         close = flat_button("Kapat", style="red")
         close.bind(on_release=lambda *a: self.dismiss())
-        btns = (self.btn_use, self.btn_split, self.btn_drop, self.btn_drop_all, self.btn_del, self.btn_sort,
-                self.btn_build, self.btn_craft_more, close)
-        for i, b in enumerate(btns):
-            r, c = divmod(i, 3)
-            put(b, ((768, 926, 1083)[c], (544, 598, 651)[r], 148, 46), 20 if hasattr(b, "font_size") else None)
-        self.design.bind(pos=self._fit, size=self._fit)
+        for b in (self.btn_use, self.btn_split, self.btn_drop, self.btn_drop_all, self.btn_del,
+                  self.btn_sort, self.btn_build, self.btn_craft, close):
+            b.font_size = sp(13)
+            b.size_hint_y = None
+            b.height = dp(40)
+            actions.add_widget(b)
+        right.add_widget(actions)
+        body.add_widget(right)
+        self.root_box.add_widget(body)
+        self.body = body
+        self.status = Label(text="", font_size=sp(12), markup=True, size_hint_y=None, height=dp(20),
+                            color=(1, 0.85, 0.55, 1))
+        self.root_box.add_widget(self.status)
+        body.bind(size=self._fit)
         self.refresh()
 
     def _fit(self, *a):
-        """Tasarım koordinatlarını pencereye tek ölçekle (orantı bozulmadan) yerleştirir."""
-        d = self.design
-        if d.width < 10:
+        """Yuvaları kare tut: sol sütun ölçüsüne göre ekipman/ızgara/çubuk boyutlanır."""
+        L = self.left_box
+        if not L.height:
             return
-        k = min(d.width / self.DW, d.height / self.DH)
-        ox = d.x + (d.width - self.DW * k) / 2
-        oy = d.y + (d.height - self.DH * k) / 2
-        ts = 1.0
-        try:
-            ts = self.screen.app.settings.get("text_scale", 1.0)
-        except Exception:
-            pass
-        for w, (x, y, ww, hh), fs in self.items:
-            w.size_hint = (None, None)
-            w.size = (ww * k, hh * k)
-            w.pos = (ox + x * k, oy + (self.DH - y - hh) * k)
-            if fs and hasattr(w, "font_size"):
-                w.font_size = fs * k * ts
-            if isinstance(w, Label):
-                w.text_size = w.size
-                w.valign = "middle"
-                if isinstance(w, Button):
-                    w.halign = "center"
-            if hasattr(w, "font_scale") and not isinstance(w, Label):
-                w.font_scale = ts
-        self.craft.apply_scale(k * ts)
-
-    def _build(self, *a):
-        scr = self.screen
-        self.dismiss()
-        Clock.schedule_once(lambda dt: scr.toggle_build(), 0.1)
-
-    def on_crafted(self):
-        self.refresh()
+        gap = dp(4)
+        # sabit yükseklik: eq başlığı(20) + eq etiket payı(28+4) + grid boşluğu(12) +
+        # çubuk etiketi(16) + satır aralıkları(5×4) + en az info(36) = 136
+        s = min((L.width - gap * 8) / 9.0, (L.height - dp(136)) / 7.0)
+        s = max(dp(22), s)
+        w9 = 9 * s + 8 * gap
+        self.eq_grid.width = w9
+        self.eq_grid.height = 2 * (s + dp(14)) + gap
+        self.grid.size = (w9, 4 * s + 3 * gap)
+        self.bar.width = w9
+        self.bar.height = s
+        self.info.height = max(dp(36), L.height - 7 * s - dp(100))
 
     def _note(self, before):
         """Oyunun verdiği geri bildirim (ör. 'Aç değilim') pencerenin içinde de görünsün."""
@@ -381,10 +430,113 @@ class InventoryPanel(BasePanel):
         self.confirm_del = False
         self.refresh()
 
-    def _craft(self, *a):
+    def _open_craft(self, *a):
+        """Sağ alttaki Üret: tam üretim penceresini (kuyruk + istasyon sekmeleri) açar."""
         scr = self.screen
         self.dismiss()
         Clock.schedule_once(lambda dt: scr.open_panel(CraftPanel(scr)), 0.12)
+
+    def _craft_one(self, *a):
+        """Detaydaki Üret: seçili tarifi doğrudan envanterden üretir."""
+        if not self.craft_sel:
+            return
+        before = self._last()
+        self.game.craft(self.craft_sel)
+        self._note(before)
+        self.refresh()
+
+    def _build_mode(self, *a):
+        """İnşa Et (C4): inşa modu yalnızca envanterden açılır."""
+        scr = self.screen
+        self.dismiss()
+        Clock.schedule_once(lambda dt: scr.toggle_build(True), 0.12)
+
+    def _on_search(self, *a):
+        self.search = self.search_in.text
+        self.refresh_craft()
+
+    def _set_cat(self, key):
+        self.cat = key
+        for k, b in self.cat_btns.items():
+            nm = "ui_btn" if k == key else "ui_btn_wood"
+            b.background_normal = ui_path(nm)
+            b.background_down = ui_path(nm + "_down")
+        self.refresh_craft()
+
+    def _select_recipe(self, rid):
+        self.craft_sel = rid
+        self.refresh_craft()
+
+    def refresh_craft(self):
+        """Sağdaki üretim listesi: arama + kategori süzgeciyle yeniden doldurulur (C6)."""
+        g = self.game
+        q = self.search.strip().lower()
+        rows = []
+        for r in RECIPES:
+            status = g.craft_status(r["id"])
+            if status == "locked":
+                continue                       # gizli tarif: keşifle öğrenilir
+            info = ITEMS[r["out"]]
+            if self.cat == "armor":
+                if not info.get("defense"):
+                    continue
+            elif self.cat != "all" and info["cat"] != self.cat:
+                continue
+            if q and q not in info["name"].lower():
+                continue
+            rows.append((0 if status == "ok" else 1, info["name"].lower(), r, status))
+        rows.sort(key=lambda x: (x[0], x[1]))
+        ids = [r["id"] for _, _, r, _ in rows]
+        if self.craft_sel not in ids:
+            self.craft_sel = ids[0] if ids else None
+        self.craft_list.clear_widgets()
+        for _, _, r, status in rows[:60]:       # mobil bellek/performans sınırı
+            info = ITEMS[r["out"]]
+            parts = []
+            for it, n in r["needs"].items():
+                have = g.inventory.count(it)
+                parts.append("[color=%s]%s %d/%d[/color]" % (
+                    "88ee88" if have >= n else "ff7777", ITEMS[it]["name"], have, n))
+            on = r["id"] == self.craft_sel
+            b = Button(text="[b][color=%s]%s[/color][/b]%s\n%s" % (
+                "ffd782" if on else "f2e6cf", info["name"],
+                " x%d" % r["n"] if r["n"] > 1 else "", " · ".join(parts)),
+                background_normal="", background_down="",
+                background_color=(0.26, 0.18, 0.11, 1) if on else (0.15, 0.11, 0.07, 1),
+                color=(1, 1, 1, 1), markup=True, font_size=sp(12), halign="left", valign="middle",
+                size_hint_y=None, height=dp(46))
+            b.bind(size=lambda l, s: setattr(l, "text_size", (s[0] - dp(8), None)))
+            b.bind(on_release=lambda btn, rid=r["id"]: self._select_recipe(rid))
+            self.craft_list.add_widget(b)
+        if not rows:
+            self.craft_list.add_widget(Label(text="Eşleşen tarif yok.", size_hint_y=None, height=dp(40),
+                                             color=(0.8, 0.8, 0.8, 1)))
+        self._fill_detail()
+
+    def _fill_detail(self):
+        """Sağdaki tarif detayı: ikon, açıklama, malzemeler ve Üret düğmesi."""
+        g = self.game
+        rid = self.craft_sel
+        if not rid:
+            self.d_name.text = "Tarif yok"
+            self.d_desc.text = ""
+            self.d_need.text = ""
+            self.d_craft.disabled = True
+            return
+        r = RECIPE_BY_ID[rid]
+        status = g.craft_status(rid)
+        info = ITEMS[r["out"]]
+        self.d_icon.set([r["out"], r["n"]], highlight=(status == "ok"))
+        self.d_name.text = "%s%s" % (info["name"], "  x%d" % r["n"] if r["n"] > 1 else "")
+        self.d_desc.text = "%s\n[color=aaaaaa]%s · %.1f sn[/color]" % (
+            info.get("desc", ""), STATIONS[r["station"]]["name"], r.get("time", 1))
+        parts = []
+        for it, n in r["needs"].items():
+            have = g.inventory.count(it)
+            parts.append("[color=%s]%s: %d/%d[/color]" % (
+                "88ee88" if have >= n else "ff7777", ITEMS[it]["name"], have, n))
+        self.d_need.text = "\n".join(parts)
+        self.d_craft.disabled = status != "ok"
 
     def refresh(self):
         inv = self.game.inventory
@@ -415,10 +567,8 @@ class InventoryPanel(BasePanel):
         target = g.equip_slot_for(inv.slots[self.sel][0]) if self.sel is not None and inv.slots[self.sel] else None
         for k, sv in self.eq_slots.items():
             sv.set(g.equipment.get(k), selected=(k == target))
-        self.eq_lbl.text = "Ekipman  ·  Savunma %.1f" % g.defense()
-        if hasattr(self, "craft") and getattr(self.craft, "_inv_v", None) != (inv.version, len(g.craft_queue)):
-            self.craft._inv_v = (inv.version, len(g.craft_queue))      # yalnızca eşyalar değişince yeniden kur
-            self.craft.refresh()
+        self.eq_lbl.text = "[b]Ekipman[/b]  ·  Savunma %.1f" % g.defense()
+        self.refresh_craft()
 
 
 # ---------------------------------------------------------------- üretim

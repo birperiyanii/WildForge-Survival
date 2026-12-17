@@ -27,7 +27,7 @@ MP_BLOCKED = {"brutal": "Acımasız Hayatta Kalma'da ölüm kalıcıdır ve dün
 STATE_HZ = 15.0
 WORLD_HZ = 2.5
 TIMEOUT = 12.0
-VIEW_W, VIEW_H = 30, 20          # misafirin görüş alanı (karo, yarı genişlik/yükseklik)
+VIEW_W, VIEW_H = 48, 32          # misafirin görüş alanı (karo, yarı genişlik/yükseklik) - uzak oynanış için genişletildi
 PERM_KEYS = ("build", "break", "gather", "chest", "craft", "creative")
 PERM_NAMES = {"build": "İnşa yapma", "break": "Yapı/blok kırma", "gather": "Kaynak toplama",
               "chest": "Sandık kullanma", "craft": "Üretim", "creative": "Yaratıcı araçları"}
@@ -202,6 +202,7 @@ class HostSession:
         self.lost_tokens = {}          # bağlantısı kopan misafir: ad -> token (yeniden bağlanma)
         self.history = []
         self.closed = False
+        self.guest_depth = getattr(game, "depth", 0)
         game.world.tile_log = []
 
     # ------------------------------------------------------------ açma
@@ -432,7 +433,8 @@ class HostSession:
             hp = g.actor_player(g.host_actor)
             self.guest = g.new_guest(name, self.token, saved=saved)
             gp = self.guest.state["player"]
-            if not saved or math.hypot(gp.x - hp.x, gp.y - hp.y) > 6000 or getattr(g, "depth", 0) > 0:
+            # Yeni misafiri hostun yanına doğur; kayıtlı misafirin konumunu koru (uzak mesafe dahil).
+            if not saved:
                 gp.x, gp.y = g._free_spot(g.world, int(hp.x // TILE) + 1, int(hp.y // TILE)) \
                     if hasattr(g, "_free_spot") else (hp.x + 40, hp.y)
         self.guest.token = self.token
@@ -920,14 +922,11 @@ class HostSession:
                             "depth": layer, "removed": []})
 
     def on_layer_change(self):
-        """Host katman değiştirdi: misafire bildir (misafir de aynı katmana geçer)."""
+        """Host katman değiştirdi. Misafiri zorla aynı katmana çekme (uzak/farklı kat oynanışı için)."""
         g = self.g
         if self.conn and self.started and self.guest is not None:
-            p = self.guest.state["player"]
-            g.world.tile_log = []
+            # Misafir kendi konum/katmanında kalır; dünya fark önbelleği yeniden senkronlanır.
             self.sent_chunks = {}
-            self.conn.send({"t": "layer", "depth": g.depth, "x": round(p.x, 1), "y": round(p.y, 1),
-                            "tiles": [[k[0], k[1], v] for k, v in list(g.world.tile_over.items())[:20000]]})
 
 
 # ====================================================================== İSTEMCİ

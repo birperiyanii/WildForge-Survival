@@ -121,6 +121,10 @@ def menu_layer(screen, sprites, shade=0.35):
     root = FloatLayout()
     root.add_widget(MenuBackground(sprites, shade))
     screen.add_widget(root)
+    old = getattr(screen, "_menu_bg", None)          # v0.5.0 Beta: önceki rebuild'den kalan animasyon olayını iptal et
+    if old is not None and getattr(old, "_ev", None) is not None:
+        old._ev.cancel()
+    screen._menu_bg = root.children[0]
     return root
 
 
@@ -209,11 +213,15 @@ class MenuScreen(Screen):
         super().__init__(name="menu", **kw)
         self.app = app
         self.game = None
-        root = menu_layer(self, app.sprites, 0.0)
-        root.children[-1].layout = "menu"
-        self.root_fl = root
-        self.items = []
-        self.logo = Image(source=brand("logo"), allow_stretch=True, keep_ratio=True, size_hint=(None, None))
+        self.rebuild()
+
+    def rebuild(self):
+        """v0.5.0 Beta (A3): Arayüz/yazı boyutu değişince menü yeni ölçülerle yeniden kurulur."""
+        app = self.app
+        self.clear_widgets()
+        root = menu_layer(self, app.sprites, 0.25)
+        self.logo = Image(source=brand("logo"), size_hint=(0.62, 0.36), pos_hint={"center_x": 0.5, "top": 0.97},
+                          allow_stretch=True, keep_ratio=True)
         self.logo.texture and setattr(self.logo.texture, "mag_filter", "nearest")
         self._put(self.logo, (273, 23, 734, 288))
         for i, (text, icon, fn, plank, badge) in enumerate((
@@ -403,17 +411,22 @@ class EnterScreen(Screen):
         self.mode = "infinite"
         self.tab = "new"
         self._confirm = None
-        self.k = 1.0
-        self.options = dict(CUSTOM_DEFAULTS)
-        root = menu_layer(self, app.sprites, 0.45)
-        self.root_fl = root
-        self.items = []
-        self.groups = {"new": [], "saved": []}
-        put = self._put
-        from .pause import PlankFill
-        put(PlankFill(), (80, 27, 1121, 746))
-        put(Box("ui_enter_frame", border=21, disp=20), (68, 15, 1145, 770))
-        self.tab_new = put(PButton("green", "sparkle", "Yeni Dünya", 26, 42), (115, 40, 322, 92))
+        self.world_options = {}
+        self.rebuild()
+
+    def rebuild(self):
+        """v0.5.0 Beta (A3/A4): Arayüz/yazı boyutu değişince form ve kayıtlı dünyalar yeni ölçüyle
+        yeniden kurulur; yazılan ad/seed, seçili mod, sekme ve silme onayı korunur."""
+        keep = None
+        if getattr(self, "name_in", None) is not None:
+            keep = (self.name_in.text, self.seed_in.text, self.mode, self.tab, self._confirm)
+        self.clear_widgets()
+        app = self.app
+        root = menu_layer(self, app.sprites)
+        box = wood_box(orientation="vertical", size_hint=(0.9, 0.96), pos_hint={"center_x": 0.5, "center_y": 0.5},
+                       padding=(dp(24), dp(10), dp(24), dp(12)), spacing=dp(6))
+        top = BoxLayout(size_hint_y=None, height=dp(50), spacing=dp(8))
+        self.tab_new = IconButton("sparkle", "Yeni Dünya", kind="green")
         self.tab_new.bind(on_release=lambda *a: self.set_tab("new"))
         self.tab_saved = put(PButton("red", "book", "Kayıtlı Dünyalar", 23, 40), (840, 40, 325, 92))
         self.tab_saved.bind(on_release=lambda *a: self.set_tab("saved"))
@@ -435,29 +448,46 @@ class EnterScreen(Screen):
         put(Label(text="Oyun modunu seç", bold=True, color=(0.95, 0.79, 0.36, 1), halign="center", valign="middle",
                   outline_width=1, outline_color=(0.2, 0.1, 0.03, 1)), (460, 254, 360, 36), 25, g)
         self.cards = {}
-        for x, m in zip(self.XS, MODE_ORDER):
-            c = put(ModeCard(MODE_ICON.get(m, "sparkle"), MODES[m]["name"]), (x, 305, 162, 150), None, g)
-            c.bind(on_release=lambda btn, mm=m: self._pick(mm, ask=True))
-            self.cards[m] = c
-        put(Box("ui_enter_desc", border=9, disp=9), (115, 470, 1050, 110), None, g)
-        self.desc_title = put(Label(text="", bold=True, color=(0.95, 0.79, 0.36, 1), halign="left", valign="middle",
-                                    markup=True), (140, 480, 1000, 40), 26, g)
-        put(Deco("hline"), (135, 523, 1010, 2), None, g)
-        self.mode_desc = put(Label(text="", color=(0.92, 0.85, 0.75, 1), halign="left", valign="middle",
-                                   markup=True), (140, 528, 1000, 48), 20, g)
-        self.status = put(Label(text="", color=CREAM, halign="center", valign="middle"), (115, 590, 1050, 40), 18, g)
-        self.back = put(PButton("red", "back", "Geri", 34, 44), (115, 655, 337, 102), None, g)
-        self.back.bind(on_release=lambda *a: app.goto("menu"))
-        self.opt_btn = put(PButton("amber", "gears", "Özelleştir", 27, 44), (470, 655, 337, 102), None, g)
-        self.opt_btn.bind(on_release=lambda *a: self._options())
-        self.go = put(PButton("green", "sword", "Dünyayı Oluştur", 30, 44), (828, 655, 337, 102), None, g)
+        for m in MODE_ORDER:
+            b = ModeTile(MODE_ICON.get(m, "sparkle"), MODES[m]["name"], kind="wood")
+            b.bind(on_release=lambda btn, mm=m: self._pick(mm))
+            tiles.add_widget(b)
+            self.cards[m] = b
+        self.form.add_widget(tiles)
+        dbox = BoxLayout(padding=(dp(14), dp(4)), size_hint_y=None, height=dp(58))
+        panel_bg(dbox, "ui_panel_dark")
+        self.mode_desc = Label(markup=True, color=CREAM, font_size=sp(14), halign="left", valign="middle")
+        self.mode_desc.bind(size=lambda l, s_: setattr(l, "text_size", s_))
+        dbox.add_widget(self.mode_desc)
+        self.form.add_widget(dbox)
+        opt_row = BoxLayout(size_hint_y=None, height=dp(44), spacing=dp(8))
+        self.world_opts_btn = IconButton("gear", "Dünya Seçenekleri / Hileler", kind="wood")
+        self.world_opts_btn.bind(on_release=lambda *a: self._open_world_options())
+        opt_row.add_widget(self.world_opts_btn)
+        self.form.add_widget(opt_row)
+        self.status = Label(text="", size_hint_y=None, height=dp(18), color=CREAM, font_size=sp(13))
+        self.form.add_widget(self.status)
+        # kayıtlı dünyalar
+        self.saved = ScrollView(do_scroll_x=False)
+        self.list = GridLayout(cols=1, size_hint_y=None, spacing=dp(6))
+        self.list.bind(minimum_height=self.list.setter("height"))
+        self.saved.add_widget(self.list)
+        row2 = BoxLayout(size_hint_y=None, height=dp(54), spacing=dp(14))
+        back = IconButton("back", "Geri", kind="red")
+        back.bind(on_release=lambda *a: app.goto("menu"))
+        setb = IconButton("gear", "Ayarlar", kind="wood")      # v0.5.0 Beta (A4): dünya ekranında ayar erişimi
+        setb.bind(on_release=lambda *a: app.open_settings(self))
+        self.go = IconButton("sword", "Dünyayı Oluştur", kind="green")
         self.go.bind(on_release=lambda *a: self._create())
-        # ---- kayıtlı dünyalar
-        self.saved = None
-        self._new_saved()
-        root.bind(pos=self._fit, size=self._fit)
-        self._pick("infinite")
-        self.set_tab("new")
+        row2.add_widget(back)
+        row2.add_widget(setb)
+        row2.add_widget(self.go)
+        box.add_widget(row2)
+        root.add_widget(box)
+        if keep:
+            self.name_in.text, self.seed_in.text, self.mode, self.tab, self._confirm = keep
+        self._pick(self.mode)
+        self.set_tab(self.tab)
 
     def _input(self, hint):
         ti = TextInput(hint_text=hint, multiline=False, background_normal=ui_path("ui_enter_input"),
@@ -657,6 +687,53 @@ class EnterScreen(Screen):
         self.status.text = "Kod uygulandı: %s, seed %s." % (MODES[mode]["name"], seed)
         return True
 
+    def _open_world_options(self):
+        opts = self.world_options = dict(getattr(self, "world_options", {}))
+        p = ModalView(size_hint=(0.78, 0.88), auto_dismiss=False, background=ui_path("ui_panel_wood"),
+                      border=PANEL_BORDER, background_color=(1,1,1,1), overlay_color=(0,0,0,0.55))
+        root = BoxLayout(orientation="vertical", padding=(dp(20), dp(14)), spacing=dp(8))
+        root.add_widget(title("Dünya Seçenekleri / Hileler", 22))
+        sv = ScrollView(do_scroll_x=False)
+        body = GridLayout(cols=1, spacing=dp(4), size_hint_y=None)
+        body.bind(minimum_height=body.setter("height"))
+        sv.add_widget(body)
+        root.add_widget(sv)
+
+        def add_toggle(label, key, default):
+            val = bool(opts.get(key, default))
+            b = IconButton("", "%s: %s" % (label, "Açık" if val else "Kapalı"), kind="green" if val else "wood")
+            def tap(*a):
+                opts[key] = not bool(opts.get(key, default))
+                v = opts[key]
+                b.text = "%s: %s" % (label, "Açık" if v else "Kapalı")
+                b.restyle("green" if v else "wood")
+            b.bind(on_release=tap)
+            body.add_widget(b)
+
+        body.add_widget(Label(text="Dünya Seçenekleri", color=GOLD, bold=True, size_hint_y=None, height=dp(28)))
+        for label, key, default in [
+            ("Ateş yayılımı","fire_spread",True),
+            ("TNT patlamaları","tnt_explosions",True),
+            ("Mob ganimeti","mob_loot",True),
+            ("Doğal yenilenme","natural_regen",True),
+            ("Geceyi uyuyarak atlama","sleep_skip_night",True),
+            ("Hemen yeniden doğma","immediate_respawn",False),
+            ("Çok oyunculuda dost ateşi","friendly_fire",False),
+        ]:
+            add_toggle(label,key,default)
+        body.add_widget(Label(text="Hileler", color=GOLD, bold=True, size_hint_y=None, height=dp(28)))
+        for label, key, default in [
+            ("Envanteri koru","keep_inventory",False),
+            ("Öldüğünde cesetten eşyaları geri alma","corpse_loot",False),
+        ]:
+            add_toggle(label,key,default)
+
+        close = IconButton("back", "Tamam", kind="green", size_hint_y=None, height=dp(48))
+        close.bind(on_release=lambda *a: (setattr(self, "world_options", dict(opts)), p.dismiss()))
+        root.add_widget(close)
+        p.add_widget(root)
+        p.open()
+
     def _create(self):
         if self.tab != "new":
             return
@@ -679,19 +756,7 @@ class EnterScreen(Screen):
             for k in WORLDGEN_KEYS:                       # dünya üretimi ayarları yalnız Özelleştirilmiş Dünya'da
                 opts.pop(k, None)
         self.name_in.text = self.seed_in.text = ""
-        self.app.create_world(name, seed, mode, opts)
-
-
-class Icon_(Widget):
-    def __init__(self, name, **kw):
-        super().__init__(**kw)
-        with self.canvas:
-            Color(1, 1, 1, 1)
-            self._r = Rectangle(source=ui_path("ui_ic_" + name))
-        self.bind(pos=self._u, size=self._u)
-
-    def _u(self, *a):
-        self._r.pos, self._r.size = self.pos, self.size
+        self.app.create_world(name, seed, self.mode, dict(getattr(self, "world_options", {})))
 
 
 # ---------------------------------------------------------------------- oyun hakkında
@@ -700,6 +765,12 @@ class AboutScreen(Screen):
         super().__init__(name="about", **kw)
         self.app = app
         self.game = None
+        self.rebuild()
+
+    def rebuild(self):
+        """v0.5.0 Beta (A3): ölçek değişince hakkında ekranı yeni ölçüyle yeniden kurulur."""
+        self.clear_widgets()
+        app = self.app
         root = menu_layer(self, app.sprites)
         box = wood_box(orientation="vertical", size_hint=(0.82, 0.92), pos_hint={"center_x": 0.5, "center_y": 0.5},
                        padding=(dp(28), dp(16)), spacing=dp(8))
@@ -715,6 +786,7 @@ class AboutScreen(Screen):
         back.bind(on_release=lambda *a: app.goto("menu"))
         box.add_widget(back)
         root.add_widget(box)
+        self.on_pre_enter()
 
     def on_pre_enter(self, *a):
         crash = ""
@@ -816,13 +888,27 @@ class LoadingScreen(Screen):
 
 # ---------------------------------------------------------------------- ayarlar (menü ve oyunda aynı)
 class OptionsPanel(ModalView):
-    TABS = (("sound", "Ses", "sound"), ("video", "Görüntü", "sun"), ("controls", "Kontroller", "layout"))
+    TABS = (
+        ("general", "Genel", "info"),
+        ("video", "Görüntü", "sun"),
+        ("audio", "Ses", "sound"),
+        ("controls", "Kontroller", "layout"),
+        ("access", "Erişilebilirlik", "info"),
+        ("language", "Dil", "coords"),
+        ("beta", "Beta", "quality"),
+        ("mods", "Modlar", "craft"),
+    )
 
     def __init__(self, app, screen=None, **kw):
         super().__init__(size_hint=(0.8, 0.92), auto_dismiss=False, background=ui_path("ui_panel_wood"),
                          border=PANEL_BORDER, background_color=(1, 1, 1, 1), overlay_color=(0, 0, 0, 0.55), **kw)
         self.app = app
         self.screen = screen
+        self.current_tab = "general"
+        self._build()
+
+    def _build(self):
+        """Pencere içeriği — __init__ ve rebuild() tarafından çağrılır (v0.5.0 Beta A3)."""
         root = BoxLayout(orientation="vertical", padding=(dp(24), dp(14), dp(24), dp(18)), spacing=dp(8))
         root.add_widget(title("Ayarlar", 24))
         tabs = BoxLayout(size_hint_y=None, height=dp(48), spacing=dp(8))
@@ -842,20 +928,34 @@ class OptionsPanel(ModalView):
         close.bind(on_release=lambda *a: self.dismiss())
         root.add_widget(close)
         self.add_widget(root)
-        self.show("sound")
+        self.show(self.current_tab)
+
+    def rebuild(self):
+        """v0.5.0 Beta (A3): Arayüz/yazı boyutu değişince pencere tümüyle yeni ölçüyle yeniden kurulur."""
+        self.clear_widgets()
+        self._build()
 
     def show(self, key):
-        self.tab = key
+        self.current_tab = key
         for k, b in self.tab_btns.items():
             b.restyle("green" if k == key else "wood")
         self.body.clear_widgets()
         s = self.app.settings
         add = self.body.add_widget
-        if key == "sound":
-            add(self._slider("Ses düzeyi", "volume", 0, 1, "sound", fmt=lambda v: "%%%d" % (v * 100)))
-            add(self._toggle("Sesler", "sound_on", "sound"))
-            add(self._toggle("Ses efektleri: savaş", "sfx_combat", "sword"))
+
+        def section(title):
+            add(Label(text=title, color=GOLD, bold=True, font_size=sp(16), size_hint_y=None, height=dp(28)))
+
+        if key == "general":
+            section("Genel")
+            add(self._toggle("Öğretici modu", "tutorial_mode", "info"))
+            add(self._toggle("Koordinatlar", "show_coords", "coords"))
+            add(self._toggle("FPS göstergesi", "show_fps", "quality"))
+            add(Label(text="Genel ayarlar tüm ekranlarda geçerlidir; oyun içindeyken HUD anında güncellenir.",
+                      font_size=sp(12), color=MUTED, size_hint_y=None, height=dp(22)))
+
         elif key == "video":
+            section("Görsel")
             row = BoxLayout(spacing=dp(6))
             qbtns = {}
 
@@ -875,48 +975,50 @@ class OptionsPanel(ModalView):
                              live=False))
             add(self._slider("Yazı boyutu", "text_scale", 0.7, 1.6, "info", fmt=lambda v: "%%%d" % (v * 100),
                              live=False))
-            add(Label(text="Arayüz ve yazı boyutu bütün ekranlara (menüler, pencereler, oyun) hemen uygulanır.",
+            add(Label(text="Arayüz ve yazı boyutu tüm ekranlarda anında uygulanır.",
                       font_size=sp(12), color=MUTED, size_hint_y=None, height=dp(22)))
-            add(self._choice("FPS sınırı", "fps_limit", ((30, "30"), (60, "60"), (90, "90"), (120, "120"),
-                                                          (0, "Sınırsız")), "quality"))
-            add(self._choice("Chunk mesafesi", "chunk_radius", ((1, "Yakın"), (2, "Normal"), (3, "Uzak"),
-                                                                (4, "Çok uzak")), "map"))
-            add(self._choice("Göstergeler", "stat_mode", (("icons", "Simge"), ("bars", "Çubuk"),
-                                                           ("numbers", "Rakam")), "info"))
-            self._appearance(add)                          # v1.0.0.2 birleşik mod + arayüz teması + doku
-            add(self._choice("Oyun içi düğmeler", "button_style", (("icon", "Simge"), ("both", "Simge + Yazı"),
-                                                                    ("text", "Yazı")), "layout"))
-            add(self._choice("İnşa çubuğu boyutu", "build_size", (("xsmall", "%65"), ("small", "%80"),
-                                                                   ("normal", "%100"), ("large", "%120"),
-                                                                   ("xlarge", "%140")), "build"))
-            add(self._choice("İnşa düğmeleri", "build_buttons", (("icon", "Simge"), ("both", "Simge + Yazı"),
-                                                                  ("text", "Yazı")), "hammer"))
-            add(self._choice("Yaratıcı araç çubuğu", "creative_bar", (("row", "Tek sıra"), ("grid", "2×3 ızgara")),
-                             "grid4"))
-            add(self._toggle("Koordinatlar", "show_coords", "coords"))
-            add(self._toggle("FPS göstergesi", "show_fps", "quality"))
-            add(Label(text="Chunk mesafesi arttıkça daha uzağı yüklenir; telefonda Normal önerilir.",
+            add(Label(text="Düşük kalite: daha az ışık/parçacık, 30 FPS sınırı (pil dostu).",
                       font_size=sp(12), color=MUTED, size_hint_y=None, height=dp(22)))
-            add(Label(text="Düşük kalite: daha az ışık ve parçacık, 30 FPS sınırı (pil dostu).", font_size=sp(12),
-                      color=MUTED, size_hint_y=None, height=dp(22)))
-        else:
-            add(self._choice("Kontrol türü", "input_mode", (("touch", "Dokunmatik"), ("kbm", "Klavye / Fare")),
-                             "keyboard", on_change=lambda v: self.show("controls")))
-            if s.get("input_mode") == "kbm":
-                self._keybinds(add)
-                return
+
+        elif key == "audio":
+            section("Ses Kanalları")
+            add(self._slider("Genel ses", "volume", 0, 1, "sound", fmt=lambda v: "%%%d" % (v * 100)))
+            add(self._toggle("Tüm sesler", "sound_on", "sound"))
+            add(self._slider("Müzik", "music_volume", 0, 1, "sound", fmt=lambda v: "%%%d" % (v * 100)))
+            add(self._slider("Ses efektleri (SFX)", "sfx_volume", 0, 1, "sword", fmt=lambda v: "%%%d" % (v * 100)))
+            add(self._slider("Çevresel sesler", "ambient_volume", 0, 1, "sound", fmt=lambda v: "%%%d" % (v * 100)))
+            add(self._slider("Blok sesleri", "block_volume", 0, 1, "craft", fmt=lambda v: "%%%d" % (v * 100)))
+            add(self._slider("Düşman moblar", "hostile_mob_volume", 0, 1, "sword", fmt=lambda v: "%%%d" % (v * 100)))
+            add(self._slider("Dost canlılar", "friendly_mob_volume", 0, 1, "pet", fmt=lambda v: "%%%d" % (v * 100)))
+            add(self._slider("Oyuncu sesleri", "player_volume", 0, 1, "craft", fmt=lambda v: "%%%d" % (v * 100)))
+            add(self._slider("Hava durumu", "weather_volume", 0, 1, "sun", fmt=lambda v: "%%%d" % (v * 100)))
+            add(self._toggle("Savaş SFX (eski uyumluluk)", "sfx_combat", "sword"))
+
+        elif key == "controls":
+            section("Dokunmatik")
             add(self._slider("Tuş boyutu", "button_scale", 0.7, 1.5, "layout", fmt=lambda v: "%%%d" % (v * 100)))
             add(self._toggle("Sol el düzeni", "left_handed", "hand"))
+            add(self._toggle("Yön tuşları (D-pad) göster", "show_dpad", "layout"))
             row = BoxLayout(spacing=dp(6))
             ed = IconButton("layout", "Tuş yerleşimini düzenle", kind="green")
             ed.bind(on_release=lambda *a: self._edit())
             rs = IconButton("back", "Varsayılana dön", kind="wood")
             rs.bind(on_release=lambda *a: (self.app.set_setting("layout", None), self.show("controls")))
-            row.add_widget(ed)
-            row.add_widget(rs)
+            row.add_widget(ed); row.add_widget(rs)
             add(setting_row("Yerleşim", row, "layout", height=54))
+
+            section("Klavye / Fare")
+            add(self._choice("Kontrol modu", "control_mode", [("touch","Dokunmatik"),("keyboard_mouse","Klavye+Fare"),("gamepad","Gamepad")], "layout"))
+            add(Label(text="Klavye+Fare modunda dokunmatik kontroller gizlenebilir (oyun içi davranış). Tuş atamaları için 'Tuş yerleşimini düzenle' kullanılır.",
+                      font_size=sp(12), color=MUTED, size_hint_y=None, height=dp(40)))
+
+            section("Gamepad / Kontrolcü")
+            add(self._toggle("Gamepad desteğini etkinleştir (beta)", "gamepad_enabled", "layout"))
+            add(Label(text="Gamepad eşleme altyapısı hazırlanmıştır; desteklenen cihazlarda temel yön/aksiyon girdisi için genişletilebilir.",
+                      font_size=sp(12), color=MUTED, size_hint_y=None, height=dp(40)))
+
+            section("Ekranda Göster")
             from ui.hud2 import HIDEABLE, EDIT_NAMES
-            add(Label(text="Ekranda göster", color=GOLD, bold=True, size_hint_y=None, height=dp(24)))
             rows_ = (len(HIDEABLE) + 2) // 3
             grid = GridLayout(cols=3, spacing=dp(5), size_hint_y=None, height=dp(rows_ * 47))
             hidden = set(s.get("hud_hidden") or [])
@@ -931,137 +1033,119 @@ class OptionsPanel(ModalView):
                    if self._in_game() else "Tuş yerleşimi oyun içinde düzenlenir (Duraklat > Ayarlar > Kontroller).")
             add(Label(text=msg, font_size=sp(12), color=MUTED, size_hint_y=None, height=dp(22)))
 
-    def _grid_choice(self, label, key, opts, icon, cols, cur, on_pick):
-        """Çok seçenekli ayar: başlık satırı + ızgara düğmeler (dar ekranda sığar)."""
-        box = GridLayout(cols=1, size_hint_y=None, spacing=dp(4))
-        rows = (len(opts) + cols - 1) // cols
-        gl = GridLayout(cols=cols, spacing=dp(5), size_hint_y=None, height=dp(44) * rows + dp(5) * (rows - 1))
+        elif key == "access":
+            section("Erişilebilirlik")
+            add(self._toggle("Açıklamalı alt yazılar", "subtitles", "info"))
+            add(self._toggle("Tüm oyun içi sesler için alt yazı", "subtitles_all_sounds", "info"))
+            add(self._toggle("Oyun içi görsel efektler", "visual_effects", "sun"))
+            add(self._toggle("Hava durumunu gizle (görsel)", "hide_weather", "sun"))
+            add(Label(text="Alt yazılar ses olayları çalındığında ekranda gösterilir. Yeni sesler için eşleme tablosu genişletilebilir.",
+                      font_size=sp(12), color=MUTED, size_hint_y=None, height=dp(40)))
+
+        elif key == "language":
+            section("Dil")
+            add(self._choice("Dil", "language", [("tr","Türkçe"), ("en","English (hazırlık)")], "coords"))
+            add(Label(text="Dil sistemi altyapısı eklendi (varsayılan Türkçe). Çeviri anahtarları sonradan genişletilebilir.",
+                      font_size=sp(12), color=MUTED, size_hint_y=None, height=dp(40)))
+
+        elif key == "beta":
+            section("Beta Özellikler")
+            add(self._beta_toggle("Yeni ayar menüsü (deneysel)", "new_settings_ui"))
+            add(self._beta_toggle("Gamepad eşleme (deneysel)", "gamepad_mapping"))
+            add(self._beta_toggle("Mod yükleyici (deneysel)", "mod_loader"))
+            add(self._beta_toggle("Alt yazı sistemi (deneysel)", "subtitles_system"))
+            add(Label(text="Beta özellikler deneysel olup sonradan değiştirilebilir/geliştirilebilir.",
+                      font_size=sp(12), color=MUTED, size_hint_y=None, height=dp(30)))
+
+        elif key == "mods":
+            section("Modlar")
+            add(Label(text="Mod klasörü: <user_data_dir>/mods\nDesteklenen türler (iskelet): texturepack, behavior, resource, ui, creature/npc/boss.",
+                      font_size=sp(12), color=MUTED, size_hint_y=None, height=dp(52)))
+            mods = self._scan_mods()
+            if not mods:
+                add(Label(text="Mod bulunamadı. Bir mod klasörü ekleyip bu ekranı yenileyin.",
+                          font_size=sp(13), color=MUTED, size_hint_y=None, height=dp(30)))
+            else:
+                enabled = set(self.app.settings.get("mods_enabled") or [])
+                for mod in mods:
+                    on = mod["id"] in enabled
+                    b = IconButton("", "%s: %s" % (mod["name"], "Açık" if on else "Kapalı"),
+                                   kind="green" if on else "wood")
+                    b.bind(on_release=lambda btn, mid=mod["id"], mname=mod["name"]: self._toggle_mod(mid, mname, btn))
+                    add(b)
+            row = BoxLayout(size_hint_y=None, height=dp(46), spacing=dp(8))
+            refresh = IconButton("back", "Yenile", kind="wood")
+            refresh.bind(on_release=lambda *a: self.show("mods"))
+            row.add_widget(refresh)
+            add(row)
+
+    def _choice(self, label, key, options, icon):
+        row = BoxLayout(spacing=dp(6))
         btns = {}
 
-        def pick(v):
-            on_pick(v)
-            self._appearance_sync()
-        for v, name in opts:
-            b = IconButton("", name, kind="green" if v == cur else "wood")
-            b.bind(on_release=lambda btn, vv=v: pick(vv))
-            gl.add_widget(b)
-            btns[v] = b
-        head = setting_row(label, Widget(), icon, height=34)
-        box.add_widget(head)
-        box.add_widget(gl)
-        box.height = head.height + gl.height + dp(4)
-        self.choice_btns = getattr(self, "choice_btns", {})
-        self.choice_btns[key] = btns
-        return box
-
-    def _appearance(self, add):
-        """v1.0.0.2 (kullanıcı kararları): Birleşik mod ikisini birden ayarlar; arayüz teması ve oyun içi doku
-        (tarz × çözünürlük) ayrı ayrı da seçilir."""
-        from ui.sprites import COMBOS, UI_THEMES, TEXTURE_STYLES, RESOLUTIONS, split_pack, pack_name
-        app = self.app
-        st, rs = split_pack(app.settings.get("texture_pack", "dogal"))
-        ui = app.settings.get("ui_theme", "klasik")
-        combo = next((c[0] for c in COMBOS if c[2] == ui and pack_name(c[3], c[4]) == pack_name(st, rs)), None)
-
-        def set_combo(cid):
-            c = next(c for c in COMBOS if c[0] == cid)
-            app.set_setting("texture_pack", pack_name(c[3], c[4]))
-            app.set_setting("ui_theme", c[2])
-
-        def set_style(v):
-            app.set_setting("texture_pack", pack_name(v, split_pack(app.settings.get("texture_pack"))[1]))
-
-        def set_res(v):
-            app.set_setting("texture_pack", pack_name(split_pack(app.settings.get("texture_pack"))[0], v))
-        add(self._grid_choice("Birleşik mod (arayüz + oyun içi)", "combo", [(c[0], c[1]) for c in COMBOS],
-                              "sparkle2", 4, combo, set_combo))
-        add(self._grid_choice("Arayüz teması", "ui_theme", UI_THEMES, "layout", 4, ui,
-                              lambda v: app.set_setting("ui_theme", v)))
-        add(self._grid_choice("Oyun içi doku (tarz)", "texture_pack", TEXTURE_STYLES, "map", 4, st, set_style))
-        add(self._grid_choice("Doku çözünürlüğü", "texture_res", RESOLUTIONS, "grid4", 5, rs, set_res))
-        add(Label(text="Doku paketi; eşyalar, canlılar, bitkiler, yapılar ve inşa ettiklerinin hepsine uygulanır. "
-                       "32×32 ve üstünde zemin karoları 16×16 kalır (telefon belleği ve akıcılık).",
-                  font_size=sp(12), color=MUTED, size_hint_y=None, height=dp(40), halign="center",
-                  text_size=(dp(600), None)))
-
-    def _appearance_sync(self):
-        from ui.sprites import COMBOS, split_pack, pack_name
-        s = self.app.settings
-        st, rs = split_pack(s.get("texture_pack", "dogal"))
-        ui = s.get("ui_theme", "klasik")
-        cur = {"texture_pack": st, "texture_res": rs, "ui_theme": ui,
-               "combo": next((c[0] for c in COMBOS if c[2] == ui and pack_name(c[3], c[4]) == pack_name(st, rs)),
-                             None)}
-        for key, v in cur.items():
-            for k2, b2 in getattr(self, "choice_btns", {}).get(key, {}).items():
-                b2.restyle("green" if k2 == v else "wood")
-
-    def _choice(self, label, key, opts, icon, on_change=None):
-        row = BoxLayout(spacing=dp(5))
-        btns = {}
-
-        def pick(v):
-            self.app.set_setting(key, v)
-            for k2, b2 in btns.items():
-                b2.restyle("green" if k2 == v else "wood")
-            if on_change:
-                Clock.schedule_once(lambda dt: on_change(v), 0)
-        cur = self.app.settings.get(key)
-        for v, name in opts:
-            b = IconButton("", name, kind="green" if cur == v else "wood")
-            b.bind(on_release=lambda btn, vv=v: pick(vv))
+        def pick(val):
+            self.app.set_setting(key, val)
+            for k, b in btns.items():
+                b.restyle("green" if k == val else "wood")
+        for val, name in options:
+            b = IconButton("", name, kind="green" if self.app.settings.get(key) == val else "wood")
+            b.bind(on_release=lambda btn, v=val: pick(v))
             row.add_widget(b)
-            btns[v] = b
-        self.choice_btns = getattr(self, "choice_btns", {})
-        self.choice_btns[key] = btns
-        return setting_row(label, row, icon)
+            btns[val] = b
+        return setting_row(label, row, icon, height=56)
 
-    def _keybinds(self, add):
-        """Klavye/fare: her eylemin tuşu; dokun ve yeni tuşa bas."""
-        from ui.inputmap import ACTIONS, bindings, label as klabel
-        kb = bindings(self.app.settings)
-        add(Label(text="Fare: sol tık = Vur/Topla, sağ tık = Kullan, tekerlek = hızlı erişim. 1-9 yuvalar, "
-                       "0 çanta, Esc duraklat.", font_size=sp(13), color=MUTED, size_hint_y=None, height=dp(40),
-                  halign="center", text_size=(dp(560), None)))
-        grid = GridLayout(cols=2, spacing=dp(5), size_hint_y=None, height=dp(((len(ACTIONS) + 1) // 2) * 46))
-        self.key_btns = {}
-        for act, name in ACTIONS:
-            b = IconButton("", "%s:  %s" % (name, klabel(kb[act])), kind="wood")
-            b.bind(on_release=lambda btn, a=act, n=name: self._rebind(a, n, btn))
-            grid.add_widget(b)
-            self.key_btns[act] = b
-        add(grid)
-        rs = IconButton("back", "Tuşları varsayılana döndür", kind="wood", size_hint_y=None, height=dp(46))
-        rs.bind(on_release=lambda *a: (self.app.set_setting("keybinds", {}), self.show("controls")))
-        add(rs)
+    def _beta_toggle(self, label, key):
+        beta = dict(self.app.settings.get("beta_features") or {})
+        on = bool(beta.get(key, False))
+        b = IconButton("", "Açık" if on else "Kapalı", kind="green" if on else "wood", size_hint_x=None, width=dp(130))
 
-    def _rebind(self, act, name, btn):
-        gs = self.app.game_screen
-        btn.text = "%s:  tuşa bas..." % name
-        btn.restyle("green")
-        from kivy.core.window import Window as _W
+        def tap(*a):
+            bb = dict(self.app.settings.get("beta_features") or {})
+            bb[key] = not bool(bb.get(key, False))
+            self.app.set_setting("beta_features", bb)
+            v = bb[key]
+            b.text = "Açık" if v else "Kapalı"
+            b.restyle("green" if v else "wood")
+        b.bind(on_release=tap)
+        r = setting_row(label, Widget(), "quality")
+        r.add_widget(b)
+        return r
 
-        def done(key):
-            from ui.inputmap import label as klabel
-            kb = dict(self.app.settings.get("keybinds") or {})
-            for a2, k2 in list(kb.items()):
-                if k2 == key:
-                    kb.pop(a2)                    # aynı tuş iki eyleme atanmasın
-            kb[act] = key
-            self.app.set_setting("keybinds", kb)
-            self.show("controls")
+    def _scan_mods(self):
+        import os, json
+        mods_dir = os.path.join(self.app.user_data_dir, "mods")
+        os.makedirs(mods_dir, exist_ok=True)
+        out = []
+        for name in sorted(os.listdir(mods_dir)):
+            p = os.path.join(mods_dir, name)
+            if not os.path.isdir(p):
+                continue
+            meta = {"id": name, "name": name, "type": "unknown"}
+            mf = os.path.join(p, "mod.json")
+            if os.path.isfile(mf):
+                try:
+                    data = json.load(open(mf, encoding="utf-8"))
+                    if isinstance(data, dict):
+                        meta["id"] = str(data.get("id", name))
+                        meta["name"] = str(data.get("name", name))
+                        meta["type"] = str(data.get("type", "unknown"))
+                except Exception:
+                    pass
+            out.append(meta)
+        return out
 
-        def grab(win, key, scancode, codepoint, mods):
-            from kivy.core.window import Keyboard
-            names = {v: k for k, v in Keyboard.keycodes.items()}
-            _W.unbind(on_key_down=grab)
-            if key == 27:
-                self.show("controls")
-                return True
-            done(names.get(key, codepoint or ""))
-            return True
-        _W.bind(on_key_down=grab)
-        gs._capture = None
+    def _toggle_mod(self, mod_id, mod_name, btn=None):
+        enabled = list(self.app.settings.get("mods_enabled") or [])
+        if mod_id in enabled:
+            enabled.remove(mod_id)
+            on = False
+        else:
+            enabled.append(mod_id)
+            on = True
+        self.app.set_setting("mods_enabled", enabled)
+        if btn is not None:
+            btn.text = "%s: %s" % (mod_name, "Açık" if on else "Kapalı")
+            btn.restyle("green" if on else "wood")
 
     def _toggle_hud(self, key, btn=None):
         from ui.hud2 import EDIT_NAMES
@@ -1084,8 +1168,13 @@ class OptionsPanel(ModalView):
         Clock.schedule_once(lambda dt: self.app.game_screen.edit_layout(), 0.15)
 
     def _slider(self, label, key, lo, hi, icon, fmt, live=True):
-        val = Label(text=fmt(self.app.settings[key]), size_hint_x=None, width=dp(64), color=GOLD, bold=True)
-        sl = WoodSlider(min=lo, max=hi, value=self.app.settings[key])
+        cur = self.app.settings.get(key, lo)
+        try:
+            cur = float(cur)
+        except Exception:
+            cur = lo
+        val = Label(text=fmt(cur), size_hint_x=None, width=dp(64), color=GOLD, bold=True)
+        sl = WoodSlider(min=lo, max=hi, value=cur)
 
         def ch(w, v):
             v = round(v, 2)
@@ -1102,7 +1191,7 @@ class OptionsPanel(ModalView):
         return setting_row(label, sl, icon, val)
 
     def _toggle(self, label, key, icon):
-        on = self.app.settings[key]
+        on = bool(self.app.settings.get(key, False))
         b = IconButton("", "Açık" if on else "Kapalı", kind="green" if on else "wood", size_hint_x=None, width=dp(130))
 
         def tap(*a):

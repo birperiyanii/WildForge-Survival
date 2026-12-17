@@ -95,6 +95,12 @@ class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, Villa
         self.open_chest = None
         self.interact_held = False
         self._warned = set()
+        # Derin uyku / hareketsizlik mekaniği
+        self.idle_secs = 0.0
+        self.deep_sleep_active = False
+        self.deep_sleep_used = 0
+        self.bedroll_sleep_charges = 0
+        self.ghost = False
         self.sounds = []
         self._regrow_t = 0.0
         self.craft_queue = []       # [tarif id, kalan süre]
@@ -509,21 +515,55 @@ class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, Villa
             p.hunger = p.thirst = 100.0   # Barışçıl / Yaratıcı: ihtiyaç baskısı yok
             if p.health < p.max_health:
                 p.health = min(p.max_health, p.health + C.REGEN_RATE * dt)
+            self.deep_sleep_active = False
+            self.idle_secs = 0.0
             return
+
+        # Hareketsizlik / derin uyku
+        active = bool(getattr(p, "moving", False) or self.running or self.attack_anim > 0 or p.action_cd > 0 or getattr(self, "build", None))
+        if active:
+            if self.deep_sleep_active:
+                self.deep_sleep_active = False
+                self.msg("Derin uykudan uyandın.", 2)
+            self.idle_secs = 0.0
+        else:
+            self.idle_secs = float(getattr(self, "idle_secs", 0.0)) + dt
+            if (not self.deep_sleep_active) and self.idle_secs >= C.IDLE_DEEP_SLEEP_SECS:
+                # 3 ücretsiz hak, sonra uyku tulumu şarjı gerekir
+                if int(getattr(self, "deep_sleep_used", 0)) < C.DEEP_SLEEP_FREE:
+                    self.deep_sleep_used = int(getattr(self, "deep_sleep_used", 0)) + 1
+                    self.deep_sleep_active = True
+                    self.msg("Derin uykuya geçtin (açlık/susuzluk durdu).", 3)
+                elif int(getattr(self, "bedroll_sleep_charges", 0)) > 0:
+                    self.bedroll_sleep_charges = int(getattr(self, "bedroll_sleep_charges", 0)) - 1
+                    self.deep_sleep_used = int(getattr(self, "deep_sleep_used", 0)) + 1
+                    self.deep_sleep_active = True
+                    self.msg("Uyku tulumu seni korudu: derin uyku.", 3)
+                else:
+                    # Hak yoksa derin uykuya girme; sadece idle sayaç kalsın (otomatik ölüm yok)
+                    pass
+
+        if self.deep_sleep_active:
+            # Derin uykuda ihtiyaçlar durur
+            return
+
         run = 1.6 if self.running else 1.0
+        idle_mult_h = C.IDLE_HUNGER_MULT if not active else 1.0
+        idle_mult_t = C.IDLE_THIRST_MULT if not active else 1.0
         be = BIOMES[self.biome]["effects"]
-        p.hunger = max(0.0, p.hunger - C.HUNGER_DECAY * dt * e["hunger"] * self.rules["hunger"] * run * be.get("hunger", 1.0)
-                       * self.trait("hunger"))
+        p.hunger = max(0.0, p.hunger - C.HUNGER_DECAY * dt * e["hunger"] * self.rules["hunger"] * run * be.get("hunger", 1.0) * idle_mult_h)
         p.thirst = max(0.0, p.thirst - C.THIRST_DECAY * dt * e["thirst"] * self.rules["thirst"] * run * be.get("thirst", 1.0)
-                       * self.thirst_factor())
-        if p.hunger <= 0:
-            p.health -= C.STARVE_DAMAGE * dt
-            p.last_damage = "Açlık"
-        if p.thirst <= 0:
-            p.health -= C.DEHYDRATE_DAMAGE * dt
-            p.last_damage = "Susuzluk"
-        if p.hunger > C.REGEN_THRESHOLD and p.thirst > C.REGEN_THRESHOLD:
-            rate = C.REGEN_RATE * e["regen"] * self.trait("regen")
+                       * self.thirst_factor() * idle_mult_t)
+        # Hareketsizken otomatik açlık/susuzluk ölümü olmasın
+        if active:
+            if p.hunger <= 0:
+                p.health -= C.STARVE_DAMAGE * dt
+                p.last_damage = "Açlık"
+            if p.thirst <= 0:
+                p.health -= C.DEHYDRATE_DAMAGE * dt
+                p.last_damage = "Susuzluk"
+        if self.rules.get("natural_regen", True) and p.hunger > C.REGEN_THRESHOLD and p.thirst > C.REGEN_THRESHOLD:
+            rate = C.REGEN_RATE * e["regen"]
             if self.sitting:
                 rate *= 3
             if self.warm:
@@ -620,6 +660,16 @@ class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, Villa
         self.journal_event("Öldün (%s)" % self.death_cause)
         self.open_chest = None
         self.interact_held = False
+        # Acımasız mod: hayalet seyirci
+        if self.mode == "brutal" and self.game_over:
+            self.ghost = True
+            self.dead = False
+            self.game_over = False
+            self.player.health = 1.0
+            self.msg("Öldün. Hayalet modundasın: sadece gezip izleyebilirsin.", 6)
+        elif self.rules.get("immediate_respawn") and not self.game_over:
+            self.dead = False
+            self.respawn()
 
     def respawn(self):
         """Infinite Survival: aynı dünyada doğ, envanter ve dünya korunur."""
@@ -698,6 +748,9 @@ class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, Villa
     def interact(self):
         """Etkileşim / vuruş butonu."""
         p = self.player
+        if getattr(self, 'ghost', False):
+            self.msg("Hayalet modunda etkileşim yok.", 1.5)
+            return
         if self.dead or p.action_cd > 0:
             return
         p.action_cd = C.ACTION_COOLDOWN * self.health.effects["cd"]
@@ -1105,6 +1158,9 @@ class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, Villa
 
     # ================================================================ kullanma
     def use_selected(self):
+        if getattr(self, 'ghost', False):
+            self.msg('Hayalet modunda kullanamazsın.', 1.5)
+            return False
         """'Kullan' butonu: yiyecek ye, yapı yerleştir, araçla vur."""
         it = self.selected_item()
         if it is None:
@@ -1243,6 +1299,9 @@ class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, Villa
         return True
 
     def place_selected(self):
+        if getattr(self, 'ghost', False):
+            self.msg('Hayalet modunda inşa edemezsin.', 1.5)
+            return False
         prev = self.placement_preview()
         if not prev:
             return False
@@ -1483,6 +1542,9 @@ class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, Villa
                 self.msg("Yakında tehlike varken uyuyamazsın!", 2.5)
                 return False
         self.update_status()
+        if not self.rules.get("sleep_skip_night", True):
+            self.msg("Bu dünyada uyuyarak gece atlanamaz.", 2.5)
+            return False
         target = 0.27
         cold_wake = not self.shelter["sheltered"] and bed.get("kind") not in ("tent",) and \
             (self.time > 0.6 or self.time < 0.13)
@@ -2016,6 +2078,9 @@ class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, Villa
             self.pack_camp(obj)
             return True
         if k in ("tent", "bedroll"):
+            if k == "bedroll" and int(getattr(self, "bedroll_sleep_charges", 0)) <= 0:
+                self.bedroll_sleep_charges = C.BEDROLL_DEEP_SLEEP_USES
+                self.msg("Uyku tulumu hazır: 7 derin uyku koruması.", 2.5)
             self.use_bed(obj)
             return True
         if k in ("raft", "boat"):
@@ -2112,6 +2177,12 @@ class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, Villa
             "v050": self.v050_dump(),
             "eco": {"hunted": [[k[0], k[1], v] for k, v in self.animals.hunted.items()],
                     "rare": sorted(self.animals._seen_rare)},
+            "sleep_state": {
+                "idle_secs": float(getattr(self, "idle_secs", 0.0)),
+                "deep_sleep_active": bool(getattr(self, "deep_sleep_active", False)),
+                "deep_sleep_used": int(getattr(self, "deep_sleep_used", 0)),
+                "bedroll_sleep_charges": int(getattr(self, "bedroll_sleep_charges", 0)),
+            },
         }
 
     def _rebuild_regrow(self):
@@ -2168,6 +2239,11 @@ class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, Villa
         g.open_chest = None
         g.interact_held = False
         g._warned = set()
+        ss = data.get("sleep_state", {})
+        g.idle_secs = float(ss.get("idle_secs", 0.0))
+        g.deep_sleep_active = bool(ss.get("deep_sleep_active", False))
+        g.deep_sleep_used = int(ss.get("deep_sleep_used", 0))
+        g.bedroll_sleep_charges = int(ss.get("bedroll_sleep_charges", 0))
         g.sounds = []
         g._regrow_t = 0.0
         g.open_craft = False

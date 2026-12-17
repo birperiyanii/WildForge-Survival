@@ -291,6 +291,8 @@ class CombatMixin:
             a.x, a.y = nx, ny
 
     def _loot_animal(self, a):
+        if not self.rules.get("mob_loot", True):
+            return
         self.msg("%s avlandı." % SPECS[a.kind]["name"], 1.8)
         drops = dict(SPECS[a.kind]["drops"])
         for k, n in SPECS[a.kind].get("bonus", {}).items():

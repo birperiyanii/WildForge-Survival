@@ -81,12 +81,18 @@ jobs:
           git config user.name "github-actions"
           git config user.email "actions@github.com"
           # 1) Önce APK dalı (Release başarısız olsa bile APK kaybolmasın)
-          git checkout --orphan "apk-$VER"
-          git rm -rf --cached . > /dev/null
-          cp "/tmp/out/$NAME" .
-          git add -f "$NAME"
-          git commit -m "APK $VER"
-          git push -f origin "apk-$VER"
+          #    git dosya sınırı 100 MB: daha büyük APK (v1.0.0.3 doku paketleri) yalnız Release'e ve artifact'a gider
+          SZ=$(stat -c %s "/tmp/out/$NAME")
+          if [ "$SZ" -lt 99000000 ]; then
+            git checkout --orphan "apk-$VER"
+            git rm -rf --cached . > /dev/null
+            cp "/tmp/out/$NAME" .
+            git add -f "$NAME"
+            git commit -m "APK $VER"
+            git push -f origin "apk-$VER" || echo "APK_BRANCH_FAILED"
+          else
+            echo "APK $SZ bayt: git dalı atlandı (100 MB sınırı), Release'e yükleniyor"
+          fi
           # 2) Release
           gh release delete "$TAG" -y --cleanup-tag || true
           if gh release create "$TAG" "/tmp/out/$NAME" --target "$GITHUB_SHA" --title "WildForge Survival $VER" \

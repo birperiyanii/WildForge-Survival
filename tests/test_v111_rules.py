@@ -1,0 +1,210 @@
+"""v1.1.1 yeni dünya kuralları, Hileler, ceset, hayalet/seyirci ve TNT."""
+import os
+import sys
+import unittest
+
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
+sys.path.insert(0, os.path.dirname(__file__))
+os.environ.setdefault("KIVY_NO_ARGS", "1")
+
+from game.config import TILE  # noqa: E402
+from game.game_state import Game  # noqa: E402
+from game.modes import options_for_mode, rules_for  # noqa: E402
+from game.entities import Animal  # noqa: E402
+from test_multiplayer import clear_around, MP  # noqa: E402
+
+
+def fresh(**opts):
+    g = Game(seed=4242, options=opts)
+    clear_around(g, g.player.x, g.player.y, 7)
+    g.animals.animals = []
+    return g
+
+
+class Options(unittest.TestCase):
+    def test_new_keys_visible(self):
+        keys = options_for_mode("infinite")
+        for k in ("fire_spread", "tnt", "mob_loot", "natural_regen", "sleep_skip", "instant_respawn",
+                  "friendly_fire", "keep_inventory", "corpse_loot", "spectator"):
+            self.assertIn(k, keys)
+
+    def test_brutal_has_no_cheats(self):
+        keys = options_for_mode("brutal")
+        for k in ("keep_inventory", "corpse_loot", "spectator", "instant_respawn"):
+            self.assertNotIn(k, keys)
+        r = rules_for("brutal", {"keep_inventory": "on", "spectator": "on"})
+        self.assertFalse(r["keep_inventory"] or r["spectator"])
+
+    def test_defaults(self):
+        r = rules_for("infinite", {})
+        self.assertTrue(r["fire_spread"] and r["tnt"] and r["mob_loot"] and r["natural_regen"] and r["sleep_skip"])
+        self.assertTrue(r["corpse_loot"])
+        self.assertFalse(r["instant_respawn"] or r["friendly_fire"] or r["keep_inventory"] or r["spectator"])
+
+
+class Rules(unittest.TestCase):
+    def test_mob_loot_off(self):
+        g = fresh(mob_loot="off")
+        a = Animal("rabbit", g.player.x + 20, g.player.y, g.rng)
+        g.animals.animals.append(a)
+        n0 = len(getattr(g.world, "drops", []))
+        g._loot_animal(a)
+        self.assertEqual(len(getattr(g.world, "drops", [])), n0)
+
+    def test_natural_regen_off(self):
+        g = fresh(natural_regen="off")
+        g.player.health = 50
+        for _ in range(100):
+            g.update(0.1)
+        self.assertLessEqual(g.player.health, 50)
+        g2 = fresh()
+        g2.player.health = 50
+        for _ in range(100):
+            g2.update(0.1)
+        self.assertGreater(g2.player.health, 50)
+
+    def test_sleep_skip_off(self):
+        from test_core import place_next_to
+        g = Game(seed=4242, options={"sleep_skip": "off"})
+        bed = place_next_to(g, "bed")
+        g.animals.animals = []
+        g.time = 0.9
+        self.assertFalse(g.sleep(bed))
+        self.assertAlmostEqual(g.time, 0.9)
+
+    def test_fire_spread_off(self):
+        g = fresh(fire_spread="off")
+        tx, ty = int(g.player.x // TILE) + 3, int(g.player.y // TILE)
+        o = g.world.place("tree", tx, ty)
+        n = g.world.place("tree", tx + 1, ty)
+        g._fire_spread(o)
+        self.assertFalse(n["data"].get("burning"))
+
+
+class Corpse(unittest.TestCase):
+    def test_default_corpse_and_loot(self):
+        g = fresh()
+        g.inventory.add("wood", 7)
+        g.player.health = 0
+        g._die()
+        self.assertEqual(g.inventory.count("wood"), 0)
+        cs = [o for o in g.world.objects.values() if o["kind"] == "corpse"]
+        self.assertEqual(len(cs), 1)
+        g.respawn()
+        g._interact_object(cs[0])
+        self.assertEqual(g.inventory.count("wood"), 7)
+        self.assertFalse(any(o["kind"] == "corpse" for o in g.world.objects.values()))
+
+    def test_corpse_survives_save(self):
+        g = fresh()
+        g.inventory.add("stone", 3)
+        g.player.health = 0
+        g._die()
+        g2 = Game.from_save(g.to_save())
+        cs = [o for o in g2.world.objects.values() if o["kind"] == "corpse"]
+        self.assertEqual(cs[0]["data"]["items"], [["stone", 3]])
+
+    def test_keep_inventory(self):
+        g = fresh(keep_inventory="on")
+        g.inventory.add("wood", 3)
+        g.player.health = 0
+        g._die()
+        self.assertEqual(g.inventory.count("wood"), 3)
+
+    def test_corpse_loot_off_loses_items(self):
+        g = fresh(corpse_loot="off")
+        g.inventory.add("wood", 3)
+        g.player.health = 0
+        g._die()
+        self.assertEqual(g.inventory.count("wood"), 0)
+        self.assertFalse(any(o["kind"] == "corpse" for o in g.world.objects.values()))
+
+
+class GhostSpectator(unittest.TestCase):
+    def test_spectator_noclip_no_interaction_returns(self):
+        g = fresh(spectator="on")
+        x0, y0 = g.player.x, g.player.y
+        tx, ty = int(x0 // TILE) + 2, int(y0 // TILE)
+        for dy in range(-3, 4):
+            g.world.place("rock", tx, ty + dy)                # duvar gibi kaya sırası
+        self.assertTrue(g.toggle_spectator())
+        for _ in range(30):
+            g.update(0.1, 1.0, 0.0)
+        self.assertGreater(g.player.x, (tx + 1) * TILE)       # engelden geçti
+        h = g.player.hunger
+        g.inventory.add("berry", 1)
+        self.assertFalse(g.use_selected())
+        self.assertEqual(g.player.hunger, h)
+        self.assertFalse(g.player.damage(50, "test"))
+        d = g.to_save()                                       # kayıt seyirciye geçilen yeri yazar
+        self.assertAlmostEqual(d["player"]["x"], x0, delta=1)
+        self.assertFalse(g.toggle_spectator())
+        self.assertAlmostEqual(g.player.x, x0, delta=1)
+
+    def test_spectator_off_by_default(self):
+        g = fresh()
+        self.assertFalse(g.toggle_spectator())
+
+    def test_brutal_ghost(self):
+        g = Game(seed=6, mode="brutal")
+        g.player.health = 0
+        g._die()
+        self.assertTrue(g.game_over)
+        self.assertTrue(g.enter_ghost())
+        wolf = Animal("wolf", g.player.x + 40, g.player.y, g.rng)
+        g.animals.animals.append(wolf)
+        for _ in range(30):
+            g.update(0.1, 0.0, 1.0)
+        self.assertTrue(g.player.ghost)
+        self.assertIsNone(g.interact())
+
+
+class Tnt(unittest.TestCase):
+    def test_explodes_and_breaks(self):
+        g = fresh()
+        tx, ty = int(g.player.x // TILE), int(g.player.y // TILE) + 4
+        o = g.world.place("tnt", tx, ty)
+        g.world.place("rock", tx + 1, ty)
+        self.assertTrue(g.light_tnt(o))
+        for _ in range(40):
+            g.update(0.1)
+        self.assertIsNone(g.world.obj_at(tx + 1, ty))
+        self.assertFalse(any(x["kind"] == "tnt" for x in g.world.objects.values()))
+
+    def test_off(self):
+        g = fresh(tnt="off")
+        o = g.world.place("tnt", int(g.player.x // TILE), int(g.player.y // TILE) + 3)
+        self.assertFalse(g.light_tnt(o))
+
+    def test_recipes(self):
+        from game.recipes import RECIPE_BY_ID
+        self.assertIn("tnt", RECIPE_BY_ID)
+        self.assertIn("gunpowder", RECIPE_BY_ID)
+
+
+class FriendlyFire(unittest.TestCase):
+    def test_off_and_on(self):
+        mp = MP()
+        try:
+            g = mp.g
+            gp = mp.gstate("player")
+            hp = g.player
+            g.inventory.slots[0] = ["bronze_sword", 1, 100]
+            g.hotbar_index = 0
+            gp.x, gp.y = hp.x + 30, hp.y
+            hp.facing, hp.dir = (1.0, 0.0), "right"
+            h0 = gp.health
+            hp.action_cd = 0
+            g.try_weapon_attack()
+            self.assertEqual(gp.health, h0)                      # kapalı: hasar yok
+            g.rules["friendly_fire"] = True
+            hp.action_cd = 0
+            gp.invuln = 0
+            g.try_weapon_attack()
+            self.assertLess(gp.health, h0)
+        finally:
+            mp.close()
+
+
+if __name__ == "__main__":
+    unittest.main()

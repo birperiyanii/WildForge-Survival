@@ -288,6 +288,34 @@ class CombatMixin:
                 best, bd = a, dist
         return best
 
+    def friendly_fire_hit(self, st):
+        """v1.1.1 Dünya ayarı "Dost ateşi" açıksa yakın dövüş önündeki diğer oyuncuya da işler (Host'ta).
+        Kapalıyken (varsayılan) oyuncular birbirine hasar veremez. Hayalet/seyirci oyuncu hedef olmaz."""
+        if not self.rules.get("friendly_fire") or not getattr(self, "guests", None):
+            return False
+        me = getattr(self, "_cur_actor", None)
+        p = self.player
+        fx, fy = p.facing
+        reach = st.get("reach", 0) + 34
+        for a in self.all_actors():
+            if a is me:
+                continue
+            op = self.actor_player(a)
+            if op is None or op.health <= 0 or getattr(op, "ghost", False):
+                continue
+            dx, dy = op.x - p.x, op.y - p.y
+            d = math.hypot(dx, dy)
+            if d > reach + op.radius or (d > 4 and (dx * fx + dy * fy) / d < 0.35):
+                continue
+            dmg = st.get("damage", 1) * 0.6                     # oyuncuya karşı yumuşatılmış hasar
+            with self.acting(a):
+                hit = self.player.damage(dmg, "Dost ateşi", st.get("dtype"))
+            if hit:
+                self.sound("hit")
+                self.floater(op.x, op.y + 26, "-%d" % dmg)
+                return True
+        return False
+
     def try_weapon_attack(self):
         """interact() içinden: silah varsa saldırır. True = eylem tüketildi."""
         it, s = self.weapon()
@@ -308,6 +336,8 @@ class CombatMixin:
         tgt = self.melee_target(st["reach"])
         p.action_cd = st["cd"] * self.health.effects["cd"]
         self.attack_anim = 0.18
+        if tgt is None and self.friendly_fire_hit(st):            # v1.1.1 dost ateşi (çok oyunculu)
+            return True
         if tgt is None:
             self.sound("swing")
             self.health.spend(1.0)

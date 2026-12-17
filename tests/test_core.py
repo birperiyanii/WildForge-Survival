@@ -319,6 +319,10 @@ class TestGameplay(unittest.TestCase):
         self.assertEqual(g.death_cause, "Kurt saldırısı")
         g.respawn()
         self.assertFalse(g.dead)
+        # v1.1.1 (kullanıcı kararı): eşyalar öldüğün yerde cesette kalır, cesede dokununca geri gelir
+        self.assertEqual(g.inventory.count("wood"), 0)
+        corpse = [o for o in g.world.objects.values() if o["kind"] == "corpse"][0]
+        g._interact_object(corpse)
         self.assertEqual(g.inventory.count("wood"), 10)
         self.assertEqual((g.player.x, g.player.y), g.world.spawn_px)
 

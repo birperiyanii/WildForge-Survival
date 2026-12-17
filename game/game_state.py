@@ -65,10 +65,11 @@ DIRS = {"up": (0, 1), "down": (0, -1), "left": (-1, 0), "right": (1, 0)}
 
 from .deep_sleep import DeepSleepMixin                                      # v1.1.0
 from .ghost import GhostMixin                                               # v1.1.1
+from .tnt import TntMixin                                                   # v1.1.1
 
 class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, VillageMixin, SeasonMixin, FarmMixin,
            FishingMixin, ExploreMixin, ProgressMixin, TransportMixin, CreativeMixin, PetGearMixin, CoopMixin, WildfireMixin,
-           CharacterMixin, CombatExtMixin, MagicMixin, CombatAdvMixin, DeepSleepMixin, GhostMixin):
+           CharacterMixin, CombatExtMixin, MagicMixin, CombatAdvMixin, DeepSleepMixin, GhostMixin, TntMixin):
     def __init__(self, seed=None, mode="infinite", name=None, options=None):
         self.seed = parse_seed(seed)
         self.mode = mode if mode in MODES else "infinite"
@@ -346,6 +347,7 @@ class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, Villa
         else:
             self.update_bosses(dt)
         self._update_mechanics(dt)
+        self.update_tnt(dt)                                   # v1.1.1 TNT fitilleri
         if p.health <= 0:
             self._die()
         if self.guests:
@@ -1046,6 +1048,10 @@ class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, Villa
         cx, cy = (obj["tx"] + 0.5) * TILE, (obj["ty"] + 0.5) * TILE
         if k == "corpse":                                   # v1.1.1 ceset: eşyaları geri al
             self._loot_corpse(obj)
+            self.interact_held = False
+            return
+        if k == "tnt" and not self._demolish_tool():        # v1.1.1 TNT: dokununca fitil (çekiçle sökülür)
+            self.light_tnt(obj)
             self.interact_held = False
             return
         if k.startswith("v_"):

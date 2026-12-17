@@ -34,7 +34,7 @@ class ModeRules(unittest.TestCase):
         self.assertFalse(r["needs"])
 
     def test_infinite_respawn_keeps_world(self):
-        g = Game(seed=12, mode="infinite")
+        g = Game(seed=12, mode="infinite", options={"keep_inventory": "on"})   # v1.1.1 Hileler > Envanteri koru
         g.inventory.add("wood", 5)
         g.player.health = 0
         g._die()

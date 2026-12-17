@@ -633,6 +633,9 @@ class WorldView(Widget):
             if r < 1:   # hasar aldıkça koyulaşır
                 v = 0.6 + 0.4 * r
                 rgba = (v + 0.1 * (1 - r), v, v, 1)
+        if k == "tnt" and obj["data"].get("fuse"):         # v1.1.1 yanan fitil: yanıp söner
+            if int(g.play_time * (4 + 8 * max(0.0, 1 - (obj["data"]["fuse"] - g.play_time) / 3.0))) % 2:
+                rgba = (1.6, 1.6, 1.6, 1)
         if k == "wood_wall":
             self._draw_wall(pool, obj["tx"], obj["ty"], g.world.wall_side(obj), obj.get("rot", 0), rgba,
                             shake=cx - (obj["tx"] + 0.5) * TILE)

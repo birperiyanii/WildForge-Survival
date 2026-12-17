@@ -1,0 +1,415 @@
+[INFO   ] [Logger      ] Record log in /home/runner/.kivy/logs/kivy_26-12-17_2.txt
+[INFO   ] [Kivy        ] v2.3.0
+[INFO   ] [Kivy        ] Installed at "/opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/site-packages/kivy/__init__.py"
+[INFO   ] [Python      ] v3.11.18 (main, Oct 26 2026, 02:48:47) [GCC 11.4.0]
+[INFO   ] [Python      ] Interpreter at "/opt/hostedtoolcache/Python/3.11.18/x64/bin/python"
+[INFO   ] [Logger      ] Purge log fired. Processing...
+[INFO   ] [Logger      ] Purge finished!
+[WARNING] Deprecated property "<BooleanProperty name=allow_stretch>" of object "<kivy.uix.image.Image object at 0x7f04565b0670>" has been set, it will be removed in a future version
+[WARNING] Deprecated property "<BooleanProperty name=keep_ratio>" of object "<kivy.uix.image.Image object at 0x7f04565b0670>" was accessed, it will be removed in a future version
+[CRITICAL] [Cutbuffer   ] Unable to find any valuable Cutbuffer provider. Please enable debug logging (e.g. add -d if running from the command line, or change the log level in the config) and re-run your app to identify potential causes
+xclip - FileNotFoundError: [Errno 2] No such file or directory: 'xclip'
+  File "/opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/site-packages/kivy/core/__init__.py", line 59, in core_select_lib
+    mod = importlib.__import__(name='{2}.{0}.{1}'.format(
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<frozen importlib._bootstrap>", line 1283, in __import__
+  File "<frozen importlib._bootstrap>", line 1204, in _gcd_import
+  File "<frozen importlib._bootstrap>", line 1176, in _find_and_load
+  File "<frozen importlib._bootstrap>", line 1147, in _find_and_load_unlocked
+  File "<frozen importlib._bootstrap>", line 690, in _load_unlocked
+  File "<frozen importlib._bootstrap_external>", line 940, in exec_module
+  File "<frozen importlib._bootstrap>", line 241, in _call_with_frames_removed
+  File "/opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/site-packages/kivy/core/clipboard/clipboard_xclip.py", line 17, in <module>
+    p = subprocess.Popen(['xclip', '-version'], stdout=subprocess.PIPE,
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/subprocess.py", line 1026, in __init__
+    self._execute_child(args, executable, preexec_fn, close_fds,
+  File "/opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/subprocess.py", line 1955, in _execute_child
+    raise child_exception_type(errno_num, err_msg, err_filename)
+
+xsel - FileNotFoundError: [Errno 2] No such file or directory: 'xsel'
+  File "/opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/site-packages/kivy/core/__init__.py", line 59, in core_select_lib
+    mod = importlib.__import__(name='{2}.{0}.{1}'.format(
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<frozen importlib._bootstrap>", line 1283, in __import__
+  File "<frozen importlib._bootstrap>", line 1204, in _gcd_import
+  File "<frozen importlib._bootstrap>", line 1176, in _find_and_load
+  File "<frozen importlib._bootstrap>", line 1147, in _find_and_load_unlocked
+  File "<frozen importlib._bootstrap>", line 690, in _load_unlocked
+  File "<frozen importlib._bootstrap_external>", line 940, in exec_module
+  File "<frozen importlib._bootstrap>", line 241, in _call_with_frames_removed
+  File "/opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/site-packages/kivy/core/clipboard/clipboard_xsel.py", line 16, in <module>
+    p = subprocess.Popen(['xsel'], stdout=subprocess.PIPE)
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/subprocess.py", line 1026, in __init__
+    self._execute_child(args, executable, preexec_fn, close_fds,
+  File "/opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/subprocess.py", line 1955, in _execute_child
+    raise child_exception_type(errno_num, err_msg, err_filename)
+
+WFTOUCH #1 dev=UnitTestTouch pos=779,370
+GEÇTİ  Ana menü > Giriş
+WFTOUCH #2 dev=UnitTestTouch pos=699,377
+GEÇTİ  Giriş > mod kartı (Barışçıl)
+GEÇTİ  Giriş: seçilen modun açıklaması okunur boyutta
+GEÇTİ  Giriş: form alt düğmelerle çakışmıyor
+WFTOUCH #3 dev=UnitTestTouch pos=380,377
+WFTOUCH #4 dev=UnitTestTouch pos=1106,642
+GEÇTİ  Giriş > Kayıtlı Dünyalar sekmesi
+WFTOUCH #5 dev=UnitTestTouch pos=452,642
+GEÇTİ  Giriş > Yeni Dünya sekmesi
+WFTOUCH #6 dev=UnitTestTouch pos=1179,377
+GEÇTİ  Giriş > Özelleştirilmiş Dünya ayar penceresi
+WFTOUCH #7 dev=UnitTestTouch pos=1101,94
+GEÇTİ  Özelleştirilmiş Dünya: mod seçmeden Tamam kapanmaz
+GEÇTİ  Özelleştirilmiş Dünya: oynanış ayarı yok
+WFTOUCH #8 dev=UnitTestTouch pos=421,477
+WFTOUCH #9 dev=UnitTestTouch pos=789,251
+WFTOUCH #10 dev=UnitTestTouch pos=1040,251
+GEÇTİ  Özelleştirilmiş Dünya: iki başlangıç biyomu birlikte seçildi
+GEÇTİ  Özelleştirilmiş Dünya: seçilen biyomlar yeşil, Rastgele değil
+WFTOUCH #11 dev=UnitTestTouch pos=537,251
+GEÇTİ  Özelleştirilmiş Dünya: Rastgele seçimi temizler
+WFTOUCH #12 dev=UnitTestTouch pos=1101,94
+GEÇTİ  Özelleştirilmiş Dünya: taban mod seçildi, pencere kapandı
+WFTOUCH #13 dev=UnitTestTouch pos=380,377
+GEÇTİ  Giriş: düğme adı 'Özelleştir'
+WFTOUCH #14 dev=UnitTestTouch pos=778,84
+GEÇTİ  Giriş > Özelleştir
+WFTOUCH #15 dev=UnitTestTouch pos=751,479
+GEÇTİ  Özelleştir > Rastgele Seed
+WFTOUCH #16 dev=UnitTestTouch pos=300,561
+GEÇTİ  Dünyayı Özelleştir > kategori: basic
+WFTOUCH #17 dev=UnitTestTouch pos=620,561
+GEÇTİ  Dünyayı Özelleştir > kategori: rules
+WFTOUCH #18 dev=UnitTestTouch pos=939,561
+GEÇTİ  Dünyayı Özelleştir > kategori: hard
+WFTOUCH #19 dev=UnitTestTouch pos=1259,561
+GEÇTİ  Dünyayı Özelleştir > kategori: cheats
+GEÇTİ  Özelleştir: ön ayar/seed başka sekmede gizli
+WFTOUCH #20 dev=UnitTestTouch pos=300,561
+GEÇTİ  Özelleştir > Temel: ön ayar ve seed görünür
+WFTOUCH #21 dev=UnitTestTouch pos=993,400
+GEÇTİ  Dünyayı Özelleştir > ön ayar Zor
+WFTOUCH #22 dev=UnitTestTouch pos=710,400
+GEÇTİ  Dünyayı Özelleştir > ön ayar Dengeli
+WFTOUCH #23 dev=UnitTestTouch pos=1101,94
+WFTOUCH #24 dev=UnitTestTouch pos=380,377
+GEÇTİ  Giriş > Rastgele seed
+GEÇTİ  Giriş > Paylaşım kodu üretildi
+WFTOUCH #25 dev=UnitTestTouch pos=699,377
+GEÇTİ  Giriş > Paylaşım kodu uygulandı (seed + mod)
+WFTOUCH #26 dev=UnitTestTouch pos=539,377
+GEÇTİ  Giriş > mod uyarısı (Acımasız)
+WFTOUCH #27 dev=UnitTestTouch pos=380,377
+WFTOUCH #28 dev=UnitTestTouch pos=459,84
+GEÇTİ  Giriş > Geri
+WFTOUCH #29 dev=UnitTestTouch pos=779,183
+GEÇTİ  Ana menü > Ayarlar penceresi açıldı
+GEÇTİ  Ayarlar: 9 sekme (Genel, Video, Ses, Kontroller, Erişilebilirlik, Görünüm, Dil, Beta, Modlar)
+WFTOUCH #30 dev=UnitTestTouch pos=525,556
+WFTOUCH #31 dev=UnitTestTouch pos=688,380
+GEÇTİ  Ayarlar > Görüntü kalitesi Düşük
+WFTOUCH #32 dev=UnitTestTouch pos=975,380
+GEÇTİ  Ayarlar > Görüntü kalitesi Orta
+WFTOUCH #33 dev=UnitTestTouch pos=271,472
+GEÇTİ  Ayarlar > Görünüm > Oyun içi: doku seçenekleri
+WFTOUCH #34 dev=UnitTestTouch pos=303,238
+GEÇTİ  Ayarlar > Doku paketi: klasik (tek dokunuş)
+WFTOUCH #35 dev=UnitTestTouch pos=938,238
+GEÇTİ  Ayarlar > Doku paketi: gercekci (tek dokunuş)
+WFTOUCH #36 dev=UnitTestTouch pos=1256,238
+GEÇTİ  Ayarlar > Doku paketi: retro (tek dokunuş)
+WFTOUCH #37 dev=UnitTestTouch pos=303,202
+GEÇTİ  Ayarlar > Doku paketi: cizgi (tek dokunuş)
+WFTOUCH #38 dev=UnitTestTouch pos=621,284
+GEÇTİ  Ayarlar > Doku paketi: dogal (tek dokunuş)
+WFTOUCH #39 dev=UnitTestTouch pos=779,202
+GEÇTİ  Ayarlar > Doku çözünürlüğü 32×32
+WFTOUCH #40 dev=UnitTestTouch pos=526,202
+GEÇTİ  Ayarlar > Doku çözünürlüğü 16×16
+GEÇTİ  Ayarlar > Görünüm > Arayüz: 11 tema
+GEÇTİ  Ayarlar > Görünüm > Tüm oyun: 12 birleşik mod
+GEÇTİ  Ayarlar > Genel > Koordinatlar aç/kapa
+GEÇTİ  Ayarlar > Ses: 9 ses kanalı
+GEÇTİ  Ayarlar > Sesler aç/kapa
+GEÇTİ  Ayarlar > Erişilebilirlik > Açıklamalı alt yazılar
+GEÇTİ  Ayarlar > Erişilebilirlik > Oyun içi efektler
+GEÇTİ  Ayarlar > Erişilebilirlik > Hava durumunu gizle
+GEÇTİ  Ayarlar > Kontroller > Günlük gizle
+GEÇTİ  Ayarlar > Kontroller > Günlük göster
+GEÇTİ  Ayarlar > Sol el düzeni
+GEÇTİ  Ayarlar > Kontroller > Hareket: Yön tuşları
+GEÇTİ  Ayarlar > Kontroller > Oyun kumandası: düğme listesi
+GEÇTİ  Ayarlar > Dil > English
+GEÇTİ  Ayarlar > Dil > Türkçe'ye dönüş
+GEÇTİ  Ayarlar > Beta: bilgilendirme
+GEÇTİ  Ayarlar > Modlar açıldı
+GEÇTİ  Ayarlar > Kapat
+GEÇTİ  Ana menü > Oyun Hakkında
+GEÇTİ  Oyun Hakkında > Ana Menü
+GEÇTİ  Ana menü > Çok Oyunculu
+GEÇTİ  Çok Oyunculu > ad kaydet
+GEÇTİ  Çok Oyunculu > bölüm: join
+GEÇTİ  Çok Oyunculu > bölüm: lan
+GEÇTİ  Çok Oyunculu > bölüm: net
+GEÇTİ  Çok Oyunculu > bölüm: bt
+GEÇTİ  Çok Oyunculu > bölüm: history
+GEÇTİ  Çok Oyunculu > bölüm: friends
+GEÇTİ  Çok Oyunculu > bölüm: status
+GEÇTİ  Çok Oyunculu > bölüm: settings
+GEÇTİ  Çok Oyunculu > bölüm: help
+GEÇTİ  Çok Oyunculu > bölüm: host
+GEÇTİ  Çok Oyunculu > Ana Menü
+GEÇTİ  Dünyayı Oluştur > oyun açıldı
+KONUM minimap pos=(1333, 493) size=(216, 216) ring=(1333.9200439453125, 493.9200134277344)/(216.0, 216.0)
+KONUM btn_pause pos=(1264, 648) size=(61, 61) ikon=(1275.7080078125, 660.3480224609375)/(37.944000244140625, 37.944000244140625) bg=(1264.0799560546875, 648.719970703125)
+KONUM btn_journal pos=(1076, 648) size=(180, 61) ikon=(1093.6199951171875, 660.3480224609375)/(37.944000244140625, 37.944000244140625) bg=(1076.8800048828125, 648.719970703125)
+KONUM coord_plate pos=(1344, 444) size=(194, 41)
+KONUM btn_dodge pos=(1216, 325) size=(111, 111) ikon=(1248.56396484375, 372.6719970703125)/(46.87200164794922, 46.87200164794922) bg=(1216.199951171875, 325.79998779296875)
+KONUM pencere=(1560, 720) root=(1560, 720)
+GEÇTİ  Hızlı erişim yuvasına dokun (seç)
+GEÇTİ  Çanta tuşu > envanter açıldı
+GEÇTİ  Envanter: 9×4 ızgara + 9 hızlı erişim + 18 ekipman yuvası
+GEÇTİ  Envanter: sürükle-bırak taşır
+GEÇTİ  Üretim: arama süzer
+GEÇTİ  Üretim: Silah sekmesi
+GEÇTİ  Envanter: eşyayı başka yuvaya taşı
+GEÇTİ  Envanter: Böl
+GEÇTİ  Envanter: 1 Bırak
+GEÇTİ  Envanter: Kullan (yemek, açken)
+GEÇTİ  Envanter: Sil (iki dokunuşla onay)
+GEÇTİ  Envanter: Sırala
+GEÇTİ  Çanta: eşyayı seç + Baş yuvasına dokun = kuşan
+GEÇTİ  Çanta: dolu ekipman yuvasına dokun = çıkar
+GEÇTİ  Çanta: seçim yokken Kullan açıklama verir
+GEÇTİ  Ekranda ayrı Ekipman tuşu yok
+GEÇTİ  Envanter > Üret > üretim penceresi
+GEÇTİ  Pencere kapandı
+GEÇTİ  Günlük tuşu > pencere
+GEÇTİ  Günlük > sekme biomes
+GEÇTİ  Günlük > sekme creatures
+GEÇTİ  Günlük > sekme items
+GEÇTİ  Günlük > sekme events
+GEÇTİ  Günlük penceresi kapandı
+GEÇTİ  Mini harita tuşu > pencere
+GEÇTİ  Harita > yakınlaştır
+GEÇTİ  Harita > İşaret Koy + haritaya dokun
+GEÇTİ  Harita > İşaret Sil + işarete dokun
+GEÇTİ  Harita > Tehlike işareti
+GEÇTİ  Mini harita penceresi kapandı
+GEÇTİ  Duraklat tuşu > pencere
+GEÇTİ  Duraklat > Kaydet
+GEÇTİ  Duraklat penceresi kapandı
+GEÇTİ  Durum tuşu > pencere
+GEÇTİ  Durum penceresi kapandı
+GEÇTİ  Çanta > İnşa Et > inşa modu
+GEÇTİ  İnşa > parça seç (ahşap duvar)
+GEÇTİ  İnşa > Yerleştir
+GEÇTİ  İnşa > Kaldırma Modu + Kaldır
+GEÇTİ  İnşa > Vur / Topla ile yerleştir
+GEÇTİ  İnşa > Döndür
+GEÇTİ  İnşa > Vur / Topla ile kaldır
+GEÇTİ  İnşa > Çık
+GEÇTİ  Vur/Topla basılı tut > ağaç kesiliyor
+GEÇTİ  Kullan tuşu > yemek
+GEÇTİ  Savun basılı tut > savunma
+GEÇTİ  Kaçın tuşu
+GEÇTİ  Yön çubuğu sürükle > karakter yürüdü
+GEÇTİ  Yön çubuğu bırak > durdu
+GEÇTİ  Yürürken pencere açıp kapat > çubuk takılı kalmadı
+GEÇTİ  Pencereden sonra çubuk yeniden çalışıyor
+GEÇTİ  Geri tuşu: açık pencereyi kapatır, oyundan atmaz
+GEÇTİ  Geri tuşu: oyunda Duraklat açar
+GEÇTİ  Geri tuşu: Duraklat'ı kapatır
+GEÇTİ  Geri tuşu: oyun içi Ayarlar'ı kapatır
+GEÇTİ  Tuş yerleşimi düzenleyici açıldı
+GEÇTİ  Düzenleyici > seç + Büyüt
+GEÇTİ  Düzenleyici > Gizle
+GEÇTİ  Düzenleyici: inşa çubuğu yer tutucusu görünür
+GEÇTİ  Düzenleyici: tekrar dokunuşla inşa çubuğu seçildi
+GEÇTİ  Düzenleyici > inşa çubuğu küçüldü
+GEÇTİ  Düzenleyici > inşa çubuğu sürüklenince taşındı
+GEÇTİ  Düzenleyici > Kaydet
+GEÇTİ  İnşa çubuğu düzeni kaydedildi
+GEÇTİ  İnşa çubuğunun yeni yeri kaydedildi
+GEÇTİ  Gizlenen öğe ekranda görünmüyor
+WFTOUCH ikinci dokunus yok sayildi dev=mouse (ilk: UnitTestTouch) toplam=1
+GEÇTİ  Çift dokunuş: aynı parmağın kopyası yok sayılır (seçim kalır)
+GEÇTİ  Düzenleyici: Kullan tuşu gizlendi (soluk görünür)
+GEÇTİ  Gizlenen Kullan tuşu oyunda görünmüyor
+GEÇTİ  Kullan tuşu yeniden göründü
+GEÇTİ  Arayüz boyutu %130 > tuşlar büyüdü
+GEÇTİ  Arayüz boyutu: pencere ölçüleri (dp) değişir
+GEÇTİ  Yazı boyutu %140 > tuş yazıları büyüdü
+GEÇTİ  Yazı boyutu: yeni pencerede büyük yazı
+GEÇTİ  Başlangıca yakın köy üretildi
+GEÇTİ  Köy keşfedildi ve NPC'ler oluştu
+GEÇTİ  NPC önündeyken eylem tuşu 'Konuş' olur
+GEÇTİ  Konuş tuşu > diyalog penceresi
+GEÇTİ  Diyalog > Nasılsın?
+GEÇTİ  Diyalog > Kendinden bahset
+GEÇTİ  Diyalog > Buralarda neler oluyor?
+GEÇTİ  Diyalog > sohbet dostluğu artırdı
+GEÇTİ  Diyalog > görev kabul et
+GEÇTİ  Diyalog > hediye ver
+GEÇTİ  Diyalog > Ticaret penceresi
+GEÇTİ  Ticaret > satın al
+GEÇTİ  Ticaret > eşya seç + 1 Sat
+GEÇTİ  Ticaret > Hepsini Sat
+GEÇTİ  Ticaret > Konuşmaya dön
+GEÇTİ  Diyalog > Köy penceresi
+GEÇTİ  Köy > projeye katkı ver
+GEÇTİ  Köy > ihtiyaç bağışla
+GEÇTİ  Köy > hasarı onar
+GEÇTİ  Köy penceresi kapandı
+GEÇTİ  Kullan (yiyecekle) > tavşan evcilleşti
+GEÇTİ  Evcil hayvan tuşu HUD'da göründü
+GEÇTİ  Evcil hayvan tuşu > yönetim penceresi
+GEÇTİ  Evcil > Sev
+GEÇTİ  Evcil > Besle
+GEÇTİ  Evcil > komut Bekle
+GEÇTİ  Evcil > komut Takip et
+GEÇTİ  Evcil > yeniden adlandır
+GEÇTİ  Evcil > listeden at seç
+GEÇTİ  Evcil > at çantası açıldı
+GEÇTİ  Evcil > Bin (binek)
+GEÇTİ  Binekteyken eylem tuşu 'İn / Vur'
+GEÇTİ  Binekle yürü
+GEÇTİ  Eylem tuşu > binekten in
+GEÇTİ  Evcil hayvana eylem tuşu > pencere
+GEÇTİ  Günlük > Görevler sekmesi
+GEÇTİ  Harita noktaları (köy, NPC, evcil)
+GEÇTİ  Duraklat > Evcil Hayvanlar
+GEÇTİ  v0.4.0 pencereleri kapandı
+GEÇTİ  Saat panelinde mevsim adı
+GEÇTİ  Saat paneli: en uzun satır plakaya sığıyor (kesilmiyor)
+GEÇTİ  Çapa + Kullan > tarla sürüldü
+GEÇTİ  Tohum + Kullan > ekildi
+GEÇTİ  Sulama kabı + Kullan > sulandı
+GEÇTİ  Kompost + Kullan > gübrelendi
+GEÇTİ  Olgun ürüne bakınca eylem tuşu 'Hasat'
+GEÇTİ  Eylem tuşu > hasat
+GEÇTİ  Tavuğa bakınca eylem tuşu 'Ürün Topla'
+GEÇTİ  Eylem tuşu > yumurta toplandı
+GEÇTİ  Olta + Kullan > olta atıldı (yemli)
+GEÇTİ  Balık vurdu: eylem tuşu 'Çek!'
+GEÇTİ  Eylem tuşu > balık tutuldu ve günlüğe yazıldı
+GEÇTİ  Sal + Kullan > suya indirildi
+GEÇTİ  Sala bakınca eylem tuşu 'Bin'
+GEÇTİ  Eylem tuşu > sala bindi
+GEÇTİ  Salla suda ilerle
+GEÇTİ  Teknedeyken eylem tuşu 'Karaya İn'
+GEÇTİ  Eylem tuşu > karaya indi
+GEÇTİ  Fırça + Kullan x3 > kazı bitti, eser bulundu
+GEÇTİ  Eser + Kullan > vitrinde sergilendi
+GEÇTİ  Vitrine bakınca eylem tuşu 'Al'
+GEÇTİ  Eylem tuşu > eser vitrinden alındı
+GEÇTİ  Ocağa dokun > üretim penceresi
+GEÇTİ  Ocakta 'Sebze Çorbası' tarifi var ve üretilebilir
+GEÇTİ  Üret > sebze çorbası pişti
+GEÇTİ  Bölgesel yemek + Kullan > yendi, soğuğa direnç
+GEÇTİ  Kamp seti + Kullan > çadır, ateş, bayrak kuruldu
+GEÇTİ  Bayrağa bakınca 'Kampı Topla'
+GEÇTİ  Eylem tuşu > kamp toplandı
+GEÇTİ  Günlük > plants sekmesi
+GEÇTİ  Günlük > fish sekmesi
+GEÇTİ  Günlük > artifacts sekmesi
+GEÇTİ  Günlük > achievements sekmesi
+GEÇTİ  Günlük > stats sekmesi
+GEÇTİ  Duraklat > Karakter
+GEÇTİ  Karakter > saç ve üst rengi değişti
+GEÇTİ  Karakter > zırhı göster/gizle
+GEÇTİ  Karakter > kilitli şapka atlandı
+GEÇTİ  Karakter > sekme Yüz / Göz
+GEÇTİ  Karakter > mini saç ikonu (Dağınık)
+GEÇTİ  Karakter > ten rengi şeridi
+GEÇTİ  Karakter > sakal seçici
+GEÇTİ  Karakter > değer kutusuna dokunma (alt giyim)
+GEÇTİ  Karakter > Kişilik: Savaşçı
+GEÇTİ  Karakter > Ses Test Et
+GEÇTİ  Karakter > ses tonu
+GEÇTİ  Karakter > Rastgele (kilitli görünüm yok)
+GEÇTİ  Karakter > Kaydet ve Oyna: başlangıç eşyası verildi, pencere kapandı
+GEÇTİ  Karakter > Kapat değişikliği geri alır
+GEÇTİ  v0.5.0 pencereleri kapandı
+GEÇTİ  Yaratıcı düğmesi diğer modlarda gizli
+GEÇTİ  Yaratıcı düğmesi görünür
+GEÇTİ  Yaratıcı menü açıldı
+GEÇTİ  Yaratıcı envanter > kategori weapons
+GEÇTİ  Yaratıcı envanter > kategori creatures
+GEÇTİ  Yaratıcı envanter > kategori npcs
+GEÇTİ  Yaratıcı envanter > kategori structures
+GEÇTİ  Yaratıcı envanter > kategori blocks
+GEÇTİ  Yaratıcı envanter > arama
+GEÇTİ  Yaratıcı envanter > önizleme
+GEÇTİ  Yaratıcı envanter > eşya alındı
+GEÇTİ  Yaratıcı menü > sekme tools
+GEÇTİ  Yaratıcı menü > sekme time
+GEÇTİ  Yaratıcı menü > sekme life
+GEÇTİ  Yaratıcı menü > sekme gen
+GEÇTİ  Zaman > Gece
+GEÇTİ  Zaman > Durdur
+GEÇTİ  Hava > Yağmur
+GEÇTİ  Hava > Doğal akış
+GEÇTİ  Uçuş aç
+GEÇTİ  Uçuş kapat
+GEÇTİ  Araçlar > araç seçildi (henüz onaylanmadı)
+GEÇTİ  Araç seçilince menü kapanır ve araç çubuğu görünür
+GEÇTİ  Araç > Vur ile su eklendi
+GEÇTİ  Araç çubuğu > Geri Al
+GEÇTİ  Araç çubuğu > Yinele
+GEÇTİ  Araç çubuğu > Bitir
+GEÇTİ  v1.0.0 Evcil Hayvanlar penceresi
+GEÇTİ  Evcil hayvan > Aksesuar sekmesi
+GEÇTİ  Aksesuar takıldı (heybe, tasma, fular)
+GEÇTİ  Aksesuar çıkarıldı (tasma)
+GEÇTİ  v1.0.0 pencere kapandı
+GEÇTİ  Orman yangını başladı
+GEÇTİ  Mantar mağarası bulundu
+GEÇTİ  2. katmana inildi (mantar mağarası)
+GEÇTİ  Terk edilmiş maden koridoru bulundu
+GEÇTİ  Yüzeye dönüldü
+GEÇTİ  v1.1.0: büyü bilinmezken büyü çubuğu gizli
+GEÇTİ  v1.1.0: Kullan ile büyü kitabı okundu
+GEÇTİ  v1.1.0: büyü çubuğu göründü
+GEÇTİ  v1.1.0: hızlı yuvaya dokununca büyü yapıldı (mana harcandı)
+GEÇTİ  v1.1.0: Büyü Kitabı açıldı
+GEÇTİ  v1.1.0: Büyü Kitabı > Buz sekmesi
+GEÇTİ  v1.1.0: Büyü Kitabı > geliştirme seçildi
+GEÇTİ  v1.1.0: Büyü Kitabı > hızlı yuvaya atama
+GEÇTİ  v1.1.0: silah tutunca Güçlü düğmesi göründü
+GEÇTİ  v1.1.0: Güçlü saldırı (tek dokunuş)
+GEÇTİ  v1.1.0: Hedef düğmesi kilitledi
+GEÇTİ  v1.1.0: Çanta > Savaş penceresi
+GEÇTİ  v1.1.0: Savaş > Uzmanlık
+GEÇTİ  v1.1.0: Savaş > Rün takıldı (tek dokunuş)
+GEÇTİ  v1.1.0 pencereleri kapandı
+GEÇTİ  Doku paketi oyunda: klasik
+GEÇTİ  Doku paketi oyunda: dogal
+GEÇTİ  Doku paketi oyunda: gercekci
+GEÇTİ  Doku paketi oyunda: retro
+GEÇTİ  Doku paketi oyunda: cizgi
+GEÇTİ  Doku paketi oyunda: kiyamet
+GEÇTİ  Doku paketi oyunda: pastel
+GEÇTİ  Doku paketi oyunda: minimalist
+GEÇTİ  Doku paketi oyunda: vahsi
+GEÇTİ  Doku paketi oyunda: bit8
+GEÇTİ  Doku paketi oyunda: gunduz
+GEÇTİ  Doku paketi oyunda: gece
+GEÇTİ  Doku paketi oyunda: bit8_8
+GEÇTİ  Doku paketi oyunda: retro_32
+GEÇTİ  Doku paketi oyunda: gercekci_48
+GEÇTİ  Doku paketi oyunda: cizgi_64
+GEÇTİ  64×64 paket 4× yoğunlukta yüklendi
+GEÇTİ  Arayüz teması Kıyamet (oyun sürüyor)
+GEÇTİ  Arayüz teması Klasik'e döndü
+GEÇTİ  Tema gercekci: HUD yeni temada (eski görsel kalmadı)
+GEÇTİ  Tema gercekci: HUD düğmeleri kaymadı
+GEÇTİ  Tema retro: HUD yeni temada (eski görsel kalmadı)
+GEÇTİ  Tema retro: HUD düğmeleri kaymadı
+GEÇTİ  Tema cizgi: HUD yeni temada (eski görsel kalmadı)
+GEÇTİ  Tema cizgi: HUD düğmeleri kaymadı
+GEÇTİ  Tema kiyamet: HUD yeni temada (eski görsel kalmadı)
+GEÇTİ  Tema kiyamet: HUD düğmeleri kaymadı
+GEÇTİ  Tema pastel: HUD yeni temada (eski görsel kalmadı)
+GEÇTİ  Tema pastel: HUD düğmeleri kaymadı

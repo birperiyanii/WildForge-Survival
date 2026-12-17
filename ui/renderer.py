@@ -166,21 +166,29 @@ class WorldView(Widget):
             tint = (tint[0] * k[0], tint[1] * k[1], tint[2] * k[2])
         m = max(tint)
         trgba = (tint[0] / m, tint[1] / m, tint[2] / m, 1)          # v0.5.0 mevsim rengi
+        snow = g.snow_level() if hasattr(g, "snow_level") else 0.0    # v1.1.1 zeminde gerçek kar
+        snow = round(snow * 3) / 3.0                                   # 4 kademe: doku önbelleği az yenilensin
+        frozen = bool(hasattr(g, "frozen_water") and g.frozen_water() and not getattr(g, "depth", 0))
+        if (snow, frozen) != getattr(self, "_snow_key", (0.0, False)):
+            self._snow_key = (snow, frozen)
+            self.chunk_tex = {}
+        if snow > 0:
+            trgba = (1, 1, 1, 1)                                       # karda mevsim tonu karı boyamasın
         for cy in range(cy0, cy1 + 1):
             for cx in range(cx0, cx1 + 1):
                 key = (cx, cy)
                 tex = self.chunk_tex.get(key)
                 if tex is None and built < 2:
-                    tex = build_chunk_texture(w, cx, cy)
+                    tex = build_chunk_texture(w, cx, cy, snow, frozen)
                     self.chunk_tex[key] = tex
                     built += 1
                 if tex is not None:
                     tp.draw(tex, cx * cs, cy * cs, cs, cs, trgba)
                 else:
                     tp.draw(self.sprites.white, cx * cs, cy * cs, cs, cs, (0.3, 0.45, 0.25, 1))
-        if hasattr(g, "season") and g.climate() == "temperate" and g.season == "winter":     # kırağı/kar örtüsü
+        if hasattr(g, "season") and g.climate() == "temperate" and g.season == "winter":     # kırağı (hafif)
             tp.draw(self.sprites.white, cx0 * cs, cy0 * cs, (cx1 - cx0 + 1) * cs, (cy1 - cy0 + 1) * cs,
-                    (0.92, 0.95, 1.0, 0.22))
+                    (0.92, 0.95, 1.0, 0.08))
         tp.end()
         if len(self.chunk_tex) > 80:      # bellek: uzaktaki dokuları bırak
             pcx, pcy = (cx0 + cx1) // 2, (cy0 + cy1) // 2

@@ -159,10 +159,63 @@ def _tile_name(world, tx, ty, t):
     return TILE_NAMES.get(t, "grass")
 
 
-def build_chunk_texture(world, cx, cy):
-    """Bir chunk'ın zeminini 256×256 piksellik tek dokuya dizer."""
+SNOWY_TILES = ("grass", "forest", "meadow", "leaves", "moss", "rocky", "mud")   # ılıman kara karoları
+_SNOW_CACHE = {}
+
+
+def _snow_px(r, g, b, a, k, h):
+    """Bir pikseli kar ile örter: k (0..1) örtü oranı, h piksel karması (0..1). Kar beyazı hafif mavi gölgeli."""
+    if a == 0 or h > k:
+        return r, g, b, a
+    lum = (r * 3 + g * 6 + b) / 10.0
+    shade = 226 + int(28 * min(1.0, lum / 160.0))         # karonun ışık-gölgesi karda da kalır
+    return min(255, shade), min(255, shade + 4), min(255, shade + 12), a
+
+
+def _ice_px(r, g, b, a):
+    return min(255, (r + 170) // 2), min(255, (g + 205) // 2), min(255, (b + 228) // 2), a
+
+
+def snow_tiles(level, frozen=False):
+    """v1.1.1: ılıman kışta karolar gerçekten karla örtülür (önceden yalnız ince beyaz katman vardı).
+    level 0..1 (kar örtüsü), frozen: göl ve dereler donar. Sonuç önbellekte tutulur."""
+    key = (round(level, 2), bool(frozen), id(_load_tiles()))
+    t = _SNOW_CACHE.get(key)
+    if t is not None:
+        return t
+    base = _load_tiles()
+    out = dict(base)
+    if level > 0:
+        for name in SNOWY_TILES:
+            if name not in base:
+                continue
+            vs = []
+            for vi, rows in enumerate(base[name]):
+                new = []
+                for ry, row in enumerate(rows):
+                    ba = bytearray(row)
+                    for px in range(len(ba) // 4):
+                        h = (((px // 2) * 73856093) ^ ((ry // 2) * 19349663) ^ (vi * 83492791)) % 1000 / 1000.0
+                        ba[px * 4:px * 4 + 4] = bytes(_snow_px(ba[px * 4], ba[px * 4 + 1], ba[px * 4 + 2],
+                                                               ba[px * 4 + 3], level, h))
+                    new.append(bytes(ba))
+                vs.append(new)
+            out[name] = vs
+    if frozen:
+        for name in ("water", "water_edge"):
+            if name in base:
+                out[name] = [[bytes(b for i in range(0, len(row), 4) for b in _ice_px(*row[i:i + 4]))
+                              for row in rows] for rows in base[name]]
+    if len(_SNOW_CACHE) > 8:
+        _SNOW_CACHE.clear()
+    _SNOW_CACHE[key] = out
+    return out
+
+
+def build_chunk_texture(world, cx, cy, snow=0.0, frozen=False):
+    """Bir chunk'ın zeminini 256×256 piksellik tek dokuya dizer. v1.1.1: snow/frozen kış görünümü."""
     from .tileblend import chunk_rows       # biyomlar arası yumuşak geçiş
-    tiles = _load_tiles()
+    tiles = snow_tiles(snow, frozen) if (snow > 0 or frozen) else _load_tiles()
     x0, y0 = cx * CHUNK, cy * CHUNK
     buf = chunk_rows(x0, y0, CHUNK, TPX, tiles, lambda tx, ty: _tile_name(world, tx, ty, world.tile_at(tx, ty)))
     size = CHUNK * TPX

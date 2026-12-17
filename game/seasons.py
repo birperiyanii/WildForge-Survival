@@ -217,6 +217,21 @@ class SeasonMixin:
                 r = max(r, w["rain"] * 0.8)
         return r
 
+    def snow_level(self):
+        """v1.1.1: ılıman iklimde zemindeki kar örtüsü (0..1). Kışın ilk günlerinde birikir, ilkbaharın ilk
+        gününde erir. Kar yağarken biraz daha artar. Soğuk biyomların zaten karlı dokuları vardır."""
+        if getattr(self, "depth", 0) > 0 or self.climate() != "temperate":
+            return 0.0
+        d = self.season_day()
+        if self.season == "winter":
+            lv = min(1.0, 0.35 + 0.25 * (d - 1))
+            if self.snowing():
+                lv = min(1.0, lv + 0.2)
+            return lv
+        if self.season == "spring" and d == 1:
+            return 0.3
+        return 0.0
+
     def snowing(self):
         w = self.weather()
         if w and w.get("snow"):

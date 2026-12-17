@@ -23,6 +23,8 @@ CAT_HELP = {
     "gen": "Dünya üretimini değiştirir ve dünya oluştuktan sonra değişmez. Her dünya bütün biyomları içermez.",
     "rules": "Zaman, hava, mevsim, canlı ve boss kuralları. Modun kimliği (ör. kalıcı ölüm) korunur.",
     "hard": "Sıcaklık, çevresel tehlike ve boss zorluğu çarpanları.",
+    "cheats": "Hileler: envanteri koru, cesetten eşyaları geri alma, seyirci modu (Duraklat menüsünden açılır). "
+              "Acımasız modda yoktur.",
 }
 from game import market as M
 from .hud import PANEL_BORDER, panel_bg

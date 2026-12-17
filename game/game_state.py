@@ -64,10 +64,11 @@ DIRS = {"up": (0, 1), "down": (0, -1), "left": (-1, 0), "right": (1, 0)}
 
 
 from .deep_sleep import DeepSleepMixin                                      # v1.1.0
+from .ghost import GhostMixin                                               # v1.1.1
 
 class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, VillageMixin, SeasonMixin, FarmMixin,
            FishingMixin, ExploreMixin, ProgressMixin, TransportMixin, CreativeMixin, PetGearMixin, CoopMixin, WildfireMixin,
-           CharacterMixin, CombatExtMixin, MagicMixin, CombatAdvMixin, DeepSleepMixin):
+           CharacterMixin, CombatExtMixin, MagicMixin, CombatAdvMixin, DeepSleepMixin, GhostMixin):
     def __init__(self, seed=None, mode="infinite", name=None, options=None):
         self.seed = parse_seed(seed)
         self.mode = mode if mode in MODES else "infinite"
@@ -142,6 +143,7 @@ class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, Villa
         self._comfort_best = int(data.get("comfort_best", 0))
         self._meteor_day = int(data.get("meteor_day", 0))
         self._init_deep_sleep(data.get("deep_sleep"))        # v1.1.0
+        self.ghost_mode, self._spec_return, self._ghost_warn_t = None, None, -9.0     # v1.1.1 hayalet/seyirci
 
     def v050_dump(self):
         return {"seasons": self.seasons_dump(), "progress": self.progress_dump(),
@@ -265,6 +267,9 @@ class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, Villa
     # ================================================================ güncelleme
     def update(self, dt, mx=0.0, my=0.0, run=False):
         dt = min(dt, 0.1)
+        if getattr(self.player, "ghost", False):          # v1.1.1 hayalet (Acımasız ölüm) / seyirci (hile)
+            self.ghost_update(dt, mx, my, run)
+            return
         if self.dead:
             return
         self.play_time += dt
@@ -514,7 +519,7 @@ class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, Villa
         e = self.health.effects
         if not self.rules["needs"]:
             p.hunger = p.thirst = 100.0   # Barışçıl / Yaratıcı: ihtiyaç baskısı yok
-            if p.health < p.max_health:
+            if p.health < p.max_health and self.rules.get("natural_regen", True):
                 p.health = min(p.max_health, p.health + C.REGEN_RATE * dt)
             return
         if self.deep_sleep_tick(dt):                  # v1.1.0: derin uykuda açlık ve susuzluk düşmez
@@ -537,7 +542,7 @@ class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, Villa
                 rate *= 3
             if self.warm:
                 rate += 0.3
-            if e["regen"] > 0:
+            if e["regen"] > 0 and self.rules.get("natural_regen", True):     # v1.1.1 dünya kuralı
                 p.health = min(p.max_health, p.health + rate * dt)
         for key, val, text in (("hunger", p.hunger, "Çok acıktın! Bir şeyler ye."),
                                ("thirst", p.thirst, "Çok susadın! Su iç.")):
@@ -626,9 +631,77 @@ class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, Villa
         self.dead = True
         self.death_cause = self.player.last_damage or "Bilinmeyen"
         self.game_over = bool(self.rules["permadeath"])   # Acımasız: macera biter
+        if not self.game_over and not self.rules.get("creative") and not self.rules.get("keep_inventory"):
+            self._drop_corpse()                           # v1.1.1: envanter cesette kalır (Hileler kapalıyken)
         self.journal_event("Öldün (%s)" % self.death_cause)
         self.open_chest = None
         self.interact_held = False
+
+    def _drop_corpse(self):
+        """v1.1.1 (kullanıcı kararı): ölünce envanter öldüğün yerde bir cesette kalır; cesede dokununca geri
+        alınır. Hileler > "Cesetten eşyaları geri alma" kapalıysa eşyalar kaybolur. Kuşanılan ekipman üstünde
+        kalır. Hileler > "Envanteri koru" açıksa hiçbir şey düşmez."""
+        inv = self.inventory
+        items = [list(s) for s in inv.slots if s]
+        if not items:
+            return None
+        for i in range(inv.size):
+            inv.slots[i] = None
+        inv._changed()
+        if not self.rules.get("corpse_loot", True):
+            self.journal_event("Eşyalar kayboldu (cesetten geri alma kapalı).")
+            return None
+        p = self.player
+        w = self.world
+        tx, ty = int(p.x // TILE), int(p.y // TILE)
+        spot = None
+        for r in range(0, 4):
+            for dy in range(-r, r + 1):
+                for dx in range(-r, r + 1):
+                    x, y = tx + dx, ty + dy
+                    if w.obj_at(x, y) is None and w.tile_at(x, y) not in (WATER, DEEP, LAVA):
+                        spot = (x, y)
+                        break
+                if spot:
+                    break
+            if spot:
+                break
+        if spot is None:                                   # her yer dolu/su: eşyalar yere düşer
+            for s in items:
+                w.spawn_drop(s, p.x, p.y, delay=0.5)
+            return None
+        o = w.place("corpse", spot[0], spot[1])
+        o["data"]["items"] = items
+        o["data"]["day"] = self.day
+        self.journal_event("Eşyaların öldüğün yerde, cesette kaldı (%d, %d)." % (spot[0], spot[1]))
+        try:
+            self.add_marker("Ceset", "custom", spot[0], spot[1])
+        except Exception:
+            pass
+        return o
+
+    def _loot_corpse(self, obj):
+        """Cesede dokununca eşyalar envantere; sığmayanlar cesette kalır. Boşalınca ceset kaybolur."""
+        left = []
+        got = 0
+        for s in obj["data"].get("items", []):
+            if not s:
+                continue
+            n0 = s[1]
+            rest = self.inventory.add_slot(list(s))
+            got += n0 - rest
+            if rest > 0:
+                s2 = list(s)
+                s2[1] = rest
+                left.append(s2)
+        obj["data"]["items"] = left
+        if left:
+            self.msg("Cesetten eşyalarını aldın; çantan dolu, kalanlar cesette.", 3)
+        else:
+            self.world.remove_object(obj)
+            self.msg("Cesetteki bütün eşyalarını geri aldın.", 3)
+        self.sound("pickup")
+        return got
 
     def respawn(self):
         """Infinite Survival: aynı dünyada doğ, envanter ve dünya korunur."""
@@ -706,6 +779,8 @@ class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, Villa
 
     def interact(self):
         """Etkileşim / vuruş butonu."""
+        if getattr(self.player, "ghost", False) and self.ghost_blocked():   # v1.1.1 hayalet/seyirci
+            return None
         p = self.player
         if self.dead or p.action_cd > 0:
             return
@@ -969,6 +1044,10 @@ class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, Villa
         w = self.world
         now = self.play_time
         cx, cy = (obj["tx"] + 0.5) * TILE, (obj["ty"] + 0.5) * TILE
+        if k == "corpse":                                   # v1.1.1 ceset: eşyaları geri al
+            self._loot_corpse(obj)
+            self.interact_held = False
+            return
         if k.startswith("v_"):
             self._interact_village(obj)
             return
@@ -1115,6 +1194,8 @@ class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, Villa
     # ================================================================ kullanma
     def use_selected(self):
         """'Kullan' butonu: yiyecek ye, yapı yerleştir, araçla vur."""
+        if getattr(self.player, "ghost", False) and self.ghost_blocked():   # v1.1.1 hayalet/seyirci
+            return False
         it = self.selected_item()
         if it is None:
             self.interact()
@@ -1279,6 +1360,8 @@ class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, Villa
         return True
 
     def drop_slot(self, idx, n=1):
+        if getattr(self.player, "ghost", False) and self.ghost_blocked():   # v1.1.1 hayalet/seyirci
+            return False
         res = self.inventory.remove_from_slot(idx, n)
         if res:
             fx, fy = self.front_point(22)
@@ -1361,6 +1444,8 @@ class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, Villa
 
     def craft(self, rid):
         """Malzemeleri hemen düşer ve tarifi üretim kuyruğuna ekler."""
+        if getattr(self.player, "ghost", False) and self.ghost_blocked():   # v1.1.1 hayalet/seyirci
+            return False
         st = self.craft_status(rid)
         if st != "ok":
             self.msg({"station": "Bu tarif için %s yanında olmalısın." % STATIONS[RECIPE_BY_ID[rid]["station"]]["name"]
@@ -1496,6 +1581,9 @@ class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, Villa
 
     def sleep(self, bed):
         p = self.player
+        if not self.rules.get("sleep_skip", True):           # v1.1.1 dünya kuralı: geceyi uyuyarak atlama kapalı
+            self.msg("Bu dünyada geceyi uyuyarak atlamak kapalı (yatak yine de doğma noktası).", 3)
+            return False
         for a in self.animals.animals:
             if a.kind == "wolf" and math.hypot(a.x - p.x, a.y - p.y) < 350:
                 self.msg("Yakında tehlike varken uyuyamazsın!", 2.5)
@@ -1722,6 +1810,8 @@ class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, Villa
         return kind, tx, ty, ok, reason, self.build["rot"]
 
     def build_confirm(self):
+        if getattr(self.player, "ghost", False) and self.ghost_blocked():   # v1.1.1 hayalet/seyirci
+            return False
         prev = self.build_preview()
         if not prev:
             return False
@@ -2093,7 +2183,16 @@ class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, Villa
 
     def to_save(self):
         with self.acting(self.host_actor):
-            d = self._to_save()
+            p = self.player
+            spec = getattr(self, "ghost_mode", None) == "spectator" and getattr(self, "_spec_return", None)
+            if spec:                                  # v1.1.1: seyirciyken kayıt, seyirciye geçilen yeri yazar
+                keep = (p.x, p.y)
+                p.x, p.y = spec[0], spec[1]
+            try:
+                d = self._to_save()
+            finally:
+                if spec:
+                    p.x, p.y = keep
         guests = dict(getattr(self, "saved_guests", {}))
         for a in self.guests.values():
             guests[a.name] = self.guest_dump(a)

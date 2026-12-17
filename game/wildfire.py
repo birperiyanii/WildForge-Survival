@@ -104,6 +104,8 @@ class WildfireMixin:
         return True
 
     def _fire_spread(self, o):
+        if not self.rules.get("fire_spread", True):       # v1.1.1 dünya kuralı: Ateş yayılımı kapalı
+            return
         w = self.world
         cand = []
         for y in range(o["ty"] - SPREAD_R, o["ty"] + SPREAD_R + 1):

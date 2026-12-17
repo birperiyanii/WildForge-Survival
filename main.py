@@ -644,7 +644,11 @@ class GameScreen(Screen):
                 from ui.multiplayer import HostPanel
                 self.open_panel(HostPanel(self))
         if self.panel is None:
-            if g.dead:
+            if g.dead and getattr(g.player, "ghost", False):
+                pass                                          # v1.1.1 hayalet: ölüm penceresi yeniden açılmaz
+            elif g.dead and g.rules.get("instant_respawn") and not g.game_over:
+                g.respawn()                                   # v1.1.1 Hemen yeniden doğma
+            elif g.dead:
                 if g.build is not None:
                     self.toggle_build(False)
                 if g.game_over and self.world_id:

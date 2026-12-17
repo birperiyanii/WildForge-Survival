@@ -453,6 +453,8 @@ class MagicMixin:
         return None
 
     def cast_spell(self, sid, tx=None, ty=None):
+        if getattr(self.player, "ghost", False) and self.ghost_blocked():   # v1.1.1 hayalet/seyirci
+            return False
         err = self.cast_check(sid)
         if err:
             self.msg(err, 1.5)

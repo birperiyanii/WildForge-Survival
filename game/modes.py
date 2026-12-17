@@ -169,8 +169,10 @@ CATEGORIES = (
     ("basic", "Temel", ("difficulty", "needs_rate", "resources", "start_kit", "start_coins", "start_time",
                         "start_season", "map_reveal")),
     ("rules", "Dünya Kuralları", ("creatures", "weather_freq", "seasons", "day_cycle", "time_speed", "nights",
-                                   "bosses", "hostile_opt", "needs_opt", "tame_speed")),
+                                   "bosses", "hostile_opt", "needs_opt", "tame_speed", "fire_spread", "tnt",
+                                   "mob_loot", "natural_regen", "sleep_skip", "instant_respawn", "friendly_fire")),
     ("hard", "Zorluk", ("temp_effects", "hazards", "boss_diff")),
+    ("cheats", "Hileler", ("keep_inventory", "corpse_loot", "spectator")),
 )
 WORLDGEN_KEYS = ("start_biomes", "only_biome", "villages", "biome_size", "rare_biomes", "structures",
                  "special_sites", "ore_amount", "tree_density")
@@ -180,11 +182,26 @@ WORLDGEN_CATEGORIES = (
 )
 BASE_MODES = ("infinite", "brutal", "peaceful", "apocalypse", "creative")
 # bir ayar o modda anlamsızsa gizlenir (mod kimliği korunur)
+# v1.1.1 yeni dünya kuralları ve Hileler (kullanıcı kararları 2026-12-17)
+V111 = (
+    ("fire_spread", "Ateş yayılımı", ONOFF, "on"),
+    ("tnt", "TNT patlamaları", ONOFF, "on"),
+    ("mob_loot", "Mob ganimeti", ONOFF, "on"),
+    ("natural_regen", "Doğal can yenilenmesi", ONOFF, "on"),
+    ("sleep_skip", "Geceyi uyuyarak atlama", ONOFF, "on"),
+    ("instant_respawn", "Hemen yeniden doğma", ONOFF, "off"),
+    ("friendly_fire", "Dost ateşi (çok oyunculu)", ONOFF, "off"),
+    ("keep_inventory", "Envanteri koru", ONOFF, "off"),
+    ("corpse_loot", "Cesetten eşyaları geri alma", ONOFF, "on"),
+    ("spectator", "Seyirci modu", ONOFF, "off"),
+)
+CHEAT_KEYS = ("keep_inventory", "corpse_loot", "spectator")
 HIDE_IN = {
     "creative": {"difficulty", "needs_rate", "resources", "start_kit", "start_coins", "nights", "temp_effects",
-                 "hazards", "boss_diff", "hostile_opt", "needs_opt"},
+                 "hazards", "boss_diff", "hostile_opt", "needs_opt", "keep_inventory", "corpse_loot",
+                 "natural_regen", "instant_respawn"},
     "peaceful": {"difficulty", "boss_diff", "hostile_opt", "needs_opt", "needs_rate", "temp_effects"},
-    "brutal": {"hostile_opt", "needs_opt"},
+    "brutal": {"hostile_opt", "needs_opt", "keep_inventory", "corpse_loot", "spectator", "instant_respawn"},
     "apocalypse": {"hostile_opt", "needs_opt"},
     "infinite": set(),
     "custom": set(),
@@ -220,14 +237,15 @@ def start_biome_pool(opts):
     return v or None
 
 
-ALL_OPTIONS = CUSTOM + WORLD_CUSTOM + V060 + V100
+ALL_OPTIONS = CUSTOM + WORLD_CUSTOM + V060 + V100 + V111
 CUSTOM_DEFAULTS = {k: d for k, _, _, d in ALL_OPTIONS}
 PRESET_KEYS = tuple(k for k, _, _, _ in CUSTOM)                 # "Dünyayı Özelleştir" (her mod)
 WORLD_KEYS = tuple(k for k, _, _, _ in WORLD_CUSTOM)            # Özelleştirilmiş Dünya modu
 # Kayıtlı dünyada güvenle değiştirilebilen (dünyayı bozmayan) ayarlar
 EDIT_KEYS = ("difficulty", "needs_rate", "nights", "hostile_opt", "needs_opt",        # v1.0.0: + dünyayı bozmayan
              "creatures", "weather_freq", "seasons", "day_cycle", "time_speed", "bosses", "temp_effects",
-             "hazards", "boss_diff", "tame_speed")
+             "hazards", "boss_diff", "tame_speed", "fire_spread", "tnt", "mob_loot", "natural_regen",
+             "sleep_skip", "instant_respawn", "friendly_fire", "keep_inventory", "corpse_loot", "spectator")
 
 
 def edit_keys_for(mode):
@@ -291,8 +309,14 @@ def rules_for(mode, overrides=None):
     r["temp_mult"] *= {"mild": 0.6, "harsh": 1.4}.get(o.get("temp_effects"), 1.0)
     r["hazard_mult"] *= {"mild": 0.6, "harsh": 1.5}.get(o.get("hazards"), 1.0)
     r["boss_mult"] *= {"easy": 0.75, "hard": 1.35}.get(o.get("boss_diff"), 1.0)
+    for k in ("fire_spread", "tnt", "mob_loot", "natural_regen", "sleep_skip"):     # v1.1.1 (varsayılan açık)
+        r[k] = o.get(k) != "off"
+    for k in ("instant_respawn", "friendly_fire", "keep_inventory", "spectator"):  # v1.1.1 (varsayılan kapalı)
+        r[k] = o.get(k) == "on"
+    r["corpse_loot"] = o.get("corpse_loot") != "off"
     if mode == "brutal":
         r["permadeath"] = True                          # hiçbir ayar kalıcı ölümü kaldıramaz
+        r["keep_inventory"] = r["spectator"] = r["instant_respawn"] = False
     if mode == "peaceful":
         r["hostile"] = False
     return r

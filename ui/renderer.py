@@ -324,7 +324,7 @@ class WorldView(Widget):
                 drawables.append((b.y - b.radius, 3, b))
         drawables.append((p.y - p.radius, 2, p))
         for rp in getattr(g, "remote_players", {}).values():        # çok oyunculu: diğer oyuncu
-            if rp.layer == getattr(g, "depth", 0):
+            if rp.layer == getattr(g, "depth", 0) and not getattr(rp, "ghost", False):    # v1.1.1 hayalet görünmez
                 drawables.append((rp.y - rp.radius, 4, rp))
         drawables.sort(key=lambda d: -d[0])
 
@@ -780,6 +780,8 @@ class WorldView(Widget):
         tex = self.sprites.tex["player_%s_%d" % (p.dir, f)]
         blink = p.invuln > 0 and int(p.invuln * 8) % 2 == 0
         rgba = (1, 0.6, 0.6, 1) if p.hurt_flash > 0 else (1, 1, 1, 0.5 if blink else 1)
+        if getattr(p, "ghost", False):                    # v1.1.1 hayalet / seyirci: yarı saydam, mavimsi
+            rgba = (0.75, 0.85, 1.0, 0.42)
         g = p if remote else self.game          # uzak oyuncu: kendi eşyası/ekipmanı (RemoteAvatar)
         if remote:
             rgba = (0.75, 0.88, 1.0, 0.45) if not p.connected else ((1, 0.6, 0.6, 1) if p.hurt_flash > 0

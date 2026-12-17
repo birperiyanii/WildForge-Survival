@@ -527,6 +527,8 @@ class CombatAdvMixin:
 
     # ------------------------------------------------ güçlü saldırı
     def power_attack(self):
+        if getattr(self.player, "ghost", False) and self.ghost_blocked():   # v1.1.1 hayalet/seyirci
+            return False
         p = self.player
         it, s = self.weapon()
         if not it:

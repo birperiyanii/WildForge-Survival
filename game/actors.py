@@ -20,7 +20,7 @@ PER_PLAYER = ("player", "inventory", "health", "hotbar_index", "equipment", "buf
               "_biome", "_gas_t", "_warned", "spawn_bed", "mount", "ui_request", "fishing", "last_attacker", "boat",
               "pstatus", "ammo_sel", "mana", "spells", "quick", "spell_cd", "ward", "spell_buffs",
               "mana_cd", "spec_xp", "_block_t0", "_counter_t", "bash_cd", "power_cd", "lock_uid",   # v1.1.0
-              "ds_free", "ds_on", "ds_idle")
+              "ds_free", "ds_on", "ds_idle", "ghost_mode", "_spec_return", "_ghost_warn_t")   # v1.1.1
 
 
 class Actor:
@@ -64,7 +64,8 @@ class ActorMixin:
                    "pstatus": {}, "ammo_sel": {}, "mana": 60.0, "spells": {}, "quick": [None] * 4,
                    "spell_cd": {}, "ward": [0.0, 0.0], "spell_buffs": {}, "mana_cd": 0.0,
                    "spec_xp": {}, "_block_t0": -9.0, "_counter_t": 0.0, "bash_cd": 0.0, "power_cd": 0.0,
-                   "lock_uid": None, "ds_free": 3, "ds_on": False, "ds_idle": 0.0})
+                   "lock_uid": None, "ds_free": 3, "ds_on": False, "ds_idle": 0.0,
+                   "ghost_mode": None, "_spec_return": None, "_ghost_warn_t": -9.0})
         a.state = st
         # Health nesnesi oyuna bağlı (Game referansı); ortak oyun nesnesiyle oluşturulur
         st["health"] = Health(self)

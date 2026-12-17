@@ -392,6 +392,8 @@ class CombatMixin:
             drops["hide"] = drops.get("hide", 0) + 1
         if a.age == "baby":
             drops = {k: 1 for k in drops if k == "raw_meat"}
+        if not self.rules.get("mob_loot", True):            # v1.1.1 dünya kuralı: Mob ganimeti kapalı
+            drops = {}
         self.drop_items(drops, a.x, a.y)
         self._journal_mark("creatures", a.kind)
         self.quest_event("kill", a.kind)
@@ -533,6 +535,8 @@ class CombatMixin:
 
     # ================================================================ kaçınma / savunma
     def dodge(self, mx=0.0, my=0.0):
+        if getattr(self.player, "ghost", False) and self.ghost_blocked():   # v1.1.1 hayalet/seyirci
+            return False
         p = self.player
         if self.dodge_cd > 0 or self.dead or self.ride:
             return False

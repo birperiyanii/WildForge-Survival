@@ -57,6 +57,7 @@ OBJ_SPECS = {
     "wood_wall":  {"hp": 20, "block": True},
     "wood_door":  {"hp": 15, "block": True},
     "chest":      {"hp": 10, "block": True},
+    "corpse":     {"hp": 999, "block": False},       # v1.1.1 ölünce eşyaların kaldığı ceset
     "workbench":  {"hp": 15, "block": True},
     "wood_roof":  {"hp": 10, "block": False, "roof": True},
     "bed":        {"hp": 10, "block": True},

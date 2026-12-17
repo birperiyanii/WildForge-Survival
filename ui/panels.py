@@ -871,11 +871,13 @@ class DeathPanel(ModalView):
         self.best_lbl.text_size = self.best_lbl.size
         # düğmeler
         if over:
-            nb = place(IconButton("dash", "Yeni Koşu", kind="green"), 248, 494, 374, 78)
+            nb = place(IconButton("dash", "Yeni Koşu", kind="green"), 248, 494, 248, 78)
             nb.bind(on_release=lambda *a: self._new_run())
-            mb = place(IconButton("house", "Ana Menü", kind="red"), 658, 494, 374, 78)
+            gb = place(IconButton("eye", "Hayalet Ol", kind="wood"), 516, 494, 248, 78)   # v1.1.1
+            gb.bind(on_release=lambda *a: self._ghost())
+            mb = place(IconButton("house", "Ana Menü", kind="red"), 784, 494, 248, 78)
             mb.bind(on_release=lambda *a: self._go())
-            self.btn_new_run = nb
+            self.btn_new_run, self.btn_ghost = nb, gb
         else:
             rb = place(IconButton("sprout", "Yeniden Doğ", kind="green"), 248, 494, 248, 78)
             rb.bind(on_release=lambda *a: self._go())
@@ -915,6 +917,11 @@ class DeathPanel(ModalView):
         self.game.respawn()
         self.dismiss()
         self.screen.end_adventure()
+
+    def _ghost(self):
+        """v1.1.1 Acımasız: hayalet olarak dünyayı izle (sıfır etkileşim, engellerden geçer)."""
+        if self.game.enter_ghost():
+            self.dismiss()
 
     def _go(self):
         if self.game.game_over:

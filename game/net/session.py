@@ -99,6 +99,7 @@ class RemoteAvatar:
         self.health = float(d.get("hp", self.health))
         self.max_health = float(d.get("mhp", self.max_health))
         self.dead = bool(d.get("dead"))
+        self.ghost = bool(d.get("gh"))
         held = d.get("held")
         self.held = held if held in ITEMS else None
         eq = d.get("eq")
@@ -129,7 +130,8 @@ def avatar_state(g, actor):
         return {"x": round(p.x, 1), "y": round(p.y, 1), "dir": p.dir, "f": [round(p.facing[0], 2), round(p.facing[1], 2)],
                 "mv": bool(p.moving), "hp": round(p.health, 1), "mhp": p.max_health, "dead": bool(g.dead),
                 "held": it, "eq": eq, "blk": bool(g.blocking), "atk": round(getattr(g, "attack_anim", 0), 2),
-                "hurt": round(p.hurt_flash, 2), "acd": round(p.action_cd, 2), "layer": getattr(g, "depth", 0)}
+                "hurt": round(p.hurt_flash, 2), "acd": round(p.action_cd, 2), "layer": getattr(g, "depth", 0),
+                "gh": bool(getattr(p, "ghost", False))}                     # v1.1.1 hayalet/seyirci görünmez
 
 
 def chunk_listing(w, cx, cy):

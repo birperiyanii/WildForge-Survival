@@ -29,7 +29,7 @@ class Player:
         self.damage_log = []      # (miktar, sebep) — oyun döngüsünde işlenir
 
     def damage(self, amount, cause, dtype=None):
-        if self.invuln > 0 or self.health <= 0:
+        if self.invuln > 0 or self.health <= 0 or getattr(self, "ghost", False):    # v1.1.1 hayalet/seyirci
             return False
         mit = getattr(self, "mitigate", None)
         if mit is not None:
@@ -590,8 +590,8 @@ class AnimalManager(EcoMixin):
         """Oyuncu ne kadar yakında ürkütür: hayvanın mizacına ve oyuncunun hızına bağlı."""
         g = self.game
         p = g.player
-        if p.health <= 0 or a.trust:
-            return False                   # güven kazanılmış canlı oyuncudan kaçmaz
+        if p.health <= 0 or a.trust or getattr(p, "ghost", False):
+            return False                   # güven kazanılmış canlı oyuncudan kaçmaz (v1.1.1: hayaleti görmez)
         k = getattr(a, "temper", 1.0) * self.CALM.get(a.kind, 1.0)
         if a.tame > 0:
             k *= max(0.3, 1.0 - 0.22 * a.tame)     # beslendikçe sakinleşir
@@ -794,7 +794,7 @@ class AnimalManager(EcoMixin):
             r = max(r, 420)
         if not g.rules["hostile"] or a.trust:
             r = 0                         # Barışçıl / Yaratıcı ya da güven kazanılmış canlı
-        if p.health > 0 and p.invuln <= 0 and _dist2(a.x, a.y, p.x, p.y) < r * r:
+        if p.health > 0 and p.invuln <= 0 and not getattr(p, "ghost", False) and _dist2(a.x, a.y, p.x, p.y) < r * r:
             a.sleep = False
             self._bite(a)
             return

@@ -450,9 +450,16 @@ class PauseMenu(RefPanel):
                    (491, 186, 406, 155) if client else (491, 186, 406, 122))
         cont.bind(on_release=lambda *a: self.dismiss())
         self.btn_continue = cont
+        spec_ok = not client and (g.rules.get("spectator") or getattr(g, "ghost_mode", None) == "spectator")
         st_ = put(PButton("wood", "gear2", "Ayarlar", 27, 34),
-                  (491, 357, 406, 115) if client else (491, 324, 406, 72))
+                  (491, 357, 406, 115) if client else (491, 324, 262 if spec_ok else 406, 72))
         st_.bind(on_release=lambda *a: self._run(lambda: screen.app.open_settings_panel(screen)))
+        if spec_ok:                                          # v1.1.1 Hileler > Seyirci modu
+            on_ = getattr(g, "ghost_mode", None) == "spectator"
+            sp_ = put(PButton("green" if on_ else "wood", "eye", "Seyirciden Çık" if on_ else "Seyirci", 18, 30,
+                              lay="stack"), (761, 324, 136, 72))
+            sp_.bind(on_release=lambda *a: self._run(g.toggle_spectator))
+            self.btn_spectator = sp_
         if not client:
             can_load = g.mode != "brutal" and sess is None
             sv = put(PButton("wood", "save2", "Kaydet", 21, 36, lay="stack"),

@@ -573,7 +573,7 @@ class Tester(main.WildForgeApp):
                     find(p, text="Ayarlar") is not None)
             yield from self.T(p.tab_btns["beta"])
             yield 0.3
-            self.ok("Ayarlar > Beta: bilgilendirme", find(p, contains="Kirlilik") is not None)
+            self.ok("Ayarlar > Beta: bilgilendirme", find(p, contains="aracı sunucu") is not None)
             yield from self.T(p.tab_btns["mods"])
             yield 0.4
             self.ok("Ayarlar > Modlar açıldı", find(p, contains="Mod") is not None)
@@ -807,6 +807,30 @@ class Tester(main.WildForgeApp):
                     self.ok("Üretim > Yapı sekmesi", cpm.browser.cat == "build")
                     yield from self.T(find(cpm, text="Kapat"))
                     yield 0.5
+                # v1.1.1 Vinç: pencere + "Aşağı gönder" (eşya alt katmandaki vince geçer)
+                from ui.panels import ChestPanel as _ChP
+                g_.unlocked = set(getattr(g_, "unlocked", set())) | {1}
+                ctx_, cty_ = g_.front_tile()
+                old_ = w_.obj_at(ctx_, cty_)
+                if old_ is not None:
+                    w_.remove_object(old_)
+                cr_ = w_.place("crane", ctx_, cty_)
+                inv_ = g_.chest_inventory(cr_)
+                inv_.add("wood", 9)
+                g_.store_chest(cr_, inv_)
+                gs.open_panel(_ChP(gs, cr_))
+                yield 0.8
+                chp = modal()
+                Window.screenshot(name=os.path.join(OUT, "crane_b%s.png" % TAG))
+                self.ok("Vinç penceresi açıldı", chp is not None and find(chp, text="Aşağı gönder") is not None)
+                if chp is not None:
+                    yield from self.T(find(chp, text="Aşağı gönder"))
+                    yield 0.4
+                    o2_ = g_.get_layer(1).obj_at(ctx_, cty_)
+                    self.ok("Vinç > Aşağı gönder", o2_ is not None and g_.chest_inventory(o2_).count("wood") == 9)
+                    yield from self.T(find(chp, text="Kapat"))
+                    yield 0.5
+                w_.remove_object(cr_)
                 yield from self.saved_worlds_check()
                 yield from self.guest_join()
                 self.finish()
@@ -933,6 +957,17 @@ class Tester(main.WildForgeApp):
                 self.tap_xy(vx, vy)
                 yield 0.3
                 self.ok("Harita > İşaret Sil + işarete dokun", len(g.map_markers) == n)
+                yield from self.T(m.btn_mark)                   # v1.1.1 ikinci basış = Tehlike işareti
+                yield 0.2
+                yield from self.T(m.btn_mark)
+                yield 0.2
+                self.tap_xy(vx, vy)
+                yield 0.3
+                self.ok("Harita > Tehlike işareti", any(x["kind"] == "danger" for x in g.map_markers))
+                yield from self.T(m.btn_erase)
+                yield 0.2
+                self.tap_xy(vx, vy)
+                yield 0.3
                 yield from self.T(find(m, text="Beni Göster"))
                 yield 0.2
             if cls == "PauseMenu":

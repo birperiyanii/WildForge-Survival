@@ -132,11 +132,14 @@ def bar_base(W, H):
     return DW * k, DH * k
 
 
-def bar_rect(screen, W, H):
-    """v1.0.0: (genişlik, yükseklik, merkez x, merkez y) — tuş yerleşimi düzeninden."""
+def bar_rect(screen, W, H, lay=None):
+    """v1.0.0: (genişlik, yükseklik, merkez x, merkez y) — tuş yerleşimi düzeninden.
+    v1.1.0: düzenleyicide sürüklenen (henüz kaydedilmemiş) düzen `lay` ile verilir; yoksa kayıtlı düzen."""
     st = screen.app.settings
     sc = SIZE_SCALE.get(st.get("build_size", "normal"), 1.0)
-    lay = screen.layout.get("buildbar") if hasattr(screen, "layout") else None
+    if lay is None:
+        lay = getattr(screen, "_live_layout", None) or (screen.layout if hasattr(screen, "layout") else {})
+        lay = lay.get("buildbar")
     bw, bh = bar_base(W, H)
     if lay:
         cx, cy, ls = lay

@@ -255,6 +255,7 @@ class GameScreen(Screen):
         W, H = self.root.size
         if W < 10:
             return
+        self._live_layout = lay                      # v1.1.0: inşa çubuğu düzenleyicide sürüklenen yere gider
         bs = self.app.settings.get("button_scale", 1.0) * self.app.settings.get("ui_scale", 1.0)
         ts = self.app.settings.get("text_scale", 1.0)
         hidden = self.hidden_keys() if self.edit is None else set()
@@ -297,7 +298,7 @@ class GameScreen(Screen):
                 continue
             if k == "buildbar":                             # v1.0.0: inşa çubuğunun yeri ve boyutu
                 from ui.build import bar_rect
-                bw_, bh_, bcx, bcy = bar_rect(self, W, H)
+                bw_, bh_, bcx, bcy = bar_rect(self, W, H, lay[k])   # v1.1.0: düzenlenen düzen (sürükleme çalışır)
                 w.size = (bw_, bh_)
                 w.center = (bcx, bcy)
                 self._clamp(w, W, H)

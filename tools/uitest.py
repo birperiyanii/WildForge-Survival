@@ -1101,6 +1101,19 @@ class Tester(main.WildForgeApp):
             yield from self.T(find(ed, text="Küçült"))
             yield 0.3
             self.ok("Düzenleyici > inşa çubuğu küçüldü", ed.layout["buildbar"][2] < 1.0)
+            ghost = gs.build_ghost                             # v1.1.0: inşa çubuğu sürüklenince yeri değişir
+            gy0 = ghost.center_y
+            x0, y0 = bm.to_window(*bm.center)
+            tch = UnitTestTouch(x0, y0)
+            tch.touch_down()
+            yield 0.1
+            for i in range(1, 6):
+                tch.touch_move(x0, y0 + gs.root.height * 0.04 * i)
+                yield 0.05
+            tch.touch_up()
+            yield 0.3
+            self.ok("Düzenleyici > inşa çubuğu sürüklenince taşındı", ed.sel == "buildbar" and
+                    ghost.center_y > gy0 + gs.root.height * 0.08)
             try:
                 Window.screenshot(name=os.path.join(OUT, "v100_layout_buildbar%s.png" % TAG))
             except Exception:
@@ -1109,6 +1122,7 @@ class Tester(main.WildForgeApp):
             yield 0.5
             self.ok("Düzenleyici > Kaydet", gs.edit is None and self.settings["layout"]["journal"][2] > 1.0)
             self.ok("İnşa çubuğu düzeni kaydedildi", self.settings["layout"]["buildbar"][2] < 1.0)
+            self.ok("İnşa çubuğunun yeni yeri kaydedildi", self.settings["layout"]["buildbar"][1] > 0.12)
         # gizlenen öğe gerçekten kaybolur
         self.set_setting("hud_hidden", ["journal"])
         yield 0.3

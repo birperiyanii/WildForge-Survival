@@ -1,7 +1,7 @@
 """Merkezi oyun sabitleri. Denge ayarları tek yerden yönetilir."""
 
-VERSION = "1.0.0.4.1"
-VERSION_LABEL = "1.0.0.4.1"    # v1.0.0.4.1: v1.0.0.3 tabanı + yeni özellikler
+VERSION = "1.0.0.4.2"
+VERSION_LABEL = "1.0.0.4.2"    # v1.0.0.4.2: v1.0.0.3 tabanı + yeni özellikler + crash fixes
 SAVE_VERSION = 8          # Kayıt formatı sürümü (geçişler için)
 PET_PERMADEATH = False    # v0.4.0: evcil hayvan kalıcı ölümü henüz kararlaştırılmadı (uygulanmaz)
 WORLDGEN_VERSION = 3      # Yeni dünyalar: sonsuz chunk üretimi (1 = v0.0.x sonlu dünya)

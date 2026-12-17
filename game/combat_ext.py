@@ -450,7 +450,8 @@ def _reg_recipe(rid, out, needs, station, t=4.0, n=1, hidden=False):
     if hidden:
         r["hidden"] = True
         r["tier"] = 4 if "star" in rid else 3            # parşömenle öğrenme sırası (equipment ile aynı)
-    RECIPE_BY_ID[rid] = r
+    RECIPES.append(r)                                    # v1.0.1 düzeltme: üretim penceresi RECIPES listesini gezer;
+    RECIPE_BY_ID[rid] = r                                # yalnız RECIPE_BY_ID'ye eklenen tarifler menüde görünmüyordu
 
 
 def register():

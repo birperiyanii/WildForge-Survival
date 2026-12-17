@@ -67,6 +67,9 @@ def check(path):
 def main(dirs):
     probs = []
     for d in dirs:
+        if os.path.isfile(d):
+            probs += check(d)
+            continue
         for root, _, files in os.walk(d):
             if "__pycache__" in root or ".buildozer" in root:
                 continue

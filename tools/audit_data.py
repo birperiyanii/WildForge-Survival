@@ -43,6 +43,11 @@ def main():
                 probs.append("tarif %s: girdi yok: %s" % (r["id"], k))
         if r.get("hidden") and "tier" not in r:
             probs.append("tarif %s: gizli ama kademesi yok" % r["id"])
+    from game.recipes import RECIPE_BY_ID                     # v1.0.1: menü RECIPES'i gezer, ikisi aynı olmalı
+    ids = {r["id"] for r in RECIPES}
+    for rid in RECIPE_BY_ID:
+        if rid not in ids:
+            probs.append("tarif %s: RECIPE_BY_ID'de var ama RECIPES listesinde yok (üretim menüsünde görünmez)" % rid)
     for st in stations:
         if st not in ITEMS:
             probs.append("istasyon eşyası yok: %s" % st)

@@ -236,7 +236,7 @@ class TestGameplay(unittest.TestCase):
         for _ in range(600):
             g.update(0.1)
         self.assertLess(g.player.hunger, 100)
-        self.assertLess(g.player.thirst, g.player.hunger)
+        self.assertLess(g.player.thirst, 100)          # v1.1.0: açlık ve susuzluk aynı hızda (dururken 2 oyun günü)
 
     def test_place_structures_and_door(self):
         g = self.g
@@ -301,6 +301,7 @@ class TestGameplay(unittest.TestCase):
         self.assertGreater(g.darkness(), 0.5)
         g.update(0.1)
         g.time = 0.9999
+        g.time = 0.99996                                 # v1.1.0: gün 24 dk; 0.1 sn = 0.00007 gün
         g.update(0.1)
         self.assertEqual(g.day, 2)
 

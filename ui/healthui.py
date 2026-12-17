@@ -153,6 +153,8 @@ class HealthPanel(RefPanel):
             conds.append((spec["name"] + (" (sarıldı)" if stt.get("treated") else ""), "Tedavi: " + cure))
         for d in h.derived():
             conds.append((DERIVED[d], ""))
+        if getattr(self.game, "ds_on", False):                    # v1.1.0 derin uyku
+            conds.append(("Derin uyku", "Açlık ve susuzluk durdu; hareket edince uyanırsın."))
         from game.combat_ext import STATUS as _ST                 # v1.1.0 savaş durum etkileri
         for sid, v in getattr(self.game, "pstatus", {}).items():
             sp_ = _ST[sid]

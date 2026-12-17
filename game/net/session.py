@@ -865,7 +865,8 @@ class HostSession:
               "ward": [round(st["ward"][0], 1), round(st["ward"][1], 2)],
               "scd": {k: round(v, 2) for k, v in st["spell_cd"].items()}, "spec": st["spec_xp"],
               "lock": st["lock_uid"], "pwcd": round(st["power_cd"], 2),
-              "sbuf": {k: [round(v[0], 1), v[1]] for k, v in st["spell_buffs"].items()}}
+              "sbuf": {k: [round(v[0], 1), v[1]] for k, v in st["spell_buffs"].items()},
+              "ds": [int(st.get("ds_on", False)), st.get("ds_free", 3)]}                # v1.1.0 derin uyku
         now = time.time()
         if now - self._last_health_t > 0.4:
             self._last_health_t = now

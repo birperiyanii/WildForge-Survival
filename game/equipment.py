@@ -164,7 +164,8 @@ ACCESSORIES.update({   # v0.5.1: pelerin, kemer ve broş yuvaları için takıla
                       "needs": {"copper_ingot": 1, "cloth": 1}, "desc": "+%3 kritik vuruş."},
 })
 ACC_SLOTS = {"ring": ("ring1", "ring2"), "neck": ("neck",), "wrist": ("wrist",), "charm": ("charm",),
-             "cape": ("cape",), "belt": ("belt",), "brooch": ("brooch",)}
+             "cape": ("cape",), "belt": ("belt",), "brooch": ("brooch",),
+             "special": ("accessory",)}                                   # v1.1.0 Uyku Tulumu: yalnız Aksesuar yuvası
 
 # ------------------------------------------------------------------ iksirler (simya)
 # buff: süreli etki (aynı iksir süreyi yeniler, birikmez) · group: aynı gruptan yalnızca biri

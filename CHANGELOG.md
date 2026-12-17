@@ -22,6 +22,13 @@
 - **Arayüz:** HUD'a Güçlü ve Hedef düğmeleri, büyü çubuğu (hepsi Tuş yerleşiminde taşınır/gizlenir); Çanta > Savaş
   penceresi (Durum, Uzmanlık, Rünler ve Kalite); durum etkileri süreleriyle; 146 yeni ikon (her görünüm paketinde).
 - **Çok oyunculu:** misafir istekleri Host'ta doğrulanır; mana, büyü, etki, uzmanlık durumları misafire gider.
+- **Zaman ve derin uyku (kullanıcı kararı):** 1 oyun günü 24 dakika (önce 12). Açlık ve susuzluk dururken 2 oyun
+  gününde (48 dk) biter, hareket ederken / iş yaparken 2 kat hızlı. 24 dk hiç kıpırdamazsan derin uykuya geçersin:
+  açlık ve susuzluk durur; hareket edince ya da saldırı gelince uyanırsın ve sayaç baştan başlar. Dünya başına 3
+  ücretsiz hak; sonra **Uyku Tulumu** (Atölye: 2 deri, 2 yün, 6 bitki lifi; Aksesuar yuvası) 7 hak verir, bitince
+  yeniden üretilir.
+- **Düzeltmeler:** Özelleştir'de seed ve ön ayar yalnız Temel sekmesinde; Tuş yerleşiminde inşa çubuğu artık
+  sürüklenip taşınabiliyor; duvarların içinden geçiliyormuş gibi görünmesi (çizim sırası ve ön yüz çarpışması).
 - Kayıt uyumu: eski kayıtlar açılır (yeni alanlar boş başlar).
 - Gerçek cihazda test edilmedi.
 

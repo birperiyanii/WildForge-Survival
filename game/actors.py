@@ -19,7 +19,8 @@ PER_PLAYER = ("player", "inventory", "health", "hotbar_index", "equipment", "buf
               "_run_req", "_slide", "ride", "dead", "death_cause", "craft_queue", "messages", "sounds",
               "_biome", "_gas_t", "_warned", "spawn_bed", "mount", "ui_request", "fishing", "last_attacker", "boat",
               "pstatus", "ammo_sel", "mana", "spells", "quick", "spell_cd", "ward", "spell_buffs",
-              "mana_cd", "spec_xp", "_block_t0", "_counter_t", "bash_cd", "power_cd", "lock_uid")   # v1.1.0
+              "mana_cd", "spec_xp", "_block_t0", "_counter_t", "bash_cd", "power_cd", "lock_uid",   # v1.1.0
+              "ds_free", "ds_on", "ds_idle")
 
 
 class Actor:
@@ -63,7 +64,7 @@ class ActorMixin:
                    "pstatus": {}, "ammo_sel": {}, "mana": 60.0, "spells": {}, "quick": [None] * 4,
                    "spell_cd": {}, "ward": [0.0, 0.0], "spell_buffs": {}, "mana_cd": 0.0,
                    "spec_xp": {}, "_block_t0": -9.0, "_counter_t": 0.0, "bash_cd": 0.0, "power_cd": 0.0,
-                   "lock_uid": None})
+                   "lock_uid": None, "ds_free": 3, "ds_on": False, "ds_idle": 0.0})
         a.state = st
         # Health nesnesi oyuna bağlı (Game referansı); ortak oyun nesnesiyle oluşturulur
         st["health"] = Health(self)
@@ -139,7 +140,8 @@ class ActorMixin:
             return {"name": actor.name, "token": actor.token, "player": self.player.to_dict(),
                     "inventory": self.inventory.to_list(), "hotbar_index": self.hotbar_index,
                     "combat": self.combat_dump(), "health": self.health.to_dict(), "craft_queue": self.craft_queue,
-                    "stats": dict(getattr(actor, "stats", {}))}          # v1.0.0 kişisel istatistikler
+                    "stats": dict(getattr(actor, "stats", {})),          # v1.0.0 kişisel istatistikler
+                    "deep_sleep": self.deep_sleep_dump()}                 # v1.1.0
 
     def _load_guest_state(self, a, d):
         st = a.state
@@ -167,6 +169,10 @@ class ActorMixin:
         st["quick"] = [q if q in st["spells"] else None for q in (mg.get("quick") or [None] * 4)][:4]
         st["quick"] += [None] * (4 - len(st["quick"]))
         st["spec_xp"] = {k: int(v) for k, v in ((cb.get("adv") or {}).get("spec_xp") or {}).items()}
+        ds = d.get("deep_sleep") or {}                                    # v1.1.0 derin uyku hakları
+        st["ds_free"] = int(ds.get("free", 3))
+        st["ds_on"] = bool(ds.get("on", False))
+        st["ds_idle"] = float(ds.get("idle", 0.0))
         st["craft_queue"] = [list(q) for q in d.get("craft_queue", [])]
         if d.get("health"):
             st["health"].load(d["health"])

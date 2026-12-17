@@ -63,9 +63,11 @@ BUILD_PIECES = ["wood_floor", "wood_wall", "wood_door", "wood_roof", "bed", "tab
 DIRS = {"up": (0, 1), "down": (0, -1), "left": (-1, 0), "right": (1, 0)}
 
 
+from .deep_sleep import DeepSleepMixin                                      # v1.1.0
+
 class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, VillageMixin, SeasonMixin, FarmMixin,
            FishingMixin, ExploreMixin, ProgressMixin, TransportMixin, CreativeMixin, PetGearMixin, CoopMixin, WildfireMixin,
-           CharacterMixin, CombatExtMixin, MagicMixin, CombatAdvMixin):
+           CharacterMixin, CombatExtMixin, MagicMixin, CombatAdvMixin, DeepSleepMixin):
     def __init__(self, seed=None, mode="infinite", name=None, options=None):
         self.seed = parse_seed(seed)
         self.mode = mode if mode in MODES else "infinite"
@@ -139,10 +141,12 @@ class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, Villa
         self._comfort = 0
         self._comfort_best = int(data.get("comfort_best", 0))
         self._meteor_day = int(data.get("meteor_day", 0))
+        self._init_deep_sleep(data.get("deep_sleep"))        # v1.1.0
 
     def v050_dump(self):
         return {"seasons": self.seasons_dump(), "progress": self.progress_dump(),
-                "transport": {"look": self.look, "start_given": self.start_item_given}, "comfort_best": self._comfort_best, "meteor_day": self._meteor_day}
+                "transport": {"look": self.look, "start_given": self.start_item_given}, "comfort_best": self._comfort_best, "meteor_day": self._meteor_day,
+                "deep_sleep": self.deep_sleep_dump()}
 
     def sound(self, name):
         if len(self.sounds) < 8:
@@ -513,7 +517,9 @@ class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, Villa
             if p.health < p.max_health:
                 p.health = min(p.max_health, p.health + C.REGEN_RATE * dt)
             return
-        run = 1.6 if self.running else 1.0
+        if self.deep_sleep_tick(dt):                  # v1.1.0: derin uykuda açlık ve susuzluk düşmez
+            return
+        run = (1.6 if self.running else 1.0) * self.need_rate()
         be = BIOMES[self.biome]["effects"]
         p.hunger = max(0.0, p.hunger - C.HUNGER_DECAY * dt * e["hunger"] * self.rules["hunger"] * run * be.get("hunger", 1.0)
                        * self.trait("hunger"))

@@ -154,6 +154,8 @@ class ClientGame(Game):
                 self.spell_cd = dict(me["scd"])
             if isinstance(me.get("spec"), dict):
                 self.spec_xp = dict(me["spec"])
+            if isinstance(me.get("ds"), list) and len(me["ds"]) == 2:          # v1.1.0 derin uyku
+                self.ds_on, self.ds_free = bool(me["ds"][0]), int(me["ds"][1])
             if isinstance(me.get("sbuf"), dict):
                 self.spell_buffs = {k: list(v) for k, v in me["sbuf"].items()}
             self.lock_uid = me.get("lock")

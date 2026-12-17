@@ -896,6 +896,8 @@ class GameScreen(Screen):
         sts_ = ["[color=%02x%02x%02x]%s %d[/color]" % (int(_ST[s]["color"][0] * 255), int(_ST[s]["color"][1] * 255),
                                                        int(_ST[s]["color"][2] * 255), _ST[s]["name"], v[0] + 0.99)
                 for s, v in sorted(getattr(g, "pstatus", {}).items(), key=lambda kv: -kv[1][0])]
+        if getattr(g, "ds_on", False):                            # v1.1.0 derin uyku
+            sts_.insert(0, "[color=9ad0ff]Derin uyku[/color]")
         names = sts_ + ["[color=ff9a88]%s[/color]" % CONDITIONS[c]["name"] for c in g.health.conditions] + \
                 ["[color=ffd27a]%s[/color]" % DERIVED[d] for d in g.health.derived()]
         txt = ("  ".join(names[:2]) + ("  +%d" % (len(names) - 2) if len(names) > 2 else "")) if names else \

@@ -21,8 +21,9 @@ INTERACT_RANGE = 50       # px
 ACTION_COOLDOWN = 0.38    # sn (vuruş/toplama aralığı)
 
 # Hayatta kalma (100 = tam dolu)
-HUNGER_DECAY = 100.0 / 960.0   # ~16 dakikada tamamen acıkır
-THIRST_DECAY = 100.0 / 660.0   # ~11 dakikada tamamen susar
+HUNGER_DECAY = 100.0 / 2880.0  # v1.1.0: dururken 2 oyun günü (48 dk); hareketle ACTIVE_NEED_MULT kat hızlı
+THIRST_DECAY = 100.0 / 2880.0  # v1.1.0: açlıkla aynı
+ACTIVE_NEED_MULT = 2.0         # v1.1.0: hareket / iş yaparken açlık ve susuzluk 2 kat hızlı
 STARVE_DAMAGE = 0.8            # can/sn, açlık 0 iken
 DEHYDRATE_DAMAGE = 1.1         # can/sn, susuzluk 0 iken
 REGEN_RATE = 0.35              # can/sn, tok ve susuz değilken
@@ -30,7 +31,8 @@ REGEN_THRESHOLD = 55
 DRINK_AMOUNT = 25
 
 # Zaman
-DAY_LENGTH = 720.0        # bir tam gün (sn) = 12 dakika
+DAY_LENGTH = 1440.0       # v1.1.0: bir tam gün (sn) = 24 dakika
+DEEP_SLEEP_IDLE = 1440.0  # v1.1.0: bu kadar hareketsiz kalınca derin uyku (1 oyun günü)
 START_TIME = 0.30         # 0=gece yarısı, 0.25=şafak, 0.5=öğle, 0.75=gün batımı
 
 # Kamp ateşi

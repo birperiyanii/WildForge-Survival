@@ -37,5 +37,23 @@ class DataIntegrity(unittest.TestCase):
         self.assertIn("toplam: 0", r.stdout, r.stdout[-2000:])
 
 
+class SleepCrafting(unittest.TestCase):
+    def test_queue_progresses_while_sleeping(self):
+        from game.game_state import Game
+        sys.path.insert(0, os.path.dirname(__file__))
+        from test_core import place_next_to
+        g = Game(seed=4242)
+        bed = place_next_to(g, "bed")
+        g.animals.animals = []
+        g.craft_queue = [["wooden_bowl", 30.0]]
+        g.time = 0.9
+        g.player.action_cd = 0
+        self.assertTrue(g.sleep(bed))
+        self.assertEqual(g.craft_queue, [])
+        self.assertGreaterEqual(g.inventory.count("wooden_bowl") + sum(
+            1 for d in g.world.drops if d and d[0] == "wooden_bowl") if hasattr(g.world, "drops") else
+            g.inventory.count("wooden_bowl"), 1)
+
+
 if __name__ == "__main__":
     unittest.main()

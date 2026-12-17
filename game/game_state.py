@@ -1517,6 +1517,15 @@ class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, Villa
         p.health = min(p.max_health, p.health + (10 if cold_wake else 30 * self.comfort_effects()["rest"]))
         self.world.update_campfires(secs)
         self.health.sleep_progress(secs)
+        left, guard = secs, 0                 # v1.0.1: uyurken üretim kuyruğu da ilerler (BUGS v0.0.4)
+        while self.craft_queue and left > 0 and guard < 200:
+            step = max(0.0, min(left, self.craft_queue[0][1]))
+            left -= step
+            n0 = len(self.craft_queue)
+            self.update_crafting(step if step > 0 else 0.001)
+            guard += 1
+            if len(self.craft_queue) == n0 and step <= 0:
+                break
         if cold_wake:
             self.health.body_temp = min(self.health.body_temp, 35.4)
             self.health.cold_exposure += 45

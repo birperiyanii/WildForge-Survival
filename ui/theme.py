@@ -49,6 +49,51 @@ def title(text, size=26, **kw):
                  outline_color=(0.16, 0.08, 0.03, 1), **kw)
 
 
+SHADOW_A = 0.38          # v1.1.1 arayüz gölgesi yoğunluğu (düğmeler ve pencereler)
+
+
+def add_modal_shadow(mv):
+    """v1.1.1: pencerenin (ModalView) arkasına, karartma katmanıyla pencere arasına pencere biçiminde gölge.
+    Kivy ModalView tuvali: karartma rengi + dikdörtgen, sonra arka plan rengi + BorderImage. Gölge, arka planın
+    rengi ile BorderImage'ın önüne eklenir. Bir kez eklenir; konum/boyut değişince izler."""
+    if getattr(mv, "_wf_shadow", None) is not None:
+        return
+    from kivy.graphics import BorderImage as _BI
+    kids = list(mv.canvas.children)
+    idx = next((i for i, c in enumerate(kids) if isinstance(c, _BI)), None)
+    if idx is None or idx < 1:
+        return
+    col = Color(0, 0, 0, 0.5)
+    sh = _BI(source=mv.background, border=mv.border)
+    mv.canvas.insert(idx - 1, sh)
+    mv.canvas.insert(idx - 1, col)
+
+    def upd(*a):
+        sh.pos = (mv.x + dp(7), mv.y - dp(9))
+        sh.size = mv.size
+        sh.source = mv.background
+    mv.bind(pos=upd, size=upd, background=upd)
+    upd()
+    mv._wf_shadow = sh
+
+
+def install_modal_shadows():
+    """Bütün pencerelere gölge: ModalView.open ilk açılışta gölgeyi ekler."""
+    from kivy.uix.modalview import ModalView
+    if getattr(ModalView, "_wf_shadow_patch", False):
+        return
+    orig = ModalView.open
+
+    def open_(self, *a, **kw):
+        try:
+            add_modal_shadow(self)
+        except Exception:
+            pass
+        return orig(self, *a, **kw)
+    ModalView.open = open_
+    ModalView._wf_shadow_patch = True
+
+
 class IconButton(ButtonBehavior, Widget):
     """İkonlu düğme. kind: round (yuvarlak), act (büyük yuvarlak), square (kare), wood (yatay ahşap)."""
     held = BooleanProperty(False)
@@ -74,6 +119,13 @@ class IconButton(ButtonBehavior, Widget):
         self.icon = icon
         self.text = text
         from kivy.graphics import BorderImage
+        with self.canvas.before:                     # v1.1.1 gölge: düğme zeminden ayrışsın
+            self._shc = Color(0, 0, 0, SHADOW_A)
+            if kind in self.FLAT or kind == "square":
+                self._sh = BorderImage(source=ui_path(self.BG[kind][0]), border=(12, 12, 12, 12),
+                                       display_border=[dp(9)] * 4)
+            else:
+                self._sh = Rectangle(source=ui_path(self.BG[kind][0]))
         with self.canvas:
             self._bgc = Color(1, 1, 1, 1)
             if kind in self.FLAT or kind == "square":
@@ -97,6 +149,7 @@ class IconButton(ButtonBehavior, Widget):
             return
         self.kind = kind
         self._bg.source = ui_path(self.BG[kind][0])
+        self._sh.source = self._bg.source
 
     def _seticon(self, *a):
         self._ic.source = ui_path("ui_ic_" + self.icon) if self.icon else None
@@ -104,6 +157,7 @@ class IconButton(ButtonBehavior, Widget):
 
     def _state(self, inst, st):
         self._bg.source = ui_path(self.BG[self.kind][1 if st == "down" else 0])
+        self._shadow()
         a = 0 if (self.show == "text" and self.icon and self.text) else 1
         self._icc.rgba = (0.85, 0.95, 0.85, a) if st == "down" else (1, 1, 1, a)
 
@@ -118,8 +172,15 @@ class IconButton(ButtonBehavior, Widget):
             self.held = False
         return super().on_touch_up(t)
 
+    def _shadow(self):
+        down = self.state == "down"
+        off = (dp(1), -dp(1)) if down else (dp(2), -dp(3.5))
+        self._sh.pos = (self.x + off[0], self.y + off[1])
+        self._sh.size = self.size
+
     def _lay(self, *a):
         self._bg.pos, self._bg.size = self.pos, self.size
+        self._shadow()
         w, h = self.size
         show = self.show if (self.icon and self.text) else "both"
         self.lbl.opacity = 0 if show == "icon" else 1

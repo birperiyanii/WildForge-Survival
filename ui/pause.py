@@ -49,17 +49,29 @@ class Box(Widget):
     def __init__(self, src, border=12, disp=9, **kw):
         super().__init__(**kw)
         self.disp = disp
+        self._k = 1.0
+        self._sh = None
+        if "frame" in src or "panel" in src or "banner" in src:    # v1.1.1 dış çerçevelere gölge
+            with self.canvas.before:
+                Color(0, 0, 0, 0.45)
+                self._sh = BorderImage(source=ui_path(src), border=(border,) * 4, display_border=[disp] * 4)
         with self.canvas:
             Color(1, 1, 1, 1)
             self._b = BorderImage(source=ui_path(src), border=(border,) * 4, display_border=[disp] * 4)
         self.bind(pos=self._u, size=self._u)
 
     def set_k(self, k):
+        self._k = k
         self._b.display_border = [self.disp * k] * 4
+        if self._sh is not None:
+            self._sh.display_border = [self.disp * k] * 4
         self._u()
 
     def _u(self, *a):
         self._b.pos, self._b.size = self.pos, self.size
+        if self._sh is not None:
+            k = self._k
+            self._sh.pos, self._sh.size = (self.x + 6 * k, self.y - 8 * k), self.size
 
 
 class PlankFill(Widget):
@@ -109,6 +121,9 @@ class PButton(ButtonBehavior, Widget):
         self.fs, self.ic, self.sub_fs = fs, ic, sub_fs
         self.ts = 1.0
         self.text = text
+        with self.canvas.before:                     # v1.1.1 gölge
+            Color(0, 0, 0, 0.38)
+            self._sh = BorderImage(source=ui_path(self.BG[kind]), border=(12, 12, 12, 12))
         with self.canvas:
             Color(1, 1, 1, 1)
             self._bg = BorderImage(source=ui_path(self.BG[kind]), border=(12, 12, 12, 12))
@@ -125,11 +140,19 @@ class PButton(ButtonBehavior, Widget):
 
     def _state(self, *a):
         self._bg.source = ui_path(self.BG[self.kind] + ("_down" if self.state == "down" else ""))
+        self._lay_shadow()
+
+    def _lay_shadow(self):
+        k = self.k
+        d = (1.5 * k, -1.5 * k) if self.state == "down" else (3 * k, -4.5 * k)
+        self._sh.pos, self._sh.size = (self.x + d[0], self.y + d[1]), self.size
+        self._sh.display_border = [9 * k] * 4
 
     def _lay(self, *a):
         k = self.k
         self._bg.pos, self._bg.size = self.pos, self.size
         self._bg.display_border = [9 * k] * 4
+        self._lay_shadow()
         ic = self.ic * k if self.icon else 0
         self.lbl.font_size = self.fs * k * self.ts
         self.lbl.text_size = (None, None)

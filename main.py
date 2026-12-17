@@ -1360,6 +1360,8 @@ class WildForgeApp(App):
         self._theme_built = set_ui_theme(self.settings.get("ui_theme", "klasik"))   # v1.0.0.2 arayüz teması
         from ui.i18n import set_language
         set_language(self.settings.get("language", "tr"))                         # v1.1.1 dil
+        from ui.theme import install_modal_shadows
+        install_modal_shadows()                                                    # v1.1.1 pencere gölgeleri
         self.apply_mods()                                                          # v1.1.1 modlar
         self.sprites = Sprites(self.settings.get("texture_pack", "dogal"))
         self.sounds = {}

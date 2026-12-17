@@ -5,7 +5,8 @@ Evcilleştirme sınıfları ve yöntemleri game/ecosystem.py ECO verisindedir:
   trust — güven kazanılır (oyuncudan kaçmaz/saldırmaz, sevilebilir, küçük etkileşimler) ama sahiplenilemez
   None  — doğal davranışını sürdürür
 
-Evcil hayvan ölmez: canı biterse "bayılır" (PET_KO_TIME sn), sonra az canla toparlanır ve biraz sadakat kaybeder.
+v1.1.1 (kullanıcı kararı): canı biten evcil hayvan PET_KO_TIME sn baygın kalır; bu sürede Canlandırma İksiri
+verilirse kurtulur, verilmezse bütün modlarda kalıcı olarak ölür (önceden ölmüyor, kendine geliyordu).
 Kalıcı ölüm kuralı henüz kararlaştırılmadı (config.PET_PERMADEATH = False, uygulanmıyor)."""
 
 import math
@@ -16,7 +17,7 @@ from .ecosystem import eco, CMD_NAMES, display_name
 from .entities import HOSTILE_AI, SPECS
 
 MAX_PETS = 10
-PET_KO_TIME = 90.0
+PET_KO_TIME = 60.0        # v1.1.1: bu sürede Canlandırma İksiri verilmezse evcil hayvan kalıcı olarak ölür
 FOLLOW_MIN, FOLLOW_MAX = 46.0, 78.0
 PET_NAMES = {"wolf": ["Karabaş", "Boz", "Duman", "Kurtcan"], "fox": ["Kızıl", "Alev", "Tarçın"],
              "horse": ["Rüzgâr", "Yıldız", "Doru", "Şimşek"], "camel": ["Kervan", "Sabır", "Kum"],
@@ -280,6 +281,17 @@ class PetMixin:
         return False
 
     def pet_heal(self, a):
+        if a.pet.get("ko"):                          # v1.1.1 kalıcı ölüm: baygın hayvanı yalnız iksir kurtarır
+            if self.inventory.count("revive_potion"):
+                self.inventory.remove("revive_potion", 1)
+                a.pet["ko"] = 0.0
+                a.hp = self.pet_max_hp(a) * 0.5
+                a.state = "idle"
+                self.msg("%s Canlandırma İksiriyle kurtuldu!" % a.pet["name"], 3)
+                self.sound("crystal")
+                return True
+            self.msg("%s ölmek üzere! Yalnız Canlandırma İksiri kurtarabilir (Simya masası)." % a.pet["name"], 3)
+            return False
         for it in ("bandage", "herbal_remedy", "medicine", "health_potion"):
             if self.inventory.count(it):
                 self.inventory.remove(it, 1)
@@ -584,8 +596,25 @@ class PetMixin:
             a.foe = None
             if self.mount == a.uid:
                 self.dismount()
-            self.msg("%s ağır yaralandı ve bayıldı! Dinlenince toparlanacak (sargıyla hemen iyileşir)."
-                     % a.pet["name"], 4)
+            self.msg("%s ağır yaralandı! %d sn içinde Canlandırma İksiri vermezsen ölecek." % (
+                a.pet["name"], int(PET_KO_TIME)), 5)
+            self.sound("warn")
+
+    def pet_die(self, a):
+        """v1.1.1 (kullanıcı kararı): evcil hayvanın kalıcı ölümü, bütün modlarda. Taşıdığı eşyalar yere düşer,
+        günlüğe yazılır; yeniden doğmaz."""
+        pt = a.pet
+        for s_ in pt.get("pack") or []:
+            if s_:
+                self.world.spawn_drop(list(s_), a.x, a.y, delay=0.4)
+        if self.mount == a.uid:
+            self.dismount()
+        if a in self.animals.animals:
+            self.animals.animals.remove(a)
+        a.alive = False
+        self.msg("%s öldü. Ona iyi bakmıştın." % pt["name"], 5)
+        self.journal_event("Evcil hayvanın %s öldü." % pt["name"])
+        self.sound("warn")
 
     # -------------------------------------------------------------- evcil hayvan yapay zekâsı
     def pet_step(self, a, dt):
@@ -602,10 +631,7 @@ class PetMixin:
             a.vx = a.vy = 0.0
             a.state = "ko"
             if pt["ko"] <= 0:
-                a.hp = self.pet_max_hp(a) * 0.25
-                pt["loyalty"] = max(self.gear_loyalty_floor(a), pt["loyalty"] - 3)
-                a.state = "idle"
-                self.msg("%s kendine geldi." % pt["name"], 2.5)
+                self.pet_die(a)                          # v1.1.1 kalıcı ölüm (bütün modlarda)
             return
         if a.uid == self.mount:
             return

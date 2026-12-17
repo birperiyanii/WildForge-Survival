@@ -26,7 +26,22 @@ SLOT_NAMES = {"collar": "Tasma", "leash": "Kayış", "body": "Sırt", "cosmetic"
 LEASH_DIST = 6 * 32
 
 
+def _register_revive():
+    """v1.1.1 Canlandırma İksiri: ölmek üzere olan (baygın) evcil hayvanı kurtarır."""
+    from .items import ITEMS
+    from .recipes import RECIPES, RECIPE_BY_ID
+    if "revive_potion" not in ITEMS:
+        ITEMS["revive_potion"] = {"name": "Canlandırma İksiri", "cat": "potion", "stack": 5, "price": 60,
+                                  "desc": "Ağır yaralanıp bayılan evcil hayvanına kullan: ölümden kurtarır."}
+    if "revive_potion" not in RECIPE_BY_ID:
+        r = {"id": "revive_potion", "out": "revive_potion", "n": 1,
+             "needs": {"health_potion": 1, "crystal_shard": 1, "flower": 2}, "station": "alchemy", "time": 5.0}
+        RECIPES.append(r)
+        RECIPE_BY_ID["revive_potion"] = r
+
+
 def register():
+    _register_revive()
     def reg_item(iid, d):
         if iid not in ITEMS:
             d.setdefault("price", 10)

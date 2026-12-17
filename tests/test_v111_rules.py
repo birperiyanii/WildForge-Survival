@@ -332,6 +332,36 @@ class GuestProgress(unittest.TestCase):
             mp.close()
 
 
+class PetDeath(unittest.TestCase):
+    def _pet(self, g):
+        a = Animal("wolf", g.player.x + 40, g.player.y, g.rng)
+        g.animals.animals.append(a)
+        g.make_pet(a, "Karabaş")
+        return a
+
+    def test_dies_without_potion(self):
+        g = fresh()
+        a = self._pet(g)
+        g.pet_hurt(a, 9999)
+        self.assertTrue(a.pet["ko"])
+        g.inventory.add("bandage", 2)
+        self.assertFalse(g.pet_heal(a))                     # sargı artık kurtarmaz
+        for _ in range(int(61 / 0.5)):
+            g.pet_step(a, 0.5)
+        self.assertNotIn(a, g.animals.animals)
+
+    def test_revive_potion_saves(self):
+        g = fresh()
+        a = self._pet(g)
+        g.pet_hurt(a, 9999)
+        g.inventory.add("revive_potion", 1)
+        self.assertTrue(g.pet_heal(a))
+        self.assertFalse(a.pet["ko"])
+        self.assertIn(a, g.animals.animals)
+        from game.recipes import RECIPE_BY_ID
+        self.assertEqual(RECIPE_BY_ID["revive_potion"]["station"], "alchemy")
+
+
 class GuestLook(unittest.TestCase):
     def test_guest_look_reaches_host_and_back(self):
         mp = MP()

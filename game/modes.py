@@ -15,6 +15,17 @@ BASE = {
     "extra_wolves": 0,
     "escalation": 0.0,       # her gün düşman gücüne eklenen oran
     "creative": False,       # ücretsiz üretim ve inşa, bütün tarifler
+    # Dünya özelleştirme
+    "fire_spread": True,
+    "tnt_explosions": True,
+    "mob_loot": True,
+    "natural_regen": True,
+    "sleep_skip_night": True,
+    "immediate_respawn": False,
+    "friendly_fire": False,
+    # Hileler
+    "keep_inventory": False,
+    "corpse_loot": False,
 }
 
 MODES = {
@@ -49,11 +60,22 @@ MODES = {
 MODE_ORDER = ["infinite", "brutal", "peaceful", "apocalypse", "creative"]
 
 
+WORLD_OPTION_KEYS = (
+    "fire_spread","tnt_explosions","mob_loot","natural_regen","sleep_skip_night",
+    "immediate_respawn","friendly_fire","keep_inventory","corpse_loot","needs","hostile"
+)
+
 def rules_for(mode, overrides=None):
     r = dict(BASE)
-    r.update(MODES[mode]["rules"])
-    if overrides and mode == "creative":
-        for k in MODES[mode].get("toggles", ()):
+    r.update(MODES.get(mode, MODES["infinite"])["rules"])
+    if overrides:
+        # Creative mevcut toggle davranışı korunur
+        if mode == "creative":
+            for k in MODES[mode].get("toggles", ()):
+                if k in overrides:
+                    r[k] = bool(overrides[k])
+        # Dünya özelleştirme/hile seçenekleri (tüm modlarda uygulanabilir)
+        for k in WORLD_OPTION_KEYS:
             if k in overrides:
                 r[k] = bool(overrides[k])
     return r

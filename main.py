@@ -91,6 +91,11 @@ class GameScreen(Screen):
         self.fps_lbl = Label(text="", font_size=sp(11), size_hint=(None, None), size=(dp(80), dp(18)),
                              outline_width=1, outline_color=(0, 0, 0, 1))
         root.add_widget(self.fps_lbl)
+        self.subtitle_lbl = Label(text="", font_size=sp(14), size_hint=(None, None), halign="center",
+                                  valign="middle", color=(1, 1, 0.9, 0.95),
+                                  outline_width=1, outline_color=(0, 0, 0, 1))
+        self.subtitle_lbl.bind(size=lambda w, v: setattr(w, "text_size", w.size))
+        root.add_widget(self.subtitle_lbl)
         # sağ üst: düğmeler, gün/saat plakası, mini harita, koordinat
         # v0.4.1: ekipman artık çantanın içinde (özel yuvalar); ekranda ayrı tuş yok
         self.btn_journal = IconButton("book", "Günlük", kind="wood", size_hint=(None, None))
@@ -215,6 +220,8 @@ class GameScreen(Screen):
         self.boss_bar.size = (W * 0.4, dp(40))
         self.boss_bar.pos = (W * 0.3, H * 0.74)
         self.fps_lbl.pos = (W / 2 - dp(40), H - dp(20))
+        self.subtitle_lbl.size = (min(W * 0.7, dp(700)), dp(44))
+        self.subtitle_lbl.pos = (W / 2 - self.subtitle_lbl.width / 2, H * 0.18)
         self.apply_layout(self.layout)
 
     def apply_layout(self, lay):
@@ -275,6 +282,24 @@ class GameScreen(Screen):
             w.size = (s, s)
             w.center = (cx * W, cy * H)
             show(k, w)
+        # Kontrol modu / D-pad görünürlüğü (ayarlar)
+        if self.edit is None:
+            cmode = self.app.settings.get("control_mode", "touch")
+            show_dpad = bool(self.app.settings.get("show_dpad", True))
+            touch_controls = ("joy", "act", "use", "block", "inv", "build")
+            if cmode == "keyboard_mouse":
+                for k in touch_controls:
+                    w = self.controls.get(k)
+                    if w is not None:
+                        w.opacity = 0
+                        w.disabled = True
+                        w.x = -10 * W
+            elif not show_dpad:
+                w = self.controls.get("joy")
+                if w is not None:
+                    w.opacity = 0
+                    w.disabled = True
+                    w.x = -10 * W
         self.tags_lbl.size = (0.42 * H, 0.2 * H)
         self.tags_lbl.text_size = self.tags_lbl.size
         self.tags_lbl.font_size = 0.03 * H * ts
@@ -668,6 +693,16 @@ class GameScreen(Screen):
                                                       "  +%d" % (len(g.craft_queue) - 1) if len(g.craft_queue) > 1 else ""))
         self.msg_lbl.text = "\n".join(msgs)
         self.fps_lbl.text = ("FPS %d" % Clock.get_fps()) if self.app.settings["show_fps"] else ""
+        # Erişilebilirlik altyazıları
+        sq = getattr(self.app, "subtitle_queue", [])
+        if self.app.settings.get("subtitles", False) and sq:
+            now_t = 1/60.0
+            for it in sq:
+                it["t"] = it.get("t", 0) - now_t
+            sq[:] = [it for it in sq if it.get("t", 0) > 0]
+            self.subtitle_lbl.text = " | ".join(it["text"] for it in sq[-2:])
+        else:
+            self.subtitle_lbl.text = ""
         if g.inventory.version != self._inv_version or g.hotbar_index != self._hot_index:
             self._inv_version = g.inventory.version
             self._hot_index = g.hotbar_index
@@ -760,10 +795,25 @@ class GameScreen(Screen):
 
 
 # ====================================================================== UYGULAMA
-DEFAULT_SETTINGS = {"volume": 0.6, "sound_on": True, "sfx_combat": True, "quality": "medium", "brightness": 1.0,
-                    "fov": 1.0, "show_fps": False, "show_coords": True, "left_handed": False, "button_scale": 1.0,
-                    "layout": None, "player_name": "", "big_buttons": False, "hud_hidden": [],
-                    "ui_scale": 1.0, "text_scale": 1.0}
+DEFAULT_SETTINGS = {
+    "volume": 0.6, "sound_on": True, "sfx_combat": True, "quality": "medium", "brightness": 1.0,
+    "fov": 1.0, "show_fps": False, "show_coords": True, "left_handed": False, "button_scale": 1.0,
+    "layout": None, "player_name": "", "big_buttons": False, "hud_hidden": [],
+    "ui_scale": 1.0, "text_scale": 1.0,
+    # Genel
+    "tutorial_mode": True,
+    # Ses kanalları
+    "music_volume": 0.6, "ambient_volume": 0.6, "sfx_volume": 0.8, "block_volume": 0.8,
+    "hostile_mob_volume": 0.8, "friendly_mob_volume": 0.8, "player_volume": 0.8, "weather_volume": 0.7,
+    # Erişilebilirlik
+    "subtitles": False, "subtitles_all_sounds": True, "visual_effects": True, "hide_weather": False,
+    # Kontroller
+    "control_mode": "touch", "gamepad_enabled": False, "show_dpad": True,
+    # Dil / Beta / Mod
+    "language": "tr",
+    "beta_features": {},
+    "mods_enabled": [],
+}
 
 
 class WildForgeApp(App):
@@ -844,33 +894,90 @@ class WildForgeApp(App):
             return True
         return False
 
+    # -------------------------------------------------------- ses kanalları / altyazı
+    _SOUND_CATEGORY = {
+        "rain": "weather", "wind": "weather", "storm": "weather",
+        "hit": "player", "pickup": "player", "craft": "player", "eat": "player", "walk": "player",
+        "swing": "combat", "crit": "combat", "block": "combat", "dodge": "combat", "shoot": "combat",
+        "zap": "combat", "roar": "hostile", "slam": "hostile",
+        "cow": "friendly", "sheep": "friendly", "pig": "friendly", "chicken": "friendly",
+        "wolf": "hostile", "bear": "hostile", "boar": "hostile",
+        "place": "block", "break": "block", "chest": "block", "door": "block",
+        "music": "music", "ambient": "ambient", "discover": "ambient",
+    }
+    _SOUND_SUBTITLE = {
+        "rain": "Yağmur sesi", "wind": "Rüzgar uğultusu", "storm": "Fırtına", "hit": "Darbe sesi",
+        "pickup": "Eşya alındı", "craft": "Üretim sesi", "eat": "Yeme sesi", "walk": "Adım sesi",
+        "swing": "Saldırı", "crit": "Kritik vuruş", "block": "Bloklama", "dodge": "Kaçınma",
+        "shoot": "Atış", "zap": "Elektrik çarpması", "roar": "Kükreme", "slam": "Çarpma",
+        "cow": "İnek böğürüyor", "sheep": "Koyun sesi", "pig": "Domuz sesi", "chicken": "Tavuk sesi",
+        "wolf": "Kurt sesi", "bear": "Ayı sesi", "boar": "Yaban domuzu sesi",
+        "place": "Blok yerleştirildi", "break": "Blok kırıldı", "chest": "Sandık açıldı", "door": "Kapı sesi",
+        "discover": "Keşif sesi", "ambient": "Ortam sesi", "music": "Müzik",
+    }
+
+    def _sound_volume(self, name, level=1.0):
+        s = self.settings
+        if not s.get("sound_on", True):
+            return 0.0
+        master = float(s.get("volume", 0.6))
+        cat = self._SOUND_CATEGORY.get(name, "sfx")
+        cat_key = {
+            "music": "music_volume", "ambient": "ambient_volume", "weather": "weather_volume",
+            "block": "block_volume", "hostile": "hostile_mob_volume", "friendly": "friendly_mob_volume",
+            "player": "player_volume", "combat": "sfx_volume", "sfx": "sfx_volume",
+        }.get(cat, "sfx_volume")
+        return round(master * float(s.get(cat_key, 0.8)) * max(0.0, min(1.0, level)), 3)
+
+    def push_subtitle(self, text, duration=1.8):
+        """Erişilebilirlik altyazısı için olay kuyruğu (UI varsa gösterir)."""
+        if not self.settings.get("subtitles", False) or not text:
+            return
+        q = getattr(self, "subtitle_queue", None)
+        if q is None:
+            q = self.subtitle_queue = []
+        q.append({"text": str(text), "t": float(duration)})
+        del q[:-6]
+
     def rain_loop(self, level):
-        """v0.5.0 yağmur sesi: yağmur şiddetine göre döngüde çalar (BUGS listesindeki eksik)."""
+        """Yağmur sesi: yağmur şiddetine göre döngüde çalar."""
         snd = self.sounds.get("rain")
         if snd is None:
             return
-        on = level > 0.05 and self.settings["volume"] > 0 and self.settings.get("sound_on", True)
+        if self.settings.get("hide_weather", False):
+            level = 0
+        vol = self._sound_volume("rain", level) * 0.55
+        on = level > 0.05 and vol > 0
         if on:
-            vol = round(self.settings["volume"] * min(1.0, level) * 0.55, 2)
             if snd.state != "play":
                 snd.loop = True
                 snd.volume = vol
                 snd.play()
             elif abs(snd.volume - vol) > 0.04:
                 snd.volume = vol
+            self.push_subtitle(self._SOUND_SUBTITLE.get("rain", "Yağmur sesi"), 1.0)
         elif snd.state == "play":
             snd.stop()
 
     def play(self, name):
         snd = self.sounds.get(name)
-        if snd and self.settings["volume"] > 0 and self.settings.get("sound_on", True):
-            if not self.settings.get("sfx_combat", True) and name in ("swing", "crit", "block", "dodge", "shoot",
-                                                                       "zap", "roar", "slam"):
-                return
-            snd.volume = self.settings["volume"]
-            if snd.state == "play":
-                snd.stop()
-            snd.play()
+        if not snd:
+            return
+        vol = self._sound_volume(name, 1.0)
+        if vol <= 0:
+            return
+        cat = self._SOUND_CATEGORY.get(name, "sfx")
+        if not self.settings.get("sfx_combat", True) and name in ("swing", "crit", "block", "dodge", "shoot",
+                                                                   "zap", "roar", "slam"):
+            return
+        if cat == "weather" and self.settings.get("hide_weather", False):
+            return
+        snd.volume = vol
+        if snd.state == "play":
+            snd.stop()
+        snd.play()
+        if self.settings.get("subtitles", False) and (self.settings.get("subtitles_all_sounds", True) or cat in ("ambient", "weather", "hostile", "friendly")):
+            self.push_subtitle(self._SOUND_SUBTITLE.get(name, name), 1.6)
 
     def set_setting(self, key, value):
         self.settings[key] = value
@@ -878,7 +985,8 @@ class WildForgeApp(App):
             apply_ui_scale(self.settings.get("ui_scale", 1.0), self.settings.get("text_scale", 1.0))
             self.refresh_scale()                    # v0.5.0 Beta (A3): açık ekran/pencere aynı anda tazelenir
         if key in ("left_handed", "button_scale", "layout", "fov", "brightness", "quality", "hud_hidden",
-                   "show_coords", "ui_scale", "text_scale"):
+                   "show_coords", "ui_scale", "text_scale", "control_mode", "show_dpad", "hide_weather",
+                   "visual_effects", "subtitles", "language"):
             gs = self.game_screen
             if gs.panel is None and gs.game is not None:
                 gs.apply_settings()
@@ -931,10 +1039,10 @@ class WildForgeApp(App):
             pass
 
     # -------------------------------------------------------- dünya açma (yükleme ekranıyla)
-    def create_world(self, name, seed, mode):
+    def create_world(self, name, seed, mode, options=None):
         def gen():
             yield 0.1, "Dünya oluşturuluyor…"
-            g = Game(seed=seed, mode=mode, name=name)
+            g = Game(seed=seed, mode=mode, name=name, options=options or {})
             yield 0.7, "Çevre hazırlanıyor…"
             wid = self.store.new_id(g.world_name)
             yield 0.85, "Kaydediliyor…"

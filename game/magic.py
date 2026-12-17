@@ -323,8 +323,8 @@ class MagicMixin:
         it, _ = self.weapon()
         if it and ITEMS[it].get("sub") == "staff":
             k += 0.15                               # asa: büyülü silah kullanımı
-        if hasattr(self, "spec_bonus"):
-            k += self.spec_bonus("spell")
+        if hasattr(self, "_weapon_runes"):
+            k += self._weapon_runes().get("spell", 0.0)            # Mana rünü (silah)
         return k
 
     def magic_tick(self, dt):
@@ -468,6 +468,8 @@ class MagicMixin:
             tgt = self.spell_target(rng_)
             tx, ty = (tgt.x, tgt.y) if tgt is not None else (p.x + fx * min(rng_, 140), p.y + fy * min(rng_, 140))
         pw = self.spell_power(el)
+        if hasattr(self, "spec_bonus"):                            # uzmanlık: saldırı / destek büyüleri
+            pw += self.spec_bonus("support" if typ in ("heal", "ward", "buff", "cleanse") else "spell")
         dmg = self.sv(sid, "dmg") * pw
         st = d.get("st")
         if st and "extra" in self.spells[sid]["ups"]:

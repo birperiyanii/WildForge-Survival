@@ -18,16 +18,19 @@ from ui.sprites import ui_path, MAP_COLORS
 from ui.theme import CREAM, IconButton, outline_rect
 
 EDITABLE = ("joy", "act", "use", "block", "dodge", "hotbar", "msg", "journal", "pause",
-            "minimap", "coords", "mp", "clock", "chat", "pets", "creative", "buildbar", "spells")
+            "minimap", "coords", "mp", "clock", "chat", "pets", "creative", "buildbar", "spells", "power",
+            "target")
 EDIT_NAMES = {"joy": "Hareket", "act": "Vur / Topla", "use": "Kullan", "block": "Savun", "dodge": "Kaçın",
               "build": "İnşa Et", "bag": "Çanta", "hotbar": "Hızlı erişim + Çanta", "msg": "Mesaj kutusu",
               "equip": "Ekipman", "journal": "Günlük", "pause": "Duraklat", "minimap": "Mini harita",
               "coords": "Koordinatlar", "mp": "Çok oyunculu", "clock": "Gün / saat / biyom", "chat": "Sohbet",
               "pets": "Evcil hayvanlar", "stats": "Göstergeler", "creative": "Yaratıcı menü",
-              "buildbar": "İnşa çubuğu", "spells": "Büyüler ve mana"}
+              "buildbar": "İnşa çubuğu", "spells": "Büyüler ve mana", "power": "Güçlü saldırı",
+              "target": "Hedef seçimi"}
 HIDEABLE = ("msg", "journal", "pause", "minimap", "coords", "mp", "clock", "chat", "pets", "creative",
-            "use", "block", "dodge", "hotbar", "act", "stats", "spells")     # v0.4.1: yön çubuğu dışında hepsi
-BASE_SIZE = {"joy": 0.34, "act": 0.27, "use": 0.185, "block": 0.155, "dodge": 0.155,
+            "use", "block", "dodge", "hotbar", "act", "stats", "spells", "power", "target")     # v0.4.1: yön çubuğu dışında hepsi
+BASE_SIZE = {"joy": 0.34, "act": 0.27, "use": 0.185, "block": 0.155, "dodge": 0.155, "power": 0.14,
+             "target": 0.12,
              "build": 0.135, "bag": 0.135}       # ekran yüksekliğinin kesri (kare/yuvarlak)
 BOX_SIZE = {"msg": (0.95, 0.14), "equip": (0.25, 0.085), "journal": (0.25, 0.085), "pause": (0.085, 0.085),
             "minimap": (0.3, 0.3), "coords": (0.27, 0.058), "mp": (0.5, 0.075), "clock": (0.34, 0.105),
@@ -67,6 +70,8 @@ def default_layout(W, H, left=False):
     put("use", W - 0.43 * h, 0.115 * h + lift)
     put("block", W - 0.395 * h, 0.335 * h + lift)
     put("dodge", W - 0.40 * h, 0.53 * h + lift)
+    put("power", W - 0.13 * h, 0.41 * h + lift)                   # v1.1.0 Güçlü saldırı ve Hedef
+    put("target", W - 0.20 * h, 0.555 * h + lift)
     put("joy", 0.21 * h, 0.21 * h + lift)
     L["_slot"] = slot / h
     # üst öğeler
@@ -92,7 +97,7 @@ def default_layout(W, H, left=False):
     put("stats", m + 0.26 * 0.65 * h, H - m - 0.1275 * 0.65 * h)
     put("spells", 0.13 * h + 0.3 * h, 0.47 * h + lift)            # v1.1.0: yön çubuğunun üstü
     if left:                                   # sol el: yatay ayna (yalnızca alt kontroller)
-        for k in ("act", "use", "block", "dodge", "joy"):
+        for k in ("act", "use", "block", "dodge", "joy", "power", "target"):
             L[k][0] = 1 - L[k][0]
     return L
 

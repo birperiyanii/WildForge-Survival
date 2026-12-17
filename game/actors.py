@@ -19,7 +19,7 @@ PER_PLAYER = ("player", "inventory", "health", "hotbar_index", "equipment", "buf
               "_run_req", "_slide", "ride", "dead", "death_cause", "craft_queue", "messages", "sounds",
               "_biome", "_gas_t", "_warned", "spawn_bed", "mount", "ui_request", "fishing", "last_attacker", "boat",
               "pstatus", "ammo_sel", "mana", "spells", "quick", "spell_cd", "ward", "spell_buffs",
-              "mana_cd")                                               # v1.1.0
+              "mana_cd", "spec_xp", "_block_t0", "_counter_t", "bash_cd", "power_cd", "lock_uid")   # v1.1.0
 
 
 class Actor:
@@ -61,7 +61,9 @@ class ActorMixin:
                    "_biome": getattr(self, "_biome", None), "_gas_t": 0.0, "_warned": set(), "spawn_bed": None,
                    "mount": None, "ui_request": None, "fishing": None, "last_attacker": None, "boat": None,
                    "pstatus": {}, "ammo_sel": {}, "mana": 60.0, "spells": {}, "quick": [None] * 4,
-                   "spell_cd": {}, "ward": [0.0, 0.0], "spell_buffs": {}, "mana_cd": 0.0})
+                   "spell_cd": {}, "ward": [0.0, 0.0], "spell_buffs": {}, "mana_cd": 0.0,
+                   "spec_xp": {}, "_block_t0": -9.0, "_counter_t": 0.0, "bash_cd": 0.0, "power_cd": 0.0,
+                   "lock_uid": None})
         a.state = st
         # Health nesnesi oyuna bağlı (Game referansı); ortak oyun nesnesiyle oluşturulur
         st["health"] = Health(self)
@@ -164,6 +166,7 @@ class ActorMixin:
         st["spells"] = {k: dict(v) for k, v in (mg.get("spells") or {}).items() if k in SPELLS}
         st["quick"] = [q if q in st["spells"] else None for q in (mg.get("quick") or [None] * 4)][:4]
         st["quick"] += [None] * (4 - len(st["quick"]))
+        st["spec_xp"] = {k: int(v) for k, v in ((cb.get("adv") or {}).get("spec_xp") or {}).items()}
         st["craft_queue"] = [list(q) for q in d.get("craft_queue", [])]
         if d.get("health"):
             st["health"].load(d["health"])

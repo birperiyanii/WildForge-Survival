@@ -109,6 +109,18 @@ class Boss:
     # -------------------------------------------------------------- hasar alma
     def take_hit(self, dmg, dtype, game):
         self.hp -= dmg
+        if self.bid == "spider_queen" and dmg > 0:                 # v1.1.0 Kaçış Sıçraması
+            self.__dict__["hits_in_row"] = self.__dict__.get("hits_in_row", 0) + 1
+            if self.hits_in_row >= 3 and self.hp > 0:
+                self.hits_in_row = 0
+                p = game.player
+                dx, dy = self.x - p.x, self.y - p.y
+                L = math.hypot(dx, dy) or 1
+                nx, ny = self.x + dx / L * 90, self.y + dy / L * 90
+                if not game.world.collides(nx, ny, self.radius * 0.6):
+                    self.x, self.y = nx, ny
+                game.enemy_projectile(self.x, self.y, p.x, p.y, 4, "web", "Ağ", effect="slow")
+                game.floater(self.x, self.y + 40, "Kaçış Sıçraması!")
         self.hurt = 0.2
         if self.hp <= 0 and self.alive:
             self.alive = False
@@ -140,6 +152,9 @@ class Boss:
         if idx != self.phase:
             self.phase = idx
             g.msg("%s öfkelendi! (%d. aşama)" % (BOSSES[self.bid]["name"], idx + 1), 3)
+            if self.bid == "stone_golem":                          # v1.1.0 Taş Kabuk
+                self.__dict__["shell_t"] = 5.0
+                g.msg("Taş Kabuk! Ezici ve su saldırıları dışındakiler etkisiz.", 3)
             g.sound("roar")
         self._resolve_zones(dt, g)
         from .combat_ext import enemy_move_mods                  # v1.1.0 donma / sersemleme / yavaşlama

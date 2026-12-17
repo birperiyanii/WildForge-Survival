@@ -21,7 +21,7 @@ DODGE_DIST = 96.0
 CRIT_MULT = 1.8
 
 
-from .combat_ext import status_mods  # noqa: E402  v1.1.0
+from .combat_ext import status_mods, STATUS as STATUS_  # noqa: E402  v1.1.0
 
 
 class CombatMixin:
@@ -44,11 +44,12 @@ class CombatMixin:
         self.player.mitigate = self.mitigate_damage
         self._init_combat_ext(data.get("ext"))                   # v1.1.0 durum etkileri, mühimmat seçimi
         self._init_magic(data.get("magic"))                      # v1.1.0 mana ve büyüler
+        self._init_combat_adv(data.get("adv"))                   # v1.1.0 aktif savunma, uzmanlık
 
     def combat_dump(self):
         return {"equipment": {s: v for s, v in self.equipment.items() if v},
                 "buffs": {k: v for k, v in self.buffs.items()}, "ext": self.combat_ext_dump(),
-                "magic": self.magic_dump()}
+                "magic": self.magic_dump(), "adv": self.combat_adv_dump()}
 
     # ================================================================ kuşanma
     def equip_slot_for(self, item_id, target=None):
@@ -125,6 +126,8 @@ class CombatMixin:
         b = self.buffs.get(key)
         if b:
             total += b[0]
+        if hasattr(self, "rune_stat"):
+            total += self.rune_stat(key)                          # v1.1.0 zırh rünleri
         return total
 
     def defense(self):
@@ -170,7 +173,7 @@ class CombatMixin:
         shield = self.equipment.get("offhand")
         if self.blocking and shield and shield[2] > 0 and self.health.stamina > 4 and not self.two_handed():
             sinfo = ITEMS[shield[0]]
-            block = sinfo.get("block", 0.5) * RARITY[meta_of(shield).get("r", 0)]["stat"]
+            block = sinfo.get("block", 0.5) * RARITY[meta_of(shield).get("r", 0)]["stat"] + self.spec_bonus("block")
             sp_ = sinfo.get("special")
             if (sp_ == "fire_ward" and d_ == "fire") or (sp_ == "dark_ward" and d_ == "dark") or \
                     (sp_ == "light_ward" and d_ == "light"):
@@ -240,7 +243,14 @@ class CombatMixin:
             st["dtype"] = wel
             st["status"] = self.buff_value("weapon_st", None) or st["status"]
         st["damage"] *= 1 + self.buff_value("dmg")
-        st["cd"] *= 1 - min(0.5, self.buff_value("atk_speed"))
+        st["cd"] *= 1 - min(0.5, self.buff_value("atk_speed") + self.spec_bonus("speed"))
+        rn = self._weapon_runes()                                  # v1.1.0 silah rünleri
+        if rn:
+            st["damage"] *= 1 + rn.get("dmg", 0.0)
+            if rn.get("el") and not info.get("ranged") and st["dtype"] in ("slash", "pierce", "blunt", "physical"):
+                st["dtype"] = rn["el"]
+            if rn.get("st") and rn["st"][0]:
+                st["status"] = rn["st"]
         if hasattr(self, "spec_bonus"):
             st["damage"] *= 1 + self.spec_bonus("dmg", it)
         return st
@@ -259,6 +269,9 @@ class CombatMixin:
     def melee_target(self, reach):
         """Önündeki yay içinde (yaklaşık 100°) ve menzildeki en yakın hedef (canlı ya da boss)."""
         p = self.player
+        lk = self.lock_target() if getattr(self, "lock_uid", None) is not None else None
+        if lk is not None and math.hypot(lk.x - p.x, lk.y - p.y) <= 30 + reach + lk.radius:
+            return lk                                              # v1.1.0 kilitli hedef önceliklidir
         fx, fy = p.facing
         best, bd = None, 1e9
         cands = [a for a in self.animals.animals if a.alive and not a.ambient] + \
@@ -283,6 +296,10 @@ class CombatMixin:
         if not self.can_act():                         # v1.1.0 donma / sersemleme
             self.player.action_cd = 0.3
             return True
+        if self.blocking and self.equipment.get("offhand") and not self.two_handed():
+            self.shield_bash()                                     # v1.1.0 kalkan darbesi
+            return True
+        self.face_lock()                                           # v1.1.0 kilitli hedefe dön
         info = ITEMS[it]
         st = self.attack_stats()
         p = self.player
@@ -295,7 +312,16 @@ class CombatMixin:
             self.sound("swing")
             self.health.spend(1.0)
             return info.get("tool") is None              # savaş baltası boşta ağaç da kesebilsin
+        if self._counter_t > 0:                                    # v1.1.0 karşı saldırı
+            st = dict(st, damage=st["damage"] * 1.5, crit=1.0)
+            self._counter_t = 0.0
+            self.floater(p.x, p.y + 48, "Karşı saldırı!")
         self.hit_target(tgt, st, info.get("fx"))
+        self.enemy_counter(tgt)
+        self.spec_gain("heavy" if info.get("weight", 0) >= 4 else ("light" if info.get("weight", 9) <= 2
+                                                                   else "melee"))
+        if st.get("dtype") not in ("slash", "pierce", "blunt", "physical"):
+            self.spec_gain("enchanted")
         self.inventory.use_durability(self.hotbar_index)
         if s[2] <= 0:
             self.msg("%s kırıldı! Tamir etmelisin." % info["name"], 3)
@@ -310,6 +336,19 @@ class CombatMixin:
 
     def hit_target(self, tgt, st, fx=None):
         spec = tgt.spec
+        if tgt.__dict__.get("sunder_t", 0) > 0:                    # v1.1.0 zırh parçalandı
+            st = dict(st, pierce_armor=max(0.5, st.get("pierce_armor", 0.0)))
+        if getattr(tgt, "is_boss", False):
+            k_ = self.boss_defense_mult(tgt, st.get("dtype"))
+            if k_ != 1.0:
+                st = dict(st, damage=st["damage"] * k_)
+                self.floater(tgt.x, tgt.y + 56, "Taş Kabuk!")
+            if tgt.bid == "ember_wyrm":
+                if st.get("dtype") in ("ice", "water"):
+                    tgt.__dict__["douse_t"] = 6.0                   # alev zırhı söndü
+                elif tgt.__dict__.get("douse_t", 0) <= 0 and not st.get("range") and \
+                        math.hypot(tgt.x - self.player.x, tgt.y - self.player.y) < tgt.radius + 70:
+                    self.add_status("burn")                         # Alev Zırhı: yakın saldıranı yakar
         dmg, crit, weak = self.roll_damage(st, spec, getattr(tgt, "kind", getattr(tgt, "bid", "")))
         self.health.spend(2.5)
         p = self.player
@@ -370,6 +409,7 @@ class CombatMixin:
     def fire(self, it, s, st):
         info = ITEMS[it]
         p = self.player
+        self.face_lock()
         grp = info.get("ammo")
         ammo = self.pick_ammo(grp) if grp else None             # v1.1.0 mühimmat türleri
         if grp and ammo is None and self.rules["creative"]:
@@ -410,6 +450,7 @@ class CombatMixin:
                                  "ammo": ammo})
         if not info.get("thrown"):
             self.inventory.use_durability(self.hotbar_index)
+        self.spec_gain("ranged")
         p.action_cd = st["cd"] * self.health.effects["cd"]
         self.attack_anim = 0.18
         self.sound("shoot" if info["sub"] != "staff" else "zap")
@@ -451,7 +492,16 @@ class CombatMixin:
                                 break
                             hit = True
                             break
+                        if id(a) in pr.setdefault("_hit", []):
+                            continue
+                        if not getattr(a, "is_boss", False) and self.enemy_evades(a):     # v1.1.0 kaçınma
+                            pr["_hit"].append(id(a))
+                            continue
                         self.hit_target(a, pr["st"], pr.get("fx"))
+                        pr["_hit"].append(id(a))
+                        if pr.get("pierce", 0) > 0:                # şarjlı / delici atış
+                            pr["pierce"] -= 1
+                            break
                         hit = True
                         if pr.get("thrown") and self.rng.random() < 0.6:    # fırlatılan silah yere düşer
                             self.world.spawn_drop([pr["thrown"], 1], pr["x"], pr["y"], delay=0.6)
@@ -486,12 +536,15 @@ class CombatMixin:
         p = self.player
         if self.dodge_cd > 0 or self.dead or self.ride:
             return False
-        if self.health.stamina < DODGE_COST and self.rules["needs"]:
+        if self.blocking:                                          # v1.1.0 bloklarken: sıyrılma
+            return self.sidestep(mx, my)
+        cost_ = DODGE_COST * (1 + self.set_stat("dodge_cost"))     # hafif set yuvarlanmayı ucuzlatır
+        if self.health.stamina < cost_ and self.rules["needs"]:
             self.msg("Kaçınmak için enerjin yok.", 1.2)
             return False
         L = math.hypot(mx, my)
         dx, dy = (mx / L, my / L) if L > 0.2 else p.facing
-        self.health.spend(DODGE_COST)
+        self.health.spend(cost_)
         self.dodge_t = 0.22
         self.dodge_cd = 0.9
         self._dodge_v = (dx * DODGE_DIST / 0.22, dy * DODGE_DIST / 0.22)
@@ -540,6 +593,7 @@ class CombatMixin:
             self.health.stamina = min(100.0, self.health.stamina + 4.0 * regen * dt)
         self.status_tick_player(dt)                                # v1.1.0 durum etkileri
         self.magic_tick(dt)                                        # v1.1.0 mana, büyü süreleri
+        self.combat_adv_tick(dt)
 
     def combat_world_tick(self, dt):
         for a in self.animals.animals:                        # eski kayıtlardaki zehir sayacı
@@ -554,6 +608,14 @@ class CombatMixin:
                 b.hp = min(b.hp, 0.0)
                 b.take_hit(0.0, "physical", self)
         self.update_spell_zones(dt)
+        self.enemy_magic_tick(dt)                                  # v1.1.0 düşman büyüleri
+        for a in self.animals.animals:
+            if a.__dict__.get("sunder_t", 0) > 0:
+                a.sunder_t -= dt
+        for b in getattr(self, "bosses", []):
+            for k in ("shell_t", "douse_t"):
+                if b.__dict__.get(k, 0) > 0:
+                    b.__dict__[k] -= dt
         self.update_projectiles(dt)
 
     # ================================================================ iksirler
@@ -591,6 +653,10 @@ class CombatMixin:
         for c in pt.get("cure", []):
             self.health.conditions.pop(c, None)
         self.cure_by_item(pid)                                     # v1.1.0 durum etkileri
+        if pt.get("cleanse_status"):
+            for s_ in list(self.pstatus):
+                if STATUS_[s_]["kind"] != "buff":
+                    del self.pstatus[s_]
         self.inventory.remove_from_slot(slot_idx, 1)
         if self.inventory.add("wooden_bowl", 1):
             self.world.spawn_drop(["wooden_bowl", 1], self.player.x, self.player.y, delay=2.0)

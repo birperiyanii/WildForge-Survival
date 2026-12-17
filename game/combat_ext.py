@@ -628,6 +628,8 @@ class CombatExtMixin:
         v += status_mods(self.pstatus)["res"]
         if hasattr(self, "buff_value"):
             v += self.buff_value(key)                            # büyü kalkanları / zırhları
+        if key == "res_phys" and hasattr(self, "spec_bonus"):
+            v += self.spec_bonus("res_phys")                     # Savunma uzmanlığı
         return clamp_res(v)
 
     def resist_table(self):

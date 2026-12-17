@@ -140,6 +140,24 @@ class ClientGame(Game):
             self.craft_queue = me["cq"]
         if isinstance(me.get("buffs"), dict):
             self.buffs = me["buffs"]
+        if "mana" in me:                                               # v1.1.0
+            self.mana = float(me["mana"])
+            if isinstance(me.get("spells"), dict):
+                self.spells = me["spells"]
+            if isinstance(me.get("quick"), list):
+                self.quick = (me["quick"] + [None] * 4)[:4]
+            if isinstance(me.get("pst"), dict):
+                self.pstatus = {k: list(v) for k, v in me["pst"].items()}
+            if isinstance(me.get("ward"), list):
+                self.ward = list(me["ward"])
+            if isinstance(me.get("scd"), dict):
+                self.spell_cd = dict(me["scd"])
+            if isinstance(me.get("spec"), dict):
+                self.spec_xp = dict(me["spec"])
+            if isinstance(me.get("sbuf"), dict):
+                self.spell_buffs = {k: list(v) for k, v in me["sbuf"].items()}
+            self.lock_uid = me.get("lock")
+            self.power_cd = float(me.get("pwcd", 0))
         if isinstance(me.get("inv"), list):
             self.inventory.load_list(me["inv"])
             self._inv_sent = self.inventory.to_list()
@@ -387,6 +405,35 @@ class ClientGame(Game):
 
     def repair(self, where):
         return self._rpc("repair", list(where))
+
+    # ---- v1.1.0 savaş ve büyü: Host'ta uygulanır
+    def cast_spell(self, sid, tx=None, ty=None):
+        err = self.cast_check(sid)
+        if err:
+            self.msg(err, 1.5)
+            return False
+        return self._rpc("cast", str(sid))
+
+    def power_attack(self):
+        return self._rpc("power")
+
+    def cycle_target(self):
+        return self._rpc("target")
+
+    def choose_upgrade(self, sid, up):
+        return self._rpc("spell_up", str(sid), str(up))
+
+    def set_quick(self, slot, sid):
+        return self._rpc("quick", int(slot), str(sid or ""))
+
+    def socket_rune(self, where, idx):
+        return self._rpc("socket", list(where), int(idx))
+
+    def unsocket_rune(self, where, i):
+        return self._rpc("unsocket", list(where), int(i))
+
+    def upgrade_quality(self, where):
+        return self._rpc("quality", list(where))
 
     def dodge(self, mx=0.0, my=0.0):
         if self.dodge_cd > 0 or self.dead:

@@ -119,6 +119,23 @@ def potion(c, S=96):
     return im
 
 
+def rune(colr, lvl, S=96):
+    im = Image.new("RGBA", (S, S), (0, 0, 0, 0))
+    d = ImageDraw.Draw(im)
+    d.polygon([(S * .5, S * .08), (S * .84, S * .3), (S * .78, S * .8), (S * .5, S * .92), (S * .22, S * .8),
+               (S * .16, S * .3)], fill=(120, 116, 128, 255), outline=OUTLINE)
+    d.polygon([(S * .5, S * .16), (S * .76, S * .34), (S * .7, S * .74), (S * .5, S * .84), (S * .3, S * .74),
+               (S * .24, S * .34)], fill=(150, 146, 160, 255))
+    c = tuple(int(v * 255) for v in colr) + (255,)
+    d.line([(S * .5, S * .26), (S * .5, S * .66)], fill=c, width=8)
+    d.line([(S * .36, S * .38), (S * .64, S * .54)], fill=c, width=7)
+    d.line([(S * .64, S * .38), (S * .36, S * .54)], fill=c, width=7)
+    for i in range(lvl):
+        x = S * (0.5 + (i - (lvl - 1) / 2) * 0.14)
+        d.ellipse((x - 6, S * .72 - 6, x + 6, S * .72 + 6), fill=(250, 220, 90, 255), outline=OUTLINE)
+    return im
+
+
 def down(im, n):
     a = np.array(im)
     rgb = a[..., :3].astype(np.float32) * (a[..., 3:] / 255.0)
@@ -149,6 +166,17 @@ def main():
     save(potion((60, 110, 230)), "mana_potion")
     save(potion((90, 60, 210)), "greater_mana_potion")
     save(potion((170, 80, 220)), "arcane_potion")
+    from game.combat_adv import RUNES, rune_id, COMBAT_POTIONS
+    for kind, (nm, colr, _w, _a) in RUNES.items():
+        for lvl in (1, 2, 3):
+            save(rune(colr, lvl), rune_id(kind, lvl))
+            k += 1
+    pc = {"swift_potion": (90, 220, 200), "fire_resist_potion": (240, 120, 40), "frost_resist_potion": (140, 210, 250),
+          "storm_resist_potion": (240, 220, 60), "shadow_resist_potion": (110, 60, 140),
+          "purify_potion": (240, 240, 230), "endurance_potion": (230, 180, 60)}
+    for iid in COMBAT_POTIONS:
+        save(potion(pc[iid]), iid)
+        k += 1
     print(k + 6, "ikon")
 
 

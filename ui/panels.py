@@ -67,6 +67,13 @@ class InventoryPanel(BasePanel):
     INV_Y = (260, 341, 422, 503)
     BAR_LY, BAR_Y = 599, 627
 
+    def _open_combat(self):
+        """v1.1.0 Savaş penceresi (Durum · Uzmanlık · Rünler ve Kalite)."""
+        scr = self.screen
+        self.dismiss()
+        from ui.combatui import CombatPanel
+        Clock.schedule_once(lambda dt: scr.open_panel(CombatPanel(scr)), 0.05)
+
     def __init__(self, screen, **kw):
         from kivy.core.window import Window as _W
         h = min(_W.height * 716 / 756.0, _W.width * (1260 / 1344.0) * 716 / 1260.0)
@@ -90,6 +97,8 @@ class InventoryPanel(BasePanel):
             return w
         self.eq_lbl = put(Label(text="", markup=True, color=GOLD_TXT, halign="left", valign="middle", bold=True),
                           (26, 14, 420, 40), 22)
+        self.btn_combat = put(IconButton("swords", "Savaş", kind="wood"), (470, 10, 160, 46))      # v1.1.0
+        self.btn_combat.bind(on_release=lambda *a: self._open_combat())
         # geri bildirim satırı görselde yok: nesne korunur (testler/iç durum) ama ekranda gösterilmez
         self.status = Label(text="", markup=True)
         self.info = self.status

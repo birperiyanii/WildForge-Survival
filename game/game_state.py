@@ -31,6 +31,7 @@ from .petgear import PetGearMixin
 from .character import CharacterMixin
 from .combat_ext import CombatExtMixin
 from .magic import MagicMixin
+from .combat_adv import CombatAdvMixin
 from .coop import CoopMixin
 from .wildfire import WildfireMixin
 from . import woods as _woods                 # noqa: F401  (v1.0.0 biyoma göre odun türleri)
@@ -64,7 +65,7 @@ DIRS = {"up": (0, 1), "down": (0, -1), "left": (-1, 0), "right": (1, 0)}
 
 class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, VillageMixin, SeasonMixin, FarmMixin,
            FishingMixin, ExploreMixin, ProgressMixin, TransportMixin, CreativeMixin, PetGearMixin, CoopMixin, WildfireMixin,
-           CharacterMixin, CombatExtMixin, MagicMixin):
+           CharacterMixin, CombatExtMixin, MagicMixin, CombatAdvMixin):
     def __init__(self, seed=None, mode="infinite", name=None, options=None):
         self.seed = parse_seed(seed)
         self.mode = mode if mode in MODES else "infinite"

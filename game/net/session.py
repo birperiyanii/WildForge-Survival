@@ -592,7 +592,10 @@ class HostSession:
            "campfire_action": (str, str), "upgrade": (list, str), "repair": (list,), "dodge": (float, float),
            "respawn": (), "close_ui": (), "creative_supply": (), "build": (str, int, int, int),
            "build_remove": (int, int), "set_hotbar": (int,), "use_slot": (int,), "destroy_slot": (int,),
-           "equip_to": (int, str), "coop": (str, int), "mark": (int, int, int, str)}
+           "equip_to": (int, str), "coop": (str, int), "mark": (int, int, int, str),
+           # v1.1.0 savaş ve büyü (Host doğrular ve uygular)
+           "cast": (str,), "power": (), "target": (), "spell_up": (str, str), "quick": (int, str),
+           "socket": (list, int), "unsocket": (list, int), "quality": (list,), "block": (int,)}
 
     def _rpc(self, name, args):
         g = self.g
@@ -673,6 +676,30 @@ class HostSession:
             elif name == "dodge":
                 if g.dodge(*conv):
                     st["_dodge_recent"] = time.time() + 0.5
+            elif name == "cast":                                       # v1.1.0
+                from ..magic import SPELLS
+                if conv[0] in SPELLS:
+                    g.cast_spell(conv[0])
+            elif name == "power":
+                g.power_attack()
+            elif name == "target":
+                g.cycle_target()
+            elif name == "block":
+                g.set_blocking(bool(conv[0]))
+            elif name == "spell_up":
+                g.choose_upgrade(conv[0], conv[1])
+            elif name == "quick":
+                if 0 <= conv[0] < 4:
+                    g.set_quick(conv[0], conv[1] or None)
+            elif name in ("socket", "unsocket", "quality"):
+                where = self._where(conv[0])
+                if where and (g.rules.get("creative") or g.near_kind("crystal_table", 2.6)):
+                    if name == "socket" and 0 <= conv[1] < inv_n and g.inventory.slots[conv[1]]:
+                        g.socket_rune(where, conv[1])
+                    elif name == "unsocket":
+                        g.unsocket_rune(where, conv[1])
+                    elif name == "quality":
+                        g.upgrade_quality(where)
             elif name == "respawn":
                 if g.dead:
                     g.guest_respawn(a)
@@ -831,7 +858,14 @@ class HostSession:
               "dead": st["dead"], "cause": st["death_cause"], "hb": st["hotbar_index"],
               "cq": st["craft_queue"], "inv_cd": round(p.action_cd, 2), "inv": None, "eq": None, "buffs": st["buffs"],
               "blk": st["blocking"], "dodge": round(st["dodge_t"], 3), "invuln": round(p.invuln, 2),
-              "hurt": round(p.hurt_flash, 2), "slow": round(st["slow_t"], 2), "pcd": round(st["potion_cd"], 2)}
+              "hurt": round(p.hurt_flash, 2), "slow": round(st["slow_t"], 2), "pcd": round(st["potion_cd"], 2),
+              # v1.1.0 mana, büyüler, durum etkileri, uzmanlık, hedef
+              "mana": round(st["mana"], 1), "spells": st["spells"], "quick": st["quick"],
+              "pst": {k: [round(v[0], 2), v[1], v[2]] for k, v in st["pstatus"].items()},
+              "ward": [round(st["ward"][0], 1), round(st["ward"][1], 2)],
+              "scd": {k: round(v, 2) for k, v in st["spell_cd"].items()}, "spec": st["spec_xp"],
+              "lock": st["lock_uid"], "pwcd": round(st["power_cd"], 2),
+              "sbuf": {k: [round(v[0], 1), v[1]] for k, v in st["spell_buffs"].items()}}
         now = time.time()
         if now - self._last_health_t > 0.4:
             self._last_health_t = now

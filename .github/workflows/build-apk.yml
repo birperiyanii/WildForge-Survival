@@ -2,6 +2,8 @@ name: APK Derle
 
 on:
   push:
+    branches:
+      - fix/world-generation-v1.0.0.3
     tags: ["v*"]
   workflow_dispatch:
 

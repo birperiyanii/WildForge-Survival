@@ -44,8 +44,9 @@ class LayerRuntime:
 
     def capture_from(self, game):
         """Capture the live Game fields owned by this layer."""
+        if int(game.depth) != self.depth:
+            raise ValueError("cannot capture Game state from a different layer")
         self.world = game.world
-        self.depth = int(game.depth)
         self.animals = game.animals
         self.bosses = game.bosses
         self.projectiles = game.projectiles

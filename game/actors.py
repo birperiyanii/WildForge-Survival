@@ -60,7 +60,7 @@ class ActorMixin:
         depth = int(depth)
         runtime = LayerRuntime(depth, self.surface if depth == 0 else self.get_layer(depth))
         names = ("world", "depth", "animals", "bosses", "projectiles", "active_npcs",
-                 "_wall_hp", "_collapse", "_flood", "_gas_t", "_drip_t", "_chunk_t", "_mech_t", "_portal_t")
+                 "_wall_hp", "_collapse", "_flood", "_gas_t", "_drip_t", "_chunk_t", "_mech_t", "_portal_t", "_regrow_t")
         previous = {name: getattr(self, name, None) for name in names}
         try:
             self.world = runtime.world
@@ -78,6 +78,7 @@ class ActorMixin:
             self._chunk_t = 0.0
             self._mech_t = 0.0
             self._portal_t = -99.0
+            self._regrow_t = 0.0
             runtime.capture_from(self)
         finally:
             for name, value in previous.items():

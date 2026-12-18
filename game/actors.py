@@ -169,7 +169,11 @@ class ActorMixin:
 
     def nearest_actor(self, x, y):
         best, bd = self.host_actor, None
+        registry = getattr(self, "layer_runtimes", None)
+        active_runtime = registry.for_actor(self._cur_actor) if registry is not None else None
         for a in self.all_actors():
+            if active_runtime is not None and registry.for_actor(a) is not active_runtime:
+                continue
             if self.actor_state(a, "dead"):
                 continue
             p = self.actor_player(a)

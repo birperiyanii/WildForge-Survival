@@ -2,7 +2,7 @@
 
 Base: `v1.0.0.3`
 Target: `v1.0.0.4`
-Status: Audit complete; implementation not yet changed.
+Status: CI baseline fixed; state ownership audit complete; per-layer runtime implementation next.
 
 ## Confirmed constraints in the current code
 
@@ -71,3 +71,42 @@ This is a pre-existing CI baseline failure, not caused by the multiplayer audit.
 7. Run the full unit suite and multiplayer socket tests. Only then proceed to Android device testing and release packaging.
 
 No gameplay code has been changed as part of this audit update.
+
+
+## Layer-state ownership inventory (18 December 2026)
+
+The source audit confirms that layer ownership is broader than the active world pointer. The following state must be considered before an actor can switch runtime contexts safely.
+
+| State | Current owner / evidence | Required ownership |
+|---|---|---|
+| World, depth, surface/layer cache | `UndergroundMixin`; `world`, `depth`, `layers`, `_layer_saves` | World-wide layer registry; each actor selects one active layer context |
+| Wildlife and carcasses | `AnimalManager` in `Game.animals`; `update_guests` also runs guest survival but does not update an independent wildlife manager | Per-layer manager; same-layer actors share it |
+| Bosses | `BossMixin` stores `self.bosses`; combat targets nearest actor | Per-layer boss list and encounter timers |
+| Projectiles | `CombatMixin` stores `self.projectiles`; projectile collision reads active world and animals | Per-layer projectile list |
+| NPCs and village simulation | `VillageMixin` stores `active_npcs`; village records and persistent structures are partly attached to surface/world data | Active NPC simulation per layer; village persistence remains tied to its owning world/surface records |
+| Drops | Stored on each `World.drops`; guest pickup reads current world | Naturally layer-local with the World, but packet snapshots must use the actor's world |
+| Hazards and underground timers | `_collapse`, `_wall_hp`, `_gas_t`, `_drip_t`, `_portal_t`, `_lava_t`, `_flood` and similar mixin fields | Per-layer where they describe a layer; player-specific cooldown/warning state stays with the actor |
+| Farming and crops | Farming update explicitly selects `surface` in some paths; crop data is world-object data | Keep surface-only rules explicit; do not accidentally tick surface farming for an underground actor |
+| Wildfire | Fire state is attached to `World.__dict__['fires']` | Per-world, already naturally isolated if correct world is selected |
+| Chunk residency and deltas | `ensure_chunks` runs for the active player; network host sends chunks from `g.world` around guest coordinates | Ensure chunks independently for every active actor's selected world; send deltas from the matching world |
+| Time, day, seasons, global progression | `Game.time`, `day`, `play_time`, season/progression mixins | Explicitly world-global unless design requires otherwise; must not advance once per active layer |
+| Player inventory, health, movement, equipment | Existing `PER_PLAYER` actor state | Remain per actor |
+| Save/reconnect | `guest_dump` currently records player/inventory/combat/health/crafting but not an independent layer runtime | Persist actor layer/depth/coordinates and the world's per-layer runtime state |
+
+### Additional implementation hazards
+
+- `Game.update()` is currently a single-world tick. Simply adding a second runtime object will not update a remote layer; the simulation scheduler must tick each active layer exactly once per frame (or at a bounded fixed cadence), independent of how many actors share it.
+- The Host's global clock and world progression must not advance once per layer. Layer ticks need a separate entry point that advances only layer-bound systems.
+- `_send_state()` currently serializes wildlife, drops, bosses, projectiles and NPCs from the Host's active context. The protocol needs a per-layer snapshot keyed by depth/runtime identity; a guest on another layer must not receive the Host layer's entities.
+- `_send_world()` currently pairs the guest's coordinates with the Host's `g.world`. This is a confirmed cross-layer synchronization defect once independent transitions are enabled.
+- Client-side `apply_layer()` clears local wildlife, bosses and drops. A robust reconnect/layer packet must deliver a complete snapshot for the destination layer, not only its terrain overrides.
+- `guest_dump()` and `_load_guest_state()` do not currently persist depth. This must be fixed together with the layer runtime, not as an isolated field addition.
+- Pet ownership and movement need an explicit rule when owner and pet are on different layers. The initial safe behavior should keep pets with their owner and serialize them with the owning layer context; do not duplicate a pet between layer managers.
+
+## Next implementation slice
+
+1. Add focused regression tests for current failing behavior and the required independent transitions. Keep the tests deterministic and isolate world mutation.
+2. Introduce a small `LayerRuntime` abstraction and explicit actor-to-runtime association without changing global time semantics.
+3. Move only state proven to be layer-bound in the first pass: world/depth, wildlife, bosses, projectiles, active NPCs and layer hazard timers. Keep actor-owned state in `PER_PLAYER`.
+4. Add a single scheduler that updates each active runtime once, then update network snapshots to select the guest's runtime.
+5. Extend save/reconnect data with the actor's runtime depth and coordinates, and test round trips before changing the wire protocol further.

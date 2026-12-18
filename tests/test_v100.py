@@ -465,7 +465,7 @@ class Coop(unittest.TestCase):
         calls = []
         shared = g.layer_runtimes.for_actor(self.guest)
         shared.animals.update = lambda dt: calls.append(("shared", dt))
-        g.run_as(self.guest, g._guest_tick, 0.1)
+        g.run_as(self.guest, g._guest_tick, self.guest, 0.1)
         self.assertEqual(calls, [])
         tx, ty = int(g.player.x // TILE), int(g.player.y // TILE)
         self.assertTrue(g.run_as(self.guest, g.change_depth, 1, tx, ty))

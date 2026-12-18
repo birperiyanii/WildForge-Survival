@@ -168,7 +168,7 @@ class ActorMixin:
         return self.actor_state(actor, "player")
 
     def nearest_actor(self, x, y):
-        best, bd = self.host_actor, None
+        best, bd = None, None
         registry = getattr(self, "layer_runtimes", None)
         active_runtime = registry.for_actor(self._cur_actor) if registry is not None else None
         for a in self.all_actors():
@@ -180,7 +180,7 @@ class ActorMixin:
             d = (p.x - x) ** 2 + (p.y - y) ** 2
             if bd is None or d < bd:
                 best, bd = a, d
-        return best
+        return best or self.host_actor
 
     # ------------------------------------------------------------ misafir kaydı (Host dünyasında)
     def guest_dump(self, actor):

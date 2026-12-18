@@ -460,6 +460,16 @@ class Coop(unittest.TestCase):
         rejoined = g.new_guest("Rejoined", "new-token", saved=saved)
         self.assertEqual(g.layer_runtimes.for_actor(rejoined).depth, 2)
 
+    def test_actor_targeting_never_crosses_world_layers(self):
+        g = self.g
+        tx, ty = int(g.player.x // TILE), int(g.player.y // TILE)
+        self.assertTrue(g.run_as(self.guest, g.change_depth, 1, tx, ty))
+        with g.acting(g.host_actor):
+            self.assertIs(g.nearest_actor(self.guest.state["player"].x,
+                                          self.guest.state["player"].y), g.host_actor)
+        with g.acting(self.guest):
+            self.assertIs(g.nearest_actor(g.player.x, g.player.y), self.guest)
+
     def test_guest_layer_simulation_ticks_only_when_layers_differ(self):
         g = self.g
         calls = []

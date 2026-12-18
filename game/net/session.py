@@ -312,9 +312,12 @@ class HostSession:
             self.on_layer_change()
         self._last_depth = dep
         if self.guest is not None:
-            g.surface.extra_centers = [(self.guest.state["player"].x, self.guest.state["player"].y)] \
-                if self.guest is not g._cur_actor else []
-            g.world.extra_centers = g.surface.extra_centers
+            same_layer = (getattr(g, "layer_runtimes", None) is None or
+                          g.layer_runtimes.for_actor(self.guest) is g.layer_runtimes.for_actor(g.host_actor))
+            guest_player = self.guest.state["player"]
+            center = [(guest_player.x, guest_player.y)] if same_layer else []
+            g.surface.extra_centers = center if g.world is g.surface else []
+            g.world.extra_centers = center
 
     def _handle_incoming(self):
         now = time.time()

@@ -41,6 +41,25 @@ class LayerRuntimeTests(unittest.TestCase):
         self.assertEqual(surface.wall_hp, {})
         self.assertEqual(cave.depth, 3)
 
+    def test_snapshot_exposes_all_layer_owned_state(self):
+        runtime = self.registry.get(2)
+        refs = runtime.snapshot_refs()
+        for key in ("world", "animals", "bosses", "projectiles", "active_npcs",
+                    "wall_hp", "collapse"):
+            self.assertIs(refs[key], getattr(runtime, key))
+        for key in ("depth", "gas_t", "drip_t", "chunk_t", "mechanic_t", "portal_t"):
+            self.assertEqual(refs[key], getattr(runtime, key))
+
+    def test_layer_timers_and_hazards_are_isolated(self):
+        surface = self.registry.get(0)
+        cave = self.registry.get(2)
+        cave.gas_t = 3.5
+        cave.drip_t = 1.25
+        cave.collapse[(8, 9)] = 2.0
+        self.assertEqual(surface.gas_t, 0.0)
+        self.assertEqual(surface.drip_t, 6.0)
+        self.assertEqual(surface.collapse, {})
+
     def test_runtime_is_reused_after_actor_leaves_and_returns(self):
         actor = Actor()
         first = self.registry.bind(actor, 4)

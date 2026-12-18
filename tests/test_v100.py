@@ -471,7 +471,7 @@ class Coop(unittest.TestCase):
         self.assertTrue(g.run_as(self.guest, g.change_depth, 1, tx, ty))
         isolated = g.layer_runtimes.for_actor(self.guest)
         isolated.animals.update = lambda dt: calls.append(("isolated", dt))
-        g.run_as(self.guest, g._guest_tick, 0.1)
+        g.run_as(self.guest, g._guest_tick, self.guest, 0.1)
         self.assertEqual(calls, [("isolated", 0.1)])
 
     def test_layer_runtime_state_survives_world_save(self):

@@ -585,7 +585,8 @@ class HostSession:
             speed += 700
         max_d = speed * el + 24
         d = math.hypot(nx - p.x, ny - p.y)
-        ok = d <= max_d and not g.world.collides(nx, ny, p.radius * 0.8)
+        with g.acting(a):
+            ok = d <= max_d and not g.world.collides(nx, ny, p.radius * 0.8)
         if ok:
             p.x, p.y = nx, ny
         else:                                  # imkânsız hız ya da duvar içi: Host konumu düzeltir

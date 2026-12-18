@@ -61,10 +61,11 @@ class LayerRuntime:
 
     def bind_to(self, game):
         """Bind this layer's live state onto a Game during an actor turn."""
+        if self.animals is None:
+            raise RuntimeError("layer runtime has no AnimalManager; refusing cross-layer fallback")
         game.world = self.world
         game.depth = self.depth
-        if self.animals is not None:
-            game.animals = self.animals
+        game.animals = self.animals
         game.bosses = self.bosses
         game.projectiles = self.projectiles
         game.active_npcs = self.active_npcs

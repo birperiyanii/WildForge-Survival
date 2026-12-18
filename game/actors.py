@@ -228,6 +228,16 @@ class ActorMixin:
         self.health.update(dt, p.moving, bool(self.sitting), self.shelter.get("sheltered", False), self.warm,
                            self._near_water)
         self.update_crafting(dt)
+        isolated_layer = (getattr(self, "layer_runtimes", None) is not None and
+                          self.layer_runtimes.for_actor(a) is not self.layer_runtimes.for_actor(self.host_actor))
+        if isolated_layer:
+            self.animals.update(dt)
+            self.world.update_campfires(dt)
+            self.world.update_drops(dt)
+            self._chunk_t = getattr(self, "_chunk_t", 0.0) - dt
+            if self._chunk_t <= 0:
+                self._chunk_t = 0.1
+                self.world.ensure_chunks(p.x, p.y, C.CHUNK_LOAD_R, C.CHUNK_KEEP_R, budget=1)
         self._pickup_drops(dt)
         a.status_t = getattr(a, "status_t", 0.0) - dt
         if a.status_t <= 0:
@@ -236,6 +246,9 @@ class ActorMixin:
         self._lava_check(dt)
         self._update_underground(dt)
         self.combat_player_tick(dt)
+        if isolated_layer:
+            self.update_bosses(dt)
+            self._update_mechanics(dt)
         if p.health <= 0:
             self._die()
 

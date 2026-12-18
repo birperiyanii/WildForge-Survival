@@ -55,9 +55,9 @@ class LayerRuntime:
         self.collapse = game._collapse
         self.gas_t = game._gas_t
         self.drip_t = game._drip_t
-        self.chunk_t = game._chunk_t
-        self.mechanic_t = game._mech_t
-        self.portal_t = game._portal_t
+        self.chunk_t = getattr(game, "_chunk_t", 0.0)
+        self.mechanic_t = getattr(game, "_mech_t", 0.0)
+        self.portal_t = getattr(game, "_portal_t", -99.0)
 
     def bind_to(self, game):
         """Bind this layer's live state onto a Game during an actor turn."""

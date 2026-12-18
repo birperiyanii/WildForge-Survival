@@ -64,6 +64,15 @@ class LayerRuntime:
         return {
             "depth": self.depth,
             "animals": self.animals.to_list() if self.animals is not None else [],
+            "bosses": [{
+                "bid": boss.bid, "x": boss.x, "y": boss.y, "hp": boss.hp, "max_hp": boss.max_hp,
+                "home": list(boss.home), "phase": boss.phase, "cds": dict(boss.cds),
+                "action": boss.action, "zones": boss.zones, "hurt": boss.hurt,
+                "face": list(boss.face), "vx": boss.vx, "vy": boss.vy, "anim": boss.anim,
+                "fight_t": boss.fight_t, "global_cd": boss.global_cd,
+                "dmg_m": boss.dmg_m, "rate_m": boss.rate_m,
+            } for boss in self.bosses if getattr(boss, "alive", False)],
+            "projectiles": [dict(projectile) for projectile in self.projectiles],
             "wall_hp": [[x, y, hp] for (x, y), hp in self.wall_hp.items()],
             "collapse": [[x, y, timer] for (x, y), timer in self.collapse.items()],
             "gas_t": self.gas_t,
@@ -80,6 +89,30 @@ class LayerRuntime:
         from .entities import AnimalManager
         self.animals = AnimalManager(game)
         self.animals.load_list(data.get("animals", []))
+        from .bosses import Boss, BOSSES
+        self.bosses = []
+        for saved in data.get("bosses", []):
+            if not isinstance(saved, dict) or saved.get("bid") not in BOSSES:
+                continue
+            boss = Boss(saved["bid"], float(saved.get("x", 0)), float(saved.get("y", 0)))
+            boss.hp = float(saved.get("hp", boss.hp))
+            boss.max_hp = float(saved.get("max_hp", boss.max_hp))
+            boss.home = tuple(saved.get("home", boss.home))
+            boss.phase = int(saved.get("phase", 0))
+            boss.cds = dict(saved.get("cds", {}))
+            boss.action = saved.get("action") if isinstance(saved.get("action"), dict) else None
+            boss.zones = list(saved.get("zones", []))
+            boss.hurt = float(saved.get("hurt", 0.0))
+            boss.face = tuple(saved.get("face", boss.face))
+            boss.vx, boss.vy = float(saved.get("vx", 0.0)), float(saved.get("vy", 0.0))
+            boss.anim = float(saved.get("anim", 0.0))
+            boss.fight_t = float(saved.get("fight_t", 0.0))
+            boss.global_cd = float(saved.get("global_cd", 1.2))
+            boss.dmg_m = float(saved.get("dmg_m", boss.dmg_m))
+            boss.rate_m = float(saved.get("rate_m", boss.rate_m))
+            self.bosses.append(boss)
+        self.projectiles = [dict(projectile) for projectile in data.get("projectiles", [])
+                            if isinstance(projectile, dict)]
         self.wall_hp = {(int(x), int(y)): float(hp)
                         for x, y, hp in data.get("wall_hp", [])
                         if isinstance(x, (int, float)) and isinstance(y, (int, float))}

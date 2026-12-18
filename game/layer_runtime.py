@@ -33,6 +33,13 @@ class LayerRuntime:
             "bosses": self.bosses,
             "projectiles": self.projectiles,
             "active_npcs": self.active_npcs,
+            "wall_hp": self.wall_hp,
+            "collapse": self.collapse,
+            "gas_t": self.gas_t,
+            "drip_t": self.drip_t,
+            "chunk_t": self.chunk_t,
+            "mechanic_t": self.mechanic_t,
+            "portal_t": self.portal_t,
         }
 
 

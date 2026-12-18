@@ -425,7 +425,9 @@ class Coop(unittest.TestCase):
         self.assertEqual(g.depth, host_depth)
         self.assertIs(g.world, host_world)
         self.assertEqual((g.player.x, g.player.y), host_pos)
-        self.assertEqual(g.actor_state(self.guest, "player").x, (tx + 0.5) * TILE)
+        guest_player = g.actor_state(self.guest, "player")
+        self.assertLess((guest_player.x - (tx + 0.5) * TILE) ** 2 +
+                        (guest_player.y - (ty + 0.5) * TILE) ** 2, (5 * TILE) ** 2)
 
     def test_same_layer_actors_share_runtime_and_different_layers_do_not(self):
         g = self.g

@@ -460,6 +460,18 @@ class Coop(unittest.TestCase):
         rejoined = g.new_guest("Rejoined", "new-token", saved=saved)
         self.assertEqual(g.layer_runtimes.for_actor(rejoined).depth, 2)
 
+    def test_guest_respawns_inside_its_own_layer(self):
+        g = self.g
+        tx, ty = int(g.player.x // TILE), int(g.player.y // TILE)
+        self.assertTrue(g.run_as(self.guest, g.change_depth, 2, tx, ty))
+        with g.acting(self.guest):
+            before = (g.player.x, g.player.y)
+        g.guest_respawn(self.guest)
+        with g.acting(self.guest):
+            self.assertEqual(g.depth, 2)
+            self.assertLess(abs(g.player.x - before[0]), 6 * TILE)
+            self.assertLess(abs(g.player.y - before[1]), 6 * TILE)
+
     def test_actor_targeting_never_crosses_world_layers(self):
         g = self.g
         tx, ty = int(g.player.x // TILE), int(g.player.y // TILE)

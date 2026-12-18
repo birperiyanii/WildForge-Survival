@@ -117,6 +117,9 @@ class ClientGame(Game):
 
     # ------------------------------------------------------------ Host'tan gelenler
     def apply_state(self, m, session):
+        incoming_depth = int(m.get("depth", self.depth))
+        if incoming_depth != self.depth:
+            self.apply_layer(incoming_depth, self.player.x, self.player.y)
         self.time = float(m.get("tm", self.time))
         self.day = int(m.get("day", self.day))
         self.play_time = float(m.get("pt", self.play_time))
@@ -308,14 +311,23 @@ class ClientGame(Game):
         for row in tiles or ():
             if isinstance(row, list) and len(row) == 3:
                 dst.set_tile(int(row[0]), int(row[1]), int(row[2]))
-        self.world = dst
-        self.depth = depth
+        registry = getattr(self, "layer_runtimes", None)
+        if registry is not None:
+            runtime = registry.bind(self.host_actor, depth)
+            runtime.world = dst
+            runtime.bind_to(self)
+        else:
+            self.world = dst
+            self.depth = depth
         self.player.x, self.player.y = float(x), float(y)
         self.animals.animals = []
         self._anims = {}
         self.bosses = []
+        self.projectiles = []
         self.world.drops = []
         self.layer_changed = True
+        if registry is not None:
+            runtime.capture_from(self)
         self.world.ensure_chunks(x, y, C.CHUNK_LOAD_R, C.CHUNK_KEEP_R, budget=99)
 
     # ------------------------------------------------------------ yerel değişiklikler Host'a

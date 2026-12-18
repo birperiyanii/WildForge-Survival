@@ -240,6 +240,10 @@ class ActorMixin:
             self.animals.update(dt)
             self.world.update_campfires(dt)
             self.world.update_drops(dt)
+            self._regrow_t = getattr(self, "_regrow_t", 0.0) - dt
+            if self._regrow_t <= 0:
+                self._regrow_t = 1.0
+                self.world.update_regrowth(self.play_time, self._tile_occupied)
             self._chunk_t = getattr(self, "_chunk_t", 0.0) - dt
             if self._chunk_t <= 0:
                 self._chunk_t = 0.1

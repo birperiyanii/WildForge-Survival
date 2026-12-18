@@ -34,6 +34,7 @@ class UndergroundMixin:
         self._slide = [0.0, 0.0]
         self._gas_t = 0.0
         self._collapse = {}
+        self._flood = {}
         self._wall_hp = {}
         self._drip_t = 6.0
         self.layer_changed = False

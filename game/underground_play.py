@@ -102,8 +102,10 @@ class UndergroundMixin:
         spot = self._free_spot(dst, tx, ty)
         actor = getattr(self, "_cur_actor", None)
         registry = getattr(self, "layer_runtimes", None)
-        old_animals = self.animals.animals
+        old_manager = self.animals
+        old_animals = list(old_manager.animals)
         if registry is not None and actor is not None:
+            old_manager.animals = [animal for animal in old_animals if not animal.pet]
             registry.for_actor(actor).capture_from(self)
             runtime = registry.bind(actor, new_d)
             runtime.bind_to(self)

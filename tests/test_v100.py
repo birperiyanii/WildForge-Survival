@@ -449,6 +449,15 @@ class Coop(unittest.TestCase):
         self.assertEqual(g.depth, 0)
         self.assertIs(g.world, g.layer_runtimes.for_actor(g.host_actor).world)
 
+    def test_guest_depth_is_preserved_for_reconnect(self):
+        g = self.g
+        tx, ty = int(g.player.x // TILE), int(g.player.y // TILE)
+        self.assertTrue(g.run_as(self.guest, g.change_depth, 2, tx, ty))
+        saved = g.guest_dump(self.guest)
+        self.assertEqual(saved["depth"], 2)
+        rejoined = g.new_guest("Rejoined", "new-token", saved=saved)
+        self.assertEqual(g.layer_runtimes.for_actor(rejoined).depth, 2)
+
     def test_guest_personal_stats(self):
         g = self.g
         g.run_as(self.guest, g.stat_add, "harvested", 3)

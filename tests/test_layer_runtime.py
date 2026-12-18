@@ -60,6 +60,55 @@ class LayerRuntimeTests(unittest.TestCase):
         self.assertEqual(surface.drip_t, 6.0)
         self.assertEqual(surface.collapse, {})
 
+    def test_capture_and_bind_round_trip_layer_state(self):
+        runtime = self.registry.get(2)
+        class GameState:
+            pass
+        game = GameState()
+        game.world = runtime.world
+        game.depth = 2
+        game.animals = ["animals"]
+        game.bosses = ["boss"]
+        game.projectiles = ["projectile"]
+        game.active_npcs = ["npc"]
+        game._wall_hp = {"wall": 3}
+        game._collapse = {"tile": 1.5}
+        game._gas_t = 2.0
+        game._drip_t = 4.0
+        game._chunk_t = 0.2
+        game._mech_t = 0.3
+        game._portal_t = 12.0
+
+        runtime.capture_from(game)
+        game.world = object()
+        game.animals = []
+        game.bosses = []
+        game.projectiles = []
+        game.active_npcs = []
+        game._wall_hp = {}
+        game._collapse = {}
+        game._gas_t = game._drip_t = game._chunk_t = 0.0
+        game._mech_t = game._portal_t = 0.0
+
+        runtime.bind_to(game)
+        self.assertIs(game.world, runtime.world)
+        self.assertEqual(game.depth, 2)
+        self.assertEqual(game.animals, ["animals"])
+        self.assertEqual(game.bosses, ["boss"])
+        self.assertEqual(game.projectiles, ["projectile"])
+        self.assertEqual(game.active_npcs, ["npc"])
+        self.assertEqual(game._wall_hp, {"wall": 3})
+        self.assertEqual(game._collapse, {"tile": 1.5})
+        self.assertEqual((game._gas_t, game._drip_t, game._chunk_t), (2.0, 4.0, 0.2))
+        self.assertEqual((game._mech_t, game._portal_t), (0.3, 12.0))
+
+    def test_capture_rejects_a_different_depth(self):
+        runtime = self.registry.get(2)
+        class GameState:
+            depth = 3
+        with self.assertRaises(ValueError):
+            runtime.capture_from(GameState())
+
     def test_runtime_is_reused_after_actor_leaves_and_returns(self):
         actor = Actor()
         first = self.registry.bind(actor, 4)

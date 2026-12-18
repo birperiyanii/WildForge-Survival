@@ -24,6 +24,7 @@ class LayerRuntime:
         self.chunk_t = 0.0
         self.mechanic_t = 0.0
         self.portal_t = -99.0
+        self.regrow_t = 0.0
 
     def snapshot_refs(self):
         """Return stable references used by Game's temporary actor binding."""
@@ -42,6 +43,7 @@ class LayerRuntime:
             "chunk_t": self.chunk_t,
             "mechanic_t": self.mechanic_t,
             "portal_t": self.portal_t,
+            "regrow_t": self.regrow_t,
         }
 
     def capture_from(self, game):
@@ -61,6 +63,7 @@ class LayerRuntime:
         self.chunk_t = getattr(game, "_chunk_t", 0.0)
         self.mechanic_t = getattr(game, "_mech_t", 0.0)
         self.portal_t = getattr(game, "_portal_t", -99.0)
+        self.regrow_t = getattr(game, "_regrow_t", 0.0)
 
     def to_save(self):
         """Serialize mutable layer simulation state; world geometry is saved by Game."""
@@ -84,6 +87,7 @@ class LayerRuntime:
             "chunk_t": self.chunk_t,
             "mechanic_t": self.mechanic_t,
             "portal_t": self.portal_t,
+            "regrow_t": self.regrow_t,
         }
 
     def load_save(self, data, game):
@@ -131,6 +135,7 @@ class LayerRuntime:
         self.chunk_t = float(data.get("chunk_t", 0.0))
         self.mechanic_t = float(data.get("mechanic_t", 0.0))
         self.portal_t = float(data.get("portal_t", -99.0))
+        self.regrow_t = float(data.get("regrow_t", 0.0))
         self.active_npcs = []
 
     def bind_to(self, game):
@@ -151,6 +156,7 @@ class LayerRuntime:
         game._chunk_t = self.chunk_t
         game._mech_t = self.mechanic_t
         game._portal_t = self.portal_t
+        game._regrow_t = self.regrow_t
 
 
 class LayerRuntimeRegistry:

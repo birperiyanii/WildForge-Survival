@@ -486,6 +486,14 @@ class Coop(unittest.TestCase):
             g._collapse[(6, 7)] = 1.25
             g._gas_t = 8.5
             g._drip_t = 2.5
+            from game.bosses import Boss, BOSSES
+            boss = Boss(next(iter(BOSSES)), g.player.x + 100, g.player.y)
+            boss.hp = 43.0
+            boss.phase = 2
+            boss.cds = {"test_attack": 1.5}
+            g.bosses = [boss]
+            g.projectiles = [{"kind": "test", "x": 10.0, "y": 20.0, "vx": 1.0,
+                              "vy": 2.0, "owner": "guest", "left": 3.0}]
         saved = g.to_save()
         restored = Game.from_save(saved)
         runtime = restored.layer_runtimes.get(2)
@@ -496,6 +504,11 @@ class Coop(unittest.TestCase):
         self.assertEqual(runtime.collapse[(6, 7)], 1.25)
         self.assertEqual(runtime.gas_t, 8.5)
         self.assertEqual(runtime.drip_t, 2.5)
+        self.assertEqual(len(runtime.bosses), 1)
+        self.assertEqual(runtime.bosses[0].hp, 43.0)
+        self.assertEqual(runtime.bosses[0].phase, 2)
+        self.assertEqual(runtime.bosses[0].cds, {"test_attack": 1.5})
+        self.assertEqual(runtime.projectiles[0]["owner"], "guest")
 
     def test_guest_personal_stats(self):
         g = self.g

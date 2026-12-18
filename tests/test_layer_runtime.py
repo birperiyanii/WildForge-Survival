@@ -102,6 +102,13 @@ class LayerRuntimeTests(unittest.TestCase):
         self.assertEqual((game._gas_t, game._drip_t, game._chunk_t), (2.0, 4.0, 0.2))
         self.assertEqual((game._mech_t, game._portal_t), (0.3, 12.0))
 
+    def test_bind_rejects_missing_layer_animal_manager(self):
+        runtime = self.registry.get(2)
+        class GameState:
+            pass
+        with self.assertRaises(RuntimeError):
+            runtime.bind_to(GameState())
+
     def test_capture_rejects_a_different_depth(self):
         runtime = self.registry.get(2)
         class GameState:

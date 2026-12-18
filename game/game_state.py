@@ -2075,6 +2075,15 @@ class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, Villa
             d["guests"] = guests
         return d
 
+    def _layer_runtime_dump(self):
+        registry = getattr(self, "layer_runtimes", None)
+        if registry is None:
+            return {}
+        current = registry.for_actor(self.host_actor)
+        if current.depth == int(self.depth):
+            current.capture_from(self)
+        return {str(depth): registry.get(depth).to_save() for depth in registry.depths()}
+
     def _to_save(self):
         return {
             "game_version": C.VERSION,
@@ -2099,6 +2108,7 @@ class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, Villa
             "hotbar_index": self.hotbar_index,
             "world": self.surface.to_save(),
             "underground": self.underground_dump(),
+            "layer_runtimes": self._layer_runtime_dump(),
             "combat": self.combat_dump(),
             "bosses": self.boss_dump(),
             "animals": self.animals.to_list(),
@@ -2187,6 +2197,15 @@ class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, Villa
         g._init_villages(data.get("villages", {}))
         g._init_pets(data.get("pets", []))
         g._init_layer_runtimes()
+        for depth_key, runtime_data in data.get("layer_runtimes", {}).items():
+            try:
+                depth = int(depth_key)
+                if depth < 0 or not isinstance(runtime_data, dict):
+                    continue
+                runtime = g.layer_runtimes.get(depth)
+                runtime.load_save(runtime_data, g)
+            except (TypeError, ValueError):
+                continue
         fd = data.get("fires")
         if isinstance(fd, dict):                       # v1.0.0 yangın / toparlanma (yüzey dünyası)
             sw = getattr(g, "surface", None) or g.world

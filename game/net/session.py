@@ -305,7 +305,9 @@ class HostSession:
                 self._ping_n += 1
                 self._ping_sent[self._ping_n] = time.time()
                 c.send({"t": "ping", "n": self._ping_n})
-        dep = getattr(g, "depth", 0)
+        dep = (g.layer_runtimes.for_actor(self.guest).depth
+               if self.guest is not None and getattr(g, "layer_runtimes", None) is not None
+               else getattr(g, "depth", 0))
         if dep != getattr(self, "_last_depth", dep):
             self.on_layer_change()
         self._last_depth = dep
@@ -822,6 +824,12 @@ class HostSession:
 
     # ------------------------------------------------------------ misafire gönderilenler
     def _send_state(self):
+        if self.guest is None:
+            return
+        with self.g.acting(self.guest):
+            self._send_state_active_actor()
+
+    def _send_state_active_actor(self):
         g = self.g
         a = self.guest
         st = a.state
@@ -891,7 +899,13 @@ class HostSession:
                                if abs(n.x - px) < rx and abs(n.y - py) < ry][:14]})
 
     def _send_world(self):
-        """Chunk bazlı dünya farkı: misafirin görüş alanındaki her chunk'ın nesne listesi değiştiyse gönderilir."""
+        if self.guest is None:
+            return
+        with self.g.acting(self.guest):
+            self._send_world_active_actor()
+
+    def _send_world_active_actor(self):
+        """Chunk bazlı dünya farkı: misafirin bulunduğu katmanın chunk farklarını gönderir."""
         g = self.g
         w = g.world
         p = self.guest.state["player"]
@@ -920,14 +934,15 @@ class HostSession:
                             "depth": layer, "removed": []})
 
     def on_layer_change(self):
-        """Host katman değiştirdi: misafire bildir (misafir de aynı katmana geçer)."""
+        """Misafirin katman geçişini Host'tan bağımsız olarak istemciye bildir."""
         g = self.g
         if self.conn and self.started and self.guest is not None:
-            p = self.guest.state["player"]
-            g.world.tile_log = []
-            self.sent_chunks = {}
-            self.conn.send({"t": "layer", "depth": g.depth, "x": round(p.x, 1), "y": round(p.y, 1),
-                            "tiles": [[k[0], k[1], v] for k, v in list(g.world.tile_over.items())[:20000]]})
+            with g.acting(self.guest):
+                p = g.player
+                g.world.tile_log = []
+                self.sent_chunks = {}
+                self.conn.send({"t": "layer", "depth": g.depth, "x": round(p.x, 1), "y": round(p.y, 1),
+                                "tiles": [[k[0], k[1], v] for k, v in list(g.world.tile_over.items())[:20000]]})
 
 
 # ====================================================================== İSTEMCİ

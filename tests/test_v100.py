@@ -416,16 +416,38 @@ class Coop(unittest.TestCase):
         g.add_custom_marker()
         self.assertEqual(len(g.shared_markers_rows()), 2)                 # misafir varken Host işareti de ortak
 
-    def test_guest_layer_travel_together(self):
+    def test_guest_changes_layer_without_moving_host(self):
+        g = self.g
+        tx, ty = int(g.player.x // TILE), int(g.player.y // TILE)
+        host_world, host_depth = g.world, g.depth
+        host_pos = (g.player.x, g.player.y)
+        self.assertTrue(g.run_as(self.guest, g.change_depth, 1, tx, ty))
+        self.assertEqual(g.depth, host_depth)
+        self.assertIs(g.world, host_world)
+        self.assertEqual((g.player.x, g.player.y), host_pos)
+        self.assertEqual(g.actor_state(self.guest, "player").x, (tx + 0.5) * TILE)
+
+    def test_same_layer_actors_share_runtime_and_different_layers_do_not(self):
+        g = self.g
+        host_runtime = g.layer_runtimes.for_actor(g.host_actor)
+        guest_runtime = g.layer_runtimes.for_actor(self.guest)
+        self.assertIs(host_runtime, guest_runtime)
+        tx, ty = int(g.player.x // TILE), int(g.player.y // TILE)
+        self.assertTrue(g.run_as(self.guest, g.change_depth, 2, tx, ty))
+        self.assertIsNot(g.layer_runtimes.for_actor(g.host_actor),
+                         g.layer_runtimes.for_actor(self.guest))
+        self.assertEqual(g.layer_runtimes.for_actor(g.host_actor).depth, 0)
+        self.assertEqual(g.layer_runtimes.for_actor(self.guest).depth, 2)
+
+    def test_guest_layer_is_restored_when_actor_turn_ends(self):
         g = self.g
         tx, ty = int(g.player.x // TILE), int(g.player.y // TILE)
         self.assertTrue(g.run_as(self.guest, g.change_depth, 1, tx, ty))
-        self.assertEqual(g.depth, 1)
-        gp = self.guest.state["player"]
-        self.assertLess(abs(gp.x - g.player.x), 4 * TILE)
-        self.guest.state["player"].x += 30 * TILE                       # uzaktaysa geçemez
-        self.assertFalse(g.run_as(self.guest, g.change_depth, 0, tx, ty))
-        self.assertEqual(g.depth, 1)
+        with g.acting(self.guest):
+            self.assertEqual(g.depth, 1)
+            self.assertIs(g.world, g.layer_runtimes.for_actor(self.guest).world)
+        self.assertEqual(g.depth, 0)
+        self.assertIs(g.world, g.layer_runtimes.for_actor(g.host_actor).world)
 
     def test_guest_personal_stats(self):
         g = self.g

@@ -72,18 +72,6 @@ class UndergroundMixin:
         old = self.depth
         if new_d == old:
             return False
-        if getattr(self, "is_guest_turn", False):      # v1.0.0: misafir de geçidi kullanır, ikisi birlikte geçer
-            me = self.player
-            hp = self.actor_player(self.host_actor)
-            if (hp.x - me.x) ** 2 + (hp.y - me.y) ** 2 > (6 * TILE) ** 2:
-                self.msg("Katman değiştirmek için dünya sahibi yanında olmalı (6 karo); birlikte geçersiniz.", 3)
-                self.run_as(self.host_actor, self.msg, "%s geçitte seni bekliyor (katman değiştirmek için yanına git)."
-                            % self._cur_actor.name, 3)
-                return False
-            ok = self.run_as(self.host_actor, self.change_depth, new_d, tx, ty, portal)
-            if ok:
-                self.msg("Birlikte geçtiniz.", 2)
-            return ok
         if self.ride:
             self.stop_ride()
         dst = self.get_layer(new_d) if new_d > 0 else self.surface
@@ -112,20 +100,27 @@ class UndergroundMixin:
                     dst.remove_object(o)
                 dst.place(back, tx, ty)         # aynı geçitten dönüş
         spot = self._free_spot(dst, tx, ty)
-        self.world = dst
-        self.depth = new_d
-        p.x, p.y = spot
+        actor = getattr(self, "_cur_actor", None)
+        registry = getattr(self, "layer_runtimes", None)
         old_animals = self.animals.animals
-        self.animals.animals = []
-        self.animals.carcasses = []
-        self.animals.populate()
-        self.animals.animals.extend(self.pets_on_layer_change(old_animals, new_d))   # v0.4.0 evcil hayvanlar
-        self.active_npcs = []
+        if registry is not None and actor is not None:
+            registry.for_actor(actor).capture_from(self)
+            runtime = registry.bind(actor, new_d)
+            runtime.bind_to(self)
+        else:
+            self.world = dst
+            self.depth = new_d
+            self.animals.animals = []
+            self.animals.carcasses = []
+            self.animals.populate()
+            self.active_npcs = []
+        p.x, p.y = spot
+        if registry is not None:
+            self.animals.animals.extend(self.pets_on_layer_change(old_animals, new_d))
         self.quest_event("depth", new_d)
         self.layer_changed = True
         self._slide = [0.0, 0.0]
         self.open_chest = None
-        self._collapse.clear()
         self.update_status()
         self._portal_t = self.play_time
         p.action_cd = 0.8
@@ -136,11 +131,6 @@ class UndergroundMixin:
         else:
             self.msg("Yüzeye çıktın.", 2.5)
         self.sound("cave" if new_d > 0 else "place")
-        for a in getattr(self, "guests", {}).values():       # misafir de birlikte geçer
-            gp = a.state["player"]
-            gp.x, gp.y = self._free_spot(dst, tx + 1, ty)
-            a.state["ride"] = None
-            a.state["open_chest"] = None
         return True
 
     # ================================================================ v0.5.1 asansör

@@ -109,6 +109,7 @@ class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, Villa
         self.saved_guests = {}
         self._init_villages()
         self._init_pets()
+        self._init_layer_runtimes()
         self.fishing = None
         self._init_v050()
         from .modes import START_KITS                # v0.5.1 dünya özelleştirmesi: başlangıç seti ve sikke
@@ -2185,6 +2186,7 @@ class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, Villa
         g.saved_guests = {k: v for k, v in data.get("guests", {}).items() if isinstance(v, dict)}
         g._init_villages(data.get("villages", {}))
         g._init_pets(data.get("pets", []))
+        g._init_layer_runtimes()
         fd = data.get("fires")
         if isinstance(fd, dict):                       # v1.0.0 yangın / toparlanma (yüzey dünyası)
             sw = getattr(g, "surface", None) or g.world

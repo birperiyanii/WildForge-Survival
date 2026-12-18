@@ -7,17 +7,18 @@ ikinci oyuncu için de aynı kodla ve Host yetkisiyle çalışır; kurallar iki 
 
 from contextlib import contextmanager
 
-from .entities import Player
+from .entities import Player, AnimalManager
 from .health import Health
 from .inventory import Inventory
 from .equipment import EQUIP_SLOTS
+from .layer_runtime import LayerRuntime, LayerRuntimeRegistry
 
 # Oyuncuya özgü alanlar (dünya, zaman, hayvanlar, bosslar ortaktır)
 PER_PLAYER = ("player", "inventory", "health", "hotbar_index", "equipment", "buffs", "potion_cd", "blocking",
               "dodge_t", "dodge_cd", "_dodge_v", "slow_t", "attack_anim", "open_chest", "open_campfire",
               "open_craft", "interact_held", "build", "sitting", "warm", "shelter", "_near_water", "running",
               "_run_req", "_slide", "ride", "dead", "death_cause", "craft_queue", "messages", "sounds",
-              "_biome", "_gas_t", "_warned", "spawn_bed", "mount", "ui_request", "fishing", "last_attacker", "boat")
+              "_biome", "_warned", "spawn_bed", "mount", "ui_request", "fishing", "last_attacker", "boat")
 
 
 class Actor:
@@ -28,6 +29,7 @@ class Actor:
         self.token = token
         self.state = None
         self.connected = True
+        self.layer_runtime = None
 
     @property
     def p(self):
@@ -40,6 +42,46 @@ class ActorMixin:
         self._cur_actor = self.host_actor
         self.guests = {}               # ad -> Actor (Beta: en fazla 1)
         self.remote_players = {}       # çizim için: ad -> uzak oyuncu (istemcide Host, Host'ta misafir)
+
+
+    def _init_layer_runtimes(self):
+        """Create one shared simulation runtime per world layer after all managers exist."""
+        depth = int(self.depth)
+        current = LayerRuntime(depth, self.world)
+        current.capture_from(self)
+        self.layer_runtimes = LayerRuntimeRegistry(self.surface, self._create_layer_runtime)
+        self.layer_runtimes._runtimes[depth] = current
+        self.host_actor.layer_runtime = current
+        if depth != 0:
+            self.layer_runtimes._runtimes[0] = self._create_layer_runtime(0)
+
+    def _create_layer_runtime(self, depth):
+        """Build an isolated layer simulation without disturbing the currently active one."""
+        depth = int(depth)
+        runtime = LayerRuntime(depth, self.surface if depth == 0 else self.get_layer(depth))
+        names = ("world", "depth", "animals", "bosses", "projectiles", "active_npcs",
+                 "_wall_hp", "_collapse", "_gas_t", "_drip_t", "_chunk_t", "_mech_t", "_portal_t")
+        previous = {name: getattr(self, name, None) for name in names}
+        try:
+            self.world = runtime.world
+            self.depth = depth
+            self.animals = AnimalManager(self)
+            self.animals.populate()
+            self.bosses = []
+            self.projectiles = []
+            self.active_npcs = []
+            self._wall_hp = {}
+            self._collapse = {}
+            self._gas_t = 0.0
+            self._drip_t = 6.0
+            self._chunk_t = 0.0
+            self._mech_t = 0.0
+            self._portal_t = -99.0
+            runtime.capture_from(self)
+        finally:
+            for name, value in previous.items():
+                setattr(self, name, value)
+        return runtime
 
     def new_guest(self, name, token, x=None, y=None, saved=None):
         """Misafir oyuncu için temiz bir durum (ya da kayıttan geri yüklenen durum) oluşturur."""
@@ -56,9 +98,13 @@ class ActorMixin:
                    "build": None, "sitting": None, "warm": False, "shelter": {"sheltered": False},
                    "_near_water": False, "running": False, "_run_req": False, "_slide": [0.0, 0.0], "ride": None,
                    "dead": False, "death_cause": "", "craft_queue": [], "messages": [], "sounds": [],
-                   "_biome": getattr(self, "_biome", None), "_gas_t": 0.0, "_warned": set(), "spawn_bed": None,
+                   "_biome": getattr(self, "_biome", None), "_warned": set(), "spawn_bed": None,
                    "mount": None, "ui_request": None, "fishing": None, "last_attacker": None, "boat": None})
         a.state = st
+        registry = getattr(self, "layer_runtimes", None)
+        if registry is not None:
+            saved_depth = int((saved or {}).get("depth", self.depth))
+            a.layer_runtime = registry.bind(a, saved_depth)
         # Health nesnesi oyuna bağlı (Game referansı); ortak oyun nesnesiyle oluşturulur
         st["health"] = Health(self)
         if saved:
@@ -72,11 +118,16 @@ class ActorMixin:
         cur = self._cur_actor
         if cur is target:
             return
+        registry = getattr(self, "layer_runtimes", None)
+        if registry is not None:
+            registry.for_actor(cur).capture_from(self)
         store = {k: getattr(self, k) for k in PER_PLAYER if hasattr(self, k)}
         if cur is self.host_actor:
             self._host_store = store
         else:
             cur.state = store
+        if registry is not None:
+            registry.for_actor(target).bind_to(self)
         src = self._host_store if target is self.host_actor else target.state
         for k, v in src.items():
             setattr(self, k, v)
@@ -133,7 +184,7 @@ class ActorMixin:
             return {"name": actor.name, "token": actor.token, "player": self.player.to_dict(),
                     "inventory": self.inventory.to_list(), "hotbar_index": self.hotbar_index,
                     "combat": self.combat_dump(), "health": self.health.to_dict(), "craft_queue": self.craft_queue,
-                    "stats": dict(getattr(actor, "stats", {}))}          # v1.0.0 kişisel istatistikler
+                    "depth": self.depth, "stats": dict(getattr(actor, "stats", {}))}          # v1.0.0 kişisel istatistikler
 
     def _load_guest_state(self, a, d):
         st = a.state

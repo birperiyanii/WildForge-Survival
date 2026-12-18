@@ -42,6 +42,39 @@ class LayerRuntime:
             "portal_t": self.portal_t,
         }
 
+    def capture_from(self, game):
+        """Capture the live Game fields owned by this layer."""
+        self.world = game.world
+        self.depth = int(game.depth)
+        self.animals = game.animals
+        self.bosses = game.bosses
+        self.projectiles = game.projectiles
+        self.active_npcs = game.active_npcs
+        self.wall_hp = game._wall_hp
+        self.collapse = game._collapse
+        self.gas_t = game._gas_t
+        self.drip_t = game._drip_t
+        self.chunk_t = game._chunk_t
+        self.mechanic_t = game._mech_t
+        self.portal_t = game._portal_t
+
+    def bind_to(self, game):
+        """Bind this layer's live state onto a Game during an actor turn."""
+        game.world = self.world
+        game.depth = self.depth
+        if self.animals is not None:
+            game.animals = self.animals
+        game.bosses = self.bosses
+        game.projectiles = self.projectiles
+        game.active_npcs = self.active_npcs
+        game._wall_hp = self.wall_hp
+        game._collapse = self.collapse
+        game._gas_t = self.gas_t
+        game._drip_t = self.drip_t
+        game._chunk_t = self.chunk_t
+        game._mech_t = self.mechanic_t
+        game._portal_t = self.portal_t
+
 
 class LayerRuntimeRegistry:
     """Own exactly one live runtime per layer for a multiplayer world."""

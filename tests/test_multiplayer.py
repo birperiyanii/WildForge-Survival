@@ -483,7 +483,11 @@ class TestRecovery(unittest.TestCase):
             mp.until(lambda: mp.client.pending_start is not None)
             mp.cg = mp.client.build_game()
             mp.guest.state["inventory"].add("iron_ingot", 7)
+            gp = mp.guest.state["player"]
+            with mp.g.acting(mp.guest):
+                self.assertTrue(mp.g.change_depth(2, int(gp.x // TILE), int(gp.y // TILE)))
             mp.step(10)
+            self.assertEqual(mp.guest.layer_runtime.depth, 2)
             # bağlantı kopar (uygulama kapandı)
             mp.client.conn.close()
             mp.client.ended = True
@@ -499,6 +503,9 @@ class TestRecovery(unittest.TestCase):
             cg2 = c2.build_game()
             mp.cg = cg2
             self.assertEqual(cg2.inventory.count("iron_ingot"), 7)
+            mp.until(lambda: cg2.depth == 2)
+            self.assertEqual(cg2.depth, 2)
+            self.assertEqual(mp.guest.layer_runtime.depth, 2)
             # başka biri aynı adla farklı kimlikle gelirse onay gerekir
             data = mp.g.to_save()
             self.assertIn("Ayşe", data["guests"])

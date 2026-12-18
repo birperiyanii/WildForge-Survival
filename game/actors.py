@@ -258,13 +258,20 @@ class ActorMixin:
             self._die()
 
     def guest_respawn(self, a):
-        """Misafir yeniden doğar: Host'un yanına (yoksa başlangıç noktasına)."""
+        """Misafir aynı katmandaki Host'un yanına; ayrı katmandaysa kendi katmanında doğar."""
         with self.acting(a):
             p = self.player
-            hp = self.actor_player(self.host_actor)
-            x, y = hp.x + 40, hp.y
-            if self.world.collides(x, y, p.radius):
-                x, y = hp.x, hp.y
+            registry = getattr(self, "layer_runtimes", None)
+            same_layer = (registry is None or
+                          registry.for_actor(a) is registry.for_actor(self.host_actor))
+            if same_layer:
+                hp = self.actor_player(self.host_actor)
+                x, y = hp.x + 40, hp.y
+                if self.world.collides(x, y, p.radius):
+                    x, y = hp.x, hp.y
+            else:
+                tx, ty = int(p.x // TILE), int(p.y // TILE)
+                x, y = self._free_spot(self.world, tx, ty)
             p.x, p.y = x, y
             p.health = 70.0
             p.hunger = max(p.hunger, 60.0)

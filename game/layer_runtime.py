@@ -18,6 +18,7 @@ class LayerRuntime:
         self.active_npcs = []
         self.wall_hp = {}
         self.collapse = {}
+        self.flood = {}
         self.gas_t = 0.0
         self.drip_t = 6.0
         self.chunk_t = 0.0
@@ -35,6 +36,7 @@ class LayerRuntime:
             "active_npcs": self.active_npcs,
             "wall_hp": self.wall_hp,
             "collapse": self.collapse,
+            "flood": self.flood,
             "gas_t": self.gas_t,
             "drip_t": self.drip_t,
             "chunk_t": self.chunk_t,
@@ -53,6 +55,7 @@ class LayerRuntime:
         self.active_npcs = game.active_npcs
         self.wall_hp = game._wall_hp
         self.collapse = game._collapse
+        self.flood = game._flood
         self.gas_t = game._gas_t
         self.drip_t = game._drip_t
         self.chunk_t = getattr(game, "_chunk_t", 0.0)
@@ -75,6 +78,7 @@ class LayerRuntime:
             "projectiles": [dict(projectile) for projectile in self.projectiles],
             "wall_hp": [[x, y, hp] for (x, y), hp in self.wall_hp.items()],
             "collapse": [[x, y, timer] for (x, y), timer in self.collapse.items()],
+            "flood": [[x, y, timer] for (x, y), timer in self.flood.items()],
             "gas_t": self.gas_t,
             "drip_t": self.drip_t,
             "chunk_t": self.chunk_t,
@@ -119,6 +123,9 @@ class LayerRuntime:
         self.collapse = {(int(x), int(y)): float(timer)
                          for x, y, timer in data.get("collapse", [])
                          if isinstance(x, (int, float)) and isinstance(y, (int, float))}
+        self.flood = {(int(x), int(y)): float(timer)
+                       for x, y, timer in data.get("flood", [])
+                       if isinstance(x, (int, float)) and isinstance(y, (int, float))}
         self.gas_t = float(data.get("gas_t", 0.0))
         self.drip_t = float(data.get("drip_t", 6.0))
         self.chunk_t = float(data.get("chunk_t", 0.0))
@@ -138,6 +145,7 @@ class LayerRuntime:
         game.active_npcs = self.active_npcs
         game._wall_hp = self.wall_hp
         game._collapse = self.collapse
+        game._flood = self.flood
         game._gas_t = self.gas_t
         game._drip_t = self.drip_t
         game._chunk_t = self.chunk_t

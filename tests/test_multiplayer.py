@@ -446,7 +446,7 @@ class TestSync(unittest.TestCase):
         self.assertTrue(mp.g.change_depth(1, htx, hty))
         self.assertEqual(mp.g.depth, 1)
         self.assertEqual(mp.guest.layer_runtime.depth, 0)
-        mp.until(lambda: mp.cg.depth == 0)
+        mp.step(20)
         self.assertEqual(mp.cg.depth, 0)
 
         gp = mp.gstate("player")

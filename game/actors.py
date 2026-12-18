@@ -247,6 +247,7 @@ class ActorMixin:
         self._update_underground(dt)
         self.combat_player_tick(dt)
         if isolated_layer:
+            self.combat_world_tick(dt)
             self.update_bosses(dt)
             self._update_mechanics(dt)
         if p.health <= 0:

@@ -59,6 +59,42 @@ class LayerRuntime:
         self.mechanic_t = getattr(game, "_mech_t", 0.0)
         self.portal_t = getattr(game, "_portal_t", -99.0)
 
+    def to_save(self):
+        """Serialize mutable layer simulation state; world geometry is saved by Game."""
+        return {
+            "depth": self.depth,
+            "animals": self.animals.to_list() if self.animals is not None else [],
+            "wall_hp": [[x, y, hp] for (x, y), hp in self.wall_hp.items()],
+            "collapse": [[x, y, timer] for (x, y), timer in self.collapse.items()],
+            "gas_t": self.gas_t,
+            "drip_t": self.drip_t,
+            "chunk_t": self.chunk_t,
+            "mechanic_t": self.mechanic_t,
+            "portal_t": self.portal_t,
+        }
+
+    def load_save(self, data, game):
+        """Restore layer-owned simulation state after its world has been constructed."""
+        if int(data.get("depth", self.depth)) != self.depth:
+            raise ValueError("saved layer runtime depth does not match its registry key")
+        from .entities import AnimalManager
+        self.animals = AnimalManager(game)
+        self.animals.load_list(data.get("animals", []))
+        self.wall_hp = {(int(x), int(y)): float(hp)
+                        for x, y, hp in data.get("wall_hp", [])
+                        if isinstance(x, (int, float)) and isinstance(y, (int, float))}
+        self.collapse = {(int(x), int(y)): float(timer)
+                         for x, y, timer in data.get("collapse", [])
+                         if isinstance(x, (int, float)) and isinstance(y, (int, float))}
+        self.gas_t = float(data.get("gas_t", 0.0))
+        self.drip_t = float(data.get("drip_t", 6.0))
+        self.chunk_t = float(data.get("chunk_t", 0.0))
+        self.mechanic_t = float(data.get("mechanic_t", 0.0))
+        self.portal_t = float(data.get("portal_t", -99.0))
+        self.bosses = []
+        self.projectiles = []
+        self.active_npcs = []
+
     def bind_to(self, game):
         """Bind this layer's live state onto a Game during an actor turn."""
         if self.animals is None:

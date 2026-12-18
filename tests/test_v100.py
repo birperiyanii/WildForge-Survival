@@ -510,6 +510,7 @@ class Coop(unittest.TestCase):
             g.animals.animals = [animal]
             g._wall_hp[(4, 5)] = 3.5
             g._collapse[(6, 7)] = 1.25
+            g._flood[(8, 9)] = 2.75
             g._gas_t = 8.5
             g._drip_t = 2.5
             from game.bosses import Boss, BOSSES
@@ -528,6 +529,7 @@ class Coop(unittest.TestCase):
         self.assertEqual(runtime.animals.animals[0].hp, 17.0)
         self.assertEqual(runtime.wall_hp[(4, 5)], 3.5)
         self.assertEqual(runtime.collapse[(6, 7)], 1.25)
+        self.assertEqual(runtime.flood[(8, 9)], 2.75)
         self.assertEqual(runtime.gas_t, 8.5)
         self.assertEqual(runtime.drip_t, 2.5)
         self.assertEqual(len(runtime.bosses), 1)

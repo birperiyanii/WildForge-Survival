@@ -48,3 +48,26 @@ Network messages must carry the guest's layer and position independently. Host-t
 ## Current status
 
 No multiplayer implementation changes have been made yet. The current behavior is intentionally documented as a confirmed incompatibility with the approved requirements. The architecture must be refactored and covered by regression tests before the feature is considered complete.
+
+## Baseline CI result (18 December 2026)
+
+The GitHub Actions run triggered by commit `db13d01d7a4d6a40611c01c1f471ccac817a0106` completed with **454 tests run, 1 failure and 5 skipped**. The failure is outside multiplayer:
+
+- Test: `tests/test_v1001.py::CharacterLayers::test_style_packs_have_new_layers`
+- Missing asset: `assets/packs/gercekci/pc_beard_full_down.png`
+- The base asset `assets/sprites/pc_beard_full_down.png` exists, but the corresponding style-pack asset is absent from the branch tree.
+- The multiplayer tests in that run, including the existing layer-follow behavior test, passed. That does not validate the requested independent-layer behavior.
+
+This is a pre-existing CI baseline failure, not caused by the multiplayer audit. Do not weaken or skip the asset test to make CI green; inspect the style-pack generation/packaging pipeline and restore the correct generated asset set.
+
+## Implementation sequence
+
+1. Establish and fix the CI baseline asset-generation issue without changing test expectations.
+2. Inventory every state field and update path that depends on the active layer: world, wildlife, bosses, projectiles, NPCs, drops, hazards, timers, chunk residency, actor interactions and save serialization.
+3. Introduce a per-layer runtime context. Actors on the same layer share one context; actors on different layers select separate contexts. Keep world persistence shared at the world-save boundary.
+4. Refactor layer transitions and actor switching to select contexts without moving the other actor.
+5. Refactor network state, layer notifications and chunk deltas to use the guest's active context while retaining the Host's own context.
+6. Add regression tests for independent movement, independent layer transitions, same-layer sharing, cross-layer isolation, chunk residency and reconnect/save restoration.
+7. Run the full unit suite and multiplayer socket tests. Only then proceed to Android device testing and release packaging.
+
+No gameplay code has been changed as part of this audit update.

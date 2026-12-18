@@ -124,8 +124,6 @@ class LayerRuntime:
         self.chunk_t = float(data.get("chunk_t", 0.0))
         self.mechanic_t = float(data.get("mechanic_t", 0.0))
         self.portal_t = float(data.get("portal_t", -99.0))
-        self.bosses = []
-        self.projectiles = []
         self.active_npcs = []
 
     def bind_to(self, game):

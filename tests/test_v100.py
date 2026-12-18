@@ -460,6 +460,29 @@ class Coop(unittest.TestCase):
         rejoined = g.new_guest("Rejoined", "new-token", saved=saved)
         self.assertEqual(g.layer_runtimes.for_actor(rejoined).depth, 2)
 
+    def test_layer_runtime_state_survives_world_save(self):
+        g = self.g
+        tx, ty = int(g.player.x // TILE), int(g.player.y // TILE)
+        self.assertTrue(g.run_as(self.guest, g.change_depth, 2, tx, ty))
+        with g.acting(self.guest):
+            animal = Animal("sheep", g.player.x + 120, g.player.y, g.rng)
+            animal.hp = 17.0
+            g.animals.animals = [animal]
+            g._wall_hp[(4, 5)] = 3.5
+            g._collapse[(6, 7)] = 1.25
+            g._gas_t = 8.5
+            g._drip_t = 2.5
+        saved = g.to_save()
+        restored = Game.from_save(saved)
+        runtime = restored.layer_runtimes.get(2)
+        self.assertEqual(len(runtime.animals.animals), 1)
+        self.assertEqual(runtime.animals.animals[0].kind, "sheep")
+        self.assertEqual(runtime.animals.animals[0].hp, 17.0)
+        self.assertEqual(runtime.wall_hp[(4, 5)], 3.5)
+        self.assertEqual(runtime.collapse[(6, 7)], 1.25)
+        self.assertEqual(runtime.gas_t, 8.5)
+        self.assertEqual(runtime.drip_t, 2.5)
+
     def test_guest_personal_stats(self):
         g = self.g
         g.run_as(self.guest, g.stat_add, "harvested", 3)

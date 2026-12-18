@@ -460,6 +460,20 @@ class Coop(unittest.TestCase):
         rejoined = g.new_guest("Rejoined", "new-token", saved=saved)
         self.assertEqual(g.layer_runtimes.for_actor(rejoined).depth, 2)
 
+    def test_guest_layer_simulation_ticks_only_when_layers_differ(self):
+        g = self.g
+        calls = []
+        shared = g.layer_runtimes.for_actor(self.guest)
+        shared.animals.update = lambda dt: calls.append(("shared", dt))
+        g.run_as(self.guest, g._guest_tick, 0.1)
+        self.assertEqual(calls, [])
+        tx, ty = int(g.player.x // TILE), int(g.player.y // TILE)
+        self.assertTrue(g.run_as(self.guest, g.change_depth, 1, tx, ty))
+        isolated = g.layer_runtimes.for_actor(self.guest)
+        isolated.animals.update = lambda dt: calls.append(("isolated", dt))
+        g.run_as(self.guest, g._guest_tick, 0.1)
+        self.assertEqual(calls, [("isolated", 0.1)])
+
     def test_layer_runtime_state_survives_world_save(self):
         g = self.g
         tx, ty = int(g.player.x // TILE), int(g.player.y // TILE)

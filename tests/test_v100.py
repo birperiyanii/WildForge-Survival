@@ -486,6 +486,7 @@ class Coop(unittest.TestCase):
         g = self.g
         calls = []
         world_ticks = []
+        regrowth_ticks = []
         g.combat_world_tick = lambda dt: world_ticks.append(dt)
         shared = g.layer_runtimes.for_actor(self.guest)
         shared.animals.update = lambda dt: calls.append(("shared", dt))
@@ -496,9 +497,11 @@ class Coop(unittest.TestCase):
         self.assertTrue(g.run_as(self.guest, g.change_depth, 1, tx, ty))
         isolated = g.layer_runtimes.for_actor(self.guest)
         isolated.animals.update = lambda dt: calls.append(("isolated", dt))
+        isolated.world.update_regrowth = lambda now, occupied: regrowth_ticks.append(now)
         g.run_as(self.guest, g._guest_tick, self.guest, 0.1)
         self.assertEqual(calls, [("isolated", 0.1)])
         self.assertEqual(world_ticks, [0.1])
+        self.assertEqual(len(regrowth_ticks), 1)
 
     def test_layer_runtime_state_survives_world_save(self):
         g = self.g
@@ -513,6 +516,7 @@ class Coop(unittest.TestCase):
             g._flood[(8, 9)] = 2.75
             g._gas_t = 8.5
             g._drip_t = 2.5
+            g._regrow_t = 7.5
             from game.bosses import Boss, BOSSES
             boss = Boss(next(iter(BOSSES)), g.player.x + 100, g.player.y)
             boss.hp = 43.0
@@ -532,6 +536,7 @@ class Coop(unittest.TestCase):
         self.assertEqual(runtime.flood[(8, 9)], 2.75)
         self.assertEqual(runtime.gas_t, 8.5)
         self.assertEqual(runtime.drip_t, 2.5)
+        self.assertEqual(runtime.regrow_t, 7.5)
         self.assertEqual(len(runtime.bosses), 1)
         self.assertEqual(runtime.bosses[0].hp, 43.0)
         self.assertEqual(runtime.bosses[0].phase, 2)

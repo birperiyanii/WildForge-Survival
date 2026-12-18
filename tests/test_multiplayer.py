@@ -439,25 +439,25 @@ class TestSync(unittest.TestCase):
         self.assertEqual(mp.host.chat[-1][1] if mp.host.chat[-1][0] == "Ayşe" else mp.host.chat[0][1], "selam!")
         self.assertTrue(any(c[1] == "hoş geldin" for c in mp.client.chat))
 
-    def test_layer_change_follows_host(self):
+    def test_host_and_guest_change_layers_independently(self):
         mp = self.mp
         hp = mp.g.player
-        tx, ty = int(hp.x // TILE), int(hp.y // TILE)
-        mp.g.change_depth(1, tx, ty)
-        mp.until(lambda: mp.cg.depth == 1)
-        self.assertEqual(mp.cg.depth, 1)
-        self.assertLess(math.hypot(mp.gstate("player").x - hp.x, mp.gstate("player").y - hp.y), 200)
-        # misafir katmanı tek başına değiştiremez; v1.0.0: dünya sahibi 6 karo içindeyse ikisi birlikte geçer
-        gp = mp.gstate("player")
-        gx = gp.x
-        gp.x = hp.x + 20 * TILE
-        with mp.g.acting(mp.guest):
-            self.assertFalse(mp.g.change_depth(2, tx, ty))
+        htx, hty = int(hp.x // TILE), int(hp.y // TILE)
+        self.assertTrue(mp.g.change_depth(1, htx, hty))
         self.assertEqual(mp.g.depth, 1)
-        gp.x = gx
+        self.assertEqual(mp.guest.layer_runtime.depth, 0)
+        mp.until(lambda: mp.cg.depth == 0)
+        self.assertEqual(mp.cg.depth, 0)
+
+        gp = mp.gstate("player")
+        gtx, gty = int(gp.x // TILE), int(gp.y // TILE)
         with mp.g.acting(mp.guest):
-            self.assertTrue(mp.g.change_depth(2, tx, ty))
-        self.assertEqual(mp.g.depth, 2)
+            self.assertTrue(mp.g.change_depth(2, gtx, gty))
+        self.assertEqual(mp.g.depth, 1)
+        self.assertEqual(mp.guest.layer_runtime.depth, 2)
+        mp.until(lambda: mp.cg.depth == 2)
+        self.assertEqual(mp.cg.depth, 2)
+        self.assertEqual(mp.guest.layer_runtime.depth, 2)
 
     def test_garbage_does_not_crash_host(self):
         mp = self.mp

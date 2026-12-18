@@ -463,16 +463,20 @@ class Coop(unittest.TestCase):
     def test_guest_layer_simulation_ticks_only_when_layers_differ(self):
         g = self.g
         calls = []
+        world_ticks = []
+        g.combat_world_tick = lambda dt: world_ticks.append(dt)
         shared = g.layer_runtimes.for_actor(self.guest)
         shared.animals.update = lambda dt: calls.append(("shared", dt))
         g.run_as(self.guest, g._guest_tick, self.guest, 0.1)
         self.assertEqual(calls, [])
+        self.assertEqual(world_ticks, [])
         tx, ty = int(g.player.x // TILE), int(g.player.y // TILE)
         self.assertTrue(g.run_as(self.guest, g.change_depth, 1, tx, ty))
         isolated = g.layer_runtimes.for_actor(self.guest)
         isolated.animals.update = lambda dt: calls.append(("isolated", dt))
         g.run_as(self.guest, g._guest_tick, self.guest, 0.1)
         self.assertEqual(calls, [("isolated", 0.1)])
+        self.assertEqual(world_ticks, [0.1])
 
     def test_layer_runtime_state_survives_world_save(self):
         g = self.g

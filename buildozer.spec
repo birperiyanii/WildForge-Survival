@@ -14,6 +14,7 @@ android.presplash_color = #1E3420
 android.permissions = INTERNET, ACCESS_NETWORK_STATE, ACCESS_WIFI_STATE, CHANGE_WIFI_MULTICAST_STATE, BLUETOOTH, BLUETOOTH_ADMIN, BLUETOOTH_CONNECT, BLUETOOTH_SCAN
 fullscreen = 1
 android.api = 34
+android.build_tools_version = 34.0.0
 android.minapi = 24
 android.ndk = 25b
 p4a.branch = v2024.01.21

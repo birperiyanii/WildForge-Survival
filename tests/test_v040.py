@@ -97,6 +97,8 @@ class TestEcosystem(unittest.TestCase):
         rabbit = spawn(g, "rabbit", 60)
         wolf = spawn(g, "wolf", -90)
         boar = spawn(g, "boar", 0, 300)
+        # Avoid random newborn-protection behavior in a test focused on AI categories.
+        rabbit.age = wolf.age = boar.age = "adult"
         g.player.moving = True
         g.running = True
         for _ in range(10):

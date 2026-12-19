@@ -229,19 +229,25 @@ class MultiplayerScreen(Screen):
         if worlds:
             grid.add_widget(Label(text="Kayıtlı dünyalar", color=GOLD, size_hint_y=None, height=dp(24), bold=True))
         for w in worlds:
-            ok = mp_allowed(w["mode"])
+            modded = bool(w.get("mods"))
+            ok = mp_allowed(w["mode"]) and not modded
             b = IconButton(MODE_ICON.get(w["mode"], "globe"), "%s  ·  %s  ·  Gün %d%s" % (
                 w["name"], MODES.get(w["mode"], MODES["infinite"])["name"], w["day"],
-                "" if ok else "  (çok oyunculu kapalı)"), kind="wood", size_hint_y=None, height=dp(46))
+                "  ·  Modlu (çok oyunculu kapalı)" if modded else
+                ("" if ok else "  (çok oyunculu kapalı)")), kind="wood", size_hint_y=None, height=dp(46))
             if ok:
                 b.bind(on_release=lambda btn, wid=w["id"]: self._host_saved(wid))
             else:
                 b.opacity = 0.55
-                b.bind(on_release=lambda btn, mm=w["mode"]: self.show("host", note=MP_BLOCKED.get(mm, "")))
+                note = "Modlu dünyalar çok oyunculuda desteklenmiyor." if modded else MP_BLOCKED.get(w["mode"], "")
+                b.bind(on_release=lambda btn, msg=note: self.show("host", note=msg))
             grid.add_widget(b)
 
     def _host_new(self, mode):
         from game.game_state import Game
+        if self.app.mod_store.enabled_manifests():
+            self.show("host", note="Yeni dünyalarda mod seçili. Çok oyunculu için Modlar bölümünde modları kapat.")
+            return
 
         def gen():
             yield 0.2, "Dünya oluşturuluyor…"
@@ -259,6 +265,8 @@ class MultiplayerScreen(Screen):
             data = self.app.store.load(wid)
             if data is None:
                 raise ValueError("kayıt okunamadı")
+            if data.get("mods"):
+                raise ValueError("Modlu dünyalar çok oyunculuda desteklenmiyor")
             return (Game.from_save(data), wid)
         self.app.loading.run(gen(), lambda r: self._open_lobby(*r), lambda e: self.app.goto("mp"))
 

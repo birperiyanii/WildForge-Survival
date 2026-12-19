@@ -13,7 +13,7 @@ from kivy.uix.textinput import TextInput
 from kivy.uix.widget import Widget
 
 from game.items import ITEMS
-from game.recipes import RECIPES, STATIONS
+from game.recipes import STATIONS
 from .hud import flat_button, panel_bg, TEXT_LIGHT
 from .sprites import ui_path
 
@@ -330,7 +330,7 @@ class CraftBrowser(BoxLayout):
         q = self.search.text.strip().lower()
         out = []
         order = {"ok": 0, "queue": 1, "materials": 2, "station": 3}
-        for r in RECIPES:
+        for r in g.recipes:
             st = g.craft_status(r["id"])
             if st == "locked":
                 continue
@@ -370,7 +370,6 @@ class CraftBrowser(BoxLayout):
         self._detail()
 
     def _detail(self):
-        from game.recipes import RECIPE_BY_ID
         for k, row in self.rows.items():
             row.mark(k == self.sel)
         g = self.game
@@ -382,7 +381,7 @@ class CraftBrowser(BoxLayout):
             self.d_icon.texture = None
             self.btn_make.disabled = True
             return
-        r = RECIPE_BY_ID[self.sel]
+        r = g.recipe_by_id[self.sel]
         info = ITEMS[r["out"]]
         st = g.craft_status(r["id"])
         self.d_icon.texture = self.sprites.icon(r["out"])

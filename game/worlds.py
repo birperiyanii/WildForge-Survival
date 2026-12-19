@@ -57,6 +57,7 @@ class WorldStore:
                 "day": data.get("day", 1),
                 "seed": data.get("seed"),
                 "version": data.get("game_version", "?"),
+                "mods": sorted(data.get("mods", {}).keys()) if isinstance(data.get("mods", {}), dict) else [],
                 "saved": data.get("saved_at", os.path.getmtime(self.path(wid))),
                 "cover": self.cover_path(wid) if os.path.exists(self.cover_path(wid)) else None,
                 "options": dict(data.get("options") or {}),

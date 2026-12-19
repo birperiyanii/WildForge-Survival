@@ -60,7 +60,7 @@ class LayerRuntime:
         self.flood = game._flood
         self.gas_t = game._gas_t
         self.drip_t = game._drip_t
-        self.chunk_t = getattr(game, "_chunk_t", 0.0)
+        self.chunk_t = float(getattr(game, "_chunk_t", 0.0) or 0.0)
         self.mechanic_t = getattr(game, "_mech_t", 0.0)
         self.portal_t = getattr(game, "_portal_t", -99.0)
         self.regrow_t = getattr(game, "_regrow_t", 0.0)
@@ -70,6 +70,9 @@ class LayerRuntime:
         return {
             "depth": self.depth,
             "animals": self.animals.to_list() if self.animals is not None else [],
+            "animal_hunted": [[x, y, value] for (x, y), value in self.animals.hunted.items()]
+                              if self.animals is not None else [],
+            "animal_seen_rare": sorted(self.animals._seen_rare) if self.animals is not None else [],
             "bosses": [{
                 "bid": boss.bid, "x": boss.x, "y": boss.y, "hp": boss.hp, "max_hp": boss.max_hp,
                 "home": list(boss.home), "phase": boss.phase, "cds": dict(boss.cds),
@@ -97,6 +100,13 @@ class LayerRuntime:
         from .entities import AnimalManager
         self.animals = AnimalManager(game)
         self.animals.load_list(data.get("animals", []))
+        self.animals.hunted = {
+            (int(x), int(y)): float(value)
+            for x, y, value in data.get("animal_hunted", [])
+            if isinstance(x, (int, float)) and isinstance(y, (int, float)) and
+            isinstance(value, (int, float))
+        }
+        self.animals._seen_rare = set(data.get("animal_seen_rare", []))
         from .bosses import Boss, BOSSES
         self.bosses = []
         for saved in data.get("bosses", []):
@@ -132,7 +142,7 @@ class LayerRuntime:
                        if isinstance(x, (int, float)) and isinstance(y, (int, float))}
         self.gas_t = float(data.get("gas_t", 0.0))
         self.drip_t = float(data.get("drip_t", 6.0))
-        self.chunk_t = float(data.get("chunk_t", 0.0))
+        self.chunk_t = float(data.get("chunk_t", 0.0) or 0.0)
         self.mechanic_t = float(data.get("mechanic_t", 0.0))
         self.portal_t = float(data.get("portal_t", -99.0))
         self.regrow_t = float(data.get("regrow_t", 0.0))

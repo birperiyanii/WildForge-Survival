@@ -753,6 +753,9 @@ class GameScreen(Screen):
         if not mp_allowed(g.mode):
             g.msg(MP_BLOCKED.get(g.mode, "Bu modda çok oyunculu yok."), 4)
             return
+        if getattr(g, "mods", {}):
+            g.msg("Modlu dünyalar çok oyunculuda desteklenmiyor. Bu dünya tek oyunculuda açık.", 5)
+            return
         store = getattr(self.app, "mp_store", None)
         name = (store.data["name"] if store else "") or "Host"
         wid = self.world_id
@@ -775,6 +778,9 @@ class GameScreen(Screen):
             return
         if not mp_allowed(g.mode):
             g.msg(MP_BLOCKED.get(g.mode, "Bu modda çok oyunculu yok."), 4)
+            return
+        if getattr(g, "mods", {}):
+            g.msg("Modlu dünyalar çok oyunculuda desteklenmiyor. Bu dünya tek oyunculuda açık.", 5)
             return
         ok, why = bt.adapter_state()
         if not ok:
@@ -937,9 +943,8 @@ class GameScreen(Screen):
             self.build_bar.update()
         msgs = [m[0] for m in g.messages[-3:]]
         if g.craft_queue:
-            from game.recipes import RECIPE_BY_ID
             rid, left = g.craft_queue[0]
-            msgs.append("Üretiliyor: %s (%d sn)%s" % (ITEMS[RECIPE_BY_ID[rid]["out"]]["name"], max(0, left) + 0.99,
+            msgs.append("Üretiliyor: %s (%d sn)%s" % (ITEMS[g.recipe_by_id[rid]["out"]]["name"], max(0, left) + 0.99,
                                                       "  +%d" % (len(g.craft_queue) - 1) if len(g.craft_queue) > 1 else ""))
         self.msg_lbl.text = "\n".join(msgs)
         self.fps_lbl.text = ("FPS %d" % Clock.get_fps()) if self.app.settings["show_fps"] else ""
@@ -1119,6 +1124,8 @@ class WildForgeApp(App):
         apply_ui_scale(self.settings.get("ui_scale", 1.0), self.settings.get("text_scale", 1.0))
         ExceptionManager.add_handler(CrashGuard(self))
         self.store = WorldStore(self.user_data_dir)
+        from game.mods import ModStore
+        self.mod_store = ModStore(self.user_data_dir)
         self.map_cache = {}
         from ui.sprites import set_ui_theme
         self._theme_built = set_ui_theme(self.settings.get("ui_theme", "klasik"))   # v1.0.0.2 arayüz teması
@@ -1299,10 +1306,15 @@ class WildForgeApp(App):
         self.goto("enter")
         Clock.schedule_once(lambda dt: setattr(self.enter.heading, "text", "Market: bir dünya seç"), 0.15)
 
+    def open_mod_manager(self):
+        from ui.mod_manager import ModManagerPanel
+        ModManagerPanel(self).open()
+
     def create_world(self, name, seed, mode, options=None):
         def gen():
             yield 0.1, "Dünya oluşturuluyor…"
-            g = Game(seed=seed, mode=mode, name=name, options=options)
+            g = Game(seed=seed, mode=mode, name=name, options=options,
+                     mods=self.mod_store.enabled_manifests())
             yield 0.7, "Çevre hazırlanıyor…"
             wid = self.store.new_id(g.world_name)
             yield 0.85, "Kaydediliyor…"

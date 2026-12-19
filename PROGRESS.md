@@ -1,5 +1,13 @@
 # İlerleme
 
+## v1.0.0.3.2 — geliştirme sürüyor
+- Taban: `v1.0.0.3.1`; çalışma dalı `fix/world-generation-v1.0.0.3`.
+- Düzeltildi: misafirin kendi katmanındaki chunk akışı ve yeniden bağlantı sırasında `config` sabitleri eksikti.
+- Mod yöneticisi: HTTPS JSON kataloglarından yalnızca güvenli tarif verisi yüklenir. Modlar yeni dünyalara seçilir; kayıtlı dünyalar manifest kopyalarını taşır ve birbirinden/vanilla dünyalardan yalıtılır.
+- Modlu çok oyunculu, istemcilerde mod eşitliği el sıkışması olmadığından kapalı.
+- Doğrulama: önceki adımda seed/chunk/kayıt odaklı 8 test ve katman runtime + çok oyunculu 35 test geçti. Bu adımda mod testleri 8/8, temel üretim/kuyruk kayıt kontrolleri 2/2 geçti; değişen Python dosyaları derlendi.
+- Tam regresyon ve emülatörde açılış kontrolü GitHub Actions'ta tamamlanmadan Release yayımlanmaz. Gerçek cihaz testi ayrıca bekliyor.
+
 ## v1.0.0 — durum denetimi (kod ve testlerle doğrulandı; belgeye değil koda bakıldı)
 
 Kategoriler: **Tamam** · **Kısmen** · **Uygulanmadı** · **Hatalı** · **Test edilmedi** (gerçek cihaz gerektirenler).

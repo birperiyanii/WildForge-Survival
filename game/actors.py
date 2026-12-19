@@ -12,6 +12,7 @@ from .health import Health
 from .inventory import Inventory
 from .equipment import EQUIP_SLOTS
 from .layer_runtime import LayerRuntime, LayerRuntimeRegistry
+from . import config as C
 
 # Oyuncuya özgü alanlar (dünya, zaman, hayvanlar, bosslar ortaktır)
 PER_PLAYER = ("player", "inventory", "health", "hotbar_index", "equipment", "buffs", "potion_cd", "blocking",
@@ -244,7 +245,7 @@ class ActorMixin:
             if self._regrow_t <= 0:
                 self._regrow_t = 1.0
                 self.world.update_regrowth(self.play_time, self._tile_occupied)
-            self._chunk_t = getattr(self, "_chunk_t", 0.0) - dt
+            self._chunk_t = float(getattr(self, "_chunk_t", 0.0) or 0.0) - dt
             if self._chunk_t <= 0:
                 self._chunk_t = 0.1
                 self.world.ensure_chunks(p.x, p.y, C.CHUNK_LOAD_R, C.CHUNK_KEEP_R, budget=1)
@@ -276,7 +277,7 @@ class ActorMixin:
                 if self.world.collides(x, y, p.radius):
                     x, y = hp.x, hp.y
             else:
-                tx, ty = int(p.x // TILE), int(p.y // TILE)
+                tx, ty = int(p.x // C.TILE), int(p.y // C.TILE)
                 x, y = self._free_spot(self.world, tx, ty)
             p.x, p.y = x, y
             p.health = 70.0

@@ -1,5 +1,16 @@
 # Değişiklik Günlüğü
 
+## v1.0.0.3.2 — Katman yükleme düzeltmesi ve JSON mod yöneticisi
+- Misafir oyuncu kendi katmanında chunk yüklerken kullanılan yapılandırma sabitleri içe aktarılmıyordu.
+  Bu eksik bağlantı, farklı katmanlarda dolaşma ve bağlantı sonrası devam etme sırasında çökme yapabiliyordu.
+- Katman çalışma zamanı testine su baskını durumunun yakalama/bağlama turu eklendi.
+- Kayıttan açılışta etkin katman yeniden bağlanır; katman zamanlayıcıları, evcil hayvanlar ve ekosistem istatistikleri korunur.
+- Uzun oynanışta katman geçişi canlı Game katmanından kaydedilir; misafir yeniden doğması yapılandırılmış karo boyutunu kullanır.
+- Ana menüden HTTPS JSON kataloglarına bağlanan mod yöneticisi: mevcut eşyalar için tarif modlarını yükle, kaldır ve yeni dünyalarda aç/kapat.
+- Mod manifestleri kod çalıştırmaz; kayıtlı dünyalar kullandıkları mod verisini kendi kayıtlarında sabitler.
+- Modlu dünyalar LAN, Bluetooth ve internet çok oyunculusu için şimdilik kapalı.
+- GitHub Actions tam test paketi ve Android emülatör açılış kontrolü başarılı olmadan APK Release'i yayımlamaz.
+
 ## v1.0.0.3 — Görünüm sistemi: arayüz teması + oyun içi doku + birleşik modlar (Beta)
 - Kullanıcı kararları: Ayarlar'da 3 seçim (Birleşik mod, Arayüz teması, Oyun içi doku); her çözünürlük ayrı paket;
   Gece / Gündüz iki sabit tema (koyu / açık); bütün tarzlar ilk turda.

@@ -9,7 +9,7 @@ from kivy.uix.boxlayout import BoxLayout
 from kivy.uix.label import Label
 
 from game.items import ITEMS
-from game.recipes import RECIPE_BY_ID, STATIONS
+from game.recipes import STATIONS
 from .craftui import CraftBrowser, CATS_FULL, refresh_input
 from .pause import RefPanel, Box, PButton, Deco, text_label, GOLD, CREAM
 
@@ -120,7 +120,7 @@ class CraftPanel(RefPanel):
             box.add_widget(Label(text="Boş", color=(0.85, 0.75, 0.6, 1), font_size=28 * k))
             return
         for rid, t in g.craft_queue[:6]:
-            r = RECIPE_BY_ID.get(rid)
+            r = g.recipe_by_id.get(rid)
             nm = ITEMS[r["out"]]["name"] if r else rid
             box.add_widget(Label(text="%s  [color=f0c860]%.1f sn[/color]" % (nm, t), markup=True, color=CREAM,
                                  font_size=17 * k, size_hint_y=None, height=30 * k, halign="left",

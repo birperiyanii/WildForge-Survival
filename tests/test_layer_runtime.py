@@ -45,7 +45,7 @@ class LayerRuntimeTests(unittest.TestCase):
         runtime = self.registry.get(2)
         refs = runtime.snapshot_refs()
         for key in ("world", "animals", "bosses", "projectiles", "active_npcs",
-                    "wall_hp", "collapse"):
+                    "wall_hp", "collapse", "flood"):
             self.assertIs(refs[key], getattr(runtime, key))
         for key in ("depth", "gas_t", "drip_t", "chunk_t", "mechanic_t", "portal_t"):
             self.assertEqual(refs[key], getattr(runtime, key))
@@ -73,6 +73,7 @@ class LayerRuntimeTests(unittest.TestCase):
         game.active_npcs = ["npc"]
         game._wall_hp = {"wall": 3}
         game._collapse = {"tile": 1.5}
+        game._flood = {"flooded-tile": 2.5}
         game._gas_t = 2.0
         game._drip_t = 4.0
         game._chunk_t = 0.2
@@ -87,6 +88,7 @@ class LayerRuntimeTests(unittest.TestCase):
         game.active_npcs = []
         game._wall_hp = {}
         game._collapse = {}
+        game._flood = {}
         game._gas_t = game._drip_t = game._chunk_t = 0.0
         game._mech_t = game._portal_t = 0.0
 
@@ -99,8 +101,37 @@ class LayerRuntimeTests(unittest.TestCase):
         self.assertEqual(game.active_npcs, ["npc"])
         self.assertEqual(game._wall_hp, {"wall": 3})
         self.assertEqual(game._collapse, {"tile": 1.5})
+        self.assertEqual(game._flood, {"flooded-tile": 2.5})
         self.assertEqual((game._gas_t, game._drip_t, game._chunk_t), (2.0, 4.0, 0.2))
         self.assertEqual((game._mech_t, game._portal_t), (0.3, 12.0))
+
+    def test_loaded_current_layer_is_bound_before_first_update(self):
+        from game.game_state import Game
+
+        game = Game(seed=17)
+        game.change_depth(1, 0, 0)
+        game._chunk_t = 0.2
+        game._mech_t = 0.3
+        loaded = Game.from_save(game.to_save())
+        runtime = loaded.layer_runtimes.for_actor(loaded.host_actor)
+
+        self.assertEqual(runtime.depth, loaded.depth)
+        self.assertIs(loaded.world, runtime.world)
+        self.assertEqual((loaded._chunk_t, loaded._mech_t), (0.2, 0.3))
+        loaded.update(0.05)
+
+    def test_depth_transition_captures_the_live_layer(self):
+        from game.game_state import Game
+
+        game = Game(seed=19)
+        live_world = game.world
+        live_animals = game.animals
+        game.host_actor.layer_runtime = game.layer_runtimes.get(2)
+
+        self.assertTrue(game.change_depth(1, 0, 0))
+        self.assertEqual(game.host_actor.layer_runtime.depth, 1)
+        self.assertIs(game.layer_runtimes.get(0).world, live_world)
+        self.assertIs(game.layer_runtimes.get(0).animals, live_animals)
 
     def test_bind_rejects_missing_layer_animal_manager(self):
         runtime = self.registry.get(2)

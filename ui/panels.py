@@ -11,7 +11,7 @@ from kivy.uix.scrollview import ScrollView
 from kivy.uix.widget import Widget
 
 from game.items import ITEMS, CATEGORY_NAMES
-from game.recipes import RECIPES, RECIPE_BY_ID, STATIONS
+from game.recipes import STATIONS
 from game.equipment import RARITY
 from game.game_state import HOTBAR
 from .hud import SlotView, flat_button, PANEL_BORDER, TEXT_LIGHT
@@ -507,7 +507,7 @@ class CraftPanelOld(BasePanel):
         order = {"ok": 0, "queue": 1, "materials": 2, "station": 3, "locked": 9}
         rows = []
         near_cache = {}
-        for r in RECIPES:
+        for r in g.recipes:
             status = g.craft_status(r["id"])
             if status == "locked":
                 continue                 # gizli tarif: keşif, parşömen ya da boss ile öğrenilir
@@ -582,9 +582,9 @@ class CraftPanelOld(BasePanel):
 
     def _refresh_queue(self):
         for lbl, (rid, left) in zip(getattr(self, "_qlabels", []), self.game.craft_queue):
-            total = RECIPE_BY_ID[rid].get("time", 1)
+            total = self.game.recipe_by_id[rid].get("time", 1)
             pct = int(100 * (1 - max(0, left) / total))
-            lbl.text = "%s  [color=ffdd66]%%%d[/color]" % (ITEMS[RECIPE_BY_ID[rid]["out"]]["name"], pct)
+            lbl.text = "%s  [color=ffdd66]%%%d[/color]" % (ITEMS[self.game.recipe_by_id[rid]["out"]]["name"], pct)
 
     def _craft(self, rid):
         self.game.craft(rid)

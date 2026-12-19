@@ -219,11 +219,12 @@ class MenuScreen(Screen):
         for i, (text, icon, fn, plank, badge) in enumerate((
                 ("Giriş", "play", lambda *a: app.goto("enter"), "green", ""),
                 ("Çok Oyunculu", "globe2", lambda *a: app.goto("mp"), "blue", "Beta"),
+                ("Modlar", "book", lambda *a: app.open_mod_manager(), "wood", ""),
                 ("Ayarlar", "gear2", lambda *a: app.open_settings(self), "wood", ""),
                 ("Oyun Hakkında", "info2", lambda *a: app.goto("about"), "wood", ""))):
             b = MenuButton(icon, text, plank, badge, size_hint=(None, None))
             b.bind(on_release=fn)
-            self._put(b, (410, 345 + i * 104, 460, 86))
+            self._put(b, (410, 329 + i * 82, 460, 72))
         # sikke marketi (v0.5.1'de onaylandı): menü sütununu bozmamak için sol alt köşede küçük düğme
         mk = MenuButton("store", "Market", "wood", size_hint=(None, None))
         mk.bind(on_release=lambda *a: app.open_market_menu())
@@ -345,7 +346,9 @@ class WorldCard(Widget):
             self._pv = Rectangle(texture=tex) if tex else \
                 Rectangle(source=ui_path("ui_ic_" + MODE_ICON.get(w["mode"], "globe")))
         mname = MODES.get(w["mode"], MODES["infinite"])["name"]
-        self.title = Label(text="%s - %s" % (w["name"], mname), bold=True, color=CREAM, halign="left",
+        mod_count = len(w.get("mods", []))
+        self.title = Label(text="%s - %s%s" % (w["name"], mname,
+                          " · Modlu (%d)" % mod_count if mod_count else ""), bold=True, color=CREAM, halign="left",
                            valign="middle", shorten=True, shorten_from="right")
         self.meta = Label(text="Mod: %s  ·  Gün %d  ·  %s" % (
             mname, w["day"], _t.strftime("%d.%m.%Y %H:%M", _t.localtime(w["saved"]))),

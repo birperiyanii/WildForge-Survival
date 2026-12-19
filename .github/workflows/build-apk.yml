@@ -11,7 +11,26 @@ permissions:
   contents: write
 
 jobs:
+  regression:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 25
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Test bağımlılıkları ve stil paketleri
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install numpy pillow opencv-python-headless
+          python3 tools/make_style_packs.py gercekci retro cizgi
+      - name: Tam test paketi
+        run: python3 -m unittest discover -s tests -v
+
   apk:
+    needs: regression
     runs-on: ubuntu-22.04
     outputs:
       ver: ${{ steps.ver.outputs.ver }}
@@ -71,41 +90,6 @@ jobs:
         with:
           name: WildForge-APK
           path: bin/*.apk
-      - name: APK dalı ve Release
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          VER=$(python -c "import sys; sys.path.insert(0,'.'); from game.config import VERSION; print(VERSION)")
-          NAME="WildForge-Survival-$VER.apk"
-          mkdir -p /tmp/out && cp bin/*.apk "/tmp/out/$NAME"
-          TAG="${GITHUB_REF_NAME}"
-          case "$TAG" in v[0-9]*.[0-9]*) ;; *) TAG="v$VER" ;; esac
-          git config user.name "github-actions"
-          git config user.email "actions@github.com"
-          # 1) Önce APK dalı (Release başarısız olsa bile APK kaybolmasın)
-          #    git dosya sınırı 100 MB: daha büyük APK (v1.0.0.3 doku paketleri) yalnız Release'e ve artifact'a gider
-          SZ=$(stat -c %s "/tmp/out/$NAME")
-          if [ "$SZ" -lt 99000000 ]; then
-            git checkout --orphan "apk-$VER"
-            git rm -rf --cached . > /dev/null
-            cp "/tmp/out/$NAME" .
-            git add -f "$NAME"
-            git commit -m "APK $VER"
-            git push -f origin "apk-$VER" || echo "APK_BRANCH_FAILED"
-          else
-            echo "APK $SZ bayt: git dalı atlandı (100 MB sınırı), Release'e yükleniyor"
-          fi
-          # 2) Release
-          gh release delete "$TAG" -y --cleanup-tag || true
-          if gh release create "$TAG" "/tmp/out/$NAME" --target "$GITHUB_SHA" --title "WildForge Survival $VER" \
-              --notes "Android APK (arm64). Değişiklikler için CHANGELOG.md."; then
-            echo "RELEASE_OK $TAG"
-          else
-            echo "RELEASE_FAILED: tag ile yeniden deneniyor"
-            git tag -f "$TAG" "$GITHUB_SHA" && git push -f origin "refs/tags/$TAG" || echo "TAG_PUSH_FAILED"
-            gh release create "$TAG" "/tmp/out/$NAME" --verify-tag --title "WildForge Survival $VER" \
-              --notes "Android APK (arm64). Değişiklikler için CHANGELOG.md." && echo "RELEASE_OK2 $TAG" || echo "RELEASE_FAILED2"
-          fi
 
   smoke:
     # Emülatörde açılış testi (gerçek cihaz testi DEĞİLDİR)
@@ -144,3 +128,47 @@ jobs:
           git rm -rf --cached . > /dev/null
           rm -rf ./* ; cp -r /tmp/sm/* . 2>/dev/null || echo "sonuç yok" > README.txt
           git add -f . && git commit -m "Emülatör testi $VER" && git push -f origin "smoke-$VER"
+
+  release:
+    needs: [apk, smoke]
+    if: success()
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: WildForge-APK
+          path: apk
+      - name: Doğrulanmış APK'yı yayımla
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ needs.apk.outputs.ver }}
+        run: |
+          NAME="WildForge-Survival-$VERSION.apk"
+          mkdir -p /tmp/out
+          cp apk/*.apk "/tmp/out/$NAME"
+          TAG="${GITHUB_REF_NAME}"
+          case "$TAG" in v[0-9]*.[0-9]*) ;; *) TAG="v$VERSION" ;; esac
+          git config user.name "github-actions"
+          git config user.email "actions@github.com"
+          SIZE=$(stat -c %s "/tmp/out/$NAME")
+          if [ "$SIZE" -lt 99000000 ]; then
+            git checkout --orphan "apk-$VERSION"
+            git rm -rf --cached . > /dev/null
+            cp "/tmp/out/$NAME" .
+            git add -f "$NAME"
+            git commit -m "APK $VERSION"
+            git push -f origin "apk-$VERSION" || echo "APK_BRANCH_FAILED"
+          else
+            echo "APK $SIZE bayt: dal sınırı aşıldı; Release'e yükleniyor"
+          fi
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "/tmp/out/$NAME" --clobber
+          else
+            gh release create "$TAG" "/tmp/out/$NAME" --target "$GITHUB_SHA" \
+              --title "WildForge Survival $VERSION" \
+              --notes "Android APK (arm64 ve x86_64). Test ve emülatör açılış kontrolü başarılıdır. Değişiklikler için CHANGELOG.md."
+          fi
+          echo "RELEASE_OK $TAG"

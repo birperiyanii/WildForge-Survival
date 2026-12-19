@@ -107,7 +107,9 @@ class UndergroundMixin:
         old_animals = list(old_manager.animals)
         if registry is not None and actor is not None:
             old_manager.animals = [animal for animal in old_animals if not animal.pet]
-            registry.for_actor(actor).capture_from(self)
+            # The live Game depth is authoritative here. Some long single-player
+            # sessions can leave the actor's runtime pointer stale after a save/load.
+            registry.get(old).capture_from(self)
             runtime = registry.bind(actor, new_d)
             runtime.bind_to(self)
         else:

@@ -12,7 +12,8 @@ from .biomes import WORLD_SETTINGS, BIOMES, TILE_INFO, MARSH, WATER, DEEP, ICE, 
 from .modes import MODES, rules_for
 from .inventory import Inventory
 from .items import ITEMS, name as item_name, is_consumable
-from .recipes import RECIPE_BY_ID, STATIONS, MAX_QUEUE
+from .recipes import RECIPES, RECIPE_BY_ID, STATIONS, MAX_QUEUE
+from .mods import validate_world_mods, recipes_for_world
 from .world import World, OBJ_SPECS, REGROW, STRUCTURES, STORAGE, ROTATABLE, BUSH_KINDS
 from .nature import NATURE
 from .underground_play import UndergroundMixin
@@ -63,10 +64,11 @@ DIRS = {"up": (0, 1), "down": (0, -1), "left": (-1, 0), "right": (1, 0)}
 class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, VillageMixin, SeasonMixin, FarmMixin,
            FishingMixin, ExploreMixin, ProgressMixin, TransportMixin, CreativeMixin, PetGearMixin, CoopMixin, WildfireMixin,
            CharacterMixin):
-    def __init__(self, seed=None, mode="infinite", name=None, options=None):
+    def __init__(self, seed=None, mode="infinite", name=None, options=None, mods=None):
         self.seed = parse_seed(seed)
         self.mode = mode if mode in MODES else "infinite"
         self.options = dict(options or {})
+        self._set_mods(mods)
         self.rules = rules_for(self.mode, self.options)
         self.world_name = name or "Dünya %d" % (self.seed % 10000)
         self.rng = random.Random(self.seed ^ 0x5EED)
@@ -127,6 +129,16 @@ class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, Villa
             cx, cy = int(self.player.x // TILE) >> 4, int(self.player.y // TILE) >> 4
             self.world.explored.update((x, y) for x in range(cx - rv, cx + rv + 1)
                                        for y in range(cy - rv, cy + rv + 1) if (x - cx) ** 2 + (y - cy) ** 2 <= rv * rv)
+
+    def _set_mods(self, raw):
+        self.mods = validate_world_mods(raw)
+        self.recipes = list(RECIPES)
+        self.recipe_by_id = dict(RECIPE_BY_ID)
+        for recipe in recipes_for_world(self.mods):
+            if recipe["id"] in self.recipe_by_id:
+                raise ValueError("Mod tarif kimliği çakışıyor")
+            self.recipes.append(recipe)
+            self.recipe_by_id[recipe["id"]] = recipe
 
     def _init_v050(self, data=None):
         data = data or {}
@@ -282,7 +294,7 @@ class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, Villa
         else:
             self._slide = [0.0, 0.0]
             self._move_player(dt, mx, my)
-        self._chunk_t = getattr(self, "_chunk_t", 0.0) - dt
+        self._chunk_t = float(getattr(self, "_chunk_t", 0.0) or 0.0) - dt
         # Yakın 3×3 her kare garanti; dış halka 0.1 sn'de en fazla bir chunk (ana döngüyü bloke etmez)
         budget = 0
         if self._chunk_t <= 0:
@@ -342,7 +354,7 @@ class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, Villa
 
     def _update_mechanics(self, dt):
         """v0.3.0 basit mekanik: tuzaklar, basınç plakası, kendiliğinden açılan kilitli kapı."""
-        self._mech_t = getattr(self, "_mech_t", 0.0) - dt
+        self._mech_t = float(getattr(self, "_mech_t", 0.0) or 0.0) - dt
         if self._mech_t > 0:
             return
         self._mech_t = 0.1
@@ -1326,7 +1338,7 @@ class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, Villa
 
     def craft_status(self, rid):
         """'ok', 'materials', 'station' veya 'queue'."""
-        r = RECIPE_BY_ID[rid]
+        r = self.recipe_by_id[rid]
         if r.get("hidden") and r["id"] not in getattr(self, "unlocked", ()):
             return "locked"
         if self.rules["creative"]:
@@ -1346,12 +1358,12 @@ class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, Villa
         """Malzemeleri hemen düşer ve tarifi üretim kuyruğuna ekler."""
         st = self.craft_status(rid)
         if st != "ok":
-            self.msg({"station": "Bu tarif için %s yanında olmalısın." % STATIONS[RECIPE_BY_ID[rid]["station"]]["name"]
-                      if RECIPE_BY_ID[rid]["station"] else "",
+            self.msg({"station": "Bu tarif için %s yanında olmalısın." % STATIONS[self.recipe_by_id[rid]["station"]]["name"]
+                      if self.recipe_by_id[rid]["station"] else "",
                       "materials": "Malzemeler yetersiz.",
                       "queue": "Üretim kuyruğu dolu."}[st], 1.8)
             return False
-        r = RECIPE_BY_ID[rid]
+        r = self.recipe_by_id[rid]
         if not self.rules["creative"]:
             for item_id, n in r["needs"].items():
                 self.inventory.remove(item_id, n)
@@ -1366,7 +1378,7 @@ class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, Villa
         p = self.player
         if self.rules["creative"]:
             return True
-        for item_id, n in RECIPE_BY_ID[rid]["needs"].items():
+        for item_id, n in self.recipe_by_id[rid]["needs"].items():
             left = self.inventory.add(item_id, n)
             if left:
                 self.world.spawn_drop([item_id, left], p.x, p.y, delay=2.5)
@@ -1382,7 +1394,7 @@ class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, Villa
         if job[1] > 0:
             return
         self.craft_queue.pop(0)
-        r = RECIPE_BY_ID[job[0]]
+        r = self.recipe_by_id[job[0]]
         info = ITEMS[r["out"]]
         if info["cat"] in ("weapon", "armor", "accessory") or (info.get("durability") and info.get("material")):
             meta = new_meta(r["out"], rng=self.rng)        # nadirlik ve nitelikler
@@ -1647,7 +1659,7 @@ class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, Villa
         return (self.build or {}).get("wood")
 
     def build_uses_wood(self, item_id):
-        r = RECIPE_BY_ID.get(item_id)
+        r = self.recipe_by_id.get(item_id)
         return bool(r and "wood" in r["needs"])
 
     def build_cycle_wood(self):
@@ -1668,7 +1680,7 @@ class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, Villa
         use_type = wood is not None and self.build_uses_wood(item_id)
         if self.inventory.count(item_id) > 0 and not use_type:
             return {item_id: 1}
-        r = RECIPE_BY_ID.get(item_id)
+        r = self.recipe_by_id.get(item_id)
         if not r:
             return None
         need = {k: -(-v // r["n"]) for k, v in r["needs"].items()}
@@ -1681,7 +1693,7 @@ class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, Villa
         return need if self.inventory.has_all(need) else None
 
     def build_full_cost(self, item_id):
-        r = RECIPE_BY_ID.get(item_id)
+        r = self.recipe_by_id.get(item_id)
         return {k: -(-v // r["n"]) for k, v in r["needs"].items()} if r else {}
 
     def build_preview(self):
@@ -2101,6 +2113,7 @@ class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, Villa
             "play_time": self.play_time,
             "mode": self.mode,
             "options": self.options,
+            "mods": self.mods,
             "world_name": self.world_name,
             "journal": self.journal_dump(),
             "player": self.player.to_dict(),
@@ -2148,6 +2161,7 @@ class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, Villa
         if g.mode not in MODES:
             g.mode = "infinite"          # v0.1.0 ve öncesi: "infinite_survival"
         g.options = dict(data.get("options", {}))
+        g._set_mods(data.get("mods", {}))
         g.rules = rules_for(g.mode, g.options)
         g.creative_load(data.get("creative_state") if g.rules.get("creative") else None)
         g.world_name = data.get("world_name") or "Dünya %d" % (g.seed % 10000)
@@ -2182,7 +2196,7 @@ class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, Villa
         g.sounds = []
         g._regrow_t = 0.0
         g.open_craft = False
-        g.craft_queue = [[r, float(t)] for r, t in data.get("craft_queue", []) if r in RECIPE_BY_ID]
+        g.craft_queue = [[r, float(t)] for r, t in data.get("craft_queue", []) if r in g.recipe_by_id]
         g._init_v004()
         g.spawn_bed = data.get("spawn_bed")
         g.health = Health(g)
@@ -2196,6 +2210,7 @@ class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, Villa
         g.saved_guests = {k: v for k, v in data.get("guests", {}).items() if isinstance(v, dict)}
         g._init_villages(data.get("villages", {}))
         g._init_pets(data.get("pets", []))
+        active_layer_pets = [animal for animal in g.animals.animals if animal.pet]
         g._init_layer_runtimes()
         for depth_key, runtime_data in data.get("layer_runtimes", {}).items():
             try:
@@ -2204,8 +2219,16 @@ class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, Villa
                     continue
                 runtime = g.layer_runtimes.get(depth)
                 runtime.load_save(runtime_data, g)
+                if depth == int(g.depth) and "animal_hunted" not in runtime_data:
+                    runtime.animals.hunted = dict(g.animals.hunted)
+                    runtime.animals._seen_rare = set(g.animals._seen_rare)
             except (TypeError, ValueError):
                 continue
+        # Loading runtime snapshots replaces their owned state, so rebind the host's
+        # active layer before the first update (legacy saves may not have timer fields).
+        g.layer_runtimes.for_actor(g.host_actor).bind_to(g)
+        # Pet records are stored separately from layer runtime animal snapshots.
+        g.animals.animals.extend(active_layer_pets)
         fd = data.get("fires")
         if isinstance(fd, dict):                       # v1.0.0 yangın / toparlanma (yüzey dünyası)
             sw = getattr(g, "surface", None) or g.world

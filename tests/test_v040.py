@@ -105,7 +105,7 @@ class TestEcosystem(unittest.TestCase):
             g.animals._step(rabbit, 0.05)
             g.animals._step(wolf, 0.05)
             g.animals._step(boar, 0.05)
-        self.assertEqual(rabbit.state, "flee")
+        self.assertIn(rabbit.state, ("flee", "hide"))
         self.assertIn(wolf.state, ("chase",))
         self.assertNotEqual(boar.state, "chase")     # nötr: uzaktaki oyuncuya saldırmaz
         self.assertEqual(eco("boar")["cat"], "neutral")

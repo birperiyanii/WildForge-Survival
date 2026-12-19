@@ -7,7 +7,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from game.game_state import Game
 from game.mods import (ModError, ModStore, fetch_catalog, recipes_for_world,
-                       validate_catalog, validate_manifest, validate_world_mods)
+                       example_mods, validate_catalog, validate_manifest, validate_world_mods)
 from game.recipes import RECIPE_BY_ID
 
 
@@ -29,6 +29,11 @@ class ModManifestTests(unittest.TestCase):
     def test_code_and_unknown_items_are_rejected(self):
         bad = manifest()
         bad["python"] = "print('no')"
+        with self.assertRaises(ModError):
+            validate_manifest(bad)
+        bad = manifest()
+        bad["assets"] = {"path": "items/icon.png"}
+        bad["items"] = [{"id": "icon_item", "name": "Simge", "icon": "items/icon.png"}]
         with self.assertRaises(ModError):
             validate_manifest(bad)
         bad = manifest()
@@ -81,6 +86,41 @@ class ModStoreTests(unittest.TestCase):
                 store.add_source("http://example.invalid/catalog.json")
             self.assertTrue(store.add_source("https://example.invalid/catalog.json"))
             self.assertFalse(store.add_source("https://example.invalid/catalog.json"))
+
+    def test_three_example_mods_toggle_and_apply_to_new_world(self):
+        with tempfile.TemporaryDirectory() as folder:
+            store = ModStore(folder)
+            examples = [validate_manifest(m) for m in example_mods()]
+            self.assertEqual(len(examples), 3)
+            for mod in examples:
+                store.install(mod)
+            for mod in examples:
+                store.set_enabled(mod["id"], True)
+
+            snapshot = store.enabled_manifests()
+            game = Game(seed=44, mode="creative", mods=snapshot)
+            expected = {
+                "wf_forager_trial:sun_berry_mix": "wf_forager_trial:sun_berry",
+                "wf_flint_trial:stone_to_flint": "wf_flint_trial:flint",
+                "wf_flint_trial:flint_torch": "torch",
+                "wf_trail_food_trial:trail_ration": "wf_trail_food_trial:trail_ration",
+            }
+            for recipe_id, output in expected.items():
+                self.assertEqual(game.recipe_by_id[recipe_id]["out"], output)
+                self.assertTrue(game.craft(recipe_id))
+            for _ in range(4):
+                game.update_crafting(10)
+            self.assertEqual(game.inventory.count("wf_forager_trial:sun_berry"), 1)
+            self.assertEqual(game.inventory.count("wf_flint_trial:flint"), 1)
+            self.assertEqual(game.inventory.count("torch"), 2)
+            self.assertEqual(game.inventory.count("wf_trail_food_trial:trail_ration"), 1)
+
+            store.set_enabled("wf_forager_trial", False)
+            self.assertNotIn("wf_forager_trial", store.enabled_manifests())
+            self.assertIn("wf_forager_trial", game.mods)  # Existing world is a stable snapshot.
+            next_game = Game(seed=45, mode="creative", mods=store.enabled_manifests())
+            self.assertNotIn("wf_forager_trial:sun_berry_mix", next_game.recipe_by_id)
+            self.assertIn("wf_flint_trial:flint_torch", next_game.recipe_by_id)
 
 
 class WorldIsolationTests(unittest.TestCase):

@@ -11,6 +11,9 @@ import os
 import re
 import urllib.parse
 import urllib.request
+import hashlib
+import zipfile
+import io
 
 from .items import ITEMS
 from .recipes import STATIONS
@@ -20,14 +23,56 @@ MAX_MODS = 24
 MAX_RECIPES_PER_MOD = 64
 MAX_CATALOG_BYTES = 512 * 1024
 MAX_MANIFEST_BYTES = 96 * 1024
+MAX_PACKAGE_BYTES = 8 * 1024 * 1024
+MAX_ASSETS = 64
+MAX_ASSET_BYTES = 512 * 1024
+MAX_ITEMS_PER_MOD = 64
 _IDENT = re.compile(r"^[a-z0-9][a-z0-9._-]{1,47}$")
 _VERSION = re.compile(r"^\d{1,4}(?:\.\d{1,4}){0,3}(?:[-+][a-zA-Z0-9.-]{1,24})?$")
 _LOCAL_RECIPE = re.compile(r"^[a-z0-9][a-z0-9._-]{0,47}$")
-_FORBIDDEN = {"code", "script", "entrypoint", "hooks", "files", "assets", "module", "python"}
+_FORBIDDEN = {"code", "script", "entrypoint", "hooks", "module", "python", "executable"}
 
 
 class ModError(ValueError):
     """A source, package, or saved mod is invalid or incompatible."""
+
+
+def example_mods():
+    """Three small, code-free mods for trying install/toggle behavior in game."""
+    return [
+        {
+            "id": "wf_forager_trial", "name": "Toplayıcı Paketi", "version": "1.0.0",
+            "game_api": API_VERSION, "description": "Yeni bir orman meyvesi ve basit tarifi.",
+            "items": [{"id": "sun_berry", "name": "Güneş Meyvesi", "cat": "food",
+                       "stack": 20, "food": 14, "water": 5, "nutr": 8,
+                       "desc": "Toplayıcı deneme modunun meyvesi."}],
+            "recipes": [{"id": "sun_berry_mix", "out": "sun_berry", "n": 1,
+                         "needs": {"berry": 2, "fiber": 1}, "station": None, "time": 1.0}],
+        },
+        {
+            "id": "wf_flint_trial", "name": "Çakmaktaşı Paketi", "version": "1.0.0",
+            "game_api": API_VERSION, "description": "Yeni bir kaynak ve meşale tarifi.",
+            "items": [{"id": "flint", "name": "Çakmaktaşı", "cat": "material",
+                       "stack": 30, "material": True,
+                       "desc": "Çakmaktaşı deneme modunun üretim malzemesi."}],
+            "recipes": [
+                {"id": "stone_to_flint", "out": "flint", "n": 1,
+                 "needs": {"stone": 3, "wood": 1}, "station": None, "time": 1.0},
+                {"id": "flint_torch", "out": "torch", "n": 2,
+                 "needs": {"flint": 1, "fiber": 2, "wood": 1}, "station": None, "time": 1.0},
+            ],
+        },
+        {
+            "id": "wf_trail_food_trial", "name": "Yol Azığı Paketi", "version": "1.0.0",
+            "game_api": API_VERSION, "description": "Çalışma tezgâhında hazırlanan yeni yiyecek.",
+            "items": [{"id": "trail_ration", "name": "Yol Azığı", "cat": "food",
+                       "stack": 10, "food": 22, "water": 2, "nutr": 12,
+                       "desc": "Yol Azığı deneme modunun yiyeceği."}],
+            "recipes": [{"id": "trail_ration", "out": "trail_ration", "n": 1,
+                         "needs": {"berry": 2, "mushroom": 1, "fiber": 1},
+                         "station": "workbench", "time": 2.0}],
+        },
+    ]
 
 
 def _text(value, field, limit, required=False):
@@ -48,7 +93,7 @@ def validate_manifest(raw, expected_id=None):
     if not isinstance(raw, dict):
         raise ModError("Mod tanımı JSON nesnesi olmalı")
     if any(str(k).lower() in _FORBIDDEN for k in raw):
-        raise ModError("Kod veya dosya içeren mod paketleri desteklenmiyor")
+        raise ModError("Çalıştırılabilir kod içeren modlar güvenlik nedeniyle desteklenmiyor")
     mod_id = _text(raw.get("id"), "Mod kimliği", 48, True)
     if not _IDENT.fullmatch(mod_id) or (expected_id and mod_id != expected_id):
         raise ModError("Mod kimliği geçersiz veya katalogla uyuşmuyor")
@@ -60,6 +105,46 @@ def validate_manifest(raw, expected_id=None):
     if not isinstance(api, int) or isinstance(api, bool) or api != API_VERSION:
         raise ModError("Mod bu oyunun mod API sürümüyle uyumlu değil")
     description = _text(raw.get("description", ""), "Açıklama", 400)
+    raw_items = raw.get("items", [])
+    if not isinstance(raw_items, list) or len(raw_items) > MAX_ITEMS_PER_MOD:
+        raise ModError("Eşya listesi geçersiz veya çok uzun")
+    raw_assets = raw.get("assets", [])
+    if not isinstance(raw_assets, list) or len(raw_assets) > MAX_ASSETS:
+        raise ModError("Mod görsel listesi geçersiz veya çok uzun")
+    declared_asset_paths = {a.get("path") for a in raw_assets
+                            if isinstance(a, dict) and isinstance(a.get("path"), str)}
+    safe_items, item_ids = [], set()
+    for item in raw_items:
+        if not isinstance(item, dict):
+            raise ModError("Mod eşyası geçersiz")
+        local_id = item.get("id")
+        if not isinstance(local_id, str) or not _LOCAL_RECIPE.fullmatch(local_id) or local_id in item_ids:
+            raise ModError("Mod eşya kimliği geçersiz veya yineleniyor")
+        item_ids.add(local_id)
+        category = item.get("cat", "resource")
+        if category not in ("resource", "material", "food", "other"):
+            raise ModError("Bu mod API'si yalnızca kaynak, malzeme, yiyecek ve diğer türlerini destekler")
+        stack = item.get("stack", 20)
+        value = item.get("value", 1)
+        if not isinstance(stack, int) or isinstance(stack, bool) or not 1 <= stack <= 99:
+            raise ModError("Eşya yığın miktarı 1–99 arasında olmalı")
+        if not isinstance(value, int) or isinstance(value, bool) or not 0 <= value <= 9999:
+            raise ModError("Eşya değeri geçersiz")
+        definition = {"id": local_id, "name": _text(item.get("name"), "Eşya adı", 64, True),
+                      "cat": category, "stack": stack, "value": value,
+                      "desc": _text(item.get("desc", "Mod eşyası"), "Eşya açıklaması", 180),
+                      "material": bool(item.get("material", category in ("resource", "material"))),
+                      "icon": _text(item.get("icon", ""), "Eşya simgesi", 120)}
+        if category == "food":
+            for stat in ("food", "water", "nutr", "harm"):
+                amount = item.get(stat, 0)
+                if not isinstance(amount, int) or isinstance(amount, bool) or not -100 <= amount <= 100:
+                    raise ModError("Yiyecek etkileri -100 ile 100 arasında tam sayı olmalı")
+                definition[stat] = amount
+        safe_items.append(definition)
+        icon = safe_items[-1]["icon"]
+        if icon and icon not in declared_asset_paths:
+            raise ModError("Eşya simgesi mod varlık listesinde bulunmalı")
     recipes = raw.get("recipes", [])
     if not isinstance(recipes, list) or len(recipes) > MAX_RECIPES_PER_MOD:
         raise ModError("Tarif listesi geçersiz veya çok uzun")
@@ -74,17 +159,29 @@ def validate_manifest(raw, expected_id=None):
         if local_id in seen:
             raise ModError("Mod içinde yinelenen tarif kimliği")
         seen.add(local_id)
-        output = raw_recipe.get("out")
-        if not isinstance(output, str) or output not in ITEMS:
-            raise ModError("Tarif yalnızca oyundaki mevcut eşyaları üretebilir")
+        def resolve_item(value):
+            if not isinstance(value, str):
+                return None
+            if value in ITEMS:
+                return value
+            if value in item_ids:
+                return "%s:%s" % (mod_id, value)
+            prefix = mod_id + ":"
+            if value.startswith(prefix) and value[len(prefix):] in item_ids:
+                return value
+            return None
+        output = resolve_item(raw_recipe.get("out"))
+        if output is None:
+            raise ModError("Tarif çıktısı bu modda veya oyunda tanımlı olmalı")
         needs = raw_recipe.get("needs")
         if not isinstance(needs, dict) or not needs or len(needs) > 16:
             raise ModError("Tarif malzemeleri geçersiz")
         safe_needs = {}
         for item_id, count in needs.items():
-            if item_id not in ITEMS or not isinstance(count, int) or isinstance(count, bool) or not 1 <= count <= 99:
+            resolved = resolve_item(item_id)
+            if resolved is None or not isinstance(count, int) or isinstance(count, bool) or not 1 <= count <= 99:
                 raise ModError("Tarif malzemesi geçersiz")
-            safe_needs[item_id] = count
+            safe_needs[resolved] = count
         station = raw_recipe.get("station")
         if (station is not None and not isinstance(station, str)) or station not in STATIONS:
             raise ModError("Tarif istasyonu bilinmiyor")
@@ -96,8 +193,24 @@ def validate_manifest(raw, expected_id=None):
             raise ModError("Tarif süresi 0,1–120 saniye olmalı")
         normalized.append({"id": local_id, "out": output, "n": count, "needs": safe_needs,
                            "station": station, "time": float(duration)})
+    assets = raw_assets
+    safe_assets, seen_assets = [], set()
+    for asset in assets:
+        if not isinstance(asset, dict):
+            raise ModError("Mod görsel tanımı geçersiz")
+        path = _text(asset.get("path"), "Görsel yolu", 120, True).replace("\\", "/")
+        parts = path.split("/")
+        if path.startswith("/") or any(p in ("", ".", "..") for p in parts) or not path.lower().endswith(".png"):
+            raise ModError("Mod görseli güvenli bir PNG yolu olmalı")
+        if path in seen_assets:
+            raise ModError("Mod görsel yolu yineleniyor")
+        seen_assets.add(path)
+        digest = asset.get("sha256")
+        if not isinstance(digest, str) or not re.fullmatch(r"[0-9a-f]{64}", digest):
+            raise ModError("Mod görseli SHA-256 değeri geçersiz")
+        safe_assets.append({"path": path, "sha256": digest})
     return {"id": mod_id, "name": name, "version": version, "game_api": API_VERSION,
-            "description": description, "recipes": normalized}
+            "description": description, "items": safe_items, "recipes": normalized, "assets": safe_assets}
 
 
 def validate_world_mods(raw):
@@ -122,8 +235,20 @@ def validate_world_mods(raw):
 def recipes_for_world(mods):
     """Return a world-local recipe extension without touching shared registries."""
     safe = validate_world_mods(mods)
-    return [dict(recipe, id="%s:%s" % (mod_id, recipe["id"]), needs=dict(recipe["needs"]), mod=mod_id)
-            for mod_id in sorted(safe) for recipe in safe[mod_id]["recipes"]]
+    out = []
+    for mod_id in sorted(safe):
+        for recipe in safe[mod_id]["recipes"]:
+            rid = "%s:%s" % (mod_id, recipe["id"])
+            output = recipe["out"]
+            if ":" not in output and any(i["id"] == output for i in safe[mod_id]["items"]):
+                output = "%s:%s" % (mod_id, output)
+            needs = {}
+            for item_id, count in recipe["needs"].items():
+                if ":" not in item_id and any(i["id"] == item_id for i in safe[mod_id]["items"]):
+                    item_id = "%s:%s" % (mod_id, item_id)
+                needs[item_id] = count
+            out.append(dict(recipe, id=rid, out=output, needs=needs, mod=mod_id))
+    return out
 
 
 def validate_catalog(raw):
@@ -136,11 +261,39 @@ def validate_catalog(raw):
     result, seen = [], set()
     for entry in entries:
         mod = validate_manifest(entry)
+        package_url = entry.get("package_url")
+        if package_url:
+            parsed = urllib.parse.urlparse(_text(package_url, "Mod paketi adresi", 500, True))
+            if parsed.scheme != "https" or not parsed.hostname or parsed.username or parsed.password:
+                raise ModError("Mod paketi HTTPS adresi olmalı")
+            mod["package_url"] = package_url
         if mod["id"] in seen:
             raise ModError("Katalogda yinelenen mod kimliği")
         seen.add(mod["id"])
         result.append(mod)
     return result
+
+
+def fetch_package(url):
+    """Download a .wfmod archive over HTTPS within the package size limit."""
+    url = _text(url, "Mod paketi adresi", 500, True)
+    parsed = urllib.parse.urlparse(url)
+    if parsed.scheme != "https" or not parsed.hostname or parsed.username or parsed.password:
+        raise ModError("Mod paketi HTTPS adresi olmalı")
+    request = urllib.request.Request(url, headers={"User-Agent": "WildForge-ModManager/1"})
+    opener = urllib.request.build_opener(_HTTPSRedirect())
+    try:
+        with opener.open(request, timeout=15) as response:
+            if urllib.parse.urlparse(response.geturl()).scheme != "https":
+                raise ModError("Paket HTTPS dışına yönlendirildi")
+            data = response.read(MAX_PACKAGE_BYTES + 1)
+    except ModError:
+        raise
+    except Exception as exc:
+        raise ModError("Paket indirilemedi: %s" % str(exc)[:140])
+    if len(data) > MAX_PACKAGE_BYTES:
+        raise ModError("Mod paketi 8 MB sınırını aşıyor")
+    return data
 
 
 class _HTTPSRedirect(urllib.request.HTTPRedirectHandler):
@@ -240,6 +393,48 @@ class ModStore:
         self._write_json(path, manifest)
         return manifest
 
+    def install_package(self, package):
+        """Install a bounded .wfmod zip containing manifest.json and verified PNG assets only."""
+        raw = package.read(MAX_PACKAGE_BYTES + 1) if hasattr(package, "read") else bytes(package)
+        if len(raw) > MAX_PACKAGE_BYTES:
+            raise ModError("Mod paketi 8 MB sınırını aşıyor")
+        try:
+            archive = zipfile.ZipFile(io.BytesIO(raw))
+        except (zipfile.BadZipFile, OSError):
+            raise ModError("Mod paketi geçerli bir ZIP arşivi değil")
+        with archive:
+            files = archive.infolist()
+            if len(files) > MAX_ASSETS + 1:
+                raise ModError("Mod paketi çok fazla dosya içeriyor")
+            names = {f.filename for f in files}
+            if "manifest.json" not in names:
+                raise ModError("Pakette manifest.json bulunamadı")
+            try:
+                manifest = validate_manifest(json.loads(archive.read("manifest.json").decode("utf-8")))
+            except (UnicodeDecodeError, ValueError, KeyError):
+                raise ModError("Mod manifest dosyası okunamadı")
+            expected = {"manifest.json"} | {"assets/" + a["path"] for a in manifest["assets"]}
+            if names != expected:
+                raise ModError("Paket dosyaları manifest ile uyuşmuyor")
+            assets = {}
+            for asset in manifest["assets"]:
+                name = "assets/" + asset["path"]
+                info = archive.getinfo(name)
+                if info.file_size > MAX_ASSET_BYTES or info.is_dir():
+                    raise ModError("Mod görseli 512 KB sınırını aşıyor")
+                data = archive.read(name)
+                if hashlib.sha256(data).hexdigest() != asset["sha256"]:
+                    raise ModError("Mod görselinin özeti eşleşmiyor")
+                assets[asset["path"]] = data
+        installed = self.install(manifest)
+        root = os.path.join(self.installed_dir, installed["id"], "assets")
+        for rel, data in assets.items():
+            target = os.path.join(root, *rel.split("/"))
+            os.makedirs(os.path.dirname(target), exist_ok=True)
+            with open(target, "wb") as stream:
+                stream.write(data)
+        return installed
+
     def installed(self):
         found = []
         try:
@@ -274,6 +469,16 @@ class ModStore:
     def enabled_manifests(self):
         enabled = self.enabled_ids()
         return {m["id"]: m for m in self.installed() if m["id"] in enabled}
+
+    def item_icons(self):
+        result = []
+        for mod_id, manifest in self.enabled_manifests().items():
+            for item in manifest.get("items", ()):
+                icon = item.get("icon")
+                path = os.path.join(self.installed_dir, mod_id, "assets", *icon.split("/")) if icon else ""
+                if path and os.path.isfile(path):
+                    result.append(("%s:%s" % (mod_id, item["id"]), path))
+        return result
 
     def remove(self, mod_id):
         if not _IDENT.fullmatch(mod_id):

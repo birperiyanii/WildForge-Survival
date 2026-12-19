@@ -256,6 +256,17 @@ class Sprites:
     def icon(self, item_id):
         return self.icons.get(item_id) or self.icons.get("stone")
 
+    def load_mod_icons(self, mod_store):
+        """Load only validated PNG icon paths from enabled installed content mods."""
+        for item_id, path in mod_store.item_icons():
+            try:
+                tex = CoreImage(path).texture
+                tex.mag_filter = "nearest"
+                self.icons[item_id] = tex
+            except Exception:
+                # A broken optional mod icon falls back to the standard stone icon.
+                continue
+
     def obj_texture(self, obj, t=0.0):
         k = obj["kind"]
         if k.startswith("v_"):                       # v0.4.0 köy yapıları: görsel adı nesne verisinde

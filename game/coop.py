@@ -101,7 +101,7 @@ class CoopMixin:
         return True
 
     # ------------------------------------------------------------ ortak harita işaretleri
-    def share_marker(self, tx, ty, layer, label, by):
+    def share_marker(self, tx, ty, layer, label, by, color_index=0):
         label = str(label)[:24] or "İşaret"
         if not (-10 ** 7 < tx < 10 ** 7 and -10 ** 7 < ty < 10 ** 7 and 0 <= layer <= 5):
             return False
@@ -111,9 +111,13 @@ class CoopMixin:
         for m in self.map_markers:
             if m["layer"] == layer and m["kind"] == "custom" and abs(m["tx"] - tx) <= 1 and abs(m["ty"] - ty) <= 1:
                 return False
+        palette = ((1.0, 1.0, 1.0, 1), (1.0, 0.3, 0.25, 1), (0.3, 0.75, 1.0, 1),
+                   (0.35, 0.95, 0.45, 1), (1.0, 0.75, 0.2, 1), (0.85, 0.45, 1.0, 1))
+        color = palette[max(0, min(len(palette) - 1, int(color_index)))]
         self.map_markers.append({"layer": int(layer), "kind": "custom", "tx": int(tx), "ty": int(ty),
-                                 "label": "%s (%s)" % (label, by), "shared": True})
+                                 "label": "%s (%s)" % (label, by), "shared": True, "color": list(color)})
         return True
 
     def shared_markers_rows(self):
-        return [[m["layer"], m["tx"], m["ty"], m["label"]] for m in self.map_markers if m.get("shared")][-MARK_MAX:]
+        return [[m["layer"], m["tx"], m["ty"], m["label"], m.get("color", [1, 1, 1, 1])]
+                for m in self.map_markers if m.get("shared")][-MARK_MAX:]

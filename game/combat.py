@@ -53,6 +53,8 @@ class CombatMixin:
         if target is not None:
             if target in SPARE_SLOTS:
                 return target                        # yedek: kuşanılabilir her şey (etkisiz saklama)
+            if target == "bag" and info["cat"] == "accessory" and info.get("slot") == "bag":
+                return target
             if target == "accessory" and info["cat"] == "accessory":
                 return target
             if info["cat"] == "armor" and info["slot"] == target:
@@ -62,6 +64,8 @@ class CombatMixin:
             return None
         if info["cat"] == "armor":
             return info["slot"]
+        if info.get("slot") == "bag":
+            return "bag"
         slots = ACC_SLOTS[info["slot"]]
         for s in slots:
             if self.equipment[s] is None:

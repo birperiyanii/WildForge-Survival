@@ -143,6 +143,9 @@ def register():
                         ("explorer_jacket", "Kâşif Ceketi", "Karakter görünümünde ceket açılır."),
                         ("wool_scarf", "Yün Atkı", "Karakter görünümünde atkı açılır.")):
         _reg_item(k, {"name": nm, "cat": "other", "stack": 1, "desc": desc, "value": 12, "cosmetic_item": True})
+    _reg_item("leather_satchel", {"name": "Deri Kese", "cat": "accessory", "slot": "bag", "stack": 1,
+                                  "durability": 100, "bag_slots": 24,
+                                  "desc": "Kuşanıldığında sahibine bağlı 4×6 özel eşya bölmesi açar.", "value": 18})
     # grup malzemeleri (tariflerde "herhangi bir ...")
     _reg_item("any_fish", {"name": "Herhangi bir balık", "cat": "resource", "stack": 1, "hidden": True,
                            "desc": "Tariflerde herhangi bir balık türü kullanılabilir.", "group": ["raw_fish"] + ["fish_" + f for f in FISH]})
@@ -166,6 +169,7 @@ def register():
     R("cloth_wool", "cloth", {"wool": 2}, "loom", 2.0)
     R("wool_scarf", "wool_scarf", {"wool": 3}, "loom", 3.0)
     R("explorer_jacket", "explorer_jacket", {"leather": 2, "cloth": 2}, "leather_bench", 4.0)
+    R("leather_satchel", "leather_satchel", {"leather": 5, "cloth": 2, "rope": 2}, "leather_bench", 4.0)
     for rid, needs in (("hoe", {"wood": 3, "stone": 2}), ("watering_can", {"wood": 3, "clay": 3}),
                        ("sickle", {"wood": 2, "stone": 2, "fiber": 1}),
                        ("pruning_shears", {"wood": 1, "stone": 2, "rope": 1}), ("shovel", {"wood": 3, "stone": 3}),

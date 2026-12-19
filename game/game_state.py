@@ -132,6 +132,15 @@ class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, Villa
 
     def _set_mods(self, raw):
         self.mods = validate_world_mods(raw)
+        # Mod eşya kimlikleri ad alanlıdır; farklı modlar veya eski kayıtlarla çakışmaz.
+        for mod_id, manifest in self.mods.items():
+            for definition in manifest.get("items", ()):
+                item_id = "%s:%s" % (mod_id, definition["id"])
+                existing = ITEMS.get(item_id)
+                data = {k: v for k, v in definition.items() if k != "id"}
+                if existing is not None and existing != data:
+                    raise ValueError("Mod eşyası kimliği çakışıyor: %s" % item_id)
+                ITEMS[item_id] = data
         self.recipes = list(RECIPES)
         self.recipe_by_id = dict(RECIPE_BY_ID)
         for recipe in recipes_for_world(self.mods):
@@ -1354,20 +1363,30 @@ class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, Villa
     def can_craft(self, rid):
         return self.craft_status(rid) == "ok"
 
-    def craft(self, rid):
-        """Malzemeleri hemen düşer ve tarifi üretim kuyruğuna ekler."""
+    def craft(self, rid, count=1):
+        """Malzemeleri hemen düşer ve istenen sayıda tarifi kuyruğa ekler."""
+        try:
+            count = max(1, min(int(count), MAX_QUEUE))
+        except (TypeError, ValueError):
+            count = 1
         st = self.craft_status(rid)
+        r = self.recipe_by_id[rid]
+        if st == "ok" and len(self.craft_queue) + count > MAX_QUEUE:
+            st = "queue"
+        if st == "ok" and not self.rules["creative"] and not self.inventory.has_all(
+                {item_id: n * count for item_id, n in r["needs"].items()}):
+            st = "materials"
         if st != "ok":
-            self.msg({"station": "Bu tarif için %s yanında olmalısın." % STATIONS[self.recipe_by_id[rid]["station"]]["name"]
-                      if self.recipe_by_id[rid]["station"] else "",
+            self.msg({"station": "Bu tarif için %s yanında olmalısın." % STATIONS[r["station"]]["name"]
+                      if r["station"] else "",
                       "materials": "Malzemeler yetersiz.",
                       "queue": "Üretim kuyruğu dolu."}[st], 1.8)
             return False
-        r = self.recipe_by_id[rid]
         if not self.rules["creative"]:
             for item_id, n in r["needs"].items():
-                self.inventory.remove(item_id, n)
-        self.craft_queue.append([rid, 0.2 if self.rules["creative"] else float(r.get("time", 1.0))])
+                self.inventory.remove(item_id, n * count)
+        self.craft_queue.extend([[rid, 0.2 if self.rules["creative"] else float(r.get("time", 1.0))]
+                                 for _ in range(count)])
         self.sound("craft")
         return True
 
@@ -1398,6 +1417,8 @@ class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, Villa
         info = ITEMS[r["out"]]
         if info["cat"] in ("weapon", "armor", "accessory") or (info.get("durability") and info.get("material")):
             meta = new_meta(r["out"], rng=self.rng)        # nadirlik ve nitelikler
+            if info.get("bag_slots"):
+                meta["storage"] = [None] * int(info["bag_slots"])
             left = 0
             for _ in range(r["n"]):
                 left += self.inventory.add(r["out"], 1, meta=meta)

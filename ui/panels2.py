@@ -37,6 +37,8 @@ def chunk_map_pixels(world, cx, cy):
 MARKER_COLORS = {"cave_entrance": (0.75, 0.55, 0.3, 1), "cave_hole": (0.55, 0.4, 0.8, 1), "cave_up": (0.6, 0.85, 0.5, 1),
                  "ore": (0.4, 0.9, 1, 1), "chest": (1, 0.85, 0.3, 1), "secret": (1, 0.5, 0.9, 1),
                  "custom": (1, 1, 1, 1)}
+CUSTOM_MARKER_COLORS = ((1.0, 1.0, 1.0, 1), (1.0, 0.3, 0.25, 1), (0.3, 0.75, 1.0, 1),
+                        (0.35, 0.95, 0.45, 1), (1.0, 0.75, 0.2, 1), (0.85, 0.45, 1.0, 1))
 
 
 class MapView(Widget):
@@ -196,7 +198,8 @@ class MapPanel(RefPanel):
         me = put(PButton("wood", "target", "Beni Göster", 19, 24), (xs[3], 645, 157, 53))
         me.bind(on_release=lambda *a: self.center_me())
         self.btn_mark = put(PButton("green", "flag", "İşaret Koy", 19, 26), (xs[4], 645, 157, 53))
-        self.btn_mark.bind(on_release=lambda *a: self.set_mode("mark"))
+        self.marker_color_index = 0
+        self.btn_mark.bind(on_release=lambda *a: self._mark_button())
         self.btn_erase = put(PButton("wood", "eraser", "İşaret Sil", 19, 26), (xs[5], 645, 157, 53))
         self.btn_erase.bind(on_release=lambda *a: self.set_mode("erase"))
         close = put(PButton("red", "door", "Kapat", 19, 26), (xs[6], 645, 157, 53))
@@ -352,14 +355,43 @@ class MapPanel(RefPanel):
         self._style(self.btn_erase, "blue" if self.mode == "erase" else "wood")
         self._draw()
 
+    def _mark_button(self):
+        if self.mode == "mark":
+            self.marker_color_index = (self.marker_color_index + 1) % len(CUSTOM_MARKER_COLORS)
+            col = CUSTOM_MARKER_COLORS[self.marker_color_index]
+            self.btn_mark.text = self.btn_mark.lbl.text = "Renk %d • Koy" % (self.marker_color_index + 1)
+            self.btn_mark.lbl.color = col
+            self.btn_mark._lay()
+            return
+        self.btn_mark.text = self.btn_mark.lbl.text = "İşaret Koy"
+        self.btn_mark.lbl.color = (0.96, 0.86, 0.72, 1)
+        self.set_mode("mark")
+
     def tap(self, sx, sy):
         g = self.game
         tx, ty = self._to_tile(sx, sy)
         if self.mode == "mark":
             n = sum(1 for m in g.map_markers if m["kind"] == "custom") + 1
-            if g.add_marker("İşaret %d" % n, "custom", tx, ty, layer=self.layer):
+            label = "İşaret %d" % n
+            placed = (g.place_marker(tx, ty, self.layer, label, self.marker_color_index)
+                      if getattr(g, "is_client", False) else g.add_marker(label, "custom", tx, ty, layer=self.layer))
+            if placed:
+                if getattr(g, "is_client", False):
+                    self.status.text = "İşaret arkadaşınla paylaşıldı."
+                    self.mode = None
+                    self._refresh_mode()
+                    self._draw()
+                    return
+                for old in g.map_markers:
+                    old.pop("active", None)
+                marker = g.map_markers[-1]
+                marker["color"] = list(CUSTOM_MARKER_COLORS[self.marker_color_index])
+                marker["active"] = True
+                g.active_marker = marker
                 g.msg("Haritaya işaret bırakıldı (X %d, Y %d)." % self._rel(tx, ty), 2)
             self.mode = None
+            self.btn_mark.text = self.btn_mark.lbl.text = "İşaret Koy"
+            self.btn_mark.lbl.color = (0.96, 0.86, 0.72, 1)
             self.set_mode(None) if False else self._refresh_mode()
         elif self.mode == "erase":
             best, bd = None, None
@@ -372,11 +404,29 @@ class MapPanel(RefPanel):
                     best, bd = m, d
             if best is not None:
                 g.map_markers.remove(best)
+                if best.get("active"):
+                    g.active_marker = None
                 g.msg("İşaret silindi.", 1.5)
             self.mode = None
             self._refresh_mode()
         else:
-            self.status.text = "Dokunduğun yer: X %d, Y %d" % self._rel(tx, ty)
+            best, bd = None, None
+            for marker in g.map_markers:
+                if marker.get("layer", 0) != self.layer:
+                    continue
+                mx, my = self._to_screen(*self._px((marker["tx"] + 0.5) * TILE,
+                                                    (marker["ty"] + 0.5) * TILE))
+                dist = (mx - sx) ** 2 + (my - sy) ** 2
+                if dist < dp(18) ** 2 and (bd is None or dist < bd):
+                    best, bd = marker, dist
+            if best:
+                for marker in g.map_markers:
+                    marker.pop("active", None)
+                best["active"] = True
+                g.active_marker = best
+                self.status.text = "Takip ediliyor: %s" % best.get("label", "İşaret")
+            else:
+                self.status.text = "Dokunduğun yer: X %d, Y %d" % self._rel(tx, ty)
         self._draw()
 
     def _refresh_mode(self):
@@ -434,7 +484,7 @@ class MapPanel(RefPanel):
                     continue
                 Color(0, 0, 0, 1)
                 Rectangle(pos=(x - dp(6), y - dp(6)), size=(dp(12), dp(12)))
-                col = MARKER_COLORS.get(m["kind"], (1, 1, 1, 1))
+                col = tuple(m.get("color", MARKER_COLORS.get(m["kind"], (1, 1, 1, 1))))
                 Color(*col)
                 Rectangle(pos=(x - dp(4.5), y - dp(4.5)), size=(dp(9), dp(9)))
                 if m["kind"] == "custom" or self.zi >= 3:

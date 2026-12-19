@@ -7,6 +7,8 @@ CraftBrowser'dan gelir (çantadaki kısa üretimle aynı)."""
 from kivy.clock import Clock
 from kivy.uix.boxlayout import BoxLayout
 from kivy.uix.label import Label
+from kivy.uix.boxlayout import BoxLayout
+from kivy.uix.image import Image
 
 from game.items import ITEMS
 from game.recipes import STATIONS
@@ -55,6 +57,7 @@ class CraftPanel(RefPanel):
         self.btn_close = close
         self.btn_make = b.btn_make
         self._qsig = None
+        self._queue_ids = None
         self._k_list = None
         self.start_fit()
         self._title()
@@ -94,6 +97,7 @@ class CraftPanel(RefPanel):
         b.d_text.font_size = 15 * k
         b.btn_make.height = 50 * k
         b.btn_make.font_size = 22 * k
+        b.count_row.height = 46 * k
         if self._k_list != round(k, 3):
             self._k_list = round(k, 3)
             b.row_k = k * 1.15
@@ -102,9 +106,10 @@ class CraftPanel(RefPanel):
 
     def _tick(self, dt):
         g = self.game
-        sig = tuple(r for r, _ in g.craft_queue)
-        if sig != self._qsig:
+        ids = tuple(r for r, _ in g.craft_queue)
+        if ids != self._queue_ids:
             self.browser.refresh()
+            self._queue_ids = ids
         self._refresh_queue()
 
     def _refresh_queue(self, force=False):
@@ -112,7 +117,7 @@ class CraftPanel(RefPanel):
         sig = tuple((r, round(t, 1)) for r, t in g.craft_queue)
         if sig == self._qsig and not force:
             return
-        self._qsig = tuple(r for r, _ in g.craft_queue)
+        self._qsig = sig
         box = self.q_box
         box.clear_widgets()
         k = self._k_list or 1.0
@@ -122,9 +127,14 @@ class CraftPanel(RefPanel):
         for rid, t in g.craft_queue[:6]:
             r = g.recipe_by_id.get(rid)
             nm = ITEMS[r["out"]]["name"] if r else rid
-            box.add_widget(Label(text="%s  [color=f0c860]%.1f sn[/color]" % (nm, t), markup=True, color=CREAM,
-                                 font_size=17 * k, size_hint_y=None, height=30 * k, halign="left",
-                                 text_size=(220 * k, None)))
+            row = BoxLayout(size_hint_y=None, height=34 * k, spacing=5 * k)
+            if r:
+                row.add_widget(Image(texture=self.screen.sprites.icon(r["out"]), size_hint_x=None,
+                                     width=30 * k, fit_mode="contain"))
+            row.add_widget(Label(text="%s  [color=f0c860]%.1f sn[/color]" % (nm, t), markup=True, color=CREAM,
+                                 font_size=15 * k, halign="left", valign="middle",
+                                 text_size=(200 * k, 34 * k)))
+            box.add_widget(row)
         box.add_widget(Label())
 
     def _forge(self):

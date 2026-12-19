@@ -90,18 +90,22 @@ class InventoryPanel(BasePanel):
             return w
         self.eq_lbl = put(Label(text="", markup=True, color=GOLD_TXT, halign="left", valign="middle", bold=True),
                           (26, 14, 420, 40), 22)
+        close = flat_button("Kapat", style="red")
+        close.bind(on_release=lambda *a: self.dismiss())
+        put(close, (1080, 12, 150, 44), 18)
         # geri bildirim satırı görselde yok: nesne korunur (testler/iç durum) ama ekranda gösterilmez
         self.status = Label(text="", markup=True)
         self.info = self.status
         self.eq_slots = {}
         for i, k in enumerate(EQUIP_SLOTS):
-            r, c = divmod(i, 9)
+            r, c = divmod(i, 10)
             sv = SlotView(screen.sprites)
             sv.eq = k
             sv.bind(on_release=self._tap_eq)
-            put(sv, (self.X0 + c * self.PITCH, self.EQ_Y[r], self.SLOT, self.SLOT))
+            pitch = 72
+            put(sv, (self.X0 + c * pitch, self.EQ_Y[r], self.SLOT, self.SLOT))
             put(Label(text=SLOT_NAMES[k], color=(0.92, 0.84, 0.66, 1), halign="center", valign="middle"),
-                (self.X0 + c * self.PITCH - 4, self.EQ_LY[r] - 11, self.SLOT + 8, 22), 15)
+                (self.X0 + c * pitch - 4, self.EQ_LY[r] - 11, self.SLOT + 8, 22), 15)
             self.eq_slots[k] = sv
         self.slots = []
         inv_n = self.game.inventory.size
@@ -134,19 +138,9 @@ class InventoryPanel(BasePanel):
         self.btn_drop_all.bind(on_release=lambda *a: self._drop(999))
         self.btn_del = flat_button("Sil", style="red")
         self.btn_del.bind(on_release=self._delete)
-        self.btn_sort = flat_button("Sırala", style="wood")
-        self.btn_sort.bind(on_release=self._sort)
-        self.btn_build = IconButton("hammer", "İnşa Et", kind="gold")
-        self.btn_build.bind(on_release=self._build)
-        self.btn_craft_more = IconButton("anvil", "Üret", kind="green")    # ayrıntılı üretim penceresi
-        self.btn_craft_more.bind(on_release=self._craft)
-        close = flat_button("Kapat", style="red")
-        close.bind(on_release=lambda *a: self.dismiss())
-        btns = (self.btn_use, self.btn_split, self.btn_drop, self.btn_drop_all, self.btn_del, self.btn_sort,
-                self.btn_build, self.btn_craft_more, close)
+        btns = (self.btn_use, self.btn_split, self.btn_drop, self.btn_drop_all, self.btn_del)
         for i, b in enumerate(btns):
-            r, c = divmod(i, 3)
-            put(b, ((768, 926, 1083)[c], (544, 598, 651)[r], 148, 46), 20 if hasattr(b, "font_size") else None)
+            put(b, (768 + i * 92, 590, 88, 46), 16)
         self.design.bind(pos=self._fit, size=self._fit)
         self.refresh()
 
@@ -200,6 +194,9 @@ class InventoryPanel(BasePanel):
             return
         g = self.game
         k = sv.eq
+        if k == "bag" and self.sel is None and g.equipment.get("bag"):
+            SatchelPanel(self.screen, g.equipment["bag"]).open()
+            return
         before = self._last()
         if self.sel is not None and g.inventory.slots[self.sel]:
             it = g.inventory.slots[self.sel][0]
@@ -596,6 +593,95 @@ class CraftPanelOld(BasePanel):
 
 
 # ---------------------------------------------------------------- sandık
+class SatchelPanel(BasePanel):
+    """Deri kesenin kendisiyle taşınan 4×6 kişisel yuvası."""
+    def __init__(self, screen, equipped_bag, **kw):
+        super().__init__(screen, **kw)
+        from game.inventory import Inventory
+        self.bag = equipped_bag
+        if len(self.bag) > 3 and isinstance(self.bag[3], dict):
+            meta = self.bag[3]
+        else:
+            meta = {"storage": [None] * 24}
+            if len(self.bag) > 3:
+                self.bag[3] = meta
+            else:
+                self.bag.append(meta)
+        self.storage = meta.get("storage")
+        if not isinstance(self.storage, list):
+            self.storage = [None] * 24
+        self.storage = (self.storage + [None] * 24)[:24]
+        meta["storage"] = self.storage
+        self.bag_inv = Inventory(24)
+        self.bag_inv.slots = self.storage
+        self.root_box.add_widget(title_label("Deri Kese — 4×6 özel envanter"))
+        body = BoxLayout(spacing=dp(12))
+        left = BoxLayout(orientation="vertical")
+        left.add_widget(Label(text="Envanter", size_hint_y=None, height=dp(22), bold=True))
+        self.player_grid = GridLayout(cols=9, spacing=dp(4))
+        left.add_widget(self.player_grid)
+        right = BoxLayout(orientation="vertical")
+        right.add_widget(Label(text="Kese", size_hint_y=None, height=dp(22), bold=True))
+        self.bag_grid = GridLayout(cols=6, rows=4, spacing=dp(4))
+        right.add_widget(self.bag_grid)
+        body.add_widget(left)
+        body.add_widget(right)
+        self.root_box.add_widget(body)
+        self.root_box.add_widget(self.close_row())
+        self.player_slots, self.bag_slots = [], []
+        for i in range(self.game.inventory.size):
+            slot = SlotView(screen.sprites, index=i)
+            slot.bind(on_release=self._to_bag)
+            self.player_grid.add_widget(slot)
+            self.player_slots.append(slot)
+        for i in range(24):
+            slot = SlotView(screen.sprites, index=i)
+            slot.bind(on_release=self._to_player)
+            self.bag_grid.add_widget(slot)
+            self.bag_slots.append(slot)
+        self.bind(on_dismiss=lambda *a: self._save())
+        self.refresh()
+        self._refresh_ev = Clock.schedule_interval(self._refresh_live, 0.35) if hasattr(self.game, "session") else None
+        self.bind(on_dismiss=lambda *a: self._refresh_ev.cancel() if self._refresh_ev else None)
+
+    def _save(self):
+        bag = self.game.equipment.get("bag") or self.bag
+        if len(bag) > 3 and isinstance(bag[3], dict):
+            bag[3]["storage"] = self.storage
+
+    def _refresh_live(self, dt):
+        bag = self.game.equipment.get("bag")
+        if bag and len(bag) > 3 and isinstance(bag[3], dict):
+            storage = bag[3].get("storage")
+            if isinstance(storage, list):
+                self.storage = (storage + [None] * 24)[:24]
+                self.bag_inv.slots = self.storage
+                self.bag = bag
+        self.refresh()
+
+    def _to_bag(self, slot):
+        if hasattr(self.game, "session"):
+            self.game.transfer_satchel("to_bag", slot.index)
+            return
+        if self.game.inventory.transfer_slot_to(slot.index, self.bag_inv) == 0 and self.game.inventory.slots[slot.index]:
+            self.game.msg("Kese dolu.", 1.5)
+        self.refresh()
+
+    def _to_player(self, slot):
+        if hasattr(self.game, "session"):
+            self.game.transfer_satchel("to_inventory", slot.index)
+            return
+        if self.bag_inv.transfer_slot_to(slot.index, self.game.inventory) == 0 and self.bag_inv.slots[slot.index]:
+            self.game.msg("Envanter dolu.", 1.5)
+        self.refresh()
+
+    def refresh(self):
+        for slot in self.player_slots:
+            slot.set(self.game.inventory.slots[slot.index])
+        for slot in self.bag_slots:
+            slot.set(self.bag_inv.slots[slot.index])
+
+
 class ChestPanel(BasePanel):
     def __init__(self, screen, chest, **kw):
         super().__init__(screen, **kw)
@@ -605,25 +691,29 @@ class ChestPanel(BasePanel):
         body = BoxLayout(spacing=dp(16))
         left = BoxLayout(orientation="vertical")
         left.add_widget(Label(text="Envanterin", size_hint_y=None, height=dp(22), bold=True))
-        self.pgrid = GridLayout(cols=6, spacing=dp(5))
-        left.add_widget(self.pgrid)
+        self.player_scroll = ScrollView(do_scroll_x=False, bar_width=dp(4))
+        self.pgrid = GridLayout(cols=9, spacing=dp(4), size_hint_y=None)
+        self.pgrid.bind(minimum_height=self.pgrid.setter("height"))
+        self.player_scroll.add_widget(self.pgrid)
+        left.add_widget(self.player_scroll)
         right = BoxLayout(orientation="vertical", size_hint_x=0.55)
         right.add_widget(Label(text="Sandık (12 yuva)", size_hint_y=None, height=dp(22), bold=True))
-        self.cgrid = GridLayout(cols=4, spacing=dp(5))
+        self.cgrid = GridLayout(cols=4, rows=3, spacing=dp(5), size_hint_y=None)
+        self.cgrid.bind(minimum_height=self.cgrid.setter("height"))
         right.add_widget(self.cgrid)
-        right.add_widget(Widget(size_hint_y=0.33))
+        right.add_widget(Widget())
         body.add_widget(left)
         body.add_widget(right)
         self.root_box.add_widget(body)
         self.root_box.add_widget(self.close_row())
         self.pslots, self.cslots = [], []
         for i in range(self.game.inventory.size):
-            s = SlotView(screen.sprites, index=i)
+            s = SlotView(screen.sprites, index=i, size_hint_y=None, height=dp(58))
             s.bind(on_release=self._to_chest)
             self.pgrid.add_widget(s)
             self.pslots.append(s)
         for i in range(self.chest_inv.size):
-            s = SlotView(screen.sprites, index=i)
+            s = SlotView(screen.sprites, index=i, size_hint_y=None, height=dp(68))
             s.bind(on_release=self._to_player)
             self.cgrid.add_widget(s)
             self.cslots.append(s)

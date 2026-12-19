@@ -1,5 +1,13 @@
 # Değişiklik Günlüğü
 
+## v1.0.0.3.3 — Envanter, üretim, harita ve mod denemeleri
+- Kese yuvası ve eşyaları keseye bağlı kalan 4×6 özel depolama; çok oyunculu kayıt/aktarımı.
+- Üretim miktarı seçimi ve kuyruk görselleri; üretim/ayıklama düğmelerinin envanter dışına taşınması.
+- Renkli harita işaretleri ve küçük harita dışında yön takibi.
+- Mod Yöneticisi'ne internet gerektirmeyen üç örnek mod kurma, açma ve kapatma akışı eklendi.
+- Dünya katmanları ve ağ eşitlemesi için düzeltmeler.
+- Test ve Android emülatör açılış kontrolleri GitHub Actions iş akışında çalıştırılır.
+
 ## v1.0.0.3.2 — Katman yükleme düzeltmesi ve JSON mod yöneticisi
 - Misafir oyuncu kendi katmanında chunk yüklerken kullanılan yapılandırma sabitleri içe aktarılmıyordu.
   Bu eksik bağlantı, farklı katmanlarda dolaşma ve bağlantı sonrası devam etme sırasında çökme yapabiliyordu.

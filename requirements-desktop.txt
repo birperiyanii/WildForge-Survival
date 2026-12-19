@@ -1,0 +1,3 @@
+# Windows and macOS desktop runtime. Install in a clean virtual environment.
+kivy==2.3.0
+pillow>=10.0,<12

@@ -593,16 +593,21 @@ class HostSession:
             self.conn.send({"t": "fix", "x": round(p.x, 1), "y": round(p.y, 1)})
         self.last_input = (now, p.x, p.y)
 
-    RPC = {"interact": (), "use_selected": (), "craft": (str,), "cancel_craft": (int,), "equip": (int,),
+    RPC = {"interact": (), "use_selected": (), "craft": (str, int), "satchel_transfer": (str, int),
+           "cancel_craft": (int,), "equip": (int,),
            "unequip": (str,), "drop_slot": (int, int), "fill_bowl": (int,), "eat": (int,), "use_scroll": (int,),
            "campfire_action": (str, str), "upgrade": (list, str), "repair": (list,), "dodge": (float, float),
            "respawn": (), "close_ui": (), "creative_supply": (), "build": (str, int, int, int),
            "build_remove": (int, int), "set_hotbar": (int,), "use_slot": (int,), "destroy_slot": (int,),
-           "equip_to": (int, str), "coop": (str, int), "mark": (int, int, int, str)}
+           "equip_to": (int, str), "coop": (str, int), "mark": (int, int, int, str, int)}
 
     def _rpc(self, name, args):
         g = self.g
         sig = self.RPC.get(name)
+        if name == "craft" and len(args) == 1:          # geriye uyumlu tek adet isteği
+            sig = (str,)
+        if name == "mark" and len(args) == 4:           # eski istemciler için varsayılan renk
+            sig = (int, int, int, str)
         if sig is None or len(args) != len(sig):
             raise ValueError("bilinmeyen istek: %s" % name)
         conv = []
@@ -626,7 +631,7 @@ class HostSession:
         if st["dead"] and name != "respawn":
             return
         if name == "mark":                                 # v1.0.0 ortak harita işareti
-            g.share_marker(conv[0], conv[1], conv[2], conv[3], a.name)
+            g.share_marker(conv[0], conv[1], conv[2], conv[3], a.name, conv[4] if len(conv) > 4 else 0)
             return
         with g.acting(a):
             if name == "coop":                             # v1.0.0 eşya ver / iyileştir (sunucuda doğrulanır)
@@ -646,10 +651,26 @@ class HostSession:
                 if not perms["craft"]:
                     g.msg("Host üretim iznini kapattı.", 2)
                 elif conv[0] in RECIPE_BY_ID:
-                    g.craft(conv[0])
+                    g.craft(conv[0], conv[1] if len(conv) > 1 else 1)
             elif name == "cancel_craft":
                 if 0 <= conv[0] < len(g.craft_queue):
                     g.cancel_craft(conv[0])
+            elif name == "satchel_transfer":
+                direction, index = conv
+                bag = g.equipment.get("bag")
+                if bag and len(bag) > 3 and isinstance(bag[3], dict) and 0 <= index < 24:
+                    from ..inventory import Inventory
+                    storage = bag[3].get("storage")
+                    if not isinstance(storage, list):
+                        storage = [None] * 24
+                    storage = (storage + [None] * 24)[:24]
+                    bag[3]["storage"] = storage
+                    satchel = Inventory(24)
+                    satchel.slots = storage
+                    if direction == "to_bag" and 0 <= index < inv_n:
+                        g.inventory.transfer_slot_to(index, satchel)
+                    elif direction == "to_inventory":
+                        satchel.transfer_slot_to(index, g.inventory)
             elif name in ("equip", "fill_bowl", "eat", "use_scroll", "use_slot", "destroy_slot"):
                 i = conv[0]
                 if 0 <= i < inv_n and g.inventory.slots[i]:

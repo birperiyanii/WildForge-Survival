@@ -218,6 +218,8 @@ class CraftBrowser(BoxLayout):
         self.game = panel.game
         self.sprites = panel.screen.sprites
         self.station = station
+        self.compact = compact
+        self.craft_count = 1
         self.cat = "all"
         self.only_ok = False
         self.sel = None
@@ -277,7 +279,17 @@ class CraftBrowser(BoxLayout):
         dbox.add_widget(self.d_text)
         self.btn_make = flat_button("Üret", font_size=sp(16), size_hint_y=None, height=dp(42))
         self.btn_make.bind(on_release=lambda *a: self.make())
-        dbox.add_widget(self.btn_make)
+        self.count_row = BoxLayout(size_hint_y=None, height=dp(38), spacing=dp(4))
+        self.btn_count_down = flat_button("−", style="wood", size_hint_x=None, width=dp(42))
+        self.count_label = Label(text="1x", color=TEXT_LIGHT, size_hint_x=None, width=dp(48))
+        self.btn_count_up = flat_button("+", style="wood", size_hint_x=None, width=dp(42))
+        self.btn_count_down.bind(on_release=lambda *a: self._set_count(self.craft_count - 1))
+        self.btn_count_up.bind(on_release=lambda *a: self._set_count(self.craft_count + 1))
+        self.count_row.add_widget(self.btn_count_down)
+        self.count_row.add_widget(self.count_label)
+        self.count_row.add_widget(self.btn_count_up)
+        self.count_row.add_widget(self.btn_make)
+        dbox.add_widget(self.count_row)
         body.add_widget(dbox)
         self.add_widget(body)
         self.rows = {}
@@ -314,6 +326,7 @@ class CraftBrowser(BoxLayout):
         self.d_text.font_size = 14 * k
         self.btn_make.height = 44 * k
         self.btn_make.font_size = 20 * k
+        self.count_row.height = 38 * k
         self.row_k = k
         self.refresh()
 
@@ -335,6 +348,8 @@ class CraftBrowser(BoxLayout):
             if st == "locked":
                 continue
             if self.station and r["station"] != self.station:
+                continue
+            if self.compact and not self.station and r["station"]:
                 continue
             if self.cat != "all" and self.cat_fn(r) != self.cat:
                 continue
@@ -409,12 +424,22 @@ class CraftBrowser(BoxLayout):
         why = {"materials": "Malzemeler yetersiz.", "station": "İstasyonun yanına git.",
                "queue": "Üretim kuyruğu dolu."}.get(st, "")
         self.d_text.text = stn + (("\n[color=ffb070]%s[/color]" % why) if why and st != "station" else "")
-        self.btn_make.disabled = st != "ok"
+        self.count_label.text = "%dx" % self.craft_count
+        enough = g.rules.get("creative") or g.inventory.has_all(
+            {item_id: n * self.craft_count for item_id, n in r["needs"].items()})
+        room = len(g.craft_queue) + self.craft_count <= 5
+        self.btn_make.disabled = st not in ("ok", "materials", "queue") or not enough or not room
+        self.btn_count_down.disabled = self.craft_count <= 1
+        self.btn_count_up.disabled = self.craft_count >= 5 or len(g.craft_queue) + self.craft_count >= 5
+
+    def _set_count(self, count):
+        self.craft_count = max(1, min(5, int(count)))
+        self._detail()
 
     def make(self):
         if self.sel is None:
             return
-        if self.game.craft(self.sel):
+        if self.game.craft(self.sel, self.craft_count):
             self.panel.screen.app.play("craft")
         self.refresh()
         if hasattr(self.panel, "on_crafted"):

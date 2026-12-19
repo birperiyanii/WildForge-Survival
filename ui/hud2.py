@@ -319,6 +319,18 @@ class MiniMap(ButtonBehavior, Widget):
             dot(int(b.x // 32), int(b.y // 32), (255, 30, 200))
         for rp in getattr(g, "remote_players", {}).values():
             dot(int(rp.x // 32), int(rp.y // 32), (90, 180, 255))
+        target = getattr(g, "active_marker", None) or next(
+            (m for m in getattr(g, "map_markers", ()) if m.get("active")), None)
+        if target and target.get("layer", 0) == getattr(g, "depth", 0):
+            dx, dy = target["tx"] - ptx, target["ty"] - pty
+            xx, yy = max(1, min(n - 2, self.R + dx)), max(1, min(n - 2, self.R + dy))
+            j = (yy * n + xx) * 4
+            color = target.get("color", (255, 210, 55, 255))
+            if max(abs(dx), abs(dy)) <= self.R:
+                buf[j:j + 4] = bytes(int(max(0, min(255, c * 255 if c <= 1 else c))) for c in color)
+            else:
+                # Görüş alanı dışındaki hedefi mini harita kenarında göster.
+                buf[j:j + 4] = bytes((255, 220, 55, 255))
         self.tex.blit_buffer(bytes(buf), colorfmt="rgba", bufferfmt="ubyte")
         self._map.texture = self.tex
 

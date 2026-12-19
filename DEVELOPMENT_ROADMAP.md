@@ -1,7 +1,7 @@
 # WildForge Development Roadmap
 
 Base: `v1.0.0.3.1` (preserved; never modify this tag or its release artifacts)
-Target update: `v1.0.0.3.2`
+Target update: `v1.0.0.3.3`
 Working branch: `fix/world-generation-v1.0.0.3`
 
 ## Owner-approved decisions
@@ -46,12 +46,12 @@ Working branch: `fix/world-generation-v1.0.0.3`
 10. Cross-platform multiplayer.
 11. Regression, performance, device testing and release preparation.
 
-## v1.0.0.3.2 implementation status
+## v1.0.0.3.3 implementation status
 
 - Baseline world-generation/save audit completed; no world-generation rewrite was justified.
 - Independent multiplayer layer handling is implemented; the guest chunk-loading import defect was fixed.
 - Bag inventory, crafting queues/stations, equipment, markers and responsive UI already exist in the base code.
-- The first missing roadmap feature, the in-game mod manager, is implemented as data-only JSON recipe mods with HTTPS catalogs and world-pinned manifests.
+- The in-game mod manager supports data-only items, recipes, verified PNG assets, HTTPS catalogs, and world-pinned manifests; three built-in sample mods can be installed and toggled.
 - Full regression and Android emulator launch checks gate APK publication in GitHub Actions. Real-device verification remains a separate check. Modded multiplayer remains disabled until peers can verify identical mod data.
 
 ## Reporting format

@@ -30,6 +30,7 @@ class UndergroundMixin:
         self.depth = 0
         self.unlocked = set(data.get("unlocked", []))
         self.map_markers = [dict(m) for m in data.get("map_markers", []) if "layer" in m]
+        self.active_marker = next((m for m in self.map_markers if m.get("active")), None)
         self.ride = None
         self._slide = [0.0, 0.0]
         self._gas_t = 0.0

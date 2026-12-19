@@ -827,7 +827,12 @@ class OptionsPanel(ModalView):
         self.app = app
         self.screen = screen
         root = BoxLayout(orientation="vertical", padding=(dp(24), dp(14), dp(24), dp(18)), spacing=dp(8))
-        root.add_widget(title("Ayarlar", 24))
+        title_row = BoxLayout(size_hint_y=None, height=dp(50), spacing=dp(8))
+        title_row.add_widget(title("Ayarlar", 24))
+        close = IconButton("door", "Kapat", kind="red", size_hint_x=None, width=dp(112))
+        close.bind(on_release=lambda *a: self.dismiss())
+        title_row.add_widget(close)
+        root.add_widget(title_row)
         tabs = BoxLayout(size_hint_y=None, height=dp(48), spacing=dp(8))
         self.tab_btns = {}
         for key, name, icon in self.TABS:
@@ -841,9 +846,6 @@ class OptionsPanel(ModalView):
         self.body.bind(minimum_height=self.body.setter("height"))
         sv.add_widget(self.body)
         root.add_widget(sv)
-        close = IconButton("back", "Kapat", kind="green", size_hint_y=None, height=dp(50))
-        close.bind(on_release=lambda *a: self.dismiss())
-        root.add_widget(close)
         self.add_widget(root)
         self.show("sound")
 

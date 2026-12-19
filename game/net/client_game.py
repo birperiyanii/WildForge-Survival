@@ -171,9 +171,10 @@ class ClientGame(Game):
         if isinstance(m.get("mk"), list):                     # v1.0.0 ortak harita işaretleri
             own = [x for x in self.map_markers if not x.get("shared")]
             for row in m["mk"][:40]:
-                if isinstance(row, list) and len(row) == 4 and all(isinstance(v, int) for v in row[:3]):
+                if isinstance(row, list) and len(row) >= 4 and all(isinstance(v, int) for v in row[:3]):
                     own.append({"layer": row[0], "kind": "custom", "tx": row[1], "ty": row[2],
-                                "label": str(row[3])[:40], "shared": True})
+                                "label": str(row[3])[:40], "shared": True,
+                                **({"color": row[4]} if len(row) > 4 and isinstance(row[4], list) else {})})
             self.map_markers[:] = own
         if session.host_peer is not None and isinstance(m.get("host"), dict):
             session.host_peer.apply(m["host"])
@@ -353,17 +354,25 @@ class ClientGame(Game):
     def use_selected(self):
         return self._rpc("use_selected")
 
-    def craft(self, rid):
+    def craft(self, rid, count=1):
         if self.perms.get("craft") is False:
             self.msg("Host üretim iznini kapattı.", 2)
             return False
         st = self.craft_status(rid)
         if st != "ok":
             return False
-        return self._rpc("craft", rid)
+        return self._rpc("craft", rid, max(1, min(5, int(count))))
 
     def cancel_craft(self, index):
         return self._rpc("cancel_craft", int(index))
+
+    def transfer_satchel(self, direction, index):
+        if direction not in ("to_bag", "to_inventory"):
+            return False
+        return self._rpc("satchel_transfer", direction, int(index))
+
+    def place_marker(self, tx, ty, layer, label, color_index=0):
+        return self._rpc("mark", int(tx), int(ty), int(layer), str(label)[:24], int(color_index))
 
     def equip(self, inv_idx, target=None):
         if target:                       # v0.5.1: belirli yuvaya (18 yuvalı ekipman, sürükle-bırak)

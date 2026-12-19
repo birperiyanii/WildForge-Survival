@@ -154,6 +154,9 @@ class GameScreen(Screen):
         self.btn_bag.bind(on_release=lambda *a: self.open_panel(InventoryPanel(self)))
         bar = BoxLayout(size_hint=(None, None), padding=dp(6), spacing=dp(2))
         panel_bg(bar, "ui_panel_dark", border=(24, 24, 24, 24)).display_border = [dp(7)] * 4
+        self.btn_build.size_hint = (None, None)
+        self.btn_build.size = (dp(48), dp(48))
+        bar.add_widget(self.btn_build)              # inşa düğmesi çantanın hemen solunda, alt barda sabit
         self.hotbar = []
         for i in range(HOTBAR):
             sv = SlotView(app.sprites, index=i)
@@ -392,6 +395,11 @@ class GameScreen(Screen):
         self.game = game
         self.world_id = world_id
         self.view.set_game(game)
+        # İlk kare çizilmeden spawn çevresinin gerçek arazi chunk'ları hazır olsun.
+        # Bazı eski kayıtlar yalnızca başlangıç chunk'ını taşır; renderer boş bölge görmesin.
+        if getattr(game, "world", None) is not None and hasattr(game.world, "ensure_chunks"):
+            from game.config import CHUNK_LOAD_R, CHUNK_KEEP_R
+            game.world.ensure_chunks(game.player.x, game.player.y, CHUNK_LOAD_R, CHUNK_KEEP_R, budget=99)
         self._inv_version = -1
         self.autosave_t = 0.0
 
@@ -1130,6 +1138,7 @@ class WildForgeApp(App):
         from ui.sprites import set_ui_theme
         self._theme_built = set_ui_theme(self.settings.get("ui_theme", "klasik"))   # v1.0.0.2 arayüz teması
         self.sprites = Sprites(self.settings.get("texture_pack", "dogal"))
+        self.sprites.load_mod_icons(self.mod_store)
         self.sounds = {}
         folder = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets", "sounds")
         if os.path.isdir(folder):
@@ -1165,6 +1174,11 @@ class WildForgeApp(App):
         """Android geri tuşu (27). İşlenmezse Kivy uygulamayı arka plana atar: oyun içinde ve alt
         ekranlarda her zaman burada işlenir (v0.3.2: 'oyundan atıyor' hatası)."""
         if key != 27:
+            return False
+        # Android soft-keyboard dismissal must not be mistaken for a request to close the
+        # containing game/settings dialog. Keep focus until the keyboard is explicitly dismissed.
+        from kivy.uix.textinput import TextInput as _TextInput
+        if any(isinstance(w, _TextInput) and w.focus for root in self.sm.walk() for w in (root,)):
             return False
         cur = self.sm.current
         if cur in ("game", "loading"):

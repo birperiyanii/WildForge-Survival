@@ -93,9 +93,13 @@ jobs:
             grep -nEi "error|failure|exception|could not|what went wrong|BUILD FAILED|failed" /tmp/wildforge-build.log | tail -n 120 || true
             echo "=== Son Buildozer çıktısı ==="
             tail -n 100 /tmp/wildforge-build.log
-            echo "=== Gradle daemon kayıtları ==="
-            latest=$(find "$HOME/.gradle/daemon" -type f -name 'daemon-*.out.log' -printf '%T@ %p\n' 2>/dev/null | sort -nr | head -1 | cut -d' ' -f2-)
-            if [ -n "$latest" ]; then tail -n 180 "$latest"; else echo "Gradle daemon kaydı bulunamadı"; fi
+            echo "=== Oluşan Gradle yapılandırması ==="
+            DIST=".buildozer/android/platform/build-arm64-v8a_x86_64/dists/wildforgesurvival"
+            nl -ba "$DIST/build.gradle" | sed -n '24,38p' || true
+            cat "$DIST/project.properties" 2>/dev/null || true
+            echo "=== Gradle stack trace ==="
+            (cd "$DIST" && ./gradlew clean assembleDebug --stacktrace) > /tmp/wildforge-gradle-stack.log 2>&1 || true
+            grep -A 12 -B 3 -E "What went wrong|Caused by:|build.gradle:[0-9]+" /tmp/wildforge-gradle-stack.log | tail -n 100 || tail -n 80 /tmp/wildforge-gradle-stack.log
           else
             tail -n 30 /tmp/wildforge-build.log
           fi

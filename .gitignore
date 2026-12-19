@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+bin/
+.buildozer/
+.venv/
+shots/
+# v1.0.0.2: üretilen doku paketleri ve arayüz temaları (tools/make_appearance.py, CI'da üretilir)
+assets/packs/*
+!assets/packs/dogal/
+assets/themes/

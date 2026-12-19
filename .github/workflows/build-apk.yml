@@ -1,0 +1,194 @@
+name: APK Derle
+
+on:
+  push:
+    branches:
+      - fix/world-generation-v1.0.0.3
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  regression:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 25
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Test bağımlılıkları ve stil paketleri
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install numpy pillow opencv-python-headless
+          python3 tools/make_style_packs.py gercekci retro cizgi
+      - name: Tam test paketi
+        run: python3 -m unittest discover -s tests -v
+
+  apk:
+    needs: regression
+    runs-on: ubuntu-22.04
+    outputs:
+      ver: ${{ steps.ver.outputs.ver }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Doku paketleri ve arayüz temaları (v1.0.0.2, üretilir)
+        run: |
+          pip install -q numpy opencv-python-headless pillow
+          python tools/make_appearance.py | tail -3
+      - name: Sistem paketleri
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y git zip unzip autoconf libtool pkg-config zlib1g-dev \
+            libncurses5-dev libncursesw5-dev libtinfo5 cmake libffi-dev libssl-dev
+      - name: Buildozer
+        run: pip install --upgrade buildozer "cython==0.29.36" setuptools
+      - name: Önbellek
+        uses: actions/cache@v4
+        with:
+          path: ~/.buildozer
+          key: buildozer-${{ hashFiles('buildozer.spec') }}
+      - name: Android SDK hazırla
+        run: |
+          yes | buildozer android debug || true   # SDK/NDK indirilir; build-tools eksik diye durabilir
+          SDK=$HOME/.buildozer/android/platform/android-sdk
+          yes | $SDK/tools/bin/sdkmanager --sdk_root=$SDK "build-tools;34.0.0" "platforms;android-34" "platform-tools"
+          ls $SDK/build-tools
+      - name: Sabit imza anahtarı (önbellek; depoya eklenmez)
+        uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: wildforge-debug-keystore-v1
+      - name: Paket içeriği denetimi
+        run: |
+          # Oyunun ihtiyaç duyduğu her dosya uzantısı APK'ya girecek mi?
+          python - <<'PY'
+          import configparser, subprocess, os, sys
+          cp = configparser.ConfigParser(); cp.read("buildozer.spec")
+          exts = {e.strip() for e in cp["app"]["source.include_exts"].split(",")}
+          files = subprocess.check_output(["git", "ls-files", "assets", "game", "ui", "main.py"]).decode().split()
+          miss = sorted({f for f in files if os.path.splitext(f)[1][1:] not in exts})
+          print("eksik kalacak dosyalar:", miss)
+          sys.exit(1 if miss else 0)
+          PY
+      - name: APK derle
+        shell: bash
+        run: |
+          set +e
+          yes | buildozer android debug > /tmp/wildforge-build.log 2>&1
+          result=${PIPESTATUS[1]}
+          if [ "$result" -ne 0 ]; then
+            echo "=== Buildozer hata özeti ==="
+            grep -nEi "error|failure|exception|could not|what went wrong|BUILD FAILED|failed" /tmp/wildforge-build.log | tail -n 120 || true
+            echo "=== Son Buildozer çıktısı ==="
+            tail -n 100 /tmp/wildforge-build.log
+            echo "=== Oluşan Gradle yapılandırması ==="
+            DIST=".buildozer/android/platform/build-arm64-v8a_x86_64/dists/wildforgesurvival"
+            nl -ba "$DIST/build.gradle" | sed -n '24,38p' || true
+            cat "$DIST/project.properties" 2>/dev/null || true
+            echo "=== Gradle stack trace ==="
+            (cd "$DIST" && ./gradlew clean assembleDebug --stacktrace) > /tmp/wildforge-gradle-stack.log 2>&1 || true
+            grep -A 12 -B 3 -E "What went wrong|Caused by:|build.gradle:[0-9]+" /tmp/wildforge-gradle-stack.log | tail -n 100 || tail -n 80 /tmp/wildforge-gradle-stack.log
+          else
+            tail -n 30 /tmp/wildforge-build.log
+          fi
+          exit "$result"
+      - id: ver
+        run: echo "ver=$(python -c "import sys; sys.path.insert(0,'.'); from game.config import VERSION; print(VERSION)")" >> $GITHUB_OUTPUT
+      - uses: actions/upload-artifact@v4
+        with:
+          name: WildForge-APK
+          path: bin/*.apk
+
+  smoke:
+    # Emülatörde açılış testi (gerçek cihaz testi DEĞİLDİR)
+    needs: apk
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: WildForge-APK
+          path: apk
+      - name: KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Emülatörde aç
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 30
+          arch: x86_64
+          target: google_apis
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -skin 1920x1080
+          script: bash tools/smoke_android.sh
+      - name: Sonuç
+        run: cat smoke/RESULT.txt 2>/dev/null; grep -q "^PASS" smoke/RESULT.txt
+      - name: Sonuçları dala yükle
+        if: always()
+        run: |
+          VER="${{ needs.apk.outputs.ver }}"
+          mkdir -p /tmp/sm && cp -r smoke/* /tmp/sm/ 2>/dev/null || true
+          git config user.name "github-actions"; git config user.email "actions@github.com"
+          git checkout --orphan "smoke-$VER"
+          git rm -rf --cached . > /dev/null
+          rm -rf ./* ; cp -r /tmp/sm/* . 2>/dev/null || echo "sonuç yok" > README.txt
+          git add -f . && git commit -m "Emülatör testi $VER" && git push -f origin "smoke-$VER"
+
+  release:
+    needs: [apk, smoke]
+    if: success()
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: WildForge-APK
+          path: apk
+      - name: Doğrulanmış APK'yı yayımla
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ needs.apk.outputs.ver }}
+        run: |
+          NAME="WildForge-Survival-$VERSION.apk"
+          mkdir -p /tmp/out
+          cp apk/*.apk "/tmp/out/$NAME"
+          TAG="${GITHUB_REF_NAME}"
+          case "$TAG" in v[0-9]*.[0-9]*) ;; *) TAG="v$VERSION" ;; esac
+          git config user.name "github-actions"
+          git config user.email "actions@github.com"
+          SIZE=$(stat -c %s "/tmp/out/$NAME")
+          if [ "$SIZE" -lt 99000000 ]; then
+            git checkout --orphan "apk-$VERSION"
+            git rm -rf --cached . > /dev/null
+            cp "/tmp/out/$NAME" .
+            git add -f "$NAME"
+            git commit -m "APK $VERSION"
+            git push -f origin "apk-$VERSION" || echo "APK_BRANCH_FAILED"
+          else
+            echo "APK $SIZE bayt: dal sınırı aşıldı; Release'e yükleniyor"
+          fi
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "/tmp/out/$NAME" --clobber
+          else
+            gh release create "$TAG" "/tmp/out/$NAME" --target "$GITHUB_SHA" \
+              --title "WildForge Survival $VERSION" \
+              --notes "Android APK (arm64 ve x86_64). Test ve emülatör açılış kontrolü başarılıdır. Değişiklikler için CHANGELOG.md."
+          fi
+          echo "RELEASE_OK $TAG"

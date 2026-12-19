@@ -83,7 +83,17 @@ jobs:
           sys.exit(1 if miss else 0)
           PY
       - name: APK derle
-        run: yes | buildozer android debug
+        shell: bash
+        run: |
+          set +e
+          yes | buildozer android debug > /tmp/wildforge-build.log 2>&1
+          result=${PIPESTATUS[1]}
+          if [ "$result" -ne 0 ]; then
+            tail -n 250 /tmp/wildforge-build.log
+          else
+            tail -n 30 /tmp/wildforge-build.log
+          fi
+          exit "$result"
       - id: ver
         run: echo "ver=$(python -c "import sys; sys.path.insert(0,'.'); from game.config import VERSION; print(VERSION)")" >> $GITHUB_OUTPUT
       - uses: actions/upload-artifact@v4

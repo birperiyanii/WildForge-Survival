@@ -89,7 +89,13 @@ jobs:
           yes | buildozer android debug > /tmp/wildforge-build.log 2>&1
           result=${PIPESTATUS[1]}
           if [ "$result" -ne 0 ]; then
-            tail -n 250 /tmp/wildforge-build.log
+            echo "=== Buildozer hata özeti ==="
+            grep -nEi "error|failure|exception|could not|what went wrong|BUILD FAILED|failed" /tmp/wildforge-build.log | tail -n 120 || true
+            echo "=== Son Buildozer çıktısı ==="
+            tail -n 100 /tmp/wildforge-build.log
+            echo "=== Gradle daemon kayıtları ==="
+            latest=$(find "$HOME/.gradle/daemon" -type f -name 'daemon-*.out.log' -printf '%T@ %p\n' 2>/dev/null | sort -nr | head -1 | cut -d' ' -f2-)
+            if [ -n "$latest" ]; then tail -n 180 "$latest"; else echo "Gradle daemon kaydı bulunamadı"; fi
           else
             tail -n 30 /tmp/wildforge-build.log
           fi

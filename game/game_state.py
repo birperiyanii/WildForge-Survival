@@ -33,6 +33,7 @@ from .petgear import PetGearMixin
 from .character import CharacterMixin
 from .coop import CoopMixin
 from .wildfire import WildfireMixin, TntMixin
+from .skills import SkillMixin
 from . import woods as _woods                 # noqa: F401  (v1.0.0 biyoma göre odun türleri)
 from .fishing import FishingMixin
 from .archaeology import ExploreMixin, DISPLAYS
@@ -64,7 +65,7 @@ DIRS = {"up": (0, 1), "down": (0, -1), "left": (-1, 0), "right": (1, 0)}
 
 class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, VillageMixin, SeasonMixin, FarmMixin,
            FishingMixin, ExploreMixin, ProgressMixin, TransportMixin, CreativeMixin, PetGearMixin, CoopMixin, WildfireMixin, TntMixin,
-           CharacterMixin):
+           CharacterMixin, SkillMixin):
     def __init__(self, seed=None, mode="infinite", name=None, options=None, mods=None):
         self.seed = parse_seed(seed)
         self.mode = mode if mode in MODES else "infinite"
@@ -115,6 +116,7 @@ class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, Villa
         self._init_layer_runtimes()
         from .tutorial import Tutorial
         self.tutorial = Tutorial()
+        self.deep_sleep = {"used": 0, "on": False, "idle": 0.0}       # v1.0.0.3.4 derin uyku
         self.fishing = None
         self._init_v050()
         from .modes import START_KITS                # v0.5.1 dünya özelleştirmesi: başlangıç seti ve sikke
@@ -519,6 +521,8 @@ class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, Villa
             if tile not in (MARSH,):
                 speed *= max(1.0, 1.0 / max(0.5, TILE_INFO.get(tile, TILE_INFO[3])[3])) ** 0.5
         speed *= TILE_INFO.get(tile, TILE_INFO[3])[3]      # kar, çamur, bataklık yavaşlatır
+        if tile == WATER and not mounted:
+            speed *= 0.55                                   # v1.0.0.3.4 sığ kıyı suyunda yavaş yürünür
         if self.fishing:
             self.fishing = None
             self.msg("Balık kaçtı (hareket ettin).", 1.5)
@@ -568,15 +572,61 @@ class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, Villa
                     return True
         return False
 
+    def _deep_sleep_tick(self, dt):
+        """v1.0.0.3.4 derin uyku: 24 dk (1 oyun günü) hiç kımıldamayan karakter derin uykuya geçer ve
+        acıkmaz, susamaz. Her dünyada 3 kez ücretsiz; sonrası için kuşanılmış Uyku Tulumu (7 hak) gerekir.
+        Hareket edince uyanır ve 24 dk sayaç yeniden başlar. True = şu an derin uykuda."""
+        ds = self.__dict__.setdefault("deep_sleep", {"used": 0, "on": False, "idle": 0.0})
+        p = self.player
+        active = p.moving or self.interact_held or getattr(self, "is_guest_turn", False)
+        if ds["on"]:
+            if active:
+                ds["on"] = False
+                ds["idle"] = 0.0
+                self.msg("Derin uykudan uyandın.", 2.5)
+                return False
+            return True
+        if active:
+            ds["idle"] = 0.0
+            return False
+        ds["idle"] += dt
+        if ds["idle"] < C.DEEP_SLEEP_IDLE:
+            return False
+        bag = self.equipment.get("sleepbag")
+        if ds["used"] < C.DEEP_SLEEP_FREE:
+            ds["used"] += 1
+            left = C.DEEP_SLEEP_FREE - ds["used"]
+            self.msg("Derin uykuya daldın: açlık ve susuzluk durdu. Ücretsiz hak: %d kaldı." % left, 5)
+        elif bag and len(bag) > 2 and bag[2] > 0:
+            bag[2] -= 1
+            self.msg("Uyku Tulumu ile derin uykuya daldın (%d hak kaldı)." % bag[2], 5)
+            if bag[2] <= 0:
+                self.equipment["sleepbag"] = None
+                self.msg("Uyku Tulumunun hakları bitti; yenisini üretmelisin.", 5)
+        else:
+            ds["idle"] = C.DEEP_SLEEP_IDLE          # hak yok: uyumaz, sayaç dolu bekler
+            return False
+        ds["on"] = True
+        self.sound("open")
+        return True
+
     def _update_survival(self, dt):
         p = self.player
         e = self.health.effects
+        if getattr(p, "mana", None) is not None and p.mana < p.max_mana:
+            p.mana = min(p.max_mana, p.mana + 1.2 * dt)   # v1.0.0.3.4 mana yenilenmesi
         if not self.rules["needs"]:
             p.hunger = p.thirst = 100.0   # Barışçıl / Yaratıcı: ihtiyaç baskısı yok
             if p.health < p.max_health:
                 p.health = min(p.max_health, p.health + C.REGEN_RATE * dt)
             return
         run = 1.6 if self.running else 1.0
+        if self._deep_sleep_tick(dt):
+            return                                    # derin uykuda açlık / susuzluk ilerlemez
+        idle = not p.moving and not self.interact_held
+        if idle:
+            run *= C.IDLE_NEEDS_MULT                    # v1.0.0.3.4: hareketsizken daha yavaş acıkılır, susanır
+        run *= self.needs_skill_mult()
         be = BIOMES[self.biome]["effects"]
         p.hunger = max(0.0, p.hunger - C.HUNGER_DECAY * dt * e["hunger"] * self.rules["hunger"] * run * be.get("hunger", 1.0)
                        * self.trait("hunger"))
@@ -900,7 +950,8 @@ class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, Villa
         """Uygun araç → (güç, yuva); yanlış/kırık araç veya el → (1, None)."""
         t = self.current_tool()
         if t and t[2] and ITEMS[t[0]].get("tool") == needed:
-            return ITEMS[t[0]]["power"], t[1]
+            bonus = self.skill_rank("lumber" if needed == "axe" else "miner") if needed in ("axe", "pickaxe") else 0
+            return ITEMS[t[0]]["power"] + bonus, t[1]
         return 1, None
 
     def drop_items(self, items, x, y):
@@ -919,6 +970,7 @@ class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, Villa
             self.player.action_cd = 0.5
             return False
         obj["hp"] -= power
+        self.add_xp(0.4)                                # v1.0.0.3.4 toplama deneyimi
         self.health.spend(2.0 if needed == "pickaxe" else 1.2)
         if obj["kind"] == "boulder" and self.health.stamina < 10:
             self.player.damage(5, "Yorgunken ağır kaya")
@@ -933,6 +985,10 @@ class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, Villa
 
     def _roll(self, spec):
         out = dict(spec.get("drops", {}))
+        fr = self.skill_rank("forager")
+        if fr and out and self.rng.random() < 0.1 * fr:           # v1.0.0.3.4 Toplayıcı yeteneği
+            k0 = next(iter(out))
+            out[k0] += 1
         for item_id, (p, n) in spec.get("bonus", {}).items():
             if self.rng.random() < p:
                 out[item_id] = out.get(item_id, 0) + n
@@ -2286,6 +2342,9 @@ class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, Villa
             "options": self.options,
             "mods": self.mods,
             "tutorial": self.tutorial.to_save(),
+            "deep_sleep": dict(self.deep_sleep),
+            "mana": round(getattr(self.player, "mana", 100.0), 2),
+            "skills": self.skills_save(),
             "world_name": self.world_name,
             "journal": self.journal_dump(),
             "player": self.player.to_dict(),
@@ -2336,6 +2395,8 @@ class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, Villa
         g._set_mods(data.get("mods", {}))
         from .tutorial import Tutorial
         g.tutorial = Tutorial(data.get("tutorial"))
+        ds = data.get("deep_sleep") or {}
+        g.deep_sleep = {"used": int(ds.get("used", 0)), "on": bool(ds.get("on")), "idle": float(ds.get("idle", 0.0))}
         g.rules = rules_for(g.mode, g.options)
         g.creative_load(data.get("creative_state"))        # v1.0.0.3.4: Gerçekliği değiştir her modda kayıtlı
         g.world_name = data.get("world_name") or "Dünya %d" % (g.seed % 10000)
@@ -2349,6 +2410,8 @@ class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, Villa
         g.world.apply_save(data.get("world", {}))
         g.player = Player(*g.world.spawn_px)
         g.player.load(data["player"])
+        g.skills_load(data.get("skills"))                   # v1.0.0.3.4 yetenekler ve mana
+        g.player.mana = min(g.player.max_mana, float(data.get("mana", 100.0)))
         g.world.ensure_chunks(g.player.x, g.player.y, C.CHUNK_LOAD_R, C.CHUNK_KEEP_R, budget=99)
         g.inventory = Inventory(INV_SIZE)
         g.inventory.load_list(data.get("inventory", []))

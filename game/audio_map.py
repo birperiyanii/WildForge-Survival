@@ -14,9 +14,9 @@ _GROUPS = {
     "hostile": ("roar", "bite", "slam", "warn", "zap", "gas_hiss"),
     "friendly": ("pet", "talk", "village", "moo", "baa", "cluck", "neigh", "insect", "cricket"),
     "ambient": ("bird", "cave", "drip", "fire", "gas", "rumble", "wind", "waves", "forest", "night_amb", "boat",
-                "cook", "sizzle", "bubble", "ice"),
+                "cook", "sizzle", "bubble", "ice", "ambient_day", "ambient_night", "ambient_cave"),
     "weather": ("rain", "thunder", "storm"),
-    "music": ("music_day", "music_night", "music_cave", "music_apoc", "music_menu"),
+    "music": ("music_day", "music_night", "music_cave", "music_apoc", "music_menu", "music_calm"),
 }
 CHANNEL_OF = {snd: ch for ch, names in _GROUPS.items() for snd in names}
 EFFECT_CHANNELS = {"blocks", "hostile", "friendly", "players"}      # Ses efektleri bunları da etkiler

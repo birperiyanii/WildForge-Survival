@@ -253,7 +253,7 @@ class GameScreen(Screen):
         if W < 10:
             return
         m = 0.014 * H
-        st_h = 0.255 * H * STAT_K
+        st_h = 0.306 * H * STAT_K
         self.stats.size = (0.52 * H * STAT_K, st_h)
         self.stats.pos = (m, H - m - st_h)
         self.cond_btn.size = (0.4 * H * STAT_K, 0.075 * H * STAT_K)
@@ -320,7 +320,7 @@ class GameScreen(Screen):
                 continue
             if k == "stats":                                # v0.5.1: sol üst göstergeler taşınıp boyutlanır
                 f_ = sc * ui * STAT_K
-                st_h = 0.255 * H * f_
+                st_h = 0.306 * H * f_
                 w.size = (0.52 * H * f_, st_h)
                 w.center = (cx * W, cy * H)
                 self._clamp(w, W, H)
@@ -741,6 +741,10 @@ class GameScreen(Screen):
         if rain and g.shelter.get("sheltered"):
             rain *= 0.35                               # çatı altında yağmur boğuk duyulur
         self.app.rain_loop(rain)
+        self._amb_t = getattr(self, "_amb_t", 0.0) - dt
+        if self._amb_t <= 0:
+            self._amb_t = 1.0
+            self.app.ambience(g)                       # v1.0.0.3.4 ambiyans + müzik
         self.view.render()
         self._update_hud()
 
@@ -1235,6 +1239,8 @@ class GameScreen(Screen):
 
     def to_menu(self):
         self.app.rain_loop(0)
+        self.app.ambience(None)
+        self.app._loop_to("mus", None, 0)
         if self.game and not self.game.dead:
             self.save_game(quiet=True)
         sess = getattr(self, "session", None)
@@ -1370,6 +1376,42 @@ class WildForgeApp(App):
             self.sm.current = "menu"
             return True
         return False
+
+    def ambience(self, game):
+        """v1.0.0.3.4 ambiyans ve arka plan müziği döngüleri (kanal düzeyleri Ayarlar > Ses'ten ayrı ayrı)."""
+        from game.audio_map import volume_for
+        want = None
+        if game is not None and not game.dead:
+            if getattr(game, "depth", 0) > 0:
+                want = "ambient_cave"
+            else:
+                want = "ambient_night" if game.is_night() else "ambient_day"
+        self._loop_to("amb", want, 0.45)
+        self._loop_to("mus", "music_calm" if game is not None else None, 0.35)
+
+    def _loop_to(self, slot, name, gain):
+        from game.audio_map import volume_for
+        cur = self.__dict__.setdefault("_loops", {}).get(slot)
+        vol = round(volume_for(self.settings, name) * gain, 2) if name else 0.0
+        if cur and (cur[0] != name or vol <= 0):
+            snd = self.sounds.get(cur[0])
+            if snd is not None and snd.state == "play":
+                snd.stop()
+            self._loops[slot] = None
+            cur = None
+        if not name or vol <= 0:
+            return
+        snd = self.sounds.get(name)
+        if snd is None:
+            return
+        if cur is None or snd.state != "play":
+            snd.loop = True
+            snd.volume = vol
+            snd.play()
+            self._loops[slot] = (name, vol)
+        elif abs(cur[1] - vol) > 0.03:
+            snd.volume = vol
+            self._loops[slot] = (name, vol)
 
     def rain_loop(self, level):
         """v0.5.0 yağmur sesi: yağmur şiddetine göre döngüde çalar (BUGS listesindeki eksik)."""
@@ -1556,6 +1598,8 @@ class WildForgeApp(App):
 
     def on_pause(self):
         self.rain_loop(0)                          # arka planda yağmur sesi çalmasın
+        self.ambience(None)
+        self._loop_to("mus", None, 0)
         gs = self.game_screen
         if self.sm.current == "game" and gs.game and not gs.game.dead:
             gs.save_game(quiet=True)

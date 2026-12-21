@@ -134,6 +134,8 @@ class CombatMixin:
         b = self.buffs.get(key)
         if b:
             total += b[0]
+        if hasattr(self, "skill_stat"):
+            total += self.skill_stat(key)            # v1.0.0.3.4 yetenek ağacı
         return total
 
     def defense(self):
@@ -363,10 +365,17 @@ class CombatMixin:
             p.action_cd = 0.4
             return True
         cost = info.get("stamina_cost", 0)
+        mana = 10.0 if info.get("sub") == "staff" and not self.rules["creative"] else 0.0   # v1.0.0.3.4
+        if mana and getattr(p, "mana", 100.0) < mana:
+            self.msg("Asa için manan yetersiz.", 1.5)
+            p.action_cd = 0.4
+            return True
         if cost and self.health.stamina < cost:
             self.msg("Asa için enerjin yetersiz.", 1.5)
             p.action_cd = 0.4
             return True
+        if mana:
+            p.mana -= mana
         if ammo and not self.rules["creative"]:
             self.inventory.remove(ammo, 1)
         if cost:

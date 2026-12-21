@@ -380,6 +380,13 @@ class PauseMenu(RefPanel):
         # ---- sol: Dünya & Karakter kutusu
         put(Box("ui_pause_inset", border=12, disp=6), (38, 188, 406, 133))
         put(text_label("Dünya & Karakter", color=(0.93, 0.82, 0.62, 1), halign="center"), (38, 194, 406, 36), 23)
+        if not client:                                     # v1.0.0.3.4 Yetenek Ağacı
+            pts = g.skill_points()
+            sk = put(PButton("amber" if pts > 0 else "wood", "sparkle", "Yetenekler", 10, 26, show_text=False),
+                     (392, 194, 44, 36))
+            sk.bind(on_release=lambda *a: self._run(lambda: screen.open_panel(__import__(
+                "ui.skills", fromlist=["SkillPanel"]).SkillPanel(screen))))
+            self.btn_skills = sk
         put(Deco("hline"), (56, 233, 370, 2))
         p = g.player
         put(Icon("clock"), (58, 249, 22, 22))

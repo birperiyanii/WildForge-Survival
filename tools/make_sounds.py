@@ -128,8 +128,64 @@ def main():
     write("rain", rain)
 
 
+def v1034():
+    """v1.0.0.3.4: gök gürültüsü, iyileşme, ambiyans döngüleri ve sakin arka plan müziği."""
+    th = noise_burst(2.2, 0.06, 2.2, 61)
+    crack = noise_burst(0.25, 0.8, 9, 62)
+    write("thunder", mix(crack, [0] * 1500 + th))
+    write("heal", mix(sweep(0.35, 520, 780, 3), [0] * 2200 + sweep(0.35, 660, 990, 3),
+                      [0] * 4400 + sweep(0.5, 880, 1320, 2.5)))
+    rng = random.Random(70)
+
+    def loop(seconds, fn):
+        n = int(seconds * RATE)
+        out = [fn(i, n) for i in range(n)]
+        for i in range(2000):                     # dikişsiz döngü için uçlar yumuşatılır
+            k = i / 2000.0
+            out[i] *= k
+            out[n - 1 - i] *= k
+        return out
+    st = {"p": 0.0}
+
+    def wind(i, n):
+        st["p"] += 0.02 * (rng.uniform(-1, 1) - st["p"])
+        return st["p"] * (0.6 + 0.4 * math.sin(2 * math.pi * i / n * 2))
+    day = loop(6.0, wind)
+    for k in range(9):                            # seyrek kuş cıvıltıları
+        at = int(rng.uniform(0.3, 5.5) * RATE)
+        chirp = sweep(0.12, rng.uniform(2200, 3200), rng.uniform(3000, 4200), 6)
+        for j, v in enumerate(chirp):
+            if at + j < len(day):
+                day[at + j] += v * 0.35
+    write("ambient_day", day)
+    night = loop(6.0, lambda i, n: 0.15 * (rng.uniform(-1, 1)) * 0.2)
+    for k in range(40):                           # cırcır böcekleri
+        at = int(rng.uniform(0.2, 5.7) * RATE)
+        c = sweep(0.05, 4300, 4300, 9, "square")
+        for j, v in enumerate(c):
+            if at + j < len(night):
+                night[at + j] += v * 0.2
+    write("ambient_night", night)
+    st["p"] = 0.0
+
+    def cave(i, n):
+        st["p"] += 0.005 * (rng.uniform(-1, 1) - st["p"])
+        return st["p"] * 2.0 + 0.05 * math.sin(2 * math.pi * 55 * i / RATE)
+    write("ambient_cave", loop(6.0, cave))
+    notes = [262, 294, 330, 392, 440, 523, 440, 392, 330, 294, 330, 392, 262, 330, 392, 440]
+    music = []
+    for f in notes:                                # sakin pentatonik arpej (16 vuruş, ~12 sn döngü)
+        a = sweep(0.75, f, f, 2.5)
+        b = sweep(0.75, f / 2.0, f / 2.0, 1.5)
+        music += [x * 0.6 + y * 0.35 for x, y in zip(a, b)]
+    write("music_calm", music)
+
+
 if __name__ == "__main__":
     import sys as _s
+    if len(_s.argv) > 1 and _s.argv[1] == "v1034":
+        v1034()
+        raise SystemExit(0)
     if len(_s.argv) > 1 and _s.argv[1] == "v040":
         _only = True
     main()

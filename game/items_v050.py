@@ -148,7 +148,7 @@ def register():
                                   "desc": "Kuşanıldığında sahibine bağlı 4×6 özel eşya bölmesi açar.", "value": 18})
     # v1.0.0.3.4: Uyku Tulumu (ekipman). Hareketsiz kalınca derin uykuyu 7 kez daha sağlar.
     _reg_item("sleeping_bag", {"name": "Uyku Tulumu", "cat": "accessory", "slot": "sleepbag", "stack": 1,
-                               "sleep_charges": 7,
+                               "sleep_charges": 7, "durability": 7,
                                "desc": "Uyku Tulumu yuvasına kuşanılır. Uzun süre hareketsiz kaldığında 7 kez derin "
                                        "uykuya geçirerek açlık ve susuzluktan korur; sonra yeniden üretilmelidir.",
                                "value": 20})

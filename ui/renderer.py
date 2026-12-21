@@ -274,8 +274,22 @@ class WorldView(Widget):
         fp = self.floor_pool
         fp.begin()
         drawables = []   # (sıralama y'si, çizim fonksiyonu argümanları)
+        liquid_fx = self.quality != "low"
+        if liquid_fx:
+            from game.biomes import WATER as _W, DEEP as _D, LAVA as _L, MARSH as _M
+            lt = g.play_time
         for ty in range(ty0, ty1):
             for tx in range(tx0, tx1):
+                if liquid_fx:                        # v1.0.0.3.4: bütün sıvılar hareketli (dalga parıltısı)
+                    lq = w.tile_at(tx, ty)
+                    if lq in (_W, _D, _L, _M):
+                        ph = lt * (1.6 if lq != _L else 0.7) + tx * 0.9 + ty * 1.7
+                        a_ = 0.10 + 0.08 * math.sin(ph)
+                        col = (1.0, 0.75, 0.3, a_ + 0.06) if lq == _L else (0.85, 0.95, 1.0, a_)
+                        off = (math.sin(ph * 0.5) * 0.5 + 0.5) * (TILE - 14)
+                        fp.draw(sp.white, tx * TILE + off, ty * TILE + 8 + (tx % 3) * 6, 12, 2, col)
+                        if lq == _W and w.is_shallow(tx, ty):       # sığ kıyı daha açık
+                            fp.draw(sp.white, tx * TILE, ty * TILE, TILE, TILE, (0.75, 0.9, 0.85, 0.16))
                 fl = w.floor_at(tx, ty)
                 if fl and fl["kind"] == "rail":
                     l, r_, d, u = w.rail_mask(tx, ty)
@@ -619,7 +633,12 @@ class WorldView(Widget):
         elif k == "wood_door":
             self._put(pool, self._piece_tex(k, obj["tx"], obj["ty"], obj.get("rot", 0), obj["state"]), cx, by, rgba)
         elif k in TREE_KINDS:
-            self._put(pool, tex, cx, by, rgba, lift=6)
+            from game.world import OBJ_SPECS
+            r_ = max(0.0, min(1.0, obj["hp"] / float(OBJ_SPECS[k]["hp"] or 1)))
+            # v1.0.0.3.4: ağaç vurdukça kademe kademe incelir ve eğilir (yavaş yavaş kırılma)
+            sc = 1.0 if r_ >= 0.99 else (0.94 if r_ > 0.66 else (0.88 if r_ > 0.33 else 0.8))
+            tilt = 0 if r_ > 0.66 else (PS if r_ > 0.33 else 2 * PS)
+            self._put(pool, tex, cx + tilt, by, rgba, lift=6, scale=sc)
         elif k in SWAY:     # rüzgârda salınım (çayırda daha güçlü)
             amp = 2.0 if g.biome == "meadow" else 1.0
             off = round(math.sin(g.play_time * 2.2 + obj["tx"] * 0.9 + obj["ty"] * 0.4) * amp) * PS
@@ -628,6 +647,11 @@ class WorldView(Widget):
             from game.world import FLIP_ROTATABLE
             flip = k in FLIP_ROTATABLE and obj.get("rot", 0) == 1
             self._put(pool, tex, cx, by + 2, rgba, lift=0, flip=flip)
+            if k == "cave_entrance":                 # v1.0.0.3.4: maden girişi uzaktan anlaşılsın (salınan işaret)
+                ic = self.sprites.ui.get("ui_ic_cave")
+                if ic is not None:
+                    bob = math.sin(g.play_time * 3.0 + obj["tx"]) * 3
+                    pool.draw(ic, cx - 9, by + 40 + bob, 18, 18, (1, 0.92, 0.6, 0.9))
 
     def _draw_body(self, pool, p, f, tex, rgba, by, remote=False):
         """v0.5.0 karakter görünümü: gri tonlu katmanlar seçilen renklerle boyanır. Uzak oyuncu eski görünümü

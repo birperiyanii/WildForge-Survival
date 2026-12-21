@@ -531,7 +531,8 @@ class World:
         """v0.2.0: biyoma uygun doğal mağara girişleri (40×40 karo hücre başına en fazla bir)."""
         if tile not in ENTRANCE_TILES:
             return False
-        cs = 40
+        rev10 = self.rev_at(tx, ty) >= 10              # v1.0.0.3.4: maden girişi biraz daha sık (30×30 hücre)
+        cs = 30 if rev10 else 40
         cx, cy = tx // cs, ty // cs
         sm = getattr(self, "special_mult", 1.0)
         if sm < 1.0 and hash2(self.s_cave + 3, cx, cy) > sm:      # v0.6.0: özel alanlar az
@@ -544,6 +545,8 @@ class World:
         if abs(tx - sx) < 6 and abs(ty - sy) < 6:
             return False
         p = ENTRANCE_P.get(self.biome_at(tx, ty), 0.2)
+        if rev10:
+            p = min(0.85, p * 1.35 + 0.05)
         return hash2(self.s_cave + 2, cx, cy) < p
 
     def shrine_at(self, tx, ty, tile):
@@ -916,8 +919,21 @@ class World:
             return False
         return True
 
+    def is_shallow(self, tx, ty):
+        """v1.0.0.3.4 kıyı: karaya komşu su karosu sığdır, içine girilir (yavaşlatır, ıslatır)."""
+        if self.tile_at(tx, ty) != WATER or getattr(self, "depth", 0):
+            return False
+        for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+            if self.tile_at(tx + dx, ty + dy) not in (WATER, DEEP):
+                return True
+        return False
+
     def tile_blocked(self, tx, ty):
-        if self.tile_at(tx, ty) in BLOCKING_TILES:
+        t = self.tile_at(tx, ty)
+        if t in BLOCKING_TILES:
+            if t == WATER and self.is_shallow(tx, ty):
+                obj = self.obj_at(tx, ty)
+                return bool(obj and self.obj_blocks(obj))
             return True
         obj = self.obj_at(tx, ty)
         return bool(obj and self.obj_blocks(obj))

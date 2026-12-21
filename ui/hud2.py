@@ -98,7 +98,7 @@ def default_layout(W, H, left=False):
 # ---------------------------------------------------------------------- durum satırları
 class StatIcons(Widget):
     """Kalp / but / damla / şimşek satırları (10'ar ikon, yarım değerler) ve sıcaklık çubuğu."""
-    ROWS = ("health", "hunger", "thirst", "stamina")
+    ROWS = ("health", "hunger", "thirst", "stamina", "mana")
 
     def __init__(self, sprites, **kw):
         super().__init__(**kw)
@@ -119,7 +119,8 @@ class StatIcons(Widget):
 
     def set(self, p, h):
         v = {"health": p.health / max(1.0, getattr(p, "max_health", 100.0)), "hunger": p.hunger / 100.0,
-             "thirst": p.thirst / 100.0, "stamina": h.stamina / 100.0}
+             "thirst": p.thirst / 100.0, "stamina": h.stamina / 100.0,
+             "mana": getattr(p, "mana", 100.0) / max(1.0, getattr(p, "max_mana", 100.0))}
         q = {k: round(max(0.0, min(1.0, x)) * 20) for k, x in v.items()}
         t = round(h.body_temp, 1)
         if q != getattr(self, "_q", None) or t != self.temp:
@@ -135,10 +136,10 @@ class StatIcons(Widget):
         s = min(rh * 0.92, self.width / 10.6)
         mode = getattr(self, "mode", "icons")
         cols = {"health": (0.86, 0.2, 0.22), "hunger": (0.92, 0.55, 0.18), "thirst": (0.25, 0.55, 0.95),
-                "stamina": (1.0, 0.9, 0.12)}
+                "stamina": (1.0, 0.9, 0.12), "mana": (0.55, 0.45, 1.0)}
         with self.canvas.before:
             for r, key in enumerate(self.ROWS):
-                tex = self.sp.hud[key]
+                tex = self.sp.hud.get(key) or self.sp.hud["thirst"]
                 y = self.top - (r + 1) * rh + (rh - s) / 2
                 n = q[key]
                 lb = self.num_lbls[r]

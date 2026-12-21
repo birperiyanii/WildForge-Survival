@@ -14,7 +14,6 @@ from kivy.uix.floatlayout import FloatLayout
 from kivy.uix.gridlayout import GridLayout
 from kivy.uix.image import Image
 from kivy.uix.label import Label
-from kivy.uix.modalview import ModalView
 from kivy.uix.screenmanager import Screen
 from kivy.uix.scrollview import ScrollView
 from kivy.uix.textinput import TextInput
@@ -22,9 +21,9 @@ from kivy.uix.widget import Widget
 
 from game import config as C
 from game.modes import MODES, MODE_ORDER
-from ui.hud import panel_bg, PANEL_BORDER
+from ui.hud import panel_bg
 from ui.sprites import ui_path
-from ui.theme import (IconButton, Plate, WoodSlider, setting_row, title, brand, CREAM, GOLD, MUTED, TITLE_FONT)
+from ui.theme import IconButton, WoodSlider, setting_row, brand, CREAM, GOLD, MUTED
 from ui.sidepanel import SidePanel, note
 from ui.theme import ui_k
 from ui.i18n import t
@@ -1155,7 +1154,6 @@ class OptionsPanel(SidePanel):
         from kivy.core.window import Window as _W
 
         def done(key):
-            from ui.inputmap import label as klabel
             kb = dict(self.app.settings.get("keybinds") or {})
             for a2, k2 in list(kb.items()):
                 if k2 == key:

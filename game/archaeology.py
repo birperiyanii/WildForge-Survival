@@ -8,7 +8,7 @@ Antik Yeraltı'ndaki eser yığınlarından da eser çıkabilir.
 Sergi: Cam Vitrin, Sergi Rafı, Akvaryum, Kaide. Seçili eşyayla Kullan -> sergilenir; boş elle Vur/Topla -> geri alınır.
 Koleksiyon tek yerde tutulur (journal); müze göstergesi sergilenen benzersiz eşyaları sayar."""
 
-from .config import TILE, DAY_LENGTH
+from .config import TILE
 from .items import ITEMS
 
 SITES = {

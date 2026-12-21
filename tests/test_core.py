@@ -236,7 +236,7 @@ class TestGameplay(unittest.TestCase):
         for _ in range(600):
             g.update(0.1)
         self.assertLess(g.player.hunger, 100)
-        self.assertLess(g.player.thirst, g.player.hunger)
+        self.assertLessEqual(g.player.thirst, g.player.hunger)   # v1.0.0.3.4: ikisi de 2 oyun gününde biter
 
     def test_place_structures_and_door(self):
         g = self.g
@@ -300,7 +300,7 @@ class TestGameplay(unittest.TestCase):
         self.assertTrue(g.is_night())
         self.assertGreater(g.darkness(), 0.5)
         g.update(0.1)
-        g.time = 0.9999
+        g.time = 0.99999                                   # v1.0.0.3.4: gün 24 dk, 0.1 sn daha küçük adım
         g.update(0.1)
         self.assertEqual(g.day, 2)
 
@@ -458,12 +458,11 @@ class TestV002(unittest.TestCase):
         tree = place_next_to(g, "tree")
         g.interact(); g.player.action_cd = 0
         g.interact(); g.player.action_cd = 0
-        self.assertEqual(g.inventory.slots[idx][2], 0)     # kırıldı
+        self.assertIsNone(g.inventory.slots[idx])          # v1.0.0.3.4: kırılan alet kalıcı olarak silinir
         self.assertEqual(tree["kind"], "stump")
         tree = place_next_to(g, "tree")
         g.interact(); g.player.action_cd = 0
-        self.assertEqual(tree["hp"], 5)                     # kırık balta = el gücü
-        self.assertEqual(g.inventory.slots[idx][2], 0)
+        self.assertEqual(tree["hp"], 5)                     # alet yok = el gücü
 
     def test_wrong_tool_on_rock(self):
         g = self.g
@@ -687,17 +686,18 @@ class TestV003(unittest.TestCase):
 
     def test_queue_and_cancel_refund(self):
         g = self.g
-        g.inventory.add("fiber", 50)
-        for _ in range(5):
+        from game.recipes import MAX_QUEUE
+        g.inventory.add("fiber", 50 + 3 * MAX_QUEUE)
+        for _ in range(MAX_QUEUE):
             self.assertTrue(g.craft("rope"))
         self.assertEqual(g.craft_status("rope"), "queue")
-        self.assertEqual(g.inventory.count("fiber"), 35)
+        self.assertEqual(g.inventory.count("fiber"), 50)
         g.cancel_craft(4)
-        self.assertEqual(g.inventory.count("fiber"), 38)
-        g.update_crafting(1.0)
-        g.update_crafting(1.0)
+        self.assertEqual(g.inventory.count("fiber"), 53)
+        g.update_crafting(2.0)
+        g.update_crafting(2.0)
         self.assertEqual(g.inventory.count("rope"), 2)
-        self.assertEqual(len(g.craft_queue), 2)
+        self.assertEqual(len(g.craft_queue), MAX_QUEUE - 3)
 
     def test_craft_output_full_inventory_drops(self):
         g = self.g

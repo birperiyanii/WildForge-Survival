@@ -10,11 +10,10 @@ import zlib
 
 from .config import TILE, DAY_LENGTH
 from . import npc_needs
-from .entities import HOSTILE_AI, SPECS
+from .entities import HOSTILE_AI
 from .items import ITEMS
-from .villages import (villages_near_tile, layout, STYLES, COMMUNITIES, V_RADIUS, GUARD_R, VCELL)
-from .npcs import (NPC, PROFS, new_npc, restock, buy_price, sell_price, will_buy, make_quest, greet_line,
-                   event_line, news_line, chat_line, self_line, tier, TIER_NAMES, COIN, BOSS_NAMES)
+from .villages import villages_near_tile, layout, STYLES, COMMUNITIES, V_RADIUS, GUARD_R
+from .npcs import (NPC, PROFS, new_npc, restock, buy_price, sell_price, will_buy, make_quest, greet_line, event_line, news_line, chat_line, self_line, COIN)
 
 LEVEL_POINTS = [0, 0, 60, 160, 320]          # seviye için gereken toplam puan (index = seviye)
 PROJECTS = {2: {"wood": 25, "stone": 15}, 3: {"wood": 30, "stone": 25, "iron_ingot": 4},

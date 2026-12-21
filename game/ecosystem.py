@@ -9,9 +9,7 @@ Hesaplamalar hafiftir: ihtiyaçlar 0,5 sn'de bir işlenir, oyuncudan uzak canlı
 import math
 
 from .config import TILE, DAY_LENGTH
-from .biomes import (GRASS, FOREST, MEADOW, LEAVES, MOSS, SNOW, JUNGLE, DRY, MYCEL, MUD, MARSH, SAND, DUNE,
-                     ASH, BASALT, ROCKY, LAVA, WATER, DEEP, CAVE_FLOOR, DIRT_FLOOR, CRYSTAL_FLOOR, ANCIENT_FLOOR,
-                     DEEP_FLOOR)
+from .biomes import GRASS, FOREST, MEADOW, LEAVES, MOSS, SNOW, JUNGLE, DRY, MYCEL, MUD, MARSH, WATER, DEEP
 
 # ------------------------------------------------------------------------------------------ yeni türler
 # (hareket/savaş alanları entities.SPECS ile aynı biçimde)

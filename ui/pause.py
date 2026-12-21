@@ -8,8 +8,7 @@ Referansta olmayan ama oyunda daha önce onaylanmış işlevler (Karakter, Marke
 mod anahtarları) kaldırılmadı: görselin düzenini bozmadan aynı satırlara küçük kare düğmeler olarak yerleşti."""
 
 from kivy.clock import Clock
-from kivy.graphics import BorderImage, Color, Line, Rectangle, Triangle
-from kivy.metrics import dp
+from kivy.graphics import BorderImage, Color, Rectangle, Triangle
 from kivy.properties import NumericProperty, StringProperty
 from kivy.uix.behaviors import ButtonBehavior
 from kivy.uix.floatlayout import FloatLayout

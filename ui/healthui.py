@@ -8,7 +8,7 @@ from kivy.properties import NumericProperty
 from kivy.uix.widget import Widget
 
 from game.items import ITEMS
-from .pause import RefPanel, Box, Icon, PButton, text_label, Deco, CREAM
+from .pause import RefPanel, Box, Icon, text_label, Deco
 
 
 def hx(x, a=1.0):

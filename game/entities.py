@@ -1,7 +1,6 @@
 """Oyuncu ve canlılar (tavşan, geyik, tilki, kurt) + basit yapay zekâ."""
 
 import math
-import random
 
 from .config import PLAYER_RADIUS, TILE, SIM_RADIUS, DESPAWN_DIST
 from .biomes import LAND_WALK, WATER, DEEP, MARSH, MUD, LAVA

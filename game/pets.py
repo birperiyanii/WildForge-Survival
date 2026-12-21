@@ -12,7 +12,7 @@ import math
 
 from .config import TILE, DAY_LENGTH
 from .items import ITEMS
-from .ecosystem import eco, CMD_NAMES, display_name
+from .ecosystem import eco, CMD_NAMES
 from .entities import HOSTILE_AI, SPECS
 
 MAX_PETS = 10

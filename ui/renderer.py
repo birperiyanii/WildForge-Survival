@@ -9,9 +9,7 @@ from kivy.graphics import (Color, Rectangle, PushMatrix, PopMatrix, Scale,
 from kivy.graphics.texture import Texture
 from kivy.uix.widget import Widget
 
-from game.config import TILE, CAMPFIRE_LIGHT
-from game.entities import SPECS
-from game.world import STRUCTURES
+from game.config import TILE
 from game.biomes import BIOMES
 from game.nature import TREE_KINDS
 SWAY = {"tall_grass", "flower_red", "flower_yellow", "flower_blue", "fern", "reeds"}

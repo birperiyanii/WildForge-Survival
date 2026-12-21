@@ -5,7 +5,6 @@ binilir; su üzerinde joystick ile yön verilir. Kıyıya bakıp Vur/Topla'ya ba
 Sal yalnızca sığ suda gider ve yavaştır; tekne derin suda da gider. Dayanıklılık kullanıldıkça azalır, odunla onarılır.
 Gelişmiş gemi, motor ve yakıt yoktur (kapsam dışı)."""
 
-import math
 
 from .config import TILE
 from .biomes import WATER, DEEP, MARSH

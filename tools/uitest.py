@@ -176,6 +176,211 @@ class Tester(main.WildForgeApp):
         # kaydırılabilir listelerde Kivy dokunuşu parmak kalktıktan 0.2 sn sonra iletir
         Clock.schedule_once(self.step, max(0.45, wait if wait is not None else 0.45))
 
+    def shot(self, name):
+        try:
+            Window.screenshot(name=os.path.join(OUT, "%s%s.png" % (name, TAG)))
+        except Exception:
+            pass
+
+    def v1034_check(self):
+        """v1.0.0.3.4 yeni özellikler: tek eylem düğmesi, savun/kaçın, sabit çubuk, Gerçekliği Değiştir, yetenekler,
+        harita işareti düzenleme, çanta üretim kuyruğu, TNT, mana satırı. Her düğmeye bir kez dokunulur."""
+        gs = self.game_screen
+        g = gs.game
+        self.set_setting("split_use", False)
+        self.set_setting("split_dodge", False)
+        gs.relayout()
+        yield 0.4
+        self.ok("v1.0.0.3.4: Kullan ayrı düğmesi gizli (tek eylem düğmesi)", gs.btn_use.opacity == 0)
+        self.ok("v1.0.0.3.4: Kaçın ayrı düğmesi gizli (Savun ile birleşik)", gs.btn_dodge.opacity == 0)
+        inv = g.inventory
+        inv.slots[0] = ["cooked_meat", 3]
+        inv._changed()
+        g.hotbar_index = 0
+        yield 0.5
+        self.ok("Eylem düğmesi: yiyecek seçiliyken 'Kullan'", gs.btn_act.text == "Kullan", gs.btn_act.text)
+        inv.slots[0] = None
+        inv._changed()
+        yield 0.5
+        self.ok("Eylem düğmesi: boş elde 'Vur' ya da 'Topla'", gs.btn_act.text in ("Vur", "Topla", "Kullan"),
+                gs.btn_act.text)
+        yield from self.T(gs.btn_act)
+        yield 0.3
+        self.ok("Eylem düğmesine tek dokunuş çökme yok", True)
+        calls = []
+        orig = g.dodge
+        g.dodge = lambda *a: calls.append(a)
+        self.tap(gs.btn_block)
+        self.tap(gs.btn_block)
+        yield 0.2
+        g.dodge = orig
+        self.ok("Savun düğmesine çift dokunuş = kaçın", len(calls) == 1, str(calls))
+        self.shot("v1034_hud")
+        self.ok("HUD: mana satırı var", "mana" in gs.stats.ROWS)
+        # ---- sabit çubuk
+        self.set_setting("touch_style", "classic")
+        gs.apply_settings()
+        self.ok("Klasik (sabit) çubuk ayarı uygulandı", gs.joy.fixed)
+        hx, hy = gs.joy._home()
+        far = UnitTestTouch(hx + gs.joy.radius * 2.0, hy + gs.joy.radius * 1.6)
+        far.touch_down()
+        yield 0.1
+        self.ok("Sabit çubuk: çubuk dışına dokunuş çubuğu oynatmaz", gs.joy._touch is None)
+        far.touch_up()
+        self.set_setting("touch_style", "normal")
+        gs.apply_settings()
+        # ---- Gerçekliği Değiştir
+        yield from self.T(gs.btn_pause)
+        yield 0.6
+        pm = modal()
+        rb = getattr(pm, "btn_reality", None)
+        self.ok("Duraklat: Gerçekliği Değiştir düğmesi var", rb is not None)
+        self.shot("v1034_pause")
+        if rb is not None:
+            yield from self.T(rb)
+            yield 0.7
+            rp = modal()
+            self.ok("Gerçekliği Değiştir açıldı", rp is not None and rp.__class__.__name__ == "RealityPanel")
+            if rp is not None:
+                for key in [k for k, _, _ in rp.TABS]:
+                    yield from self.T(rp.tab_btns[key])
+                    yield 0.3
+                    self.ok("Gerçekliği Değiştir > %s sekmesi" % key, rp.tab == key)
+                yield from self.T(rp.tab_btns["spawn"])
+                yield 0.3
+                yield from self.T(find(rp, text="Doğma noktasını buraya taşı"))
+                yield 0.3
+                self.ok("Doğma noktası buraya taşındı", getattr(g, "custom_spawn", None) is not None)
+                yield from self.T(rp.tab_btns["weather"])
+                yield 0.3
+                yield from self.T(find(rp, text="Yağmur"))
+                yield 0.3
+                self.ok("Hava: Yağmur seçildi", getattr(g, "weather_override", None) == "rain")
+                yield from self.T(find(rp, text="Doğal akış"))
+                yield 0.3
+                yield from self.T(rp.tab_btns["time"])
+                yield 0.3
+                t0 = g.time
+                yield from self.T(find(rp, text="Gece"))
+                yield 0.3
+                self.ok("Saat: Gece seçildi", abs(g.time - 0.92) < 0.01, "%.3f -> %.3f" % (t0, g.time))
+                yield from self.T(find(rp, text="Sabah"))
+                yield 0.3
+                yield from self.T(rp.tab_btns["cycle"])
+                yield 0.3
+                yield from self.T(find(rp, text="Açık"))
+                yield 0.3
+                self.ok("Gündüz/gece kilitlendi", getattr(g, "time_frozen", False))
+                yield from self.T(find(rp, text="Kilitli"))
+                yield 0.3
+                self.ok("Gündüz/gece kilidi açıldı", not getattr(g, "time_frozen", False))
+                yield from self.T(rp.tab_btns["tp"])
+                yield 0.3
+                self.shot("v1034_reality")
+                yield from self.T(find(rp, text="Başlangıç noktası"))
+                yield 0.3
+                yield from self.T(find(rp, text="Kapat"))
+                yield 0.5
+                self.ok("Gerçekliği Değiştir > Kapat", modal() is None)
+        # ---- Yetenek ağacı
+        g.add_xp(60)
+        yield from self.T(gs.btn_pause)
+        yield 0.6
+        pm = modal()
+        sb = getattr(pm, "btn_skills", None)
+        self.ok("Duraklat: Yetenekler düğmesi var", sb is not None)
+        if sb is not None:
+            yield from self.T(sb)
+            yield 0.7
+            sp_ = modal()
+            self.ok("Yetenek Ağacı açıldı", sp_ is not None and sp_.__class__.__name__ == "SkillPanel")
+            if sp_ is not None:
+                pts = g.skill_points()
+                yield from self.T(find(sp_, text="Öğren"))
+                yield 0.3
+                self.ok("Yetenek öğrenildi (bir puan harcandı)", g.skill_points() == pts - 1, "%d" % pts)
+                for key in [k for k, _, _ in sp_.TABS]:
+                    yield from self.T(sp_.tab_btns[key])
+                    yield 0.3
+                    self.ok("Yetenek Ağacı > %s dalı" % key, sp_.tab == key)
+                self.shot("v1034_skills")
+                yield from self.T(find(sp_, text="Kapat"))
+                yield 0.5
+                self.ok("Yetenek Ağacı > Kapat", modal() is None)
+        # ---- harita işareti: ad, renk, simge
+        yield from self.T(gs.minimap)
+        yield 0.8
+        mp = modal()
+        if mp is not None and mp.__class__.__name__ == "MapPanel":
+            yield from self.T(mp.btn_mark)
+            yield 0.3
+            mv = mp.view if hasattr(mp, "view") else None
+            cx, cy = (mv.to_window(*mv.center) if mv is not None else (Window.width / 2, Window.height / 2))
+            n0 = len(g.map_markers)
+            mp.tap(cx, cy)
+            yield 0.6
+            pe = modal()
+            self.ok("Harita: işaret konunca düzenleme penceresi açıldı",
+                    pe is not None and pe.__class__.__name__ == "MarkerEditPopup", type(pe).__name__)
+            if pe is not None and pe.__class__.__name__ == "MarkerEditPopup":
+                pe.name_in.text = "Ev"
+                yield from self.T(pe.ic_btns["house"])
+                yield 0.2
+                yield from self.T(pe.col_btns[2][0])
+                yield 0.2
+                self.shot("v1034_marker")
+                yield from self.T(find(pe, text="Kaydet"))
+                yield 0.4
+                m_ = g.map_markers[-1] if len(g.map_markers) > n0 else {}
+                self.ok("İşaret adı, simgesi ve rengi kaydedildi",
+                        m_.get("label") == "Ev" and m_.get("icon") == "house" and m_.get("color"), str(m_))
+            mp2 = modal()
+            if mp2 is not None:
+                yield from self.T(find(mp2, text="Kapat"))
+                yield 0.5
+        # ---- çanta: üretim kuyruğu ve canlı yenileme
+        from ui.panels import InventoryPanel as _IP
+        inv.add("wood", 20)
+        inv.add("fiber", 20)
+        inv.add("stone", 20)
+        gs.open_panel(_IP(gs))
+        yield 0.8
+        ip = modal()
+        self.ok("Çanta: üretim kuyruğu şeridi var", ip is not None and hasattr(ip, "q_strip"))
+        if ip is not None and hasattr(ip, "craft"):
+            cb = ip.craft
+            okr = [r for _o, _n, r, st in cb.recipes() if st == "ok"]
+            if okr:
+                cb.select(okr[0]["id"])
+                v0 = inv.version
+                yield from self.T(cb.btn_make)
+                yield 0.4
+                self.ok("Çanta: Üret tek dokunuşla kuyruğa ekledi", len(g.craft_queue) >= 1 or inv.version != v0)
+                self.shot("v1034_inventory_queue")
+                yield 2.2
+                self.ok("Çanta: üretilen eşya pencere açıkken düştü (kuyruk boşaldı)", not g.craft_queue)
+            yield from self.T(find(ip, text="Kapat"))
+            yield 0.5
+        # ---- TNT
+        w = g.world
+        p = g.player
+        tx, ty = int(p.x // 32) + 3, int(p.y // 32)
+        for dx in (-1, 0, 1):
+            o_ = w.obj_at(tx + dx, ty)
+            if o_ is not None:
+                w.remove_object(o_)
+        tnt = w.place("tnt", tx, ty)
+        w.place("chair", tx + 1, ty)
+        g.ignite_tnt(tnt)
+        yield 0.6
+        self.shot("v1034_tnt")
+        yield 3.2
+        self.ok("TNT patladı ve yanındaki yapıyı kırdı", w.obj_at(tx, ty) is None and w.obj_at(tx + 1, ty) is None)
+        self.set_setting("split_use", True)
+        self.set_setting("split_dodge", True)
+        gs.relayout()
+        yield 0.3
+
     def saved_worlds_check(self):
         gs = self.game_screen
         try:
@@ -297,6 +502,8 @@ class Tester(main.WildForgeApp):
                           if isinstance(h, M.CrashGuard))
         self._n0 = self.guard.n
         sm = self.sm
+        self.set_setting("split_use", True)              # eski bölümler ayrı Kullan/Kaçın düğmelerine dokunur;
+        self.set_setting("split_dodge", True)            # birleşik düğmeler v1034_check'te denenir
         yield 0.5
         # ---------------- ana menü
         try:
@@ -757,6 +964,7 @@ class Tester(main.WildForgeApp):
                     self.ok("Üretim > Yapı sekmesi", cpm.browser.cat == "build")
                     yield from self.T(find(cpm, text="Kapat"))
                     yield 0.5
+                yield from self.v1034_check()
                 yield from self.saved_worlds_check()
                 yield from self.guest_join()
                 self.finish()

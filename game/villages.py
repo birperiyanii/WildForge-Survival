@@ -12,8 +12,8 @@ bölgelere sonradan köy eklenmez."""
 import math
 import random
 
-from .config import TILE, CHUNK
-from .biomes import (LAND_WALK, MARSH, MUD, DIRT_FLOOR, WATER, DEEP, LAVA, BIOMES)
+from .config import CHUNK
+from .biomes import LAND_WALK, MARSH, MUD
 
 VILLAGE_REV = 7
 VCELL = 96                  # köy hücresi (karo)

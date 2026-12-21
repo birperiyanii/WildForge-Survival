@@ -124,5 +124,208 @@ class I18n(unittest.TestCase):
         self.assertEqual(t("Ayarlar"), "Ayarlar")
 
 
+class Stage4to9(unittest.TestCase):
+    """v1.0.0.3.4 aşama 4-9 oyun mantığı."""
+
+    def g(self, mode="infinite", **opts):
+        return Game(seed=4242, mode=mode, options=opts)
+
+    def test_broken_tool_is_removed(self):
+        g = self.g()
+        g.inventory.slots[0] = ["axe", 1, 1]
+        g.hotbar_index = 0
+        g._wear(0)
+        self.assertIsNone(g.inventory.slots[0])
+
+    def test_pickaxe_tiers(self):
+        from game.ores import ORES
+        self.assertEqual(ORES["copper_ore"]["tier"], 1)
+        self.assertEqual(ORES["iron_ore"]["tier"], 2)
+        self.assertEqual(ORES["diamond"]["tier"], 3)
+        g = self.g()
+        g.inventory.slots[0] = ["pickaxe", 1, 50]
+        g.hotbar_index = 0
+        self.assertEqual(g.pickaxe_tier(), 1)
+        g.inventory.slots[0] = ["steel_pickaxe", 1, 50]
+        self.assertEqual(g.pickaxe_tier(), 3)
+
+    def test_hand_craft_fast_and_batch(self):
+        from game.recipes import MAX_QUEUE
+        g = self.g()
+        hand = next(r for r in g.recipes if not r["station"] and r.get("time", 1) > 1.5)
+        self.assertLessEqual(g.craft_time(hand), 1.5)
+        self.assertGreaterEqual(MAX_QUEUE, 10)
+
+    def test_wall_side_names(self):
+        g = self.g()
+        self.assertEqual(g.wall_side_name("s"), "Güney kenarı")
+        self.assertEqual(g.wall_side_name("xne"), "Köşe direği")
+        self.assertNotIn("?", g.wall_side_name("nw"))
+
+    def test_floor_clears_plants(self):
+        g = self.g()
+        w = g.world
+        p = g.player
+        tx, ty = int(p.x // 32) + 2, int(p.y // 32) + 2
+        o = w.obj_at(tx, ty)
+        if o is not None:
+            w.remove_object(o)
+        w.place("chair", tx, ty)          # yapı korunur
+        w.place("wood_floor", tx, ty)
+        self.assertIsNotNone(w.obj_at(tx, ty))
+
+    def test_world_rules(self):
+        from game.modes import rules_for, options_for_mode, mode_change_policy
+        r = rules_for("infinite", {"mob_loot": "off", "keep_inventory": "off", "tnt": "off"})
+        self.assertFalse(r["mob_loot"])
+        self.assertFalse(r["keep_inventory"])
+        self.assertFalse(r["tnt"])
+        self.assertFalse(rules_for("brutal", {"keep_inventory": "on"})["keep_inventory"])
+        self.assertEqual(options_for_mode("brutal", "cheats"), [])
+        self.assertIn("fire_spread", options_for_mode("infinite", "game"))
+        self.assertEqual(mode_change_policy("creative", "brutal")[0], "deny")
+
+    def test_keep_inventory_off_drops_items(self):
+        g = self.g(keep_inventory="off")
+        g.inventory.add("wood", 5)
+        n0 = len(g.world.drops)
+        g._die()
+        self.assertEqual(g.inventory.count("wood"), 0)
+        self.assertGreater(len(g.world.drops), n0)
+
+    def test_tnt(self):
+        g = self.g()
+        w = g.world
+        p = g.player
+        tx, ty = int(p.x // 32) + 5, int(p.y // 32)
+        for dx in (-1, 0, 1, 2):
+            o = w.obj_at(tx + dx, ty)
+            if o is not None:
+                w.remove_object(o)
+        t = w.place("tnt", tx, ty)
+        w.place("chair", tx + 1, ty)
+        g.ignite_tnt(t)
+        for _ in range(40):
+            g.update_tnt(0.1)
+        self.assertIsNone(w.obj_at(tx, ty))
+        self.assertIsNone(w.obj_at(tx + 1, ty))
+        g2 = self.g(tnt="off")
+        w2 = g2.world
+        for dx in (-1, 0, 1, 2):
+            o = w2.obj_at(tx + dx, ty)
+            if o is not None:
+                w2.remove_object(o)
+        t2 = w2.place("tnt", tx, ty)
+        w2.place("chair", tx + 1, ty)
+        g2.ignite_tnt(t2)
+        for _ in range(40):
+            g2.update_tnt(0.1)
+        self.assertIsNotNone(w2.obj_at(tx + 1, ty))
+
+    def test_ghost(self):
+        g = self.g(mode="brutal")
+        g._die()
+        g.become_ghost()
+        self.assertFalse(g.dead)
+        self.assertTrue(g.ghost)
+        before = list(g.inventory.slots)
+        g.use_selected()
+        self.assertEqual(before, g.inventory.slots)
+
+    def test_reality(self):
+        g = self.g()
+        self.assertTrue(g.reality_allowed())
+        g.reality_set_spawn()
+        self.assertEqual(g.respawn_point(), g.custom_spawn)
+        g.reality_set_weather("rain")
+        self.assertEqual(g.weather_id(), "rain")
+        g.reality_lock_day(True)
+        t = g.time
+        g.update(0.5, 0, 0)
+        self.assertEqual(g.time, t)
+        g2 = Game.from_save(g.to_save())
+        self.assertEqual(tuple(g2.custom_spawn), tuple(g.custom_spawn))
+        self.assertFalse(self.g(mode="brutal").reality_allowed())
+
+    def test_day_and_needs(self):
+        from game import config as C
+        self.assertEqual(C.DAY_LENGTH, 1440.0)
+        self.assertAlmostEqual(100.0 / C.HUNGER_DECAY, 2880.0)
+
+    def test_deep_sleep(self):
+        from game import config as C
+        g = self.g()
+        p = g.player
+        p.moving = False
+        self.assertFalse(g._deep_sleep_tick(C.DEEP_SLEEP_IDLE - 1))
+        self.assertTrue(g._deep_sleep_tick(2))
+        h = p.hunger
+        g._update_survival(100.0)
+        self.assertEqual(p.hunger, h)
+        p.moving = True
+        self.assertFalse(g._deep_sleep_tick(0.1))
+        g.deep_sleep["used"] = C.DEEP_SLEEP_FREE
+        p.moving = False
+        self.assertFalse(g._deep_sleep_tick(C.DEEP_SLEEP_IDLE + 1))   # hak yok
+        g.equipment["sleepbag"] = ["sleeping_bag", 1, 7]
+        g.deep_sleep["idle"] = 0
+        self.assertTrue(g._deep_sleep_tick(C.DEEP_SLEEP_IDLE + 1))
+        self.assertEqual(g.equipment["sleepbag"][2], 6)
+
+    def test_mana_and_skills(self):
+        g = self.g()
+        self.assertEqual(g.player.mana, 100.0)
+        g.add_xp(200)
+        self.assertGreater(g.skill_points(), 0)
+        self.assertTrue(g.learn_skill("hardy"))
+        self.assertEqual(g.player.max_health, 110.0)
+        self.assertTrue(g.learn_skill("strength"))
+        self.assertAlmostEqual(g.skill_stat("dmg"), 0.08)
+        g2 = Game.from_save(g.to_save())
+        self.assertEqual(g2.skill_rank("hardy"), 1)
+        self.assertEqual(g2.player.max_health, 110.0)
+
+    def test_shallow_water(self):
+        from game.biomes import WATER
+        g = self.g()
+        w = g.world
+        p = g.player
+        found = None
+        for r in range(4, 120):
+            for dx in range(-r, r + 1, 2):
+                for dy in (-r, r):
+                    tx, ty = int(p.x // 32) + dx, int(p.y // 32) + dy
+                    if w.tile_at(tx, ty) == WATER and w.is_shallow(tx, ty):
+                        found = (tx, ty)
+                        break
+                if found:
+                    break
+            if found:
+                break
+        if found:
+            self.assertFalse(w.tile_blocked(*found) and w.obj_at(*found) is None)
+
+    def test_audio_channels(self):
+        from game.audio_map import channel_of
+        self.assertEqual(channel_of("amb_wolf"), "hostile")
+        self.assertEqual(channel_of("amb_cow"), "friendly")
+        self.assertEqual(channel_of("amb_apoc_wind"), "ambient")
+        self.assertEqual(channel_of("ambient_day"), "ambient")
+        self.assertEqual(channel_of("music_calm"), "music")
+        self.assertEqual(channel_of("thunder"), "weather")
+        for n in ("thunder", "heal", "ambient_day", "ambient_night", "ambient_cave", "music_calm", "tnt"):
+            path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "assets",
+                                "sounds" if n != "tnt" else "sprites", n + (".wav" if n != "tnt" else ".png"))
+            self.assertTrue(os.path.exists(path), n)
+
+    def test_context_action(self):
+        g = self.g()
+        g.inventory.slots[0] = ["cooked_meat", 2]
+        g.hotbar_index = 0
+        self.assertIn(g.context_action(), ("use", "attack"))
+        g.inventory.slots[0] = None
+        self.assertIn(g.context_action(), ("attack", "gather", "interact"))
+
+
 if __name__ == "__main__":
     unittest.main()

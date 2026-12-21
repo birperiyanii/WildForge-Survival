@@ -6,7 +6,6 @@ import zlib
 
 from .biomes import BIOMES, MARSH, WATER
 
-from . import config as C
 
 # Durum tanımları. dur=None -> tedavi edilene kadar sürer.
 CONDITIONS = {

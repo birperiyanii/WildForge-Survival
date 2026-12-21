@@ -7,7 +7,7 @@ from .recipes import STATIONS
 from .equipment import _reg_item, _reg_recipe
 from .farming import CROPS
 from .fishing import FISH
-from .archaeology import ARTIFACTS, DISPLAYS
+from .archaeology import ARTIFACTS
 from . import npcs
 
 PRODUCE = {  # ürün: (ad, açlık, su, besin, değer, açıklama)

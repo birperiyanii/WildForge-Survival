@@ -197,7 +197,7 @@ MULTI_KEYS = ("start_biomes",)          # birden çok değer seçilebilen ayarla
 CATEGORIES = (
     ("basic", "Temel", ("difficulty", "needs_rate", "hunger_rate", "thirst_rate", "resources", "start_kit",
                         "start_coins", "start_time", "start_season", "map_reveal")),
-    ("rules", "Dünya Kuralları", ("creatures", "weather_freq", "seasons", "world_events", "villages", "day_cycle",
+    ("rules", "Dünya Kuralları", ("creatures", "weather_freq", "seasons", "world_events", "day_cycle",
                                    "time_speed", "nights", "bosses", "hostile_opt", "needs_opt", "tame_speed")),
     ("hard", "Zorluk", ("temp_effects", "hazards", "boss_diff")),
     ("game", "Oyun Kuralları", ("fire_spread", "tnt", "mob_loot", "natural_regen", "sleep_skip",
@@ -222,7 +222,7 @@ HIDE_IN = {
     "infinite": set(),
     "custom": set(),
 }
-CUSTOM_ONLY = set(WORLDGEN_KEYS) - {"villages"}   # v0.6.0 PDF: köy anahtarı her modda                    # yalnız Özelleştirilmiş Dünya penceresinde   # yalnız Özelleştirilmiş Dünya modunda
+CUSTOM_ONLY = set(WORLDGEN_KEYS)   # v1.0.0.3.4: kullanıcı kararı, köy ayarı yalnız Özelleştirilmiş Dünya'da (PDF'teki "her modda" yerine)                    # yalnız Özelleştirilmiş Dünya penceresinde   # yalnız Özelleştirilmiş Dünya modunda
 
 
 def options_for_mode(mode, cat=None):

@@ -4,7 +4,7 @@ yön tuşlu sanal çubuk, düzenlenebilir tuş yerleşimi."""
 import math
 
 from kivy.clock import Clock
-from kivy.graphics import Color, Rectangle, Triangle, Ellipse, Line, PushMatrix, PopMatrix, Rotate
+from kivy.graphics import Color, Rectangle, Triangle, Ellipse, PushMatrix, PopMatrix, Rotate
 from kivy.graphics.texture import Texture
 from kivy.metrics import dp, sp
 from kivy.uix.behaviors import ButtonBehavior

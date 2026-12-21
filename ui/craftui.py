@@ -281,10 +281,19 @@ class CraftBrowser(BoxLayout):
         self.btn_make.bind(on_release=lambda *a: self.make())
         # v1.0.0.3.4: adet satırı kendi satırında, Üret v1.0.0.3'teki gibi tam genişlikte altında.
         # (Sabit dp genişlikler dar ayrıntı kutusunda Üret düğmesini kutunun dışına itiyordu.)
+        # v1.0.0.3.4: çantada üretim kuyruğu kartın içinde (simgeler + kalan süre)
+        self.q_row = BoxLayout(size_hint_y=None, height=dp(28), spacing=dp(3))
+        if compact:
+            dbox.add_widget(self.q_row)
         self.count_row = BoxLayout(size_hint_y=None, height=dp(38), spacing=dp(6))
-        self.btn_count_down = flat_button("−", style="wood", size_hint_x=0.3)
-        self.count_label = Label(text="1x", color=TEXT_LIGHT, bold=True, size_hint_x=0.4)
-        self.btn_count_up = flat_button("+", style="wood", size_hint_x=0.3)
+        self.btn_count_down = flat_button("−", style="green", size_hint_x=0.26)   # referans: yeşil −/+
+        self.count_label = Label(text="1x", color=TEXT_LIGHT, bold=True, size_hint_x=0.48)
+        with self.count_label.canvas.before:
+            Color(0.16, 0.09, 0.04, 0.9)
+            self._cnt_bg = Rectangle()
+        self.count_label.bind(pos=lambda w, v: setattr(self._cnt_bg, "pos", (w.x + dp(3), w.y)),
+                              size=lambda w, v: setattr(self._cnt_bg, "size", (w.width - dp(6), w.height)))
+        self.btn_count_up = flat_button("+", style="green", size_hint_x=0.26)
         self.btn_count_down.bind(on_release=lambda *a: self._set_count(self.craft_count - 1))
         self.btn_count_up.bind(on_release=lambda *a: self._set_count(self.craft_count + 1))
         self.count_row.add_widget(self.btn_count_down)
@@ -308,7 +317,7 @@ class CraftBrowser(BoxLayout):
         self._top.height = 44 * k
         self.search.height = 44 * k
         self._gap.height = 6 * k
-        self._tabs.height = 72 * k
+        self._tabs.height = 70 * k
         self.search.font_size = 18 * k
         self.search.padding = (44 * k, (44 * k - 18 * k * 1.25) / 2, 10 * k, 0)
         refresh_input(self.search)
@@ -328,8 +337,9 @@ class CraftBrowser(BoxLayout):
         self.d_text.font_size = 14 * k
         self.btn_make.height = 44 * k
         self.btn_make.font_size = 20 * k
-        self.count_row.height = 38 * k
+        self.count_row.height = 44 * k
         self.count_row.spacing = 6 * k
+        self.q_row.height = 28 * k
         for w_ in (self.btn_count_down, self.btn_count_up):
             w_.font_size = 20 * k
         self.count_label.font_size = 18 * k

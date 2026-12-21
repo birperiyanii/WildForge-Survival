@@ -16,14 +16,13 @@ from kivy.uix.screenmanager import Screen
 from kivy.uix.scrollview import ScrollView
 from kivy.uix.widget import Widget
 
-from game.modes import MODES, MODE_ORDER
-from game.net.session import (HostSession, ClientSession, MP_MODES, MP_BLOCKED, PERM_KEYS, PERM_NAMES,
-                              mp_allowed)
+from game.modes import MODES
+from game.net.session import HostSession, ClientSession, MP_BLOCKED, PERM_KEYS, PERM_NAMES, mp_allowed
 from game.net.protocol import LAN_PORT, RELAY_PORT
-from ui.frontend import menu_layer, wood_box, wood_input, icon_in, MODE_ICON
+from ui.frontend import menu_layer, wood_box, wood_input, MODE_ICON
 from ui.hud import panel_bg, PANEL_BORDER
 from ui.sprites import ui_path
-from ui.theme import IconButton, Plate, title, CREAM, GOLD, MUTED
+from ui.theme import IconButton, title, CREAM, GOLD, MUTED
 
 QUICK = ("Buraya gel!", "Yardım et!", "Dikkat, düşman!", "Teşekkürler :)", "Hadi gidelim", "Tamam", "Bekle biraz",
          "Kaynak buldum!")

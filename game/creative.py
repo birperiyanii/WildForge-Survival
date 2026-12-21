@@ -546,7 +546,6 @@ class CreativeMixin:
     def creative_spawn_npc(self, prof, x, y):
         """NPC mevcut köy ve yapay zekâ sistemini kullanır: en yakın köye kayıtlıdır, evi yerleştirildiği yerdir."""
         from .npcs import NPC, PROFS, new_npc
-        from .villages import village_at, VCELL
         if prof not in PROFS:
             return None
         vid = self._nearest_vid(x, y)

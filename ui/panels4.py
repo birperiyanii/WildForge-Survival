@@ -2,7 +2,6 @@
 yardımcı yetenekler, binek, çanta, isim). Bütün düğmeler tek dokunuşla çalışır (uitest ile denetlenir)."""
 
 from kivy.clock import Clock
-from kivy.graphics import Color, Rectangle
 from kivy.metrics import dp, sp
 from kivy.uix.boxlayout import BoxLayout
 from kivy.uix.gridlayout import GridLayout
@@ -13,8 +12,8 @@ from kivy.uix.textinput import TextInput
 from kivy.uix.widget import Widget
 
 from game.items import ITEMS
-from game.npcs import PROFS, PERSONALITIES, tier, TIER_NAMES, buy_price, sell_price, will_buy, COIN
-from game.ecosystem import (eco, CMD_NAMES, HELPER_NAMES, CAT_NAMES, DIET_NAMES, TAME_NAMES, display_name)
+from game.npcs import PROFS, tier, TIER_NAMES, buy_price, sell_price, will_buy, COIN
+from game.ecosystem import eco, CMD_NAMES, HELPER_NAMES
 from game.villages import STYLES, COMMUNITIES
 from .hud import SlotView, flat_button, Bar, TEXT_LIGHT
 from .panels import BasePanel, title_label, GOLD_TXT

@@ -7,7 +7,6 @@ kurallarıyla çalıştırılır. Host misafire 15 Hz durum, 2.5 Hz dünya fark�
 Kivy'den bağımsızdır; arayüz her karede poll() çağırır."""
 
 import math
-import random
 import secrets
 import string
 import threading

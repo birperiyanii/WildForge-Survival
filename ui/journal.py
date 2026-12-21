@@ -15,9 +15,8 @@ from kivy.uix.widget import Widget
 from game.biomes import BIOMES
 from game.entities import SPECS
 from game.items import ITEMS, CATEGORY_ORDER
-from .craftui import IconTab, search_input
+from .craftui import search_input
 from .hud import flat_button, panel_bg, TEXT_LIGHT
-from .panels import BasePanel
 from .pause import RefPanel
 from .sprites import MAP_COLORS, ui_path
 
@@ -579,7 +578,7 @@ class JournalPanel(RefPanel):
         self.sv.add_widget(grid)
 
     def _t_creatures(self, keep):
-        from game.ecosystem import eco, CAT_NAMES, TAME_NAMES
+        from game.ecosystem import eco, CAT_NAMES
         j = self.game.journal
         sp_ = self.screen.sprites
         n = len(j["creatures"])

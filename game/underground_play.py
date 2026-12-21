@@ -6,8 +6,7 @@ tehlikeleri, taşınan ışık, maden arabası ve harita işaretleri."""
 import math
 
 from . import config as C
-from .biomes import (CAVE_WALLS, CAVE_FLOOR, DIRT_FLOOR, ANCIENT_FLOOR, SECRET_WALL, GAS_FLOOR, CRACKED, RUBBLE,
-                     ICE, BIOMES, WATER, DEEP, DEEP_FLOOR, CRYSTAL_FLOOR, MYCEL)
+from .biomes import (CAVE_WALLS, CAVE_FLOOR, DIRT_FLOOR, ANCIENT_FLOOR, SECRET_WALL, GAS_FLOOR, CRACKED, RUBBLE, WATER, DEEP, DEEP_FLOOR, CRYSTAL_FLOOR, MYCEL)
 from .config import TILE
 from .items import ITEMS
 from .nature import NATURE

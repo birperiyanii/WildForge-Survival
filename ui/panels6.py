@@ -1,7 +1,6 @@
 """v0.5.1: dünya özelleştirme, kayıtlı dünya düzenleme (ad + ayar) ve sikke marketi pencereleri.
 Menüde de açıldıkları için oyun ekranına bağlı değildirler (yalnızca app gerekir)."""
 
-from kivy.clock import Clock
 from kivy.graphics import Color, Rectangle
 from kivy.metrics import dp, sp
 from kivy.uix.boxlayout import BoxLayout
@@ -13,8 +12,7 @@ from kivy.uix.textinput import TextInput
 from kivy.uix.widget import Widget
 
 from game.items import ITEMS
-from game.modes import (CUSTOM, CUSTOM_DEFAULTS, ALL_OPTIONS, PRESET_KEYS, WORLD_KEYS, EDIT_KEYS, MODES, MODE_ORDER,
-                        MULTI_KEYS, CATEGORIES, options_for_mode)
+from game.modes import CUSTOM_DEFAULTS, ALL_OPTIONS, PRESET_KEYS, MODES, MULTI_KEYS, CATEGORIES, options_for_mode
 
 CAT_HELP = {
     "basic": "Zorluk, ihtiyaçlar, kaynaklar, başlangıç seti, saat, mevsim ve harita.",

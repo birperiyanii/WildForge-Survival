@@ -5,9 +5,7 @@ NPC'ler serbest konuşan yapay zekâ değildir: önceden tanımlı, bağlama (sa
 oyuncunun evcil hayvanları, bölgedeki av baskısı) göre seçilen satırlar kullanılır."""
 
 import math
-import random
 
-from .config import TILE
 
 # ------------------------------------------------------------------------------------------ ekonomi
 COIN = "coin"
@@ -325,7 +323,6 @@ def make_quest(g, npc, lay, rng):
         elif typ == "water":
             q["desc"] = "Köy tarlasındaki %d ekini su dolu kaseyle sula." % n
         elif typ == "visit":
-            from .biomes import BIOMES
             # yakındaki keşfedilmemiş bir noktayı haritada işaretle
             ang = rng.uniform(0, math.tau)
             dist = rng.randint(60, 110)

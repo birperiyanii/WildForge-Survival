@@ -15,10 +15,10 @@ from .inventory import Inventory
 from .items import ITEMS, name as item_name, is_consumable
 from .recipes import RECIPES, RECIPE_BY_ID, STATIONS, MAX_QUEUE
 from .mods import validate_world_mods, recipes_for_world
-from .world import World, OBJ_SPECS, REGROW, STRUCTURES, STORAGE, ROTATABLE, BUSH_KINDS
+from .world import World, OBJ_SPECS, REGROW, STRUCTURES, STORAGE, BUSH_KINDS
 from .nature import NATURE
 from .underground_play import UndergroundMixin
-from .equipment import new_meta, RARITY, POTIONS
+from .equipment import new_meta, RARITY
 from .combat import CombatMixin
 from .bosses import BossMixin
 from .actors import ActorMixin
@@ -27,7 +27,7 @@ from .pets import PetMixin
 from .village_life import VillageMixin
 from . import items_v050 as _items_v050     # noqa: F401  (v0.5.0 eşya/tarif kaydı)
 from .seasons import SeasonMixin
-from .farming import FarmMixin, CROPS, FARM_ANIMALS
+from .farming import FarmMixin, FARM_ANIMALS
 from .creative import CreativeMixin
 from .petgear import PetGearMixin
 from .character import CharacterMixin

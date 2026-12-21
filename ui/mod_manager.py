@@ -6,12 +6,11 @@ from kivy.clock import Clock
 from kivy.metrics import dp, sp
 from kivy.uix.boxlayout import BoxLayout
 from kivy.uix.label import Label
-from kivy.uix.scrollview import ScrollView
 
 from game.mods import ModError, example_mods, fetch_catalog, fetch_package
 from .hud import panel_bg
 from .sidepanel import SidePanel, note
-from .theme import IconButton, CREAM, GOLD, MUTED
+from .theme import IconButton, CREAM, MUTED
 
 
 class ModManagerPanel(SidePanel):

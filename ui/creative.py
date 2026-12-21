@@ -19,8 +19,8 @@ from game.config import TILE
 from game.items import ITEMS
 from game.npcs import PROFS
 from .hud import flat_button, TEXT_LIGHT
-from .panels import BasePanel, title_label
-from .sprites import MAP_COLORS, ui_path
+from .panels import BasePanel
+from .sprites import ui_path
 
 TABS = (("inv", "Envanter"), ("tools", "Araçlar"), ("time", "Zaman ve Hava"), ("life", "Canlılar ve NPC"),
         ("gen", "Uçuş ve Geçmiş"))
@@ -142,7 +142,6 @@ class CreativePanel(ModalView):
         self.place(Image(source=ui_path("ui_ic_sparkle"), allow_stretch=True), 66, 54, 48, 48)
         ban = Widget()
         self.place(ban, 434, 50, 412, 60)
-        from kivy.graphics import Line
         with ban.canvas:                                   # başlık levhası: koyu ahşap + bronz kenar + perçinler
             Color(0x9E / 255., 0x6E / 255., 0x38 / 255., 1)
             b_out = Rectangle()

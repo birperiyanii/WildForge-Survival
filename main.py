@@ -20,28 +20,21 @@ from kivy.graphics import Color, Rectangle
 from kivy.metrics import dp, sp
 from kivy.uix.boxlayout import BoxLayout
 from kivy.uix.floatlayout import FloatLayout
-from kivy.uix.gridlayout import GridLayout
 from kivy.uix.label import Label
 from kivy.uix.screenmanager import ScreenManager, Screen, NoTransition
-from kivy.uix.scrollview import ScrollView
-from kivy.uix.textinput import TextInput
 from kivy.uix.widget import Widget
 
 from game import config as C
 from game.game_state import Game, HOTBAR
 from game.items import ITEMS
-from game.modes import MODES, MODE_ORDER
+from game.modes import MODES
 from game.worlds import WorldStore
-from ui.hud import (Joystick, StatBars, SlotView, round_button, flat_button, panel_bg, TEXT_LIGHT)
-from kivy.graphics import Color, Rectangle
-from ui.panels import (InventoryPanel, CraftPanel, ChestPanel, PauseMenu, DeathPanel, CampfirePanel,
-                       HealthPanel, title_label, GOLD_TXT)
+from ui.hud import SlotView, panel_bg
+from ui.panels import InventoryPanel, CraftPanel, ChestPanel, PauseMenu, DeathPanel, CampfirePanel, HealthPanel
 from ui.panels2 import MapPanel, JournalPanel
-from ui.panels3 import EquipPanel, ForgePanel
-from ui.hud import HoldButton
 from ui.build import BuildBar
 from ui.renderer import WorldView
-from ui.sprites import Sprites, PS, ui_path
+from ui.sprites import Sprites
 from ui.theme import register_fonts, IconButton, Plate
 from ui.hud2 import StatIcons, MiniMap, DpadJoystick, LayoutEditor, default_layout, BASE_SIZE, BOX_SIZE
 from ui.frontend import MenuScreen, EnterScreen, AboutScreen, LoadingScreen, OptionsPanel
@@ -1382,7 +1375,6 @@ class WildForgeApp(App):
 
     def ambience(self, game):
         """v1.0.0.3.4 ambiyans ve arka plan müziği döngüleri (kanal düzeyleri Ayarlar > Ses'ten ayrı ayrı)."""
-        from game.audio_map import volume_for
         want = None
         if game is not None and not game.dead:
             if getattr(game, "depth", 0) > 0:

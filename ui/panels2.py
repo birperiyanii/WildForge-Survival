@@ -7,17 +7,9 @@ from kivy.uix.boxlayout import BoxLayout
 from kivy.uix.button import Button
 from kivy.uix.modalview import ModalView
 from kivy.uix.gridlayout import GridLayout
-from kivy.uix.label import Label
-from kivy.uix.scrollview import ScrollView
-from kivy.uix.slider import Slider
 from kivy.uix.widget import Widget
 
-from game.biomes import BIOMES
 from game.config import TILE
-from game.entities import SPECS
-from game.items import ITEMS, CATEGORY_NAMES, CATEGORY_ORDER
-from .hud import flat_button, TEXT_LIGHT
-from .panels import BasePanel, title_label
 from .pause import RefPanel
 from .sprites import MAP_COLORS, ui_path
 
@@ -475,7 +467,7 @@ class MapPanel(RefPanel):
             self.mode = None
             self.btn_mark.text = self.btn_mark.lbl.text = "İşaret Koy"
             self.btn_mark.lbl.color = (0.96, 0.86, 0.72, 1)
-            self.set_mode(None) if False else self._refresh_mode()
+            self._refresh_mode()
         elif self.mode == "tp":                      # v1.0.0.3.4 Yaratıcı: haritadan ışınlan
             self.mode = None
             self._refresh_mode()
@@ -661,32 +653,4 @@ class MapPanel(RefPanel):
 from .journal import JournalPanel  # noqa: E402,F401  (v0.5.1: yeni günlük ui/journal.py)
 
 
-class GameSettingsPanel(BasePanel):
-    def __init__(self, screen, app, **kw):
-        kw.setdefault("size_hint", (0.6, 0.8))
-        self.app = app
-        super().__init__(screen, **kw)
-        s = app.settings
-        self.root_box.add_widget(title_label("Ayarlar"))
-        row = BoxLayout(size_hint_y=None, height=dp(48), spacing=dp(10))
-        row.add_widget(Label(text="Ses düzeyi", size_hint_x=0.35, color=TEXT_LIGHT, font_size=sp(15)))
-        sl = Slider(min=0, max=1, value=s["volume"])
-        sl.bind(value=lambda w, v: app.set_setting("volume", round(v, 2)))
-        row.add_widget(sl)
-        self.root_box.add_widget(row)
-        for key, label in (("show_fps", "FPS göstergesi"), ("big_buttons", "Büyük dokunmatik düğmeler"),
-                           ("left_handed", "Sol el düzeni (butonlar solda)")):
-            b = flat_button("", style="wood", size_hint_y=None, height=dp(46))
-            self._label(b, key, label)
-            b.bind(on_release=lambda btn, k=key, lb=label: (app.set_setting(k, not app.settings[k]), self._label(btn, k, lb)))
-            self.root_box.add_widget(b)
-        self.root_box.add_widget(Label(text="Düğme ayarları oyuna dönünce uygulanır.", font_size=sp(12),
-                                       size_hint_y=None, height=dp(20), color=(0.8, 0.75, 0.6, 1)))
-        self.root_box.add_widget(Widget())
-        self.root_box.add_widget(self.close_row())
 
-    def _label(self, b, key, label):
-        on = self.app.settings[key]
-        b.text = "%s: %s" % (label, "Açık" if on else "Kapalı")
-        nm = "ui_btn" if on else "ui_btn_wood"
-        b.background_normal = ui_path(nm)

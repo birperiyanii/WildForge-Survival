@@ -228,9 +228,9 @@ class TestMining(unittest.TestCase):
 
     def test_09_pickaxe_and_durability(self):
         g = game_in_cave(1)
-        obj = put(g, ORE_KIND["iron_ore"])
+        obj = put(g, ORE_KIND["copper_ore"])               # v1.0.0.3.4: taş kazma 1. seviye cevheri kazar
         g._interact_object(obj)
-        self.assertEqual(obj["hp"], ORES["iron_ore"]["hp"])           # elle olmaz
+        self.assertEqual(obj["hp"], ORES["copper_ore"]["hp"])         # elle olmaz
         equip(g, "pickaxe")
         dur0 = g.inventory.slots[g.hotbar_index][2]
         hits = 0
@@ -238,7 +238,7 @@ class TestMining(unittest.TestCase):
             g.player.action_cd = 0
             g._interact_object(obj)
             hits += 1
-        self.assertEqual(hits, math.ceil(ORES["iron_ore"]["hp"] / ITEMS["pickaxe"]["power"]))
+        self.assertEqual(hits, math.ceil(ORES["copper_ore"]["hp"] / ITEMS["pickaxe"]["power"]))
         self.assertEqual(g.inventory.slots[g.hotbar_index][2], dur0 - hits)
 
     def test_10_veins_cluster(self):
@@ -258,6 +258,9 @@ class TestMining(unittest.TestCase):
         equip(g, "pickaxe")
         obj = put(g, ORE_KIND["gold_ore"])
         oid = obj["id"]
+        g._interact_object(obj)
+        self.assertEqual(obj["hp"], ORES["gold_ore"]["hp"])           # v1.0.0.3.4: altın bronz kazma ister
+        equip(g, "steel_pickaxe")
         while oid in g.world.objects:
             g.player.action_cd = 0
             g._interact_object(obj)

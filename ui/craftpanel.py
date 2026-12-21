@@ -7,7 +7,6 @@ CraftBrowser'dan gelir (çantadaki kısa üretimle aynı)."""
 from kivy.clock import Clock
 from kivy.uix.boxlayout import BoxLayout
 from kivy.uix.label import Label
-from kivy.uix.boxlayout import BoxLayout
 from kivy.uix.image import Image
 
 from game.items import ITEMS

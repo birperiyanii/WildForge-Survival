@@ -5,7 +5,7 @@ from kivy.uix.label import Label
 
 from game.skills import BRANCHES, SKILLS, MAX_RANK, xp_for
 from ui.sidepanel import SidePanel, note
-from ui.theme import IconButton, CREAM, MUTED
+from ui.theme import IconButton, CREAM
 
 
 class SkillPanel(SidePanel):

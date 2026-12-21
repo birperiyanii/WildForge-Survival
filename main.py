@@ -155,7 +155,7 @@ class GameScreen(Screen):
         self._block_taps = []
         self.btn_block.bind(on_press=lambda *a: self._block_press())
         self._ctx = "attack"
-        self._ctx_t = 0.0
+        self._ctx_timer = 0.0
         self._ctx_used = False
         from ui.hud import BagSlot
         # v1.0.0.3.4: İnşa Et alt barın en solunda, çanta gibi bara bağlı ve diğer yuvalarla aynı boyda
@@ -526,22 +526,14 @@ class GameScreen(Screen):
             self.game.dodge(*self._move_vec())
 
     def _update_context(self, dt):
-        """Tek eylem düğmesinin görevi (Vur / Topla / Kullan) öndeki hedefe göre hızla değişir."""
+        """Tek eylem düğmesinin görevi (Vur / Topla / Kullan) öndeki hedefe göre hızla değişir. Yazıyı _update_hud
+        koyar (Konuş, Hasat, Bin gibi özel görevler önce gelir)."""
         g = self.game
-        self._ctx_t -= dt
-        if g is None or self._ctx_t > 0 or self.app.settings.get("split_use", False):
+        self._ctx_timer = getattr(self, "_ctx_timer", 0.0) - dt
+        if g is None or self._ctx_timer > 0 or self.app.settings.get("split_use", False):
             return
-        self._ctx_t = 0.12
-        from ui.i18n import t as _t
-        if g.build is not None:
-            ctx, lbl, ic = "build", ("Kaldır" if g.build.get("remove") else "Yerleştir"), "build"
-        else:
-            ctx = g.context_action()
-            lbl, ic = g.CTX_LABELS[ctx], g.CTX_ICONS[ctx]
-        self._ctx = ctx
-        if self.btn_act.text != _t(lbl):
-            self.btn_act.text = _t(lbl)
-            self.btn_act.icon = ic
+        self._ctx_timer = 0.12
+        self._ctx = "build" if g.build is not None else g.context_action()
 
     def _controls(self):
         from ui.inputmap import bindings, pressed
@@ -962,13 +954,21 @@ class GameScreen(Screen):
                       "aquarium": "Al", "pedestal": "Al"}.get(k_)
                 if lb and not (lb == "Al" and not ob["data"].get("item")):
                     label = lb
-            if label == "Vur / Topla" and getattr(g, "mount", None) is None:
+            if label == "Vur / Topla" and not self.app.settings.get("split_use", False):
+                ctx = getattr(self, "_ctx", "attack")         # v1.0.0.3.4 tek eylem düğmesi
+                label = g.CTX_LABELS.get(ctx, "Vur")
+                ic = g.CTX_ICONS.get(ctx, "sword")
+                if self.btn_act.icon != ic:
+                    self.btn_act.icon = ic
+            if label in ("Vur / Topla", "Vur", "Topla") and getattr(g, "mount", None) is None:
                 fx_, fy_ = g.front_point(20)
                 pa = g.animals.nearest_to_point(fx_, fy_, 30, pets=True)
                 if pa is not None and pa.pet:
                     label = pa.pet["name"]
                     if hasattr(g, "animal_product_ready") and g.animal_product_ready(pa):
                         label = "Ürün Topla"
+            from ui.i18n import t as _t
+            label = _t(label)
             if self.btn_act.text != label:
                 self.btn_act.text = label
         self.minimap.update(g, 1 / 30.0)

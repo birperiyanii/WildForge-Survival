@@ -1282,10 +1282,17 @@ class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, Villa
         info = ITEMS.get(it) if it else None
         usable = bool(info and (info.get("potion") or is_consumable(it) or info.get("scroll") or info.get("use")
                                 or info["cat"] == "placeable"))
+        if self.npc_in_front() is not None or self.fishing or self.boat is not None or self.mount is not None:
+            return "interact"                     # konuş / olta / tekne / binek: eylem tuşunun kendi görevi
+        f = self.front_farmland()
+        if f is not None and f["data"].get("crop"):
+            return "gather"
         fx, fy = self.front_point(20)
         enemy = self.animals.nearest_to_point(fx, fy, 34)
         if enemy is not None and not enemy.pet:
             return "attack"
+        if enemy is not None and enemy.pet:
+            return "interact"
         if usable:
             return "use"
         obj = self.find_target_object()

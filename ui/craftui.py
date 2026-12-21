@@ -1,6 +1,7 @@
 """v0.5.1 üretim tarayıcısı: arama kutusu, kategori sekmeleri, tarif listesi ve ayrıntı kutusu.
 Çantanın sağ tarafında (kısa hâli) ve ayrıntılı Üretim penceresinde (kuyruk + istasyon süzgeci) kullanılır."""
 
+from .i18n import fold
 from kivy.graphics import Color, Rectangle
 from kivy.metrics import dp, sp
 from kivy.uix.behaviors import ButtonBehavior
@@ -356,7 +357,7 @@ class CraftBrowser(BoxLayout):
 
     def recipes(self):
         g = self.game
-        q = self.search.text.strip().lower()
+        q = fold(self.search.text.strip())
         out = []
         order = {"ok": 0, "queue": 1, "materials": 2, "station": 3}
         for r in g.recipes:
@@ -373,8 +374,8 @@ class CraftBrowser(BoxLayout):
                 continue
             if self.only_ok and st != "ok":
                 continue
-            name = ITEMS[r["out"]]["name"].lower()
-            if q and q not in name and not any(q in ITEMS[i]["name"].lower() for i in r["needs"]):
+            name = fold(ITEMS[r["out"]]["name"])
+            if q and q not in name and not any(q in fold(ITEMS[i]["name"]) for i in r["needs"]):
                 continue
             out.append((order.get(st, 5), name, r, st))
         out.sort(key=lambda x: (x[0], x[1]))

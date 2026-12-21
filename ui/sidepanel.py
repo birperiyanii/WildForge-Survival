@@ -5,6 +5,7 @@ Solda temel düğmeler (sekmeler), sağda seçilen düğmenin içeriği. Ayarlar
 bu düzeni kullanır. Alt sınıf `TABS` ve `build_tab(key, add)` tanımlar; arama, bütün sekmelerdeki
 `search_text` taşıyan satırları süzer."""
 
+from .i18n import fold
 from kivy.clock import Clock
 from kivy.metrics import dp, sp
 from kivy.uix.boxlayout import BoxLayout
@@ -138,7 +139,7 @@ class SidePanel(ModalView):
             self.show(self.tab)
 
     def _on_search(self, text):
-        self.query = text.strip().lower()
+        self.query = fold(text.strip())
         if self._search_ev:
             self._search_ev.cancel()
         self._search_ev = Clock.schedule_once(lambda dt: self._apply_search(), 0.2)
@@ -154,7 +155,7 @@ class SidePanel(ModalView):
         for key, name, _ in self.TABS:
             rows = []
             self.build_tab(key, rows.append)
-            hits = [r for r in rows if q in (getattr(r, "search_text", "") or "").lower()]
+            hits = [r for r in rows if q in fold(getattr(r, "search_text", "") or "")]
             if not hits:
                 continue
             hd = Label(text="[b]%s[/b]" % t(name), markup=True, color=(1, 0.86, 0.45, 1),

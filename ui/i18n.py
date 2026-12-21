@@ -39,3 +39,8 @@ def lang():
 def t(text):
     tab = TABLES.get(_LANG[0])
     return tab.get(text, text) if tab else text
+
+
+def fold(s):
+    """v1.0.0.3.4: aramalar için Türkçe büyük/küçük harf eşleme ("İp" aranırken "ip" de bulunur)."""
+    return (s or "").replace("İ", "i").replace("I", "i").lower().replace("ı", "i").replace("i̇", "i")

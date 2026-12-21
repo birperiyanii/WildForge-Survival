@@ -51,6 +51,10 @@ class BasePanel(ModalView):
     def add_widget(self, widget, *args, **kwargs):
         frame = getattr(self, "_frame", None)
         if frame is not None and widget is not frame:
+            # ModalView içeriği ortalardı; çerçeve FloatLayout olduğundan konum ipucu olmayan öğe (0, 0)'da
+            # kalıyordu (çanta penceresi çerçevenin solundan taşıyordu). Eski davranış: ortala.
+            if not widget.pos_hint:
+                widget.pos_hint = {"center_x": 0.5, "center_y": 0.5}
             return frame.add_widget(widget, *args, **kwargs)
         return super().add_widget(widget, *args, **kwargs)
 
@@ -120,6 +124,10 @@ class InventoryPanel(BasePanel):
         self.btn_close = flat_button("Kapat", style="red")
         self.btn_close.bind(on_release=lambda *a: self.dismiss())
         put(self.btn_close, (1127, 15, 100, 38), 19)
+        # referansta üretim bölmesinin sol üstünde Sırala: çantayı türe göre dizer (hızlı erişim çubuğu korunur)
+        self.btn_sort = flat_button("Sırala", style="wood")
+        self.btn_sort.bind(on_release=lambda *a: self._sort())
+        put(self.btn_sort, (765, 15, 100, 38), 19)
         # geri bildirim satırı görselde yok: nesne korunur (testler/iç durum) ama ekranda gösterilmez
         self.status = Label(text="", markup=True)
         self.info = self.status
@@ -404,6 +412,12 @@ class InventoryPanel(BasePanel):
             return
         j = self.game.inventory.split(self.sel)
         self.status.text = "Yığın ikiye bölündü." if j is not None else "Bölmek için boş bir yuva gerekli."
+        self.refresh()
+
+    def _sort(self, *a):
+        self.game.inventory.sort(start=HOTBAR)   # hızlı erişim çubuğu korunur
+        self.sel = None
+        self.status.text = "Çanta sıralandı."
         self.refresh()
 
     def _use(self, *a):
@@ -900,4 +914,5 @@ class DeathPanel(ModalView):
 
 
 from .pause import PauseMenu  # noqa: E402,F401  (v0.5.1: görsel 2 birebir)
+from .healthui import HealthPanel  # noqa: E402,F401  (v0.5.1: görsel 4 birebir)
 from .craftpanel import CraftPanel  # noqa: E402,F401  (v0.5.1: referans görsel)

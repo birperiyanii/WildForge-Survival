@@ -3,6 +3,7 @@ Görevler (iki bölme, boş durum), Bölgeler (resimli kartlar), Canlılar (resi
 Koleksiyon (kategori süzgeci + ilerleme), Bitkiler/Balıklar/Eserler, Başarımlar (ilerleme çubuğu + durum),
 İstatistik."""
 
+from .i18n import fold
 from kivy.graphics import Color, Rectangle, Line
 from kivy.metrics import dp, sp
 from kivy.uix.behaviors import ButtonBehavior
@@ -448,8 +449,8 @@ class JournalPanel(RefPanel):
             pass
         else:
             evs.reverse()
-        q = self.q.lower()
-        evs = [e for e in evs if not q or q in e[2].lower()]
+        q = fold(self.q)
+        evs = [e for e in evs if not q or q in fold(e[2])]
         if not keep:
             srt = flat_button("En Yeni" if self.newest else "En Eski", style="wood",
                               font_size=sp(13), size_hint_x=None, width=dp(110))

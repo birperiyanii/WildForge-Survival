@@ -1681,8 +1681,16 @@ class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, Villa
     WALL_SIDE_NAMES = {None: "Otomatik", "s": "Güney kenarı", "w": "Batı kenarı", "n": "Kuzey kenarı",
                        "e": "Doğu kenarı", "sw": "L köşe (GB)", "se": "L köşe (GD)", "nw": "L köşe (KB)",
                        "ne": "L köşe (KD)", "c": "Orta"}
-    WALL_SIDE_NAMES = {"s": "güney kenarı", "w": "batı kenarı", "n": "kuzey kenarı", "e": "doğu kenarı",
-                       "c": "karo ortası"}
+
+    def wall_side_name(self, sd):
+        """v1.0.0.3.4: kenar adı (eskiden aynı sözlük iki kez tanımlanıp '?' gösteriyordu)."""
+        if sd in self.WALL_SIDE_NAMES:
+            return self.WALL_SIDE_NAMES[sd]
+        if sd and sd.startswith("x"):
+            return "Köşe direği"
+        if sd and all(c in "nswe" for c in sd):
+            return "Duvar (%s)" % "+".join({"n": "K", "s": "G", "w": "B", "e": "D"}[c] for c in sd)
+        return "Otomatik"
 
     def wall_side_for(self, tx, ty, rot):
         """v0.5.1: duvarın oturacağı kenar. rot 0 = otomatik: zemin döşeliyse zeminin bittiği kenara, zeminsiz
@@ -1691,6 +1699,17 @@ class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, Villa
         if sd:
             return sd
         return self.world.auto_wall_side(tx, ty)          # v1.0.0: köşede L, çaprazda direk
+
+    def placement_wall_side(self, tx, ty, rot):
+        """v1.0.0.3.4: yerleştirilecek duvarın kenarı ve 'tek başına' mı. Zeminsiz ve komşusuz duvar karo ortasında
+        asimetrik duruyordu: artık seçili karonun oyuncuya bakan kenarına oturur."""
+        side = self.wall_side_for(tx, ty, rot)
+        lone = side == "c" and rot % len(self.WALL_SIDES) == 0 and not any(self.world.wall_mask(tx, ty))
+        if lone:
+            p = self.player
+            dx, dy = p.x - (tx + 0.5) * TILE, p.y - (ty + 0.5) * TILE
+            side = ("e" if dx > 0 else "w") if abs(dx) > abs(dy) else ("n" if dy > 0 else "s")
+        return side, lone
 
     def build_rotate(self):
         if self.build is not None:
@@ -1799,8 +1818,11 @@ class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, Villa
             else:
                 self.inventory.remove(it, n)
         if kind == "wood_wall":
-            o = self.world.place(kind, tx, ty, rot, side=self.wall_side_for(tx, ty, rot))
-            if rot % len(self.WALL_SIDES) == 0:
+            side, lone = self.placement_wall_side(tx, ty, rot)
+            o = self.world.place(kind, tx, ty, rot, side=side)
+            if lone:
+                o["data"]["manual"] = True
+            elif rot % len(self.WALL_SIDES) == 0:
                 o["data"]["auto"] = True               # zemin değişince duvar kenarı da güncellenir
             else:
                 o["data"]["manual"] = True

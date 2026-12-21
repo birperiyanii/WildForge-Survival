@@ -462,10 +462,11 @@ class WorldView(Widget):
         pool.draw(sp.white, tx * TILE, ty * TILE, TILE, TILE, (rgba[0], rgba[1], rgba[2], 0.25))
         if kind == "wood_wall":                      # v0.5.1: duvarın oturacağı kenar önizlenir
             g = self.game
-            self._draw_wall(pool, tx, ty, g.wall_side_for(tx, ty, rot), rot % 2, rgba)
+            self._draw_wall(pool, tx, ty, g.placement_wall_side(tx, ty, rot)[0], rot % 2, rgba)
             return
         tex = self._piece_tex(kind, tx, ty, rot)
-        self._put(pool, tex, (tx + 0.5) * TILE, ty * TILE, rgba)
+        from game.world import FLIP_ROTATABLE
+        self._put(pool, tex, (tx + 0.5) * TILE, ty * TILE, rgba, flip=kind in FLIP_ROTATABLE and rot % 2 == 1)
 
     def _draw_wall(self, pool, tx, ty, side, rot, rgba=(1, 1, 1, 1), shake=0.0):
         """v0.5.1 duvar: ince (12 px) duvar, ya karonun bir kenarında (s/n/w/e) ya da ortasında. Ortadaki
@@ -624,7 +625,9 @@ class WorldView(Widget):
             off = round(math.sin(g.play_time * 2.2 + obj["tx"] * 0.9 + obj["ty"] * 0.4) * amp) * PS
             self._put(pool, tex, cx + off, by + 2, rgba)
         else:
-            self._put(pool, tex, cx, by + 2, rgba, lift=0)
+            from game.world import FLIP_ROTATABLE
+            flip = k in FLIP_ROTATABLE and obj.get("rot", 0) == 1
+            self._put(pool, tex, cx, by + 2, rgba, lift=0, flip=flip)
 
     def _draw_body(self, pool, p, f, tex, rgba, by, remote=False):
         """v0.5.0 karakter görünümü: gri tonlu katmanlar seçilen renklerle boyanır. Uzak oyuncu eski görünümü

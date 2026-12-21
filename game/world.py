@@ -103,6 +103,9 @@ STRUCTURES = {"campfire", "wood_floor", "wood_wall", "wood_door", "chest", "work
               "spike_trap", "bear_trap", "pressure_plate", "mech_door",
               "wood_fence", "feeder", "water_trough", "pet_bed"} | set(_equipment.STATION_DEFS) | V050_STRUCTS
 ROTATABLE = {"wood_wall", "wood_door", "bed"}
+# v1.0.0.3.4: mobilyalar da döndürülebilir (yönü değişir, ayna görünüm)
+FLIP_ROTATABLE = {"table", "chair", "shelf", "chest", "workbench", "feeder", "water_trough", "pet_bed", "lamp"}
+ROTATABLE |= FLIP_ROTATABLE
 STORAGE = {"chest": 12, "shelf": 4}
 LAMP_LIGHT = 170.0
 
@@ -920,6 +923,7 @@ class World:
 
     # ---------------------------------------------------------------- v0.5.1 kenar duvarları
     WALL_T = 12.0                                   # duvar kalınlığı (dünya pikseli)
+    WALL_FACE = 14.0                                # yatay duvarın ön yüzünün katı kısmı
 
     WALL_NB = (("s", 0, -1), ("w", -1, 0), ("n", 0, 1), ("e", 1, 0))
     WALL_DIAG = (("sw", -1, -1), ("se", 1, -1), ("nw", -1, 1), ("ne", 1, 1))
@@ -963,11 +967,12 @@ class World:
             cy = y + (t if "n" in sd[1:] else 0)
             return [(cx - h, cy - h, 2 * h, 2 * h)]
         out = []
+        f = self.WALL_FACE                            # v1.0.0.3.4: duvarın ön yüzü de katı (içinden geçilmiş gibi durmaz)
         for c in sd:
             if c == "s":
-                out.append((x - h, y - h, t + 2 * h, 2 * h))
+                out.append((x - h, y - h - f, t + 2 * h, 2 * h + f))
             elif c == "n":
-                out.append((x - h, y + t - h, t + 2 * h, 2 * h))
+                out.append((x - h, y + t - h - f, t + 2 * h, 2 * h + f))
             elif c == "w":
                 out.append((x - h, y - h, 2 * h, t + 2 * h))
             elif c == "e":
@@ -1079,6 +1084,10 @@ class World:
             obj["data"]["items"] = [None] * STORAGE[kind]
         if kind == "campfire":
             obj["data"]["fuel"] = 0.0
+        if OBJ_SPECS[kind].get("floor"):            # v1.0.0.3.4: zeminin altında bitki kalmaz / büyümez
+            nat = self.obj_at(tx, ty)
+            if nat is not None and nat["kind"] not in STRUCTURES and not self.obj_blocks(nat):
+                self.remove_object(nat)
         self.objects[oid] = obj
         self.layer_of(kind)[(tx, ty)] = oid
         if kind == "lamp":
@@ -1205,6 +1214,8 @@ class World:
                 if not obj:
                     continue
                 if action == "tree" and obj["kind"] == "stump":
+                    if (obj["tx"], obj["ty"]) in self.floors:      # v1.0.0.3.4: zemin üstünde ağaç büyümez
+                        continue
                     if occupied(obj["tx"], obj["ty"]):
                         entry[0] = now + 30.0
                         keep.append(entry)

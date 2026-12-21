@@ -300,7 +300,8 @@ class GameScreen(Screen):
                 continue
             if k == "buildbar":                             # v1.0.0: inşa çubuğunun yeri ve boyutu
                 from ui.build import bar_rect
-                bw_, bh_, bcx, bcy = bar_rect(self, W, H)
+                self._live_buildbar = tuple(lay[k]) if self.edit is not None else None
+                bw_, bh_, bcx, bcy = bar_rect(self, W, H, lay[k])
                 w.size = (bw_, bh_)
                 w.center = (bcx, bcy)
                 self._clamp(w, W, H)
@@ -401,6 +402,7 @@ class GameScreen(Screen):
             self.app.set_setting("layout", {k: v for k, v in lay.items() if k != "_slot"})
         self.root.remove_widget(self.edit)
         self.edit = None
+        self._live_buildbar = None
         self.relayout()
 
     def tick_interval(self):

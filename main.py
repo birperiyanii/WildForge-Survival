@@ -933,7 +933,8 @@ class GameScreen(Screen):
                             save_fn=lambda: wid and self.app.store.save(wid, g.to_save()))
             s.open_bt()
             self.session = s
-            g.msg("Bluetooth açıldı. Arkadaşın: Çok Oyunculu > Bluetooth > eşleşmiş cihazlardan seni seçsin.", 8)
+            bt.make_discoverable(300)                    # v1.0.0.3.4: eşleşmemiş misafir taramada bulsun
+            g.msg("Bluetooth açıldı. Arkadaşın: Çok Oyunculu > Bluetooth > Tara ya da eşleşmiş cihazlardan seni seçsin.", 8)
         bt.request_permissions(lambda gr: Clock.schedule_once(lambda dt: go(gr), 0))
 
     def _update_hud(self):

@@ -576,7 +576,10 @@ class MultiplayerScreen(Screen):
         rb.bind(on_release=lambda *a: self._bt_refresh())
         sb = IconButton("bluetooth", "Bluetooth Ayarları", kind="wood")
         sb.bind(on_release=lambda *a: bt.open_settings())
+        scan = IconButton("search", "Tara", kind="green")     # v1.0.0.3.4: eşleşmemiş cihazları da bul
+        scan.bind(on_release=lambda *a: self._bt_scan())
         row.add_widget(rb)
+        row.add_widget(scan)
         row.add_widget(sb)
         c.add_widget(row)
         if not ok:
@@ -595,6 +598,12 @@ class MultiplayerScreen(Screen):
             return
         grid = self._scroll(c)
         devs = bt.bonded_devices()
+        disc = getattr(self, "_bt_disc", None)
+        if disc is not None:
+            known = {a for _, a in devs}
+            devs = devs + [(nm + "  (yeni)", ad) for ad, nm in disc.found.items() if ad not in known]
+            if disc.running:
+                grid.add_widget(wrap_label("[color=ffd27a]Yakındaki cihazlar taranıyor…[/color]", 14))
         if not devs:
             err = bt.last_error()
             grid.add_widget(wrap_label("Eşleşmiş cihaz bulunamadı. Telefonları Bluetooth ayarlarından eşleştirip "
@@ -604,6 +613,21 @@ class MultiplayerScreen(Screen):
             b = IconButton("bluetooth", "%s  ·  %s" % (name, addr), kind="wood", size_hint_y=None, height=dp(50))
             b.bind(on_release=lambda btn, a=addr: self._join_bt(a))
             grid.add_widget(b)
+
+    def _bt_scan(self):
+        from game.net import bt
+
+        def go(granted):
+            if not granted:
+                self.show("bt", note="[color=ff9a88]Bluetooth izni verilmedi.[/color]")
+                return
+            if getattr(self, "_bt_disc", None) is None:
+                self._bt_disc = bt.Discovery()
+            self._bt_disc.start()
+            self.show("bt")
+            for k in range(1, 7):                          # tarama sürerken listeyi yenile
+                Clock.schedule_once(lambda dt: getattr(self, "section", "bt") == "bt" and self.show("bt"), 2.0 * k)
+        bt.request_permissions(lambda gr: Clock.schedule_once(lambda dt: go(True), 0), scan=True)
 
     def _bt_refresh(self):
         from game.net import bt

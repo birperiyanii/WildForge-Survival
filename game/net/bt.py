@@ -27,11 +27,13 @@ def available():
         return False
 
 
-def request_permissions(cb=None):
-    """Android 12+ çalışma anı izinleri (BLUETOOTH_CONNECT). Eski sürümlerde manifest izni yeter."""
+def request_permissions(cb=None, scan=False):
+    """Android 12+ çalışma anı izinleri (BLUETOOTH_CONNECT). Eski sürümlerde manifest izni yeter.
+    scan=True: v1.0.0.3.4 tarama için eski Android'de konum izni de istenir."""
     try:
         from android.permissions import request_permissions as rp, Permission
-        perms = [getattr(Permission, n) for n in ("BLUETOOTH_CONNECT", "BLUETOOTH_SCAN") if hasattr(Permission, n)]
+        names = ("BLUETOOTH_CONNECT", "BLUETOOTH_SCAN") + (("ACCESS_FINE_LOCATION",) if scan else ())
+        perms = [getattr(Permission, n) for n in names if hasattr(Permission, n)]
         if perms:
             rp(perms, (lambda p, g: cb and cb(all(g))) if cb else None)
             return
@@ -64,6 +66,73 @@ def open_settings():
         return True
     except Exception:
         return False
+
+
+def make_discoverable(seconds=300):
+    """v1.0.0.3.4 Host: telefon görünür yapılır, eşleşmemiş misafir taramada Host'u bulabilsin."""
+    try:
+        autoclass = _jni()
+        Intent = autoclass("android.content.Intent")
+        BA = autoclass("android.bluetooth.BluetoothAdapter")
+        act = autoclass("org.kivy.android.PythonActivity").mActivity
+        it = Intent(BA.ACTION_REQUEST_DISCOVERABLE)
+        it.putExtra(BA.EXTRA_DISCOVERABLE_DURATION, int(seconds))
+        act.startActivity(it)
+        return True
+    except Exception as e:
+        _LAST["err"] = _short(e)
+        return False
+
+
+class Discovery:
+    """v1.0.0.3.4 misafir: eşleşmemiş yakın cihazları tarar (ACTION_FOUND). found: {adres: ad}. Eşleşmiş cihazlar
+    bonded_devices() ile ayrıca listelenir; ikisi birlikte gösterilir. Yalnızca Android'de çalışır."""
+
+    def __init__(self):
+        self.found = {}
+        self.running = False
+        self._rx = None
+
+    def start(self, seconds=12):
+        try:
+            from android.broadcast import BroadcastReceiver
+            autoclass = _jni()
+            BD = autoclass("android.bluetooth.BluetoothDevice")
+            BA = autoclass("android.bluetooth.BluetoothAdapter")
+            a = BA.getDefaultAdapter()
+
+            def on_rx(ctx, intent):
+                if intent.getAction() == BD.ACTION_FOUND:
+                    from jnius import cast
+                    d = cast("android.bluetooth.BluetoothDevice", intent.getParcelableExtra(BD.EXTRA_DEVICE))
+                    try:
+                        nm = d.getName()
+                    except Exception:
+                        nm = None
+                    self.found[d.getAddress()] = nm or d.getAddress()
+                elif intent.getAction() == BA.ACTION_DISCOVERY_FINISHED:
+                    self.stop()
+            self._rx = BroadcastReceiver(on_rx, actions=[BD.ACTION_FOUND, BA.ACTION_DISCOVERY_FINISHED])
+            self._rx.start()
+            a.cancelDiscovery()
+            self.running = bool(a.startDiscovery())
+            if not self.running:
+                _LAST["err"] = "Tarama başlatılamadı (konum/yakındaki cihazlar izni gerekebilir)."
+            return self.running
+        except Exception as e:
+            _LAST["err"] = _short(e)
+            self.running = False
+            return False
+
+    def stop(self):
+        self.running = False
+        try:
+            if self._rx is not None:
+                self._rx.stop()
+            _jni()("android.bluetooth.BluetoothAdapter").getDefaultAdapter().cancelDiscovery()
+        except Exception:
+            pass
+        self._rx = None
 
 
 def last_error():
@@ -239,7 +308,10 @@ def connect_bt(address, tries=3):
     a = autoclass("android.bluetooth.BluetoothAdapter").getDefaultAdapter()
     if a is None or not a.isEnabled():
         raise OSError("Bluetooth kapalı.")
-    dev = a.getRemoteDevice(address)
+    try:
+        dev = a.getRemoteDevice(str(address).upper())
+    except Exception as e:                       # v1.0.0.3.4: geçersiz adres Java hatası olarak çökertmesin
+        raise OSError("Bluetooth adresi geçersiz: %s" % _short(e))
 
     def insecure():
         return dev.createInsecureRfcommSocketToServiceRecord(UUID.fromString(APP_UUID_INSECURE))
@@ -247,9 +319,17 @@ def connect_bt(address, tries=3):
     def secure():
         return dev.createRfcommSocketToServiceRecord(UUID.fromString(APP_UUID))
 
+    def channel1():
+        """v1.0.0.3.4: 'read failed, socket might closed or timeout, read ret: -1' hatası için bilinen çözüm:
+        SDP araması başarısız olan telefonlarda doğrudan RFCOMM kanalına bağlanılır (gizli API, yansıma)."""
+        from jnius import cast
+        Integer = autoclass("java.lang.Integer")
+        m = dev.getClass().getMethod("createRfcommSocket", Integer.TYPE)
+        return cast("android.bluetooth.BluetoothSocket", m.invoke(dev, Integer(1)))
+
     last = None
     for attempt in range(tries):
-        for make in (insecure, secure):
+        for make in (insecure, secure, channel1):
             js = None
             try:
                 a.cancelDiscovery()

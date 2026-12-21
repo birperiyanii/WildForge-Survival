@@ -8,7 +8,8 @@ import math
 import random
 import zlib
 
-from .config import TILE
+from .config import TILE, DAY_LENGTH
+from . import npc_needs
 from .entities import HOSTILE_AI, SPECS
 from .items import ITEMS
 from .villages import (villages_near_tile, layout, STYLES, COMMUNITIES, V_RADIUS, GUARD_R, VCELL)
@@ -154,7 +155,12 @@ class VillageMixin:
                 self._discover(v)
             if vid in self.vstates and d2 * TILE * TILE <= ACTIVE_DIST ** 2:
                 st = self.vstates[vid]
-                active.extend(self.npcs[i] for i in st["npcs"] if i in self.npcs)
+                for i in st["npcs"]:
+                    n = self.npcs.get(i)
+                    if n is not None:
+                        if n not in self.active_npcs:
+                            npc_needs.catch_up(n.d, self)      # v0.4.0 PDF: uzakta geçen süre
+                        active.append(n)
                 self._village_daily(vid, st)
         self.active_npcs = active
         # keşif görevleri
@@ -252,6 +258,8 @@ class VillageMixin:
             if n is None:
                 continue
             restock(n.d, day, lvl, rng)
+            from .regional_food import add_regional_stock      # v0.5.0 PDF: aşçı bölge yemeğini satar
+            add_regional_stock(n.d, self.lay_of(vid))
             if n.d.get("state") == "ko" or n.state == "ko":
                 n.state = "idle"
                 n.d["hp"] = 60.0
@@ -300,6 +308,7 @@ class VillageMixin:
         return "work", work or plaza
 
     def _npc_step(self, n, lay, st, dt):
+        npc_needs.step(n.d, n.state if not n.moving else "walk", dt * 24.0 / DAY_LENGTH)   # v0.4.0 PDF
         n.attack_cd = max(0.0, n.attack_cd - dt)
         n.hurt = max(0.0, n.hurt - dt)
         n.bubble_t = max(0.0, n.bubble_t - dt)
@@ -316,6 +325,11 @@ class VillageMixin:
         if n.timer <= 0 or n.target is None:
             n.timer = 2.0
             state, tile = self._npc_target(n, lay, st)
+            state, tile = npc_needs.override_target(n, (self.time * 24.0) % 24, state, tile, lay,
+                                                    tuple(n.d["home"]))       # v0.4.0 PDF: NPC ihtiyaçları
+            from .seasonal_life import npc_season_routine                     # v0.5.0 PDF: mevsime göre rutin
+            state, tile = npc_season_routine(self, n, (self.time * 24.0) % 24, state, tile, lay,
+                                             tuple(n.d["home"]))
             jitter = (shash(n.id, int(self.time * 24 * 6)) % 5) - 2 if state in ("work", "social", "morning",
                                                                                     "eat", "patrol") else 0
             if tile is not None:
@@ -540,6 +554,13 @@ class VillageMixin:
             ev = event_line(self, npc, st)
             if ev and npc.state != "sleep":
                 text += "\n" + ev
+            nl = npc_needs.need_line(d, rng) if npc.state != "sleep" else None
+            if nl:
+                text += "\n" + nl
+            from .seasonal_life import winter_fest_gift              # v0.5.0 PDF: Kış Şenliği hediyesi
+            wg = winter_fest_gift(self, npc) if d["met"] and npc.state != "sleep" else None
+            if wg:
+                text += "\n[color=a8d8ff]" + wg + "[/color]"
             if not d["met"]:
                 d["met"] = True
                 d["friend"] = max(d["friend"], 3.0)
@@ -590,6 +611,11 @@ class VillageMixin:
         likes = PROFS[npc.prof]["likes"]
         self.inventory.remove_from_slot(self.hotbar_index, 1)
         d["hist"]["g"] = d["hist"].get("g", 0) + 1
+        fed = npc_needs.feed(d, ITEMS[it]) if ITEMS[it].get("cat") == "food" else 0.0   # v0.4.0 PDF
+        if fed:
+            d["friend"] = min(100.0, d["friend"] + fed)
+            if it not in likes:
+                return "Tam acıkmıştım, çok makbule geçti!  [color=a8f0a0](+dostluk)[/color]"
         if it in likes:
             d["friend"] = min(100.0, d["friend"] + 8)
             d["trust"] = min(100.0, d["trust"] + 3)
@@ -670,6 +696,11 @@ class VillageMixin:
         if q["type"] in ("bring", "craft"):
             self.inventory.remove(q["target"], q["n"])
         rw = q["reward"]
+        from .seasonal_life import quest_reward_mult     # v0.5.0 PDF: Hasat Şenliği görev ödülü
+        qm = quest_reward_mult(self)
+        if qm > 1.0:
+            rw = dict(rw, coin=int(round(rw["coin"] * qm)))
+            self.event_participate("quest")
         self.give({COIN: rw["coin"]})
         for it, k in rw.get("items", {}).items():
             self.give({it: k})

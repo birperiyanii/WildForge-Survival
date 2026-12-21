@@ -745,6 +745,8 @@ class GameScreen(Screen):
         if self._amb_t <= 0:
             self._amb_t = 1.0
             self.app.ambience(g)                       # v1.0.0.3.4 ambiyans + müzik
+            from game.audio_map import volume_for
+            g.ambient_muted = volume_for(self.app.settings, "ambient_day") <= 0   # PDF ortam/canlı sesleri
         self.view.render()
         self._update_hud()
 

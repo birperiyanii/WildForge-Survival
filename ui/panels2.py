@@ -405,6 +405,17 @@ class MapPanel(RefPanel):
         self.zi = max(0, min(len(self.ZOOMS) - 1, self.zi + d))
         self._draw()
 
+    def focus_tile(self, tx, ty, layer=0):
+        """v0.5.0 PDF: haritayı bir karoya ortalar (keşif günlüğündeki 'Harita' bağlantısı)."""
+        try:
+            if layer != self.layer:
+                self._build(layer)
+        except Exception:
+            pass
+        self.cx, self.cy = self._px((tx + 0.5) * TILE, (ty + 0.5) * TILE)
+        self.ctrl_lbl.text = "Günlük kaydı: X %d, Y %d" % self._rel(tx, ty)
+        self._draw()
+
     def pan(self, dx, dy):
         sc = self._scale()
         self.cx -= dx / sc

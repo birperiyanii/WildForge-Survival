@@ -72,7 +72,7 @@ class TransportMixin:
         o["hp"] = BOATS[kind]["hp"]
         self.inventory.remove_from_slot(slot_idx, 1)
         self.msg("%s suya indirildi. Binmek için Vur/Topla." % BOATS[kind]["name"], 3)
-        self.sound("splash")
+        self.sound("sfx_boat_launch")                    # v0.5.0 PDF: tekne sesleri
         return True
 
     def board(self, obj):
@@ -82,7 +82,7 @@ class TransportMixin:
         p = self.player
         p.x, p.y = (obj["tx"] + 0.5) * TILE, (obj["ty"] + 0.5) * TILE
         self.msg("Bindin (%s). Kıyıya bakıp Vur/Topla ile in." % BOATS[obj["kind"]]["name"], 3)
-        self.sound("splash")
+        self.sound("sfx_boat_creak")
 
     def boat_obj(self):
         if self.boat is None:
@@ -119,6 +119,10 @@ class TransportMixin:
         tx, ty = int(p.x // TILE), int(p.y // TILE)
         if (o["tx"], o["ty"]) != (tx, ty) and self.world.obj_at(tx, ty) is None:
             self.world.move_object(o, tx, ty)
+            self._paddle_t = getattr(self, "_paddle_t", 0.0) - 1.0
+            if self._paddle_t <= 0:                        # v0.5.0 PDF: kürek/su sesi
+                self._paddle_t = 3.0
+                self.sound("sfx_boat_paddle")
         wear = 0.25 if o["kind"] == "raft" else 0.12
         if o["kind"] == "raft" and self.world.tile_at(tx, ty) == DEEP:
             wear *= 4
@@ -153,6 +157,7 @@ class TransportMixin:
                 self.boat = None
                 p.x, p.y = nx, ny
                 self.msg("Karaya indin.", 1.5)
+                self.sound("sfx_boat_dock")
                 return True
         self.msg("İnmek için kıyıya dön.", 1.5)
         return False

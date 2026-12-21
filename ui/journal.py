@@ -467,11 +467,35 @@ class JournalPanel(RefPanel):
                              width=dp(130)))
             r.add_widget(lbl("[b]%s[/b]" % text, 16))
             r.add_widget(chip(name, col))
+            from game.journal_places import where_event          # v0.5.0 PDF: kayıt konumu → harita
+            loc = where_event(self.game, (day, clock, text))
+            if loc:
+                mb = flat_button("Harita", style="wood", font_size=sp(13), size_hint_x=None, width=dp(92))
+                mb.bind(on_release=lambda *a, l=loc, t=text: self._show_on_map(l, t))
+                r.add_widget(mb)
             box.add_widget(r)
         if not evs:
             box.add_widget(lbl("Henüz kayda değer bir olay yok." if not q else "Aramaya uyan kayıt yok.", 15,
                                size_hint_y=None, height=dp(40)))
         self.sv.add_widget(box)
+
+    def _show_on_map(self, loc, text):
+        """v0.5.0 PDF: günlük kaydının yerini haritada gösterir (günlük kapanır, harita o noktada açılır)."""
+        from kivy.clock import Clock
+        from game.journal_places import show_on_map
+        g = self.game
+        show_on_map(g, loc, text.split(": ")[-1])
+        scr = self.screen
+        self.dismiss()
+
+        def _open(*_a):
+            from .panels2 import MapPanel
+            if scr.panel is not None:
+                return
+            mp = MapPanel(scr)
+            scr.open_panel(mp)
+            mp.focus_tile(loc[0], loc[1], loc[2])
+        Clock.schedule_once(_open, 0.05)
 
     def _t_quests(self, keep):
         g = self.game

@@ -181,6 +181,14 @@ class WorldView(Widget):
         if hasattr(g, "season") and g.climate() == "temperate" and g.season == "winter":     # kırağı/kar örtüsü
             tp.draw(self.sprites.white, cx0 * cs, cy0 * cs, (cx1 - cx0 + 1) * cs, (cy1 - cy0 + 1) * cs,
                     (0.92, 0.95, 1.0, 0.22))
+        if g.__dict__.get("_heights"):                    # v0.6.0 PDF: Yaratıcı yükseklik gölgesi ve yamaç kenarı
+            from game.creative_ext import height_overlay
+            for hx, hy, rgba, edge in height_overlay(g, cx0 * CHUNK, cy0 * CHUNK, cx1 * CHUNK + CHUNK,
+                                                     cy1 * CHUNK + CHUNK):
+                if edge:
+                    tp.draw(self.sprites.white, hx * TILE, hy * TILE, TILE, TILE * 0.22, rgba)
+                else:
+                    tp.draw(self.sprites.white, hx * TILE, hy * TILE, TILE, TILE, rgba)
         tp.end()
         if len(self.chunk_tex) > 80:      # bellek: uzaktaki dokuları bırak
             pcx, pcy = (cx0 + cx1) // 2, (cy0 + cy1) // 2

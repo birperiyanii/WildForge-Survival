@@ -45,7 +45,30 @@ def channel_of(name):
         return "players"
     if name.startswith("music_"):
         return "music"
-    return CHANNEL_OF.get(name, "players")
+    if name in CHANNEL_OF:
+        return CHANNEL_OF[name]
+    if name.startswith("amb_"):                           # v0.4–0.6 PDF: canlı sesleri dost/düşman, gerisi ortam
+        low = name[4:]
+        if low in ("wolf", "bear", "boar", "snake", "croc", "jaguar", "mosquito", "vulture"):
+            return "hostile"
+        if low in ("bat", "bee", "beetle", "camel", "chicken", "cicada", "clockwork", "cow", "cricket", "crow", "deer",
+                   "eagle", "fox", "frog", "glowbug", "goat", "heron", "horse", "monkey", "owl", "parrot", "sheep",
+                   "squeak", "toad"):
+            return "friendly"
+        return "ambient"
+    if name.startswith("ambient_"):
+        return "ambient"
+    if name.startswith("sfx_"):
+        low = name[4:]
+        if any(k in low for k in ("wolf", "bear", "boar", "snake", "hostile", "growl", "roar")):
+            return "hostile"
+        if any(k in low for k in ("cow", "sheep", "chicken", "horse", "bird", "insect", "cricket", "cat", "dog",
+                                  "rabbit", "deer", "frog", "bee")):
+            return "friendly"
+        if any(k in low for k in ("ice", "snow", "rain", "wind", "storm")):
+            return "weather"
+        return "sfx"
+    return "players"
 
 
 def caption_of(name):

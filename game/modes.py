@@ -183,15 +183,22 @@ V1034 = (
     ("keep_inventory", "Envanteri koru", ONOFF, "on"),
     ("corpse_recover", "Öldüğünde cesetten eşyaları geri alma", ONOFF, "on"),
 )
+# v0.6.0 PDF: ayrı açlık ve susuzluk hızları, özel dünya olayları anahtarı (her modda; anlamsız olduğu modda gizli)
+SPEED3 = (("slow", "Yavaş"), ("normal", "Normal"), ("fast", "Hızlı"))
+V060_PDF = (
+    ("hunger_rate", "Açlık tüketim hızı", SPEED3, "normal"),
+    ("thirst_rate", "Susuzluk tüketim hızı", SPEED3, "normal"),
+    ("world_events", "Özel dünya olayları", ONOFF, "on"),
+)
 MULTI_KEYS = ("start_biomes",)          # birden çok değer seçilebilen ayarlar (liste)
 # ayar kategorileri (dünya oluşturma ekranında sekmeler): temel ve gelişmiş ayrımı
 # v1.0.0 (kullanıcı kararı): "Özelleştir" yalnız oynanış ayarları; "Özelleştirilmiş Dünya" yalnız dünya üretimi
 # ayarları + zorunlu taban mod (5 moddan biri).
 CATEGORIES = (
-    ("basic", "Temel", ("difficulty", "needs_rate", "resources", "start_kit", "start_coins", "start_time",
-                        "start_season", "map_reveal")),
-    ("rules", "Dünya Kuralları", ("creatures", "weather_freq", "seasons", "day_cycle", "time_speed", "nights",
-                                   "bosses", "hostile_opt", "needs_opt", "tame_speed")),
+    ("basic", "Temel", ("difficulty", "needs_rate", "hunger_rate", "thirst_rate", "resources", "start_kit",
+                        "start_coins", "start_time", "start_season", "map_reveal")),
+    ("rules", "Dünya Kuralları", ("creatures", "weather_freq", "seasons", "world_events", "villages", "day_cycle",
+                                   "time_speed", "nights", "bosses", "hostile_opt", "needs_opt", "tame_speed")),
     ("hard", "Zorluk", ("temp_effects", "hazards", "boss_diff")),
     ("game", "Oyun Kuralları", ("fire_spread", "tnt", "mob_loot", "natural_regen", "sleep_skip",
                                 "instant_respawn", "friendly_fire")),
@@ -206,15 +213,16 @@ WORLDGEN_CATEGORIES = (
 BASE_MODES = ("infinite", "brutal", "peaceful", "apocalypse", "creative")
 # bir ayar o modda anlamsızsa gizlenir (mod kimliği korunur)
 HIDE_IN = {
-    "creative": {"difficulty", "needs_rate", "resources", "start_kit", "start_coins", "nights", "temp_effects",
-                 "hazards", "boss_diff", "hostile_opt", "needs_opt"},
-    "peaceful": {"difficulty", "boss_diff", "hostile_opt", "needs_opt", "needs_rate", "temp_effects"},
+    "creative": {"difficulty", "needs_rate", "hunger_rate", "thirst_rate", "resources", "start_kit", "start_coins",
+                 "nights", "temp_effects", "hazards", "boss_diff", "hostile_opt", "needs_opt"},
+    "peaceful": {"difficulty", "boss_diff", "hostile_opt", "needs_opt", "needs_rate", "hunger_rate", "thirst_rate",
+                 "temp_effects"},
     "brutal": {"hostile_opt", "needs_opt", "keep_inventory", "corpse_recover", "instant_respawn"},
     "apocalypse": {"hostile_opt", "needs_opt"},
     "infinite": set(),
     "custom": set(),
 }
-CUSTOM_ONLY = set(WORLDGEN_KEYS)                    # yalnız Özelleştirilmiş Dünya penceresinde   # yalnız Özelleştirilmiş Dünya modunda
+CUSTOM_ONLY = set(WORLDGEN_KEYS) - {"villages"}   # v0.6.0 PDF: köy anahtarı her modda                    # yalnız Özelleştirilmiş Dünya penceresinde   # yalnız Özelleştirilmiş Dünya modunda
 
 
 def options_for_mode(mode, cat=None):
@@ -245,7 +253,7 @@ def start_biome_pool(opts):
     return v or None
 
 
-ALL_OPTIONS = CUSTOM + WORLD_CUSTOM + V060 + V100 + V1034
+ALL_OPTIONS = CUSTOM + WORLD_CUSTOM + V060 + V100 + V060_PDF + V1034
 CUSTOM_DEFAULTS = {k: d for k, _, _, d in ALL_OPTIONS}
 PRESET_KEYS = tuple(k for k, _, _, _ in CUSTOM)                 # "Dünyayı Özelleştir" (her mod)
 WORLD_KEYS = tuple(k for k, _, _, _ in WORLD_CUSTOM)            # Özelleştirilmiş Dünya modu
@@ -253,7 +261,8 @@ WORLD_KEYS = tuple(k for k, _, _, _ in WORLD_CUSTOM)            # Özelleştiril
 EDIT_KEYS = ("difficulty", "needs_rate", "nights", "hostile_opt", "needs_opt",        # v1.0.0: + dünyayı bozmayan
              "creatures", "weather_freq", "seasons", "day_cycle", "time_speed", "bosses", "temp_effects",
              "hazards", "boss_diff", "tame_speed", "fire_spread", "tnt", "mob_loot", "natural_regen", "sleep_skip",
-             "instant_respawn", "friendly_fire", "keep_inventory", "corpse_recover")
+             "instant_respawn", "friendly_fire", "keep_inventory", "corpse_recover",
+             "hunger_rate", "thirst_rate", "world_events")
 
 
 def edit_keys_for(mode):
@@ -298,6 +307,10 @@ def rules_for(mode, overrides=None):
     n = {"slow": 0.7, "normal": 1.0, "fast": 1.4}.get(o.get("needs_rate"), 1.0)
     r["hunger"] *= n
     r["thirst"] *= n
+    sp3 = {"slow": 0.7, "normal": 1.0, "fast": 1.4}                     # v0.6.0 PDF: ayrı hızlar
+    r["hunger"] *= sp3.get(o.get("hunger_rate"), 1.0)
+    r["thirst"] *= sp3.get(o.get("thirst_rate"), 1.0)
+    r["world_events"] = o.get("world_events") != "off"
     res = o.get("resources")
     if res == "scarce":
         r["scarcity"] = max(r["scarcity"], 0.3)

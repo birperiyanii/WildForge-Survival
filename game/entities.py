@@ -298,7 +298,11 @@ class AnimalManager(EcoMixin):
         out = []
         from .biomes import BIOMES
         beh = getattr(g, "mod_behavior", {})
+        from .seasons import climate_of
+        from .seasonal_life import spawn_factor          # v0.5.0 PDF: mevsim, kış uykusu, göç dönemi
+        clim = climate_of(biome)
         for kind, wgt in list(BIOMES[biome]["fauna"]) + list(getattr(g, "mod_fauna", {}).get(biome, ())):
+            wgt *= spawn_factor(g, kind, clim)
             spec = SPECS.get(kind)
             if spec is None or (spec["ai"] == "ambient") != air:
                 continue
@@ -867,6 +871,8 @@ class AnimalManager(EcoMixin):
     def hit(self, a, dmg):
         a.hp -= dmg
         a.hurt = 0.25
+        from .creature_voices import on_hurt          # v0.4.0 PDF: türe özgü yaralanma sesi
+        on_hurt(self.game, a)
         a.sleep = False
         a.hidden = 0.0
         p = self.game.player

@@ -293,6 +293,10 @@ def make_quest(g, npc, lay, rng):
     rq = maybe_regional_quest(npc, lay, rng)
     if rq is not None:
         return rq
+    from .quests_v100 import maybe_v100_quest               # v1.0.0.3.5: kazı, koleksiyon, köy gelişimi, etkinlik
+    vq = maybe_v100_quest(g, npc, lay, rng)
+    if vq is not None:
+        return vq
     cats = list(prof["quests"])
     rng.shuffle(cats)
     for cat in cats:

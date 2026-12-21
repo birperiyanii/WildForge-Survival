@@ -131,6 +131,8 @@ class ExploreMixin:
             self.msg("Eser bulundu: %s (%s)" % (nm, ART_RAR[r]), 4)
             self.sound("discover")
         self.stat_add("artifacts", 1)
+        if hasattr(self, "quest_event"):
+            self.quest_event("dig")                          # v1.0.0.3.5 kazı görevleri
 
     # -------------------------------------------------------------- sergi
     def display_put(self, obj, slot_idx):

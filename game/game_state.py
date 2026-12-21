@@ -39,6 +39,7 @@ from .fishing import FishingMixin
 from .archaeology import ExploreMixin, DISPLAYS
 from .progress import ProgressMixin
 from .transport import TransportMixin
+from .v1035 import V1035Mixin              # v1.0.0.3.5: v1.0.0 Final / v1.0.1 sistemleri
 
 
 STRUCT_HITS = {"wood_wall": 3, "wood_floor": 2, "wood_door": 3, "stone_wall": 6, "chest": 3, "campfire": 2}
@@ -66,7 +67,7 @@ DIRS = {"up": (0, 1), "down": (0, -1), "left": (-1, 0), "right": (1, 0)}
 
 class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, VillageMixin, SeasonMixin, FarmMixin,
            FishingMixin, ExploreMixin, ProgressMixin, TransportMixin, CreativeMixin, PetGearMixin, CoopMixin, WildfireMixin, TntMixin,
-           CharacterMixin, SkillMixin):
+           CharacterMixin, SkillMixin, V1035Mixin):
     def __init__(self, seed=None, mode="infinite", name=None, options=None, mods=None):
         self.seed = parse_seed(seed)
         self.mode = mode if mode in MODES else "infinite"
@@ -203,10 +204,12 @@ class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, Villa
         self._comfort = 0
         self._comfort_best = int(data.get("comfort_best", 0))
         self._meteor_day = int(data.get("meteor_day", 0))
+        self._init_v1035(data.get("v1035"))
 
     def v050_dump(self):
         return {"seasons": self.seasons_dump(), "progress": self.progress_dump(),
-                "transport": {"look": self.look, "start_given": self.start_item_given}, "comfort_best": self._comfort_best, "meteor_day": self._meteor_day}
+                "transport": {"look": self.look, "start_given": self.start_item_given}, "comfort_best": self._comfort_best, "meteor_day": self._meteor_day,
+                "v1035": self.v1035_dump()}
 
     def sound(self, name):
         if len(self.sounds) < 8:
@@ -390,6 +393,7 @@ class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, Villa
             self.update_wildfire(1.0)                 # v1.0.0 orman yangını ve toparlanma
             self._v050_second()
             self._scan_markers()
+            self.v1035_second()                       # v1.0.0.3.5 kirlilik, harita noktaları, mağaralar
         self._update_fx(dt)
         self.update_tnt(dt)                           # v1.0.0.3.4 TNT fitili
         self._lava_check(dt)
@@ -1011,6 +1015,7 @@ class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, Villa
                 if obj["hp"] <= 0:
                     self.drop_items(self._roll(spec), cx, cy)
                     if t == "tree":
+                        self.pollute("tree_cut", obj["tx"], obj["ty"])
                         obj["data"]["was"] = k
                         w.change_kind(obj, "stump")
                         w.schedule(now, spec["regrow"], obj["id"], "tree")
@@ -1455,6 +1460,7 @@ class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, Villa
         if not self.rules["creative"]:
             self.inventory.remove_from_slot(self.hotbar_index, 1)
         self.world.place(kind, tx, ty)
+        self.v1035_placed(kind, tx, ty)
         self.burst((tx + 0.5) * TILE, (ty + 0.5) * TILE, (0.7, 0.55, 0.35), 5)
         self.msg("%s yerleştirildi." % item_name(it), 1.5)
         self.sound("place")
@@ -1630,6 +1636,7 @@ class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, Villa
         self.sound("sfx_cook_done" if r.get("station") in COOK_STATIONS else "place")
         self.quest_event("craft", r["out"], r["n"])
         self.stat_add("crafted", r["n"])
+        self.v1035_crafted(r)
         if info.get("dish"):
             self.stat_add("dishes", r["n"])
 

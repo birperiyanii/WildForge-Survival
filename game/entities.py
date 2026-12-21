@@ -339,8 +339,11 @@ class AnimalManager(EcoMixin):
                 continue
             pf = 1.0 if air else self.pop_factor((tx + 0.5) * TILE, (ty + 0.5) * TILE)
             self._zone = w.zone_at(tx, ty) if hasattr(w, "zone_at") else 0
+            wts = self._weights(w.biome_at(tx, ty), air)
+            if getattr(g, "depth", 0) > 0 and hasattr(w, "cave_type"):     # v1.0.0.3.5 özel mağara canlıları
+                wts = wts + self._cave_weights(w, tx, ty, tile, air)
             opts = [(o[0], o[1] * (pf if SPECS[o[0]]["ai"] in ("prey", "hunter", "scavenger") else 1.0))
-                    for o in self._weights(w.biome_at(tx, ty), air) if self._habitat_ok(o[0], tile, w, tx, ty)]
+                    for o in wts if self._habitat_ok(o[0], tile, w, tx, ty)]
             if not opts:
                 continue
             total = sum(x[1] for x in opts)
@@ -353,6 +356,24 @@ class AnimalManager(EcoMixin):
                     break
             return self.spawn_at(kind, tx, ty, min_dist)
         return None
+
+    def _cave_weights(self, w, tx, ty, tile, air):
+        from .cave_fauna import spawn_table, habitat_ok
+        g = self.game
+        try:
+            ctype = w.cave_type(tx, ty)
+        except Exception:
+            return []
+        near = [w.tile_at(tx + dx, ty + dy) for dx in (-1, 0, 1) for dy in (-1, 0, 1) if dx or dy]
+        out = []
+        for kind, wgt in spawn_table(ctype, g.depth):
+            spec = SPECS.get(kind)
+            if spec is None or (spec["ai"] == "ambient") != air or not habitat_ok(kind, tile, near):
+                continue
+            if spec["ai"] == "predator" and not g.rules["hostile"]:
+                continue
+            out.append((kind, wgt * 0.6))
+        return out
 
     @staticmethod
     def _habitat_ok(kind, tile, w, tx, ty):
@@ -489,6 +510,8 @@ class AnimalManager(EcoMixin):
                 a.vx = a.vy = 0.0
                 return
             getattr(self, "_ai_" + a.spec["ai"])(a, dt)
+            if getattr(g, "depth", 0) > 0 and a.kind in _LIGHT_KINDS:
+                self._light_react(a, dt)          # v1.0.0.3.5: yeraltı canlılarının ışığa tepkisi
             if a.ambient:
                 nx, ny = a.x + a.vx * dt, a.y + a.vy * dt
                 if a.spec.get("habitat") == "water" and g.world.tile_at(int(nx // TILE), int(ny // TILE)) not in SWIM:
@@ -553,6 +576,51 @@ class AnimalManager(EcoMixin):
                 a.vx = math.cos(ang) * a.spec["speed"]
                 a.vy = math.sin(ang) * a.spec["speed"]
                 a.timer = rng.uniform(1.5, 4.0)
+
+    def _light_react(self, a, dt):
+        """v1.0.0.3.5 (v1.0.0 Final §3.4): ışıktan kaçma, kamaşma, ışığa çekilme ve ışığa yönelme."""
+        from .cave_fauna import decide, light_level
+        g = self.game
+        p = g.player
+        mem = a.__dict__.setdefault("_lm", {})
+        now = g.play_time
+        if now < mem.get("stun_until", -1e9):
+            a.vx = a.vy = 0.0
+            return
+        mem["t"] = mem.get("t", 0.0) - dt
+        if mem["t"] > 0:
+            if mem.get("act") in ("approach_light", "circle", "flee_light"):
+                return
+            k = mem.get("speed", 1.0)
+            if k != 1.0:
+                a.vx *= k
+                a.vy *= k
+            return
+        mem["t"] = 0.25
+        dist = math.hypot(a.x - p.x, a.y - p.y)
+        pl = float(g.player_light()) if hasattr(g, "player_light") else 0.0
+        light = light_level(dist, pl * 1.4)
+        d = decide(a.kind, light, dist, pl, provoked=a.angry > 0, hp_frac=a.hp / max(1.0, float(a.spec["hp"])),
+                   mem=mem, now=now, bold=getattr(g, "cave_fx", {}).get("creature_bold", 1.0))
+        act = d["action"]
+        mem["act"], mem["speed"] = act, d["speed"]
+        if act == "stunned":
+            a.vx = a.vy = 0.0
+            a.attack_cd = max(a.attack_cd, d["stun"])
+        elif act == "flee_light":
+            self._flee_from(a, p.x, p.y)
+            a.attack_cd = max(a.attack_cd, 0.5)
+        elif act == "approach_light":
+            self._set_vel(a, p.x - a.x, p.y - a.y, a.spec["speed"] * d["speed"])
+        elif act == "circle":
+            self._set_vel(a, -(p.y - a.y), p.x - a.x, a.spec["speed"] * d["speed"])
+        if d.get("msg") and dist < 260:
+            seen = g.__dict__.setdefault("_fauna_msg", {})
+            if now - seen.get(a.kind, -1e9) > 25.0:
+                seen[a.kind] = now
+                g.msg(d["msg"], 2.2)
+        if dist < 220 and hasattr(g, "fauna_seen"):
+            g.fauna_seen(a.kind)
 
     def _flee_from(self, a, x, y):
         if a.state != "flee":
@@ -936,3 +1004,9 @@ class AnimalManager(EcoMixin):
         for d in data:
             if d.get("kind") in SPECS and not d.get("pet"):
                 self.animals.append(self.animal_from(d, self.game.rng))
+
+
+# v1.0.0.3.5 (v1.0.0 Final §3.4): yeni yeraltı canlıları ve ışık tepkileri
+from . import cave_fauna as _cave_fauna  # noqa: E402
+_cave_fauna.register()
+_LIGHT_KINDS = frozenset(k for k, v in _cave_fauna.LIGHT_PROFILE.items() if v["react"] != "indifferent")

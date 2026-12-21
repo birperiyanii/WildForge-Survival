@@ -200,6 +200,7 @@ class UndergroundMixin:
             self.burst(cx, cy, (0.75, 0.7, 0.6), 4)
             self.sound("mine")
             if obj["hp"] <= 0:
+                self.pollute("mine", obj["tx"], obj["ty"])
                 lo, hi = o["drop"]
                 self.drop_items({ore: self.rng.randint(lo, hi)}, cx, cy)
                 if self.rng.random() < 0.5:

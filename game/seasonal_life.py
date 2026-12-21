@@ -286,8 +286,8 @@ def event_day_tick(g):
         _npcs.EVENT_SELL["mult"] = g.event_mult("sell_crops")
         _npcs.EVENT_SELL["items"] = frozenset(c["yield"][0] for c in CROPS.values() if c.get("yield"))
     else:
-        _npcs.EVENT_SELL["mult"] = 1.0
-        _npcs.EVENT_SELL["items"] = frozenset()
+        from .quests_v100 import event_sell                 # v1.0.0.3.5: köylerin diğer etkinliklere katılımı
+        _npcs.EVENT_SELL["mult"], _npcs.EVENT_SELL["items"] = event_sell(e)
     if not e or getattr(g, "depth", 0):
         return
     done = g.__dict__.setdefault("_ev_applied", {})

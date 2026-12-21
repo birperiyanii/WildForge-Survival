@@ -40,6 +40,8 @@ class WildfireMixin:
                 st["burn"].pop(oid, None)
                 continue
             st["burn"][oid] -= 1.0 * (3.0 if rain else 1.0)
+            if hasattr(self, "pollute"):
+                self.pollute("fire", o["tx"], o["ty"])
             x, y = (o["tx"] + 0.5) * TILE, (o["ty"] + 0.8) * TILE
             if hasattr(self, "fx"):
                 self.fx("fire", x, y, 1.1)
@@ -205,6 +207,8 @@ class TntMixin:
         p = self.player
         if math.hypot(p.x - cx, p.y - cy) < rad:
             p.damage(30, "TNT patlaması")
+        if hasattr(self, "pollute"):
+            self.pollute("tnt", o["tx"], o["ty"])
         if not self.rules.get("tnt", True):          # dünya kuralı kapalı: çevre kırılmaz
             return
         from .world import STRUCTURES

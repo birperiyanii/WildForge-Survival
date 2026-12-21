@@ -664,6 +664,10 @@ class VillageMixin:
         return "Anlaştık! Dikkatli ol."
 
     def quest_progress(self, q):
+        from .quests_v100 import quest_progress as _v100_progress
+        v = _v100_progress(self, q)
+        if v is not None:
+            return v
         if q["type"] == "bring":
             return min(q["n"], self.inventory.count(q["target"]))
         if q["type"] == "craft":                    # üret (olay sayılır) ve getir (çantada olmalı)
@@ -694,6 +698,16 @@ class VillageMixin:
             return "Henüz bitmemiş."
         if q["type"] in ("bring", "craft"):
             self.inventory.remove(q["target"], q["n"])
+        elif q["type"] == "collect":                    # v1.0.0.3.5: setin her parçasından birer tane
+            from .quests_v100 import COLLECTIONS
+            left = q["n"]
+            for part in COLLECTIONS[q["target"]][1]:
+                if left > 0 and self.inventory.count(part) > 0:
+                    self.inventory.remove(part, 1)
+                    left -= 1
+            self.stat_add("collections", 1)
+        elif q["type"] == "village":
+            self.stat_add("village_quests", 1)
         rw = q["reward"]
         from .seasonal_life import quest_reward_mult     # v0.5.0 PDF: Hasat Şenliği görev ödülü
         qm = quest_reward_mult(self)
@@ -844,6 +858,8 @@ class VillageMixin:
             return "Bağışlayacak %s yok." % ITEMS[it]["name"] if want > 0 else "Bu ihtiyaç zaten karşılandı."
         self.inventory.remove(it, n)
         st["donated"][it] = st["donated"].get(it, 0) + n
+        if which == "project":
+            self.quest_event("village", it, n, vid)          # v1.0.0.3.5 köy gelişim görevi
         if which == "need":
             st["needs"][idx][2] += n
             pts = 0

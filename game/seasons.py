@@ -273,6 +273,8 @@ class SeasonMixin:
         key = "%d:%s" % (self.day, e)
         n = self.event_part.get(key, 0)
         self.event_part[key] = n + 1
+        if hasattr(self, "quest_event"):
+            self.quest_event("event", e)                     # v1.0.0.3.5 etkinlik görevleri
         if n == 0:
             self.stat_add("events_joined", 1)
             self.msg("%s etkinliğine katıldın!" % EVENTS[e]["name"], 3)

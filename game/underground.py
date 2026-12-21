@@ -44,7 +44,7 @@ def loot_for(depth, rng, rolls=4):
     return out
 
 
-class CaveLayer(World):
+class _CaveLayerBase(World):
     """Bir yeraltı katmanı. Yüzeyle aynı koordinatlar; kendi üretim kuralları."""
 
     def __init__(self, seed, depth, surface=None, saved=None):
@@ -346,3 +346,26 @@ class CaveLayer(World):
                 if o and o["kind"] == kind:
                     return o
         return None
+
+
+# ---------------------------------------------------------------------- v1.0.0.3.5 özel mağara türleri
+from .special_caves import SpecialCaveMixin, SPECIAL_CAVE_REV  # noqa: E402
+
+
+class CaveLayer(SpecialCaveMixin, _CaveLayerBase):
+    """v1.0.0 Final §3.2–3.3: lav, buz, göl, kalıntı, derin karanlık ve nadir özel mağaralar. Eski kayıtta
+    keşfedilmiş chunk'lar eski kurallarla üretilmeye devam eder (oyuncunun gördüğü yer değişmez)."""
+
+    def __init__(self, seed, depth, surface=None, saved=None):
+        sv = saved or {}
+        if saved and int(saved.get("sc_rev", 0)) < SPECIAL_CAVE_REV:
+            self.special_old = {tuple(c) for c in sv.get("explored", [])} | {tuple(c) for c in sv.get("cave_old", [])}
+        else:
+            self.special_old = {tuple(c) for c in sv.get("sc_old", [])}
+        super().__init__(seed, depth, surface, saved)
+
+    def to_save(self):
+        d = super().to_save()
+        d["sc_rev"] = SPECIAL_CAVE_REV
+        d["sc_old"] = sorted(list(c) for c in self.special_old)
+        return d

@@ -232,8 +232,14 @@ def buy_price(item, village_level, friend):
     return max(1, int(round(base * (1.0 - disc))))
 
 
+# v0.5.0 PDF: Hasat Şenliği gibi etkinliklerin satış çarpanı (seasonal_life.event_day_tick günceller)
+EVENT_SELL = {"mult": 1.0, "items": frozenset()}
+
+
 def sell_price(npc_d, item):
     base = PRICE.get(item, 0)
+    if item in EVENT_SELL["items"]:
+        base *= EVENT_SELL["mult"]
     n = npc_d.get("sold", {}).get(item, 0)
     v = base * SELL_RATE * max(0.4, 1.0 - SATURATE * n)
     return max(1, int(round(v))) if v >= 0.42 else 0
@@ -285,6 +291,10 @@ def make_quest(g, npc, lay, rng):
     from .items import ITEMS
     from .entities import SPECS
     prof = PROFS[npc.prof]
+    from .regional_food import maybe_regional_quest         # v0.5.0 PDF: bölgesel yemek görevleri
+    rq = maybe_regional_quest(npc, lay, rng)
+    if rq is not None:
+        return rq
     cats = list(prof["quests"])
     rng.shuffle(cats)
     for cat in cats:

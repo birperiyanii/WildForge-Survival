@@ -224,13 +224,18 @@ class SeasonMixin:
         return self.climate() == "temperate" and self.season == "winter" and getattr(self.health, "rain", 0) > 0
 
     def frozen_water(self):
-        """Kışın soğuk ve ılıman bölgelerde göl ve dereler donar (balık tutulamaz; buzu kırıp içilir)."""
-        cl = self.climate()
-        return self.season == "winter" and cl in ("cold", "temperate") and self.season_temp() <= -8
+        """Kışın soğuk ve ılıman bölgelerde göl ve dereler donar (balık tutulamaz; buzu kırıp içilir).
+        v0.5.0 PDF: donan su görünür ve yürünür (seasonal_life.ice_tick sığ suyu buza çevirir)."""
+        from .seasonal_life import freeze_active
+        return freeze_active(self, self.climate())
 
     # -------------------------------------------------------------- günlük kontrol
     def update_seasons(self):
         """Saniyede bir çağrılır: mevsim değişimi ve günün etkinliği duyurusu."""
+        from . import seasonal_life as _sl          # v0.5.0 PDF: donan su, etkinlik etkileri, mevsim sesleri
+        _sl.ice_tick(self)
+        _sl.event_day_tick(self)
+        _sl.season_sound_tick(self, 1.0)
         s = self.season
         if s != self._season_seen:
             first = self._season_seen is None

@@ -56,6 +56,7 @@ def parse_seed(seed):
     import zlib
     return zlib.crc32(s.encode("utf-8")) & 0x7FFFFFFF
 BUILD_RANGE = 4.5 * TILE
+COOK_STATIONS = ("campfire", "cooking_pot", "stove", "oven", "ember_grill")   # v0.5.0 PDF yemek sesleri
 BUILD_PIECES = ["wood_floor", "wood_wall", "wood_door", "wood_roof", "bed", "table", "chair",
                 "shelf", "chest", "lamp", "campfire", "workbench", "wood_fence", "feeder", "water_trough", "pet_bed"]
 DIRS = {"up": (0, 1), "down": (0, -1), "left": (-1, 0), "right": (1, 0)}
@@ -902,7 +903,8 @@ class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, Villa
                     self.msg("Zehirli bitkiye çıplak elle dokundun!", 2.5)
         elif t == "bush":
             if obj["state"] == "berries":
-                if self.give({spec["fruit"]: 3}, cx, cy):
+                from .seasonal_life import gather_amount          # v0.5.0 PDF: İlkbahar Çiçeklenmesi
+                if self.give({spec["fruit"]: gather_amount(self, 3)}, cx, cy):
                     obj["state"] = "picked"
                     w.mark_changed(obj)
                     w.schedule(now, spec["regrow"], obj["id"], "bush")
@@ -1041,7 +1043,8 @@ class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, Villa
                 self.sound("pickup")
         elif k == "bush":
             if obj["state"] == "berries":
-                if self.give({"berry": 3}, cx, cy):
+                from .seasonal_life import gather_amount          # v0.5.0 PDF: İlkbahar Çiçeklenmesi
+                if self.give({"berry": gather_amount(self, 3)}, cx, cy):
                     obj["state"] = "picked"
                     w.mark_changed(obj)
                     w.schedule(now, REGROW["bush"], obj["id"], "bush")
@@ -1387,7 +1390,8 @@ class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, Villa
                 self.inventory.remove(item_id, n * count)
         self.craft_queue.extend([[rid, 0.2 if self.rules["creative"] else float(r.get("time", 1.0))]
                                  for _ in range(count)])
-        self.sound("craft")
+        # v0.5.0 PDF: pişirme istasyonunda yemek sesi
+        self.sound("sfx_cook_sizzle" if r.get("station") in COOK_STATIONS else "craft")
         return True
 
     def cancel_craft(self, index):
@@ -1435,7 +1439,7 @@ class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, Villa
             self.msg("Envanter dolu: %s yere bırakıldı." % item_name(r["out"]), 2.5)
         else:
             self.msg("%s üretildi." % item_name(r["out"]), 1.5)
-        self.sound("place")
+        self.sound("sfx_cook_done" if r.get("station") in COOK_STATIONS else "place")
         self.quest_event("craft", r["out"], r["n"])
         self.stat_add("crafted", r["n"])
         if info.get("dish"):
@@ -1580,7 +1584,7 @@ class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, Villa
                 self.world.spawn_drop([done, 1], self.player.x, self.player.y, delay=2.5)
             self.floater((obj["tx"] + 0.5) * TILE, (obj["ty"] + 1) * TILE,
                          "Et pişti!" if raw == "raw_meat" else "Balık pişti!")
-            self.sound("fire")
+            self.sound("sfx_cook_sizzle")                  # v0.5.0 PDF: pişirme sesi
             return True
         if action == "boil":
             if obj["state"] != "lit":
@@ -1593,7 +1597,7 @@ class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, Villa
             if self.inventory.add("boiled_water", 1):
                 self.world.spawn_drop(["boiled_water", 1], self.player.x, self.player.y, delay=2.5)
             self.floater((obj["tx"] + 0.5) * TILE, (obj["ty"] + 1) * TILE, "Su kaynadı")
-            self.sound("fire")
+            self.sound("sfx_cook_boil")                    # v0.5.0 PDF: kaynama sesi
             return True
         if action == "extinguish":
             if obj["state"] != "lit":
@@ -1828,6 +1832,8 @@ class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, Villa
     def journal_event(self, text):
         ev = self.journal["events"]
         ev.append([self.day, self.clock_text().split("  ")[-1], text])
+        from .journal_places import note_event        # v0.5.0 PDF: günlük kaydına konum
+        note_event(self, ev[-1][0], ev[-1][1], text)
         if len(ev) > 200:
             del ev[: len(ev) - 200]
 
@@ -1835,6 +1841,9 @@ class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, Villa
         book = self.journal.setdefault(kind, {})
         if key not in book:
             book[key] = self.day
+            if kind != "items":
+                from .journal_places import note_mark     # v0.5.0 PDF: keşif konumu
+                note_mark(self, kind, key)
             if label:
                 self.journal_event(label)
                 self.msg("Günlüğe eklendi: %s" % label.split(": ")[-1], 2.5)
@@ -1865,7 +1874,7 @@ class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, Villa
              "communities": {}, "pets": {}, "trust": {}, "rare": {},
              # v0.5.0 keşif günlüğü kitapları
              "fish": {}, "plants": {}, "artifacts": {}, "minerals": {}, "dishes": {}, "world_events": {},
-             "weather": {}}
+             "weather": {}, "where": {}}
         for k in j:
             if isinstance(data.get(k), type(j[k])):
                 j[k] = data[k]

@@ -295,7 +295,11 @@ class AnimalManager(EcoMixin):
         night = g.is_night()
         out = []
         from .biomes import BIOMES
+        from .seasons import climate_of
+        from .seasonal_life import spawn_factor          # v0.5.0 PDF: mevsim, kış uykusu, göç dönemi
+        clim = climate_of(biome)
         for kind, wgt in BIOMES[biome]["fauna"]:
+            wgt *= spawn_factor(g, kind, clim)
             spec = SPECS.get(kind)
             if spec is None or (spec["ai"] == "ambient") != air:
                 continue

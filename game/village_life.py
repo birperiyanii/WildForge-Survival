@@ -252,6 +252,8 @@ class VillageMixin:
             if n is None:
                 continue
             restock(n.d, day, lvl, rng)
+            from .regional_food import add_regional_stock      # v0.5.0 PDF: aşçı bölge yemeğini satar
+            add_regional_stock(n.d, self.lay_of(vid))
             if n.d.get("state") == "ko" or n.state == "ko":
                 n.state = "idle"
                 n.d["hp"] = 60.0
@@ -319,6 +321,9 @@ class VillageMixin:
             state, tile = self._npc_target(n, lay, st)
             state, tile = npc_needs.override_target(n, (self.time * 24.0) % 24, state, tile, lay,
                                                     tuple(n.d["home"]))       # v0.4.0 PDF: NPC ihtiyaçları
+            from .seasonal_life import npc_season_routine                     # v0.5.0 PDF: mevsime göre rutin
+            state, tile = npc_season_routine(self, n, (self.time * 24.0) % 24, state, tile, lay,
+                                             tuple(n.d["home"]))
             jitter = (shash(n.id, int(self.time * 24 * 6)) % 5) - 2 if state in ("work", "social", "morning",
                                                                                     "eat", "patrol") else 0
             if tile is not None:
@@ -544,6 +549,10 @@ class VillageMixin:
             nl = npc_needs.need_line(d, rng) if npc.state != "sleep" else None
             if nl:
                 text += "\n" + nl
+            from .seasonal_life import winter_fest_gift              # v0.5.0 PDF: Kış Şenliği hediyesi
+            wg = winter_fest_gift(self, npc) if d["met"] and npc.state != "sleep" else None
+            if wg:
+                text += "\n[color=a8d8ff]" + wg + "[/color]"
             if not d["met"]:
                 d["met"] = True
                 d["friend"] = max(d["friend"], 3.0)
@@ -679,6 +688,11 @@ class VillageMixin:
         if q["type"] in ("bring", "craft"):
             self.inventory.remove(q["target"], q["n"])
         rw = q["reward"]
+        from .seasonal_life import quest_reward_mult     # v0.5.0 PDF: Hasat Şenliği görev ödülü
+        qm = quest_reward_mult(self)
+        if qm > 1.0:
+            rw = dict(rw, coin=int(round(rw["coin"] * qm)))
+            self.event_participate("quest")
         self.give({COIN: rw["coin"]})
         for it, k in rw.get("items", {}).items():
             self.give({it: k})

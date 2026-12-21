@@ -271,7 +271,10 @@ class EcoMixin:
         e = eco(a.kind)
         if variant is None and e["variants"]:
             r = rng.random()
+            from .seasonal_life import variant_mult      # v0.5.0 PDF: Nadir Canlı Gözlemi
+            vm = variant_mult(g)
             for vid, _n, ch, _b in e["variants"]:
+                ch = min(0.5, ch * vm)
                 if r < ch:
                     variant = vid
                     break
@@ -335,6 +338,10 @@ class EcoMixin:
     def migration_bias(self, a):
         """Göç yönü: (dx, dy) birim vektör ya da None. Şimdilik: besin bulamayan ve av baskısı yüksek bölgedeki
         otçullar komşu sağlıklı bölgeye yönelir. Mevsim sistemi geldiğinde season_pref burada değerlendirilir."""
+        from .seasonal_life import season_migration     # v0.5.0 PDF: mevsimsel göç
+        sm = season_migration(self, a)
+        if sm is not None:
+            return sm
         if a.mig is not None:
             return a.mig
         k = self.region_of(a.x, a.y)
@@ -350,8 +357,9 @@ class EcoMixin:
 
     @staticmethod
     def season_pref(kind, season):
-        """Mevsimsel yaşam alanı tercihi (ileride): 'warm' / 'cold' / None."""
-        return None
+        """Mevsimsel yaşam alanı tercihi: 'warm' / 'cold' / None (v0.5.0 PDF: seasonal_life)."""
+        from .seasonal_life import season_pref as _sp
+        return _sp(kind, season)
 
     # -------------------------------------------------------------- leş
     def leave_carcass(self, a):
@@ -390,7 +398,9 @@ class EcoMixin:
         g = self.game
         e = eco(a.kind)
         if e["diet"] != "none":
-            a.hunger = max(0.0, a.hunger - step * 100.0 / (DAY_LENGTH * 0.7))
+            from .seasonal_life import hunger_mult      # v0.5.0 PDF: kışın otçullar çabuk acıkır
+            hm = hunger_mult(g, e["diet"], self._climate_at(a.x, a.y)) if not a.pet else 1.0
+            a.hunger = max(0.0, a.hunger - step * 100.0 / (DAY_LENGTH * 0.7) * hm)
             a.thirst = max(0.0, a.thirst - step * 100.0 / (DAY_LENGTH * 0.55))
         moving = abs(a.vx) + abs(a.vy) > 1
         if a.sleep or a.state == "rest":
@@ -409,6 +419,10 @@ class EcoMixin:
         # uyku: gündüz canlıları gece, gece canlıları gündüz uyur (dinç olanlar uyanık kalabilir)
         night = g.is_night()
         sleepy = (e["active"] == "day" and night) or (e["active"] == "night" and not night)
+        if not a.pet:
+            from .seasonal_life import hibernating      # v0.5.0 PDF: kış uykusu
+            if hibernating(g, a.kind, self._climate_at(a.x, a.y)):
+                sleepy = True
         if a.sleep:
             if not sleepy or a.energy >= 100 or a.hurt > 0 or a.flee_timer > 0:
                 a.sleep = False
@@ -662,6 +676,9 @@ class EcoMixin:
         g = self.game
         land = [a for a in self.animals if a.alive and not a.ambient and not a.pet]
         if len(land) >= self.LAND_TARGET + 6:
+            return
+        from .seasonal_life import breed_chance          # v0.5.0 PDF: ilkbaharda üreme artar, kışın azalır
+        if g.rng.random() > breed_chance(g):
             return
         g.rng.shuffle(land)
         for a in land[:10]:

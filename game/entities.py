@@ -1,7 +1,6 @@
 """Oyuncu ve canlılar (tavşan, geyik, tilki, kurt) + basit yapay zekâ."""
 
 import math
-import random
 
 from .config import PLAYER_RADIUS, TILE, SIM_RADIUS, DESPAWN_DIST
 from .biomes import LAND_WALK, WATER, DEEP, MARSH, MUD, LAVA
@@ -22,6 +21,8 @@ class Player:
         self.health = 100.0
         self.hunger = 100.0
         self.thirst = 100.0
+        self.max_mana = 100.0         # v1.0.0.3.4 mana: büyülü asa ve parşömenler harcar, kendiliğinden dolar
+        self.mana = 100.0
         self.action_cd = 0.0
         self.invuln = 0.0
         self.hurt_flash = 0.0
@@ -295,12 +296,18 @@ class AnimalManager(EcoMixin):
         night = g.is_night()
         out = []
         from .biomes import BIOMES
-        for kind, wgt in BIOMES[biome]["fauna"]:
+        beh = getattr(g, "mod_behavior", {})
+        from .seasons import climate_of
+        from .seasonal_life import spawn_factor          # v0.5.0 PDF: mevsim, kış uykusu, göç dönemi
+        clim = climate_of(biome)
+        for kind, wgt in list(BIOMES[biome]["fauna"]) + list(getattr(g, "mod_fauna", {}).get(biome, ())):
+            wgt *= spawn_factor(g, kind, clim)
             spec = SPECS.get(kind)
             if spec is None or (spec["ai"] == "ambient") != air:
                 continue
-            if spec["ai"] == "predator" and not g.rules["hostile"]:
+            if spec["ai"] == "predator" and (not g.rules["hostile"] or beh.get("passive")):
                 continue
+            wgt *= beh.get("spawn", 1.0)
             if night:
                 wgt *= spec.get("night", 1.0)
             else:
@@ -606,7 +613,8 @@ class AnimalManager(EcoMixin):
             return
         if self.protect_young(a):
             return
-        if self._player_threat(a, a.spec["flee_r"]) or a.flee_timer > 0:
+        if self._player_threat(a, a.spec["flee_r"] * getattr(self.game, "mod_behavior", {}).get("flee", 1.0)) \
+                or a.flee_timer > 0:
             self._flee_from(a, p.x, p.y)
             if _dist2(a.x, a.y, p.x, p.y) > 70 * 70 and self.try_hide(a):
                 return
@@ -625,7 +633,8 @@ class AnimalManager(EcoMixin):
     def _ai_scavenger(self, a, dt):
         """Leşçil (karga, akbaba): oyuncudan kaçar, leş bulursa beslenir."""
         p = self.game.player
-        if self._player_threat(a, a.spec["flee_r"]) or a.flee_timer > 0:
+        if self._player_threat(a, a.spec["flee_r"] * getattr(self.game, "mod_behavior", {}).get("flee", 1.0)) \
+                or a.flee_timer > 0:
             self._flee_from(a, p.x, p.y)
             return
         if a.hunger < 80 and a.goal is None:
@@ -645,7 +654,8 @@ class AnimalManager(EcoMixin):
 
     def _ai_hunter(self, a, dt):
         p = self.game.player
-        if self._player_threat(a, a.spec["flee_r"]) or a.flee_timer > 0:
+        if self._player_threat(a, a.spec["flee_r"] * getattr(self.game, "mod_behavior", {}).get("flee", 1.0)) \
+                or a.flee_timer > 0:
             self._flee_from(a, p.x, p.y)
             return
         if a.hunger < 70 and not a.sleep:              # tok avcı avlanmaz (besin zinciri dengesi)
@@ -749,7 +759,8 @@ class AnimalManager(EcoMixin):
             return
         if self._fight_foe(a, dt):
             return
-        r = (a.spec["night_aggro_r"] if g.is_night() else a.spec["aggro_r"]) * g.rules["detect"]
+        r = (a.spec["night_aggro_r"] if g.is_night() else a.spec["aggro_r"]) * g.rules["detect"] * \
+            getattr(g, "mod_behavior", {}).get("aggro", 1.0)
         if a.sleep:
             r *= 0.35                     # uyuyan yırtıcı ancak çok yaklaşınca uyanır
         elif a.hunger < 30:
@@ -859,6 +870,8 @@ class AnimalManager(EcoMixin):
     def hit(self, a, dmg):
         a.hp -= dmg
         a.hurt = 0.25
+        from .creature_voices import on_hurt          # v0.4.0 PDF: türe özgü yaralanma sesi
+        on_hurt(self.game, a)
         a.sleep = False
         a.hidden = 0.0
         p = self.game.player

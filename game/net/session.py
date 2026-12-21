@@ -7,7 +7,6 @@ kurallarıyla çalıştırılır. Host misafire 15 Hz durum, 2.5 Hz dünya fark�
 Kivy'den bağımsızdır; arayüz her karede poll() çağırır."""
 
 import math
-import random
 import secrets
 import string
 import threading
@@ -319,8 +318,24 @@ class HostSession:
             g.surface.extra_centers = center if g.world is g.surface else []
             g.world.extra_centers = center
 
+    def _keep_pending(self, now):
+        """v1.0.0.3.4 Wi-Fi düzeltmesi: Host onayı beklenirken misafirin bağlantısı canlı tutulur. Eskiden bekleyen
+        isteklere hiç yanıt gidilmediği için misafir 12 sn sonra 'zaman aşımı' ile düşüyordu."""
+        for item in list(self.requests):
+            c = item[0]
+            if c.closed:
+                self.requests.remove(item)
+                continue
+            for m in c.recv_all(20):
+                if m.get("t") == "ping" and isinstance(m.get("n"), int):
+                    c.send({"t": "pong", "n": m["n"]})
+            if now - getattr(c, "_kept", 0) > 2.0:
+                c._kept = now
+                c.send({"t": "ping", "n": 0})
+
     def _handle_incoming(self):
         now = time.time()
+        self._keep_pending(now)
         for item in list(self.incoming):
             c, hello, t0 = item
             if c.closed or now - t0 > 15:

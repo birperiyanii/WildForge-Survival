@@ -9,9 +9,7 @@ Hesaplamalar hafiftir: ihtiyaçlar 0,5 sn'de bir işlenir, oyuncudan uzak canlı
 import math
 
 from .config import TILE, DAY_LENGTH
-from .biomes import (GRASS, FOREST, MEADOW, LEAVES, MOSS, SNOW, JUNGLE, DRY, MYCEL, MUD, MARSH, SAND, DUNE,
-                     ASH, BASALT, ROCKY, LAVA, WATER, DEEP, CAVE_FLOOR, DIRT_FLOOR, CRYSTAL_FLOOR, ANCIENT_FLOOR,
-                     DEEP_FLOOR)
+from .biomes import GRASS, FOREST, MEADOW, LEAVES, MOSS, SNOW, JUNGLE, DRY, MYCEL, MUD, MARSH, WATER, DEEP
 
 # ------------------------------------------------------------------------------------------ yeni türler
 # (hareket/savaş alanları entities.SPECS ile aynı biçimde)
@@ -258,7 +256,7 @@ class EcoMixin:
 
     def eco_setup(self):
         self.carcasses = []                 # [x, y, kalan et, ömür, tür]
-        self.hunted = {}                    # bölge -> av baskısı (oyuncu)
+        self.hunted = {}                    # bölge -> av baskısı (oyuncu); balık için ("w", x, y)
         self.pressure = {}                  # bölge -> doğal av baskısı (avcılar)
         self.eco_day = getattr(self.game, "day", 1)
         self._breed_t = 15.0
@@ -271,7 +269,10 @@ class EcoMixin:
         e = eco(a.kind)
         if variant is None and e["variants"]:
             r = rng.random()
+            from .seasonal_life import variant_mult      # v0.5.0 PDF: Nadir Canlı Gözlemi
+            vm = variant_mult(g)
             for vid, _n, ch, _b in e["variants"]:
+                ch = min(0.5, ch * vm)
                 if r < ch:
                     variant = vid
                     break
@@ -323,7 +324,9 @@ class EcoMixin:
         toparlanır (komşu bölgelerden canlı göçü)."""
         new = {}
         for k, h in self.hunted.items():
-            nb = [self.hunted.get((k[0] + dx, k[1] + dy), 0.0) for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1))]
+            # bölge anahtarı (x, y) ya da balık baskısı için ("w", x, y)
+            pre, (kx, ky) = k[:-2], k[-2:]
+            nb = [self.hunted.get(pre + (kx + dx, ky + dy), 0.0) for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1))]
             healthy = sum(1 for x in nb if x < 3)
             h *= 0.6 - 0.04 * healthy
             if h > 0.3:
@@ -335,6 +338,10 @@ class EcoMixin:
     def migration_bias(self, a):
         """Göç yönü: (dx, dy) birim vektör ya da None. Şimdilik: besin bulamayan ve av baskısı yüksek bölgedeki
         otçullar komşu sağlıklı bölgeye yönelir. Mevsim sistemi geldiğinde season_pref burada değerlendirilir."""
+        from .seasonal_life import season_migration     # v0.5.0 PDF: mevsimsel göç
+        sm = season_migration(self, a)
+        if sm is not None:
+            return sm
         if a.mig is not None:
             return a.mig
         k = self.region_of(a.x, a.y)
@@ -350,8 +357,9 @@ class EcoMixin:
 
     @staticmethod
     def season_pref(kind, season):
-        """Mevsimsel yaşam alanı tercihi (ileride): 'warm' / 'cold' / None."""
-        return None
+        """Mevsimsel yaşam alanı tercihi: 'warm' / 'cold' / None (v0.5.0 PDF: seasonal_life)."""
+        from .seasonal_life import season_pref as _sp
+        return _sp(kind, season)
 
     # -------------------------------------------------------------- leş
     def leave_carcass(self, a):
@@ -390,7 +398,9 @@ class EcoMixin:
         g = self.game
         e = eco(a.kind)
         if e["diet"] != "none":
-            a.hunger = max(0.0, a.hunger - step * 100.0 / (DAY_LENGTH * 0.7))
+            from .seasonal_life import hunger_mult      # v0.5.0 PDF: kışın otçullar çabuk acıkır
+            hm = hunger_mult(g, e["diet"], self._climate_at(a.x, a.y)) if not a.pet else 1.0
+            a.hunger = max(0.0, a.hunger - step * 100.0 / (DAY_LENGTH * 0.7) * hm)
             a.thirst = max(0.0, a.thirst - step * 100.0 / (DAY_LENGTH * 0.55))
         moving = abs(a.vx) + abs(a.vy) > 1
         if a.sleep or a.state == "rest":
@@ -409,6 +419,10 @@ class EcoMixin:
         # uyku: gündüz canlıları gece, gece canlıları gündüz uyur (dinç olanlar uyanık kalabilir)
         night = g.is_night()
         sleepy = (e["active"] == "day" and night) or (e["active"] == "night" and not night)
+        if not a.pet:
+            from .seasonal_life import hibernating      # v0.5.0 PDF: kış uykusu
+            if hibernating(g, a.kind, self._climate_at(a.x, a.y)):
+                sleepy = True
         if a.sleep:
             if not sleepy or a.energy >= 100 or a.hurt > 0 or a.flee_timer > 0:
                 a.sleep = False
@@ -647,12 +661,11 @@ class EcoMixin:
             self.eco_day = g.day
             self.eco_daily()
         self._amb_t = getattr(self, "_amb_t", 6.0) - dt
-        if self._amb_t <= 0:                       # kuş ve böcek sesleri (yakında ötücü kuş varsa)
+        if self._amb_t <= 0:                       # v0.4.0 PDF: türe özgü canlı ve böcek sesleri
             self._amb_t = g.rng.uniform(6, 14)
-            p = g.player
-            if not g.is_night() and any(a.kind in ("songbird", "parrot", "toucan") and
-                                        _dist2(a.x, a.y, p.x, p.y) < 380 * 380 for a in self.animals):
-                g.sound("bird")
+            from .creature_voices import ambient_tick, insect_tick
+            if not ambient_tick(g, self):
+                insect_tick(g)
         self._breed_t -= dt
         if self._breed_t <= 0:
             self._breed_t = 20.0
@@ -663,6 +676,9 @@ class EcoMixin:
         g = self.game
         land = [a for a in self.animals if a.alive and not a.ambient and not a.pet]
         if len(land) >= self.LAND_TARGET + 6:
+            return
+        from .seasonal_life import breed_chance          # v0.5.0 PDF: ilkbaharda üreme artar, kışın azalır
+        if g.rng.random() > breed_chance(g):
             return
         g.rng.shuffle(land)
         for a in land[:10]:
@@ -741,3 +757,27 @@ class EcoMixin:
                     o.flee_timer = 1.5
                     return True
         return False
+
+
+def hunted_dump(hunted):
+    """v1.0.0.3.4: av baskısı kaydı. Anahtar (x, y) ya da ("w", x, y) olabilir (balıkçılık); eskiden ikinci tür
+    kayıtta çöküyordu."""
+    return [list(k) + [v] for k, v in hunted.items()]
+
+
+def hunted_load(rows):
+    out = {}
+    for row in rows or ():
+        try:
+            *key, v = row
+            if len(key) == 2:
+                k = (int(key[0]), int(key[1]))
+            elif len(key) == 3 and key[0] == "w":
+                k = ("w", int(key[1]), int(key[2]))
+            else:
+                continue
+            out[k] = float(v)
+        except (TypeError, ValueError):
+            continue
+    return out
+

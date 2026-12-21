@@ -12,9 +12,7 @@ import zlib
 
 from .config import TILE, WORLD_W, WORLD_H, CHUNK
 
-from .biomes import (DEEP, WATER, SAND, GRASS, FOREST, ROCKY, MOUNTAIN, MEADOW, LEAVES, MOSS, SNOW, ICE,
-                     DUNE, DRY, MUD, MARSH, JUNGLE, CLIFF, PEAK, ASH, LAVA, BASALT, MYCEL,
-                     BLOCKING, BIOMES, BIOME_REV, START_CALM_R, TILE_INFO, classify, realized, flora_pick)
+from .biomes import (DEEP, WATER, SAND, GRASS, FOREST, ROCKY, MOUNTAIN, MEADOW, LEAVES, MOSS, SNOW, ICE, DUNE, DRY, MUD, MARSH, JUNGLE, CLIFF, PEAK, ASH, LAVA, BASALT, MYCEL, BLOCKING, BIOMES, BIOME_REV, START_CALM_R, classify, realized, flora_pick)
 from .biomes import LAND_WALK as _LW, DIRT_FLOOR, ANCIENT_FLOOR  # noqa: E402
 from .nature import NATURE, TREE_KINDS
 from . import equipment as _equipment     # v0.3.0 eşya/tarif verisini kaydeder
@@ -82,6 +80,7 @@ for _vk in ("v_house", "v_barn", "v_tower", "v_well", "v_oasis_well", "v_stall",
             "v_brazier", "v_glowtotem", "v_station", "v_fence", "v_lamp", "v_banner", "v_block"):
     OBJ_SPECS[_vk] = {"hp": 999, "block": True}
 OBJ_SPECS["v_crop"] = {"hp": 999, "block": False}
+OBJ_SPECS["tnt"] = {"hp": 4, "block": True}         # v1.0.0.3.4
 # v0.5.0: tarla, kazı alanı, mutfak, sergi, dekor, kamp, su araçları, meteor
 OBJ_SPECS.update({
     "farmland": {"hp": 4, "block": False, "floor": True}, "rug": {"hp": 4, "block": False, "floor": True},
@@ -101,8 +100,11 @@ for _k, _n in NATURE.items():
 STRUCTURES = {"campfire", "wood_floor", "wood_wall", "wood_door", "chest", "workbench",
               "wood_roof", "bed", "table", "chair", "shelf", "lamp", "rail", "minecart", "rail_stop",
               "spike_trap", "bear_trap", "pressure_plate", "mech_door",
-              "wood_fence", "feeder", "water_trough", "pet_bed"} | set(_equipment.STATION_DEFS) | V050_STRUCTS
+              "wood_fence", "feeder", "water_trough", "pet_bed", "tnt"} | set(_equipment.STATION_DEFS) | V050_STRUCTS
 ROTATABLE = {"wood_wall", "wood_door", "bed"}
+# v1.0.0.3.4: mobilyalar da döndürülebilir (yönü değişir, ayna görünüm)
+FLIP_ROTATABLE = {"table", "chair", "shelf", "chest", "workbench", "feeder", "water_trough", "pet_bed", "lamp"}
+ROTATABLE |= FLIP_ROTATABLE
 STORAGE = {"chest": 12, "shelf": 4}
 LAMP_LIGHT = 170.0
 
@@ -527,7 +529,8 @@ class World:
         """v0.2.0: biyoma uygun doğal mağara girişleri (40×40 karo hücre başına en fazla bir)."""
         if tile not in ENTRANCE_TILES:
             return False
-        cs = 40
+        rev10 = self.rev_at(tx, ty) >= 10              # v1.0.0.3.4: maden girişi biraz daha sık (30×30 hücre)
+        cs = 30 if rev10 else 40
         cx, cy = tx // cs, ty // cs
         sm = getattr(self, "special_mult", 1.0)
         if sm < 1.0 and hash2(self.s_cave + 3, cx, cy) > sm:      # v0.6.0: özel alanlar az
@@ -540,6 +543,8 @@ class World:
         if abs(tx - sx) < 6 and abs(ty - sy) < 6:
             return False
         p = ENTRANCE_P.get(self.biome_at(tx, ty), 0.2)
+        if rev10:
+            p = min(0.85, p * 1.35 + 0.05)
         return hash2(self.s_cave + 2, cx, cy) < p
 
     def shrine_at(self, tx, ty, tile):
@@ -912,14 +917,28 @@ class World:
             return False
         return True
 
+    def is_shallow(self, tx, ty):
+        """v1.0.0.3.4 kıyı: karaya komşu su karosu sığdır, içine girilir (yavaşlatır, ıslatır)."""
+        if self.tile_at(tx, ty) != WATER or getattr(self, "depth", 0):
+            return False
+        for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+            if self.tile_at(tx + dx, ty + dy) not in (WATER, DEEP):
+                return True
+        return False
+
     def tile_blocked(self, tx, ty):
-        if self.tile_at(tx, ty) in BLOCKING_TILES:
+        t = self.tile_at(tx, ty)
+        if t in BLOCKING_TILES:
+            if t == WATER and self.is_shallow(tx, ty):
+                obj = self.obj_at(tx, ty)
+                return bool(obj and self.obj_blocks(obj))
             return True
         obj = self.obj_at(tx, ty)
         return bool(obj and self.obj_blocks(obj))
 
     # ---------------------------------------------------------------- v0.5.1 kenar duvarları
     WALL_T = 12.0                                   # duvar kalınlığı (dünya pikseli)
+    WALL_FACE = 14.0                                # yatay duvarın ön yüzünün katı kısmı
 
     WALL_NB = (("s", 0, -1), ("w", -1, 0), ("n", 0, 1), ("e", 1, 0))
     WALL_DIAG = (("sw", -1, -1), ("se", 1, -1), ("nw", -1, 1), ("ne", 1, 1))
@@ -963,11 +982,12 @@ class World:
             cy = y + (t if "n" in sd[1:] else 0)
             return [(cx - h, cy - h, 2 * h, 2 * h)]
         out = []
+        f = self.WALL_FACE                            # v1.0.0.3.4: duvarın ön yüzü de katı (içinden geçilmiş gibi durmaz)
         for c in sd:
             if c == "s":
-                out.append((x - h, y - h, t + 2 * h, 2 * h))
+                out.append((x - h, y - h - f, t + 2 * h, 2 * h + f))
             elif c == "n":
-                out.append((x - h, y + t - h, t + 2 * h, 2 * h))
+                out.append((x - h, y + t - h - f, t + 2 * h, 2 * h + f))
             elif c == "w":
                 out.append((x - h, y - h, 2 * h, t + 2 * h))
             elif c == "e":
@@ -1079,6 +1099,10 @@ class World:
             obj["data"]["items"] = [None] * STORAGE[kind]
         if kind == "campfire":
             obj["data"]["fuel"] = 0.0
+        if OBJ_SPECS[kind].get("floor"):            # v1.0.0.3.4: zeminin altında bitki kalmaz / büyümez
+            nat = self.obj_at(tx, ty)
+            if nat is not None and nat["kind"] not in STRUCTURES and not self.obj_blocks(nat):
+                self.remove_object(nat)
         self.objects[oid] = obj
         self.layer_of(kind)[(tx, ty)] = oid
         if kind == "lamp":
@@ -1205,6 +1229,8 @@ class World:
                 if not obj:
                     continue
                 if action == "tree" and obj["kind"] == "stump":
+                    if (obj["tx"], obj["ty"]) in self.floors:      # v1.0.0.3.4: zemin üstünde ağaç büyümez
+                        continue
                     if occupied(obj["tx"], obj["ty"]):
                         entry[0] = now + 30.0
                         keep.append(entry)

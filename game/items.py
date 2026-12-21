@@ -152,6 +152,8 @@ ITEMS = {
                  "desc": "Otur: daha hızlı toparlanırsın."},
     "shelf":    {"name": "Raf", "cat": "placeable", "stack": 5, "place": "shelf",
                  "desc": "4 yuvalık küçük depolama."},
+    "tnt":      {"name": "TNT", "cat": "placeable", "stack": 10, "place": "tnt",
+                 "desc": "Yerleştir, dokunup fitili ateşle; 3 sn sonra patlar. Dünya kuralı kapalıysa çevreyi kırmaz."},
     "lamp":     {"name": "Fener Direği", "cat": "placeable", "stack": 5, "place": "lamp",
                  "desc": "Yakıt gerektirmeyen sabit ışık kaynağı."},
     "wood_floor": {"name": "Ahşap Zemin", "cat": "placeable", "stack": 30,

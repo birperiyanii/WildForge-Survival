@@ -11,7 +11,7 @@ from kivy.core.image import Image as CoreImage
 from kivy.graphics.texture import Texture
 
 from game.config import CHUNK
-from game.world import hash2, BUSH_KINDS
+from game.world import BUSH_KINDS
 from game.biomes import (DEEP, WATER, SAND, GRASS, FOREST, ROCKY, MOUNTAIN, MEADOW, LEAVES, MOSS, SNOW, ICE,
                          DUNE, DRY, MUD, MARSH, JUNGLE, CLIFF, PEAK, ASH, LAVA, BASALT, MYCEL,
                          CAVE_FLOOR, CAVE_WALL, DIRT_FLOOR, CRYSTAL_FLOOR, ANCIENT_FLOOR, ANCIENT_WALL, SECRET_WALL,
@@ -174,7 +174,12 @@ def _load_ui(name):
     return tex
 
 
+_UI_OVERRIDE = {}          # v1.0.0.3.4: arayüz paketi modları (ui_ adı -> PNG yolu)
+
+
 def ui_path(name):
+    if name in _UI_OVERRIDE:
+        return _UI_OVERRIDE[name]
     if _THEME:
         p = os.path.join(THEME_ROOT, _THEME, name + ".png")
         if os.path.exists(p):
@@ -243,6 +248,7 @@ class Sprites:
         self.white.blit_buffer(b"\xff\xff\xff\xff", colorfmt="rgba", bufferfmt="ubyte")
         self.shadow = self.tex["shadow"]
         self.ui.update({fn[:-4]: _load_ui(fn[:-4]) for fn in names if fn.startswith("ui_") and fn.endswith(".png")})
+        self._apply_mods()
 
     def reload_ui(self):
         """Arayüz teması değişince arayüz dokuları yeniden yüklenir."""
@@ -257,15 +263,39 @@ class Sprites:
         return self.icons.get(item_id) or self.icons.get("stone")
 
     def load_mod_icons(self, mod_store):
-        """Load only validated PNG icon paths from enabled installed content mods."""
-        for item_id, path in mod_store.item_icons():
+        """Load only validated PNG icon paths from enabled installed content mods; v1.0.0.3.4: doku ve arayüz
+        paketi modlarının dokuları da uygulanır. Doku paketi değişince (load) yeniden uygulanır."""
+        self._mod_store = mod_store
+        self._apply_mods()
+
+    def _apply_mods(self):
+        store = getattr(self, "_mod_store", None)
+        if store is None:
+            return
+        pairs = list(store.item_icons())
+        try:
+            pairs += [(n, p) for n, p in store.texture_overrides()]
+        except Exception:
+            pass
+        _UI_OVERRIDE.clear()
+        for name, path in pairs:
+            if name.startswith("ui_"):
+                _UI_OVERRIDE[name] = path
             try:
                 tex = CoreImage(path).texture
                 tex.mag_filter = "nearest"
-                self.icons[item_id] = tex
             except Exception:
-                # A broken optional mod icon falls back to the standard stone icon.
-                continue
+                continue                  # bozuk isteğe bağlı mod dokusu: oyunun kendi dokusu kalır
+            if ":" in name:               # mod eşyası ikonu
+                self.icons[name] = tex
+            elif name.startswith("icon_"):
+                self.icons[name[5:]] = tex
+            elif name.startswith("hud_"):
+                self.hud[name[4:]] = tex
+            elif name.startswith("ui_"):
+                self.ui[name] = tex
+            else:
+                self.tex[name] = tex
 
     def obj_texture(self, obj, t=0.0):
         k = obj["kind"]
@@ -287,6 +317,8 @@ class Sprites:
             return self.tex.get(k + "_" + (obj["state"] or "berries")) or self.tex["bush_berries"]
         if k == "mushroom" and obj["data"].get("toxic"):
             return self.tex["mushroom_toxic"]
+        if k == "tnt":                               # v1.0.0.3.4: yanan fitil yanıp söner
+            return self.tex["tnt_lit" if obj.get("state") == "lit" and int(t * 8) % 2 else "tnt"]
         if k == "campfire":
             if obj["state"] == "lit":
                 return self.tex["campfire_lit2" if int(t * 6) % 2 else "campfire_lit"]

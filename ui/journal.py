@@ -3,6 +3,7 @@ Görevler (iki bölme, boş durum), Bölgeler (resimli kartlar), Canlılar (resi
 Koleksiyon (kategori süzgeci + ilerleme), Bitkiler/Balıklar/Eserler, Başarımlar (ilerleme çubuğu + durum),
 İstatistik."""
 
+from .i18n import fold
 from kivy.graphics import Color, Rectangle, Line
 from kivy.metrics import dp, sp
 from kivy.uix.behaviors import ButtonBehavior
@@ -15,9 +16,8 @@ from kivy.uix.widget import Widget
 from game.biomes import BIOMES
 from game.entities import SPECS
 from game.items import ITEMS, CATEGORY_ORDER
-from .craftui import IconTab, search_input
+from .craftui import search_input
 from .hud import flat_button, panel_bg, TEXT_LIGHT
-from .panels import BasePanel
 from .pause import RefPanel
 from .sprites import MAP_COLORS, ui_path
 
@@ -324,24 +324,23 @@ class JournalPanel(RefPanel):
         self.newest = True
         self.filt = "all"
         put(Box("ui_pause_frame", border=18, disp=18), (0, 0, 1554, 862))
+        # v1.0.0.3.4: Çok Oyunculu ekranı düzeni: solda temel düğmeler (sekmeler), sağda içerik,
+        # sağ üstte küçük Kapat. Arama ve süzgeç içerik şeridinde.
+        from .pause import text_label
+        put(text_label("Keşif Günlüğü", color=(0.96, 0.82, 0.44, 1)), (360, 26, 800, 64), 40)
         self.btns = {}
         for i, (key, name, icon) in enumerate(TABS):
-            if i < 5:
-                rect = (174 + i * 248, 34, 233, 78)
-            else:
-                rect = (42 + (i - 5) * 297, 125, 283 if i < 9 else 278, 80)
-            t = put(PButton("wood", self.ICONS.get(key, icon), name, 26, 40), rect)
+            t = put(PButton("wood", self.ICONS.get(key, icon), name, 24, 36, align="left"),
+                    (34, 34 + i * 80, 300, 72))
             t.bind(on_release=lambda b, k=key: self._set(k))
             t.set_on = (lambda on, t=t: (setattr(t, "kind", "green" if on else "wood"), t._state()))
             self.btns[key] = t
-        put(Box("ui_pause_inset", border=12, disp=6), (42, 220, 1473, 85))
-        self.bar = put(BoxLayout(spacing=dp(8), padding=(dp(10), dp(4))), (52, 224, 1453, 77))
+        put(Box("ui_pause_inset", border=12, disp=6), (352, 104, 1168, 85))
+        self.bar = put(BoxLayout(spacing=dp(8), padding=(dp(10), dp(4))), (362, 108, 1148, 77))
         self.summary = Label()                    # eski adla uyumluluk (metin özet çubuğunda)
-        self.sv = put(self._new_sv(), (50, 320, 1455, 432))
-        bk = put(PButton("wood", "book2", "Keşif Günlüğü", 30, 46), (39, 767, 296, 65))
-        bk.bind(on_release=lambda *a: self._set("events"))
-        close = put(PButton("red", "door", "Kapat", 34, 40), (1299, 762, 223, 76))
-        close.bind(on_release=lambda *a: self.dismiss())
+        put(Box("ui_pause_inset", border=12, disp=6), (352, 200, 1168, 634))
+        self.sv = put(self._new_sv(), (362, 210, 1148, 614))
+        self.put_close(size=70, margin=18)
         self.start_fit()
         self._set("events")
 
@@ -373,7 +372,7 @@ class JournalPanel(RefPanel):
     def _search(self):
         s_ = search_input("Ara / süz")
         s_.size_hint_x = None
-        s_.width = dp(220)
+        s_.width = dp(180)
         s_.text = self.q
         s_.bind(on_text_validate=lambda w: self._q(w.text))
         s_.bind(text=lambda w, t: self._q(t) if len(t) != 1 else None)
@@ -450,11 +449,11 @@ class JournalPanel(RefPanel):
             pass
         else:
             evs.reverse()
-        q = self.q.lower()
-        evs = [e for e in evs if not q or q in e[2].lower()]
+        q = fold(self.q)
+        evs = [e for e in evs if not q or q in fold(e[2])]
         if not keep:
-            srt = flat_button("Sıralama: %s" % ("En Yeni" if self.newest else "En Eski"), style="wood",
-                              font_size=sp(13), size_hint_x=None, width=dp(170))
+            srt = flat_button("En Yeni" if self.newest else "En Eski", style="wood",
+                              font_size=sp(13), size_hint_x=None, width=dp(110))
             srt.bind(on_release=lambda *a: (setattr(self, "newest", not self.newest), self._fill()))
             self._bar("scroll", "%d kayıt listeleniyor" % len(evs), extra=(self._search(), srt))
         else:
@@ -468,11 +467,35 @@ class JournalPanel(RefPanel):
                              width=dp(130)))
             r.add_widget(lbl("[b]%s[/b]" % text, 16))
             r.add_widget(chip(name, col))
+            from game.journal_places import where_event          # v0.5.0 PDF: kayıt konumu → harita
+            loc = where_event(self.game, (day, clock, text))
+            if loc:
+                mb = flat_button("Harita", style="wood", font_size=sp(13), size_hint_x=None, width=dp(92))
+                mb.bind(on_release=lambda *a, l=loc, t=text: self._show_on_map(l, t))
+                r.add_widget(mb)
             box.add_widget(r)
         if not evs:
             box.add_widget(lbl("Henüz kayda değer bir olay yok." if not q else "Aramaya uyan kayıt yok.", 15,
                                size_hint_y=None, height=dp(40)))
         self.sv.add_widget(box)
+
+    def _show_on_map(self, loc, text):
+        """v0.5.0 PDF: günlük kaydının yerini haritada gösterir (günlük kapanır, harita o noktada açılır)."""
+        from kivy.clock import Clock
+        from game.journal_places import show_on_map
+        g = self.game
+        show_on_map(g, loc, text.split(": ")[-1])
+        scr = self.screen
+        self.dismiss()
+
+        def _open(*_a):
+            from .panels2 import MapPanel
+            if scr.panel is not None:
+                return
+            mp = MapPanel(scr)
+            scr.open_panel(mp)
+            mp.focus_tile(loc[0], loc[1], loc[2])
+        Clock.schedule_once(_open, 0.05)
 
     def _t_quests(self, keep):
         g = self.game
@@ -556,7 +579,7 @@ class JournalPanel(RefPanel):
         self.sv.add_widget(grid)
 
     def _t_creatures(self, keep):
-        from game.ecosystem import eco, CAT_NAMES, TAME_NAMES
+        from game.ecosystem import eco, CAT_NAMES
         j = self.game.journal
         sp_ = self.screen.sprites
         n = len(j["creatures"])

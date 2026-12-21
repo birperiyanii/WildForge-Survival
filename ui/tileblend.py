@@ -84,7 +84,6 @@ _P = 128
 
 
 def _smooth_table(seed, period, amp):
-    import math
     n = _P // period
     grid = [[(hash2(seed, gx, gy) - 0.5) * 2 for gx in range(n)] for gy in range(n)]
     out = [[0.0] * _P for _ in range(_P)]

@@ -4,7 +4,7 @@ yön tuşlu sanal çubuk, düzenlenebilir tuş yerleşimi."""
 import math
 
 from kivy.clock import Clock
-from kivy.graphics import Color, Rectangle, Triangle, Ellipse, Line, PushMatrix, PopMatrix, Rotate
+from kivy.graphics import Color, Rectangle, Triangle, Ellipse, PushMatrix, PopMatrix, Rotate
 from kivy.graphics.texture import Texture
 from kivy.metrics import dp, sp
 from kivy.uix.behaviors import ButtonBehavior
@@ -98,7 +98,7 @@ def default_layout(W, H, left=False):
 # ---------------------------------------------------------------------- durum satırları
 class StatIcons(Widget):
     """Kalp / but / damla / şimşek satırları (10'ar ikon, yarım değerler) ve sıcaklık çubuğu."""
-    ROWS = ("health", "hunger", "thirst", "stamina")
+    ROWS = ("health", "hunger", "thirst", "stamina", "mana")
 
     def __init__(self, sprites, **kw):
         super().__init__(**kw)
@@ -119,7 +119,8 @@ class StatIcons(Widget):
 
     def set(self, p, h):
         v = {"health": p.health / max(1.0, getattr(p, "max_health", 100.0)), "hunger": p.hunger / 100.0,
-             "thirst": p.thirst / 100.0, "stamina": h.stamina / 100.0}
+             "thirst": p.thirst / 100.0, "stamina": h.stamina / 100.0,
+             "mana": getattr(p, "mana", 100.0) / max(1.0, getattr(p, "max_mana", 100.0))}
         q = {k: round(max(0.0, min(1.0, x)) * 20) for k, x in v.items()}
         t = round(h.body_temp, 1)
         if q != getattr(self, "_q", None) or t != self.temp:
@@ -135,10 +136,10 @@ class StatIcons(Widget):
         s = min(rh * 0.92, self.width / 10.6)
         mode = getattr(self, "mode", "icons")
         cols = {"health": (0.86, 0.2, 0.22), "hunger": (0.92, 0.55, 0.18), "thirst": (0.25, 0.55, 0.95),
-                "stamina": (0.95, 0.8, 0.2)}
+                "stamina": (1.0, 0.9, 0.12), "mana": (0.55, 0.45, 1.0)}
         with self.canvas.before:
             for r, key in enumerate(self.ROWS):
-                tex = self.sp.hud[key]
+                tex = self.sp.hud.get(key) or self.sp.hud["thirst"]
                 y = self.top - (r + 1) * rh + (rh - s) / 2
                 n = q[key]
                 lb = self.num_lbls[r]
@@ -175,13 +176,15 @@ class StatIcons(Widget):
                     Rectangle(texture=tex, pos=(x + s * 0.06, y - s * 0.06), size=(s, s))
                     Color(0.28, 0.22, 0.2, 0.9)
                     Rectangle(texture=tex, pos=(x, y), size=(s, s))
+                    # v1.0.0.3.4: enerji parlak sarı (dolu/boş farkı belli olsun), diğerleri kendi rengi
+                    fc = (1.0, 0.93, 0.2, 1) if key == "stamina" else (1, 1, 1, 1)
                     if full:
-                        Color(1, 1, 1, 1)
+                        Color(*fc)
                         Rectangle(texture=tex, pos=(x, y), size=(s, s))
                     elif half:
                         u, v = tex.uvpos
                         uw, vh = tex.uvsize
-                        Color(1, 1, 1, 1)
+                        Color(*fc)
                         Rectangle(texture=tex, pos=(x, y), size=(s / 2, s),
                                   tex_coords=(u, v, u + uw / 2, v, u + uw / 2, v + vh, u, v + vh))
             # sıcaklık
@@ -352,6 +355,10 @@ class DpadJoystick(Joystick):
             self._c_knob = Color(1, 1, 1, 0.95)
             self.knob = Rectangle(source=ui_path("ui_round"))
 
+    fixed = False            # v1.0.0.3.4 "Klasik (sabit)": çubuk yerinde durur, yalnız çubuğa dokununca çalışır
+    run_lock = False         # ortaya basılı tutunca koşu açılır/kapanır
+    on_run_toggle = None
+
     @property
     def radius(self):
         return self.base_r
@@ -359,6 +366,56 @@ class DpadJoystick(Joystick):
     def _home(self):
         from kivy.core.window import Window
         return self.home_frac[0] * Window.width, self.home_frac[1] * Window.height
+
+    def on_touch_down(self, t):
+        if self._touch is not None and self._stale():
+            self.reset()
+        if self._touch is None and self.collide_point(*t.pos):
+            hx, hy = self._home()
+            d = math.hypot(t.x - hx, t.y - hy)
+            if self.fixed and d > self.radius * 1.25:
+                return False                 # sabit çubuk: başka yere dokunmak hareket ettirmez
+            self._touch = t.uid
+            t.grab(self)
+            if self.fixed:
+                self._place(hx, hy)
+            else:
+                self._place(*t.pos)
+            self._c_base.a = 0.95
+            self._press_pos = (t.x, t.y)
+            near_center = d <= self.radius * 0.4 if self.fixed else True
+            self._hold_ev = Clock.schedule_once(lambda dt: self._hold_run(t.uid), 0.6) if near_center else None
+            self._update(t)
+            return True
+        return False
+
+    def _hold_run(self, uid):
+        """Ortaya basılı tutma: koşu modu aç/kapa (parmak kımıldamadıysa)."""
+        if self._touch != uid:
+            return
+        self.run_lock = not self.run_lock
+        self._c_base.rgba = (1, 0.85, 0.35, 0.95) if self.run_lock else (1, 1, 1, 0.95)
+        if self.on_run_toggle:
+            self.on_run_toggle(self.run_lock)
+
+    def on_touch_move(self, t):
+        if t.uid == self._touch:
+            ev = getattr(self, "_hold_ev", None)
+            px, py = getattr(self, "_press_pos", (t.x, t.y))
+            if ev is not None and math.hypot(t.x - px, t.y - py) > self.radius * 0.3:
+                ev.cancel()
+                self._hold_ev = None
+            self._update(t)
+            return True
+        return False
+
+    def reset(self):
+        ev = getattr(self, "_hold_ev", None)
+        if ev is not None:
+            ev.cancel()
+            self._hold_ev = None
+        super().reset()
+        self._c_base.rgba = (1, 0.85, 0.35, 0.8) if self.run_lock else (1, 1, 1, 0.8)
 
     def _place(self, cx, cy):
         super()._place(cx, cy)

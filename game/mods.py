@@ -209,8 +209,108 @@ def validate_manifest(raw, expected_id=None):
         if not isinstance(digest, str) or not re.fullmatch(r"[0-9a-f]{64}", digest):
             raise ModError("Mod görseli SHA-256 değeri geçersiz")
         safe_assets.append({"path": path, "sha256": digest})
-    return {"id": mod_id, "name": name, "version": version, "game_api": API_VERSION,
-            "description": description, "items": safe_items, "recipes": normalized, "assets": safe_assets}
+    extra = _validate_kind(raw, {a["path"] for a in safe_assets})
+    out = {"id": mod_id, "name": name, "version": version, "game_api": API_VERSION,
+           "description": description, "items": safe_items, "recipes": normalized, "assets": safe_assets}
+    out.update(extra)
+    return out
+
+
+# v1.0.0.3.4 mod türleri: yeni canlı / NPC / boss, doku paketi, arayüz paketi, davranış paketi, kaynak paketi.
+MOD_KINDS = {"content": "Kaynak paketi", "resource": "Kaynak paketi", "texture": "Doku paketi",
+             "ui": "Arayüz paketi", "creature": "Yeni canlı", "npc": "Yeni NPC", "boss": "Yeni boss",
+             "behavior": "Davranış paketi"}
+_SPRITE = re.compile(r"^[a-z0-9_@]{1,48}$")
+BEHAVIOR_KEYS = {"aggro": (0.25, 3.0), "spawn": (0.25, 3.0), "flee": (0.25, 3.0)}
+
+
+def _num(value, lo, hi, field):
+    if not isinstance(value, (int, float)) or isinstance(value, bool) or not lo <= value <= hi:
+        raise ModError("%s %s–%s arasında olmalı" % (field, lo, hi))
+    return float(value)
+
+
+def _validate_kind(raw, asset_paths):
+    """Türe özel alanları denetler. Kod çalıştıran alan kabul edilmez; yalnızca veri."""
+    kind = raw.get("kind", "content")
+    if kind not in MOD_KINDS:
+        raise ModError("Mod türü bilinmiyor")
+    out = {"kind": kind}
+    if kind in ("texture", "ui"):
+        tex = raw.get("textures", [])
+        if not isinstance(tex, list) or not tex or len(tex) > MAX_ASSETS:
+            raise ModError("Doku listesi geçersiz")
+        safe = []
+        for t in tex:
+            if not isinstance(t, dict):
+                raise ModError("Doku tanımı geçersiz")
+            name = t.get("sprite")
+            if not isinstance(name, str) or not _SPRITE.fullmatch(name):
+                raise ModError("Doku adı geçersiz")
+            if (kind == "ui") != name.startswith("ui_"):
+                raise ModError("Arayüz paketi yalnızca ui_ dokularını, doku paketi yalnızca oyun içi dokuları değiştirir")
+            if t.get("path") not in asset_paths:
+                raise ModError("Doku dosyası mod varlık listesinde bulunmalı")
+            safe.append({"sprite": name, "path": t["path"]})
+        out["textures"] = safe
+    elif kind in ("creature", "boss"):
+        from .entities import SPECS
+        from .biomes import BIOMES
+        rows = raw.get("creatures", [])
+        if not isinstance(rows, list) or not rows or len(rows) > 16:
+            raise ModError("Canlı listesi geçersiz")
+        safe, seen = [], set()
+        for c in rows:
+            if not isinstance(c, dict):
+                raise ModError("Canlı tanımı geçersiz")
+            cid = c.get("id")
+            if not isinstance(cid, str) or not _LOCAL_RECIPE.fullmatch(cid) or cid in seen:
+                raise ModError("Canlı kimliği geçersiz veya yineleniyor")
+            seen.add(cid)
+            base = c.get("base")
+            if base not in SPECS or SPECS[base].get("ai") == "ambient" and kind == "boss":
+                raise ModError("Canlının temel türü oyunda yok")
+            biomes = c.get("biomes", [])
+            if not isinstance(biomes, list) or not biomes or any(b not in BIOMES for b in biomes):
+                raise ModError("Canlının biyomları geçersiz")
+            row = {"id": cid, "name": _text(c.get("name"), "Canlı adı", 48, True), "base": base,
+                   "biomes": list(biomes), "weight": _num(c.get("weight", 1.0), 0.05, 5, "Çıkma sıklığı"),
+                   "hp": _num(c.get("hp", 1.0), 0.25, 10, "Can çarpanı"),
+                   "speed": _num(c.get("speed", 1.0), 0.25, 3, "Hız çarpanı"),
+                   "damage": _num(c.get("damage", 1.0), 0, 10, "Hasar çarpanı")}
+            spr = c.get("sprite")
+            if spr is not None:
+                if spr not in asset_paths:
+                    raise ModError("Canlı görseli mod varlık listesinde bulunmalı")
+                row["sprite"] = spr
+            safe.append(row)
+        out["creatures"] = safe
+    elif kind == "npc":
+        from .npcs import PROFS
+        rows = raw.get("npcs", [])
+        if not isinstance(rows, list) or not rows or len(rows) > 32:
+            raise ModError("NPC listesi geçersiz")
+        safe = []
+        for n in rows:
+            if not isinstance(n, dict) or n.get("prof") not in PROFS:
+                raise ModError("NPC mesleği oyunda yok")
+            safe.append({"name": _text(n.get("name"), "NPC adı", 32, True), "prof": n["prof"],
+                         "line": _text(n.get("line", ""), "NPC sözü", 160)})
+        out["npcs"] = safe
+    elif kind == "behavior":
+        b = raw.get("behavior", {})
+        if not isinstance(b, dict) or not b or any(k not in BEHAVIOR_KEYS and k != "passive" for k in b):
+            raise ModError("Davranış ayarları geçersiz")
+        safe = {}
+        for k, (lo, hi) in BEHAVIOR_KEYS.items():
+            if k in b:
+                safe[k] = _num(b[k], lo, hi, k)
+        if "passive" in b:
+            if not isinstance(b["passive"], bool):
+                raise ModError("passive doğru/yanlış olmalı")
+            safe["passive"] = b["passive"]
+        out["behavior"] = safe
+    return out
 
 
 def validate_world_mods(raw):
@@ -469,6 +569,22 @@ class ModStore:
     def enabled_manifests(self):
         enabled = self.enabled_ids()
         return {m["id"]: m for m in self.installed() if m["id"] in enabled}
+
+    def texture_overrides(self):
+        """Açık doku ve arayüz paketlerinin (doku adı, PNG yolu) listesi; Sprites yüklerken uygular."""
+        result = []
+        for mod_id, manifest in self.enabled_manifests().items():
+            for t in manifest.get("textures", ()):
+                path = os.path.join(self.installed_dir, mod_id, "assets", *t["path"].split("/"))
+                if os.path.isfile(path):
+                    result.append((t["sprite"], path))
+            for c in manifest.get("creatures", ()):      # canlı modunun kendi görseli (iki kare aynı)
+                if c.get("sprite"):
+                    path = os.path.join(self.installed_dir, mod_id, "assets", *c["sprite"].split("/"))
+                    if os.path.isfile(path):
+                        name = ("%s_%s" % (mod_id, c["id"])).replace(".", "_").replace("-", "_")
+                        result += [(name + "_0", path), (name + "_1", path)]
+        return result
 
     def item_icons(self):
         result = []

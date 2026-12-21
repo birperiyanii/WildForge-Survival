@@ -6,7 +6,7 @@ Akış: Olta seçiliyken suya yakın Kullan -> olta atılır (bekleme). Balık v
 Yem (Solucan Yemi / Balık Yemi) bekleme süresini kısaltır ve nadir balık olasılığını artırır."""
 
 from .config import TILE
-from .biomes import WATER, DEEP, MARSH, ICE
+from .biomes import WATER, DEEP, MARSH
 
 # su ortamları
 ENV_NAMES = {"fresh": "Tatlı su (göl/dere)", "cold": "Soğuk su", "tropical": "Tropikal su", "swamp": "Bataklık suyu",

@@ -26,6 +26,16 @@ BASE = {
     "hazard_mult": 1.0,      # çevresel tehlikeler (lav, zehir, düşme)
     "boss_mult": 1.0,        # boss zorluğu
     "apocalypse": False,     # Kıyamet dünyası: terk edilmiş yerleşimler, tehlike bölgeleri, ganimet sandıkları
+    # v1.0.0.3.4 oyun kuralları ve hileler
+    "fire_spread": True,     # ateş ağaçtan ağaca yayılır
+    "tnt": True,             # TNT patlaması çevreyi kırar
+    "mob_loot": True,        # avlanan canlı ganimet bırakır
+    "natural_regen": True,   # tokken can kendiliğinden dolar
+    "sleep_skip": True,      # yatakta uyuyunca gece atlanır
+    "instant_respawn": False,  # ölüm ekranı beklemeden hemen doğ
+    "friendly_fire": False,  # çok oyunculuda oyuncular birbirine hasar verir
+    "keep_inventory": True,  # ölünce envanter korunur (hile)
+    "corpse_recover": True,  # envanter korunmuyorsa eşyalar cesette kalır ve geri alınır (hile)
 }
 
 MODES = {
@@ -161,16 +171,38 @@ V100 = (
     ("tree_density", "Ağaç yoğunluğu", (("sparse", "Seyrek"), ("normal", "Normal"), ("dense", "Sık")), "normal"),
     ("tame_speed", "Evcilleştirme hızı", (("slow", "Yavaş"), ("normal", "Normal"), ("fast", "Hızlı")), "normal"),
 )
+# v1.0.0.3.4: yeni dünya oyun kuralları ve Hileler başlığı
+V1034 = (
+    ("fire_spread", "Ateş yayılımı", ONOFF, "on"),
+    ("tnt", "TNT patlamaları", ONOFF, "on"),
+    ("mob_loot", "Canlı ganimeti", ONOFF, "on"),
+    ("natural_regen", "Doğal yenilenme", ONOFF, "on"),
+    ("sleep_skip", "Geceyi uyuyarak atlama", ONOFF, "on"),
+    ("instant_respawn", "Hemen yeniden doğma", ONOFF, "off"),
+    ("friendly_fire", "Çok oyunculuda dost ateşi", ONOFF, "off"),
+    ("keep_inventory", "Envanteri koru", ONOFF, "on"),
+    ("corpse_recover", "Öldüğünde cesetten eşyaları geri alma", ONOFF, "on"),
+)
+# v0.6.0 PDF: ayrı açlık ve susuzluk hızları, özel dünya olayları anahtarı (her modda; anlamsız olduğu modda gizli)
+SPEED3 = (("slow", "Yavaş"), ("normal", "Normal"), ("fast", "Hızlı"))
+V060_PDF = (
+    ("hunger_rate", "Açlık tüketim hızı", SPEED3, "normal"),
+    ("thirst_rate", "Susuzluk tüketim hızı", SPEED3, "normal"),
+    ("world_events", "Özel dünya olayları", ONOFF, "on"),
+)
 MULTI_KEYS = ("start_biomes",)          # birden çok değer seçilebilen ayarlar (liste)
 # ayar kategorileri (dünya oluşturma ekranında sekmeler): temel ve gelişmiş ayrımı
 # v1.0.0 (kullanıcı kararı): "Özelleştir" yalnız oynanış ayarları; "Özelleştirilmiş Dünya" yalnız dünya üretimi
 # ayarları + zorunlu taban mod (5 moddan biri).
 CATEGORIES = (
-    ("basic", "Temel", ("difficulty", "needs_rate", "resources", "start_kit", "start_coins", "start_time",
-                        "start_season", "map_reveal")),
-    ("rules", "Dünya Kuralları", ("creatures", "weather_freq", "seasons", "day_cycle", "time_speed", "nights",
-                                   "bosses", "hostile_opt", "needs_opt", "tame_speed")),
+    ("basic", "Temel", ("difficulty", "needs_rate", "hunger_rate", "thirst_rate", "resources", "start_kit",
+                        "start_coins", "start_time", "start_season", "map_reveal")),
+    ("rules", "Dünya Kuralları", ("creatures", "weather_freq", "seasons", "world_events", "day_cycle",
+                                   "time_speed", "nights", "bosses", "hostile_opt", "needs_opt", "tame_speed")),
     ("hard", "Zorluk", ("temp_effects", "hazards", "boss_diff")),
+    ("game", "Oyun Kuralları", ("fire_spread", "tnt", "mob_loot", "natural_regen", "sleep_skip",
+                                "instant_respawn", "friendly_fire")),
+    ("cheats", "Hileler", ("keep_inventory", "corpse_recover")),
 )
 WORLDGEN_KEYS = ("start_biomes", "only_biome", "villages", "biome_size", "rare_biomes", "structures",
                  "special_sites", "ore_amount", "tree_density")
@@ -181,15 +213,16 @@ WORLDGEN_CATEGORIES = (
 BASE_MODES = ("infinite", "brutal", "peaceful", "apocalypse", "creative")
 # bir ayar o modda anlamsızsa gizlenir (mod kimliği korunur)
 HIDE_IN = {
-    "creative": {"difficulty", "needs_rate", "resources", "start_kit", "start_coins", "nights", "temp_effects",
-                 "hazards", "boss_diff", "hostile_opt", "needs_opt"},
-    "peaceful": {"difficulty", "boss_diff", "hostile_opt", "needs_opt", "needs_rate", "temp_effects"},
-    "brutal": {"hostile_opt", "needs_opt"},
+    "creative": {"difficulty", "needs_rate", "hunger_rate", "thirst_rate", "resources", "start_kit", "start_coins",
+                 "nights", "temp_effects", "hazards", "boss_diff", "hostile_opt", "needs_opt"},
+    "peaceful": {"difficulty", "boss_diff", "hostile_opt", "needs_opt", "needs_rate", "hunger_rate", "thirst_rate",
+                 "temp_effects"},
+    "brutal": {"hostile_opt", "needs_opt", "keep_inventory", "corpse_recover", "instant_respawn"},
     "apocalypse": {"hostile_opt", "needs_opt"},
     "infinite": set(),
     "custom": set(),
 }
-CUSTOM_ONLY = set(WORLDGEN_KEYS)                    # yalnız Özelleştirilmiş Dünya penceresinde   # yalnız Özelleştirilmiş Dünya modunda
+CUSTOM_ONLY = set(WORLDGEN_KEYS)   # v1.0.0.3.4: kullanıcı kararı, köy ayarı yalnız Özelleştirilmiş Dünya'da (PDF'teki "her modda" yerine)                    # yalnız Özelleştirilmiş Dünya penceresinde   # yalnız Özelleştirilmiş Dünya modunda
 
 
 def options_for_mode(mode, cat=None):
@@ -220,14 +253,16 @@ def start_biome_pool(opts):
     return v or None
 
 
-ALL_OPTIONS = CUSTOM + WORLD_CUSTOM + V060 + V100
+ALL_OPTIONS = CUSTOM + WORLD_CUSTOM + V060 + V100 + V060_PDF + V1034
 CUSTOM_DEFAULTS = {k: d for k, _, _, d in ALL_OPTIONS}
 PRESET_KEYS = tuple(k for k, _, _, _ in CUSTOM)                 # "Dünyayı Özelleştir" (her mod)
 WORLD_KEYS = tuple(k for k, _, _, _ in WORLD_CUSTOM)            # Özelleştirilmiş Dünya modu
 # Kayıtlı dünyada güvenle değiştirilebilen (dünyayı bozmayan) ayarlar
 EDIT_KEYS = ("difficulty", "needs_rate", "nights", "hostile_opt", "needs_opt",        # v1.0.0: + dünyayı bozmayan
              "creatures", "weather_freq", "seasons", "day_cycle", "time_speed", "bosses", "temp_effects",
-             "hazards", "boss_diff", "tame_speed")
+             "hazards", "boss_diff", "tame_speed", "fire_spread", "tnt", "mob_loot", "natural_regen", "sleep_skip",
+             "instant_respawn", "friendly_fire", "keep_inventory", "corpse_recover",
+             "hunger_rate", "thirst_rate", "world_events")
 
 
 def edit_keys_for(mode):
@@ -272,6 +307,10 @@ def rules_for(mode, overrides=None):
     n = {"slow": 0.7, "normal": 1.0, "fast": 1.4}.get(o.get("needs_rate"), 1.0)
     r["hunger"] *= n
     r["thirst"] *= n
+    sp3 = {"slow": 0.7, "normal": 1.0, "fast": 1.4}                     # v0.6.0 PDF: ayrı hızlar
+    r["hunger"] *= sp3.get(o.get("hunger_rate"), 1.0)
+    r["thirst"] *= sp3.get(o.get("thirst_rate"), 1.0)
+    r["world_events"] = o.get("world_events") != "off"
     res = o.get("resources")
     if res == "scarce":
         r["scarcity"] = max(r["scarcity"], 0.3)
@@ -291,8 +330,14 @@ def rules_for(mode, overrides=None):
     r["temp_mult"] *= {"mild": 0.6, "harsh": 1.4}.get(o.get("temp_effects"), 1.0)
     r["hazard_mult"] *= {"mild": 0.6, "harsh": 1.5}.get(o.get("hazards"), 1.0)
     r["boss_mult"] *= {"easy": 0.75, "hard": 1.35}.get(o.get("boss_diff"), 1.0)
+    for k in ("fire_spread", "tnt", "mob_loot", "natural_regen", "sleep_skip", "instant_respawn",
+              "friendly_fire", "keep_inventory", "corpse_recover"):
+        if o.get(k) in ("on", "off"):
+            r[k] = o[k] == "on"
     if mode == "brutal":
         r["permadeath"] = True                          # hiçbir ayar kalıcı ölümü kaldıramaz
+        r["keep_inventory"] = False
+        r["instant_respawn"] = False
     if mode == "peaceful":
         r["hostile"] = False
     return r
@@ -323,6 +368,8 @@ def mode_change_policy(old, new):
     Acımasız'a geçiş ve Acımasız/Kıyamet'ten çıkış dünyanın bir kopyasını oluşturur; eski dünya kayıtlı kalır."""
     if old == new:
         return "inplace", ""
+    if old == "creative":                         # v1.0.0.3.4: Yaratıcı -> Acımasız kopya açığı kapatıldı
+        return "deny", "Yaratıcı dünyadaki sınırsız eşyalar hayatta kalma moduna taşınamaz."
     if new == "brutal":
         return "copy", "Dünyanın Acımasız bir kopyası oluşturulur; bu dünya olduğu gibi kalır."
     if old in ("brutal", "apocalypse"):

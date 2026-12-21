@@ -19,8 +19,8 @@ from game.config import TILE
 from game.items import ITEMS
 from game.npcs import PROFS
 from .hud import flat_button, TEXT_LIGHT
-from .panels import BasePanel, title_label
-from .sprites import MAP_COLORS, ui_path
+from .panels import BasePanel
+from .sprites import ui_path
 
 TABS = (("inv", "Envanter"), ("tools", "Araçlar"), ("time", "Zaman ve Hava"), ("life", "Canlılar ve NPC"),
         ("gen", "Uçuş ve Geçmiş"))
@@ -124,7 +124,8 @@ class CreativePanel(ModalView):
         from kivy.graphics import BorderImage
         from kivy.uix.floatlayout import FloatLayout
         from .theme import IconButton, TITLE_FONT
-        k = min(_W.width / 1280.0, _W.height / 720.0)
+        from .theme import ui_k
+        k = min(_W.width / 1280.0, _W.height / 720.0) * ui_k()
         self.k = k
         super().__init__(size_hint=(None, None), size=(1216 * k, 680 * k), auto_dismiss=False, background="",
                          background_color=(0, 0, 0, 0), overlay_color=(0, 0, 0, 0.45), **kw)
@@ -141,7 +142,6 @@ class CreativePanel(ModalView):
         self.place(Image(source=ui_path("ui_ic_sparkle"), allow_stretch=True), 66, 54, 48, 48)
         ban = Widget()
         self.place(ban, 434, 50, 412, 60)
-        from kivy.graphics import Line
         with ban.canvas:                                   # başlık levhası: koyu ahşap + bronz kenar + perçinler
             Color(0x9E / 255., 0x6E / 255., 0x38 / 255., 1)
             b_out = Rectangle()
@@ -161,8 +161,8 @@ class CreativePanel(ModalView):
         upd_ban(ban)
         self.place(Label(text="Yaratıcı Mod", font_name=TITLE_FONT, font_size=32 * k, color=(0xF4 / 255., 0xD0 / 255., 0x6F / 255., 1),
                          outline_width=2, outline_color=(0.15, 0.08, 0.03, 1)), 434, 50, 412, 60)
-        self.btn_close = self.place(IconButton("exit", "Kapat", kind="red"), 1066, 54, 146, 52)
-        self.btn_close.bind(on_release=lambda *a: self.dismiss())
+        from ui.sidepanel import close_button
+        self.btn_close = self.place(close_button(self.dismiss), 1186, 34, 52, 52)
         self.tab_btns = {}
         for n, (tid, nm) in enumerate(TABS):
             b = self.place(IconButton(TAB_ICONS[tid], nm, kind="wood"), 54 + n * 236, 126, 226 if n < 4 else 228, 60)

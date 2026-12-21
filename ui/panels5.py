@@ -13,7 +13,6 @@ import copy
 
 from kivy.clock import Clock
 from kivy.graphics import Color, Ellipse, Line, Rectangle
-from kivy.metrics import dp
 from kivy.uix.behaviors import ButtonBehavior
 from kivy.uix.floatlayout import FloatLayout
 from kivy.uix.image import Image
@@ -286,6 +285,46 @@ class TabTile(ButtonBehavior, Widget):
         self.lbl.font_size = self.height * 0.25
 
 
+class LookProfile:
+    """v1.0.0.3.4: karakter yalnızca giriş ekranında özelleştirilir. Görünüm oyuncu profilinde (ayarlar) tutulur ve
+    her dünyaya oyuna girerken uygulanır. CharacterPanel, dünya yerine bu profille çalışır."""
+
+    def __init__(self, app):
+        from game.transport import DEFAULT_LOOK
+        self.app = app
+        look = dict(DEFAULT_LOOK)
+        look.update({k: v for k, v in (app.settings.get("look") or {}).items() if k in DEFAULT_LOOK})
+        self.look = look
+        self.cosmetics = set(app.settings.get("cosmetics_unlocked") or [])
+        self.start_item_given = True          # başlangıç eşyası dünyaya girerken verilir
+
+    def cosmetic_unlocked(self, key):
+        from game.transport import FREE_COSMETICS
+        return key in FREE_COSMETICS or key in self.cosmetics
+
+    def random_look(self, rng=None):
+        from game.character import CharacterMixin
+        CharacterMixin.random_look(self, rng)
+
+    def give_start_item(self):
+        return False
+
+    def msg(self, *a, **k):
+        pass
+
+    def save(self):
+        self.app.set_setting("look", dict(self.look))
+
+
+class ProfileScreen:
+    """CharacterPanel'in beklediği ekran arayüzü (app + sprites + game) giriş ekranından."""
+
+    def __init__(self, app):
+        self.app = app
+        self.sprites = app.sprites
+        self.game = LookProfile(app)
+
+
 class CharacterPanel(ModalView):
     REF = (30, 14, 1220, 692)
 
@@ -293,7 +332,8 @@ class CharacterPanel(ModalView):
         from kivy.core.window import Window as _W
         from kivy.graphics import BorderImage
         from .theme import IconButton, TITLE_FONT
-        k = min(_W.width / 1280.0, _W.height / 720.0)
+        from .theme import ui_k
+        k = min(_W.width / 1280.0, _W.height / 720.0) * ui_k()
         self.k = k
         super().__init__(size_hint=(None, None), size=(1220 * k, 692 * k), auto_dismiss=False, background="",
                          background_color=(0, 0, 0, 0), overlay_color=(0, 0, 0, 0.5), **kw)
@@ -309,8 +349,8 @@ class CharacterPanel(ModalView):
         self.root_fl = root
         IB = IconButton
         # ---------------------------------------------------- üst
-        self.btn_close = self.place(IB("exit", "Kapat", kind="red"), 64, 46, 150, 50)
-        self.btn_close.bind(on_release=lambda *a: self.cancel())
+        from ui.sidepanel import close_button
+        self.btn_close = self.place(close_button(self.cancel), 1182, 30, 52, 52)
         orn = self.place(Widget(), 380, 44, 520, 56)
         with orn.canvas:
             Color(0xC8 / 255., 0x96 / 255., 0x50 / 255., 1)
@@ -329,7 +369,7 @@ class CharacterPanel(ModalView):
         upd_orn(orn)
         self.place(Label(text="Karakter", font_name=TITLE_FONT, font_size=40 * k, color=CREAM, outline_width=2,
                          outline_color=(0.2, 0.1, 0.04, 1)), 510, 44, 260, 56)
-        self.btn_save = self.place(IB("play", "Kaydet ve Oyna", kind="green"), 966, 46, 248, 50)
+        self.btn_save = self.place(IB("play", "Kaydet ve Oyna", kind="green"), 922, 46, 248, 50)
         self.btn_save.bind(on_release=lambda *a: self.save_and_play())
         # ---------------------------------------------------- sol: önizleme
         _frame(self.place(Widget(), 64, 112, 462, 332), (0x4A / 255., 0x25 / 255., 0x11 / 255., 1),
@@ -554,7 +594,9 @@ class CharacterPanel(ModalView):
 
     def save_and_play(self):
         g = self.game
-        if not getattr(g, "start_item_given", False):
+        if isinstance(g, LookProfile):
+            g.save()
+        elif not getattr(g, "start_item_given", False):
             g.give_start_item()
         self.dismiss()
 

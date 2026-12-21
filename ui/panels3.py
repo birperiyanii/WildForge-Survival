@@ -6,8 +6,7 @@ from kivy.uix.gridlayout import GridLayout
 from kivy.uix.label import Label
 from kivy.uix.scrollview import ScrollView
 
-from game.equipment import (EQUIP_SLOTS, SLOT_NAMES, RARITY, TRAITS, meta_of, upgrade_options, upgrade_cost,
-                            max_level, weapon_stats, armor_value, POTIONS)
+from game.equipment import (EQUIP_SLOTS, SLOT_NAMES, RARITY, TRAITS, meta_of, upgrade_options, upgrade_cost, max_level, armor_value)
 from game.items import ITEMS
 from .hud import flat_button, SlotView, TEXT_LIGHT
 from .panels import BasePanel, title_label

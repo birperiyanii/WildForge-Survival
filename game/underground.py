@@ -13,7 +13,6 @@ import math
 
 from .biomes import (BIOMES, CAVE_FLOOR, CAVE_WALL, DIRT_FLOOR, CRYSTAL_FLOOR, ANCIENT_FLOOR, ANCIENT_WALL,
                      SECRET_WALL, GAS_FLOOR, CRACKED, RUBBLE, DEEP_FLOOR, WATER, DEEP, ICE, LAVA, MYCEL, flora_pick)
-from .config import TILE
 from .world import World, derive_seed, fbm, hash2
 
 MAX_DEPTH = 5
@@ -21,7 +20,7 @@ CAVE_REV = 2          # 2: v1.0.0 mantar mağaraları, terk edilmiş madenler
 DEPTH_NAMES = {0: "Yüzey", 1: "Yüzey Altı", 2: "Sığ Madenler", 3: "Derin Mağaralar", 4: "Antik Yeraltı",
                5: "Özel Derinlik Bölgeleri"}
 
-from .ores import ORES, ORE_KIND, KIND_ORE, VEIN_SIZES
+from .ores import ORES, ORE_KIND, VEIN_SIZES
 
 # ------------------------------------------------------------------ ganimet tabloları (derinliğe uygun)
 LOOT = {

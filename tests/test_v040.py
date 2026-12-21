@@ -211,7 +211,7 @@ class TestEcosystem(unittest.TestCase):
         m = g.animals.migration_bias(a)
         self.assertIsNotNone(m)
         self.assertNotEqual(m, (1, 0))                # daha çok avlanan komşuya gitmez
-        self.assertIsNone(g.animals.season_pref("deer", "winter"))   # mevsim kancası hazır
+        self.assertIn(g.animals.season_pref("deer", "winter"), (None, "warm", "cold"))   # v0.5.0 PDF: mevsim tercihi dolu
         g.time = 0.05                                 # gece: gündüz canlıları uyuyabilir
         s = spawn(g, "rabbit", 300)
         s.energy = 40

@@ -7,7 +7,7 @@ from .recipes import STATIONS
 from .equipment import _reg_item, _reg_recipe
 from .farming import CROPS
 from .fishing import FISH
-from .archaeology import ARTIFACTS, DISPLAYS
+from .archaeology import ARTIFACTS
 from . import npcs
 
 PRODUCE = {  # ürün: (ad, açlık, su, besin, değer, açıklama)
@@ -146,6 +146,12 @@ def register():
     _reg_item("leather_satchel", {"name": "Deri Kese", "cat": "accessory", "slot": "bag", "stack": 1,
                                   "durability": 100, "bag_slots": 24,
                                   "desc": "Kuşanıldığında sahibine bağlı 4×6 özel eşya bölmesi açar.", "value": 18})
+    # v1.0.0.3.4: Uyku Tulumu (ekipman). Hareketsiz kalınca derin uykuyu 7 kez daha sağlar.
+    _reg_item("sleeping_bag", {"name": "Uyku Tulumu", "cat": "accessory", "slot": "sleepbag", "stack": 1,
+                               "sleep_charges": 7, "durability": 7,
+                               "desc": "Uyku Tulumu yuvasına kuşanılır. Uzun süre hareketsiz kaldığında 7 kez derin "
+                                       "uykuya geçirerek açlık ve susuzluktan korur; sonra yeniden üretilmelidir.",
+                               "value": 20})
     # grup malzemeleri (tariflerde "herhangi bir ...")
     _reg_item("any_fish", {"name": "Herhangi bir balık", "cat": "resource", "stack": 1, "hidden": True,
                            "desc": "Tariflerde herhangi bir balık türü kullanılabilir.", "group": ["raw_fish"] + ["fish_" + f for f in FISH]})
@@ -170,6 +176,7 @@ def register():
     R("wool_scarf", "wool_scarf", {"wool": 3}, "loom", 3.0)
     R("explorer_jacket", "explorer_jacket", {"leather": 2, "cloth": 2}, "leather_bench", 4.0)
     R("leather_satchel", "leather_satchel", {"leather": 5, "cloth": 2, "rope": 2}, "leather_bench", 4.0)
+    R("sleeping_bag", "sleeping_bag", {"cloth": 3, "fiber": 6, "leather": 1}, "workbench", 4.0)
     for rid, needs in (("hoe", {"wood": 3, "stone": 2}), ("watering_can", {"wood": 3, "clay": 3}),
                        ("sickle", {"wood": 2, "stone": 2, "fiber": 1}),
                        ("pruning_shears", {"wood": 1, "stone": 2, "rope": 1}), ("shovel", {"wood": 3, "stone": 3}),

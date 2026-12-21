@@ -260,10 +260,11 @@ class Creative(unittest.TestCase):
         g.creative_set_tool("biome", radius=1, biome="desert")
         g.creative_apply(tx, ty)
         self.assertEqual(g.world.biome_at(tx, ty), "desert")
+        from game import creative_ext as CX            # v0.6.0 PDF: gerçek yükseklik seviyeleri
         g.creative_set_tool("raise", radius=0)
-        t0 = g.world.tile_at(tx + 3, ty)
+        l0 = CX.level_at(g, tx + 3, ty)
         g.creative_apply(tx + 3, ty)
-        self.assertNotEqual(g.world.tile_at(tx + 3, ty), t0)
+        self.assertGreater(CX.level_at(g, tx + 3, ty), l0)
 
     def test_clear_confirm_and_plant(self):
         g, tx, ty = self.g, self.tx, self.ty

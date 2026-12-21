@@ -8,7 +8,7 @@ from kivy.properties import NumericProperty
 from kivy.uix.widget import Widget
 
 from game.items import ITEMS
-from .pause import RefPanel, Box, Icon, PButton, text_label, Deco, CREAM
+from .pause import RefPanel, Box, Icon, text_label, Deco
 
 
 def hx(x, a=1.0):
@@ -173,9 +173,7 @@ class HealthPanel(RefPanel):
             cures = [c[1] for c in conds if c[1]]
             put(text_label("  ·  ".join(cures) if cures else "Dinlen, ısın ve düzenli beslen.", color=SUB_N,
                            bold=False), (131, 553, 770, 24), 16)
-        close = put(PButton("red", "door", "Kapat", 25, 32), (374, 603, 206, 64))
-        close.bind(on_release=lambda *a: self.dismiss())
-        self.btn_close = close
+        self.btn_close = self.put_close()
         self.start_fit()
 
     def _chips(self, chips, x, y, fill, edge, col):

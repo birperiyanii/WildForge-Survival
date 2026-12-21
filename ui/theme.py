@@ -210,6 +210,9 @@ class WoodSlider(Slider):
 def setting_row(label, widget, icon=None, value_text=None, height=50):
     """Ayar satırı: [ikon] Etiket ............ denetim [değer]"""
     row = BoxLayout(size_hint_y=None, height=dp(height), spacing=dp(10), padding=(dp(6), 0))
+    from ui.i18n import t as _t
+    row.search_text = label + " " + _t(label)    # v1.0.0.3.4: Ayarlar araması (her iki dilde)
+    label = _t(label)
     if icon:
         ic = Widget(size_hint_x=None, width=dp(30))
         with ic.canvas:
@@ -218,7 +221,7 @@ def setting_row(label, widget, icon=None, value_text=None, height=50):
         ic.bind(pos=lambda w, v, r=r: setattr(r, "pos", (w.x, (w.y + w.height / 2.0) - dp(14))),
                 size=lambda w, v, r=r: setattr(r, "size", (dp(28), dp(28))))
         row.add_widget(ic)
-    lb = Label(text=label, size_hint_x=0.36, halign="left", valign="middle", color=CREAM, font_size=sp(15))
+    lb = Label(text=label, size_hint_x=0.42, halign="left", valign="middle", color=CREAM, font_size=sp(15))
     lb.bind(size=lambda l, s: setattr(l, "text_size", s))
     row.add_widget(lb)
     row.add_widget(widget)
@@ -237,3 +240,56 @@ def outline_rect(widget, rgba=(1, 0.85, 0.3, 1), width=1.6):
     widget.bind(pos=upd, size=upd)
     upd()
     return c, ln
+
+
+def ui_k():
+    """v1.0.0.3.4: Arayüz boyutu ayarı tam ekran tasarımlarda (menüler, dünya oluşturma, pencereler) pencereyi
+    küçültür; %100 üstü ekrana sığan en büyük boyutta kalır. Bütün ekranlar aynı değeri kullanır."""
+    try:
+        from kivy.app import App as _A
+        v = float(_A.get_running_app().settings.get("ui_scale", 1.0))
+    except Exception:
+        v = 1.0
+    return max(0.6, min(1.0, v))
+
+
+def text_k():
+    try:
+        from kivy.app import App as _A
+        return float(_A.get_running_app().settings.get("text_scale", 1.0))
+    except Exception:
+        return 1.0
+
+
+
+def install_tap_focus():
+    """v1.0.0.3.4: yazı kutusuna TEK dokunuş klavyeyi açar.
+    Android'de dokunuş kaydırılabilir listede gecikmeli iletildiğinde ya da ikinci (yinelenen) dokunuş kalkarken
+    odak bazen hemen düşüyordu; kutuya basılı tutmak gerekiyordu. Kutunun üstünde başlayıp üstünde biten,
+    kaydırma olmayan her dokunuşta kutu odaklanır (klavye açılır)."""
+    from kivy.clock import Clock
+    from kivy.metrics import dp as _dp
+    from kivy.uix.textinput import TextInput
+    if getattr(TextInput, "_wf_tap_focus", False):
+        return
+    TextInput._wf_tap_focus = True
+    orig_down, orig_up = TextInput.on_touch_down, TextInput.on_touch_up
+
+    def on_touch_down(self, touch):
+        if not self.disabled and self.collide_point(*touch.pos):
+            touch.ud["wf_tap_ti"] = self
+        return orig_down(self, touch)
+
+    def on_touch_up(self, touch):
+        r = orig_up(self, touch)
+        if (touch.ud.get("wf_tap_ti") is self and not self.disabled and self.collide_point(*touch.pos)
+                and abs(touch.x - touch.ox) < _dp(24) and abs(touch.y - touch.oy) < _dp(24)):
+            def _focus(dt, ti=self):
+                if not ti.focus and ti.get_root_window() is not None and not ti.disabled:
+                    ti.focus = True
+            Clock.schedule_once(_focus, 0.05)
+            return True
+        return r
+
+    TextInput.on_touch_down = on_touch_down
+    TextInput.on_touch_up = on_touch_up

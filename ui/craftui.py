@@ -1,6 +1,7 @@
 """v0.5.1 üretim tarayıcısı: arama kutusu, kategori sekmeleri, tarif listesi ve ayrıntı kutusu.
 Çantanın sağ tarafında (kısa hâli) ve ayrıntılı Üretim penceresinde (kuyruk + istasyon süzgeci) kullanılır."""
 
+from .i18n import fold
 from kivy.graphics import Color, Rectangle
 from kivy.metrics import dp, sp
 from kivy.uix.behaviors import ButtonBehavior
@@ -13,7 +14,7 @@ from kivy.uix.textinput import TextInput
 from kivy.uix.widget import Widget
 
 from game.items import ITEMS
-from game.recipes import STATIONS
+from game.recipes import STATIONS, MAX_QUEUE
 from .hud import flat_button, panel_bg, TEXT_LIGHT
 from .sprites import ui_path
 
@@ -279,17 +280,28 @@ class CraftBrowser(BoxLayout):
         dbox.add_widget(self.d_text)
         self.btn_make = flat_button("Üret", font_size=sp(16), size_hint_y=None, height=dp(42))
         self.btn_make.bind(on_release=lambda *a: self.make())
-        self.count_row = BoxLayout(size_hint_y=None, height=dp(38), spacing=dp(4))
-        self.btn_count_down = flat_button("−", style="wood", size_hint_x=None, width=dp(42))
-        self.count_label = Label(text="1x", color=TEXT_LIGHT, size_hint_x=None, width=dp(48))
-        self.btn_count_up = flat_button("+", style="wood", size_hint_x=None, width=dp(42))
+        # v1.0.0.3.4: adet satırı kendi satırında, Üret v1.0.0.3'teki gibi tam genişlikte altında.
+        # (Sabit dp genişlikler dar ayrıntı kutusunda Üret düğmesini kutunun dışına itiyordu.)
+        # v1.0.0.3.4: çantada üretim kuyruğu kartın içinde (simgeler + kalan süre)
+        self.q_row = BoxLayout(size_hint_y=None, height=dp(28), spacing=dp(3))
+        if compact:
+            dbox.add_widget(self.q_row)
+        self.count_row = BoxLayout(size_hint_y=None, height=dp(38), spacing=dp(6))
+        self.btn_count_down = flat_button("−", style="green", size_hint_x=0.26)   # referans: yeşil −/+
+        self.count_label = Label(text="1x", color=TEXT_LIGHT, bold=True, size_hint_x=0.48)
+        with self.count_label.canvas.before:
+            Color(0.16, 0.09, 0.04, 0.9)
+            self._cnt_bg = Rectangle()
+        self.count_label.bind(pos=lambda w, v: setattr(self._cnt_bg, "pos", (w.x + dp(3), w.y)),
+                              size=lambda w, v: setattr(self._cnt_bg, "size", (w.width - dp(6), w.height)))
+        self.btn_count_up = flat_button("+", style="green", size_hint_x=0.26)
         self.btn_count_down.bind(on_release=lambda *a: self._set_count(self.craft_count - 1))
         self.btn_count_up.bind(on_release=lambda *a: self._set_count(self.craft_count + 1))
         self.count_row.add_widget(self.btn_count_down)
         self.count_row.add_widget(self.count_label)
         self.count_row.add_widget(self.btn_count_up)
-        self.count_row.add_widget(self.btn_make)
         dbox.add_widget(self.count_row)
+        dbox.add_widget(self.btn_make)
         body.add_widget(dbox)
         self.add_widget(body)
         self.rows = {}
@@ -306,7 +318,7 @@ class CraftBrowser(BoxLayout):
         self._top.height = 44 * k
         self.search.height = 44 * k
         self._gap.height = 6 * k
-        self._tabs.height = 72 * k
+        self._tabs.height = 70 * k
         self.search.font_size = 18 * k
         self.search.padding = (44 * k, (44 * k - 18 * k * 1.25) / 2, 10 * k, 0)
         refresh_input(self.search)
@@ -326,7 +338,12 @@ class CraftBrowser(BoxLayout):
         self.d_text.font_size = 14 * k
         self.btn_make.height = 44 * k
         self.btn_make.font_size = 20 * k
-        self.count_row.height = 38 * k
+        self.count_row.height = 44 * k
+        self.count_row.spacing = 6 * k
+        self.q_row.height = 28 * k
+        for w_ in (self.btn_count_down, self.btn_count_up):
+            w_.font_size = 20 * k
+        self.count_label.font_size = 18 * k
         self.row_k = k
         self.refresh()
 
@@ -340,14 +357,16 @@ class CraftBrowser(BoxLayout):
 
     def recipes(self):
         g = self.game
-        q = self.search.text.strip().lower()
+        q = fold(self.search.text.strip())
         out = []
         order = {"ok": 0, "queue": 1, "materials": 2, "station": 3}
         for r in g.recipes:
             st = g.craft_status(r["id"])
             if st == "locked":
                 continue
-            if self.station and r["station"] != self.station:
+            # v1.0.0.3.4: çalışma masası el (envanter) tariflerini de gösterir
+            if self.station and r["station"] != self.station and not (self.station == "workbench"
+                                                                     and not r["station"]):
                 continue
             if self.compact and not self.station and r["station"]:
                 continue
@@ -355,8 +374,8 @@ class CraftBrowser(BoxLayout):
                 continue
             if self.only_ok and st != "ok":
                 continue
-            name = ITEMS[r["out"]]["name"].lower()
-            if q and q not in name and not any(q in ITEMS[i]["name"].lower() for i in r["needs"]):
+            name = fold(ITEMS[r["out"]]["name"])
+            if q and q not in name and not any(q in fold(ITEMS[i]["name"]) for i in r["needs"]):
                 continue
             out.append((order.get(st, 5), name, r, st))
         out.sort(key=lambda x: (x[0], x[1]))
@@ -423,17 +442,21 @@ class CraftBrowser(BoxLayout):
                                                "yakında" if here else "gerekli")
         why = {"materials": "Malzemeler yetersiz.", "station": "İstasyonun yanına git.",
                "queue": "Üretim kuyruğu dolu."}.get(st, "")
-        self.d_text.text = stn + (("\n[color=ffb070]%s[/color]" % why) if why and st != "station" else "")
+        secs = g.craft_time(r) if hasattr(g, "craft_time") else float(r.get("time", 1.0))
+        tline = "[color=f0c860]Süre: %.1f sn[/color]" % (secs * self.craft_count)
+        self.d_text.text = ((stn + "  ") if stn else "") + tline + (
+            ("\n[color=ffb070]%s[/color]" % why) if why and st != "station" else "")
         self.count_label.text = "%dx" % self.craft_count
         enough = g.rules.get("creative") or g.inventory.has_all(
             {item_id: n * self.craft_count for item_id, n in r["needs"].items()})
-        room = len(g.craft_queue) + self.craft_count <= 5
+        room = len(g.craft_queue) + self.craft_count <= MAX_QUEUE
         self.btn_make.disabled = st not in ("ok", "materials", "queue") or not enough or not room
         self.btn_count_down.disabled = self.craft_count <= 1
-        self.btn_count_up.disabled = self.craft_count >= 5 or len(g.craft_queue) + self.craft_count >= 5
+        self.btn_count_up.disabled = (self.craft_count >= MAX_QUEUE
+                                      or len(g.craft_queue) + self.craft_count >= MAX_QUEUE)
 
     def _set_count(self, count):
-        self.craft_count = max(1, min(5, int(count)))
+        self.craft_count = max(1, min(MAX_QUEUE, int(count)))
         self._detail()
 
     def make(self):

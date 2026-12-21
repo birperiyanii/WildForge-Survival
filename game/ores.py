@@ -36,6 +36,13 @@ ORES = {
     "starstone": {"name": "Yıldız Taşı", "rarity": "Efsanevi", "hp": 32, "drop": (1, 1), "regrow": None,
                   "depths": {5: 0.3}, "special": {"crystal_caverns": 0.15}},
 }
+# v1.0.0.3.4: her cevher her kazmayla kırılmaz. 1 = taş kazma, 2 = bronz, 3 = çelik
+ORE_TIER = {"copper_ore": 1, "tin_ore": 1, "coal": 1, "iron_ore": 2, "silver_ore": 2, "gold_ore": 2,
+            "amethyst": 2, "obsidian": 3, "diamond": 3, "emerald": 3, "ruby": 3, "sapphire": 3,
+            "crystal_ore": 3, "starstone": 3}
+TIER_NAMES = {1: "Taş Kazma", 2: "Bronz Kazma", 3: "Çelik Kazma"}
+for _oid, _t in ORE_TIER.items():
+    ORES[_oid]["tier"] = _t
 ORE_KIND = {oid: "ore_" + oid for oid in ORES}        # dünya nesnesi adı
 KIND_ORE = {v: k for k, v in ORE_KIND.items()}
 VEIN_SIZES = ((0.55, 1.6, "Küçük"), (0.88, 2.6, "Orta"), (1.0, 3.8, "Büyük"))   # (olasılık sınırı, yarıçap, ad)

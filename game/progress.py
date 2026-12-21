@@ -87,6 +87,9 @@ class ProgressMixin:
             return
         st = self.__dict__.setdefault("stats", {})
         st[key] = st.get(key, 0.0) + n
+        from .skills import XP_FROM
+        if key in XP_FROM and hasattr(self, "add_xp"):
+            self.add_xp(XP_FROM[key] * n)                  # v1.0.0.3.4 yetenek ağacı deneyimi
 
     def stat_set(self, key, v):
         self.__dict__.setdefault("stats", {})[key] = float(v)

@@ -21,7 +21,7 @@ eski kayıtların keşfedilmiş alanları, üstündeki yapılar ve değişiklikl
 WORLD_SETTINGS = {"size": "infinite", "distribution": "natural",
                   "variety": "regional", "rare_frequency": "balanced"}
 
-BIOME_REV = 9          # bu sürümde açık olan en yüksek revizyon (9: v0.5.1 Savan, Tundra, 10 özel biyom)
+BIOME_REV = 10         # v1.0.0.3.4 (10): yeni chunk'larda daha çok mağara girişi. bu sürümde açık olan en yüksek revizyon (9: v0.5.1 Savan, Tundra, 10 özel biyom)
 START_BIOME = "green_forest"
 RARE_GATE = 0.66       # Balanced: özel biyomlar yalnızca nadirlik gürültüsü bu eşiğin üstündeyken aday olur
 START_CALM_R = 260     # başlangıç çevresi (karo) ılıman iklime çekilir (ilk 90 karo tamamen)

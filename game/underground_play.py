@@ -6,8 +6,7 @@ tehlikeleri, taşınan ışık, maden arabası ve harita işaretleri."""
 import math
 
 from . import config as C
-from .biomes import (CAVE_WALLS, CAVE_FLOOR, DIRT_FLOOR, ANCIENT_FLOOR, SECRET_WALL, GAS_FLOOR, CRACKED, RUBBLE,
-                     ICE, BIOMES, WATER, DEEP, DEEP_FLOOR, CRYSTAL_FLOOR, MYCEL)
+from .biomes import (CAVE_WALLS, CAVE_FLOOR, DIRT_FLOOR, ANCIENT_FLOOR, SECRET_WALL, GAS_FLOOR, CRACKED, RUBBLE, WATER, DEEP, DEEP_FLOOR, CRYSTAL_FLOOR, MYCEL)
 from .config import TILE
 from .items import ITEMS
 from .nature import NATURE
@@ -189,6 +188,14 @@ class UndergroundMixin:
     def _interact_ore(self, obj, cx, cy):
         ore = KIND_ORE[obj["kind"]]
         o = ORES[ore]
+        need = o.get("tier", 1)
+        if self.pickaxe_tier() < need:               # v1.0.0.3.4: kazma seviyesi
+            from game.ores import TIER_NAMES
+            t = self.current_tool()
+            if t and ITEMS[t[0]].get("tool") == "pickaxe":
+                self.msg("%s için en az %s gerekli." % (o["name"], TIER_NAMES[need]), 2.2)
+                self.player.action_cd = 0.5
+                return
         if self._hit_resource(obj, "pickaxe", False, "Cevheri çıkarmak için kazma gerekli."):
             self.burst(cx, cy, (0.75, 0.7, 0.6), 4)
             self.sound("mine")
@@ -204,6 +211,12 @@ class UndergroundMixin:
                 if o["rarity"] in ("Destansı", "Efsanevi"):
                     self.journal_event("Nadir cevher bulundu: %s" % o["name"])
                     self.add_marker(o["name"], "ore", obj["tx"], obj["ty"])
+
+    def pickaxe_tier(self):
+        t = self.current_tool()
+        if t and t[2] and ITEMS[t[0]].get("tool") == "pickaxe":
+            return ITEMS[t[0]].get("mine_tier", 1)
+        return 0
 
     def dig_wall(self, tx, ty):
         """Kazma ile kaya duvarı / moloz / çatlak duvar kazılır → geçit açılır."""

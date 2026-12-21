@@ -215,10 +215,12 @@ class CreativeMixin:
 
     # ------------------------------------------------------------ geçmiş
     def _rec(self):
-        return {"tiles": [], "biomes": [], "add": [], "rem": [], "ents": []}
+        return {"tiles": [], "biomes": [], "add": [], "rem": [], "ents": [], "heights": [],
+                "layer": int(getattr(self, "depth", 0) or 0)}
 
     def _push(self, rec, label):
-        n = len(rec["tiles"]) + len(rec["biomes"]) + len(rec["add"]) + len(rec["rem"]) + len(rec["ents"])
+        n = len(rec["tiles"]) + len(rec["biomes"]) + len(rec["add"]) + len(rec["rem"]) + len(rec["ents"]) + \
+            len(rec.get("heights") or [])
         if n == 0:
             return False
         rec["label"] = label
@@ -286,6 +288,9 @@ class CreativeMixin:
         if not st["undo"]:
             self.msg("Geri alınacak işlem yok.", 1.5)
             return False
+        if int(st["undo"][-1].get("layer", 0)) != int(getattr(self, "depth", 0) or 0):
+            self.msg("Son işlem başka bir katmanda yapıldı; geri almak için o katmana dön.", 2.5)
+            return False
         rec = st["undo"].pop()
         self._apply_rec(rec, reverse=True)
         st["redo"].append(rec)
@@ -297,6 +302,9 @@ class CreativeMixin:
         if not st["redo"]:
             self.msg("Yinelenecek işlem yok.", 1.5)
             return False
+        if int(st["redo"][-1].get("layer", 0)) != int(getattr(self, "depth", 0) or 0):
+            self.msg("Bu işlem başka bir katmanda yapıldı; yinelemek için o katmana dön.", 2.5)
+            return False
         rec = st["redo"].pop()
         self._apply_rec(rec, reverse=False)
         st["undo"].append(rec)
@@ -305,6 +313,7 @@ class CreativeMixin:
 
     def _apply_rec(self, rec, reverse):
         w = self.world
+        CX.apply_heights(self, rec, reverse)                 # v0.6.0 PDF: yükseklik seviyeleri de geri gelir
         tiles = reversed(rec["tiles"]) if reverse else rec["tiles"]
         for tx, ty, old_over, new, old_cur in tiles:
             if reverse:
@@ -402,28 +411,15 @@ class CreativeMixin:
         elif tool in ("fill", "paint"):
             for x, y in cells:
                 self._set_tile(rec, x, y, st["paint"])
-        elif tool == "raise":
-            for x, y in cells:
-                t = w.tile_at(x, y)
-                nt = {DEEP: WATER, WATER: SAND, SAND: GRASS}.get(t, ROCKY if t != ROCKY else MOUNTAIN)
-                if t == MOUNTAIN:
-                    continue
-                self._set_tile(rec, x, y, nt)
+        elif tool == "raise":                         # v0.6.0 PDF: gerçek yükseklik seviyesi
+            CX.change_height(self, rec, cells, delta=1)
         elif tool == "lower":
-            for x, y in cells:
-                t = w.tile_at(x, y)
-                nt = {MOUNTAIN: ROCKY, ROCKY: GRASS, WATER: DEEP, SAND: WATER}.get(t, SAND if t != DEEP else DEEP)
-                if t == DEEP:
-                    continue
-                if w.obj_at(x, y) is not None and nt in (WATER, DEEP, SAND):
-                    self._remove_obj(rec, w.obj_at(x, y))
-                self._set_tile(rec, x, y, nt)
+            CX.change_height(self, rec, cells, delta=-1)
         elif tool == "flatten":
-            base = w.tile_at(tx, ty)
-            if base in (WATER, DEEP, MOUNTAIN):
-                base = GRASS
-            for x, y in cells:
-                self._set_tile(rec, x, y, base)
+            lv = CX.level_at(self, tx, ty)
+            if lv <= 0 or lv >= 4:
+                lv = 1
+            CX.change_height(self, rec, cells, target=lv)
         elif tool == "biome":
             bo = w.__dict__.setdefault("biome_over", {})
             bid = st["biome"]
@@ -550,7 +546,6 @@ class CreativeMixin:
     def creative_spawn_npc(self, prof, x, y):
         """NPC mevcut köy ve yapay zekâ sistemini kullanır: en yakın köye kayıtlıdır, evi yerleştirildiği yerdir."""
         from .npcs import NPC, PROFS, new_npc
-        from .villages import village_at, VCELL
         if prof not in PROFS:
             return None
         vid = self._nearest_vid(x, y)
@@ -680,6 +675,57 @@ class CreativeMixin:
         self.weather_override = wid
         return True
 
+    # ------------------------------------------------------------ v1.0.0.3.4 Gerçekliği değiştir (her mod)
+    def reality_allowed(self):
+        return self.mode != "brutal" and not getattr(self, "is_client", False) and not getattr(self, "ghost", False)
+
+    def reality_set_spawn(self):
+        """Dünya doğma noktası oyuncunun bulunduğu yere taşınır (yatak doğma noktası bırakılır)."""
+        if getattr(self, "depth", 0) > 0:
+            self.msg("Doğma noktası yalnızca yüzeyde ayarlanır.", 2)
+            return False
+        p = self.player
+        self.custom_spawn = (round(p.x, 1), round(p.y, 1))
+        self.spawn_bed = None
+        self.msg("Dünya doğma noktası buraya ayarlandı.", 2.5)
+        return True
+
+    def reality_teleport(self, tx, ty):
+        """İşaretli bir konuma (karo) ışınlan; yakında boş bir yer aranır."""
+        from .config import TILE
+        w = self.world
+        p = self.player
+        for r in range(0, 6):
+            for dx in range(-r, r + 1):
+                for dy in range(-r, r + 1):
+                    if max(abs(dx), abs(dy)) != r:
+                        continue
+                    x, y = (tx + dx + 0.5) * TILE, (ty + dy + 0.5) * TILE
+                    w.ensure_chunks(x, y, 1, 3, budget=9)
+                    if not w.collides(x, y, p.radius):
+                        p.x, p.y = x, y
+                        self.ride = None
+                        self.msg("Işınlandın.", 1.5)
+                        return True
+        self.msg("Orada duracak boş yer yok.", 2)
+        return False
+
+    def reality_set_time(self, preset):
+        return self.creative_set_time(preset)
+
+    def reality_set_weather(self, wid):
+        ok = self.creative_set_weather(wid)
+        if ok:
+            from .seasons import WEATHER, CREATIVE_WEATHER
+            nm = "Doğal akış" if wid is None else ("Açık hava" if wid == "" else
+                                                   (WEATHER.get(wid) or CREATIVE_WEATHER.get(wid))["name"])
+            self.msg("Hava: %s" % nm, 1.8)
+        return ok
+
+    def reality_lock_day(self, on):
+        """Gündüz/gece döngüsünü kilitle: zaman o anki saatte durur."""
+        return self.creative_set_time("freeze" if on else "normal")
+
     # ------------------------------------------------------------ uçuş
     def creative_toggle_fly(self):
         self.fly = not getattr(self, "fly", False)
@@ -690,16 +736,29 @@ class CreativeMixin:
     def creative_save(self):
         return {"time_frozen": bool(getattr(self, "time_frozen", False)),
                 "weather_override": getattr(self, "weather_override", None),
-                "fly": bool(getattr(self, "fly", False))}
+                "fly": bool(getattr(self, "fly", False)),
+                "custom_spawn": list(self.custom_spawn) if getattr(self, "custom_spawn", None) else None,
+
+                # v0.6.0 PDF: düzenleme geçmişi ve yükseklik seviyeleri oyundan çıkınca korunur
+                "history": CX.history_dump(self._cr()), "heights": CX.heights_dump(self)}
 
     def creative_load(self, d):
         d = d or {}
         self.time_frozen = bool(d.get("time_frozen"))
         self.weather_override = d.get("weather_override")
-        self.fly = bool(d.get("fly"))
+        self.fly = bool(d.get("fly")) and self.rules.get("creative", False)
+        cs = d.get("custom_spawn")
+        self.custom_spawn = (float(cs[0]), float(cs[1])) if isinstance(cs, (list, tuple)) and len(cs) == 2 else None
+        CX.history_load(self._cr(), d.get("history"))
+        CX.heights_load(self, d.get("heights"))
+        st = self._cr()
+        if st["undo"]:
+            self.edit_history_meta = {"undo": len(st["undo"]), "last": st["undo"][-1].get("label", "")}
 
 
 BIOME_GROUND = {"green_forest": GRASS, "meadow": MEADOW, "dense_forest": FOREST, "desert": SAND, "snowy_forest": SNOW,
                 "tundra": SNOW, "rocky_mountains": ROCKY, "savanna": GRASS, "tropical_forest": FOREST,
                 "autumn_forest": GRASS, "swamp": FOREST}
 PAINT_BIOMES = tuple((b, BIOMES[b]["name"]) for b in BIOME_GROUND if b in BIOMES)
+from . import creative_ext as CX  # noqa: E402  (v0.6.0 PDF: yükseklik, özel biyomlar, kalıcı geçmiş)
+PAINT_BIOMES = CX.paint_biomes()

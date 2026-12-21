@@ -28,6 +28,7 @@ RECIPES = [
     {"id": "table", "out": "table", "n": 1, "needs": {"wood": 6}, "station": "workbench", "time": 2.0},
     {"id": "chair", "out": "chair", "n": 1, "needs": {"wood": 4}, "station": "workbench", "time": 1.5},
     {"id": "shelf", "out": "shelf", "n": 1, "needs": {"wood": 5, "rope": 1}, "station": "workbench", "time": 2.0},
+    {"id": "tnt", "out": "tnt", "n": 1, "needs": {"coal": 3, "fiber": 2, "stone": 1}, "station": "workbench", "time": 3.0},
     {"id": "lamp", "out": "lamp", "n": 1, "needs": {"wood": 3, "stone": 2, "fiber": 2}, "station": "workbench", "time": 2.0},
     {"id": "bandage", "out": "bandage", "n": 1, "needs": {"fiber": 4}, "station": None, "time": 1.5},
     {"id": "herbal_remedy", "out": "herbal_remedy", "n": 1, "needs": {"berry": 3, "mushroom": 1, "fiber": 1}, "station": None, "time": 2.0},
@@ -49,4 +50,4 @@ RECIPES = [
 ]
 
 RECIPE_BY_ID = {r["id"]: r for r in RECIPES}
-MAX_QUEUE = 5
+MAX_QUEUE = 20                        # v1.0.0.3.4: toplu üretim (eski: 5)

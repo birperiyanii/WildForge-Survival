@@ -1,5 +1,17 @@
 # Değişiklik Günlüğü
 
+## v1.0.0.3.4 — Arayüz düzeni, kontroller, inşa, hayatta kalma ve ilk 3 PDF
+- Ekipman ve Üretim penceresi referans görsele göre: ekipman 9×2, çanta 9×4, hızlı erişim 9; Sırala, Kapat, arama,
+  6 kategori, tarif kartı (−/+/Üret), Sil, Hepsini Bırak, Kullan, Böl, 1 Bırak.
+- Pencereler çerçevenin içinde ortalanır (taşma düzeltildi); yazı kutusuna tek dokunuş klavyeyi açar.
+- Tek eylem düğmesi (Vur/Topla/Kullan/Konuş/Hasat), Savun + çift dokunuşla Kaçın, sabit klasik çubuk, koşma kilidi.
+- Kırılan alet silinir, maden kademeleri, üretim süresi ve kuyruğu (20), çalışma masası el tariflerini de gösterir.
+- İnşa: canlı çubuk konumu, duvar kenara yerleşir, zemin altındaki bitki silinir, mobilya döndürme.
+- Dünya: oyun kuralları ve hileler, TNT, hayalet seyirci, Gerçekliği Değiştir, harita işareti adı/rengi/simgesi.
+- Hayatta kalma: 24 dakikalık gün, derin uyku ve uyku tulumu, mana, sığ su, sıvı animasyonları, yetenek ağacı, ortam sesleri.
+- Wi-Fi misafir bağlantısı zaman aşımı ve Bluetooth tarama/yedek kanal düzeltmeleri.
+- PDF v0.4.0, v0.5.0, v0.6.0 içerikleri; kod temizliği (ölü sınıflar, 120 kullanılmayan içe aktarma).
+
 ## v1.0.0.3.3 — Envanter, üretim, harita ve mod denemeleri
 - Kese yuvası ve eşyaları keseye bağlı kalan 4×6 özel depolama; çok oyunculu kayıt/aktarımı.
 - Üretim miktarı seçimi ve kuyruk görselleri; üretim/ayıklama düğmelerinin envanter dışına taşınması.

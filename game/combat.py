@@ -10,7 +10,7 @@ import math
 from . import config as C
 from .config import TILE
 from .entities import SPECS
-from .equipment import (ACC_SLOTS, SPARE_SLOTS, EQUIP_SLOTS, POTIONS, MAX_BUFFS, RARITY, TRAITS, armor_value, meta_of,
+from .equipment import (ACC_SLOTS, SPARE_SLOTS, EQUIP_SLOTS, REMOVED_EQUIP_SLOTS, POTIONS, MAX_BUFFS, RARITY, TRAITS, armor_value, meta_of,
                         weapon_stats, max_dur, upgrade_options, upgrade_cost, max_level, repair_cost, repair_station,
                         new_meta)
 from .items import ITEMS
@@ -27,9 +27,20 @@ class CombatMixin:
         data = data or {}
         eq = data.get("equipment", {})
         self.equipment = {s: None for s in EQUIP_SLOTS}
+        moved = 0
         for s, v in eq.items():
-            if s in self.equipment and v and v[0] in ITEMS:
+            if not (v and v[0] in ITEMS):
+                continue
+            if s in self.equipment:
                 self.equipment[s] = list(v)
+            elif s in REMOVED_EQUIP_SLOTS:
+                # v1.0.0.3.4: eski kayıtlardaki Yedek 2 / Yedek 3 eşyaları kaybolmasın: envantere geri gelir.
+                if self.inventory.add_slot(list(v)) == 0:
+                    moved += 1
+                else:
+                    self.equipment["spare1"] = self.equipment["spare1"] or list(v)
+        if moved:
+            self.msg("Yedek 2 ve Yedek 3 yuvaları kaldırıldı; içlerindeki eşyalar envantere taşındı.", 4)
         self.buffs = {k: list(v) for k, v in data.get("buffs", {}).items()}
         self.potion_cd = 0.0
         self.projectiles = []
@@ -53,7 +64,7 @@ class CombatMixin:
         if target is not None:
             if target in SPARE_SLOTS:
                 return target                        # yedek: kuşanılabilir her şey (etkisiz saklama)
-            if target == "bag" and info["cat"] == "accessory" and info.get("slot") == "bag":
+            if target in ("bag", "sleepbag") and info["cat"] == "accessory" and info.get("slot") == target:
                 return target
             if target == "accessory" and info["cat"] == "accessory":
                 return target
@@ -64,8 +75,8 @@ class CombatMixin:
             return None
         if info["cat"] == "armor":
             return info["slot"]
-        if info.get("slot") == "bag":
-            return "bag"
+        if info.get("slot") in ("bag", "sleepbag"):
+            return info["slot"]
         slots = ACC_SLOTS[info["slot"]]
         for s in slots:
             if self.equipment[s] is None:
@@ -123,6 +134,8 @@ class CombatMixin:
         b = self.buffs.get(key)
         if b:
             total += b[0]
+        if hasattr(self, "skill_stat"):
+            total += self.skill_stat(key)            # v1.0.0.3.4 yetenek ağacı
         return total
 
     def defense(self):
@@ -172,8 +185,9 @@ class CombatMixin:
         it = self.equipment.get(slot)
         if it and len(it) > 2 and it[2] > 0:
             it[2] = max(0, it[2] - n)
-            if it[2] == 0:
-                self.msg("%s kırıldı! Tamir etmelisin." % ITEMS[it[0]]["name"], 3)
+            if it[2] == 0:                       # v1.0.0.3.4: kırılan ekipman kalıcı olarak silinir
+                self.equipment[slot] = None
+                self.msg("%s kırıldı ve yok oldu!" % ITEMS[it[0]]["name"], 3)
                 self.sound("break")
 
     def _wear_armor(self):
@@ -214,6 +228,29 @@ class CombatMixin:
         dmg = max(1.0, dmg - target_spec.get("armor", 0))
         return dmg, crit, weak
 
+    def friendly_fire_hit(self, st):
+        """v1.0.0.3.4 dünya kuralı 'Çok oyunculuda dost ateşi': silahla öndeki diğer oyuncuya vurulur."""
+        if not self.rules.get("friendly_fire", False) or not getattr(self, "guests", None):
+            return False
+        p = self.player
+        fx, fy = p.facing
+        me = getattr(self, "_cur_actor", None)
+        for a in self.all_actors():
+            if a is me:
+                continue
+            o = self.actor_player(a)
+            if o is None or o is p or getattr(o, "health", 0) <= 0:
+                continue
+            dx, dy = o.x - p.x, o.y - p.y
+            dist = math.hypot(dx, dy)
+            if dist > 30 + st["reach"] + 10 or (dist > 14 and (dx * fx + dy * fy) / dist < 0.35):
+                continue
+            o.damage(st["damage"] * 0.5, "Dost ateşi")
+            self.sound("hit")
+            self.burst(o.x, o.y, (0.75, 0.1, 0.1), 4)
+            return True
+        return False
+
     def melee_target(self, reach):
         """Önündeki yay içinde (yaklaşık 100°) ve menzildeki en yakın hedef (canlı ya da boss)."""
         p = self.player
@@ -246,14 +283,15 @@ class CombatMixin:
         tgt = self.melee_target(st["reach"])
         p.action_cd = st["cd"] * self.health.effects["cd"]
         self.attack_anim = 0.18
+        if tgt is None and self.friendly_fire_hit(st):
+            return True
         if tgt is None:
             self.sound("swing")
             self.health.spend(1.0)
             return info.get("tool") is None              # savaş baltası boşta ağaç da kesebilsin
         self.hit_target(tgt, st, info.get("fx"))
-        self.inventory.use_durability(self.hotbar_index)
-        if s[2] <= 0:
-            self.msg("%s kırıldı! Tamir etmelisin." % info["name"], 3)
+        if self.inventory.use_durability(self.hotbar_index):
+            self.msg("%s kırıldı ve yok oldu!" % info["name"], 3)
             self.sound("break")
         if info.get("fx") == "quake":                    # Golem Çekici: çevredekiler de sarsılır
             for a in self.animals.animals:
@@ -303,7 +341,8 @@ class CombatMixin:
             drops["hide"] = drops.get("hide", 0) + 1
         if a.age == "baby":
             drops = {k: 1 for k in drops if k == "raw_meat"}
-        self.drop_items(drops, a.x, a.y)
+        if self.rules.get("mob_loot", True):              # v1.0.0.3.4 dünya kuralı: ganimet kapalıysa düşmez
+            self.drop_items(drops, a.x, a.y)
         self._journal_mark("creatures", a.kind)
         self.quest_event("kill", a.kind)
         vl, vs = self.village_here()
@@ -326,10 +365,17 @@ class CombatMixin:
             p.action_cd = 0.4
             return True
         cost = info.get("stamina_cost", 0)
+        mana = 10.0 if info.get("sub") == "staff" and not self.rules["creative"] else 0.0   # v1.0.0.3.4
+        if mana and getattr(p, "mana", 100.0) < mana:
+            self.msg("Asa için manan yetersiz.", 1.5)
+            p.action_cd = 0.4
+            return True
         if cost and self.health.stamina < cost:
             self.msg("Asa için enerjin yetersiz.", 1.5)
             p.action_cd = 0.4
             return True
+        if mana:
+            p.mana -= mana
         if ammo and not self.rules["creative"]:
             self.inventory.remove(ammo, 1)
         if cost:
@@ -339,7 +385,9 @@ class CombatMixin:
         self.projectiles.append({"x": p.x + fx * 14, "y": p.y + fy * 14, "vx": fx * speed, "vy": fy * speed,
                                  "left": st["range"], "st": st, "owner": "player", "kind": info["sub"],
                                  "fx": info.get("fx")})
-        self.inventory.use_durability(self.hotbar_index)
+        if self.inventory.use_durability(self.hotbar_index):
+            self.msg("%s kırıldı ve yok oldu!" % info["name"], 3)
+            self.sound("break")
         p.action_cd = st["cd"] * self.health.effects["cd"]
         self.attack_anim = 0.18
         self.sound("shoot" if info["sub"] != "staff" else "zap")

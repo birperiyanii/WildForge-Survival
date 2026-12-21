@@ -184,6 +184,12 @@ jobs:
           else
             echo "APK $SIZE bayt: dal sınırı aşıldı; Release'e yükleniyor"
           fi
+          # Var olan bir etiket başka bir commit'i gösteriyorsa ona dokunma ve yanlış kaynağa Release açma.
+          TAG_SHA=$(git ls-remote --tags origin "refs/tags/$TAG" | awk '{print $1}' | head -1)
+          if [ -n "$TAG_SHA" ] && [ "$TAG_SHA" != "$GITHUB_SHA" ] && ! gh release view "$TAG" >/dev/null 2>&1; then
+            echo "TAG_CONFLICT: $TAG etiketi başka bir commit'i gösteriyor ($TAG_SHA); Release açılmadı, APK apk-$VERSION dalında."
+            exit 0
+          fi
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" "/tmp/out/$NAME" --clobber
           else

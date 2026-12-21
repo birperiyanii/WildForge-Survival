@@ -1,7 +1,7 @@
 """Merkezi oyun sabitleri. Denge ayarları tek yerden yönetilir."""
 
-VERSION = "1.0.0.3.3"
-VERSION_LABEL = "1.0.0.3.3"
+VERSION = "1.0.0.3.4"
+VERSION_LABEL = "1.0.0.3.4"
 SAVE_VERSION = 8          # Kayıt formatı sürümü (geçişler için)
 PET_PERMADEATH = False    # v0.4.0: evcil hayvan kalıcı ölümü henüz kararlaştırılmadı (uygulanmaz)
 WORLDGEN_VERSION = 3      # Yeni dünyalar: sonsuz chunk üretimi (1 = v0.0.x sonlu dünya)
@@ -21,8 +21,10 @@ INTERACT_RANGE = 50       # px
 ACTION_COOLDOWN = 0.38    # sn (vuruş/toplama aralığı)
 
 # Hayatta kalma (100 = tam dolu)
-HUNGER_DECAY = 100.0 / 960.0   # ~16 dakikada tamamen acıkır
-THIRST_DECAY = 100.0 / 660.0   # ~11 dakikada tamamen susar
+# v1.0.0.3.4: açlık ve susuzluk barı 2 oyun gününde (48 dk) biter; hareketsizken yarı hızda
+HUNGER_DECAY = 100.0 / 2880.0
+THIRST_DECAY = 100.0 / 2880.0
+IDLE_NEEDS_MULT = 0.5
 STARVE_DAMAGE = 0.8            # can/sn, açlık 0 iken
 DEHYDRATE_DAMAGE = 1.1         # can/sn, susuzluk 0 iken
 REGEN_RATE = 0.35              # can/sn, tok ve susuz değilken
@@ -30,7 +32,10 @@ REGEN_THRESHOLD = 55
 DRINK_AMOUNT = 25
 
 # Zaman
-DAY_LENGTH = 720.0        # bir tam gün (sn) = 12 dakika
+DAY_LENGTH = 1440.0       # v1.0.0.3.4: bir tam gün (sn) = 24 dakika (eski: 12)
+DEEP_SLEEP_IDLE = 1440.0  # 24 dk (1 oyun günü) hareketsiz kalınca derin uyku
+DEEP_SLEEP_FREE = 3       # her dünyada ücretsiz derin uyku hakkı
+SLEEPING_BAG_CHARGES = 7
 START_TIME = 0.30         # 0=gece yarısı, 0.25=şafak, 0.5=öğle, 0.75=gün batımı
 
 # Kamp ateşi

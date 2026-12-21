@@ -1,7 +1,6 @@
 """v0.5.1: dünya özelleştirme, kayıtlı dünya düzenleme (ad + ayar) ve sikke marketi pencereleri.
 Menüde de açıldıkları için oyun ekranına bağlı değildirler (yalnızca app gerekir)."""
 
-from kivy.clock import Clock
 from kivy.graphics import Color, Rectangle
 from kivy.metrics import dp, sp
 from kivy.uix.boxlayout import BoxLayout
@@ -13,8 +12,7 @@ from kivy.uix.textinput import TextInput
 from kivy.uix.widget import Widget
 
 from game.items import ITEMS
-from game.modes import (CUSTOM, CUSTOM_DEFAULTS, ALL_OPTIONS, PRESET_KEYS, WORLD_KEYS, EDIT_KEYS, MODES, MODE_ORDER,
-                        MULTI_KEYS, CATEGORIES, options_for_mode)
+from game.modes import CUSTOM_DEFAULTS, ALL_OPTIONS, PRESET_KEYS, MODES, MULTI_KEYS, CATEGORIES, options_for_mode
 
 CAT_HELP = {
     "basic": "Zorluk, ihtiyaçlar, kaynaklar, başlangıç seti, saat, mevsim ve harita.",
@@ -23,11 +21,15 @@ CAT_HELP = {
     "gen": "Dünya üretimini değiştirir ve dünya oluştuktan sonra değişmez. Her dünya bütün biyomları içermez.",
     "rules": "Zaman, hava, mevsim, canlı ve boss kuralları. Modun kimliği (ör. kalıcı ölüm) korunur.",
     "hard": "Sıcaklık, çevresel tehlike ve boss zorluğu çarpanları.",
+    "game": "Ateş, TNT, ganimet, can yenilenmesi, uyku, yeniden doğma ve çok oyunculuda dost ateşi.",
+    "cheats": "Envanteri koru açıkken ölünce hiçbir şey kaybolmaz. Kapalıysa eşyalar cesette kalır ve "
+              "cesede dokunup geri alınır (o da kapalıysa eşyalar kaybolur). Acımasız modda hile yoktur.",
 }
 from game import market as M
 from .hud import PANEL_BORDER, panel_bg
 from .sprites import ui_path
 from .theme import IconButton, title, CREAM, GOLD, MUTED
+from .sidepanel import SidePanel
 
 
 class WoodModal(ModalView):
@@ -151,6 +153,7 @@ class WorldOptionsPanel(WoodModal):
                 b.bind(on_release=lambda btn, f=fn: (f(), self._seed_refresh()))
                 sr.add_widget(b)
             self.seed_tools = seed_tools
+            sr.basic_only = True                        # v1.0.0.3.4: seed ve ön ayar yalnız Temel sekmesinde
             self.head.append(sr)
             self._seed_refresh()
         if self.cats:                                   # v0.6.0: temel / gelişmiş kategori sekmeleri
@@ -172,6 +175,7 @@ class WorldOptionsPanel(WoodModal):
                 b.bind(on_release=lambda btn, p_=pid: self.apply_preset(p_))
                 pr.add_widget(b)
                 self.preset_btns[pid] = b
+            pr.basic_only = True
             self.head.append(pr)
         if self.cats:
             self.cat_help = Label(text="", font_size=sp(13), color=MUTED, size_hint_y=None, height=dp(34),
@@ -231,9 +235,12 @@ class WorldOptionsPanel(WoodModal):
         self.all_btns.update(self.rows.btns)
         box = GridLayout(cols=1, spacing=dp(6), size_hint_y=None)  # mod, seed, açıklama ve not da kayar
         box.bind(minimum_height=box.setter("height"))
+        basic = getattr(self, "cat", "basic") in ("basic", None) or not self.cats or self.mode == "custom"
         for w in self.head:
             if w.parent is not None:
                 w.parent.remove_widget(w)
+            if getattr(w, "basic_only", False) and not basic:
+                continue
             box.add_widget(w)
         box.add_widget(self.rows)
         for w in self.tail:
@@ -407,11 +414,14 @@ class WorldEditPanel(WoodModal):
         self.on_done()
 
 
-class MarketPanel(WoodModal):
-    """Sikke marketi. game verilirse oyundaki envanter, wid verilirse kayıt dosyası kullanılır."""
+class MarketPanel(SidePanel):
+    """Sikke marketi. game verilirse oyundaki envanter, wid verilirse kayıt dosyası kullanılır.
+    v1.0.0.3.4: solda kategoriler, sağda ürünler; sağ üstte arama ve küçük Kapat."""
+    TITLE = "Market"
+    TABS = tuple((c, c, {"Tümü": "list", "Aletler": "pickaxe", "Yiyecek": "food", "Tohum": "seeds",
+                         "Malzeme": "cube", "Keşif": "compass", "Görünüm": "person"}.get(c, "store")) for c in M.CATS)
 
     def __init__(self, app, game=None, wid=None, **kw):
-        super().__init__(**kw)
         self.app = app
         self.game = game
         self.wid = wid
@@ -422,76 +432,74 @@ class MarketPanel(WoodModal):
             from game.game_state import INV_SIZE
             self.data = app.store.load(wid) or {}
             self.wallet = M.wallet_from_save(self.data, INV_SIZE)
-        self.cat = "Tümü"
-        head = BoxLayout(size_hint_y=None, height=dp(48), spacing=dp(10))
-        head.add_widget(title("Market", 22, size_hint_x=0.3, size_hint_y=1))
-        self.coin_lbl = Label(markup=True, font_size=sp(18), color=GOLD, bold=True, halign="right",
-                              valign="middle")
+        super().__init__(**kw)
+        self.coin_lbl = Label(markup=True, font_size=sp(17), color=GOLD, bold=True, halign="right",
+                              valign="middle", size_hint=(None, 1), width=dp(170))
         self.coin_lbl.bind(size=lambda l, s_: setattr(l, "text_size", s_))
-        head.add_widget(self.coin_lbl)
-        self.root_box.add_widget(head)
-        tabs = GridLayout(rows=1, spacing=dp(4), size_hint_y=None, height=dp(42))
-        self.tabs = {}
-        for c in M.CATS:
-            b = IconButton("", c, kind="green" if c == self.cat else "wood")
-            b.bind(on_release=lambda btn, cc=c: self._set(cc))
-            tabs.add_widget(b)
-            self.tabs[c] = b
-        self.root_box.add_widget(tabs)
-        sv = ScrollView(do_scroll_x=False, bar_width=dp(4))
-        self.grid = GridLayout(cols=3, spacing=dp(6), size_hint_y=None, padding=dp(2))
-        self.grid.bind(minimum_height=self.grid.setter("height"))
-        sv.add_widget(self.grid)
-        self.root_box.add_widget(sv)
+        self.head.add_widget(self.coin_lbl, index=2)
         self.msg = Label(text="Sikkeyi köylerde ticaret yaparak ve görev tamamlayarak kazanırsın.",
                          color=CREAM, font_size=sp(13), size_hint_y=None, height=dp(24))
-        self.root_box.add_widget(self.msg)
-        close = IconButton("exit", "Kapat", kind="red", size_hint_y=None, height=dp(48))
-        close.bind(on_release=lambda *a: self.dismiss())
-        self.root_box.add_widget(close)
-        self.refresh()
+        self.sub.parent.add_widget(self.msg)
+        self.cat = "Tümü"
+        self.show("Tümü")
+
+    @property
+    def tabs(self):                          # eski adla uyumluluk (testler)
+        return self.tab_btns
 
     def _set(self, c):
-        self.cat = c
-        for k, b in self.tabs.items():
-            b.restyle("green" if k == c else "wood")
-        self.refresh()
+        self.show(c)
+
+    def show(self, key):
+        self.cat = key
+        super().show(key)
+        self.coin_lbl.text = "%d Sikke" % self.wallet.coins()
 
     def refresh(self):
         self.coin_lbl.text = "%d Sikke" % self.wallet.coins()
-        self.grid.clear_widgets()
+        super().refresh()
+
+    @property
+    def grid(self):                          # eski adla uyumluluk
+        return self.body
+
+    def build_tab(self, cat, add):
         sprites = self.app.sprites
         items = []
-        if self.cat in ("Tümü", "Görünüm"):
+        if cat in ("Tümü", "Görünüm"):
             for key, name, price in M.COSMETICS:
                 items.append(("cos", key, name, 1, price, "person"))
-        if self.cat != "Görünüm":
-            for it, n, price, cat in M.catalog():
-                if self.cat in ("Tümü", cat):
+        if cat != "Görünüm":
+            for it, n, price, c in M.catalog():
+                if cat in ("Tümü", c):
                     items.append(("item", it, ITEMS[it]["name"], n, price, None))
         for kind, key, name, n, price, icon in items:
-            card = BoxLayout(size_hint_y=None, height=dp(66), spacing=dp(6), padding=(dp(8), dp(6)))
+            card = BoxLayout(size_hint_y=None, height=dp(64), spacing=dp(8), padding=(dp(8), dp(6)))
+            card.search_text = name
             panel_bg(card, "ui_panel_dark")
-            ic = Widget(size_hint_x=None, width=dp(40))
+            ic = Widget(size_hint_x=None, width=dp(44))
             tex = sprites.icon(key) if kind == "item" else None
             with ic.canvas:
                 Color(1, 1, 1, 1)
                 r = Rectangle(texture=tex) if tex is not None else Rectangle(source=ui_path("ui_ic_" + icon))
-            ic.bind(pos=lambda w, v, r=r: setattr(r, "pos", (w.x + dp(2), w.center_y - dp(18))),
-                    size=lambda w, v, r=r: setattr(r, "size", (dp(36), dp(36))))
+            ic.bind(pos=lambda w, v, r=r: setattr(r, "pos", (w.x + dp(2), w.center_y - dp(19))),
+                    size=lambda w, v, r=r: setattr(r, "size", (dp(38), dp(38))))
             card.add_widget(ic)
             owned = kind == "cos" and key in self.wallet.cosmetics
-            lb = Label(text="[b]%s[/b]%s\n[color=f0c860]%d Sikke[/color]" % (
-                name, (" x%d" % n) if n > 1 else "", price) if not owned else "[b]%s[/b]\n[color=8fe08f]Açık[/color]" % name,
-                markup=True, color=CREAM, font_size=sp(14), halign="left", valign="middle", shorten=True)
+            desc = (ITEMS.get(key, {}).get("desc", "") if kind == "item" else "Karakter görünümü")
+            lb = Label(text=("[b]%s[/b]%s  [color=f0c860]%d Sikke[/color]\n[size=%d]%s[/size]" % (
+                name, (" x%d" % n) if n > 1 else "", price, int(sp(12)), desc)) if not owned else
+                "[b]%s[/b]  [color=8fe08f]Açık[/color]" % name,
+                markup=True, color=CREAM, font_size=sp(15), halign="left", valign="middle", shorten=True,
+                shorten_from="right")
             lb.bind(size=lambda l, s_: setattr(l, "text_size", s_))
             card.add_widget(lb)
             b = IconButton("", "Al", kind="green" if not owned and self.wallet.coins() >= price else "wood",
-                           size_hint_x=None, width=dp(64))
+                           size_hint_x=None, width=dp(78))
             b.disabled = owned
             b.bind(on_release=lambda btn, k=kind, kk=key, nm=name, nn=n, pp=price: self._buy(k, kk, nm, nn, pp))
             card.add_widget(b)
-            self.grid.add_widget(card)
+            add(card)
 
     def _buy(self, kind, key, name, n, price):
         if kind == "cos":

@@ -5,14 +5,14 @@ from kivy.metrics import dp, sp
 from kivy.uix.boxlayout import BoxLayout
 from kivy.uix.button import Button
 from kivy.uix.gridlayout import GridLayout
+from kivy.uix.image import Image
 from kivy.uix.label import Label
 from kivy.uix.modalview import ModalView
 from kivy.uix.scrollview import ScrollView
 from kivy.uix.widget import Widget
 
 from game.items import ITEMS, CATEGORY_NAMES
-from game.recipes import STATIONS
-from game.equipment import RARITY
+from game.recipes import MAX_QUEUE
 from game.game_state import HOTBAR
 from .hud import SlotView, flat_button, PANEL_BORDER, TEXT_LIGHT
 from .sprites import ui_path
@@ -40,16 +40,45 @@ class BasePanel(ModalView):
                          background_color=(1, 1, 1, 1), overlay_color=(0, 0, 0, 0.55), **kw)
         self.screen = screen
         self.game = screen.game
+        # v1.0.0.3.4: içerik bir çerçeveye konur; küçük kırmızı Kapat (X) bu çerçevenin sağ üst köşesine sabitlenir.
+        from kivy.uix.floatlayout import FloatLayout as _FL
+        self._frame = _FL()
+        super().add_widget(self._frame)
+        self._close_btn = None
         self.root_box = BoxLayout(orientation="vertical", padding=(dp(22), dp(18)), spacing=dp(8))
         self.add_widget(self.root_box)
 
+    def add_widget(self, widget, *args, **kwargs):
+        frame = getattr(self, "_frame", None)
+        if frame is not None and widget is not frame:
+            # ModalView içeriği ortalardı; çerçeve FloatLayout olduğundan konum ipucu olmayan öğe (0, 0)'da
+            # kalıyordu (çanta penceresi çerçevenin solundan taşıyordu). Eski davranış: ortala.
+            if not widget.pos_hint:
+                widget.pos_hint = {"center_x": 0.5, "center_y": 0.5}
+            return frame.add_widget(widget, *args, **kwargs)
+        return super().add_widget(widget, *args, **kwargs)
+
+    def remove_widget(self, widget, *args, **kwargs):
+        frame = getattr(self, "_frame", None)
+        if frame is not None and widget.parent is frame:
+            return frame.remove_widget(widget, *args, **kwargs)
+        return super().remove_widget(widget, *args, **kwargs)
+
+    def corner_close(self):
+        """Sağ üst köşede küçük Kapat; her pencerede bir tane."""
+        if self._close_btn is None:
+            from ui.sidepanel import close_button
+            self._close_btn = close_button(self.dismiss, size=42)
+            self._close_btn.pos_hint = {"right": 0.992, "top": 0.985}
+            self._frame.add_widget(self._close_btn)
+        return self._close_btn
+
     def close_row(self, extra=()):
-        row = BoxLayout(size_hint_y=None, height=dp(48), spacing=dp(8))
+        """Eski alt satır: ek düğmeler burada kalır, Kapat sağ üst köşeye taşındı."""
+        self.corner_close()
+        row = BoxLayout(size_hint_y=None, height=dp(48) if extra else 0, spacing=dp(8))
         for b in extra:
             row.add_widget(b)
-        close = flat_button("Kapat", style="red")
-        close.bind(on_release=lambda *a: self.dismiss())
-        row.add_widget(close)
         return row
 
 
@@ -69,13 +98,13 @@ class InventoryPanel(BasePanel):
 
     def __init__(self, screen, **kw):
         from kivy.core.window import Window as _W
-        h = min(_W.height * 716 / 756.0, _W.width * (1260 / 1344.0) * 716 / 1260.0)
+        from .theme import ui_k
+        h = min(_W.height * 716 / 756.0, _W.width * (1260 / 1344.0) * 716 / 1260.0) * ui_k()
         kw.setdefault("size_hint", (None, None))    # pencere görseldeki orana sahip (geniş ekranda boş kenar yok)
         kw.setdefault("size", (h * 1260 / 716.0, h))
         super().__init__(screen, **kw)
         from kivy.uix.floatlayout import FloatLayout
         from game.equipment import EQUIP_SLOTS, SLOT_NAMES
-        from ui.theme import IconButton
         self.remove_widget(self.root_box)
         self.root_box = BoxLayout()                # eski kodla uyum (kullanılmaz)
         self.sel = None
@@ -90,22 +119,28 @@ class InventoryPanel(BasePanel):
             return w
         self.eq_lbl = put(Label(text="", markup=True, color=GOLD_TXT, halign="left", valign="middle", bold=True),
                           (26, 14, 420, 40), 22)
-        close = flat_button("Kapat", style="red")
-        close.bind(on_release=lambda *a: self.dismiss())
-        put(close, (1080, 12, 150, 44), 18)
+        from ui.sidepanel import close_button
+        # v1.0.0.3.4 (kullanıcının Ekipman & Üretim referansı): sağ üstte kırmızı "Kapat" yazılı düğme
+        self.btn_close = flat_button("Kapat", style="red")
+        self.btn_close.bind(on_release=lambda *a: self.dismiss())
+        put(self.btn_close, (1127, 15, 100, 38), 19)
+        # referansta üretim bölmesinin sol üstünde Sırala: çantayı türe göre dizer (hızlı erişim çubuğu korunur)
+        self.btn_sort = flat_button("Sırala", style="wood")
+        self.btn_sort.bind(on_release=lambda *a: self._sort())
+        put(self.btn_sort, (765, 15, 100, 38), 19)
         # geri bildirim satırı görselde yok: nesne korunur (testler/iç durum) ama ekranda gösterilmez
         self.status = Label(text="", markup=True)
         self.info = self.status
         self.eq_slots = {}
-        for i, k in enumerate(EQUIP_SLOTS):
-            r, c = divmod(i, 10)
+        for i, k in enumerate(EQUIP_SLOTS):                # v1.0.0.3.4: 9×2 (18 yuva), çanta ızgarasıyla hizalı
+            r, c = divmod(i, 9)
             sv = SlotView(screen.sprites)
             sv.eq = k
             sv.bind(on_release=self._tap_eq)
-            pitch = 72
-            put(sv, (self.X0 + c * pitch, self.EQ_Y[r], self.SLOT, self.SLOT))
-            put(Label(text=SLOT_NAMES[k], color=(0.92, 0.84, 0.66, 1), halign="center", valign="middle"),
-                (self.X0 + c * pitch - 4, self.EQ_LY[r] - 11, self.SLOT + 8, 22), 15)
+            put(sv, (self.X0 + c * self.PITCH, self.EQ_Y[r], self.SLOT, self.SLOT))
+            put(Label(text=SLOT_NAMES[k], color=(0.92, 0.84, 0.66, 1), halign="center", valign="middle",
+                      shorten=True, shorten_from="right"),
+                (self.X0 + c * self.PITCH - 4, self.EQ_LY[r] - 11, self.SLOT + 8, 22), 14)
             self.eq_slots[k] = sv
         self.slots = []
         inv_n = self.game.inventory.size
@@ -117,7 +152,7 @@ class InventoryPanel(BasePanel):
             self.slots.append(sv)
         self.bar_lbl = put(Label(text="Hızlı erişim çubuğu", color=(0.95, 0.86, 0.62, 1), bold=True,
                                  halign="center", valign="middle"),
-                           (self.X0, self.BAR_LY - 14, 9 * self.PITCH - 9, 28), 19)
+                           (150, 581, 468, 38), 19)
         for i in range(HOTBAR):
             sv = SlotView(screen.sprites, index=i)
             sv.bind(on_release=self._tap)
@@ -125,9 +160,12 @@ class InventoryPanel(BasePanel):
             self.slots.append(sv)
         self.grid = type("G", (), {"cols": 9})()   # eski testlerle uyum: çanta ızgarası 9 sütun
         put(Label(text="[b]Üretim[/b]", markup=True, color=GOLD_TXT, halign="center", valign="middle"),
-            (868, 12, 262, 44), 28)
+            (880, 14, 240, 40), 28)
         from .craftui import CraftBrowser
-        self.craft = put(CraftBrowser(self, compact=True), (768, 62, 463, 468))
+        self.craft = put(CraftBrowser(self, compact=True), (765, 63, 462, 572))
+        # v1.0.0.3.4: üretim kuyruğu seçili tarif kartının içinde (simge + kalan süre); bitince eşya hemen düşer
+        self.q_strip = self.craft.q_row
+        self._q_sig = None
         self.btn_use = flat_button("Kullan")
         self.btn_use.bind(on_release=self._use)
         self.btn_split = flat_button("Böl", style="wood")
@@ -138,11 +176,51 @@ class InventoryPanel(BasePanel):
         self.btn_drop_all.bind(on_release=lambda *a: self._drop(999))
         self.btn_del = flat_button("Sil", style="red")
         self.btn_del.bind(on_release=self._delete)
-        btns = (self.btn_use, self.btn_split, self.btn_drop, self.btn_drop_all, self.btn_del)
-        for i, b in enumerate(btns):
-            put(b, (768 + i * 92, 590, 88, 46), 16)
+        # v1.0.0.3.4 (referans): Böl ve 1 Bırak hızlı erişim etiketinin iki yanında; Sil, Hepsini Bırak ve Kullan
+        # üretim bölmesinin altında
+        put(self.btn_split, (23, 581, 117, 38), 19)
+        put(self.btn_drop, (628, 581, 117, 38), 19)
+        self.btn_del.text = "Sil"
+        put(self.btn_del, (765, 650, 147, 44), 20)
+        put(self.btn_drop_all, (922, 650, 148, 44), 19)
+        put(self.btn_use, (1080, 650, 147, 44), 20)
         self.design.bind(pos=self._fit, size=self._fit)
         self.refresh()
+        self._tick_ev = Clock.schedule_interval(self._tick, 0.2)
+        self.bind(on_dismiss=lambda *a: self._tick_ev.cancel())
+
+    def _tick(self, dt):
+        """Üretim bitince ya da eşya değişince çanta kendini yeniler (eski: elle kapatıp açmak gerekiyordu,
+        bu yüzden Üret'e tekrar basılıp fazladan üretim yapılıyordu)."""
+        g = self.game
+        sig = (g.inventory.version, tuple(r for r, _ in g.craft_queue),
+               tuple(int(t * 2) for _, t in g.craft_queue[:1]))
+        if sig != self._q_sig:
+            changed = self._q_sig is None or sig[:2] != self._q_sig[:2]
+            self._q_sig = sig
+            if changed:
+                self.refresh()
+            self._draw_queue()
+
+    def _draw_queue(self):
+        g = self.game
+        box = self.q_strip
+        box.clear_widgets()
+        k = getattr(self, "_k", 1.0)
+        if not g.craft_queue:
+            box.add_widget(Label(text="Kuyruk boş", color=(0.85, 0.78, 0.62, 1), font_size=14 * k,
+                                 halign="left", valign="middle", text_size=(190 * k, 26 * k)))
+            return
+        for i, (rid, t) in enumerate(g.craft_queue[:4]):
+            r = g.recipe_by_id.get(rid)
+            if r:
+                box.add_widget(Image(texture=self.screen.sprites.icon(r["out"]), size_hint_x=None,
+                                     width=24 * k, fit_mode="contain"))
+            if i == 0:
+                box.add_widget(Label(text="[color=f0c860]%.1f sn[/color]" % max(0.0, t), markup=True,
+                                     size_hint_x=None, width=54 * k, font_size=13 * k))
+        box.add_widget(Label(text="%d/%d" % (len(g.craft_queue), MAX_QUEUE), color=(0.85, 0.78, 0.62, 1),
+                             font_size=13 * k))
 
     def _fit(self, *a):
         """Tasarım koordinatlarını pencereye tek ölçekle (orantı bozulmadan) yerleştirir."""
@@ -150,6 +228,7 @@ class InventoryPanel(BasePanel):
         if d.width < 10:
             return
         k = min(d.width / self.DW, d.height / self.DH)
+        self._k = k
         ox = d.x + (d.width - self.DW * k) / 2
         oy = d.y + (d.height - self.DH * k) / 2
         ts = 1.0
@@ -172,10 +251,6 @@ class InventoryPanel(BasePanel):
                 w.font_scale = ts
         self.craft.apply_scale(k * ts)
 
-    def _build(self, *a):
-        scr = self.screen
-        self.dismiss()
-        Clock.schedule_once(lambda dt: scr.toggle_build(), 0.1)
 
     def on_crafted(self):
         self.refresh()
@@ -342,6 +417,7 @@ class InventoryPanel(BasePanel):
     def _sort(self, *a):
         self.game.inventory.sort(start=HOTBAR)   # hızlı erişim çubuğu korunur
         self.sel = None
+        self.status.text = "Çanta sıralandı."
         self.refresh()
 
     def _use(self, *a):
@@ -378,10 +454,6 @@ class InventoryPanel(BasePanel):
         self.confirm_del = False
         self.refresh()
 
-    def _craft(self, *a):
-        scr = self.screen
-        self.dismiss()
-        Clock.schedule_once(lambda dt: scr.open_panel(CraftPanel(scr)), 0.12)
 
     def refresh(self):
         inv = self.game.inventory
@@ -419,180 +491,6 @@ class InventoryPanel(BasePanel):
 
 
 # ---------------------------------------------------------------- üretim
-class CraftPanelOld(BasePanel):
-    """Üretim. Bir istasyonla etkileşince o istasyonun tarifleri açılır (v0.3.0)."""
-    FORGE = ("anvil", "leather_bench", "crystal_table")
-
-    def __init__(self, screen, station=None, **kw):
-        super().__init__(screen, **kw)
-        self.station = station if station in STATIONS else None
-        self.filter = self.station if self.station else "ok"
-        head = BoxLayout(size_hint_y=None, height=dp(34), spacing=dp(6))
-        self.title = Label(text="Üretim", font_size=sp(17), bold=True, markup=True, size_hint_x=0.42,
-                           halign="left", valign="middle")
-        self.title.bind(size=lambda l, s: setattr(l, "text_size", s))
-        head.add_widget(self.title)
-        self.tabs = {}
-        tabs = [("ok", "Üretilebilir"), (None, "El ile"), ("near", "Yakındakiler"), ("all", "Tümü")]
-        if self.station:
-            tabs.insert(0, (self.station, STATIONS[self.station]["name"]))
-        for key, text in tabs:
-            b = flat_button(text, style="wood", font_size=sp(12))
-            b.bind(on_release=lambda btn, k=key: self._set_filter(k))
-            head.add_widget(b)
-            self.tabs[key] = b
-        self.root_box.add_widget(head)
-        body = BoxLayout(spacing=dp(10))
-        sv = ScrollView()
-        self.list = GridLayout(cols=1, spacing=dp(6), size_hint_y=None)
-        self.list.bind(minimum_height=self.list.setter("height"))
-        sv.add_widget(self.list)
-        body.add_widget(sv)
-        qbox = BoxLayout(orientation="vertical", size_hint_x=0.28, spacing=dp(4))
-        qbox.add_widget(Label(text="[b]Üretim kuyruğu[/b]", markup=True, size_hint_y=None, height=dp(24)))
-        self.queue_box = BoxLayout(orientation="vertical", spacing=dp(4))
-        qbox.add_widget(self.queue_box)
-        body.add_widget(qbox)
-        self.root_box.add_widget(body)
-        extra = []
-        if self.game.rules["creative"]:
-            sup = flat_button("Malzeme Kutusu", style="wood")
-            sup.bind(on_release=lambda *a: (self.game.creative_supply(), self.refresh()))
-            extra.append(sup)
-        if self.station in self.FORGE:
-            fb = flat_button("Geliştir / Tamir", style="green")
-            fb.bind(on_release=lambda *a: self._forge())
-            extra.append(fb)
-        self.root_box.add_widget(self.close_row(tuple(extra)))
-        self._qsig = None
-        self.refresh()
-        from kivy.clock import Clock
-        self._ev = Clock.schedule_interval(self._tick, 0.2)
-        self.bind(on_dismiss=lambda *a: self._ev.cancel())
-
-    def _forge(self):
-        screen, st = self.screen, self.station
-        self.dismiss()
-        from kivy.clock import Clock
-        from .panels3 import ForgePanel
-        Clock.schedule_once(lambda dt: screen.open_panel(ForgePanel(screen, st)), 0.05)
-
-    def _set_filter(self, key):
-        self.filter = key
-        self.refresh()
-
-    def _tick(self, dt):
-        sig = tuple(r for r, _ in self.game.craft_queue)
-        if sig != self._qsig:
-            self.refresh()           # bir üretim bittiğinde liste ve sayılar yenilenir
-        else:
-            self._refresh_queue()
-
-    def refresh(self):
-        g = self.game
-        here = self.station and g.near_station(self.station)
-        name = STATIONS[self.station]["name"] if self.station else "Üretim"
-        self.title.text = "%s  [size=12sp][color=%s]%s[/color][/size]" % (
-            name, "88ee88" if (here or not self.station) else "aaaaaa",
-            "" if not self.station else ("yakında" if here else "uzakta"))
-        for k, b in self.tabs.items():
-            nm = "ui_btn" if k == self.filter else "ui_btn_wood"
-            b.background_normal = ui_path(nm)
-            b.background_down = ui_path(nm + "_down")
-        self.list.clear_widgets()
-        inv = g.inventory
-        order = {"ok": 0, "queue": 1, "materials": 2, "station": 3, "locked": 9}
-        rows = []
-        near_cache = {}
-        for r in g.recipes:
-            status = g.craft_status(r["id"])
-            if status == "locked":
-                continue                 # gizli tarif: keşif, parşömen ya da boss ile öğrenilir
-            f = self.filter
-            if f == "ok" and status != "ok":
-                continue
-            if f == "near":
-                st = r["station"]
-                if st not in near_cache:
-                    near_cache[st] = g.near_station(st)
-                if st is None or not near_cache[st]:
-                    continue
-            elif f not in ("ok", "all") and r["station"] != f:
-                continue
-            rows.append((order[status], r, status))
-        rows.sort(key=lambda x: (x[0], x[1]["station"] or ""))
-        for _, r, status in rows[:70]:          # mobil bellek/performans sınırı
-            row = BoxLayout(size_hint_y=None, height=dp(58), spacing=dp(8), padding=(dp(4), dp(2)))
-            icon = SlotView(self.screen.sprites, size_hint_x=None, width=dp(52))
-            icon.set([r["out"], r["n"]], highlight=(status == "ok"))
-            row.add_widget(icon)
-            parts = []
-            for it, n in r["needs"].items():
-                have = inv.count(it)
-                col = "88ee88" if have >= n else "ff7777"
-                parts.append("[color=%s]%s %d/%d[/color]" % (col, ITEMS[it]["name"], have, n))
-            station = STATIONS[r["station"]]["name"]
-            st_col = "88ee88" if g.near_station(r["station"]) else "ff9955"
-            info = ITEMS[r["out"]]
-            rar = RARITY[info.get("rarity", 0)]
-            rc = "%02x%02x%02x" % tuple(int(c * 255) for c in rar["color"])
-            stat = ""
-            if info.get("damage") and info["cat"] == "weapon":
-                stat = " · Hasar %g" % info["damage"]
-            elif info.get("defense"):
-                stat = " · Savunma %g" % info["defense"]
-            lbl = Label(text="[b][color=%s]%s[/color][/b]%s  [size=12sp][color=%s]%s[/color] · %.1f sn%s[/size]\n%s" % (
-                rc, info["name"], " x%d" % r["n"] if r["n"] > 1 else "", st_col, station,
-                r.get("time", 1), stat, "   ".join(parts)),
-                markup=True, font_size=sp(13), halign="left", valign="middle")
-            lbl.bind(size=lambda l, s: setattr(l, "text_size", s))
-            lbl.color = (1, 1, 1, 1) if status == "ok" else (0.75, 0.75, 0.75, 1)
-            row.add_widget(lbl)
-            b = flat_button("Üret", size_hint_x=None, width=dp(84))
-            b.disabled = status != "ok"
-            b.bind(on_release=lambda btn, rid=r["id"]: self._craft(rid))
-            row.add_widget(b)
-            self.list.add_widget(row)
-        if not rows:
-            self.list.add_widget(Label(text="Bu sekmede tarif yok. Malzemeleri ya da istasyonu kontrol et.",
-                                       size_hint_y=None, height=dp(40), color=(0.8, 0.8, 0.8, 1)))
-        self._qsig = tuple(r for r, _ in g.craft_queue)
-        self._build_queue()
-
-    def _build_queue(self):
-        self.queue_box.clear_widgets()
-        self._qlabels = []
-        for i, (rid, left) in enumerate(self.game.craft_queue):
-            row = BoxLayout(size_hint_y=None, height=dp(40), spacing=dp(4))
-            lbl = Label(font_size=sp(13), markup=True, halign="left", valign="middle")
-            lbl.bind(size=lambda l, s: setattr(l, "text_size", s))
-            row.add_widget(lbl)
-            x = flat_button("X", style="red", size_hint_x=None, width=dp(40))
-            x.bind(on_release=lambda btn, idx=i: self._cancel(idx))
-            row.add_widget(x)
-            self.queue_box.add_widget(row)
-            self._qlabels.append(lbl)
-        if not self.game.craft_queue:
-            self.queue_box.add_widget(Label(text="Boş", color=(0.7, 0.7, 0.7, 1), size_hint_y=None, height=dp(30)))
-        self.queue_box.add_widget(Widget())
-        self._refresh_queue()
-
-    def _refresh_queue(self):
-        for lbl, (rid, left) in zip(getattr(self, "_qlabels", []), self.game.craft_queue):
-            total = self.game.recipe_by_id[rid].get("time", 1)
-            pct = int(100 * (1 - max(0, left) / total))
-            lbl.text = "%s  [color=ffdd66]%%%d[/color]" % (ITEMS[self.game.recipe_by_id[rid]["out"]]["name"], pct)
-
-    def _craft(self, rid):
-        self.game.craft(rid)
-        self.refresh()
-
-    def _cancel(self, idx):
-        self.game.cancel_craft(idx)
-        self.refresh()
-
-
-# ---------------------------------------------------------------- sandık
 class SatchelPanel(BasePanel):
     """Deri kesenin kendisiyle taşınan 4×6 kişisel yuvası."""
     def __init__(self, screen, equipped_bag, **kw):
@@ -860,7 +758,8 @@ class DeathPanel(ModalView):
         from kivy.uix.image import Image
         from .theme import IconButton, TITLE_FONT
         from game.modes import MODES
-        k = min(_W.width / 1280.0, _W.height / 720.0)
+        from .theme import ui_k
+        k = min(_W.width / 1280.0, _W.height / 720.0) * ui_k()
         self.k = k
         super().__init__(size_hint=(None, None), size=(936 * k, 536 * k), auto_dismiss=False,
                          background="", background_color=(0, 0, 0, 0), overlay_color=(16 / 255., 10 / 255., 5 / 255., 0.42),
@@ -898,7 +797,8 @@ class DeathPanel(ModalView):
         else:
             title, rtxt = "Öldün", "Mod: %s" % mname
             lines = ("%s modundasın." % mname, "Ölüm nedeni: %s" % (g.death_cause or "Bilinmeyen"),
-                     "Envanterin ve dünyan korunuyor.")
+                     "Envanterin ve dünyan korunuyor." if g.rules.get("keep_inventory", True)
+                     else getattr(g, "corpse_note", "Eşyaların ölüm yerinde."))
         self.title_lbl = place(Label(text=title, font_name=TITLE_FONT, font_size=46 * k, color=(0xB8 / 255., 0x2B / 255., 0x22 / 255., 1),
                                      outline_width=max(2, int(3 * k)), outline_color=(0x24 / 255., 0x0B / 255., 0x08 / 255., 1),
                                      halign="center", valign="middle", shorten=True), 212, 142, 856, 78)
@@ -951,12 +851,14 @@ class DeathPanel(ModalView):
                               (358 if over else 256), 436, (660 if over else 768), 44)
         self.best_lbl.text_size = self.best_lbl.size
         # düğmeler
-        if over:
-            nb = place(IconButton("dash", "Yeni Koşu", kind="green"), 248, 494, 374, 78)
+        if over:                                     # v1.0.0.3.4: + hayalet olarak seyirci
+            nb = place(IconButton("dash", "Yeni Koşu", kind="green"), 248, 494, 248, 78)
             nb.bind(on_release=lambda *a: self._new_run())
-            mb = place(IconButton("house", "Ana Menü", kind="red"), 658, 494, 374, 78)
+            gb = place(IconButton("eye", "Hayalet Ol", kind="wood"), 516, 494, 248, 78)
+            gb.bind(on_release=lambda *a: self._ghost())
+            mb = place(IconButton("house", "Ana Menü", kind="red"), 784, 494, 248, 78)
             mb.bind(on_release=lambda *a: self._go())
-            self.btn_new_run = nb
+            self.btn_new_run, self.btn_ghost = nb, gb
         else:
             rb = place(IconButton("sprout", "Yeniden Doğ", kind="green"), 248, 494, 248, 78)
             rb.bind(on_release=lambda *a: self._go())
@@ -980,6 +882,11 @@ class DeathPanel(ModalView):
         best = max(cur, int(g.__dict__.get("stats", {}).get("best_life", 0)))
         return "Mevcut Koşu: %d gün   [color=8c6842]|[/color]   En İyi Koşu: %d gün (%s)" % (
             cur, best, g.world_name or "Dünya")
+
+    def _ghost(self):
+        """v1.0.0.3.4 Acımasız: dünyada hayalet olarak, yalnız seyirci dolaş (hiçbir şey değiştirilemez)."""
+        self.game.become_ghost()
+        self.dismiss()
 
     def _new_run(self):
         opts = {k: v for k, v in (self.game.options or {}).items() if not k.startswith("_")}

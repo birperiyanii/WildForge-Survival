@@ -4,9 +4,8 @@ birinin açık bir tetikleyicisi ve tedavisi vardır (bkz. GAME_DESIGN.md)."""
 
 import zlib
 
-from .biomes import BIOMES, MARSH
+from .biomes import BIOMES, MARSH, WATER
 
-from . import config as C
 
 # Durum tanımları. dur=None -> tedavi edilene kadar sürer.
 CONDITIONS = {
@@ -240,7 +239,7 @@ class Health:
         roofed = sheltered or g.world.roof_at(int(p.x // 32), int(p.y // 32)) is not None
         # Islaklık
         b = BIOMES[g.biome]
-        wading = g.world.tile_at(int(p.x // 32), int(p.y // 32)) == MARSH
+        wading = g.world.tile_at(int(p.x // 32), int(p.y // 32)) in (MARSH, WATER)
         if (self.rain > 0 and not roofed) or wading:
             self.wet = min(100.0, self.wet + (12.0 if wading else 6.0 * self.rain) * dt)
         else:

@@ -9,9 +9,7 @@ from kivy.graphics import (Color, Rectangle, PushMatrix, PopMatrix, Scale,
 from kivy.graphics.texture import Texture
 from kivy.uix.widget import Widget
 
-from game.config import TILE, CAMPFIRE_LIGHT
-from game.entities import SPECS
-from game.world import STRUCTURES
+from game.config import TILE
 from game.biomes import BIOMES
 from game.nature import TREE_KINDS
 SWAY = {"tall_grass", "flower_red", "flower_yellow", "flower_blue", "fern", "reeds"}
@@ -181,6 +179,14 @@ class WorldView(Widget):
         if hasattr(g, "season") and g.climate() == "temperate" and g.season == "winter":     # kırağı/kar örtüsü
             tp.draw(self.sprites.white, cx0 * cs, cy0 * cs, (cx1 - cx0 + 1) * cs, (cy1 - cy0 + 1) * cs,
                     (0.92, 0.95, 1.0, 0.22))
+        if g.__dict__.get("_heights"):                    # v0.6.0 PDF: Yaratıcı yükseklik gölgesi ve yamaç kenarı
+            from game.creative_ext import height_overlay
+            for hx, hy, rgba, edge in height_overlay(g, cx0 * CHUNK, cy0 * CHUNK, cx1 * CHUNK + CHUNK,
+                                                     cy1 * CHUNK + CHUNK):
+                if edge:
+                    tp.draw(self.sprites.white, hx * TILE, hy * TILE, TILE, TILE * 0.22, rgba)
+                else:
+                    tp.draw(self.sprites.white, hx * TILE, hy * TILE, TILE, TILE, rgba)
         tp.end()
         if len(self.chunk_tex) > 80:      # bellek: uzaktaki dokuları bırak
             pcx, pcy = (cx0 + cx1) // 2, (cy0 + cy1) // 2
@@ -198,6 +204,9 @@ class WorldView(Widget):
         self.bright_rect.size = self.size
         self.dark_rect.size = self.size
         self.flash_rect.size = self.size
+
+    show_weather = True          # v1.0.0.3.4 Erişilebilirlik: hava durumunu gizle
+    show_effects = True          # v1.0.0.3.4 Erişilebilirlik: oyun içi efektler (parçacık, kare efektleri)
 
     def set_options(self, fov=1.0, brightness=1.0, quality="medium"):
         """Ayarlar: görüş alanı (yakınlaştırma), parlaklık, görüntü kalitesi."""
@@ -237,8 +246,14 @@ class WorldView(Widget):
         p = g.player
         z = self.zoom
         vw, vh = self.width / z, self.height / z
-        self.cam_x = round((p.x - vw / 2) * z) / z
-        self.cam_y = round((p.y - vh / 2) * z) / z
+        tx_, ty_ = p.x - vw / 2, p.y - vh / 2
+        if getattr(self, "smooth_cam", False) and getattr(self, "_cam_f", None) is not None and \
+                abs(self._cam_f[0] - tx_) < vw and abs(self._cam_f[1] - ty_) < vh:
+            fx_, fy_ = self._cam_f                     # v1.0.0.3.4 beta: yumuşak kamera
+            tx_, ty_ = fx_ + (tx_ - fx_) * 0.16, fy_ + (ty_ - fy_) * 0.16
+        self._cam_f = (tx_, ty_)
+        self.cam_x = round(tx_ * z) / z
+        self.cam_y = round(ty_ * z) / z
         self.scale.x = self.scale.y = z
         self.trans.x = -self.cam_x
         self.trans.y = -self.cam_y
@@ -265,8 +280,22 @@ class WorldView(Widget):
         fp = self.floor_pool
         fp.begin()
         drawables = []   # (sıralama y'si, çizim fonksiyonu argümanları)
+        liquid_fx = self.quality != "low"
+        if liquid_fx:
+            from game.biomes import WATER as _W, DEEP as _D, LAVA as _L, MARSH as _M
+            lt = g.play_time
         for ty in range(ty0, ty1):
             for tx in range(tx0, tx1):
+                if liquid_fx:                        # v1.0.0.3.4: bütün sıvılar hareketli (dalga parıltısı)
+                    lq = w.tile_at(tx, ty)
+                    if lq in (_W, _D, _L, _M):
+                        ph = lt * (1.6 if lq != _L else 0.7) + tx * 0.9 + ty * 1.7
+                        a_ = 0.10 + 0.08 * math.sin(ph)
+                        col = (1.0, 0.75, 0.3, a_ + 0.06) if lq == _L else (0.85, 0.95, 1.0, a_)
+                        off = (math.sin(ph * 0.5) * 0.5 + 0.5) * (TILE - 14)
+                        fp.draw(sp.white, tx * TILE + off, ty * TILE + 8 + (tx % 3) * 6, 12, 2, col)
+                        if lq == _W and w.is_shallow(tx, ty):       # sığ kıyı daha açık
+                            fp.draw(sp.white, tx * TILE, ty * TILE, TILE, TILE, (0.75, 0.9, 0.85, 0.16))
                 fl = w.floor_at(tx, ty)
                 if fl and fl["kind"] == "rail":
                     l, r_, d, u = w.rail_mask(tx, ty)
@@ -426,9 +455,9 @@ class WorldView(Widget):
             if tex is not None:
                 w_, h_ = tex.width * PS / self._dk(tex), tex.height * PS / self._dk(tex)
                 xp.draw(tex, pr["x"] - w_ / 2, pr["y"] - h_ / 2, w_, h_, (1, 1, 1, 1), flip=pr["vx"] < 0)
-        for x, y, _, _, life, col in g.particles:
+        for x, y, _, _, life, col in (g.particles if self.show_effects else ()):
             xp.draw(sp.white, x - 1.5, y - 1.5, 3, 3, (col[0], col[1], col[2], min(1, life * 3)))
-        for kind, x, y, t, sc in getattr(g, "fx_anims", ()):          # kare animasyonlu efektler
+        for kind, x, y, t, sc in (getattr(g, "fx_anims", ()) if self.show_effects else ()):  # kare animasyonlu efektler
             dur = g.FX_DUR.get(kind, 0.5)
             tex = sp.tex.get("fxa_%s_%d" % (kind, min(5, int(t / dur * 6))))
             if tex is not None:
@@ -453,10 +482,11 @@ class WorldView(Widget):
         pool.draw(sp.white, tx * TILE, ty * TILE, TILE, TILE, (rgba[0], rgba[1], rgba[2], 0.25))
         if kind == "wood_wall":                      # v0.5.1: duvarın oturacağı kenar önizlenir
             g = self.game
-            self._draw_wall(pool, tx, ty, g.wall_side_for(tx, ty, rot), rot % 2, rgba)
+            self._draw_wall(pool, tx, ty, g.placement_wall_side(tx, ty, rot)[0], rot % 2, rgba)
             return
         tex = self._piece_tex(kind, tx, ty, rot)
-        self._put(pool, tex, (tx + 0.5) * TILE, ty * TILE, rgba)
+        from game.world import FLIP_ROTATABLE
+        self._put(pool, tex, (tx + 0.5) * TILE, ty * TILE, rgba, flip=kind in FLIP_ROTATABLE and rot % 2 == 1)
 
     def _draw_wall(self, pool, tx, ty, side, rot, rgba=(1, 1, 1, 1), shake=0.0):
         """v0.5.1 duvar: ince (12 px) duvar, ya karonun bir kenarında (s/n/w/e) ya da ortasında. Ortadaki
@@ -609,13 +639,25 @@ class WorldView(Widget):
         elif k == "wood_door":
             self._put(pool, self._piece_tex(k, obj["tx"], obj["ty"], obj.get("rot", 0), obj["state"]), cx, by, rgba)
         elif k in TREE_KINDS:
-            self._put(pool, tex, cx, by, rgba, lift=6)
+            from game.world import OBJ_SPECS
+            r_ = max(0.0, min(1.0, obj["hp"] / float(OBJ_SPECS[k]["hp"] or 1)))
+            # v1.0.0.3.4: ağaç vurdukça kademe kademe incelir ve eğilir (yavaş yavaş kırılma)
+            sc = 1.0 if r_ >= 0.99 else (0.94 if r_ > 0.66 else (0.88 if r_ > 0.33 else 0.8))
+            tilt = 0 if r_ > 0.66 else (PS if r_ > 0.33 else 2 * PS)
+            self._put(pool, tex, cx + tilt, by, rgba, lift=6, scale=sc)
         elif k in SWAY:     # rüzgârda salınım (çayırda daha güçlü)
             amp = 2.0 if g.biome == "meadow" else 1.0
             off = round(math.sin(g.play_time * 2.2 + obj["tx"] * 0.9 + obj["ty"] * 0.4) * amp) * PS
             self._put(pool, tex, cx + off, by + 2, rgba)
         else:
-            self._put(pool, tex, cx, by + 2, rgba, lift=0)
+            from game.world import FLIP_ROTATABLE
+            flip = k in FLIP_ROTATABLE and obj.get("rot", 0) == 1
+            self._put(pool, tex, cx, by + 2, rgba, lift=0, flip=flip)
+            if k == "cave_entrance":                 # v1.0.0.3.4: maden girişi uzaktan anlaşılsın (salınan işaret)
+                ic = self.sprites.ui.get("ui_ic_cave")
+                if ic is not None:
+                    bob = math.sin(g.play_time * 3.0 + obj["tx"]) * 3
+                    pool.draw(ic, cx - 9, by + 40 + bob, 18, 18, (1, 0.92, 0.6, 0.9))
 
     def _draw_body(self, pool, p, f, tex, rgba, by, remote=False):
         """v0.5.0 karakter görünümü: gri tonlu katmanlar seçilen renklerle boyanır. Uzak oyuncu eski görünümü
@@ -647,6 +689,10 @@ class WorldView(Widget):
 
     def _animal_tex(self, a, f):
         t = self.sprites.tex
+        k = a.spec.get("sprite", a.kind)            # v1.0.0.3.4: mod canlısı temel türün çizimini kullanır
+        if k != a.kind:
+            mt = t.get("%s_%d" % (a.kind.replace(":", "_").replace(".", "_").replace("-", "_"), f))
+            return mt or t.get("%s_%d" % (k, f)) or t["rabbit_0"]
         if a.state == "broken":
             return t.get(a.kind + "_broken") or t.get("%s_0" % a.kind)
         if a.variant:
@@ -739,6 +785,8 @@ class WorldView(Widget):
         blink = p.invuln > 0 and int(p.invuln * 8) % 2 == 0
         rgba = (1, 0.6, 0.6, 1) if p.hurt_flash > 0 else (1, 1, 1, 0.5 if blink else 1)
         g = p if remote else self.game          # uzak oyuncu: kendi eşyası/ekipmanı (RemoteAvatar)
+        if not remote and getattr(self.game, "ghost", False):
+            rgba = (0.78, 0.9, 1.0, 0.42)        # v1.0.0.3.4 Acımasız hayalet seyirci
         if remote:
             rgba = (0.75, 0.88, 1.0, 0.45) if not p.connected else ((1, 0.6, 0.6, 1) if p.hurt_flash > 0
                                                                      else (0.92, 0.97, 1.0, 1))
@@ -818,7 +866,7 @@ class WorldView(Widget):
     def _draw_rain(self, g):
         rp = self.rain_pool
         rp.begin()
-        r = g.health.rain
+        r = g.health.rain if self.show_weather else 0
         if r > 0 and not (hasattr(g, "snowing") and g.snowing()):
             t = g.play_time
             W, H = self.width, self.height
@@ -867,6 +915,8 @@ class WorldView(Widget):
             if g.world.tile_at(int(p.x // 32), int(p.y // 32)) == GAS_FLOOR:     # gazın içinde: yeşil pus
                 pulse = 0.12 + 0.05 * math.sin(t * 3)
                 rp.draw(white, 0, 0, W, H, (0.45, 0.7, 0.15, pulse))
+        if not self.show_weather:
+            return
         if fx["fog"] > 1.0:                                           # v0.5.0 sis olayı: görüş azalır
             rp.draw(white, 0, 0, W, H, (0.82, 0.86, 0.86, min(0.45, 0.2 * (fx["fog"] - 1.0))))
         if fx["fog"] > 0.01:

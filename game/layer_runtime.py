@@ -5,6 +5,8 @@ different layers reference different runtimes. This module deliberately does
 not tick or serialize gameplay systems; Game owns those policies.
 """
 
+from .ecosystem import hunted_dump, hunted_load
+
 
 class LayerRuntime:
     """Mutable simulation state belonging to one world layer."""
@@ -70,8 +72,7 @@ class LayerRuntime:
         return {
             "depth": self.depth,
             "animals": self.animals.to_list() if self.animals is not None else [],
-            "animal_hunted": [[x, y, value] for (x, y), value in self.animals.hunted.items()]
-                              if self.animals is not None else [],
+            "animal_hunted": hunted_dump(self.animals.hunted) if self.animals is not None else [],
             "animal_seen_rare": sorted(self.animals._seen_rare) if self.animals is not None else [],
             "bosses": [{
                 "bid": boss.bid, "x": boss.x, "y": boss.y, "hp": boss.hp, "max_hp": boss.max_hp,
@@ -100,12 +101,7 @@ class LayerRuntime:
         from .entities import AnimalManager
         self.animals = AnimalManager(game)
         self.animals.load_list(data.get("animals", []))
-        self.animals.hunted = {
-            (int(x), int(y)): float(value)
-            for x, y, value in data.get("animal_hunted", [])
-            if isinstance(x, (int, float)) and isinstance(y, (int, float)) and
-            isinstance(value, (int, float))
-        }
+        self.animals.hunted = hunted_load(data.get("animal_hunted", []))
         self.animals._seen_rare = set(data.get("animal_seen_rare", []))
         from .bosses import Boss, BOSSES
         self.bosses = []

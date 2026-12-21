@@ -963,6 +963,15 @@ class OptionsPanel(SidePanel):
         elif key == "kbm":
             self._keybinds(add)
         else:
+            # v1.0.0.3.4: dokunmatik iki seçenek: Normal (dokunulan yerde beliren) ve Klasik (sabit, düğme gibi)
+            add(self._choice("Dokunmatik çubuk", "touch_style", (("normal", "Normal"), ("classic", "Klasik (sabit)")),
+                             "target"))
+            add(self._toggle("Kullan ayrı düğme", "split_use", "hand"))
+            add(self._toggle("Kaçın ayrı düğme", "split_dodge", "dash"))
+            add(note("Klasik çubuk yerinde durur ve yalnızca çubuğa dokununca çalışır. Çubuğun ortasına basılı "
+                     "tutmak koşuyu açar, tekrar basılı tutmak yürümeye döner; sona kadar sürüklemek de koşturur. "
+                     "Vur / Topla / Kullan tek düğmedir ve öndeki hedefe göre değişir. Savun düğmesine bir kez "
+                     "dokunmak ya da basılı tutmak savunur, iki kez hızlı dokunmak kaçınır."))
             add(self._slider("Tuş boyutu", "button_scale", 0.7, 1.5, "layout", fmt=lambda v: "%%%d" % (v * 100)))
             add(self._toggle("Sol el düzeni", "left_handed", "hand"))
             row = BoxLayout(spacing=dp(6))

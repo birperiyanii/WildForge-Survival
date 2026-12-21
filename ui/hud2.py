@@ -354,6 +354,10 @@ class DpadJoystick(Joystick):
             self._c_knob = Color(1, 1, 1, 0.95)
             self.knob = Rectangle(source=ui_path("ui_round"))
 
+    fixed = False            # v1.0.0.3.4 "Klasik (sabit)": çubuk yerinde durur, yalnız çubuğa dokununca çalışır
+    run_lock = False         # ortaya basılı tutunca koşu açılır/kapanır
+    on_run_toggle = None
+
     @property
     def radius(self):
         return self.base_r
@@ -361,6 +365,56 @@ class DpadJoystick(Joystick):
     def _home(self):
         from kivy.core.window import Window
         return self.home_frac[0] * Window.width, self.home_frac[1] * Window.height
+
+    def on_touch_down(self, t):
+        if self._touch is not None and self._stale():
+            self.reset()
+        if self._touch is None and self.collide_point(*t.pos):
+            hx, hy = self._home()
+            d = math.hypot(t.x - hx, t.y - hy)
+            if self.fixed and d > self.radius * 1.25:
+                return False                 # sabit çubuk: başka yere dokunmak hareket ettirmez
+            self._touch = t.uid
+            t.grab(self)
+            if self.fixed:
+                self._place(hx, hy)
+            else:
+                self._place(*t.pos)
+            self._c_base.a = 0.95
+            self._press_pos = (t.x, t.y)
+            near_center = d <= self.radius * 0.4 if self.fixed else True
+            self._hold_ev = Clock.schedule_once(lambda dt: self._hold_run(t.uid), 0.6) if near_center else None
+            self._update(t)
+            return True
+        return False
+
+    def _hold_run(self, uid):
+        """Ortaya basılı tutma: koşu modu aç/kapa (parmak kımıldamadıysa)."""
+        if self._touch != uid:
+            return
+        self.run_lock = not self.run_lock
+        self._c_base.rgba = (1, 0.85, 0.35, 0.95) if self.run_lock else (1, 1, 1, 0.95)
+        if self.on_run_toggle:
+            self.on_run_toggle(self.run_lock)
+
+    def on_touch_move(self, t):
+        if t.uid == self._touch:
+            ev = getattr(self, "_hold_ev", None)
+            px, py = getattr(self, "_press_pos", (t.x, t.y))
+            if ev is not None and math.hypot(t.x - px, t.y - py) > self.radius * 0.3:
+                ev.cancel()
+                self._hold_ev = None
+            self._update(t)
+            return True
+        return False
+
+    def reset(self):
+        ev = getattr(self, "_hold_ev", None)
+        if ev is not None:
+            ev.cancel()
+            self._hold_ev = None
+        super().reset()
+        self._c_base.rgba = (1, 0.85, 0.35, 0.8) if self.run_lock else (1, 1, 1, 0.8)
 
     def _place(self, cx, cy):
         super()._place(cx, cy)

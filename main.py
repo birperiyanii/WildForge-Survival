@@ -159,6 +159,11 @@ class GameScreen(Screen):
         self.btn_block = IconButton("shield", _t("Savun"), kind="round", size_hint=(None, None))
         self.btn_dodge = IconButton("dash", _t("Kaçın"), kind="round", size_hint=(None, None))
         self.btn_dodge.bind(on_release=lambda *a: self.game and self.game.dodge(*self.joy.vec))
+        self._block_taps = []
+        self.btn_block.bind(on_press=lambda *a: self._block_press())
+        self._ctx = "attack"
+        self._ctx_t = 0.0
+        self._ctx_used = False
         from ui.hud import BagSlot
         # v1.0.0.3.4: İnşa Et alt barın en solunda, çanta gibi bara bağlı ve diğer yuvalarla aynı boyda
         self.btn_build = BagSlot(app.sprites, icon="build", text=_t("İnşa"), size_hint=(None, None))
@@ -213,6 +218,10 @@ class GameScreen(Screen):
         h = set(self.app.settings.get("hud_hidden") or [])
         if self.app.settings.get("input_mode") == "kbm":
             h |= {"joy", "act", "use", "block", "dodge"}     # v0.5.1 klavye/fare: dokunmatik tuşlar gizli
+        if not self.app.settings.get("split_use", False) and getattr(self, "edit", None) is None:
+            h.add("use")                             # v1.0.0.3.4: Vur / Topla / Kullan tek düğme
+        if not self.app.settings.get("split_dodge", False) and getattr(self, "edit", None) is None:
+            h.add("dodge")                           # v1.0.0.3.4: Savun düğmesine çift dokunuş = kaçın
         if getattr(self, "session", None) is None:
             h |= {"mp", "chat"}                      # tek oyunculu: çok oyunculu öğeleri yok
         if not self.app.settings.get("show_coords", True):
@@ -414,6 +423,7 @@ class GameScreen(Screen):
 
     def apply_settings(self):
         s = self.app.settings
+        self.joy.fixed = s.get("touch_style", "normal") == "classic"
         pack = s.get("texture_pack", "dogal")
         if pack != getattr(self.app.sprites, "requested", pack):
             self.app.sprites.load(pack)                 # doku paketi canlı değişir
@@ -512,6 +522,34 @@ class GameScreen(Screen):
         self._hot_index = -1
 
     # ------------------------------------------------------------ ana döngü
+    def _block_press(self):
+        """v1.0.0.3.4: Savun + Kaçın tek düğme. Tek dokunuş / basılı tutma = savun, çift dokunuş = kaçın."""
+        if self.app.settings.get("split_dodge", False) or self.game is None:
+            return
+        now = Clock.get_time()
+        self._block_taps = [t for t in self._block_taps if now - t < 0.32] + [now]
+        if len(self._block_taps) >= 2:
+            self._block_taps = []
+            self.game.dodge(*self._move_vec())
+
+    def _update_context(self, dt):
+        """Tek eylem düğmesinin görevi (Vur / Topla / Kullan) öndeki hedefe göre hızla değişir."""
+        g = self.game
+        self._ctx_t -= dt
+        if g is None or self._ctx_t > 0 or self.app.settings.get("split_use", False):
+            return
+        self._ctx_t = 0.12
+        from ui.i18n import t as _t
+        if g.build is not None:
+            ctx, lbl, ic = "build", ("Kaldır" if g.build.get("remove") else "Yerleştir"), "build"
+        else:
+            ctx = g.context_action()
+            lbl, ic = g.CTX_LABELS[ctx], g.CTX_ICONS[ctx]
+        self._ctx = ctx
+        if self.btn_act.text != _t(lbl):
+            self.btn_act.text = _t(lbl)
+            self.btn_act.icon = ic
+
     def _controls(self):
         from ui.inputmap import bindings, pressed
         kb = bindings(self.app.settings)
@@ -529,8 +567,16 @@ class GameScreen(Screen):
         mx += pmx
         my += pmy
         run = (mx * mx + my * my) > 0.95 ** 2 and self.joy._touch is not None or pressed(ks, kb["run"]) or \
-            self.pad.held("run")
-        held = self.btn_act.held or self._act_tap or pressed(ks, kb["attack"]) or getattr(self, "_mouse_l", False) \
+            self.pad.held("run") or (self.joy.run_lock and bool(mx or my))
+        btn = self.btn_act.held or self._act_tap
+        if btn and self._ctx == "use" and not self.app.settings.get("split_use", False):
+            if not self._ctx_used and self.game is not None and self.game.build is None:
+                self._ctx_used = True                # tek eylem düğmesi Kullan görevinde: bir dokunuş = bir kullanım
+                self.game.use_selected()
+            btn = False
+        elif not btn:
+            self._ctx_used = False
+        held = btn or pressed(ks, kb["attack"]) or getattr(self, "_mouse_l", False) \
             or self.pad.held("attack")
         self._act_tap = False
         blk = self.btn_block.held or pressed(ks, kb["block"]) or getattr(self, "_mouse_r_block", False) or \
@@ -631,6 +677,7 @@ class GameScreen(Screen):
             else:
                 g.update_crafting(dt)       # panel açıkken dünya durur ama üretim sürer
         else:
+            self._update_context(dt)
             mx, my, run, held, blk = self._controls()
             if g.build is not None:          # v0.5.1: inşa modunda Vur / Topla yerleştirir ya da kaldırır
                 if held and not getattr(self, "_build_held", False):
@@ -1206,6 +1253,7 @@ DEFAULT_SETTINGS = {"texture_pack": "dogal", "ui_theme": "klasik", "volume": 0.6
                     "ui_scale": 1.0, "text_scale": 1.0,
                     # v0.5.1
                     "stat_mode": "icons", "fps_limit": 60, "chunk_radius": 2, "input_mode": "touch",
+                    "touch_style": "normal", "split_use": False, "split_dodge": False,
                     "build_size": "normal", "build_buttons": "icon", "button_style": "both",
                     "creative_bar": "row",
                     "keybinds": {},

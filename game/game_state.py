@@ -1169,6 +1169,32 @@ class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, Villa
         self.sound("drink")
 
     # ================================================================ kullanma
+    CTX_LABELS = {"use": "Kullan", "attack": "Vur", "gather": "Topla", "interact": "Kullan"}
+    CTX_ICONS = {"use": "hand", "attack": "sword", "gather": "pickaxe", "interact": "hand"}
+
+    def context_action(self):
+        """v1.0.0.3.4 tek eylem düğmesi: Vur / Topla / Kullan, öndeki hedefe ve eldeki eşyaya göre."""
+        p = self.player
+        if p is None or self.dead:
+            return "attack"
+        it = self.selected_item()
+        info = ITEMS.get(it) if it else None
+        usable = bool(info and (info.get("potion") or is_consumable(it) or info.get("scroll") or info.get("use")
+                                or info["cat"] == "placeable"))
+        fx, fy = self.front_point(20)
+        enemy = self.animals.nearest_to_point(fx, fy, 34)
+        if enemy is not None and not enemy.pet:
+            return "attack"
+        if usable:
+            return "use"
+        obj = self.find_target_object()
+        if obj is not None:
+            from .world import STRUCTURES
+            return "interact" if obj["kind"] in STRUCTURES else "gather"
+        if self.npc_in_front() is not None:
+            return "interact"
+        return "attack"
+
     def use_selected(self):
         """'Kullan' butonu: yiyecek ye, yapı yerleştir, araçla vur."""
         it = self.selected_item()

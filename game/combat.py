@@ -10,7 +10,7 @@ import math
 from . import config as C
 from .config import TILE
 from .entities import SPECS
-from .equipment import (ACC_SLOTS, SPARE_SLOTS, EQUIP_SLOTS, POTIONS, MAX_BUFFS, RARITY, TRAITS, armor_value, meta_of,
+from .equipment import (ACC_SLOTS, SPARE_SLOTS, EQUIP_SLOTS, REMOVED_EQUIP_SLOTS, POTIONS, MAX_BUFFS, RARITY, TRAITS, armor_value, meta_of,
                         weapon_stats, max_dur, upgrade_options, upgrade_cost, max_level, repair_cost, repair_station,
                         new_meta)
 from .items import ITEMS
@@ -27,9 +27,20 @@ class CombatMixin:
         data = data or {}
         eq = data.get("equipment", {})
         self.equipment = {s: None for s in EQUIP_SLOTS}
+        moved = 0
         for s, v in eq.items():
-            if s in self.equipment and v and v[0] in ITEMS:
+            if not (v and v[0] in ITEMS):
+                continue
+            if s in self.equipment:
                 self.equipment[s] = list(v)
+            elif s in REMOVED_EQUIP_SLOTS:
+                # v1.0.0.3.4: eski kayıtlardaki Yedek 2 / Yedek 3 eşyaları kaybolmasın: envantere geri gelir.
+                if self.inventory.add_slot(list(v)) == 0:
+                    moved += 1
+                else:
+                    self.equipment["spare1"] = self.equipment["spare1"] or list(v)
+        if moved:
+            self.msg("Yedek 2 ve Yedek 3 yuvaları kaldırıldı; içlerindeki eşyalar envantere taşındı.", 4)
         self.buffs = {k: list(v) for k, v in data.get("buffs", {}).items()}
         self.potion_cd = 0.0
         self.projectiles = []
@@ -53,7 +64,7 @@ class CombatMixin:
         if target is not None:
             if target in SPARE_SLOTS:
                 return target                        # yedek: kuşanılabilir her şey (etkisiz saklama)
-            if target == "bag" and info["cat"] == "accessory" and info.get("slot") == "bag":
+            if target in ("bag", "sleepbag") and info["cat"] == "accessory" and info.get("slot") == target:
                 return target
             if target == "accessory" and info["cat"] == "accessory":
                 return target
@@ -64,8 +75,8 @@ class CombatMixin:
             return None
         if info["cat"] == "armor":
             return info["slot"]
-        if info.get("slot") == "bag":
-            return "bag"
+        if info.get("slot") in ("bag", "sleepbag"):
+            return info["slot"]
         slots = ACC_SLOTS[info["slot"]]
         for s in slots:
             if self.equipment[s] is None:

@@ -205,6 +205,12 @@ class VillageMixin:
         homes = lay["homes"]
         home = homes[(idx // 2) % len(homes)]["data"]["door"] if homes else lay["plaza"]
         d = new_npc(self.seed, vid, idx, prof, list(home), rng)
+        mods_ = [n for n in getattr(self, "mod_npcs", ()) if n["prof"] == prof]
+        if mods_ and rng.random() < 0.5:              # v1.0.0.3.4 NPC modu: aynı meslekte mod karakteri
+            m_ = mods_[rng.randrange(len(mods_))]
+            d["name"] = m_["name"]
+            if m_.get("line"):
+                d["mod_line"] = m_["line"]
         d["x"], d["y"] = (home[0] + 0.5) * TILE, (home[1] + 0.5) * TILE
         # aile: aynı evi paylaşan iki yetişkin eş; arkadaşlık: rastgele çiftler; mesleki ilişki
         for oid in st["npcs"]:
@@ -529,6 +535,8 @@ class VillageMixin:
         text = ""
         if topic == "greet":
             text = greet_line(self, npc, rng)
+            if d.get("mod_line"):                         # v1.0.0.3.4 NPC modunun kendi sözü
+                text += "\n" + d["mod_line"]
             ev = event_line(self, npc, st)
             if ev and npc.state != "sleep":
                 text += "\n" + ev

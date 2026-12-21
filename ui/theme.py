@@ -210,6 +210,7 @@ class WoodSlider(Slider):
 def setting_row(label, widget, icon=None, value_text=None, height=50):
     """Ayar satırı: [ikon] Etiket ............ denetim [değer]"""
     row = BoxLayout(size_hint_y=None, height=dp(height), spacing=dp(10), padding=(dp(6), 0))
+    row.search_text = label                      # v1.0.0.3.4: Ayarlar araması
     if icon:
         ic = Widget(size_hint_x=None, width=dp(30))
         with ic.canvas:
@@ -237,3 +238,23 @@ def outline_rect(widget, rgba=(1, 0.85, 0.3, 1), width=1.6):
     widget.bind(pos=upd, size=upd)
     upd()
     return c, ln
+
+
+def ui_k():
+    """v1.0.0.3.4: Arayüz boyutu ayarı tam ekran tasarımlarda (menüler, dünya oluşturma, pencereler) pencereyi
+    küçültür; %100 üstü ekrana sığan en büyük boyutta kalır. Bütün ekranlar aynı değeri kullanır."""
+    try:
+        from kivy.app import App as _A
+        v = float(_A.get_running_app().settings.get("ui_scale", 1.0))
+    except Exception:
+        v = 1.0
+    return max(0.6, min(1.0, v))
+
+
+def text_k():
+    try:
+        from kivy.app import App as _A
+        return float(_A.get_running_app().settings.get("text_scale", 1.0))
+    except Exception:
+        return 1.0
+

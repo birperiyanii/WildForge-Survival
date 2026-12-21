@@ -290,7 +290,8 @@ class RefPanel(BasePanel):
 
     def __init__(self, screen, **kw):
         from kivy.core.window import Window as _W
-        k0 = min(_W.width / self.REF_W, _W.height / self.REF_H)
+        from .theme import ui_k
+        k0 = min(_W.width / self.REF_W, _W.height / self.REF_H) * ui_k()
         kw.setdefault("size_hint", (None, None))
         kw.setdefault("size", (self.DW * k0, self.DH * k0))
         super().__init__(screen, **kw)
@@ -307,6 +308,12 @@ class RefPanel(BasePanel):
 
     def start_fit(self):
         self.design.bind(pos=self._fit, size=self._fit)
+
+    def put_close(self, size=58, margin=14, on_close=None):
+        """v1.0.0.3.4: bütün pencerelerde aynı küçük kırmızı Kapat (X), sağ üst köşe."""
+        from ui.sidepanel import close_button
+        b = close_button(on_close or self.dismiss)
+        return self.put(b, (self.DW - size - margin, margin, size, size))
 
     def _fit(self, *a):
         d = self.design
@@ -392,10 +399,9 @@ class PauseMenu(RefPanel):
 
         # ---- sol: Evcil Hayvanlar (+ Karakter, Market)
         if not client:
-            ev = put(PButton("wood", "dog", "Evcil Hayvanlar", 25, 38, align="left"), (38, 331, 274, 60))
+            # v1.0.0.3.4: Karakter yalnızca giriş ekranında; burada Evcil Hayvanlar ve Market
+            ev = put(PButton("wood", "dog", "Evcil Hayvanlar", 25, 38, align="left"), (38, 331, 340, 60))
             ev.bind(on_release=lambda *a: self._run(later(screen.open_pets)))
-            ch = put(PButton("wood", "person", "Karakter", 10, 34, show_text=False), (318, 331, 60, 60))
-            ch.bind(on_release=lambda *a: self._run(later(screen.open_character)))
             mk = put(PButton("wood", "store", "Market", 10, 34, show_text=False), (384, 331, 60, 60))
             mk.bind(on_release=lambda *a: self._run(later(screen.open_market)))
             self.btn_pets = ev
@@ -520,8 +526,7 @@ class ElevatorPanel(RefPanel):
                             name + ("  (buradasın)" if here else ""), 22, 30), (50, 140 + i * 70, 460, 60))
             b.bind(on_release=lambda btn, dd=d: self._go(dd))
             self.btns[d] = b
-        close = put(PButton("red", "door", "Kapat", 22, 28), (170, 150 + n * 70, 220, 58))
-        close.bind(on_release=lambda *a: self.dismiss())
+        self.put_close(size=50, margin=10)
         self.start_fit()
 
     def _go(self, d):

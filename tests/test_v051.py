@@ -266,8 +266,8 @@ class TestEquipSlot(unittest.TestCase):
         g = Game(seed=3)
         g.inventory.add("leather_belt", 1)
         i = [k for k, s in enumerate(g.inventory.slots) if s and s[0] == "leather_belt"][0]
-        g.equip(i, "spare2")
-        self.assertEqual(g.equipment["spare2"][0], "leather_belt")
+        g.equip(i, "spare1")                      # v1.0.0.3.4: yalnızca bir yedek yuva kaldı
+        self.assertEqual(g.equipment["spare1"][0], "leather_belt")
 
 
 if __name__ == "__main__":

@@ -258,7 +258,7 @@ class EcoMixin:
 
     def eco_setup(self):
         self.carcasses = []                 # [x, y, kalan et, ömür, tür]
-        self.hunted = {}                    # bölge -> av baskısı (oyuncu)
+        self.hunted = {}                    # bölge -> av baskısı (oyuncu); balık için ("w", x, y)
         self.pressure = {}                  # bölge -> doğal av baskısı (avcılar)
         self.eco_day = getattr(self.game, "day", 1)
         self._breed_t = 15.0
@@ -323,7 +323,9 @@ class EcoMixin:
         toparlanır (komşu bölgelerden canlı göçü)."""
         new = {}
         for k, h in self.hunted.items():
-            nb = [self.hunted.get((k[0] + dx, k[1] + dy), 0.0) for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1))]
+            # bölge anahtarı (x, y) ya da balık baskısı için ("w", x, y)
+            pre, (kx, ky) = k[:-2], k[-2:]
+            nb = [self.hunted.get(pre + (kx + dx, ky + dy), 0.0) for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1))]
             healthy = sum(1 for x in nb if x < 3)
             h *= 0.6 - 0.04 * healthy
             if h > 0.3:
@@ -741,3 +743,27 @@ class EcoMixin:
                     o.flee_timer = 1.5
                     return True
         return False
+
+
+def hunted_dump(hunted):
+    """v1.0.0.3.4: av baskısı kaydı. Anahtar (x, y) ya da ("w", x, y) olabilir (balıkçılık); eskiden ikinci tür
+    kayıtta çöküyordu."""
+    return [list(k) + [v] for k, v in hunted.items()]
+
+
+def hunted_load(rows):
+    out = {}
+    for row in rows or ():
+        try:
+            *key, v = row
+            if len(key) == 2:
+                k = (int(key[0]), int(key[1]))
+            elif len(key) == 3 and key[0] == "w":
+                k = ("w", int(key[1]), int(key[2]))
+            else:
+                continue
+            out[k] = float(v)
+        except (TypeError, ValueError):
+            continue
+    return out
+

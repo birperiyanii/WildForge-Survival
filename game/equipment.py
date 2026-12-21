@@ -121,13 +121,15 @@ SHIELDS = {
                        "st": "armor_bench", "mat": "crystal"},
 }
 EQUIP_SLOTS = ("head", "chest", "hands", "legs", "feet", "offhand", "bag", "ring1", "ring2", "neck", "wrist", "charm",
-               "cape", "belt", "brooch", "accessory", "spare1", "spare2", "spare3")
+               "cape", "belt", "brooch", "accessory", "spare1", "sleepbag")
+# v1.0.0.3.4: ekipman 9×2 = 18 yuva. Yedek 2 ve Yedek 3 kaldırıldı, yerine Uyku Tulumu yuvası geldi.
+REMOVED_EQUIP_SLOTS = ("spare2", "spare3")
 SLOT_NAMES = {"head": "Baş", "chest": "Gövde", "hands": "Eller", "legs": "Bacaklar", "feet": "Ayaklar",
               "offhand": "Kalkan", "bag": "Kese", "ring1": "Yüzük", "ring2": "Yüzük", "neck": "Kolye", "wrist": "Bileklik",
               "charm": "Tılsım", "cape": "Pelerin", "belt": "Kemer", "brooch": "Broş", "accessory": "Aksesuar",
-              "spare1": "Yedek 1", "spare2": "Yedek 2", "spare3": "Yedek 3"}
+              "spare1": "Yedek", "sleepbag": "Tulum"}
 # v0.5.1: Yedek yuvaları kuşanılabilir her eşyayı saklar ama etki vermez (hızlı değiştirme için)
-SPARE_SLOTS = ("spare1", "spare2", "spare3")
+SPARE_SLOTS = ("spare1",)
 
 # ------------------------------------------------------------------ takılar (yuva sınırlı)
 ACCESSORIES = {
@@ -164,7 +166,8 @@ ACCESSORIES.update({   # v0.5.1: pelerin, kemer ve broş yuvaları için takıla
                       "needs": {"copper_ingot": 1, "cloth": 1}, "desc": "+%3 kritik vuruş."},
 })
 ACC_SLOTS = {"ring": ("ring1", "ring2"), "neck": ("neck",), "wrist": ("wrist",), "charm": ("charm",),
-             "cape": ("cape",), "belt": ("belt",), "brooch": ("brooch",), "bag": ("bag",)}
+             "cape": ("cape",), "belt": ("belt",), "brooch": ("brooch",), "bag": ("bag",),
+             "sleepbag": ("sleepbag",)}
 
 # ------------------------------------------------------------------ iksirler (simya)
 # buff: süreli etki (aynı iksir süreyi yeniler, birikmez) · group: aynı gruptan yalnızca biri

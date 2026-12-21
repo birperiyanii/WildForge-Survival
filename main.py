@@ -147,16 +147,16 @@ class GameScreen(Screen):
         self.btn_block = IconButton("shield", "Savun", kind="round", size_hint=(None, None))
         self.btn_dodge = IconButton("dash", "Kaçın", kind="round", size_hint=(None, None))
         self.btn_dodge.bind(on_release=lambda *a: self.game and self.game.dodge(*self.joy.vec))
-        self.btn_build = IconButton("build", "İnşa Et", kind="square", size_hint=(None, None))
-        self.btn_build.bind(on_release=lambda *a: self.toggle_build())
         from ui.hud import BagSlot
-        self.btn_bag = BagSlot(app.sprites, size_hint=(None, None))
+        # v1.0.0.3.4: İnşa Et alt barın en solunda, çanta gibi bara bağlı ve diğer yuvalarla aynı boyda
+        self.btn_build = BagSlot(app.sprites, icon="build", text="İnşa", size_hint=(None, None))
+        self.btn_build.bind(on_release=lambda *a: self.toggle_build())
+        self.btn_bag = BagSlot(app.sprites)                 # v1.0.0.3.4: diğer yuvalarla aynı boyda (eskiden 100 px sabit)
         self.btn_bag.bind(on_release=lambda *a: self.open_panel(InventoryPanel(self)))
         bar = BoxLayout(size_hint=(None, None), padding=dp(6), spacing=dp(2))
         panel_bg(bar, "ui_panel_dark", border=(24, 24, 24, 24)).display_border = [dp(7)] * 4
-        self.btn_build.size_hint = (None, None)
-        self.btn_build.size = (dp(48), dp(48))
-        bar.add_widget(self.btn_build)              # inşa düğmesi çantanın hemen solunda, alt barda sabit
+        self.btn_build.size_hint = (1, 1)
+        bar.add_widget(self.btn_build)
         self.hotbar = []
         for i in range(HOTBAR):
             sv = SlotView(app.sprites, index=i)
@@ -278,7 +278,7 @@ class GameScreen(Screen):
             if k == "hotbar":
                 slot = lay["_slot"] * H * sc * bs
                 pad = dp(6)
-                n = HOTBAR + 1
+                n = HOTBAR + 2                      # İnşa + 9 yuva + Çanta, hepsi aynı boyda
                 w.size = (slot * n + dp(2) * (n - 1) + 2 * pad, slot + 2 * pad)
                 w.center = (cx * W, cy * H)
                 self._clamp(w, W, H)
@@ -402,6 +402,7 @@ class GameScreen(Screen):
             game.world.ensure_chunks(game.player.x, game.player.y, CHUNK_LOAD_R, CHUNK_KEEP_R, budget=99)
         self._inv_version = -1
         self.autosave_t = 0.0
+        self.apply_profile_look()
 
     def on_enter(self, *a):
         Window.bind(on_key_down=self._kdown, on_key_up=self._kup, mouse_pos=self._mouse_motion)
@@ -657,10 +658,23 @@ class GameScreen(Screen):
             p = MarketPanel(self.app, game=self.game)
             self.open_panel(p)
 
-    def open_character(self):
-        if self.game is not None and not getattr(self.game, "is_client", False):
-            from ui.panels5 import CharacterPanel
-            self.open_panel(CharacterPanel(self))
+    def apply_profile_look(self):
+        """v1.0.0.3.4: giriş ekranında seçilen karakter görünümü (oyuncu profili) dünyaya uygulanır; dünyada açılan
+        görünümler profile, profildeki açık görünümler dünyaya eklenir. Başlangıç eşyası dünya başına bir kez."""
+        g = self.game
+        if g is None or getattr(g, "is_client", False):
+            return
+        s = self.app.settings
+        prof = set(s.get("cosmetics_unlocked") or [])
+        if not set(g.cosmetics) <= prof:
+            self.app.set_setting("cosmetics_unlocked", sorted(prof | set(g.cosmetics)))
+        g.cosmetics |= prof
+        look = s.get("look") or {}
+        for k, v in look.items():
+            if k in g.look:
+                g.look[k] = v
+        if look and not getattr(g, "start_item_given", False):
+            g.give_start_item()
 
     def open_creative(self, tab="inv"):
         g = self.game
@@ -974,6 +988,10 @@ class GameScreen(Screen):
     # ------------------------------------------------------------ klavye
     def _kdown(self, win, key, scancode, codepoint, mods):
         name = KEYNAMES.get(key, codepoint or "")
+        if text_input_focused():
+            if key == 27:
+                return False                # önce klavye kapanır; pencere açık kalır
+            return False                    # yazı yazarken oyun kısayolları çalışmaz
         if key == 27:  # Esc / Android geri tuşu
             from kivy.uix.modalview import ModalView
             other = [w for w in Window.children if isinstance(w, ModalView) and w is not self.panel]
@@ -1102,7 +1120,9 @@ DEFAULT_SETTINGS = {"texture_pack": "dogal", "ui_theme": "klasik", "volume": 0.6
                     "stat_mode": "icons", "fps_limit": 60, "chunk_radius": 2, "input_mode": "touch",
                     "build_size": "normal", "build_buttons": "icon", "button_style": "both",
                     "creative_bar": "row",
-                    "keybinds": {}}
+                    "keybinds": {},
+                    # v1.0.0.3.4
+                    "safe_area": 0.0, "look": None, "cosmetics_unlocked": []}
 
 
 class WildForgeApp(App):
@@ -1163,7 +1183,17 @@ class WildForgeApp(App):
         for sc in screens:
             self.sm.add_widget(sc)
         Window.bind(on_keyboard=self._back)
-        return self.sm
+        # v1.0.0.3.4 güvenli alan: bütün ekranlar (menüler, dünya oluşturma, oyun) kenardan bu kadar içeride
+        # çizilir; çentikli/kavisli ekranlarda düğmeler kenara taşmaz.
+        self.safe_root = FloatLayout()
+        self.safe_root.add_widget(self.sm)
+        self.apply_safe_area()
+        return self.safe_root
+
+    def apply_safe_area(self):
+        m = max(0.0, min(0.08, float(self.settings.get("safe_area", 0.0) or 0.0)))
+        self.sm.size_hint = (1 - 2 * m, 1 - 2 * m)
+        self.sm.pos_hint = {"center_x": 0.5, "center_y": 0.5}
 
     def goto(self, name):
         if name == "mp" and self.mp is None:
@@ -1177,8 +1207,7 @@ class WildForgeApp(App):
             return False
         # Android soft-keyboard dismissal must not be mistaken for a request to close the
         # containing game/settings dialog. Keep focus until the keyboard is explicitly dismissed.
-        from kivy.uix.textinput import TextInput as _TextInput
-        if any(isinstance(w, _TextInput) and w.focus for root in self.sm.walk() for w in (root,)):
+        if text_input_focused():
             return False
         cur = self.sm.current
         if cur in ("game", "loading"):
@@ -1261,6 +1290,8 @@ class WildForgeApp(App):
                 self._theme_built = ui_theme()
                 self.sprites.reload_ui()
                 Clock.schedule_once(lambda dt: self._rescale_now(), 0)
+        if key == "safe_area":
+            self.apply_safe_area()
         if key in ("ui_scale", "text_scale"):
             apply_ui_scale(self.settings.get("ui_scale", 1.0), self.settings.get("text_scale", 1.0))
             Clock.schedule_once(lambda dt: self._rescale_now(), 0)
@@ -1403,6 +1434,16 @@ def apply_ui_scale(ui, text):
     Metrics.fontscale = round((_BASE["fontscale"] or 1.0) * text, 3)
 
 
+def text_input_focused():
+    """Açık klavyesi olan bir yazı kutusu var mı (ekranlar ve açık pencereler dahil)."""
+    from kivy.uix.textinput import TextInput as _TextInput
+    for root in Window.children:
+        for w in root.walk():
+            if isinstance(w, _TextInput) and w.focus:
+                return True
+    return False
+
+
 class TouchFilter:
     """v0.4.1: Android'de tek parmak dokunuşu bazen iki ayrı aygıttan (dokunmatik + SDL'in fare benzetimi)
     iki kez gelebilir. Böyle olunca aç/kapa tuşları açılıp hemen kapanır, çantada seçim kalkar.
@@ -1426,6 +1467,10 @@ class TouchFilter:
         for ts, x, y, d in self.recent:
             if d != dev and abs(x - t.x) < 30 and abs(y - t.y) < 30:
                 self.ignored.add(t.uid)
+                # v1.0.0.3.4: yok sayılan ikinci dokunuş kalkarken Kivy yine de açık klavyeyi kapatıyordu
+                # (yazı kutusuna dokununca klavye açılıp hemen kapanıyordu). Bu dokunuş odak sisteminden de çıkarılır.
+                from kivy.uix.behaviors.focus import FocusBehavior
+                FocusBehavior.ignored_touch.append(t)
                 self.dropped += 1
                 print("WFTOUCH ikinci dokunus yok sayildi dev=%s (ilk: %s) toplam=%d" % (dev, d, self.dropped))
                 return True

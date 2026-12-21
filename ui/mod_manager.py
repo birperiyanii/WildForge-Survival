@@ -9,56 +9,82 @@ from kivy.uix.label import Label
 from kivy.uix.scrollview import ScrollView
 
 from game.mods import ModError, example_mods, fetch_catalog, fetch_package
-from .panels6 import WoodModal
+from .hud import panel_bg
+from .sidepanel import SidePanel, note
 from .theme import IconButton, CREAM, GOLD, MUTED
 
 
-class ModManagerPanel(WoodModal):
-    """Browse HTTPS JSON catalogs, install data-only mods, and select new-world mods."""
+class ModManagerPanel(SidePanel):
+    """Browse HTTPS JSON catalogs, install data-only mods, and select new-world mods.
+    v1.0.0.3.4: solda bölümler, sağda içerik; her modun açıklaması tam görünür; sağ üstte arama ve Kapat."""
+    TITLE = "Modlar"
+    TABS = (("installed", "Yüklü Modlar", "book"), ("catalog", "Katalog", "store"),
+            ("sources", "Kaynaklar", "web"))
 
     def __init__(self, app, **kwargs):
-        super().__init__(**kwargs)
-        from .frontend import wood_input
         self.app = app
         self.catalogs = {}
         self._busy = False
-        self.root_box.add_widget(Label(text="Mod Yöneticisi", color=GOLD, bold=True, font_size=sp(23),
-                                       size_hint_y=None, height=dp(38)))
-        self.root_box.add_widget(Label(
-            text="Modları katalogdan indirip tek dokunuşla aç. Paketler yeni eşyalar, tarifler ve PNG görselleri "
-                 "taşıyabilir; çalıştırılabilir kod içeremez. Modlar yeni dünyalara uygulanır.",
-            color=CREAM, font_size=sp(13), size_hint_y=None, height=dp(50), halign="left", valign="middle"))
-        source_row = BoxLayout(size_hint_y=None, height=dp(44), spacing=dp(6))
-        self.source_input = wood_input("HTTPS katalog adresi", size_hint_x=0.78)
-        source_row.add_widget(self.source_input)
-        add = IconButton("", "Kaynak ekle", kind="green", size_hint_x=0.22)
-        add.bind(on_release=lambda *a: self._add_source())
-        source_row.add_widget(add)
-        self.root_box.add_widget(source_row)
-        example_row = BoxLayout(size_hint_y=None, height=dp(42), spacing=dp(8))
-        example_row.add_widget(Label(
-            text="Canlı deneme için üç basit mod", color=MUTED, font_size=sp(12),
-            halign="left", valign="middle"))
-        examples = IconButton("", "Örnekleri kur", kind="green", size_hint_x=None, width=dp(150))
-        examples.bind(on_release=lambda *a: self._install_examples())
-        example_row.add_widget(examples)
-        self.root_box.add_widget(example_row)
-        action_row = BoxLayout(size_hint_y=None, height=dp(40), spacing=dp(8))
-        self.status = Label(text="Hazır", color=MUTED, font_size=sp(13), halign="left", valign="middle")
-        action_row.add_widget(self.status)
-        sync = IconButton("", "Kaynakları yenile", kind="wood", size_hint_x=None, width=dp(180))
-        sync.bind(on_release=lambda *a: self._sync())
-        action_row.add_widget(sync)
-        self.root_box.add_widget(action_row)
-        self.scroll = ScrollView(do_scroll_x=False, bar_width=dp(5))
-        self.rows = BoxLayout(orientation="vertical", size_hint_y=None, spacing=dp(5))
-        self.rows.bind(minimum_height=self.rows.setter("height"))
-        self.scroll.add_widget(self.rows)
-        self.root_box.add_widget(self.scroll)
-        close = IconButton("back", "Kapat", kind="red", size_hint_y=None, height=dp(48))
-        close.bind(on_release=lambda *a: self.dismiss())
-        self.root_box.add_widget(close)
-        self.refresh()
+        super().__init__(**kwargs)
+        self.status = Label(text="Hazır", color=MUTED, font_size=sp(13), halign="left", valign="middle",
+                            size_hint_y=None, height=dp(24))
+        self.status.bind(size=lambda l, s_: setattr(l, "text_size", s_))
+        self.sub.parent.add_widget(self.status)
+        self.show("installed")
+
+    @property
+    def rows(self):                          # eski adla uyumluluk
+        return self.body
+
+    def build_tab(self, key, add):
+        store = self.app.mod_store
+        installed = {m["id"]: m for m in store.installed()}
+        if key == "installed":
+            add(note("Modlar yeni eşyalar, tarifler ve PNG görselleri taşıyabilir; çalıştırılabilir kod içeremez. "
+                     "Açık modlar yeni oluşturulan dünyalara uygulanır."))
+            ex = IconButton("", "Örnek modları kur", kind="green", size_hint_y=None, height=dp(46))
+            ex.bind(on_release=lambda *a: self._install_examples())
+            add(ex)
+            enabled = store.enabled_ids()
+            for mod_id, manifest in installed.items():
+                selected = mod_id in enabled
+                state = "Yeni dünyalar için açık" if selected else "Yeni dünyalar için kapalı"
+                actions = [("Kapat" if selected else "Aç",
+                            lambda mid=mod_id, on=not selected: self._toggle(mid, on),
+                            "green" if selected else "wood"),
+                           ("Kaldır", lambda mid=mod_id: self._remove(mid), "red")]
+                add(self._row("%s  v%s" % (manifest["name"], manifest["version"]),
+                              "%s\n%s · %d eşya · %d tarif" % (manifest.get("description") or "Açıklama yok.", state,
+                                                               len(manifest.get("items", ())),
+                                                               len(manifest["recipes"])), actions))
+            if not installed:
+                add(note("Henüz yüklü mod yok. Örnek modları kurabilir ya da Katalog'dan indirebilirsin."))
+        elif key == "catalog":
+            sync = IconButton("reload", "Kaynakları yenile", kind="wood", size_hint_y=None, height=dp(46))
+            sync.bind(on_release=lambda *a: self._sync())
+            add(sync)
+            remote = [m for mid, m in self.catalogs.items() if mid not in installed or
+                      installed[mid]["version"] != m["version"]]
+            for manifest in remote:
+                add(self._row("%s  v%s" % (manifest["name"], manifest["version"]),
+                              "%s\n%d eşya · %d tarif" % (manifest.get("description") or "Açıklama yok.",
+                                                          len(manifest.get("items", ())), len(manifest["recipes"])), [
+                    ("İndir / Güncelle" if manifest.get("package_url") else "Yükle",
+                     lambda m=manifest: self._install(m), "green")]))
+            if not remote:
+                add(note("Katalogda yeni mod yok. Kaynaklar bölümünden HTTPS JSON kataloğu ekleyip yenile."))
+        else:
+            from .frontend import wood_input
+            row = BoxLayout(size_hint_y=None, height=dp(48), spacing=dp(6))
+            self.source_input = wood_input("HTTPS katalog adresi", size_hint_x=0.72)
+            row.add_widget(self.source_input)
+            b = IconButton("", "Kaynak ekle", kind="green", size_hint_x=0.28)
+            b.bind(on_release=lambda *a: self._add_source())
+            row.add_widget(b)
+            add(row)
+            for source in store.sources():
+                add(self._row(source.get("name", "Mod kaynağı"), source["url"], [
+                    ("Kaldır", lambda u=source["url"]: self._remove_source(u), "red")]))
 
     def _add_source(self):
         url = self.source_input.text.strip()
@@ -119,12 +145,21 @@ class ModManagerPanel(WoodModal):
         self.refresh()
 
     def _row(self, title, detail, buttons):
-        row = BoxLayout(size_hint_y=None, height=dp(76), spacing=dp(8), padding=(dp(8), dp(4)))
+        """Bir mod satırı: ad, tam açıklama (kısaltılmaz, satıra sarılır) ve düğmeler."""
+        row = BoxLayout(size_hint_y=None, height=dp(84), spacing=dp(8), padding=(dp(8), dp(6)))
+        row.search_text = title + " " + detail
+        panel_bg(row, "ui_panel_dark")
         labels = BoxLayout(orientation="vertical", spacing=dp(2))
-        name = Label(text=title, color=CREAM, bold=True, font_size=sp(15), halign="left", valign="middle",
-                     shorten=True)
-        description = Label(text=detail, color=MUTED, font_size=sp(11), halign="left", valign="top",
-                            shorten=True)
+        name = Label(text=title, color=CREAM, bold=True, font_size=sp(16), halign="left", valign="middle",
+                     size_hint_y=None, height=dp(24))
+        name.bind(size=lambda l, s_: setattr(l, "text_size", s_))
+        description = Label(text=detail, color=(0.86, 0.8, 0.68, 1), font_size=sp(13), halign="left", valign="top")
+
+        def fit(*a):
+            description.text_size = (description.width, None)
+            need = description.texture_size[1] + dp(24) + dp(18)
+            row.height = max(dp(84), need)
+        description.bind(width=fit, texture_size=fit)
         labels.add_widget(name)
         labels.add_widget(description)
         row.add_widget(labels)
@@ -133,45 +168,6 @@ class ModManagerPanel(WoodModal):
             button.bind(on_release=lambda _b, f=fn: f())
             row.add_widget(button)
         return row
-
-    def refresh(self):
-        self.rows.clear_widgets()
-        store = self.app.mod_store
-        sources = store.sources()
-        if sources:
-            self.rows.add_widget(Label(text="Kaynaklar", color=GOLD, font_size=sp(14), bold=True,
-                                       size_hint_y=None, height=dp(28), halign="left"))
-        for source in sources:
-            self.rows.add_widget(self._row(source.get("name", "Mod kaynağı"), source["url"], [
-                ("Kaldır", lambda u=source["url"]: self._remove_source(u), "red")]))
-        installed = {m["id"]: m for m in store.installed()}
-        enabled = store.enabled_ids()
-        if installed:
-            self.rows.add_widget(Label(text="Yüklü Modlar · yeni dünyalara uygulanır", color=GOLD,
-                                       font_size=sp(14), bold=True, size_hint_y=None, height=dp(28), halign="left"))
-        for mod_id, manifest in installed.items():
-            selected = mod_id in enabled
-            state = "Yeni dünyalar için açık" if selected else "Yeni dünyalar için kapalı"
-            actions = [("Kapat" if selected else "Aç",
-                        lambda mid=mod_id, on=not selected: self._toggle(mid, on),
-                        "green" if selected else "wood")]
-            actions.append(("Kaldır", lambda mid=mod_id: self._remove(mid), "red"))
-            self.rows.add_widget(self._row("%s  v%s" % (manifest["name"], manifest["version"]),
-                                           "%s · %d tarif" % (state, len(manifest["recipes"])), actions))
-        remote = [m for mid, m in self.catalogs.items() if mid not in installed or
-                  installed[mid]["version"] != m["version"]]
-        if remote:
-            self.rows.add_widget(Label(text="Katalogdaki Modlar", color=GOLD, font_size=sp(14), bold=True,
-                                       size_hint_y=None, height=dp(28), halign="left"))
-        for manifest in remote:
-            self.rows.add_widget(self._row("%s  v%s" % (manifest["name"], manifest["version"]),
-                                           "%s · %d eşya · %d tarif" % (manifest["description"],
-                                               len(manifest.get("items", ())), len(manifest["recipes"])), [
-                ("İndir / Güncelle" if manifest.get("package_url") else "Yükle",
-                 lambda m=manifest: self._install(m), "green")]))
-        if not installed and not remote:
-            self.rows.add_widget(Label(text="Henüz mod yok. HTTPS JSON kataloğu ekleyip yenile.", color=MUTED,
-                                       font_size=sp(14), size_hint_y=None, height=dp(54), halign="left"))
 
     def _toggle(self, mod_id, enabled):
         try:

@@ -40,16 +40,41 @@ class BasePanel(ModalView):
                          background_color=(1, 1, 1, 1), overlay_color=(0, 0, 0, 0.55), **kw)
         self.screen = screen
         self.game = screen.game
+        # v1.0.0.3.4: içerik bir çerçeveye konur; küçük kırmızı Kapat (X) bu çerçevenin sağ üst köşesine sabitlenir.
+        from kivy.uix.floatlayout import FloatLayout as _FL
+        self._frame = _FL()
+        super().add_widget(self._frame)
+        self._close_btn = None
         self.root_box = BoxLayout(orientation="vertical", padding=(dp(22), dp(18)), spacing=dp(8))
         self.add_widget(self.root_box)
 
+    def add_widget(self, widget, *args, **kwargs):
+        frame = getattr(self, "_frame", None)
+        if frame is not None and widget is not frame:
+            return frame.add_widget(widget, *args, **kwargs)
+        return super().add_widget(widget, *args, **kwargs)
+
+    def remove_widget(self, widget, *args, **kwargs):
+        frame = getattr(self, "_frame", None)
+        if frame is not None and widget.parent is frame:
+            return frame.remove_widget(widget, *args, **kwargs)
+        return super().remove_widget(widget, *args, **kwargs)
+
+    def corner_close(self):
+        """Sağ üst köşede küçük Kapat; her pencerede bir tane."""
+        if self._close_btn is None:
+            from ui.sidepanel import close_button
+            self._close_btn = close_button(self.dismiss, size=42)
+            self._close_btn.pos_hint = {"right": 0.992, "top": 0.985}
+            self._frame.add_widget(self._close_btn)
+        return self._close_btn
+
     def close_row(self, extra=()):
-        row = BoxLayout(size_hint_y=None, height=dp(48), spacing=dp(8))
+        """Eski alt satır: ek düğmeler burada kalır, Kapat sağ üst köşeye taşındı."""
+        self.corner_close()
+        row = BoxLayout(size_hint_y=None, height=dp(48) if extra else 0, spacing=dp(8))
         for b in extra:
             row.add_widget(b)
-        close = flat_button("Kapat", style="red")
-        close.bind(on_release=lambda *a: self.dismiss())
-        row.add_widget(close)
         return row
 
 
@@ -69,7 +94,8 @@ class InventoryPanel(BasePanel):
 
     def __init__(self, screen, **kw):
         from kivy.core.window import Window as _W
-        h = min(_W.height * 716 / 756.0, _W.width * (1260 / 1344.0) * 716 / 1260.0)
+        from .theme import ui_k
+        h = min(_W.height * 716 / 756.0, _W.width * (1260 / 1344.0) * 716 / 1260.0) * ui_k()
         kw.setdefault("size_hint", (None, None))    # pencere görseldeki orana sahip (geniş ekranda boş kenar yok)
         kw.setdefault("size", (h * 1260 / 716.0, h))
         super().__init__(screen, **kw)
@@ -90,22 +116,21 @@ class InventoryPanel(BasePanel):
             return w
         self.eq_lbl = put(Label(text="", markup=True, color=GOLD_TXT, halign="left", valign="middle", bold=True),
                           (26, 14, 420, 40), 22)
-        close = flat_button("Kapat", style="red")
-        close.bind(on_release=lambda *a: self.dismiss())
-        put(close, (1080, 12, 150, 44), 18)
+        from ui.sidepanel import close_button
+        put(close_button(self.dismiss), (1182, 10, 48, 48))      # v1.0.0.3.4: küçük kırmızı Kapat (X), sağ üst
         # geri bildirim satırı görselde yok: nesne korunur (testler/iç durum) ama ekranda gösterilmez
         self.status = Label(text="", markup=True)
         self.info = self.status
         self.eq_slots = {}
-        for i, k in enumerate(EQUIP_SLOTS):
-            r, c = divmod(i, 10)
+        for i, k in enumerate(EQUIP_SLOTS):                # v1.0.0.3.4: 9×2 (18 yuva), çanta ızgarasıyla hizalı
+            r, c = divmod(i, 9)
             sv = SlotView(screen.sprites)
             sv.eq = k
             sv.bind(on_release=self._tap_eq)
-            pitch = 72
-            put(sv, (self.X0 + c * pitch, self.EQ_Y[r], self.SLOT, self.SLOT))
-            put(Label(text=SLOT_NAMES[k], color=(0.92, 0.84, 0.66, 1), halign="center", valign="middle"),
-                (self.X0 + c * pitch - 4, self.EQ_LY[r] - 11, self.SLOT + 8, 22), 15)
+            put(sv, (self.X0 + c * self.PITCH, self.EQ_Y[r], self.SLOT, self.SLOT))
+            put(Label(text=SLOT_NAMES[k], color=(0.92, 0.84, 0.66, 1), halign="center", valign="middle",
+                      shorten=True, shorten_from="right"),
+                (self.X0 + c * self.PITCH - 4, self.EQ_LY[r] - 11, self.SLOT + 8, 22), 14)
             self.eq_slots[k] = sv
         self.slots = []
         inv_n = self.game.inventory.size
@@ -138,9 +163,11 @@ class InventoryPanel(BasePanel):
         self.btn_drop_all.bind(on_release=lambda *a: self._drop(999))
         self.btn_del = flat_button("Sil", style="red")
         self.btn_del.bind(on_release=self._delete)
-        btns = (self.btn_use, self.btn_split, self.btn_drop, self.btn_drop_all, self.btn_del)
-        for i, b in enumerate(btns):
-            put(b, (768 + i * 92, 590, 88, 46), 16)
+        # v1.0.0.3.4: 5 işlem düğmesi 3 + 2 düzende, yazılar sığar (Hepsini Bırak iki satıra bölünmez)
+        for i, b in enumerate((self.btn_use, self.btn_split, self.btn_drop)):
+            put(b, (768 + i * 157, 560, 149, 50), 19)
+        for i, b in enumerate((self.btn_drop_all, self.btn_del)):
+            put(b, (768 + i * 236, 620, 228, 50), 19)
         self.design.bind(pos=self._fit, size=self._fit)
         self.refresh()
 
@@ -860,7 +887,8 @@ class DeathPanel(ModalView):
         from kivy.uix.image import Image
         from .theme import IconButton, TITLE_FONT
         from game.modes import MODES
-        k = min(_W.width / 1280.0, _W.height / 720.0)
+        from .theme import ui_k
+        k = min(_W.width / 1280.0, _W.height / 720.0) * ui_k()
         self.k = k
         super().__init__(size_hint=(None, None), size=(936 * k, 536 * k), auto_dismiss=False,
                          background="", background_color=(0, 0, 0, 0), overlay_color=(16 / 255., 10 / 255., 5 / 255., 0.42),

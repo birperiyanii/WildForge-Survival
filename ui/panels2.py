@@ -202,8 +202,7 @@ class MapPanel(RefPanel):
         self.btn_mark.bind(on_release=lambda *a: self._mark_button())
         self.btn_erase = put(PButton("wood", "eraser", "İşaret Sil", 19, 26), (xs[5], 645, 157, 53))
         self.btn_erase.bind(on_release=lambda *a: self.set_mode("erase"))
-        close = put(PButton("red", "door", "Kapat", 19, 26), (xs[6], 645, 157, 53))
-        close.bind(on_release=lambda *a: self.dismiss())
+        self.put_close()
         # lejant: renkli işaret + ad, aralarında nokta (görseldeki sıra ve renkler)
         items = (((0.91, 0.35, 0.31, 1), "Sen", True), ((0.96, 0.75, 0.3, 1), "Arkadaşın", True),
                  ((1, 0.82, 0.25, 1), "Başlangıç", False), ((0.38, 0.69, 1, 1), "Yatak", False),

@@ -279,17 +279,19 @@ class CraftBrowser(BoxLayout):
         dbox.add_widget(self.d_text)
         self.btn_make = flat_button("Üret", font_size=sp(16), size_hint_y=None, height=dp(42))
         self.btn_make.bind(on_release=lambda *a: self.make())
-        self.count_row = BoxLayout(size_hint_y=None, height=dp(38), spacing=dp(4))
-        self.btn_count_down = flat_button("−", style="wood", size_hint_x=None, width=dp(42))
-        self.count_label = Label(text="1x", color=TEXT_LIGHT, size_hint_x=None, width=dp(48))
-        self.btn_count_up = flat_button("+", style="wood", size_hint_x=None, width=dp(42))
+        # v1.0.0.3.4: adet satırı kendi satırında, Üret v1.0.0.3'teki gibi tam genişlikte altında.
+        # (Sabit dp genişlikler dar ayrıntı kutusunda Üret düğmesini kutunun dışına itiyordu.)
+        self.count_row = BoxLayout(size_hint_y=None, height=dp(38), spacing=dp(6))
+        self.btn_count_down = flat_button("−", style="wood", size_hint_x=0.3)
+        self.count_label = Label(text="1x", color=TEXT_LIGHT, bold=True, size_hint_x=0.4)
+        self.btn_count_up = flat_button("+", style="wood", size_hint_x=0.3)
         self.btn_count_down.bind(on_release=lambda *a: self._set_count(self.craft_count - 1))
         self.btn_count_up.bind(on_release=lambda *a: self._set_count(self.craft_count + 1))
         self.count_row.add_widget(self.btn_count_down)
         self.count_row.add_widget(self.count_label)
         self.count_row.add_widget(self.btn_count_up)
-        self.count_row.add_widget(self.btn_make)
         dbox.add_widget(self.count_row)
+        dbox.add_widget(self.btn_make)
         body.add_widget(dbox)
         self.add_widget(body)
         self.rows = {}
@@ -327,6 +329,10 @@ class CraftBrowser(BoxLayout):
         self.btn_make.height = 44 * k
         self.btn_make.font_size = 20 * k
         self.count_row.height = 38 * k
+        self.count_row.spacing = 6 * k
+        for w_ in (self.btn_count_down, self.btn_count_up):
+            w_.font_size = 20 * k
+        self.count_label.font_size = 18 * k
         self.row_k = k
         self.refresh()
 

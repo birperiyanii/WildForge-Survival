@@ -457,6 +457,8 @@ class Tester(main.WildForgeApp):
             yield from self.T(find(p, text="Orta"))
             yield 0.3
             self.ok("Ayarlar > Görüntü kalitesi Orta", self.settings["quality"] == "medium")
+            yield from self.T(p.tab_btns["look"])
+            yield 0.4
             tb_ = getattr(p, "choice_btns", {}).get("texture_pack")
             self.ok("Ayarlar > Görüntü > Doku paketi seçeneği var", tb_ is not None)
             if tb_:
@@ -492,6 +494,8 @@ class Tester(main.WildForgeApp):
                 if sv_ is not None:
                     sv_.scroll_y = 1
                     yield 0.3
+            yield from self.T(p.tab_btns["general"])
+            yield 0.4
             before = self.settings["show_coords"]
             row = find(p, text="Koordinatlar").parent
             btn = [c for c in row.children if getattr(c, "text", "") in ("Açık", "Kapalı")][0]
@@ -614,8 +618,9 @@ class Tester(main.WildForgeApp):
                 pan.sel = None                 # oyuncunun "seçimi bırak" dokunuşu yerine
                 pan.refresh()
                 return self.T(sl[i])
-            self.ok("Envanter: 9×4 ızgara + 9 hızlı erişim + 18 ekipman yuvası", len(pan.slots) == 45 and
-                    pan.grid.cols == 9 and len(pan.eq_slots) == 18)
+            self.ok("Envanter: 9×4 ızgara + 9 hızlı erişim + 9×2 ekipman yuvası (Uyku Tulumu dahil)",
+                    len(pan.slots) == 45 and pan.grid.cols == 9 and len(pan.eq_slots) == 18 and
+                    "sleepbag" in pan.eq_slots and "spare2" not in pan.eq_slots)
             try:
                 Window.screenshot(name=os.path.join(OUT, "inventory%s.png" % TAG))
             except Exception:
@@ -813,9 +818,8 @@ class Tester(main.WildForgeApp):
             yield from self.T(pan.btn_del)
             yield 0.3
             self.ok("Envanter: Sil (iki dokunuşla onay)", inv.count("stone") == 0)
-            yield from self.T(find(pan, text="Sırala"))
-            yield 0.3
-            self.ok("Envanter: Sırala", True)
+            self.ok("Envanter: Sırala ve İnşa Et çantada yok (v1.0.0.3.4 isteği)",
+                    find(pan, text="Sırala") is None and not hasattr(pan, "btn_build"))
             # v0.4.1: ekipman çantanın içinde
             inv.slots[20] = ["steel_helmet", 1, 120]
             inv._changed()
@@ -838,13 +842,9 @@ class Tester(main.WildForgeApp):
             yield 0.3
             self.ok("Çanta: seçim yokken Kullan açıklama verir", bool(pan.status.text) and not pan.btn_use.disabled)
             self.ok("Ekranda ayrı Ekipman tuşu yok", not hasattr(gs, "btn_equip") and "equip" not in gs.controls)
-            yield from self.T(pan.btn_craft_more)
-            yield 0.8
-            cp = modal()
-            self.ok("Envanter > Üret > üretim penceresi", cp is not None and cp.__class__.__name__ == "CraftPanel")
-            if cp is not None:
-                yield from self.T(find(cp, text="Kapat"))
-                yield 0.5
+            self.ok("Envanter: üretim bölümü sağda", getattr(pan, "craft", None) is not None)
+            yield from self.T(find(pan, text="Kapat"))
+            yield 0.5
         self.ok("Pencere kapandı", modal() is None and gs.panel is None)
         # ---------------- üst tuşlar
         for btn, cls, name in ((gs.btn_journal, "JournalPanel", "Günlük"),
@@ -894,8 +894,8 @@ class Tester(main.WildForgeApp):
                     yield 0.6
                     op = modal()
                     self.ok("Duraklat > Ayarlar", op is not None and op.__class__.__name__ == "OptionsPanel")
-                    if op is not None and "video" in getattr(op, "tab_btns", {}):
-                        yield from self.T(op.tab_btns["video"])
+                    if op is not None and "look" in getattr(op, "tab_btns", {}):
+                        yield from self.T(op.tab_btns["look"])
                         yield 0.4
                     self.ok("Ayarlar > Görüntü > Doku paketi seçeneği var",
                             op is not None and "texture_pack" in getattr(op, "choice_btns", {}))
@@ -923,13 +923,12 @@ class Tester(main.WildForgeApp):
                 yield 0.5
             self.ok("%s penceresi kapandı" % name, modal() is None and gs.panel is None)
         # ---------------- inşa
-        yield from self.T(gs.btn_bag)
+        self.ok("Alt bar: İnşa + 9 yuva + Çanta aynı boyda",
+                abs(gs.btn_build.width - gs.hotbar[0].width) < 2 and abs(gs.btn_bag.width - gs.hotbar[0].width) < 2,
+                "%s %s %s" % (gs.btn_build.size, gs.hotbar[0].size, gs.btn_bag.size))
+        yield from self.T(gs.btn_build)
         yield 0.6
-        pan = modal()
-        if pan is not None:
-            yield from self.T(pan.btn_build)
-        yield 0.6
-        self.ok("Çanta > İnşa Et > inşa modu", g.build is not None and gs.build_bar.parent is not None)
+        self.ok("Alt bar > İnşa > inşa modu", g.build is not None and gs.build_bar.parent is not None)
         if g.build is not None:
             bb = gs.build_bar
             yield from self.T(bb.slots["wood_wall"])
@@ -1771,81 +1770,93 @@ class Tester(main.WildForgeApp):
                     shot("journal_" + key)
             yield from close_modal()
             yield 0.5
-        # ---- karakter
+        # ---- karakter (v1.0.0.3.4: yalnızca giriş ekranında; oyuncu profiline kaydedilir, dünyaya uygulanır)
         yield from self.T(gs.btn_pause)
         yield 0.7
         pm = modal()
         if pm is not None:
-            yield from self.T(find(pm, text="Karakter"))
+            self.ok("Duraklat'ta Karakter düğmesi yok", find(pm, text="Karakter") is None)
+            yield from close_modal()
+            yield 0.5
+            self.ok("Giriş ekranında Karakter düğmesi var", getattr(self.enter, "char_btn", None) is not None)
+            from ui.panels5 import CharacterPanel as _CP, ProfileScreen as _PS
+            _CP(_PS(self)).open()
             yield 0.9
             cm = modal()
-            self.ok("Duraklat > Karakter", cm is not None and cm.__class__.__name__ == "CharacterPanel")
+            self.ok("Giriş > Karakter penceresi", cm is not None and cm.__class__.__name__ == "CharacterPanel")
+            pl = cm.game.look if cm is not None else {}
+            pg = cm.game if cm is not None else g
             if cm is not None:
-                h0, s0 = g.look["hair"], g.look["shirt_c"]
+                h0, s0 = pl["hair"], pl["shirt_c"]
                 yield from self.T(cm.btn_ids["hair"][1])
                 yield 0.3
                 yield from self.T(cm.btn_ids["shirt_c"][1])
                 yield 0.3
-                self.ok("Karakter > saç ve üst rengi değişti", g.look["hair"] != h0 and g.look["shirt_c"] != s0)
-                a0 = g.look["armor"]
+                self.ok("Karakter > saç ve üst rengi değişti", pl["hair"] != h0 and pl["shirt_c"] != s0)
+                a0 = pl["armor"]
                 yield from self.T(cm.armor_btn)
                 yield 0.3
-                self.ok("Karakter > zırhı göster/gizle", g.look["armor"] != a0)
-                hat0 = g.look["hat"]
+                self.ok("Karakter > zırhı göster/gizle", pl["armor"] != a0)
+                hat0 = pl["hat"]
                 yield from self.T(cm.btn_ids["hat"][1])
                 yield 0.3
-                self.ok("Karakter > kilitli şapka atlandı", g.cosmetic_unlocked(g.look["hat"]) and
-                        g.look["hat"] != hat0)
+                self.ok("Karakter > kilitli şapka atlandı", pg.cosmetic_unlocked(pl["hat"]) and
+                        pl["hat"] != hat0)
                 # v1.0.0.1 yeni Karakter ekranı (kullanıcı görseli + ölçü belgesi)
                 yield from self.T(cm.tab_btns["face"])
                 yield 0.2
                 self.ok("Karakter > sekme Yüz / Göz", cm.tab == "face")
                 yield from self.T(cm.mini[1])                          # Dağınık
                 yield 0.2
-                self.ok("Karakter > mini saç ikonu (Dağınık)", g.look["hair"] == "messy")
+                self.ok("Karakter > mini saç ikonu (Dağınık)", pl["hair"] == "messy")
                 sw_ = cm.swatch["skin"]
                 yield from self.T(sw_)                                  # şerit ortası: 3. ton
                 yield 0.2
-                self.ok("Karakter > ten rengi şeridi", g.look["skin"] == 2, str(g.look["skin"]))
-                b0_ = g.look["beard"]
+                self.ok("Karakter > ten rengi şeridi", pl["skin"] == 2, str(pl["skin"]))
+                b0_ = pl["beard"]
                 yield from self.T(cm.btn_ids["beard"][1])
                 yield 0.2
-                self.ok("Karakter > sakal seçici", g.look["beard"] != b0_)
-                p0_ = g.look["pants"]
+                self.ok("Karakter > sakal seçici", pl["beard"] != b0_)
+                p0_ = pl["pants"]
                 yield from self.T(cm.vals["pants"])
                 yield 0.2
-                self.ok("Karakter > değer kutusuna dokunma (alt giyim)", g.look["pants"] != p0_)
+                self.ok("Karakter > değer kutusuna dokunma (alt giyim)", pl["pants"] != p0_)
                 yield from self.T(cm.trait_slots["sword"])
                 yield 0.2
-                self.ok("Karakter > Kişilik: Savaşçı", g.look["trait"] == "sword" and g.trait("damage") > 1)
+                self.ok("Karakter > Kişilik: Savaşçı", pl["trait"] == "sword")
                 yield from self.T(cm.btn_voice)
                 yield 0.5
                 self.ok("Karakter > Ses Test Et", getattr(cm, "last_voice", "").startswith("voice_"))
                 yield from self.T(cm.btn_ids["voice"][1])
                 yield 0.2
-                self.ok("Karakter > ses tonu", g.look["voice"] != "young")
+                self.ok("Karakter > ses tonu", pl["voice"] != "young")
                 yield from self.T(cm.btn_random)
                 yield 0.3
-                self.ok("Karakter > Rastgele (kilitli görünüm yok)", all(g.cosmetic_unlocked(g.look[k_])
+                self.ok("Karakter > Rastgele (kilitli görünüm yok)", all(pg.cosmetic_unlocked(pl[k_])
                                                                           for k_ in ("hair", "shirt", "hat", "acc")))
                 yield from self.T(cm.btn_ids["start_item"][1])
                 yield 0.2
-                si_ = g.look["start_item"]
+                si_ = pl["start_item"]
                 shot("character")
                 had_ = g.inventory.count(si_)
                 yield from self.T(cm.btn_save)
                 yield 0.5
-                self.ok("Karakter > Kaydet ve Oyna: başlangıç eşyası verildi, pencere kapandı",
-                        modal() is None and g.start_item_given and g.inventory.count(si_) > had_)
-                lk_ = dict(g.look)
-                gs.open_panel(type(cm)(gs))
+                self.ok("Karakter > Kaydet: profile yazıldı, pencere kapandı",
+                        modal() is None and (self.settings.get("look") or {}).get("start_item") == si_)
+                g.start_item_given = False
+                gs.apply_profile_look()                       # dünyaya girişte uygulanır
+                self.ok("Karakter > dünyaya uygulandı: görünüm, kişilik ve başlangıç eşyası",
+                        g.look["hair"] == self.settings["look"]["hair"] and g.trait("damage") > 1 and
+                        g.start_item_given and g.inventory.count(si_) > had_)
+                lk_ = dict(self.settings["look"])
+                _CP(_PS(self)).open()
                 yield 0.6
                 cm = modal()
                 yield from self.T(cm.btn_ids["hair"][1])
                 yield 0.2
                 yield from close_modal()
                 yield 0.5
-                self.ok("Karakter > Kapat değişikliği geri alır", g.look == lk_)
+                self.ok("Karakter > Kapat değişikliği geri alır", self.settings["look"] == lk_)
         self.ok("v0.5.0 pencereleri kapandı", modal() is None and gs.panel is None)
         yield from self.v060(gs, g)
 

@@ -324,24 +324,23 @@ class JournalPanel(RefPanel):
         self.newest = True
         self.filt = "all"
         put(Box("ui_pause_frame", border=18, disp=18), (0, 0, 1554, 862))
+        # v1.0.0.3.4: Çok Oyunculu ekranı düzeni: solda temel düğmeler (sekmeler), sağda içerik,
+        # sağ üstte küçük Kapat. Arama ve süzgeç içerik şeridinde.
+        from .pause import text_label
+        put(text_label("Keşif Günlüğü", color=(0.96, 0.82, 0.44, 1)), (360, 26, 800, 64), 40)
         self.btns = {}
         for i, (key, name, icon) in enumerate(TABS):
-            if i < 5:
-                rect = (174 + i * 248, 34, 233, 78)
-            else:
-                rect = (42 + (i - 5) * 297, 125, 283 if i < 9 else 278, 80)
-            t = put(PButton("wood", self.ICONS.get(key, icon), name, 26, 40), rect)
+            t = put(PButton("wood", self.ICONS.get(key, icon), name, 24, 36, align="left"),
+                    (34, 34 + i * 80, 300, 72))
             t.bind(on_release=lambda b, k=key: self._set(k))
             t.set_on = (lambda on, t=t: (setattr(t, "kind", "green" if on else "wood"), t._state()))
             self.btns[key] = t
-        put(Box("ui_pause_inset", border=12, disp=6), (42, 220, 1473, 85))
-        self.bar = put(BoxLayout(spacing=dp(8), padding=(dp(10), dp(4))), (52, 224, 1453, 77))
+        put(Box("ui_pause_inset", border=12, disp=6), (352, 104, 1168, 85))
+        self.bar = put(BoxLayout(spacing=dp(8), padding=(dp(10), dp(4))), (362, 108, 1148, 77))
         self.summary = Label()                    # eski adla uyumluluk (metin özet çubuğunda)
-        self.sv = put(self._new_sv(), (50, 320, 1455, 432))
-        bk = put(PButton("wood", "book2", "Keşif Günlüğü", 30, 46), (39, 767, 296, 65))
-        bk.bind(on_release=lambda *a: self._set("events"))
-        close = put(PButton("red", "door", "Kapat", 34, 40), (1299, 762, 223, 76))
-        close.bind(on_release=lambda *a: self.dismiss())
+        put(Box("ui_pause_inset", border=12, disp=6), (352, 200, 1168, 634))
+        self.sv = put(self._new_sv(), (362, 210, 1148, 614))
+        self.put_close(size=70, margin=18)
         self.start_fit()
         self._set("events")
 
@@ -373,7 +372,7 @@ class JournalPanel(RefPanel):
     def _search(self):
         s_ = search_input("Ara / süz")
         s_.size_hint_x = None
-        s_.width = dp(220)
+        s_.width = dp(180)
         s_.text = self.q
         s_.bind(on_text_validate=lambda w: self._q(w.text))
         s_.bind(text=lambda w, t: self._q(t) if len(t) != 1 else None)
@@ -453,8 +452,8 @@ class JournalPanel(RefPanel):
         q = self.q.lower()
         evs = [e for e in evs if not q or q in e[2].lower()]
         if not keep:
-            srt = flat_button("Sıralama: %s" % ("En Yeni" if self.newest else "En Eski"), style="wood",
-                              font_size=sp(13), size_hint_x=None, width=dp(170))
+            srt = flat_button("En Yeni" if self.newest else "En Eski", style="wood",
+                              font_size=sp(13), size_hint_x=None, width=dp(110))
             srt.bind(on_release=lambda *a: (setattr(self, "newest", not self.newest), self._fill()))
             self._bar("scroll", "%d kayıt listeleniyor" % len(evs), extra=(self._search(), srt))
         else:

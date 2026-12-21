@@ -7,6 +7,7 @@ import random
 from . import config as C
 from .config import TILE
 from .entities import Player, AnimalManager, SPECS
+from .ecosystem import hunted_dump, hunted_load
 from .health import Health
 from .biomes import WORLD_SETTINGS, BIOMES, TILE_INFO, MARSH, WATER, DEEP, ICE, LAVA
 from .modes import MODES, rules_for
@@ -148,6 +149,45 @@ class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, Villa
                 raise ValueError("Mod tarif kimliği çakışıyor")
             self.recipes.append(recipe)
             self.recipe_by_id[recipe["id"]] = recipe
+        self._apply_mod_kinds()
+
+    def _apply_mod_kinds(self):
+        """v1.0.0.3.4: canlı / boss / NPC / davranış modları. Canlılar oyundaki bir temel türden türetilir
+        (yapay zekâ ve çizim ondan gelir; can, hız ve hasar çarpanla değişir) ve seçilen biyomlarda doğar."""
+        import copy
+        from .entities import SPECS
+        self.mod_fauna = {}
+        self.mod_npcs = []
+        self.mod_behavior = {}
+        for mod_id, manifest in self.mods.items():
+            kind = manifest.get("kind", "content")
+            for c in manifest.get("creatures", ()):
+                key = "%s:%s" % (mod_id, c["id"])
+                spec = copy.deepcopy(SPECS[c["base"]])
+                spec["name"] = c["name"]
+                spec["hp"] = max(1, round(spec["hp"] * c["hp"] * (5 if kind == "boss" else 1)))
+                for sk in ("speed", "run"):
+                    if sk in spec:
+                        spec[sk] = spec[sk] * c["speed"]
+                if "damage" in spec:
+                    spec["damage"] = spec["damage"] * c["damage"] * (2 if kind == "boss" else 1)
+                spec["sprite"] = c["base"]
+                spec["mod"] = mod_id
+                if kind == "boss":
+                    spec["mod_boss"] = True
+                    spec["radius"] = int(spec["radius"] * 1.5)
+                    if spec.get("ai") not in ("predator", "defensive"):
+                        spec.update({"ai": "predator", "aggro_r": 170, "night_aggro_r": 260,
+                                     "damage": max(6, spec.get("damage", 6)), "attack": c["name"]})
+                SPECS[key] = spec
+                for b in c["biomes"]:
+                    self.mod_fauna.setdefault(b, []).append((key, c["weight"] * (0.15 if kind == "boss" else 1)))
+            self.mod_npcs.extend(manifest.get("npcs", ()))
+            for k, v in manifest.get("behavior", {}).items():
+                if k == "passive":
+                    self.mod_behavior[k] = self.mod_behavior.get(k, False) or v
+                else:
+                    self.mod_behavior[k] = self.mod_behavior.get(k, 1.0) * v
 
     def _init_v050(self, data=None):
         data = data or {}
@@ -2155,7 +2195,7 @@ class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, Villa
             "fires": self.fires_dump() if getattr(self, "depth", 0) == 0 or not hasattr(self, "surface")
             else {"burn": {}, "recover": dict(self.surface.__dict__.get("fires", {}).get("recover", {}))},
             "v050": self.v050_dump(),
-            "eco": {"hunted": [[k[0], k[1], v] for k, v in self.animals.hunted.items()],
+            "eco": {"hunted": hunted_dump(self.animals.hunted),
                     "rare": sorted(self.animals._seen_rare)},
         }
 
@@ -2206,7 +2246,7 @@ class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, Villa
         g.animals = AnimalManager(g)
         g.animals.load_list(data.get("animals", []))
         eco_d = data.get("eco", {})
-        g.animals.hunted = {(int(x), int(y)): float(v) for x, y, v in eco_d.get("hunted", [])}
+        g.animals.hunted = hunted_load(eco_d.get("hunted", []))
         g.animals._seen_rare = set(eco_d.get("rare", []))
         g.messages, g.floaters, g.particles, g.hit_fx = [], [], [], {}
         g.dead = False

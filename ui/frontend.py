@@ -25,6 +25,8 @@ from game.modes import MODES, MODE_ORDER
 from ui.hud import panel_bg, PANEL_BORDER
 from ui.sprites import ui_path
 from ui.theme import (IconButton, Plate, WoodSlider, setting_row, title, brand, CREAM, GOLD, MUTED, TITLE_FONT)
+from ui.sidepanel import SidePanel, note
+from ui.theme import ui_k
 
 MODE_ICON = {"infinite": "mode2_infinite", "brutal": "mode2_brutal", "peaceful": "mode2_peaceful",
              "apocalypse": "mode2_apocalypse", "creative": "mode2_creative", "custom": "mode2_custom"}
@@ -182,10 +184,15 @@ class MenuButton(ButtonBehavior, Widget):
         self._pl.pos, self._pl.size = (px, y + m), (pw, ib)
         self._pl.display_border = [12 * k, 14 * k, 12 * k, 14 * k]
         self._shade.pos, self._shade.size = (x, y), (w, h)
-        self.lbl.font_size = 24 * k
+        self.lbl.font_size = 24 * k * getattr(self, "ts", 1.0)
         self.lbl.text_size = (None, None)
         self.lbl.texture_update()
         tw = self.lbl.texture_size[0]
+        room = pw - 16 * k - (46 * k if self.badge else 0)
+        if tw > room > 0:                      # yazı büyütülünce düğmeden taşmasın
+            self.lbl.font_size *= room / float(tw)
+            self.lbl.texture_update()
+            tw = self.lbl.texture_size[0]
         bw = 46 * k if self.badge else 0
         cx = px + pw / 2.0
         self.lbl.size = (tw, ib)
@@ -243,16 +250,18 @@ class MenuScreen(Screen):
         W, H = self.root_fl.size
         if W < 10:
             return
-        k = min(W / self.RW, H / self.RH)
+        k = min(W / self.RW, H / self.RH) * ui_k()
+        ts = _ts()
         ox, oy = self.root_fl.x + (W - self.RW * k) / 2.0, self.root_fl.y + (H - self.RH * k) / 2.0
         for w, (x, y, ww, hh), fs in self.items:
             w.size = (ww * k, hh * k)
             w.pos = (ox + x * k, oy + (self.RH - y - hh) * k)
             if isinstance(w, MenuButton):
                 w.k = k
+                w.ts = ts
                 w._lay()
             elif fs:
-                w.font_size = fs * k
+                w.font_size = fs * k * ts
                 w.text_size = w.size
 
 
@@ -430,8 +439,11 @@ class EnterScreen(Screen):
         g = self.groups["new"]
         self.name_in = put(self._input("Dünyanın adı"), (115, 152, 510, 90), 26, g)
         icon_in(self.name_in, "globe")
-        self.seed_in = put(self._input("Seed (boşsa rastgele)"), (655, 152, 510, 90), 26, g)
+        self.seed_in = put(self._input("Seed (boşsa rastgele)"), (655, 152, 370, 90), 26, g)
         icon_in(self.seed_in, "mushrooms")
+        # v1.0.0.3.4: karakter özelleştirme yalnızca giriş ekranında (oyuncu profili, her dünyaya uygulanır)
+        self.char_btn = put(PButton("wood", "person", "Karakter", 20, 40, lay="stack"), (1040, 152, 125, 90), None, g)
+        self.char_btn.bind(on_release=lambda *a: self._character())
         # v1.0.0 (kullanıcı kararı): eski görünüm; rastgele seed ve paylaşım kodu araçları Özelleştir penceresinde
         put(Deco("hline"), (330, 271, 128, 3), None, g)
         put(Deco("hline"), (822, 271, 128, 3), None, g)
@@ -461,6 +473,10 @@ class EnterScreen(Screen):
         root.bind(pos=self._fit, size=self._fit)
         self._pick("infinite")
         self.set_tab("new")
+
+    def _character(self):
+        from .panels5 import CharacterPanel, ProfileScreen
+        CharacterPanel(ProfileScreen(self.app)).open()
 
     def _input(self, hint):
         ti = TextInput(hint_text=hint, multiline=False, background_normal=ui_path("ui_enter_input"),
@@ -492,7 +508,7 @@ class EnterScreen(Screen):
         W, H = self.root_fl.size
         if W < 10:
             return
-        k = min(W / self.RW, H / self.RH)
+        k = min(W / self.RW, H / self.RH) * ui_k()
         ox, oy = self.root_fl.x + (W - self.RW * k) / 2.0, self.root_fl.y + (H - self.RH * k) / 2.0
         ts = _ts()
         hidden = set(self.groups["saved"] if self.tab == "new" else self.groups["new"])
@@ -818,45 +834,30 @@ class LoadingScreen(Screen):
 
 
 # ---------------------------------------------------------------------- ayarlar (menü ve oyunda aynı)
-class OptionsPanel(ModalView):
-    TABS = (("sound", "Ses", "sound"), ("video", "Görüntü", "sun"), ("controls", "Kontroller", "layout"))
+class OptionsPanel(SidePanel):
+    """v1.0.0.3.4: Ayarlar, Çok Oyunculu ekranı gibi solda temel düğmeler, sağda içerik; sağ üstte arama ve
+    küçük kırmızı Kapat."""
+    TITLE = "Ayarlar"
+    TABS = (("general", "Genel", "gear2"), ("video", "Görüntü", "sun"), ("ui", "Arayüz", "layout"),
+            ("look", "Tema ve Doku", "palette"), ("sound", "Ses", "sound"), ("controls", "Dokunmatik", "hand"),
+            ("kbm", "Klavye / Fare", "keyboard"))
 
     def __init__(self, app, screen=None, **kw):
-        super().__init__(size_hint=(0.8, 0.92), auto_dismiss=False, background=ui_path("ui_panel_wood"),
-                         border=PANEL_BORDER, background_color=(1, 1, 1, 1), overlay_color=(0, 0, 0, 0.55), **kw)
         self.app = app
         self.screen = screen
-        root = BoxLayout(orientation="vertical", padding=(dp(24), dp(14), dp(24), dp(18)), spacing=dp(8))
-        title_row = BoxLayout(size_hint_y=None, height=dp(50), spacing=dp(8))
-        title_row.add_widget(title("Ayarlar", 24))
-        close = IconButton("door", "Kapat", kind="red", size_hint_x=None, width=dp(112))
-        close.bind(on_release=lambda *a: self.dismiss())
-        title_row.add_widget(close)
-        root.add_widget(title_row)
-        tabs = BoxLayout(size_hint_y=None, height=dp(48), spacing=dp(8))
-        self.tab_btns = {}
-        for key, name, icon in self.TABS:
-            b = IconButton(icon, name, kind="wood")
-            b.bind(on_release=lambda btn, k=key: self.show(k))
-            tabs.add_widget(b)
-            self.tab_btns[key] = b
-        root.add_widget(tabs)
-        sv = ScrollView(do_scroll_x=False, bar_width=dp(5))
-        self.body = GridLayout(cols=1, spacing=dp(4), size_hint_y=None)
-        self.body.bind(minimum_height=self.body.setter("height"))
-        sv.add_widget(self.body)
-        root.add_widget(sv)
-        self.add_widget(root)
-        self.show("sound")
+        super().__init__(**kw)
+        self.show("general")
 
-    def show(self, key):
-        self.tab = key
-        for k, b in self.tab_btns.items():
-            b.restyle("green" if k == key else "wood")
-        self.body.clear_widgets()
+    def build_tab(self, key, add):
         s = self.app.settings
-        add = self.body.add_widget
-        if key == "sound":
+        self.choice_btns = getattr(self, "choice_btns", {})
+        if key == "general":
+            add(self._choice("Kontrol türü", "input_mode", (("touch", "Dokunmatik"), ("kbm", "Klavye / Fare")),
+                             "keyboard", on_change=lambda v: self.refresh()))
+            add(self._toggle("Koordinatlar", "show_coords", "coords"))
+            add(note("Klavye / Fare seçilince bütün dokunmatik düğmeler gizlenir; tuşlar Klavye / Fare "
+                     "bölümünden değiştirilir."))
+        elif key == "sound":
             add(self._slider("Ses düzeyi", "volume", 0, 1, "sound", fmt=lambda v: "%%%d" % (v * 100)))
             add(self._toggle("Sesler", "sound_on", "sound"))
             add(self._toggle("Ses efektleri: savaş", "sfx_combat", "sword"))
@@ -876,19 +877,24 @@ class OptionsPanel(ModalView):
             add(setting_row("Görüntü kalitesi", row, "quality"))
             add(self._slider("Parlaklık", "brightness", 0.6, 1.4, "sun", fmt=lambda v: "%%%d" % (v * 100)))
             add(self._slider("Görüş alanı (FOV)", "fov", 0.75, 1.5, "fov", fmt=lambda v: "%.2fx" % v))
-            add(self._slider("Arayüz boyutu", "ui_scale", 0.7, 1.4, "layout", fmt=lambda v: "%%%d" % (v * 100),
-                             live=False))
-            add(self._slider("Yazı boyutu", "text_scale", 0.7, 1.6, "info", fmt=lambda v: "%%%d" % (v * 100),
-                             live=False))
-            add(Label(text="Arayüz ve yazı boyutu bütün ekranlara (menüler, pencereler, oyun) hemen uygulanır.",
-                      font_size=sp(12), color=MUTED, size_hint_y=None, height=dp(22)))
             add(self._choice("FPS sınırı", "fps_limit", ((30, "30"), (60, "60"), (90, "90"), (120, "120"),
                                                           (0, "Sınırsız")), "quality"))
             add(self._choice("Chunk mesafesi", "chunk_radius", ((1, "Yakın"), (2, "Normal"), (3, "Uzak"),
                                                                 (4, "Çok uzak")), "map"))
+            add(self._toggle("FPS göstergesi", "show_fps", "quality"))
+            add(note("Chunk mesafesi arttıkça daha uzağı yüklenir; telefonda Normal önerilir. Düşük kalite: daha "
+                     "az ışık ve parçacık, 30 FPS sınırı (pil dostu)."))
+        elif key == "ui":
+            add(self._slider("Arayüz boyutu", "ui_scale", 0.7, 1.4, "layout", fmt=lambda v: "%%%d" % (v * 100),
+                             live=False))
+            add(self._slider("Yazı boyutu", "text_scale", 0.7, 1.6, "info", fmt=lambda v: "%%%d" % (v * 100),
+                             live=False))
+            add(self._slider("Güvenli alan (kenar boşluğu)", "safe_area", 0.0, 0.08, "layout",
+                             fmt=lambda v: "%%%d" % round(v * 100), live=False))
+            add(note("Arayüz ve yazı boyutu bütün ekranlara (menüler, dünya oluşturma, pencereler, oyun) aynı anda "
+                     "uygulanır. Güvenli alan, çentikli ekranlarda düğmelerin kenara taşmasını önler."))
             add(self._choice("Göstergeler", "stat_mode", (("icons", "Simge"), ("bars", "Çubuk"),
                                                            ("numbers", "Rakam")), "info"))
-            self._appearance(add)                          # v1.0.0.2 birleşik mod + arayüz teması + doku
             add(self._choice("Oyun içi düğmeler", "button_style", (("icon", "Simge"), ("both", "Simge + Yazı"),
                                                                     ("text", "Yazı")), "layout"))
             add(self._choice("İnşa çubuğu boyutu", "build_size", (("xsmall", "%65"), ("small", "%80"),
@@ -898,32 +904,27 @@ class OptionsPanel(ModalView):
                                                                   ("text", "Yazı")), "hammer"))
             add(self._choice("Yaratıcı araç çubuğu", "creative_bar", (("row", "Tek sıra"), ("grid", "2×3 ızgara")),
                              "grid4"))
-            add(self._toggle("Koordinatlar", "show_coords", "coords"))
-            add(self._toggle("FPS göstergesi", "show_fps", "quality"))
-            add(Label(text="Chunk mesafesi arttıkça daha uzağı yüklenir; telefonda Normal önerilir.",
-                      font_size=sp(12), color=MUTED, size_hint_y=None, height=dp(22)))
-            add(Label(text="Düşük kalite: daha az ışık ve parçacık, 30 FPS sınırı (pil dostu).", font_size=sp(12),
-                      color=MUTED, size_hint_y=None, height=dp(22)))
+        elif key == "look":
+            self._appearance(add)                          # v1.0.0.2 birleşik mod + arayüz teması + doku
+        elif key == "kbm":
+            self._keybinds(add)
         else:
-            add(self._choice("Kontrol türü", "input_mode", (("touch", "Dokunmatik"), ("kbm", "Klavye / Fare")),
-                             "keyboard", on_change=lambda v: self.show("controls")))
-            if s.get("input_mode") == "kbm":
-                self._keybinds(add)
-                return
             add(self._slider("Tuş boyutu", "button_scale", 0.7, 1.5, "layout", fmt=lambda v: "%%%d" % (v * 100)))
             add(self._toggle("Sol el düzeni", "left_handed", "hand"))
             row = BoxLayout(spacing=dp(6))
             ed = IconButton("layout", "Tuş yerleşimini düzenle", kind="green")
             ed.bind(on_release=lambda *a: self._edit())
             rs = IconButton("back", "Varsayılana dön", kind="wood")
-            rs.bind(on_release=lambda *a: (self.app.set_setting("layout", None), self.show("controls")))
+            rs.bind(on_release=lambda *a: (self.app.set_setting("layout", None), self.refresh()))
             row.add_widget(ed)
             row.add_widget(rs)
             add(setting_row("Yerleşim", row, "layout", height=54))
             from ui.hud2 import HIDEABLE, EDIT_NAMES
-            add(Label(text="Ekranda göster", color=GOLD, bold=True, size_hint_y=None, height=dp(24)))
+            head = Label(text="Ekranda göster", color=GOLD, bold=True, size_hint_y=None, height=dp(24))
+            add(head)
             rows_ = (len(HIDEABLE) + 2) // 3
             grid = GridLayout(cols=3, spacing=dp(5), size_hint_y=None, height=dp(rows_ * 47))
+            grid.search_text = "ekranda göster gizle " + " ".join(EDIT_NAMES[k] for k in HIDEABLE)
             hidden = set(s.get("hud_hidden") or [])
             for k in HIDEABLE:
                 on = k not in hidden
@@ -933,8 +934,8 @@ class OptionsPanel(ModalView):
                 grid.add_widget(b)
             add(grid)
             msg = ("Düzenleme ekranında tuşları sürükle; seçtiğin tuşu Büyüt/Küçült ile ayarla."
-                   if self._in_game() else "Tuş yerleşimi oyun içinde düzenlenir (Duraklat > Ayarlar > Kontroller).")
-            add(Label(text=msg, font_size=sp(12), color=MUTED, size_hint_y=None, height=dp(22)))
+                   if self._in_game() else "Tuş yerleşimi oyun içinde düzenlenir (Duraklat > Ayarlar > Dokunmatik).")
+            add(note(msg))
 
     def _grid_choice(self, label, key, opts, icon, cols, cur, on_pick):
         """Çok seçenekli ayar: başlık satırı + ızgara düğmeler (dar ekranda sığar)."""
@@ -955,6 +956,7 @@ class OptionsPanel(ModalView):
         box.add_widget(head)
         box.add_widget(gl)
         box.height = head.height + gl.height + dp(4)
+        box.search_text = label + " " + " ".join(n for _, n in opts)
         self.choice_btns = getattr(self, "choice_btns", {})
         self.choice_btns[key] = btns
         return box
@@ -1035,9 +1037,10 @@ class OptionsPanel(ModalView):
             b.bind(on_release=lambda btn, a=act, n=name: self._rebind(a, n, btn))
             grid.add_widget(b)
             self.key_btns[act] = b
+        grid.search_text = "klavye fare tuş " + " ".join(n for _, n in ACTIONS)
         add(grid)
         rs = IconButton("back", "Tuşları varsayılana döndür", kind="wood", size_hint_y=None, height=dp(46))
-        rs.bind(on_release=lambda *a: (self.app.set_setting("keybinds", {}), self.show("controls")))
+        rs.bind(on_release=lambda *a: (self.app.set_setting("keybinds", {}), self.refresh()))
         add(rs)
 
     def _rebind(self, act, name, btn):
@@ -1054,14 +1057,14 @@ class OptionsPanel(ModalView):
                     kb.pop(a2)                    # aynı tuş iki eyleme atanmasın
             kb[act] = key
             self.app.set_setting("keybinds", kb)
-            self.show("controls")
+            self.refresh()
 
         def grab(win, key, scancode, codepoint, mods):
             from kivy.core.window import Keyboard
             names = {v: k for k, v in Keyboard.keycodes.items()}
             _W.unbind(on_key_down=grab)
             if key == 27:
-                self.show("controls")
+                self.refresh()
                 return True
             done(names.get(key, codepoint or ""))
             return True

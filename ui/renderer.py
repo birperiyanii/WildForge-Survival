@@ -647,6 +647,10 @@ class WorldView(Widget):
 
     def _animal_tex(self, a, f):
         t = self.sprites.tex
+        k = a.spec.get("sprite", a.kind)            # v1.0.0.3.4: mod canlısı temel türün çizimini kullanır
+        if k != a.kind:
+            mt = t.get("%s_%d" % (a.kind.replace(":", "_").replace(".", "_").replace("-", "_"), f))
+            return mt or t.get("%s_%d" % (k, f)) or t["rabbit_0"]
         if a.state == "broken":
             return t.get(a.kind + "_broken") or t.get("%s_0" % a.kind)
         if a.variant:

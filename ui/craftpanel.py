@@ -52,9 +52,7 @@ class CraftPanel(RefPanel):
         for i, (txt, fn) in enumerate(extra[:1]):
             eb = put(PButton("green", "anvil", txt, 18, 26), (898, 588, 240, 36))
             eb.bind(on_release=fn)
-        close = put(PButton("red", "door", "Kapat", 26, 30), (893, 632, 248, 58))
-        close.bind(on_release=lambda *a: self.dismiss())
-        self.btn_close = close
+        self.btn_close = self.put_close()
         self.btn_make = b.btn_make
         self._qsig = None
         self._queue_ids = None
@@ -98,6 +96,10 @@ class CraftPanel(RefPanel):
         b.btn_make.height = 50 * k
         b.btn_make.font_size = 22 * k
         b.count_row.height = 46 * k
+        b.count_row.spacing = 6 * k
+        for w_ in (b.btn_count_down, b.btn_count_up):
+            w_.font_size = 22 * k
+        b.count_label.font_size = 20 * k
         if self._k_list != round(k, 3):
             self._k_list = round(k, 3)
             b.row_k = k * 1.15

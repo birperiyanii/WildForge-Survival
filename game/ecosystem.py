@@ -647,12 +647,11 @@ class EcoMixin:
             self.eco_day = g.day
             self.eco_daily()
         self._amb_t = getattr(self, "_amb_t", 6.0) - dt
-        if self._amb_t <= 0:                       # kuş ve böcek sesleri (yakında ötücü kuş varsa)
+        if self._amb_t <= 0:                       # v0.4.0 PDF: türe özgü canlı ve böcek sesleri
             self._amb_t = g.rng.uniform(6, 14)
-            p = g.player
-            if not g.is_night() and any(a.kind in ("songbird", "parrot", "toucan") and
-                                        _dist2(a.x, a.y, p.x, p.y) < 380 * 380 for a in self.animals):
-                g.sound("bird")
+            from .creature_voices import ambient_tick, insect_tick
+            if not ambient_tick(g, self):
+                insect_tick(g)
         self._breed_t -= dt
         if self._breed_t <= 0:
             self._breed_t = 20.0

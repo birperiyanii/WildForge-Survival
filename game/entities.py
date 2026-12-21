@@ -859,6 +859,8 @@ class AnimalManager(EcoMixin):
     def hit(self, a, dmg):
         a.hp -= dmg
         a.hurt = 0.25
+        from .creature_voices import on_hurt          # v0.4.0 PDF: türe özgü yaralanma sesi
+        on_hurt(self.game, a)
         a.sleep = False
         a.hidden = 0.0
         p = self.game.player

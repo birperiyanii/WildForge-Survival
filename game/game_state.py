@@ -429,7 +429,10 @@ class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, Villa
         if not getattr(w, "apocalypse", False):
             return
         z = w.zone_at(int(self.player.x // TILE), int(self.player.y // TILE))
+        from . import apocalypse_audio as _aa               # v0.6.0 PDF: Kıyamet sesleri
+        _aa.tick(self, dt)
         if z != getattr(self, "zone", 0):
+            _aa.on_zone_change(self, getattr(self, "zone", 0), z)
             self.zone = z
             self.msg(("Güvenli bölgeye döndün." , "Riskli bölgeye girdin. Dikkatli ol!",
                       "ÖLÜMCÜL BÖLGE! Düşmanlar burada çok daha yoğun.")[z], 3)
@@ -661,7 +664,7 @@ class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, Villa
         st["life_start"] = float(self.day)
         p.x, p.y = self.respawn_point()
         self.world.ensure_chunks(p.x, p.y, C.CHUNK_LOAD_R, C.CHUNK_KEEP_R, budget=99)
-        p.health = 70.0
+        p.health = p.max_health                    # v0.6.0 PDF: Sonsuz Hayatta Kalma'da tam sağlıkla doğ
         p.hunger = max(p.hunger, 60.0)
         p.thirst = max(p.thirst, 60.0)
         p.invuln = 5.0

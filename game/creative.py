@@ -215,10 +215,12 @@ class CreativeMixin:
 
     # ------------------------------------------------------------ geçmiş
     def _rec(self):
-        return {"tiles": [], "biomes": [], "add": [], "rem": [], "ents": []}
+        return {"tiles": [], "biomes": [], "add": [], "rem": [], "ents": [], "heights": [],
+                "layer": int(getattr(self, "depth", 0) or 0)}
 
     def _push(self, rec, label):
-        n = len(rec["tiles"]) + len(rec["biomes"]) + len(rec["add"]) + len(rec["rem"]) + len(rec["ents"])
+        n = len(rec["tiles"]) + len(rec["biomes"]) + len(rec["add"]) + len(rec["rem"]) + len(rec["ents"]) + \
+            len(rec.get("heights") or [])
         if n == 0:
             return False
         rec["label"] = label
@@ -286,6 +288,9 @@ class CreativeMixin:
         if not st["undo"]:
             self.msg("Geri alınacak işlem yok.", 1.5)
             return False
+        if int(st["undo"][-1].get("layer", 0)) != int(getattr(self, "depth", 0) or 0):
+            self.msg("Son işlem başka bir katmanda yapıldı; geri almak için o katmana dön.", 2.5)
+            return False
         rec = st["undo"].pop()
         self._apply_rec(rec, reverse=True)
         st["redo"].append(rec)
@@ -297,6 +302,9 @@ class CreativeMixin:
         if not st["redo"]:
             self.msg("Yinelenecek işlem yok.", 1.5)
             return False
+        if int(st["redo"][-1].get("layer", 0)) != int(getattr(self, "depth", 0) or 0):
+            self.msg("Bu işlem başka bir katmanda yapıldı; yinelemek için o katmana dön.", 2.5)
+            return False
         rec = st["redo"].pop()
         self._apply_rec(rec, reverse=False)
         st["undo"].append(rec)
@@ -305,6 +313,7 @@ class CreativeMixin:
 
     def _apply_rec(self, rec, reverse):
         w = self.world
+        CX.apply_heights(self, rec, reverse)                 # v0.6.0 PDF: yükseklik seviyeleri de geri gelir
         tiles = reversed(rec["tiles"]) if reverse else rec["tiles"]
         for tx, ty, old_over, new, old_cur in tiles:
             if reverse:
@@ -402,28 +411,15 @@ class CreativeMixin:
         elif tool in ("fill", "paint"):
             for x, y in cells:
                 self._set_tile(rec, x, y, st["paint"])
-        elif tool == "raise":
-            for x, y in cells:
-                t = w.tile_at(x, y)
-                nt = {DEEP: WATER, WATER: SAND, SAND: GRASS}.get(t, ROCKY if t != ROCKY else MOUNTAIN)
-                if t == MOUNTAIN:
-                    continue
-                self._set_tile(rec, x, y, nt)
+        elif tool == "raise":                         # v0.6.0 PDF: gerçek yükseklik seviyesi
+            CX.change_height(self, rec, cells, delta=1)
         elif tool == "lower":
-            for x, y in cells:
-                t = w.tile_at(x, y)
-                nt = {MOUNTAIN: ROCKY, ROCKY: GRASS, WATER: DEEP, SAND: WATER}.get(t, SAND if t != DEEP else DEEP)
-                if t == DEEP:
-                    continue
-                if w.obj_at(x, y) is not None and nt in (WATER, DEEP, SAND):
-                    self._remove_obj(rec, w.obj_at(x, y))
-                self._set_tile(rec, x, y, nt)
+            CX.change_height(self, rec, cells, delta=-1)
         elif tool == "flatten":
-            base = w.tile_at(tx, ty)
-            if base in (WATER, DEEP, MOUNTAIN):
-                base = GRASS
-            for x, y in cells:
-                self._set_tile(rec, x, y, base)
+            lv = CX.level_at(self, tx, ty)
+            if lv <= 0 or lv >= 4:
+                lv = 1
+            CX.change_height(self, rec, cells, target=lv)
         elif tool == "biome":
             bo = w.__dict__.setdefault("biome_over", {})
             bid = st["biome"]
@@ -690,16 +686,25 @@ class CreativeMixin:
     def creative_save(self):
         return {"time_frozen": bool(getattr(self, "time_frozen", False)),
                 "weather_override": getattr(self, "weather_override", None),
-                "fly": bool(getattr(self, "fly", False))}
+                "fly": bool(getattr(self, "fly", False)),
+                # v0.6.0 PDF: düzenleme geçmişi ve yükseklik seviyeleri oyundan çıkınca korunur
+                "history": CX.history_dump(self._cr()), "heights": CX.heights_dump(self)}
 
     def creative_load(self, d):
         d = d or {}
         self.time_frozen = bool(d.get("time_frozen"))
         self.weather_override = d.get("weather_override")
         self.fly = bool(d.get("fly"))
+        CX.history_load(self._cr(), d.get("history"))
+        CX.heights_load(self, d.get("heights"))
+        st = self._cr()
+        if st["undo"]:
+            self.edit_history_meta = {"undo": len(st["undo"]), "last": st["undo"][-1].get("label", "")}
 
 
 BIOME_GROUND = {"green_forest": GRASS, "meadow": MEADOW, "dense_forest": FOREST, "desert": SAND, "snowy_forest": SNOW,
                 "tundra": SNOW, "rocky_mountains": ROCKY, "savanna": GRASS, "tropical_forest": FOREST,
                 "autumn_forest": GRASS, "swamp": FOREST}
 PAINT_BIOMES = tuple((b, BIOMES[b]["name"]) for b in BIOME_GROUND if b in BIOMES)
+from . import creative_ext as CX  # noqa: E402  (v0.6.0 PDF: yükseklik, özel biyomlar, kalıcı geçmiş)
+PAINT_BIOMES = CX.paint_biomes()

@@ -173,6 +173,8 @@ class SeasonMixin:
         return (WEATHER.get(w) or CREATIVE_WEATHER.get(w)) if w else None
 
     def event_id(self):
+        if not getattr(self, "rules", {}).get("world_events", True):      # v0.6.0 PDF: olaylar kapalı
+            return None
         return event_of(self.seed, self.day)
 
     def season_temp(self):

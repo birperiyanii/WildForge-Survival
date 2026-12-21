@@ -260,3 +260,36 @@ def text_k():
     except Exception:
         return 1.0
 
+
+
+def install_tap_focus():
+    """v1.0.0.3.4: yazı kutusuna TEK dokunuş klavyeyi açar.
+    Android'de dokunuş kaydırılabilir listede gecikmeli iletildiğinde ya da ikinci (yinelenen) dokunuş kalkarken
+    odak bazen hemen düşüyordu; kutuya basılı tutmak gerekiyordu. Kutunun üstünde başlayıp üstünde biten,
+    kaydırma olmayan her dokunuşta kutu odaklanır (klavye açılır)."""
+    from kivy.clock import Clock
+    from kivy.metrics import dp as _dp
+    from kivy.uix.textinput import TextInput
+    if getattr(TextInput, "_wf_tap_focus", False):
+        return
+    TextInput._wf_tap_focus = True
+    orig_down, orig_up = TextInput.on_touch_down, TextInput.on_touch_up
+
+    def on_touch_down(self, touch):
+        if not self.disabled and self.collide_point(*touch.pos):
+            touch.ud["wf_tap_ti"] = self
+        return orig_down(self, touch)
+
+    def on_touch_up(self, touch):
+        r = orig_up(self, touch)
+        if (touch.ud.get("wf_tap_ti") is self and not self.disabled and self.collide_point(*touch.pos)
+                and abs(touch.x - touch.ox) < _dp(24) and abs(touch.y - touch.oy) < _dp(24)):
+            def _focus(dt, ti=self):
+                if not ti.focus and ti.get_root_window() is not None and not ti.disabled:
+                    ti.focus = True
+            Clock.schedule_once(_focus, 0.05)
+            return True
+        return r
+
+    TextInput.on_touch_down = on_touch_down
+    TextInput.on_touch_up = on_touch_up

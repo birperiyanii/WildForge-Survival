@@ -1281,6 +1281,13 @@ class WildForgeApp(App):
         normalize_density()
         self.touch_filter = TouchFilter()
         self.touch_filter.install()
+        from ui.theme import install_tap_focus
+        if not os.environ.get("WF_NO_TAPFOCUS"):     # yalnızca karşılaştırma testi için kapatılabilir
+            install_tap_focus()                       # v1.0.0.3.4: yazı kutusuna tek dokunuş klavyeyi açar
+        try:
+            Window.softinput_mode = "below_target"  # klavye açılınca yazı kutusu klavyenin üstünde kalır
+        except Exception:
+            pass
         self.settings = dict(DEFAULT_SETTINGS)
         self._settings_path = os.path.join(self.user_data_dir, "settings.json")
         try:

@@ -176,11 +176,51 @@ class Tester(main.WildForgeApp):
         # kaydırılabilir listelerde Kivy dokunuşu parmak kalktıktan 0.2 sn sonra iletir
         Clock.schedule_once(self.step, max(0.45, wait if wait is not None else 0.45))
 
+    def tap_fields(self, root, where):
+        """v1.0.0.3.4: kullanıcı isteği — her yazı kutusuna TEK dokunuş odaklanmalı (klavye açılmalı),
+        basılı tutmak gerekmemeli. root altındaki görünür her yazı kutusuna bir kez dokunulur."""
+        from kivy.uix.textinput import TextInput
+        if root is None:
+            return
+        fields = [w_ for w_ in root.walk() if isinstance(w_, TextInput) and w_.get_root_window() is not None
+                  and w_.opacity > 0 and not w_.disabled and w_.width > 10 and w_.height > 10]
+        if not fields:
+            self.ok("Yazı kutusu (%s) bulundu" % where, False, "yok")
+            return
+        for i_, ti_ in enumerate(fields):
+            ti_.focus = False
+            yield 0.1
+            yield from self.T(ti_)
+            yield 0.25
+            if i_ == 0 and ti_.focus:
+                # Android'deki yinelenen dokunuş (dokunmatik + fare benzetimi aynı anda) klavyeyi kapatmamalı
+                ti_.focus = False
+                yield 0.1
+                x_, y_ = ti_.to_window(*ti_.center)
+                t1, t2 = UnitTestTouch(x_, y_), UnitTestTouch(x_ + 2, y_ + 1)
+                t2.device = "mouse"
+                t1.touch_down()
+                t2.touch_down()
+                t1.touch_up()
+                t2.touch_up()
+                yield 0.3
+                self.ok("Yinelenen dokunuşta klavye açık kalır: %s" % where, ti_.focus)
+                ti_.focus = False
+                yield 0.1
+                yield from self.T(ti_)
+                yield 0.25
+            self.FIELDS_CHECKED.append("%s: %s" % (where, ti_.hint_text or ti_.text or "#%d" % i_))
+            self.ok("Tek dokunuşla klavye: %s (%s)" % (where, ti_.hint_text or ti_.text or "#%d" % i_), ti_.focus)
+            ti_.focus = False
+            yield 0.1
+
     def shot(self, name):
         try:
             Window.screenshot(name=os.path.join(OUT, "%s%s.png" % (name, TAG)))
         except Exception:
             pass
+
+    FIELDS_CHECKED = []
 
     def v1034_check(self):
         """v1.0.0.3.4 yeni özellikler: tek eylem düğmesi, savun/kaçın, sabit çubuk, Gerçekliği Değiştir, yetenekler,
@@ -213,6 +253,13 @@ class Tester(main.WildForgeApp):
         calls = []
         orig = g.dodge
         g.dodge = lambda *a: calls.append(a)
+        for _k in range(3):                      # açık bir bildirim penceresi dokunuşu yutmasın
+            m_ = modal()
+            if m_ is None:
+                break
+            m_.dismiss()
+            yield 0.3
+        yield 0.4
         presses = []
         cb_ = lambda *a: presses.append(1)
         gs.btn_block.bind(on_press=cb_)
@@ -230,8 +277,9 @@ class Tester(main.WildForgeApp):
                     break
         _walk(gs.root)
         self.ok("Savun düğmesine çift dokunuş = kaçın", len(calls) == 1,
-                "dodge=%d press=%d dis=%s par=%s top=%s" % (len(calls), len(presses), gs.btn_block.disabled,
-                                                       gs.btn_block.parent.__class__.__name__, top_))
+                "dodge=%d press=%d dis=%s par=%s top=%s win=%s" % (
+                    len(calls), len(presses), gs.btn_block.disabled, gs.btn_block.parent.__class__.__name__, top_,
+                    [c_.__class__.__name__ for c_ in Window.children]))
         self.shot("v1034_hud")
         self.ok("HUD: mana satırı var", "mana" in gs.stats.ROWS)
         # ---- sabit çubuk
@@ -340,6 +388,7 @@ class Tester(main.WildForgeApp):
             self.ok("Harita: işaret konunca düzenleme penceresi açıldı",
                     pe is not None and pe.__class__.__name__ == "MarkerEditPopup", type(pe).__name__)
             if pe is not None and pe.__class__.__name__ == "MarkerEditPopup":
+                yield from self.tap_fields(pe, "Harita işareti adı")
                 pe.name_in.text = "Ev"
                 yield from self.T(pe.ic_btns["house"])
                 yield 0.2
@@ -449,6 +498,7 @@ class Tester(main.WildForgeApp):
         yield from self.T(ip.craft.tabs["all"])
         yield 0.3
         # arama
+        yield from self.tap_fields(ip, "Çanta üretim araması")
         n_all = len(ip.craft.recipes())
         nm_ = ip.craft.recipes()[0][2]["out"]
         from game.items import ITEMS as _IT
@@ -720,6 +770,7 @@ class Tester(main.WildForgeApp):
         yield from self.T(en.tab_new)
         yield 0.3
         self.ok("Giriş > Yeni Dünya sekmesi", en.tab == "new")
+        yield from self.tap_fields(en, "Yeni Dünya")
         yield from self.T(en.cards["custom"])
         yield 0.6
         cp = modal()
@@ -836,6 +887,7 @@ class Tester(main.WildForgeApp):
         p = modal()
         self.ok("Ana menü > Ayarlar penceresi açıldı", p is not None)
         if p is not None:
+            yield from self.tap_fields(p, "Ayarlar")
             yield from self.T(p.tab_btns["video"])
             yield 0.3
             yield from self.T(find(p, text="Düşük"))
@@ -932,6 +984,7 @@ class Tester(main.WildForgeApp):
         yield 0.5
         self.ok("Ana menü > Çok Oyunculu", sm.current == "mp")
         mp = self.mp
+        yield from self.tap_fields(mp, "Çok Oyunculu")
         mp.name_in.text = "Test"
         yield from self.T(find(mp, text="Kaydet"))
         yield 0.4
@@ -1066,6 +1119,7 @@ class Tester(main.WildForgeApp):
                 jm_ = modal()
                 self.ok("Günlük açıldı", jm_ is not None and jm_.__class__.__name__ == "JournalPanel")
                 if jm_ is not None:
+                    yield from self.tap_fields(jm_, "Günlük")
                     Window.screenshot(name=os.path.join(OUT, "journal_events_b%s.png" % TAG))
                     yield from self.T(jm_.btns["achievements"])
                     yield 1.0
@@ -1777,6 +1831,7 @@ class Tester(main.WildForgeApp):
             self.ok("Evcil > komut Takip et", rab.pet["cmd"] == "follow")
             yield from self.T(find(pp, text="Yeniden Adlandır"))
             yield 0.4
+            yield from self.tap_fields(pp, "Evcil hayvan adı")
             from kivy.uix.textinput import TextInput
             ti = find(pp, cls=TextInput)
             if ti is not None:
@@ -2416,6 +2471,7 @@ class Tester(main.WildForgeApp):
                 yield from self.T(cp.cat_btns[cid])
                 yield 0.3
                 self.ok("Yaratıcı envanter > kategori %s" % cid, cp.cat == cid and len(cp.tiles) > 0)
+            yield from self.tap_fields(cp, "Yaratıcı envanter araması")
             cp.search.text = "kılıç"
             yield 0.4
             self.ok("Yaratıcı envanter > arama", len(cp.tiles) > 0 and all(

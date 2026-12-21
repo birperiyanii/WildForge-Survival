@@ -28,11 +28,14 @@ class V1035Mixin(PollutionMixin, MapMarkerMixin):
         from .special_caves import HazardTracker
         self.hazards = HazardTracker(d.get("hz"))
         self.cave_fx = {}
+        from .crane import CraneNetwork
+        self.crane_net = CraneNetwork(d.get("crane"))
 
     def v1035_dump(self):
         return {"poll": self.pollution_dump(), "marks": self.mapmarks_dump(), "caves": sorted(self.caves_found),
                 "fauna": sorted(self.fauna_known),
-                "hz": self.hazards.dump()}
+                "hz": self.hazards.dump(), "crane": self.__dict__["crane_net"].dump()
+                if "crane_net" in self.__dict__ else {}}
 
     # ------------------------------------------------------------ 1 sn döngüsü
     def v1035_second(self):
@@ -176,3 +179,71 @@ class V1035Mixin(PollutionMixin, MapMarkerMixin):
             in_v = False
         want = music_pick(self.world.biome_at(tx, ty), depth, cave_mus, self.is_night(), in_v, boss)
         return self.music.update(dt, want)
+
+    # ------------------------------------------------------------ vinç (v1.0.0 Final §4.3)
+    def crane_options(self, obj):
+        """[(kimlik, etiket, uygun mu, açıklama)] vinç penceresi için."""
+        from . import crane as CR
+        CR.ensure_data(obj)
+        floors = self.elevator_floors() if hasattr(self, "elevator_floors") else [0]
+        d = getattr(self, "depth", 0)
+        out = []
+        for tgt, lbl in ((d - 1, "Bir üst katmana çık"), (d + 1, "Bir alt katmana in")):
+            if 0 <= tgt <= CR.MAX_DEPTH:
+                ok, why = CR.can_lift_layer(obj, d, tgt, floors)
+                out.append(("layer:%d" % tgt, lbl, ok, why))
+        ht = self._crane_height_target(obj)
+        out.append(("height", "Engelin üstünden aktar", ht is not None and CR.usable(obj),
+                    "" if ht is not None else "Önünde aşılacak bir kaya ya da uçurum yok."))
+        wear = CR.wear_frac(obj)
+        out.append(("repair", "Halatı onar (%d ip)" % CR.REPAIR_ROPES, wear > 0.05 and self.inventory.count("rope") >=
+                    CR.REPAIR_ROPES, "Halat sağlam." if wear <= 0.05 else "Yeterli ip yok."))
+        return out
+
+    def _crane_height_target(self, obj):
+        from . import crane as CR
+        w = self.world
+        fx, fy = self.player.facing
+        return CR.height_target(obj["tx"], obj["ty"], (fx, fy), w.tile_at,
+                                lambda x, y: w.obj_at(x, y) is not None and w.tile_blocked(x, y))
+
+    def crane_use(self, obj, opt):
+        from . import crane as CR
+        net = self.__dict__.setdefault("crane_net", CR.CraneNetwork())
+        if opt == "repair":
+            used, why = CR.repair(obj, self.inventory.count("rope"))
+            if used:
+                self.inventory.remove("rope", used)
+            self.msg(why, 2)
+            return bool(used)
+        if not CR.usable(obj):
+            self.msg("Vincin halatı çok aşınmış; %d iple onar." % CR.REPAIR_ROPES, 2.5)
+            return False
+        if opt == "height":
+            tgt = self._crane_height_target(obj)
+            if tgt is None:
+                self.msg("Önünde aşılacak bir engel yok.", 2)
+                return False
+            CR.start_op(obj, "height", tgt, self.play_time)
+            p = self.player
+            p.x, p.y = (tgt[0] + 0.5) * TILE, (tgt[1] + 0.5) * TILE
+            net.finish()
+            self.stat_add("crane_lifts", 1)
+            self.sound("cart")
+            self.msg("Vinç seni engelin öbür yanına aktardı.", 2)
+            return True
+        if opt.startswith("layer:"):
+            tgt = int(opt.split(":")[1])
+            ok, why = CR.can_lift_layer(obj, self.depth, tgt, self.elevator_floors())
+            if not ok:
+                self.msg(why, 2.5)
+                return False
+            CR.start_op(obj, "layer", tgt, self.play_time)
+            src = (self.depth, obj["tx"], obj["ty"])
+            if self.change_depth(tgt, obj["tx"], obj["ty"], portal="crane"):
+                net.link(src, (tgt, obj["tx"], obj["ty"]))
+                net.finish()
+                self.stat_add("crane_lifts", 1)
+                self.sound("cart")
+                return True
+        return False

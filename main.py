@@ -748,6 +748,9 @@ class GameScreen(Screen):
             self.open_panel(PetsPanel(self, focus=arg))
         elif kind == "village" and arg in g.vstates:
             self.open_panel(VillagePanel(self, arg))
+        elif kind == "crane" and arg in g.world.objects:          # v1.0.0.3.5 vinç
+            from ui.pause import CranePanel
+            self.open_panel(CranePanel(self, g.world.objects[arg]))
         elif kind == "elevator" and arg in g.world.objects:       # v0.5.1 asansör
             from ui.pause import ElevatorPanel
             self.open_panel(ElevatorPanel(self, g.world.objects[arg]))
@@ -1389,7 +1392,14 @@ class WildForgeApp(App):
             else:
                 want = "ambient_night" if game.is_night() else "ambient_day"
         self._loop_to("amb", want, 0.45)
-        self._loop_to("mus", "music_calm" if game is not None else None, 0.35)
+        from game.biome_music import resolve                    # v1.0.0.3.5 biyom müzikleri
+        if game is None:
+            mus = resolve(self.sounds, "menu")
+        elif hasattr(game, "music_track") and not game.dead:
+            mus = resolve(self.sounds, game.music_track(1.0))
+        else:
+            mus = "music_calm"
+        self._loop_to("mus", mus, 0.35)
 
     def _loop_to(self, slot, name, gain):
         from game.audio_map import volume_for

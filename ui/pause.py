@@ -545,3 +545,44 @@ class ElevatorPanel(RefPanel):
         g = self.game
         self.dismiss()
         g.use_elevator(self.obj, d)
+
+
+class CranePanel(RefPanel):
+    """v1.0.0.3.5 vinç: bir üst/alt katmana in-çık, engel üstünden aktar, halatı onar (asansörle aynı tasarım)."""
+    REF_W, REF_H = 1344.0, 756.0
+
+    def __init__(self, screen, obj, **kw):
+        g = screen.game
+        opts = g.crane_options(obj)
+        from game import crane as CR
+        n = len(opts)
+        self.DW = 600.0
+        self.DH = 190.0 + n * 70 + 60
+        super().__init__(screen, **kw)
+        put = self.put
+        self.obj = obj
+        put(Box("ui_pause_frame", border=18, disp=18), (0, 24, 600, self.DH - 24))
+        put(Box("ui_pause_banner", border=15, disp=12), (140, 0, 320, 70))
+        put(text_label("Vinç", color=GOLD, halign="center"), (140, 0, 320, 70), 34)
+        wear = int(CR.wear_frac(obj) * 100)
+        put(text_label("Halat aşınması: %%%d · Sepet: %d istif" % (wear, CR.basket_count(obj)),
+                       color=(0.93, 0.82, 0.62, 1), halign="center", bold=False), (40, 90, 520, 34), 20)
+        self.hint = put(text_label("", color=(1.0, 0.75, 0.6, 1), halign="center", bold=False),
+                        (40, 128, 520, 30), 18)
+        self.btns = {}
+        for i, (oid, label, ok, why) in enumerate(opts):
+            icon = "pin" if oid.startswith("layer") else ("hammer" if oid == "repair" else "globe2")
+            b = put(PButton("green" if ok else "wood", icon, label, 22, 30), (60, 170 + i * 70, 480, 60))
+            b.opacity = 1.0 if ok else 0.55
+            b.bind(on_release=lambda btn, o=oid, good=ok, w=why: self._go(o, good, w))
+            self.btns[oid] = b
+        self.put_close(size=50, margin=10)
+        self.start_fit()
+
+    def _go(self, opt, ok, why):
+        if not ok:
+            self.hint.text = why or "Şu an kullanılamaz."
+            return
+        g = self.game
+        self.dismiss()
+        g.crane_use(self.obj, opt)

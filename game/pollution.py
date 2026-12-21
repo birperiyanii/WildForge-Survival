@@ -238,6 +238,9 @@ def register():
         if iid not in ITEMS:
             ITEMS[iid] = {"name": d["name"], "desc": d["desc"], "cat": "placeable", "stack": 10, "place": iid,
                           "value": 6, "rarity": 0}
+        from . import world as W
+        W.OBJ_SPECS.setdefault(iid, {"hp": 8, "block": True})
+        W.STRUCTURES.add(iid)
         rid = "v1035_" + iid
         if rid not in RECIPE_BY_ID:
             r = {"id": rid, "out": iid, "n": 1, "needs": dict(d["needs"]), "station": d["st"], "time": 3.0}

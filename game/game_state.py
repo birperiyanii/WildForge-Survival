@@ -1148,6 +1148,9 @@ class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, Villa
         if k == "minecart":
             self.start_ride(obj)
             return
+        if k == "crane":                                    # v1.0.0.3.5: vinç seçenekleri
+            self.ui_request = ("crane", obj["id"])
+            return
         if k == "elevator":                                 # v0.5.1: kat seçme penceresi
             self.ui_request = ("elevator", obj["id"])
             return

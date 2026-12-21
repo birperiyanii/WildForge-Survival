@@ -79,11 +79,11 @@ class UndergroundMixin:
         p = self.player
         px, py = (tx + 0.5) * TILE, (ty + 0.5) * TILE
         dst.ensure_chunks(px, py, C.CHUNK_LOAD_R, C.CHUNK_KEEP_R, budget=99)
-        if portal == "elevator":            # v0.5.1: asansörle iniş/çıkış, varışta da asansör kurulur
+        if portal in ("elevator", "crane"):   # v0.5.1 asansör / v1.0.0.3.5 vinç: varışta da aynısı kurulur
             if new_d > 0:
                 dst.carve_landing(tx, ty, 2)
             o = dst.obj_at(tx, ty)
-            if not (o and o["kind"] == "elevator"):
+            if not (o and o["kind"] == portal):
                 if o and o["kind"] not in ("cave_entrance", "cave_hole", "cave_up"):
                     dst.remove_object(o)
                     o = None
@@ -91,7 +91,7 @@ class UndergroundMixin:
                     from .biomes import GRASS as _G
                     if dst.tile_blocked(tx, ty) and new_d == 0:
                         dst.set_tile(tx, ty, _G)
-                    dst.place("elevator", tx, ty)
+                    dst.place(portal, tx, ty)
         elif new_d > 0:
             dst.carve_landing(tx, ty, 2)
             back = "cave_up" if new_d > old else "cave_hole"

@@ -458,10 +458,12 @@ def register():
             iid = "%s_%s" % (mat, t)
             _reg_item(iid, {"name": "%s %s" % (m["name"], nm), "cat": "tool", "tool": t, "hold": True,
                             "power": power, "damage": 3 + m["tier"], "durability": dur, "material": mat, "upgrade": 2,
+                            "mine_tier": 1 + m["tier"],
                             "repair": {m["ingot"]: 1}, "value": 15 * m["tier"],
                             "desc": "Daha hızlı %s." % ("kazı" if t == "pickaxe" else "kesim")})
             _reg_recipe("t_" + iid, iid, {m["ingot"]: 3, "wood": 2}, "anvil", 5.0)
     # temel aletlere geriye dönük alanlar
+    ITEMS["pickaxe"].setdefault("mine_tier", 1)
     for iid in ("axe", "pickaxe"):
         ITEMS[iid].setdefault("repair", {"wood": 1, "stone": 1})
         ITEMS[iid].setdefault("upgrade", 1)

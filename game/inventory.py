@@ -11,6 +11,7 @@ class Inventory:
         self.size = size
         self.slots = [None] * size
         self.version = 0
+        self.last_broken = None
 
     def _changed(self):
         self.version += 1
@@ -190,8 +191,12 @@ class Inventory:
         if not s or len(s) < 3:
             return False
         s[2] = max(0, s[2] - amount)
+        broke = s[2] == 0
+        if broke:                       # v1.0.0.3.4: kırılan alet kalıcı olarak silinir
+            self.last_broken = s[0]
+            self.slots[idx] = None
         self._changed()
-        return s[2] == 0
+        return broke
 
     # --- kayıt ---
     def to_list(self):

@@ -13,7 +13,7 @@ from kivy.uix.textinput import TextInput
 from kivy.uix.widget import Widget
 
 from game.items import ITEMS
-from game.recipes import STATIONS
+from game.recipes import STATIONS, MAX_QUEUE
 from .hud import flat_button, panel_bg, TEXT_LIGHT
 from .sprites import ui_path
 
@@ -353,7 +353,9 @@ class CraftBrowser(BoxLayout):
             st = g.craft_status(r["id"])
             if st == "locked":
                 continue
-            if self.station and r["station"] != self.station:
+            # v1.0.0.3.4: çalışma masası el (envanter) tariflerini de gösterir
+            if self.station and r["station"] != self.station and not (self.station == "workbench"
+                                                                     and not r["station"]):
                 continue
             if self.compact and not self.station and r["station"]:
                 continue
@@ -429,17 +431,21 @@ class CraftBrowser(BoxLayout):
                                                "yakında" if here else "gerekli")
         why = {"materials": "Malzemeler yetersiz.", "station": "İstasyonun yanına git.",
                "queue": "Üretim kuyruğu dolu."}.get(st, "")
-        self.d_text.text = stn + (("\n[color=ffb070]%s[/color]" % why) if why and st != "station" else "")
+        secs = g.craft_time(r) if hasattr(g, "craft_time") else float(r.get("time", 1.0))
+        tline = "[color=f0c860]Süre: %.1f sn[/color]" % (secs * self.craft_count)
+        self.d_text.text = ((stn + "  ") if stn else "") + tline + (
+            ("\n[color=ffb070]%s[/color]" % why) if why and st != "station" else "")
         self.count_label.text = "%dx" % self.craft_count
         enough = g.rules.get("creative") or g.inventory.has_all(
             {item_id: n * self.craft_count for item_id, n in r["needs"].items()})
-        room = len(g.craft_queue) + self.craft_count <= 5
+        room = len(g.craft_queue) + self.craft_count <= MAX_QUEUE
         self.btn_make.disabled = st not in ("ok", "materials", "queue") or not enough or not room
         self.btn_count_down.disabled = self.craft_count <= 1
-        self.btn_count_up.disabled = self.craft_count >= 5 or len(g.craft_queue) + self.craft_count >= 5
+        self.btn_count_up.disabled = (self.craft_count >= MAX_QUEUE
+                                      or len(g.craft_queue) + self.craft_count >= MAX_QUEUE)
 
     def _set_count(self, count):
-        self.craft_count = max(1, min(5, int(count)))
+        self.craft_count = max(1, min(MAX_QUEUE, int(count)))
         self._detail()
 
     def make(self):

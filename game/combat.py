@@ -183,8 +183,9 @@ class CombatMixin:
         it = self.equipment.get(slot)
         if it and len(it) > 2 and it[2] > 0:
             it[2] = max(0, it[2] - n)
-            if it[2] == 0:
-                self.msg("%s kırıldı! Tamir etmelisin." % ITEMS[it[0]]["name"], 3)
+            if it[2] == 0:                       # v1.0.0.3.4: kırılan ekipman kalıcı olarak silinir
+                self.equipment[slot] = None
+                self.msg("%s kırıldı ve yok oldu!" % ITEMS[it[0]]["name"], 3)
                 self.sound("break")
 
     def _wear_armor(self):
@@ -262,9 +263,8 @@ class CombatMixin:
             self.health.spend(1.0)
             return info.get("tool") is None              # savaş baltası boşta ağaç da kesebilsin
         self.hit_target(tgt, st, info.get("fx"))
-        self.inventory.use_durability(self.hotbar_index)
-        if s[2] <= 0:
-            self.msg("%s kırıldı! Tamir etmelisin." % info["name"], 3)
+        if self.inventory.use_durability(self.hotbar_index):
+            self.msg("%s kırıldı ve yok oldu!" % info["name"], 3)
             self.sound("break")
         if info.get("fx") == "quake":                    # Golem Çekici: çevredekiler de sarsılır
             for a in self.animals.animals:
@@ -350,7 +350,9 @@ class CombatMixin:
         self.projectiles.append({"x": p.x + fx * 14, "y": p.y + fy * 14, "vx": fx * speed, "vy": fy * speed,
                                  "left": st["range"], "st": st, "owner": "player", "kind": info["sub"],
                                  "fx": info.get("fx")})
-        self.inventory.use_durability(self.hotbar_index)
+        if self.inventory.use_durability(self.hotbar_index):
+            self.msg("%s kırıldı ve yok oldu!" % info["name"], 3)
+            self.sound("break")
         p.action_cd = st["cd"] * self.health.effects["cd"]
         self.attack_anim = 0.18
         self.sound("shoot" if info["sub"] != "staff" else "zap")

@@ -857,7 +857,7 @@ class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, Villa
 
     def _wear(self, idx):
         if self.inventory.use_durability(idx):
-            self.msg("%s kırıldı! Yenisini üretmen gerekiyor." % item_name(self.inventory.slots[idx][0]), 3)
+            self.msg("%s kırıldı ve yok oldu! Yenisini üretmen gerekiyor." % item_name(self.inventory.last_broken), 3)
             self.sound("break")
 
     def _tool_power(self, needed):
@@ -1430,10 +1430,16 @@ class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, Villa
         if not self.rules["creative"]:
             for item_id, n in r["needs"].items():
                 self.inventory.remove(item_id, n * count)
-        self.craft_queue.extend([[rid, 0.2 if self.rules["creative"] else float(r.get("time", 1.0))]
-                                 for _ in range(count)])
+        self.craft_queue.extend([[rid, self.craft_time(r)] for _ in range(count)])
         self.sound("craft")
         return True
+
+    def craft_time(self, r):
+        """v1.0.0.3.4: envanterde (el) üretimi en çok 1.5 sn, istasyonda tarifin süresi."""
+        if self.rules["creative"]:
+            return 0.2
+        t = float(r.get("time", 1.0))
+        return min(t, 1.5) if not r.get("station") else t
 
     def cancel_craft(self, index):
         if not 0 <= index < len(self.craft_queue):
@@ -1461,22 +1467,26 @@ class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, Villa
         r = self.recipe_by_id[job[0]]
         info = ITEMS[r["out"]]
         if info["cat"] in ("weapon", "armor", "accessory") or (info.get("durability") and info.get("material")):
-            meta = new_meta(r["out"], rng=self.rng)        # nadirlik ve nitelikler
-            if info.get("bag_slots"):
-                meta["storage"] = [None] * int(info["bag_slots"])
-            left = 0
-            for _ in range(r["n"]):
-                left += self.inventory.add(r["out"], 1, meta=meta)
-            if meta["r"] >= 2:
-                self.journal_event("%s üretildi: %s" % (RARITY[meta["r"]]["name"], info["name"]))
-            drop = [r["out"], 1, meta.get("md", info.get("durability") or 0), meta] if info.get("durability") else \
-                [r["out"], left]
+            left, drops, best = 0, [], 0
+            for _ in range(r["n"]):                          # v1.0.0.3.4: her birime kendi niteliği
+                meta = new_meta(r["out"], rng=self.rng)      # nadirlik ve nitelikler
+                if info.get("bag_slots"):
+                    meta["storage"] = [None] * int(info["bag_slots"])
+                best = max(best, meta["r"])
+                if self.inventory.add(r["out"], 1, meta=meta):
+                    left += 1
+                    drops.append([r["out"], 1, meta.get("md", info.get("durability") or 0), meta]
+                                 if info.get("durability") else [r["out"], 1])
+            if best >= 2:
+                self.journal_event("%s üretildi: %s" % (RARITY[best]["name"], info["name"]))
+            drop = drops
         else:
             left = self.inventory.add(r["out"], r["n"])
-            drop = [r["out"], left]
+            drop = [[r["out"], left]] if left else []
         if left:
             p = self.player
-            self.world.spawn_drop(drop, p.x, p.y, delay=2.5)
+            for d in drop:
+                self.world.spawn_drop(d, p.x, p.y, delay=2.5)
             self.msg("Envanter dolu: %s yere bırakıldı." % item_name(r["out"]), 2.5)
         else:
             self.msg("%s üretildi." % item_name(r["out"]), 1.5)

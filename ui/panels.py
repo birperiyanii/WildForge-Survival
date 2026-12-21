@@ -5,13 +5,14 @@ from kivy.metrics import dp, sp
 from kivy.uix.boxlayout import BoxLayout
 from kivy.uix.button import Button
 from kivy.uix.gridlayout import GridLayout
+from kivy.uix.image import Image
 from kivy.uix.label import Label
 from kivy.uix.modalview import ModalView
 from kivy.uix.scrollview import ScrollView
 from kivy.uix.widget import Widget
 
 from game.items import ITEMS, CATEGORY_NAMES
-from game.recipes import STATIONS
+from game.recipes import STATIONS, MAX_QUEUE
 from game.equipment import RARITY
 from game.game_state import HOTBAR
 from .hud import SlotView, flat_button, PANEL_BORDER, TEXT_LIGHT
@@ -152,7 +153,10 @@ class InventoryPanel(BasePanel):
         put(Label(text="[b]Üretim[/b]", markup=True, color=GOLD_TXT, halign="center", valign="middle"),
             (868, 12, 262, 44), 28)
         from .craftui import CraftBrowser
-        self.craft = put(CraftBrowser(self, compact=True), (768, 62, 463, 468))
+        self.craft = put(CraftBrowser(self, compact=True), (768, 62, 463, 458))
+        # v1.0.0.3.4: üretim kuyruğu çantada da görünür (simge + kalan süre); bitince eşya hemen yuvaya düşer
+        self.q_strip = put(BoxLayout(spacing=4), (768, 524, 463, 30))
+        self._q_sig = None
         self.btn_use = flat_button("Kullan")
         self.btn_use.bind(on_release=self._use)
         self.btn_split = flat_button("Böl", style="wood")
@@ -170,6 +174,41 @@ class InventoryPanel(BasePanel):
             put(b, (768 + i * 236, 620, 228, 50), 19)
         self.design.bind(pos=self._fit, size=self._fit)
         self.refresh()
+        self._tick_ev = Clock.schedule_interval(self._tick, 0.2)
+        self.bind(on_dismiss=lambda *a: self._tick_ev.cancel())
+
+    def _tick(self, dt):
+        """Üretim bitince ya da eşya değişince çanta kendini yeniler (eski: elle kapatıp açmak gerekiyordu,
+        bu yüzden Üret'e tekrar basılıp fazladan üretim yapılıyordu)."""
+        g = self.game
+        sig = (g.inventory.version, tuple(r for r, _ in g.craft_queue),
+               tuple(int(t * 2) for _, t in g.craft_queue[:1]))
+        if sig != self._q_sig:
+            changed = self._q_sig is None or sig[:2] != self._q_sig[:2]
+            self._q_sig = sig
+            if changed:
+                self.refresh()
+            self._draw_queue()
+
+    def _draw_queue(self):
+        g = self.game
+        box = self.q_strip
+        box.clear_widgets()
+        k = getattr(self, "_k", 1.0)
+        if not g.craft_queue:
+            box.add_widget(Label(text="Üretim kuyruğu boş", color=(0.85, 0.78, 0.62, 1), font_size=15 * k,
+                                 halign="left", valign="middle", text_size=(440 * k, 30 * k)))
+            return
+        for i, (rid, t) in enumerate(g.craft_queue[:8]):
+            r = g.recipe_by_id.get(rid)
+            if r:
+                box.add_widget(Image(texture=self.screen.sprites.icon(r["out"]), size_hint_x=None,
+                                     width=28 * k, fit_mode="contain"))
+            if i == 0:
+                box.add_widget(Label(text="[color=f0c860]%.1f sn[/color]" % max(0.0, t), markup=True,
+                                     size_hint_x=None, width=64 * k, font_size=15 * k))
+        box.add_widget(Label(text="%d/%d" % (len(g.craft_queue), MAX_QUEUE), color=(0.85, 0.78, 0.62, 1),
+                             font_size=14 * k))
 
     def _fit(self, *a):
         """Tasarım koordinatlarını pencereye tek ölçekle (orantı bozulmadan) yerleştirir."""
@@ -177,6 +216,7 @@ class InventoryPanel(BasePanel):
         if d.width < 10:
             return
         k = min(d.width / self.DW, d.height / self.DH)
+        self._k = k
         ox = d.x + (d.width - self.DW * k) / 2
         oy = d.y + (d.height - self.DH * k) / 2
         ts = 1.0

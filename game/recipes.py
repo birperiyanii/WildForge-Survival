@@ -49,4 +49,4 @@ RECIPES = [
 ]
 
 RECIPE_BY_ID = {r["id"]: r for r in RECIPES}
-MAX_QUEUE = 5
+MAX_QUEUE = 20                        # v1.0.0.3.4: toplu üretim (eski: 5)

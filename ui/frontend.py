@@ -27,6 +27,7 @@ from ui.sprites import ui_path
 from ui.theme import (IconButton, Plate, WoodSlider, setting_row, title, brand, CREAM, GOLD, MUTED, TITLE_FONT)
 from ui.sidepanel import SidePanel, note
 from ui.theme import ui_k
+from ui.i18n import t
 
 MODE_ICON = {"infinite": "mode2_infinite", "brutal": "mode2_brutal", "peaceful": "mode2_peaceful",
              "apocalypse": "mode2_apocalypse", "creative": "mode2_creative", "custom": "mode2_custom"}
@@ -229,7 +230,7 @@ class MenuScreen(Screen):
                 ("Modlar", "book", lambda *a: app.open_mod_manager(), "wood", ""),
                 ("Ayarlar", "gear2", lambda *a: app.open_settings(self), "wood", ""),
                 ("Oyun Hakkında", "info2", lambda *a: app.goto("about"), "wood", ""))):
-            b = MenuButton(icon, text, plank, badge, size_hint=(None, None))
+            b = MenuButton(icon, t(text), plank, badge, size_hint=(None, None))
             b.bind(on_release=fn)
             self._put(b, (410, 329 + i * 82, 460, 72))
         # sikke marketi (v0.5.1'de onaylandı): menü sütununu bozmamak için sol alt köşede küçük düğme
@@ -839,8 +840,11 @@ class OptionsPanel(SidePanel):
     küçük kırmızı Kapat."""
     TITLE = "Ayarlar"
     TABS = (("general", "Genel", "gear2"), ("video", "Görüntü", "sun"), ("ui", "Arayüz", "layout"),
-            ("look", "Tema ve Doku", "palette"), ("sound", "Ses", "sound"), ("controls", "Dokunmatik", "hand"),
-            ("kbm", "Klavye / Fare", "keyboard"))
+            ("look", "Tema ve Doku", "palette"), ("sound", "Ses", "sound"), ("access", "Erişilebilirlik", "eye"),
+            ("controls", "Dokunmatik", "hand"), ("kbm", "Klavye / Fare", "keyboard"), ("pad", "Kumanda", "target"),
+            ("lang", "Dil", "globe"), ("beta", "Beta", "sparkle"), ("mods", "Modlar", "book"))
+    BETA = (("smooth_cam", "Yumuşak kamera", "Kamera karakteri hafif gecikmeyle, yumuşakça izler."),
+            ("magnet", "Güçlü mıknatıs", "Yerdeki eşyalar iki kat uzaktan çekilir."))
 
     def __init__(self, app, screen=None, **kw):
         self.app = app
@@ -854,13 +858,63 @@ class OptionsPanel(SidePanel):
         if key == "general":
             add(self._choice("Kontrol türü", "input_mode", (("touch", "Dokunmatik"), ("kbm", "Klavye / Fare")),
                              "keyboard", on_change=lambda v: self.refresh()))
+            add(self._toggle("Öğretici mod", "tutorial", "book2"))
             add(self._toggle("Koordinatlar", "show_coords", "coords"))
+            add(note("Öğretici mod açıkken yeni oyunculara ekranın üstünde sırayla kısa görevler gösterilir "
+                     "(hareket, odun toplama, çanta, üretim, inşa, kamp ateşi)."))
             add(note("Klavye / Fare seçilince bütün dokunmatik düğmeler gizlenir; tuşlar Klavye / Fare "
                      "bölümünden değiştirilir."))
         elif key == "sound":
-            add(self._slider("Ses düzeyi", "volume", 0, 1, "sound", fmt=lambda v: "%%%d" % (v * 100)))
+            from game.audio_map import CHANNELS
             add(self._toggle("Sesler", "sound_on", "sound"))
-            add(self._toggle("Ses efektleri: savaş", "sfx_combat", "sword"))
+            add(self._slider("Genel oyun sesi", "volume", 0, 1, "sound", fmt=lambda v: "%%%d" % (v * 100)))
+            icons = {"music": "sparkle", "sfx": "sound", "ambient": "leaf", "blocks": "cube", "hostile": "skull",
+                     "friendly": "paw", "players": "person", "weather": "cloud"}
+            for ch, name in CHANNELS:
+                add(self._slider(name, "vol_" + ch, 0, 1, icons.get(ch, "sound"), fmt=lambda v: "%%%d" % (v * 100)))
+            add(self._toggle("Savaş sesleri", "sfx_combat", "sword"))
+            add(note("Ses efektleri; bloklar, düşman ve dost canlılar ile oyuncu seslerinin hepsini birlikte "
+                     "kısar. Her kanal genel oyun sesiyle çarpılır."))
+        elif key == "access":
+            add(self._toggle("Altyazılar", "subtitles", "chat"))
+            add(note("Altyazılar açıkken oyundaki her ses (ayak, vuruş, yağmur, canlılar…) sağ altta kısa bir "
+                     "açıklama olarak yazılır."))
+            add(self._toggle("Oyun içi efektler", "effects", "sparkle2"))
+            add(self._toggle("Hava durumunu göster", "show_weather", "cloud"))
+            add(note("Efektler kapalıyken parçacık ve kare efektleri çizilmez; hava durumu kapalıyken yağmur, kar, "
+                     "sis, kum ve kül perdesi gizlenir (oyun kuralları değişmez)."))
+        elif key == "pad":
+            self._padbinds(add)
+        elif key == "lang":
+            from ui.i18n import LANGS
+            add(self._choice("Dil", "language", LANGS, "globe"))
+            add(note("Oyunun dili Türkçedir. İngilizce şimdilik ana menü, ayarlar ve oyun içi düğmelerde (beta); "
+                     "yeni diller için çeviri altyapısı hazır. Dil değişince ekranlar yeniden kurulur."))
+        elif key == "beta":
+            add(note("Beta özellikleri erken erişimdir; denemek için aç. Sorun çıkarsa kapatman yeterli."))
+            on_ = set(s.get("beta") or [])
+            for bid, name, desc in self.BETA:
+                b = IconButton("", "Açık" if bid in on_ else "Kapalı", kind="green" if bid in on_ else "wood",
+                               size_hint_x=None, width=dp(130))
+                b.bind(on_release=lambda btn, k=bid: self._toggle_beta(k, btn))
+                r = setting_row(name, Widget(), "sparkle")
+                r.add_widget(b)
+                add(r)
+                add(note(desc))
+        elif key == "mods":
+            add(note("Modlarla kendine özgü bir dünya kurabilirsin. Desteklenen türler: yeni canlı, yeni NPC, yeni "
+                     "boss, doku paketi, arayüz paketi, davranış paketi ve kaynak paketi (eşya ve tarif). Modlar "
+                     "çalıştırılabilir kod içeremez; açık modlar yeni dünyalara uygulanır. Yeni güncellemeleri "
+                     "yayımlamadan önce burada deneyebilirsin."))
+            from game.mods import MOD_KINDS
+            store = self.app.mod_store
+            counts = {}
+            for m in store.installed():
+                counts[MOD_KINDS.get(m.get("kind", "content"))] = counts.get(MOD_KINDS.get(m.get("kind", "content")), 0) + 1
+            add(note("Yüklü: " + (", ".join("%s %d" % (k, n) for k, n in sorted(counts.items())) or "yok")))
+            b = IconButton("book", "Mod Yöneticisini Aç", kind="green", size_hint_y=None, height=dp(52))
+            b.bind(on_release=lambda *a: self.app.open_mod_manager())
+            add(b)
         elif key == "video":
             row = BoxLayout(spacing=dp(6))
             qbtns = {}
@@ -936,6 +990,48 @@ class OptionsPanel(SidePanel):
             msg = ("Düzenleme ekranında tuşları sürükle; seçtiğin tuşu Büyüt/Küçült ile ayarla."
                    if self._in_game() else "Tuş yerleşimi oyun içinde düzenlenir (Duraklat > Ayarlar > Dokunmatik).")
             add(note(msg))
+
+    def _toggle_beta(self, key, btn):
+        on_ = set(self.app.settings.get("beta") or [])
+        on_ ^= {key}
+        self.app.set_setting("beta", sorted(on_))
+        btn.text = "Açık" if key in on_ else "Kapalı"
+        btn.restyle("green" if key in on_ else "wood")
+
+    def _padbinds(self, add):
+        """Kumanda: aç/kapa ve tuş atama (dokun, sonra kumandada yeni tuşa bas)."""
+        from ui.gamepad import PAD_ACTIONS, pad_bindings, pad_label
+        add(self._toggle("Kumanda desteği", "gamepad", "target"))
+        add(note("Bluetooth ya da USB kumanda bağlanınca sol çubuk / yön tuşları yürütür. Bir eyleme dokun, "
+                 "sonra kumandada yeni tuşuna bas."))
+        pb = pad_bindings(self.app.settings)
+        grid = GridLayout(cols=2, spacing=dp(5), size_hint_y=None, height=dp(((len(PAD_ACTIONS) + 1) // 2) * 46))
+        grid.search_text = "kumanda gamepad " + " ".join(n for _, n in PAD_ACTIONS)
+        self.pad_btns = {}
+        for act, name in PAD_ACTIONS:
+            b = IconButton("", "%s:  %s" % (name, pad_label(pb[act])), kind="wood")
+            b.bind(on_release=lambda btn, a=act, n=name: self._padrebind(a, n, btn))
+            grid.add_widget(b)
+            self.pad_btns[act] = b
+        add(grid)
+        rs = IconButton("back", "Kumanda tuşlarını varsayılana döndür", kind="wood", size_hint_y=None, height=dp(46))
+        rs.bind(on_release=lambda *a: (self.app.set_setting("padbinds", {}), self.refresh()))
+        add(rs)
+
+    def _padrebind(self, act, name, btn):
+        gs = self.app.game_screen
+        btn.text = "%s:  kumandada bir tuşa bas..." % name
+        btn.restyle("green")
+
+        def done(button):
+            pb = dict(self.app.settings.get("padbinds") or {})
+            for a2, b2 in list(pb.items()):
+                if b2 == button:
+                    pb.pop(a2)
+            pb[act] = int(button)
+            self.app.set_setting("padbinds", pb)
+            self.refresh()
+        gs.pad.capture = done
 
     def _grid_choice(self, label, key, opts, icon, cols, cur, on_pick):
         """Çok seçenekli ayar: başlık satırı + ızgara düğmeler (dar ekranda sığar)."""

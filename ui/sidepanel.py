@@ -18,6 +18,7 @@ from kivy.uix.widget import Widget
 from ui.hud import panel_bg, PANEL_BORDER
 from ui.sprites import ui_path
 from ui.theme import IconButton, title, CREAM, MUTED
+from ui.i18n import t
 
 CLOSE_SIZE = 46          # dp: küçük kare Kapat düğmesi (ekranda yer kaplamasın)
 
@@ -83,7 +84,7 @@ class SidePanel(ModalView):
         self.query = ""
         self._search_ev = None
         root = BoxLayout(orientation="vertical", padding=(dp(22), dp(12), dp(22), dp(16)), spacing=dp(8))
-        self.head = header_row(self.TITLE, self.dismiss, self._on_search if self.SEARCH else None)
+        self.head = header_row(t(self.TITLE), self.dismiss, self._on_search if self.SEARCH else None, t("Ara…"))
         root.add_widget(self.head)
         body = BoxLayout(spacing=dp(10))
         menu_sv = ScrollView(do_scroll_x=False, bar_width=dp(4), size_hint_x=self.MENU_W)
@@ -108,7 +109,7 @@ class SidePanel(ModalView):
         self.add_widget(root)
         self.tab_btns = {}
         for key, name, icon in self.TABS:
-            b = IconButton(icon, name, kind="wood", size_hint_y=None, height=dp(48))
+            b = IconButton(icon, t(name), kind="wood", size_hint_y=None, height=dp(48))
             b.bind(on_release=lambda btn, k=key: self.show(k))
             self.menu.add_widget(b)
             self.tab_btns[key] = b
@@ -125,7 +126,7 @@ class SidePanel(ModalView):
             self.head.search.text = ""          # sekme değişince arama temizlenir
         for k, b in self.tab_btns.items():
             b.restyle("green" if k == key else "wood")
-        self.sub.text = next((n for k, n, _ in self.TABS if k == key), "")
+        self.sub.text = t(next((n for k, n, _ in self.TABS if k == key), ""))
         self.body.clear_widgets()
         self.build_tab(key, self.body.add_widget)
         self.scroll.scroll_y = 1
@@ -156,9 +157,10 @@ class SidePanel(ModalView):
             hits = [r for r in rows if q in (getattr(r, "search_text", "") or "").lower()]
             if not hits:
                 continue
-            self.body.add_widget(Label(text="[b]%s[/b]" % name, markup=True, color=(1, 0.86, 0.45, 1),
-                                       size_hint_y=None, height=dp(26), halign="left",
-                                       text_size=(dp(500), None)))
+            hd = Label(text="[b]%s[/b]" % t(name), markup=True, color=(1, 0.86, 0.45, 1),
+                       size_hint_y=None, height=dp(26), halign="left", valign="middle")
+            hd.bind(size=lambda l, s_: setattr(l, "text_size", s_))
+            self.body.add_widget(hd)
             for r in hits:
                 self.body.add_widget(r)
                 found += 1

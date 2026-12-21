@@ -199,6 +199,9 @@ class WorldView(Widget):
         self.dark_rect.size = self.size
         self.flash_rect.size = self.size
 
+    show_weather = True          # v1.0.0.3.4 Erişilebilirlik: hava durumunu gizle
+    show_effects = True          # v1.0.0.3.4 Erişilebilirlik: oyun içi efektler (parçacık, kare efektleri)
+
     def set_options(self, fov=1.0, brightness=1.0, quality="medium"):
         """Ayarlar: görüş alanı (yakınlaştırma), parlaklık, görüntü kalitesi."""
         self.fov = float(fov)
@@ -237,8 +240,14 @@ class WorldView(Widget):
         p = g.player
         z = self.zoom
         vw, vh = self.width / z, self.height / z
-        self.cam_x = round((p.x - vw / 2) * z) / z
-        self.cam_y = round((p.y - vh / 2) * z) / z
+        tx_, ty_ = p.x - vw / 2, p.y - vh / 2
+        if getattr(self, "smooth_cam", False) and getattr(self, "_cam_f", None) is not None and \
+                abs(self._cam_f[0] - tx_) < vw and abs(self._cam_f[1] - ty_) < vh:
+            fx_, fy_ = self._cam_f                     # v1.0.0.3.4 beta: yumuşak kamera
+            tx_, ty_ = fx_ + (tx_ - fx_) * 0.16, fy_ + (ty_ - fy_) * 0.16
+        self._cam_f = (tx_, ty_)
+        self.cam_x = round(tx_ * z) / z
+        self.cam_y = round(ty_ * z) / z
         self.scale.x = self.scale.y = z
         self.trans.x = -self.cam_x
         self.trans.y = -self.cam_y
@@ -426,9 +435,9 @@ class WorldView(Widget):
             if tex is not None:
                 w_, h_ = tex.width * PS / self._dk(tex), tex.height * PS / self._dk(tex)
                 xp.draw(tex, pr["x"] - w_ / 2, pr["y"] - h_ / 2, w_, h_, (1, 1, 1, 1), flip=pr["vx"] < 0)
-        for x, y, _, _, life, col in g.particles:
+        for x, y, _, _, life, col in (g.particles if self.show_effects else ()):
             xp.draw(sp.white, x - 1.5, y - 1.5, 3, 3, (col[0], col[1], col[2], min(1, life * 3)))
-        for kind, x, y, t, sc in getattr(g, "fx_anims", ()):          # kare animasyonlu efektler
+        for kind, x, y, t, sc in (getattr(g, "fx_anims", ()) if self.show_effects else ()):  # kare animasyonlu efektler
             dur = g.FX_DUR.get(kind, 0.5)
             tex = sp.tex.get("fxa_%s_%d" % (kind, min(5, int(t / dur * 6))))
             if tex is not None:
@@ -822,7 +831,7 @@ class WorldView(Widget):
     def _draw_rain(self, g):
         rp = self.rain_pool
         rp.begin()
-        r = g.health.rain
+        r = g.health.rain if self.show_weather else 0
         if r > 0 and not (hasattr(g, "snowing") and g.snowing()):
             t = g.play_time
             W, H = self.width, self.height
@@ -871,6 +880,8 @@ class WorldView(Widget):
             if g.world.tile_at(int(p.x // 32), int(p.y // 32)) == GAS_FLOOR:     # gazın içinde: yeşil pus
                 pulse = 0.12 + 0.05 * math.sin(t * 3)
                 rp.draw(white, 0, 0, W, H, (0.45, 0.7, 0.15, pulse))
+        if not self.show_weather:
+            return
         if fx["fog"] > 1.0:                                           # v0.5.0 sis olayı: görüş azalır
             rp.draw(white, 0, 0, W, H, (0.82, 0.86, 0.86, min(0.45, 0.2 * (fx["fog"] - 1.0))))
         if fx["fog"] > 0.01:

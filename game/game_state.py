@@ -113,6 +113,8 @@ class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, Villa
         self._init_villages()
         self._init_pets()
         self._init_layer_runtimes()
+        from .tutorial import Tutorial
+        self.tutorial = Tutorial()
         self.fishing = None
         self._init_v050()
         from .modes import START_KITS                # v0.5.1 dünya özelleştirmesi: başlangıç seti ve sikke
@@ -624,7 +626,8 @@ class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, Villa
                 continue
             dx, dy = p.x - d["x"], p.y - d["y"]
             dist2 = dx * dx + dy * dy
-            if dist2 > 80 * 80:
+            reach = 160 if getattr(self, "beta_magnet", False) else 80        # v1.0.0.3.4 beta: güçlü mıknatıs
+            if dist2 > reach * reach:
                 continue
             if inv.space_for(d["item"]) <= 0 or ("dur" in d and inv.free_slots() == 0):
                 if dist2 < 26 * 26 and not d.get("warned"):
@@ -1320,6 +1323,8 @@ class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, Villa
         self.msg("%s yerleştirildi." % item_name(it), 1.5)
         self.sound("place")
         self.note_build(kind, tx, ty)
+        if kind == "campfire":
+            self.tutorial.flag("fire")
         return True
 
     def drop_slot(self, idx, n=1):
@@ -2175,6 +2180,7 @@ class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, Villa
             "mode": self.mode,
             "options": self.options,
             "mods": self.mods,
+            "tutorial": self.tutorial.to_save(),
             "world_name": self.world_name,
             "journal": self.journal_dump(),
             "player": self.player.to_dict(),
@@ -2223,6 +2229,8 @@ class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, Villa
             g.mode = "infinite"          # v0.1.0 ve öncesi: "infinite_survival"
         g.options = dict(data.get("options", {}))
         g._set_mods(data.get("mods", {}))
+        from .tutorial import Tutorial
+        g.tutorial = Tutorial(data.get("tutorial"))
         g.rules = rules_for(g.mode, g.options)
         g.creative_load(data.get("creative_state") if g.rules.get("creative") else None)
         g.world_name = data.get("world_name") or "Dünya %d" % (g.seed % 10000)

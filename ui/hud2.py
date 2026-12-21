@@ -135,7 +135,7 @@ class StatIcons(Widget):
         s = min(rh * 0.92, self.width / 10.6)
         mode = getattr(self, "mode", "icons")
         cols = {"health": (0.86, 0.2, 0.22), "hunger": (0.92, 0.55, 0.18), "thirst": (0.25, 0.55, 0.95),
-                "stamina": (0.95, 0.8, 0.2)}
+                "stamina": (1.0, 0.9, 0.12)}
         with self.canvas.before:
             for r, key in enumerate(self.ROWS):
                 tex = self.sp.hud[key]
@@ -175,13 +175,15 @@ class StatIcons(Widget):
                     Rectangle(texture=tex, pos=(x + s * 0.06, y - s * 0.06), size=(s, s))
                     Color(0.28, 0.22, 0.2, 0.9)
                     Rectangle(texture=tex, pos=(x, y), size=(s, s))
+                    # v1.0.0.3.4: enerji parlak sarı (dolu/boş farkı belli olsun), diğerleri kendi rengi
+                    fc = (1.0, 0.93, 0.2, 1) if key == "stamina" else (1, 1, 1, 1)
                     if full:
-                        Color(1, 1, 1, 1)
+                        Color(*fc)
                         Rectangle(texture=tex, pos=(x, y), size=(s, s))
                     elif half:
                         u, v = tex.uvpos
                         uw, vh = tex.uvsize
-                        Color(1, 1, 1, 1)
+                        Color(*fc)
                         Rectangle(texture=tex, pos=(x, y), size=(s / 2, s),
                                   tex_coords=(u, v, u + uw / 2, v, u + uw / 2, v + vh, u, v + vh))
             # sıcaklık

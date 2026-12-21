@@ -210,7 +210,9 @@ class WoodSlider(Slider):
 def setting_row(label, widget, icon=None, value_text=None, height=50):
     """Ayar satırı: [ikon] Etiket ............ denetim [değer]"""
     row = BoxLayout(size_hint_y=None, height=dp(height), spacing=dp(10), padding=(dp(6), 0))
-    row.search_text = label                      # v1.0.0.3.4: Ayarlar araması
+    from ui.i18n import t as _t
+    row.search_text = label + " " + _t(label)    # v1.0.0.3.4: Ayarlar araması (her iki dilde)
+    label = _t(label)
     if icon:
         ic = Widget(size_hint_x=None, width=dp(30))
         with ic.canvas:
@@ -219,7 +221,7 @@ def setting_row(label, widget, icon=None, value_text=None, height=50):
         ic.bind(pos=lambda w, v, r=r: setattr(r, "pos", (w.x, (w.y + w.height / 2.0) - dp(14))),
                 size=lambda w, v, r=r: setattr(r, "size", (dp(28), dp(28))))
         row.add_widget(ic)
-    lb = Label(text=label, size_hint_x=0.36, halign="left", valign="middle", color=CREAM, font_size=sp(15))
+    lb = Label(text=label, size_hint_x=0.42, halign="left", valign="middle", color=CREAM, font_size=sp(15))
     lb.bind(size=lambda l, s: setattr(l, "text_size", s))
     row.add_widget(lb)
     row.add_widget(widget)

@@ -104,6 +104,8 @@ class WildfireMixin:
         return True
 
     def _fire_spread(self, o):
+        if not self.rules.get("fire_spread", True):     # v1.0.0.3.4 dünya kuralı
+            return
         w = self.world
         cand = []
         for y in range(o["ty"] - SPREAD_R, o["ty"] + SPREAD_R + 1):
@@ -153,3 +155,71 @@ class WildfireMixin:
             st = self._fire_state()
             st["burn"] = {k: float(v) for k, v in d.get("burn", {}).items()}
             st["recover"] = {k: v for k, v in d.get("recover", {}).items() if isinstance(v, dict)}
+
+
+# ---------------------------------------------------------------------- v1.0.0.3.4 TNT
+TNT_FUSE = 3.0
+TNT_R = 2                     # karo yarıçapı
+
+
+class TntMixin:
+    def ignite_tnt(self, obj):
+        if obj["state"] == "lit":
+            return False
+        obj["state"] = "lit"
+        obj["data"]["fuse"] = TNT_FUSE
+        self.world.mark_changed(obj)
+        self.world.__dict__.setdefault("tnt_lit", set()).add(obj["id"])
+        self.msg("Fitil yandı! Uzaklaş.", 2.5)
+        if hasattr(self, "sound"):
+            self.sound("fire")
+        return True
+
+    def update_tnt(self, dt):
+        w = self.world
+        ids = w.__dict__.get("tnt_lit")
+        if not ids:
+            return
+        for oid in list(ids):
+            o = w.objects.get(oid)
+            if o is None or o["kind"] != "tnt":
+                ids.discard(oid)
+                continue
+            o["data"]["fuse"] = o["data"].get("fuse", TNT_FUSE) - dt
+            if o["data"]["fuse"] <= 0:
+                ids.discard(oid)
+                self.explode_tnt(o)
+
+    def explode_tnt(self, o):
+        w = self.world
+        cx, cy = (o["tx"] + 0.5) * TILE, (o["ty"] + 0.5) * TILE
+        w.remove_object(o)
+        self.burst(cx, cy, (1.0, 0.55, 0.15), 14)
+        self.burst(cx, cy, (0.35, 0.33, 0.3), 10)
+        if hasattr(self, "sound"):
+            self.sound("crumble")
+        rad = TNT_R * TILE + 10
+        for a in list(self.animals.animals):
+            if a.alive and math.hypot(a.x - cx, a.y - cy) < rad:
+                self.animals.hit(a, 35)
+        p = self.player
+        if math.hypot(p.x - cx, p.y - cy) < rad:
+            p.damage(30, "TNT patlaması")
+        if not self.rules.get("tnt", True):          # dünya kuralı kapalı: çevre kırılmaz
+            return
+        from .world import STRUCTURES
+        for ty in range(o["ty"] - TNT_R, o["ty"] + TNT_R + 1):
+            for tx in range(o["tx"] - TNT_R, o["tx"] + TNT_R + 1):
+                if (tx - o["tx"]) ** 2 + (ty - o["ty"]) ** 2 > TNT_R * TNT_R + 1:
+                    continue
+                for getter in (w.obj_at, w.roof_at, w.floor_at):
+                    n = getter(tx, ty)
+                    if n is None or n["kind"].startswith("v_"):
+                        continue
+                    if n["kind"] == "tnt":
+                        self.ignite_tnt(n)
+                        n["data"]["fuse"] = 0.4      # zincirleme patlama
+                        continue
+                    if n["kind"] in STRUCTURES or n["kind"] in ("rock", "boulder", "stump", "tree") or \
+                            n["kind"].startswith("ore_") or self.rng.random() < 0.8:
+                        w.remove_object(n)

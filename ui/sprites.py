@@ -317,6 +317,8 @@ class Sprites:
             return self.tex.get(k + "_" + (obj["state"] or "berries")) or self.tex["bush_berries"]
         if k == "mushroom" and obj["data"].get("toxic"):
             return self.tex["mushroom_toxic"]
+        if k == "tnt":                               # v1.0.0.3.4: yanan fitil yanıp söner
+            return self.tex["tnt_lit" if obj.get("state") == "lit" and int(t * 8) % 2 else "tnt"]
         if k == "campfire":
             if obj["state"] == "lit":
                 return self.tex["campfire_lit2" if int(t * 6) % 2 else "campfire_lit"]

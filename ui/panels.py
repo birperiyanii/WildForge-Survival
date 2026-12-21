@@ -966,7 +966,8 @@ class DeathPanel(ModalView):
         else:
             title, rtxt = "Öldün", "Mod: %s" % mname
             lines = ("%s modundasın." % mname, "Ölüm nedeni: %s" % (g.death_cause or "Bilinmeyen"),
-                     "Envanterin ve dünyan korunuyor.")
+                     "Envanterin ve dünyan korunuyor." if g.rules.get("keep_inventory", True)
+                     else getattr(g, "corpse_note", "Eşyaların ölüm yerinde."))
         self.title_lbl = place(Label(text=title, font_name=TITLE_FONT, font_size=46 * k, color=(0xB8 / 255., 0x2B / 255., 0x22 / 255., 1),
                                      outline_width=max(2, int(3 * k)), outline_color=(0x24 / 255., 0x0B / 255., 0x08 / 255., 1),
                                      halign="center", valign="middle", shorten=True), 212, 142, 856, 78)
@@ -1019,12 +1020,14 @@ class DeathPanel(ModalView):
                               (358 if over else 256), 436, (660 if over else 768), 44)
         self.best_lbl.text_size = self.best_lbl.size
         # düğmeler
-        if over:
-            nb = place(IconButton("dash", "Yeni Koşu", kind="green"), 248, 494, 374, 78)
+        if over:                                     # v1.0.0.3.4: + hayalet olarak seyirci
+            nb = place(IconButton("dash", "Yeni Koşu", kind="green"), 248, 494, 248, 78)
             nb.bind(on_release=lambda *a: self._new_run())
-            mb = place(IconButton("house", "Ana Menü", kind="red"), 658, 494, 374, 78)
+            gb = place(IconButton("eye", "Hayalet Ol", kind="wood"), 516, 494, 248, 78)
+            gb.bind(on_release=lambda *a: self._ghost())
+            mb = place(IconButton("house", "Ana Menü", kind="red"), 784, 494, 248, 78)
             mb.bind(on_release=lambda *a: self._go())
-            self.btn_new_run = nb
+            self.btn_new_run, self.btn_ghost = nb, gb
         else:
             rb = place(IconButton("sprout", "Yeniden Doğ", kind="green"), 248, 494, 248, 78)
             rb.bind(on_release=lambda *a: self._go())
@@ -1048,6 +1051,11 @@ class DeathPanel(ModalView):
         best = max(cur, int(g.__dict__.get("stats", {}).get("best_life", 0)))
         return "Mevcut Koşu: %d gün   [color=8c6842]|[/color]   En İyi Koşu: %d gün (%s)" % (
             cur, best, g.world_name or "Dünya")
+
+    def _ghost(self):
+        """v1.0.0.3.4 Acımasız: dünyada hayalet olarak, yalnız seyirci dolaş (hiçbir şey değiştirilemez)."""
+        self.game.become_ghost()
+        self.dismiss()
 
     def _new_run(self):
         opts = {k: v for k, v in (self.game.options or {}).items() if not k.startswith("_")}

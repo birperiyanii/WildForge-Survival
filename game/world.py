@@ -82,6 +82,7 @@ for _vk in ("v_house", "v_barn", "v_tower", "v_well", "v_oasis_well", "v_stall",
             "v_brazier", "v_glowtotem", "v_station", "v_fence", "v_lamp", "v_banner", "v_block"):
     OBJ_SPECS[_vk] = {"hp": 999, "block": True}
 OBJ_SPECS["v_crop"] = {"hp": 999, "block": False}
+OBJ_SPECS["tnt"] = {"hp": 4, "block": True}         # v1.0.0.3.4
 # v0.5.0: tarla, kazı alanı, mutfak, sergi, dekor, kamp, su araçları, meteor
 OBJ_SPECS.update({
     "farmland": {"hp": 4, "block": False, "floor": True}, "rug": {"hp": 4, "block": False, "floor": True},
@@ -101,7 +102,7 @@ for _k, _n in NATURE.items():
 STRUCTURES = {"campfire", "wood_floor", "wood_wall", "wood_door", "chest", "workbench",
               "wood_roof", "bed", "table", "chair", "shelf", "lamp", "rail", "minecart", "rail_stop",
               "spike_trap", "bear_trap", "pressure_plate", "mech_door",
-              "wood_fence", "feeder", "water_trough", "pet_bed"} | set(_equipment.STATION_DEFS) | V050_STRUCTS
+              "wood_fence", "feeder", "water_trough", "pet_bed", "tnt"} | set(_equipment.STATION_DEFS) | V050_STRUCTS
 ROTATABLE = {"wood_wall", "wood_door", "bed"}
 # v1.0.0.3.4: mobilyalar da döndürülebilir (yönü değişir, ayna görünüm)
 FLIP_ROTATABLE = {"table", "chair", "shelf", "chest", "workbench", "feeder", "water_trough", "pet_bed", "lamp"}

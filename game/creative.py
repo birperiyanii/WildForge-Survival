@@ -680,6 +680,57 @@ class CreativeMixin:
         self.weather_override = wid
         return True
 
+    # ------------------------------------------------------------ v1.0.0.3.4 Gerçekliği değiştir (her mod)
+    def reality_allowed(self):
+        return self.mode != "brutal" and not getattr(self, "is_client", False) and not getattr(self, "ghost", False)
+
+    def reality_set_spawn(self):
+        """Dünya doğma noktası oyuncunun bulunduğu yere taşınır (yatak doğma noktası bırakılır)."""
+        if getattr(self, "depth", 0) > 0:
+            self.msg("Doğma noktası yalnızca yüzeyde ayarlanır.", 2)
+            return False
+        p = self.player
+        self.custom_spawn = (round(p.x, 1), round(p.y, 1))
+        self.spawn_bed = None
+        self.msg("Dünya doğma noktası buraya ayarlandı.", 2.5)
+        return True
+
+    def reality_teleport(self, tx, ty):
+        """İşaretli bir konuma (karo) ışınlan; yakında boş bir yer aranır."""
+        from .config import TILE
+        w = self.world
+        p = self.player
+        for r in range(0, 6):
+            for dx in range(-r, r + 1):
+                for dy in range(-r, r + 1):
+                    if max(abs(dx), abs(dy)) != r:
+                        continue
+                    x, y = (tx + dx + 0.5) * TILE, (ty + dy + 0.5) * TILE
+                    w.ensure_chunks(x, y, 1, 3, budget=9)
+                    if not w.collides(x, y, p.radius):
+                        p.x, p.y = x, y
+                        self.ride = None
+                        self.msg("Işınlandın.", 1.5)
+                        return True
+        self.msg("Orada duracak boş yer yok.", 2)
+        return False
+
+    def reality_set_time(self, preset):
+        return self.creative_set_time(preset)
+
+    def reality_set_weather(self, wid):
+        ok = self.creative_set_weather(wid)
+        if ok:
+            from .seasons import WEATHER, CREATIVE_WEATHER
+            nm = "Doğal akış" if wid is None else ("Açık hava" if wid == "" else
+                                                   (WEATHER.get(wid) or CREATIVE_WEATHER.get(wid))["name"])
+            self.msg("Hava: %s" % nm, 1.8)
+        return ok
+
+    def reality_lock_day(self, on):
+        """Gündüz/gece döngüsünü kilitle: zaman o anki saatte durur."""
+        return self.creative_set_time("freeze" if on else "normal")
+
     # ------------------------------------------------------------ uçuş
     def creative_toggle_fly(self):
         self.fly = not getattr(self, "fly", False)
@@ -690,13 +741,16 @@ class CreativeMixin:
     def creative_save(self):
         return {"time_frozen": bool(getattr(self, "time_frozen", False)),
                 "weather_override": getattr(self, "weather_override", None),
-                "fly": bool(getattr(self, "fly", False))}
+                "fly": bool(getattr(self, "fly", False)),
+                "custom_spawn": list(self.custom_spawn) if getattr(self, "custom_spawn", None) else None}
 
     def creative_load(self, d):
         d = d or {}
         self.time_frozen = bool(d.get("time_frozen"))
         self.weather_override = d.get("weather_override")
-        self.fly = bool(d.get("fly"))
+        self.fly = bool(d.get("fly")) and self.rules.get("creative", False)
+        cs = d.get("custom_spawn")
+        self.custom_spawn = (float(cs[0]), float(cs[1])) if isinstance(cs, (list, tuple)) and len(cs) == 2 else None
 
 
 BIOME_GROUND = {"green_forest": GRASS, "meadow": MEADOW, "dense_forest": FOREST, "desert": SAND, "snowy_forest": SNOW,

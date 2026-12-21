@@ -713,7 +713,12 @@ class GameScreen(Screen):
                         "when": int(time.time())})
                     self.app.store.delete(self.world_id)     # Acımasız: dünya silinir
                     self.world_id = None
-                self.open_panel(DeathPanel(self))
+                if not g.game_over and g.rules.get("instant_respawn"):
+                    g.respawn()                              # v1.0.0.3.4 dünya kuralı: hemen yeniden doğ
+                    if getattr(g, "corpse_note", None):
+                        g.msg(g.corpse_note, 4)
+                else:
+                    self.open_panel(DeathPanel(self))
             elif g.open_campfire is not None:
                 self.open_panel(CampfirePanel(self, g.open_campfire))
             elif g.open_chest is not None:

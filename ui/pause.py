@@ -456,9 +456,15 @@ class PauseMenu(RefPanel):
                    (491, 186, 406, 155) if client else (491, 186, 406, 122))
         cont.bind(on_release=lambda *a: self.dismiss())
         self.btn_continue = cont
+        real = not client and g.reality_allowed()          # v1.0.0.3.4 Gerçekliği Değiştir
         st_ = put(PButton("wood", "gear2", "Ayarlar", 27, 34),
-                  (491, 357, 406, 115) if client else (491, 324, 406, 72))
+                  (491, 357, 406, 115) if client else (491, 324, 199 if real else 406, 72))
         st_.bind(on_release=lambda *a: self._run(lambda: screen.app.open_settings_panel(screen)))
+        if real:
+            rb = put(PButton("blue", "globegear", "Gerçekliği Değiştir", 18, 30, lay="stack"), (698, 324, 199, 72))
+            rb.bind(on_release=lambda *a: self._run(lambda: screen.open_panel(__import__(
+                "ui.reality", fromlist=["RealityPanel"]).RealityPanel(screen))))
+            self.btn_reality = rb
         if not client:
             can_load = g.mode != "brutal" and sess is None
             sv = put(PButton("wood", "save2", "Kaydet", 21, 36, lay="stack"),

@@ -755,6 +755,8 @@ class WorldView(Widget):
         blink = p.invuln > 0 and int(p.invuln * 8) % 2 == 0
         rgba = (1, 0.6, 0.6, 1) if p.hurt_flash > 0 else (1, 1, 1, 0.5 if blink else 1)
         g = p if remote else self.game          # uzak oyuncu: kendi eşyası/ekipmanı (RemoteAvatar)
+        if not remote and getattr(self.game, "ghost", False):
+            rgba = (0.78, 0.9, 1.0, 0.42)        # v1.0.0.3.4 Acımasız hayalet seyirci
         if remote:
             rgba = (0.75, 0.88, 1.0, 0.45) if not p.connected else ((1, 0.6, 0.6, 1) if p.hurt_flash > 0
                                                                      else (0.92, 0.97, 1.0, 1))

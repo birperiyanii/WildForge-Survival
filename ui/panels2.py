@@ -4,6 +4,8 @@ from kivy.graphics import Color, Rectangle
 from kivy.graphics.texture import Texture
 from kivy.metrics import dp, sp
 from kivy.uix.boxlayout import BoxLayout
+from kivy.uix.button import Button
+from kivy.uix.modalview import ModalView
 from kivy.uix.gridlayout import GridLayout
 from kivy.uix.label import Label
 from kivy.uix.scrollview import ScrollView
@@ -39,6 +41,69 @@ MARKER_COLORS = {"cave_entrance": (0.75, 0.55, 0.3, 1), "cave_hole": (0.55, 0.4,
                  "custom": (1, 1, 1, 1)}
 CUSTOM_MARKER_COLORS = ((1.0, 1.0, 1.0, 1), (1.0, 0.3, 0.25, 1), (0.3, 0.75, 1.0, 1),
                         (0.35, 0.95, 0.45, 1), (1.0, 0.75, 0.2, 1), (0.85, 0.45, 1.0, 1))
+
+
+MARKER_ICONS = ("flag", "house", "pin", "chest", "cave", "skull", "heart", "sparkle", "pickaxe", "fish")
+
+
+class MarkerEditPopup(ModalView):
+    """v1.0.0.3.4: haritadaki işarete ad, renk ve simge verilir."""
+
+    def __init__(self, marker, on_done, **kw):
+        from ui.theme import IconButton, title
+        from kivy.uix.textinput import TextInput
+        from ui.sidepanel import close_button
+        super().__init__(size_hint=(None, None), size=(dp(560), dp(330)), auto_dismiss=False,
+                         background=ui_path("ui_panel_wood"), border=(24, 24, 24, 24), **kw)
+        self.marker, self.on_done = marker, on_done
+        box = BoxLayout(orientation="vertical", padding=dp(16), spacing=dp(8))
+        head = BoxLayout(size_hint_y=None, height=dp(46))
+        head.add_widget(title("İşareti Düzenle", 20))
+        head.add_widget(close_button(self._save))
+        box.add_widget(head)
+        self.name_in = TextInput(text=marker.get("label", ""), multiline=False, size_hint_y=None, height=dp(42),
+                                 font_size=sp(16), background_normal=ui_path("ui_input"),
+                                 background_active=ui_path("ui_input"), foreground_color=(1, 0.95, 0.85, 1))
+        box.add_widget(self.name_in)
+        crow = BoxLayout(size_hint_y=None, height=dp(46), spacing=dp(6))
+        self.col_btns = []
+        for i, c in enumerate(CUSTOM_MARKER_COLORS):
+            b = Button(background_normal="", background_color=c, text="✓" if list(c) == list(marker.get("color", ()))
+                       else "", color=(0, 0, 0, 1), bold=True)
+            b.bind(on_release=lambda btn, cc=c: self._color(cc))
+            crow.add_widget(b)
+            self.col_btns.append((b, c))
+        box.add_widget(crow)
+        grid = GridLayout(cols=5, spacing=dp(6), size_hint_y=None, height=dp(100))
+        self.ic_btns = {}
+        for ic in MARKER_ICONS:
+            b = IconButton(ic, "", kind="green" if marker.get("icon") == ic else "wood")
+            b.set_show("icon")
+            b.bind(on_release=lambda btn, ii=ic: self._icon(ii))
+            grid.add_widget(b)
+            self.ic_btns[ic] = b
+        box.add_widget(grid)
+        ok = IconButton("check", "Kaydet", kind="green", size_hint_y=None, height=dp(46))
+        ok.bind(on_release=lambda *a: self._save())
+        box.add_widget(ok)
+        self.add_widget(box)
+
+    def _color(self, c):
+        self.marker["color"] = list(c)
+        for b, cc in self.col_btns:
+            b.text = "✓" if cc == c else ""
+
+    def _icon(self, ic):
+        self.marker["icon"] = ic
+        for k, b in self.ic_btns.items():
+            b.restyle("green" if k == ic else "wood")
+
+    def _save(self):
+        name = "".join(ch for ch in self.name_in.text if ch.isprintable()).strip()[:24]
+        if name:
+            self.marker["label"] = name
+        self.dismiss()
+        self.on_done()
 
 
 class MapView(Widget):
@@ -202,6 +267,9 @@ class MapPanel(RefPanel):
         self.btn_mark.bind(on_release=lambda *a: self._mark_button())
         self.btn_erase = put(PButton("wood", "eraser", "İşaret Sil", 19, 26), (xs[5], 645, 157, 53))
         self.btn_erase.bind(on_release=lambda *a: self.set_mode("erase"))
+        if self.game.rules.get("creative") and not getattr(self.game, "is_client", False):
+            self.btn_tp = put(PButton("blue", "dash", "Işınlan", 19, 26), (xs[6], 645, 157, 53))
+            self.btn_tp.bind(on_release=lambda *a: self.set_mode("tp"))   # v1.0.0.3.4 Yaratıcı ışınlanma
         self.put_close()
         # lejant: renkli işaret + ad, aralarında nokta (görseldeki sıra ve renkler)
         items = (((0.91, 0.35, 0.31, 1), "Sen", True), ((0.96, 0.75, 0.3, 1), "Arkadaşın", True),
@@ -352,6 +420,10 @@ class MapPanel(RefPanel):
         self.mode = None if self.mode == mode else mode
         self._style(self.btn_mark, "blue" if self.mode == "mark" else "green")
         self._style(self.btn_erase, "blue" if self.mode == "erase" else "wood")
+        if hasattr(self, "btn_tp"):
+            self._style(self.btn_tp, "green" if self.mode == "tp" else "blue")
+            if self.mode == "tp":
+                self.status.text = "Işınlanmak istediğin yere dokun."
         self._draw()
 
     def _mark_button(self):
@@ -388,10 +460,18 @@ class MapPanel(RefPanel):
                 marker["active"] = True
                 g.active_marker = marker
                 g.msg("Haritaya işaret bırakıldı (X %d, Y %d)." % self._rel(tx, ty), 2)
+                MarkerEditPopup(marker, self._draw).open()     # v1.0.0.3.4: ad, renk, simge
             self.mode = None
             self.btn_mark.text = self.btn_mark.lbl.text = "İşaret Koy"
             self.btn_mark.lbl.color = (0.96, 0.86, 0.72, 1)
             self.set_mode(None) if False else self._refresh_mode()
+        elif self.mode == "tp":                      # v1.0.0.3.4 Yaratıcı: haritadan ışınlan
+            self.mode = None
+            self._refresh_mode()
+            if self.layer == getattr(g, "depth", 0) and g.reality_teleport(tx, ty):
+                self.dismiss()
+                return
+            self.status.text = "Yalnızca bulunduğun katmanda ışınlanabilirsin."
         elif self.mode == "erase":
             best, bd = None, None
             for m in g.map_markers:
@@ -424,6 +504,8 @@ class MapPanel(RefPanel):
                 best["active"] = True
                 g.active_marker = best
                 self.status.text = "Takip ediliyor: %s" % best.get("label", "İşaret")
+                if best.get("kind") == "custom":
+                    MarkerEditPopup(best, self._draw).open()
             else:
                 self.status.text = "Dokunduğun yer: X %d, Y %d" % self._rel(tx, ty)
         self._draw()
@@ -486,6 +568,10 @@ class MapPanel(RefPanel):
                 col = tuple(m.get("color", MARKER_COLORS.get(m["kind"], (1, 1, 1, 1))))
                 Color(*col)
                 Rectangle(pos=(x - dp(4.5), y - dp(4.5)), size=(dp(9), dp(9)))
+                ic = m.get("icon")
+                if ic:                                   # v1.0.0.3.4: işaretin seçilen simgesi
+                    Color(*col)
+                    Rectangle(source=ui_path("ui_ic_" + ic), pos=(x - dp(9), y - dp(9)), size=(dp(18), dp(18)))
                 if m["kind"] == "custom" or self.zi >= 3:
                     tex = self._label_tex(m.get("label", ""), (1, 1, 1, 1))
                     Color(1, 1, 1, 1)

@@ -226,6 +226,29 @@ class CombatMixin:
         dmg = max(1.0, dmg - target_spec.get("armor", 0))
         return dmg, crit, weak
 
+    def friendly_fire_hit(self, st):
+        """v1.0.0.3.4 dünya kuralı 'Çok oyunculuda dost ateşi': silahla öndeki diğer oyuncuya vurulur."""
+        if not self.rules.get("friendly_fire", False) or not getattr(self, "guests", None):
+            return False
+        p = self.player
+        fx, fy = p.facing
+        me = getattr(self, "_cur_actor", None)
+        for a in self.all_actors():
+            if a is me:
+                continue
+            o = self.actor_player(a)
+            if o is None or o is p or getattr(o, "health", 0) <= 0:
+                continue
+            dx, dy = o.x - p.x, o.y - p.y
+            dist = math.hypot(dx, dy)
+            if dist > 30 + st["reach"] + 10 or (dist > 14 and (dx * fx + dy * fy) / dist < 0.35):
+                continue
+            o.damage(st["damage"] * 0.5, "Dost ateşi")
+            self.sound("hit")
+            self.burst(o.x, o.y, (0.75, 0.1, 0.1), 4)
+            return True
+        return False
+
     def melee_target(self, reach):
         """Önündeki yay içinde (yaklaşık 100°) ve menzildeki en yakın hedef (canlı ya da boss)."""
         p = self.player
@@ -258,6 +281,8 @@ class CombatMixin:
         tgt = self.melee_target(st["reach"])
         p.action_cd = st["cd"] * self.health.effects["cd"]
         self.attack_anim = 0.18
+        if tgt is None and self.friendly_fire_hit(st):
+            return True
         if tgt is None:
             self.sound("swing")
             self.health.spend(1.0)
@@ -314,7 +339,8 @@ class CombatMixin:
             drops["hide"] = drops.get("hide", 0) + 1
         if a.age == "baby":
             drops = {k: 1 for k in drops if k == "raw_meat"}
-        self.drop_items(drops, a.x, a.y)
+        if self.rules.get("mob_loot", True):              # v1.0.0.3.4 dünya kuralı: ganimet kapalıysa düşmez
+            self.drop_items(drops, a.x, a.y)
         self._journal_mark("creatures", a.kind)
         self.quest_event("kill", a.kind)
         vl, vs = self.village_here()

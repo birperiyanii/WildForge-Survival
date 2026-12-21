@@ -23,6 +23,9 @@ CAT_HELP = {
     "gen": "Dünya üretimini değiştirir ve dünya oluştuktan sonra değişmez. Her dünya bütün biyomları içermez.",
     "rules": "Zaman, hava, mevsim, canlı ve boss kuralları. Modun kimliği (ör. kalıcı ölüm) korunur.",
     "hard": "Sıcaklık, çevresel tehlike ve boss zorluğu çarpanları.",
+    "game": "Ateş, TNT, ganimet, can yenilenmesi, uyku, yeniden doğma ve çok oyunculuda dost ateşi.",
+    "cheats": "Envanteri koru açıkken ölünce hiçbir şey kaybolmaz. Kapalıysa eşyalar cesette kalır ve "
+              "cesede dokunup geri alınır (o da kapalıysa eşyalar kaybolur). Acımasız modda hile yoktur.",
 }
 from game import market as M
 from .hud import PANEL_BORDER, panel_bg
@@ -152,6 +155,7 @@ class WorldOptionsPanel(WoodModal):
                 b.bind(on_release=lambda btn, f=fn: (f(), self._seed_refresh()))
                 sr.add_widget(b)
             self.seed_tools = seed_tools
+            sr.basic_only = True                        # v1.0.0.3.4: seed ve ön ayar yalnız Temel sekmesinde
             self.head.append(sr)
             self._seed_refresh()
         if self.cats:                                   # v0.6.0: temel / gelişmiş kategori sekmeleri
@@ -173,6 +177,7 @@ class WorldOptionsPanel(WoodModal):
                 b.bind(on_release=lambda btn, p_=pid: self.apply_preset(p_))
                 pr.add_widget(b)
                 self.preset_btns[pid] = b
+            pr.basic_only = True
             self.head.append(pr)
         if self.cats:
             self.cat_help = Label(text="", font_size=sp(13), color=MUTED, size_hint_y=None, height=dp(34),
@@ -232,9 +237,12 @@ class WorldOptionsPanel(WoodModal):
         self.all_btns.update(self.rows.btns)
         box = GridLayout(cols=1, spacing=dp(6), size_hint_y=None)  # mod, seed, açıklama ve not da kayar
         box.bind(minimum_height=box.setter("height"))
+        basic = getattr(self, "cat", "basic") in ("basic", None) or not self.cats or self.mode == "custom"
         for w in self.head:
             if w.parent is not None:
                 w.parent.remove_widget(w)
+            if getattr(w, "basic_only", False) and not basic:
+                continue
             box.add_widget(w)
         box.add_widget(self.rows)
         for w in self.tail:

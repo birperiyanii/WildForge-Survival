@@ -32,7 +32,7 @@ from .creative import CreativeMixin
 from .petgear import PetGearMixin
 from .character import CharacterMixin
 from .coop import CoopMixin
-from .wildfire import WildfireMixin
+from .wildfire import WildfireMixin, TntMixin
 from . import woods as _woods                 # noqa: F401  (v1.0.0 biyoma göre odun türleri)
 from .fishing import FishingMixin
 from .archaeology import ExploreMixin, DISPLAYS
@@ -63,7 +63,7 @@ DIRS = {"up": (0, 1), "down": (0, -1), "left": (-1, 0), "right": (1, 0)}
 
 
 class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, VillageMixin, SeasonMixin, FarmMixin,
-           FishingMixin, ExploreMixin, ProgressMixin, TransportMixin, CreativeMixin, PetGearMixin, CoopMixin, WildfireMixin,
+           FishingMixin, ExploreMixin, ProgressMixin, TransportMixin, CreativeMixin, PetGearMixin, CoopMixin, WildfireMixin, TntMixin,
            CharacterMixin):
     def __init__(self, seed=None, mode="infinite", name=None, options=None, mods=None):
         self.seed = parse_seed(seed)
@@ -355,7 +355,8 @@ class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, Villa
         self.explore_bonus()                                          # v1.0.0.1 Kâşif kişiliği
         if self.interact_held and p.action_cd <= 0 and self.open_chest is None:
             self.interact()
-        self._update_survival(dt)
+        if not getattr(self, "ghost", False):
+            self._update_survival(dt)
         self.animals.update(dt)
         self.update_villages(dt)
         if self.pet_store:
@@ -387,6 +388,7 @@ class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, Villa
             self._v050_second()
             self._scan_markers()
         self._update_fx(dt)
+        self.update_tnt(dt)                           # v1.0.0.3.4 TNT fitili
         self._lava_check(dt)
         self._zone_check(dt)
         self._update_underground(dt)
@@ -592,7 +594,7 @@ class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, Villa
                 rate *= 3
             if self.warm:
                 rate += 0.3
-            if e["regen"] > 0:
+            if e["regen"] > 0 and self.rules.get("natural_regen", True):
                 p.health = min(p.max_health, p.health + rate * dt)
         for key, val, text in (("hunger", p.hunger, "Çok acıktın! Bir şeyler ye."),
                                ("thirst", p.thirst, "Çok susadın! Su iç.")):
@@ -618,6 +620,8 @@ class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, Villa
                    for a in self.animals.animals)
 
     def _pickup_drops(self, dt):
+        if getattr(self, "ghost", False):              # v1.0.0.3.4 hayalet hiçbir şey toplamaz
+            return
         p = self.player
         inv = self.inventory
         picked = False
@@ -685,6 +689,38 @@ class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, Villa
         self.journal_event("Öldün (%s)" % self.death_cause)
         self.open_chest = None
         self.interact_held = False
+        if not self.game_over and not self.rules.get("keep_inventory", True):
+            self._drop_on_death()
+
+    def _drop_on_death(self):
+        """v1.0.0.3.4 Hileler: Envanteri koru kapalıysa eşyalar düşer. Cesetten geri alma açıksa ölüm yerinde
+        bir yığın olarak kalır (yaklaşınca toplanır), kapalıysa kaybolur."""
+        p = self.player
+        keep_corpse = self.rules.get("corpse_recover", True)
+        items = [s_ for s_ in self.inventory.slots if s_]
+        items += [v for v in self.equipment.values() if v]
+        self.inventory.slots = [None] * self.inventory.size
+        self.inventory._changed()
+        for k in self.equipment:
+            self.equipment[k] = None
+        if keep_corpse:
+            for it in items:
+                self.world.spawn_drop(list(it), p.x, p.y, delay=1.5, vx=self.rng.uniform(-30, 30),
+                                      vy=self.rng.uniform(-30, 30))
+            self.add_marker("Ceset", "skull", int(p.x // TILE), int(p.y // TILE))
+            self.corpse_note = "Eşyaların ölüm yerinde, haritada Ceset işaretli."
+        else:
+            self.corpse_note = "Eşyaların kayboldu."
+
+    def become_ghost(self):
+        """v1.0.0.3.4 Acımasız: ölümden sonra hayalet seyirci. Dünya kayıtlı değil, hiçbir şey değiştirilemez."""
+        self.ghost = True
+        self.dead = False
+        p = self.player
+        p.health = p.max_health
+        p.invuln = 1e9
+        self.build = None
+        self.msg("Hayaletsin: dünyayı yalnızca izleyebilirsin. Ana menüye Duraklat'tan dön.", 5)
 
     def respawn(self):
         """Infinite Survival: aynı dünyada doğ, envanter ve dünya korunur."""
@@ -763,7 +799,7 @@ class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, Villa
     def interact(self):
         """Etkileşim / vuruş butonu."""
         p = self.player
-        if self.dead or p.action_cd > 0:
+        if self.dead or p.action_cd > 0 or getattr(self, "ghost", False):
             return
         p.action_cd = C.ACTION_COOLDOWN * self.health.effects["cd"]
         if self.ride:
@@ -1038,6 +1074,9 @@ class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, Villa
                 self.msg("%s: %d porsiyon. Doldurmak için uygun eşyayı seçip Kullan." %
                          ("Yemlik" if k == "feeder" else "Suluk", d.get("food" if k == "feeder" else "water", 0)), 3)
             return
+        if k == "tnt" and not self._demolish_tool():   # v1.0.0.3.4: dokun = fitili ateşle
+            self.ignite_tnt(obj)
+            return
         if self._try_demolish(obj):
             return
         if k == "minecart":
@@ -1197,6 +1236,8 @@ class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, Villa
 
     def use_selected(self):
         """'Kullan' butonu: yiyecek ye, yapı yerleştir, araçla vur."""
+        if getattr(self, "ghost", False):
+            return
         it = self.selected_item()
         if it is None:
             self.interact()
@@ -1582,10 +1623,16 @@ class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, Villa
                 x, y = (bed["tx"] + dx + 0.5) * TILE, (bed["ty"] + dy + 0.5) * TILE
                 if not surf.collides(x, y, self.player.radius):
                     return x, y
+        cs = getattr(self, "custom_spawn", None)
+        if cs:                                          # v1.0.0.3.4 Gerçekliği değiştir: doğma noktası
+            return cs
         return surf.spawn_px
 
     def use_bed(self, bed):
         self.spawn_bed = bed["id"]
+        if not self.rules.get("sleep_skip", True):
+            self.msg("Doğma noktan bu yatak oldu. Bu dünyada gece uyuyarak atlanmıyor.", 2.5)
+            return False
         if not self.is_night():
             self.msg("Doğma noktan bu yatak oldu. Geceleri burada uyuyabilirsin.", 2.5)
             return False
@@ -2290,7 +2337,7 @@ class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, Villa
         from .tutorial import Tutorial
         g.tutorial = Tutorial(data.get("tutorial"))
         g.rules = rules_for(g.mode, g.options)
-        g.creative_load(data.get("creative_state") if g.rules.get("creative") else None)
+        g.creative_load(data.get("creative_state"))        # v1.0.0.3.4: Gerçekliği değiştir her modda kayıtlı
         g.world_name = data.get("world_name") or "Dünya %d" % (g.seed % 10000)
         g.rng = random.Random(g.seed ^ 0x5EED ^ int(data.get("play_time", 0)))
         g.world = World(g.seed, data.get("worldgen_version", 1), scarcity=g.rules["scarcity"],

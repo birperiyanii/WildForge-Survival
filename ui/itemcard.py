@@ -48,6 +48,11 @@ def stats_of(slot):
         rng = ws.get("range") or ws.get("reach") or 0
         if rng:
             out.append(("rng", "Menzil", rng, "%d" % rng, True))
+        if d.get("sub") == "staff" or d.get("mana"):                     # v1.0.0.3.5: büyülü silah mana harcar
+            mc = float(d.get("mana", 10.0))
+            out.append(("mana", "Mana / atış", mc, "%d" % mc, False))
+        if d.get("ranged") or d.get("thrown") or d.get("sub") in ("bow", "crossbow", "staff", "thrown"):
+            out.append(("aim", "Hedef", 1, "otomatik", True))
     if d.get("defense") or d.get("cat") == "armor":
         av = armor_value(it, meta)
         out.append(("def", "Savunma", av, "%.1f" % av, True))

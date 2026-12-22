@@ -578,16 +578,85 @@ class World:
                 return sid
         return None
 
+    # v1.0.0.3.5: yapılar (maden girişi, ateş sunağı, kazı alanı, terk edilmiş kamp) arasında en az mesafe
+    SITE_GAP = 16
+    _SITE_RANK = {"wild_camp": 0, "cave_entrance": 1, "fire_shrine": 2, "dig_site": 3}
+
+    def _raw_site(self, kind, tx, ty):
+        """Mesafe kuralı olmadan bu karoda bu türden yapı çıkar mı (yalnız üretim kuralları)."""
+        if self.gen_version == 1:
+            return False
+        rv = self.rev_at(tx, ty)
+        t = self.tile_over.get((tx, ty))
+        if t is None:
+            t = self.gen_tile(tx, ty)
+        if kind == "cave_entrance":
+            return rv >= 5 and self.entrance_at(tx, ty, t)
+        if kind == "fire_shrine":
+            return rv >= 6 and self.shrine_at(tx, ty, t)
+        if kind == "dig_site":
+            return rv >= 8 and bool(self.site_at(tx, ty, t))
+        return False
+
+    def _site_points_near(self, tx, ty, r):
+        """(rank, x, y) yakındaki aday yapı noktaları; her tür hücre başına en fazla bir nokta üretir."""
+        out = []
+        cells = (("cave_entrance", 30, self.s_cave, 4), ("cave_entrance", 40, self.s_cave, 4),
+                 ("fire_shrine", 50, self.s_cave + 6, 6), ("dig_site", 40, self.s_cave + 12, 4))
+        for kind, cs, s0, m in cells:
+            for cy in range((ty - r) // cs, (ty + r) // cs + 1):
+                for cx in range((tx - r) // cs, (tx + r) // cs + 1):
+                    hx = cx * cs + m + int(hash2(s0, cx, cy) * (cs - 2 * m))
+                    hy = cy * cs + m + int(hash2(s0 + 1, cx, cy) * (cs - 2 * m))
+                    if (hx, hy) == (tx, ty) or abs(hx - tx) > r or abs(hy - ty) > r:
+                        continue
+                    if self._raw_site(kind, hx, hy):
+                        if (self._SITE_RANK[kind], hx, hy) not in out:
+                            out.append((self._SITE_RANK[kind], hx, hy))
+        try:
+            from .map_markers import wild_camps_near
+            sp = getattr(self, "spawn_px", (0, 0))
+            spawn = (int(sp[0] // TILE), int(sp[1] // TILE))
+            for cx_, cy_, _n in wild_camps_near(self.seed, tx, ty, r, spawn):
+                out.append((0, cx_, cy_))
+        except Exception:
+            pass
+        return out
+
+    def site_crowded(self, kind, tx, ty):
+        """Yakında (SITE_GAP karo) öncelikli başka bir yapı varsa True: bu yapı üretilmez."""
+        gap = self.SITE_GAP
+        if gap <= 0:
+            return False
+        try:                                              # köylerin dibinde yapı yok
+            from .villages import villages_near_tile, layout
+            for v in villages_near_tile(self, tx, ty, 1):
+                bx0, by0, bx1, by1 = layout(self, v)["bbox"]
+                if bx0 - 8 <= tx <= bx1 + 8 and by0 - 8 <= ty <= by1 + 8:
+                    return True
+        except Exception:
+            pass
+        me = (self._SITE_RANK[kind], tx, ty)
+        for rank, x, y in self._site_points_near(tx, ty, gap):
+            if (x - tx) ** 2 + (y - ty) ** 2 <= gap * gap and (rank, x, y) < me:
+                return True
+        return False
+
     def gen_object_kind(self, tx, ty, tile):
         r = hash2(self.s_obj, tx, ty)
         if self.gen_version != 1 and self.rev_at(tx, ty) > 0:
-            if self.rev_at(tx, ty) >= 5 and self.entrance_at(tx, ty, tile):
-                return "cave_entrance"
-            if self.rev_at(tx, ty) >= 6 and self.shrine_at(tx, ty, tile):
-                return "fire_shrine"
-            if self.rev_at(tx, ty) >= 8 and self.site_at(tx, ty, tile):
-                return "dig_site"
-            return flora_pick(self.biome_at(tx, ty), tile, r)
+            spaced = self.rev_at(tx, ty) >= 11            # v1.0.0.3.5 (rev 11): yeni bölgelerde yapı mesafesi
+            for kind, ok in (("cave_entrance", self.rev_at(tx, ty) >= 5 and self.entrance_at(tx, ty, tile)),
+                             ("fire_shrine", self.rev_at(tx, ty) >= 6 and self.shrine_at(tx, ty, tile)),
+                             ("dig_site", self.rev_at(tx, ty) >= 8 and self.site_at(tx, ty, tile))):
+                if ok:
+                    if spaced and self.site_crowded(kind, tx, ty):
+                        break
+                    return kind
+            k = flora_pick(self.biome_at(tx, ty), tile, r)
+            if spaced and k == "cave_entrance":
+                return "boulder"          # dağlarda rastgele giriş yok; girişler hücre düzeninde ve aralıklı
+            return k
         if tile == FOREST:
             if r < 0.15: return "tree"
             if r < 0.18: return "bush"

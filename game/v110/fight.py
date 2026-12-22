@@ -573,6 +573,33 @@ class CombatV110Mixin:
         self.atk110["lock"] = None
         return None
 
+    def auto_target(self, rng):
+        """v1.0.0.3.5: kilit yoksa fırlatılan/atılan saldırı için menzildeki canlıya otomatik odak.
+        Önce düşmanlar, sonra diğer canlılar; önündeki (yaklaşık 150° koni) yakın olan öne geçer."""
+        t = self.locked_target()
+        p = self.player
+        if t is not None and math.hypot(t.x - p.x, t.y - p.y) <= rng + 40:
+            return t
+        if not self.settings_auto_aim():
+            return None
+        fx, fy = p.facing
+        best = None
+        for a in self._hostiles(p.x, p.y, rng):
+            if getattr(a, "dead", False) or a.hp <= 0:
+                continue
+            dx, dy = a.x - p.x, a.y - p.y
+            d = math.hypot(dx, dy) or 1.0
+            ahead = (dx * fx + dy * fy) / d >= -0.26
+            hostile = getattr(a, "is_boss", False) or a.spec.get("ai") in HOSTILE or getattr(a, "angry", 0) > 0
+            key = (0 if hostile else 1, 0 if ahead else 1, d)
+            if best is None or key < best[0]:
+                best = (key, a)
+        return best[1] if best else None
+
+    def settings_auto_aim(self):
+        return bool(getattr(self, "settings", {}).get("auto_aim", True)) if isinstance(
+            getattr(self, "settings", None), dict) else True
+
     def target_cycle(self, step=1):
         """Hedef seçimi: yakındaki düşmanlar arasında sırayla kilitlenir; listenin sonunda kilit kalkar."""
         p = self.player
@@ -642,7 +669,7 @@ class CombatV110Mixin:
         st = self.weapon_profile(it, s)
         p = self.player
         if info.get("ranged"):
-            t = self.locked_target()
+            t = self.auto_target(st.get("range", 300) * 0.95)
             if t is not None:
                 self._face(t)
             return self.fire_v110(it, s, st, mult=mult, mode=mode)

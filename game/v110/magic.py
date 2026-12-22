@@ -427,7 +427,7 @@ class MagicMixin:
     def _aim(self, rng):
         """Büyü hedef noktası ve yönü: kilitli hedef varsa ona, yoksa önüne."""
         p = self.player
-        t = self.locked_target()
+        t = self.auto_target(rng) if hasattr(self, "auto_target") else self.locked_target()
         if t is not None and math.hypot(t.x - p.x, t.y - p.y) <= rng + 40:
             self._face(t)
             return t.x, t.y, p.facing, t

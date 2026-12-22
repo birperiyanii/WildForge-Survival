@@ -26,6 +26,8 @@ class V1036Shots(autoshot.ShotApp):
         for step in self._scenario():
             if not only or step[0] in ("menu", "game") or step[0] in only:
                 yield step
+                if only and step[0] == "game":
+                    yield (None, lambda: None, 3.0)          # oyun ekranı otursun
 
     def _scenario(self):
         from game.config import TILE
@@ -268,7 +270,7 @@ class V1036Shots(autoshot.ShotApp):
             g.change_depth(1, int(p.x // TILE), int(p.y // TILE))
             w = g.world
             tx, ty = int(g.player.x // TILE), int(g.player.y // TILE)
-            t = find_tile(lambda x, y: w.tile_at(x, y) == GAS_FLOOR, tx, ty, 90)
+            t = find_tile(lambda x, y: w.tile_at(x, y) == GAS_FLOOR, tx, ty, 18)
             log("gas", t)
             if t is None:                                   # yakında gaz yoksa küçük bir gaz cebi
                 for y in range(ty - 3, ty + 4):
@@ -276,7 +278,6 @@ class V1036Shots(autoshot.ShotApp):
                         w.set_tile(x, y, GAS_FLOOR if abs(y - ty) + abs(x - tx - 5) < 5 else CAVE_FLOOR)
                 t = (tx + 5, ty)
             goto(t[0] - 3, t[1])
-            g.light_t = 999 if hasattr(g, "light_t") else None
 
         def surface():
             g = st["g"]
@@ -347,7 +348,7 @@ class V1036Shots(autoshot.ShotApp):
         yield (None, close_all, 0.3)
         yield ("desert_marsh", desert_marsh, 1.8)
         yield ("fog_swamp", fog_forest, 3.0)
-        yield ("gas_cloud", gas_cave, 2.0)
+        yield ("gas_cloud", gas_cave, 7.0)
         yield (None, surface, 0.5)
 
 if __name__ == "__main__":

@@ -502,14 +502,14 @@ class WorldView(Widget):
                 ox = math.sin(t * sp_ + ph) * 9 + (i - 0.5) * 10
                 oy = math.cos(t * sp_ * 0.8 + ph * 1.3) * 6 + 6 + i * 6
                 r = 50 + ((h >> (3 + i)) % 5) * 5 + math.sin(t * 0.9 + ph) * 4
-                a = 0.2 + 0.07 * math.sin(t * 0.7 + ph * 2)
+                a = 0.34 + 0.08 * math.sin(t * 0.7 + ph * 2)
                 cx, cy = tx * TILE + TILE / 2 + ox, ty * TILE + TILE / 2 + oy
-                op.draw(puff, cx - r / 2, cy - r / 2, r, r, (0.42, 0.86, 0.22, a))
+                op.draw(puff, cx - r / 2, cy - r / 2, r, r, (0.5, 0.95, 0.25, a))
             if not low and h % 3 == 0:                   # koyu öz: gazın yoğun yerleri
                 r = 30
                 cx = tx * TILE + TILE / 2 + math.sin(t * 0.5 + h) * 5
                 cy = ty * TILE + TILE / 2 + 10 + math.cos(t * 0.6 + h) * 4
-                op.draw(puff, cx - r / 2, cy - r / 2, r, r, (0.25, 0.55, 0.1, 0.28))
+                op.draw(puff, cx - r / 2, cy - r / 2, r, r, (0.3, 0.62, 0.12, 0.4))
 
     def _draw_liquid_tile(self, fp, w, tx, ty, lq, lt, fx):
         """v1.0.0.3.6: sıvının derinliği ve şeffaflığı. Sığ su dibi (kum, çakıl) gösterir; derin su koyulaşır.
@@ -521,35 +521,47 @@ class WorldView(Widget):
         grp = L.GROUP[lq]
         x0, y0 = tx * TILE, ty * TILE
         hh = int(L.bubble_phase(tx, ty, 0.0) * 97)
+        pf = sp.puff
+        big = TILE * 2.1                                 # yumuşak kenarlı leke: komşu karolarla karışır, kare görünmez
+        bx, by_ = x0 + TILE / 2 - big / 2, y0 + TILE / 2 - big / 2
         if grp == "water":
-            if d == 1:                                   # sığ: dip görünür (şeffaf)
-                fp.draw(wh, x0, y0, TILE, TILE, (0.80, 0.86, 0.62, 0.30))
-                fp.draw(wh, x0 + 5 + hh % 13, y0 + 6 + hh % 11, 4, 3, (0.55, 0.5, 0.4, 0.45))
-                fp.draw(wh, x0 + 18 + hh % 7, y0 + 17 + hh % 9, 3, 3, (0.62, 0.58, 0.46, 0.4))
+            if d == 1:                                   # sığ: dip görünür (şeffaf, kumlu)
+                fp.draw(pf, bx, by_, big, big, (0.86, 0.88, 0.62, 0.26))
+                if hh % 3 == 0:
+                    fp.draw(pf, x0 + 6 + hh % 13, y0 + 6 + hh % 11, 6, 5, (0.5, 0.46, 0.36, 0.45))
             elif d == 3 and lq != L.DEEP:                # derin (doku zaten koyu olan okyanus hariç)
-                fp.draw(wh, x0, y0, TILE, TILE, (0.02, 0.07, 0.22, 0.30))
+                fp.draw(pf, bx, by_, big, big, (0.02, 0.07, 0.22, 0.30))
+            # kıyı: kare çizgi yerine yumuşak, dalgalanan köpük
+            for dx_, dy_ in ((0, 1), (0, -1), (1, 0), (-1, 0)):
+                if w.tile_at(tx + dx_, ty + dy_) not in L.LIQUID_TILES:
+                    k = 0.5 + 0.5 * math.sin(lt * 1.3 + tx * 1.1 + ty * 0.7 + dx_ * 2 + dy_)
+                    fw = TILE * (1.1 if dy_ else 0.45)
+                    fh = TILE * (0.45 if dy_ else 1.1)
+                    fxx = x0 + TILE / 2 + dx_ * TILE * 0.42 - fw / 2
+                    fyy = y0 + TILE / 2 + dy_ * TILE * 0.42 - fh / 2
+                    fp.draw(pf, fxx, fyy, fw, fh, (0.95, 0.98, 1.0, 0.18 + 0.12 * k))
         elif grp == "marsh":
-            fp.draw(wh, x0, y0, TILE, TILE, (0.24, 0.22, 0.08, 0.22))
+            fp.draw(pf, bx, by_, big, big, (0.24, 0.22, 0.08, 0.24))
         elif grp == "lava":
             if d == 1:                                   # kenarda kararan kabuk
-                fp.draw(wh, x0, y0, TILE, TILE, (0.16, 0.05, 0.02, 0.28))
-                fp.draw(wh, x0 + 4 + hh % 15, y0 + 5 + hh % 13, 8, 5, (0.12, 0.05, 0.03, 0.55))
+                fp.draw(pf, bx, by_, big, big, (0.16, 0.05, 0.02, 0.30))
+                fp.draw(pf, x0 + 3 + hh % 15, y0 + 4 + hh % 13, 11, 8, (0.12, 0.05, 0.03, 0.6))
             elif d == 3:                                 # derin lav: akkor çekirdek
-                pul = 0.16 + 0.08 * math.sin(lt * 1.7 + tx * 0.6 + ty * 0.4)
-                fp.draw(wh, x0, y0, TILE, TILE, (1.0, 0.86, 0.36, pul))
+                pul = 0.2 + 0.1 * math.sin(lt * 1.7 + tx * 0.6 + ty * 0.4)
+                fp.draw(pf, bx, by_, big, big, (1.0, 0.86, 0.36, pul))
         elif grp == "poison":
             if d == 1:                                   # sığ zehir: bulanık dip
-                fp.draw(wh, x0, y0, TILE, TILE, (0.70, 0.88, 0.36, 0.16))
-                fp.draw(wh, x0 + 6 + hh % 11, y0 + 8 + hh % 9, 4, 3, (0.2, 0.28, 0.1, 0.4))
+                fp.draw(pf, bx, by_, big, big, (0.70, 0.88, 0.36, 0.18))
+                fp.draw(pf, x0 + 5 + hh % 11, y0 + 7 + hh % 9, 6, 5, (0.2, 0.28, 0.1, 0.45))
             elif d == 3:
-                fp.draw(wh, x0, y0, TILE, TILE, (0.02, 0.16, 0.03, 0.34))
+                fp.draw(pf, bx, by_, big, big, (0.02, 0.16, 0.03, 0.36))
         if not fx:
             return
         if grp in ("water", "marsh"):                    # dalga parıltısı
             ph = lt * 1.6 + tx * 0.9 + ty * 1.7
             a_ = (0.10 + 0.08 * math.sin(ph)) * (0.6 if grp == "marsh" else 1.0)
             off = (math.sin(ph * 0.5) * 0.5 + 0.5) * (TILE - 14)
-            fp.draw(wh, x0 + off, y0 + 8 + (tx % 3) * 6, 12, 2, (0.85, 0.95, 1.0, a_))
+            fp.draw(sp.puff, x0 + off - 2, y0 + 7 + (tx % 3) * 6, 16, 4, (0.85, 0.95, 1.0, a_ * 1.6))
             fl = w.river_flow(tx, ty) if grp == "water" and hasattr(w, "river_flow") else None
             if fl is not None:                           # nehir: akış yönünde kayan köpük izleri
                 for k in range(2):

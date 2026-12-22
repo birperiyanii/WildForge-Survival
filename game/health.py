@@ -182,7 +182,7 @@ class Health:
         if self.contamination >= lim and not self.has("stomach"):
             self.contamination = 0.0
             self.add("stomach")
-        elif amount > 0:
+        elif amount >= 1.0:                  # v1.0.0.3.6: gaz/sıvıdaki sürekli küçük artışlar her karede yazılmaz
             self.game.msg("Mide riski arttı (%d/%d). Suyu kaynatmayı dene." %
                           (self.contamination, lim), 2.5)
 

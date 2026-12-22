@@ -207,10 +207,8 @@ def _tile_name(world, tx, ty, t):
         return TILE_NAMES[t] + "_face"
     if t in FACED and world.tile_at(tx, ty - 1) not in CAVE_WALLS:
         return FACED[t]                  # mağara duvarının görünen ön yüzü
-    if t == WATER and world.tile_at(tx, ty + 1) not in (WATER, DEEP):
-        return "water_edge"              # kıyının ışıklı kenarı
-    if t == POISON and world.tile_at(tx, ty + 1) != POISON:
-        return "poison_edge"
+    # v1.0.0.3.6 (cihaz testi: "suyun dokuları bozuk"): kıyıdaki düz, kesik ışık çizgisi (water_edge) kaldırıldı;
+    # kıyı köpüğü artık çizimde yumuşak ve dalgalı (renderer._draw_liquid_tile).
     if t == CRATER_RIM and world.tile_at(tx, ty - 1) != CRATER_RIM:
         return "crater_rim_face"         # krater kenarının dışa bakan yüzü
     if t == GAS_FLOOR and "gas_ground" in (_TILES or {}):

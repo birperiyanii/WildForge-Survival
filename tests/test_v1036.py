@@ -150,10 +150,10 @@ class WorldGen(unittest.TestCase):
         b = "swamp"
         self.assertNotEqual(BIOMES[b]["_flora_cum"], BIOMES[b]["_flora_cum11"])
         from game.biomes import MUD
-        kinds10 = {flora_pick(b, MUD, i / 1000.0, 10) for i in range(1000)}
-        kinds11 = {flora_pick(b, MUD, i / 1000.0, 11) for i in range(1000)}
-        self.assertNotIn("vine", kinds10)
-        self.assertIn("vine", kinds11)
+        kinds11 = {flora_pick(b, MUD, i / 1000.0, 11) for i in range(1000)}    # v1.0.0.3.5'te keşfedilen
+        kinds12 = {flora_pick(b, MUD, i / 1000.0, 12) for i in range(1000)}
+        self.assertNotIn("vine", kinds11)
+        self.assertIn("vine", kinds12)
 
     def test_rare_plant_rule_one_per_cell(self):
         g = Game(seed=12345)

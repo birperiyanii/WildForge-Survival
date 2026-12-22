@@ -1,5 +1,17 @@
 # Değişiklik Günlüğü
 
+## v1.0.0.3.6 — Sıvılar, biyom ayrıntıları, istasyonların kendi üretimi, PDF eksikleri
+- Sıvılar (su, bataklık, lav, zehirli su): sığ/orta/derin bölgeler, şeffaflık, yumuşak kıyı köpüğü; içine girilir,
+  her birinde hız ve etki farklı (yüzme ve boğulma, lav yanığı, zehirlenme). Nehirlerde akıntı yönü.
+- Her istasyon kendi kuyruğu ve çıktı bölmesiyle çalışır; oyuncu başındaysa ürün çantaya, değilse istasyonda bekler.
+- Biyomlara yeni bitkiler, nadir bitkiler, yüzey cevherleri; volkanik kraterler ve güvenli yollar, dağ vadileri ve
+  göletleri, zehirli göller, çöl bataklığı; yükseklikle soğuma; Magma Tazısı; Böcek Ağı, kavanozlar ve Teraryum.
+- Her bitki kendi ürününü verir (Gelincik, Sarmaşık Dalı, Liken...); tariflerde genel malzemenin yerine geçer.
+- Özelleştir > Zorluk > Hastalıklar: Kapalı / Hafif (varsayılan) / Tam.
+- Cihaz testi düzeltmeleri: buzdan su içilmez, zehirli gaz yeşil bulut, mağara çökmesinde ekran takılmaz, hava ve
+  sis biyom sınırında yumuşak geçer, açlık ve susuzluk çabayla daha hızlı azalır.
+- Yeni içerik yalnızca ilk kez keşfedilen bölgelerde çıkar (BIOME_REV 12); eski bölgeler ve yapılar korunur.
+
 ## v1.0.0.3.5 — Mağaralar, vinç, kirlilik, yeni arayüz parçaları ve masaüstü/iOS
 - Özel mağara türleri ve tehlikeleri, ışığa tepki veren 14 yeraltı canlısı, vinç, kirlilik ve filtreler.
 - Haritada boss alanları ve terk edilmiş kamplar; kazı, koleksiyon, köy ve etkinlik görevleri; biyom müziği.

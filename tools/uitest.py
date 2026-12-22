@@ -810,6 +810,12 @@ class Tester(main.WildForgeApp):
             Window.screenshot(name=os.path.join(OUT, "enter_custom%s.png" % TAG))
         except Exception:
             pass
+        if cp is not None and find(cp, text="Rastgele Seed") is not None:   # v1.0.0.3.7: Seed burada
+            en.seed_in.text = ""
+            yield from self.T(find(cp, text="Rastgele Seed"))
+            yield 0.3
+            self.ok("Özelleştirilmiş Dünya > Rastgele Seed", en.seed_in.text.isdigit() and
+                    en.seed_in.text in cp.seed_lbl.text)
         if cp is not None:
             yield from self.T(cp.btn_ok)                      # v1.0.0: taban mod seçilmeden kapanmaz
             yield 0.3
@@ -853,12 +859,8 @@ class Tester(main.WildForgeApp):
         op = modal()
         self.ok("Giriş > Özelleştir", op is not None and "start_time" in op.rows.btns and
                 "only_biome" not in op.keys and "start_biomes" not in op.keys)
-        if op is not None and hasattr(op, "seed_lbl"):
-            en.seed_in.text = ""
-            b_ = find(op, text="Rastgele Seed")
-            yield from self.T(b_)
-            yield 0.3
-            self.ok("Özelleştir > Rastgele Seed", en.seed_in.text.isdigit() and en.seed_in.text in op.seed_lbl.text)
+        if op is not None:                               # v1.0.0.3.7: Seed satırı yalnız Özelleştirilmiş Dünya'da
+            self.ok("Oynanış Ayarları'nda Seed satırı yok", find(op, text="Rastgele Seed") is None)
         if op is not None:
             for cid, cb in list(getattr(op, "cat_btns", {}).items()):      # v0.6.0 kategori sekmeleri
                 yield from self.T(cb)

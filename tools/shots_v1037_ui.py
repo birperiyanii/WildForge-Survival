@@ -137,6 +137,23 @@ class S(autoshot.ShotApp):
                 g.update(0.1)
         yield (None, nw, 2.0)
         yield (shot("Oyun ekranı"), lambda: None, 1.0)
+        if os.environ.get("WF_CARD"):                      # eşya kartı: en küçük ve en büyük hâli
+            from game.items import ITEMS as _IT
+
+            def card(slot, eq):
+                def f():
+                    from ui.itemcard import ItemDetailPanel
+                    for w in list(Window.children):
+                        if w.__class__.__name__ == "ItemDetailPanel":
+                            w.dismiss()
+                    ItemDetailPanel(gs, slot, eq).open()
+                return f
+            yield (shot("Eşya kartı en küçük - Meşe Odunu"), card(["wood", 40], None), 1.2)
+            big = ["crystal_staff", 1, _IT["crystal_staff"].get("durability", 100),
+                   {"r": 4, "lvl": 3, "tr": {"dmg": 0.24, "crit": 0.1, "dur": 0.2}}]
+            eq = ["star_staff", 1, _IT["star_staff"].get("durability", 100), {"r": 2, "lvl": 1, "tr": {"dmg": 0.12}}]
+            yield (shot("Eşya kartı en büyük - Kristal Asa"), card(big, eq), 1.2)
+            return
         if os.environ.get("WF_COND"):                      # sağlık durumu düğmesi: taşı, büyüt, simge yap
             def mv():
                 lay = gs.layout

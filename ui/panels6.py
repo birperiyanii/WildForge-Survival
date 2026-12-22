@@ -165,6 +165,9 @@ class WorldOptionsPanel(WoodModal):
             self.head.append(br)
         self.seed_lbl = Label(text="", markup=True, color=CREAM, font_size=sp(14), halign="left")
         self.seed_lbl.bind(size=lambda l, s_: setattr(l, "text_size", s_))
+        if mode != "custom":                            # v1.0.0.3.7 (kullanıcı): Seed yalnız Özelleştirilmiş Dünya'da
+            seed_tools = None
+            self.seed_tools = None
         if seed_tools is not None:
             sr = BoxLayout(size_hint_y=None, height=dp(42), spacing=dp(6))
             sr.add_widget(self.seed_lbl)

@@ -15,7 +15,7 @@ from kivy.uix.widget import Widget
 
 from ui.hud import panel_bg, PANEL_BORDER
 from ui.sprites import ui_path
-from ui.theme import CREAM, GOLD, MUTED, IconButton, title
+from ui.theme import CREAM, GOLD, MUTED, TITLE_TXT, IconButton, title
 
 FILTERS = (("all", "Tümü"), ("tool", "Aletler"), ("weapon", "Silahlar"), ("armor", "Zırh"),
            ("accessory", "Takılar"), ("food", "Yiyecek"), ("medical", "Şifa"), ("resource", "Kaynak"),
@@ -77,11 +77,14 @@ class ItemDetailPanel(ModalView):
     def __init__(self, screen, slot, equipped=None, **kw):
         from game.items import ITEMS, CATEGORY_NAMES
         from game.equipment import meta_of, RARITY
-        kw.setdefault("size_hint", (0.62, 0.86))
+        # v1.0.0.3.7 (kullanıcı): kartın boyu içeriğe göre (basit eşyada küçük, ekipmanda gerektiği kadar)
+        kw.setdefault("size_hint", (0.62, None))
         super().__init__(auto_dismiss=True, background=ui_path("ui_panel_wood"), border=PANEL_BORDER,
                          background_color=(1, 1, 1, 1), overlay_color=(0, 0, 0, 0.5), **kw)
         it = slot[0]
         d = ITEMS[it]
+        if d.get("cat") not in ("weapon", "armor", "accessory"):
+            equipped = None                              # "Takılı" karşılaştırması yalnız ekipmanda
         r = meta_of(slot).get("r", d.get("rarity", 0))
         rar = RARITY[max(0, min(len(RARITY) - 1, r))]
         root = BoxLayout(orientation="vertical", padding=(dp(20), dp(12), dp(20), dp(14)), spacing=dp(8))
@@ -97,9 +100,11 @@ class ItemDetailPanel(ModalView):
                 size=lambda w, v: (setattr(bg, "size", w.size), setattr(fg, "size", (w.width - dp(8), w.height - dp(8)))))
         head.add_widget(ic)
         col = "%02x%02x%02x" % tuple(int(c * 255) for c in rar["color"][:3])
-        nm = Label(text="[b][color=%s]%s[/color][/b]\n[size=%d]%s · %s[/size]" % (
-            col, d["name"], int(sp(14)), rar["name"], CATEGORY_NAMES.get(d.get("cat"), "")), markup=True,
-            color=CREAM, font_size=sp(22), halign="left", valign="middle")
+        from ui.theme import adapt_markup
+        # ad temanın başlık renginde (okunur); nadirlik adı kendi renginde
+        nm = Label(text=adapt_markup("[b]%s[/b]\n[size=%d][color=%s]%s[/color] · %s[/size]" % (
+            d["name"], int(sp(14)), col, rar["name"], CATEGORY_NAMES.get(d.get("cat"), ""))), markup=True,
+            color=TITLE_TXT, font_size=sp(22), halign="left", valign="middle")
         nm.bind(size=lambda l, s: setattr(l, "text_size", s))
         head.add_widget(nm)
         close = IconButton("close", "", kind="red", size_hint=(None, None), size=(dp(46), dp(46)))
@@ -111,7 +116,8 @@ class ItemDetailPanel(ModalView):
             ds.bind(width=lambda l, w: setattr(l, "text_size", (w, None)),
                     texture_size=lambda l, s: setattr(l, "height", s[1] + dp(4)))
             root.add_widget(ds)
-        body = BoxLayout(orientation="vertical", spacing=dp(2), padding=(dp(10), dp(8)))
+        body = BoxLayout(orientation="vertical", spacing=dp(2), padding=(dp(10), dp(8)), size_hint_y=None)
+        body.bind(minimum_height=body.setter("height"))
         panel_bg(body, "ui_panel_dark")
         mine = stats_of(slot)
         other = {k: (v, txt) for k, _, v, txt, _ in stats_of(equipped)} if equipped else {}
@@ -132,12 +138,25 @@ class ItemDetailPanel(ModalView):
                 else:
                     cmp_ = "   [color=c8c0b0]= (%s)[/color]" % otxt
             body.add_widget(self._line(name, txt + cmp_, CREAM))
-        body.add_widget(Widget())
-        root.add_widget(body)
+        from kivy.uix.scrollview import ScrollView
+        sv = ScrollView(do_scroll_x=False, bar_width=dp(4), size_hint_y=None)   # çok uzunsa kart kayar
+        sv.add_widget(body)
+        root.add_widget(sv)
         if equipped is None and screen.game.equip_slot_for(it) is not None:
             root.add_widget(Label(text="O yuvada takılı bir eşya yok: kuşanınca bütün değerleri eklenir.",
                                   color=MUTED, font_size=sp(13), size_hint_y=None, height=dp(22)))
         self.add_widget(root)
+
+        def fit(*a):
+            from kivy.core.window import Window as _W
+            maxh = _W.height * 0.92
+            rest = sum(c.height for c in root.children if c is not sv) + root.spacing * (len(root.children) - 1) \
+                + root.padding[1] + root.padding[3]
+            sv.height = max(dp(60), min(body.height, maxh - rest))
+            self.height = rest + sv.height + dp(4)
+        body.bind(height=fit)
+        root.bind(minimum_height=fit)
+        fit()
 
     @staticmethod
     def _line(a, b, color):

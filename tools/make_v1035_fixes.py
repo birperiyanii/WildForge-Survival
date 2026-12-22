@@ -4,8 +4,14 @@
   yapraklı, dalları görünen bir çalıdır. Temel çizim (assets/sprites) ve Doğal paket düzeltilir; Gerçekçi, Retro ve
   Çizgi Film paketleri Doğal'dan üretildiği için (tools/make_style_packs.py) onlara da yansır.
 
+- Sal ve teknede kürek sesi (sfx_boat_paddle) sert gürültü patlamasıydı ve her 3 karede bir üst üste çalıyordu;
+  yumuşak bir su hışırtısı ve küçük damlalar olarak yeniden üretilir. Gıcırtı (sfx_boat_creak) da yumuşatılır.
+
 Kullanım: python3 tools/make_v1035_fixes.py"""
+import math
 import os
+import random
+import wave
 
 from PIL import Image
 
@@ -70,7 +76,68 @@ def bare_from_picked(im, snow=False):
     return out
 
 
+RATE = 22050
+
+
+def _write(name, samples):
+    import array
+    peak = max(1e-6, max(abs(v) for v in samples))
+    k = 0.42 / peak                                        # tepe %42: kulak tırmalamaz
+    data = array.array("h", [int(max(-1.0, min(1.0, v * k)) * 32767) for v in samples])
+    with wave.open(os.path.join(ROOT, "assets", "sounds", name + ".wav"), "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(RATE)
+        w.writeframes(data.tobytes())
+
+
+def _lowpass(x, a):
+    y, out = 0.0, []
+    for v in x:
+        y += a * (v - y)
+        out.append(y)
+    return out
+
+
+def paddle():
+    """Kürek suya girer (yumuşak hışırtı), çekilir, iki küçük damla düşer. 0.9 sn."""
+    rnd = random.Random(7)
+    n = int(RATE * 0.9)
+    noise = [rnd.uniform(-1, 1) for _ in range(n)]
+    swish = _lowpass(_lowpass(noise, 0.18), 0.35)
+    hp = [swish[i] - (swish[i - 1] if i else 0) * 0.85 for i in range(n)]     # boğukluğu al
+    out = []
+    for i in range(n):
+        t = i / float(RATE)
+        e = (min(1.0, t / 0.12) * math.exp(-max(0.0, t - 0.12) * 5.5)) if t < 0.6 else 0.0
+        out.append(hp[i] * e * 1.6)
+    for st, f0 in ((0.62, 900.0), (0.74, 1150.0)):        # damlalar
+        for j in range(int(RATE * 0.06)):
+            t = j / float(RATE)
+            f = f0 * (1.0 - t * 4)
+            i = int(st * RATE) + j
+            if i < n:
+                out[i] += 0.25 * math.sin(2 * math.pi * f * t) * math.exp(-t * 60)
+    return out
+
+
+def creak():
+    """Tahta salın hafif gıcırtısı: alçak, yumuşak, kısa."""
+    n = int(RATE * 0.45)
+    out = []
+    for i in range(n):
+        t = i / float(RATE)
+        f = 120 + 25 * math.sin(t * 9)
+        v = math.sin(2 * math.pi * f * t) * 0.6 + math.sin(4 * math.pi * f * t) * 0.18
+        e = min(1.0, t / 0.05) * math.exp(-t * 6)
+        out.append(v * e)
+    return _lowpass(out, 0.3)
+
+
 def main():
+    _write("sfx_boat_paddle", paddle())
+    _write("sfx_boat_creak", creak())
+    print("sal sesleri yeniden üretildi")
     n = 0
     for d in DIRS:
         for b in BUSHES:

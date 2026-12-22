@@ -116,11 +116,11 @@ class TransportMixin:
             return
         p = self.player
         tx, ty = int(p.x // TILE), int(p.y // TILE)
+        self._paddle_t = getattr(self, "_paddle_t", 0.0) - dt
         if (o["tx"], o["ty"]) != (tx, ty) and self.world.obj_at(tx, ty) is None:
             self.world.move_object(o, tx, ty)
-            self._paddle_t = getattr(self, "_paddle_t", 0.0) - 1.0
-            if self._paddle_t <= 0:                        # v0.5.0 PDF: kürek/su sesi
-                self._paddle_t = 3.0
+            if self._paddle_t <= 0:                        # v1.0.0.3.5: kürek sesi en çok 1.8 sn'de bir, üst üste binmez
+                self._paddle_t = 1.8
                 self.sound("sfx_boat_paddle")
         wear = 0.25 if o["kind"] == "raft" else 0.12
         if o["kind"] == "raft" and self.world.tile_at(tx, ty) == DEEP:

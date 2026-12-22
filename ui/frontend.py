@@ -642,7 +642,7 @@ class EnterScreen(Screen):
             self._custom()
             return
         WorldOptionsPanel(self.options, lambda: self._pick(self.mode), mode=m, seed_tools=self,
-                          heading="Özelleştir — %s" % MODES[m]["name"]).open()
+                          heading="Özelleştir: %s" % MODES[m]["name"].replace(" Hayatta Kalma", "").replace(" Keşif", "")).open()
 
     def _custom(self):
         from ui.panels6 import WorldOptionsPanel

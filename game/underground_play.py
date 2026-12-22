@@ -6,6 +6,7 @@ tehlikeleri, taşınan ışık, maden arabası ve harita işaretleri."""
 import math
 
 from . import config as C
+from .biomes import MOUNTAIN, CLIFF, PEAK, ROCKY, SNOW
 from .biomes import (CAVE_WALLS, CAVE_FLOOR, DIRT_FLOOR, ANCIENT_FLOOR, SECRET_WALL, GAS_FLOOR, CRACKED, RUBBLE, WATER, DEEP, DEEP_FLOOR, CRYSTAL_FLOOR, MYCEL)
 from .config import TILE
 from .items import ITEMS
@@ -13,6 +14,7 @@ from .nature import NATURE
 from .ores import ORES, KIND_ORE
 from .recipes import RECIPES
 from .underground import CaveLayer, DEPTH_NAMES, MAX_DEPTH, loot_for
+SURFACE_ROCK = {MOUNTAIN: (ROCKY, 12), CLIFF: (ROCKY, 14), PEAK: (SNOW, 12)}   # karo -> (açılan zemin, can)
 
 PORTALS = ("cave_entrance", "cave_hole", "cave_up")
 RIDE_SPEED = 230.0
@@ -223,6 +225,8 @@ class UndergroundMixin:
         """Kazma ile kaya duvarı / moloz / çatlak duvar kazılır → geçit açılır."""
         w = self.world
         t = w.tile_at(tx, ty)
+        if self.depth == 0 and t in SURFACE_ROCK:         # v1.0.0.3.5: yüzeydeki dağ/uçurum blokları da kazılır
+            return self._dig_surface_rock(tx, ty, t)
         if self.depth == 0 or t not in CAVE_WALLS:
             return False
         power, slot = self._tool_power("pickaxe")
@@ -250,6 +254,33 @@ class UndergroundMixin:
             self.journal_event("Gizli oda bulundu (%d. katman)" % self.depth)
             self.msg("Duvarın ardında gizli bir oda var!", 3.5)
             self.add_marker("Gizli oda", "secret", tx, ty)
+        return True
+
+    def _dig_surface_rock(self, tx, ty, t):
+        """Yüzeyde blok gibi duran Dağ, Uçurum ve Karlı Zirve karoları kazmayla kırılır, yerine yürünebilir
+        zemin (kayalık / kar) açılır ve taş düşer. Elle kırılmaz."""
+        w = self.world
+        power, slot = self._tool_power("pickaxe")
+        if slot is None:
+            self.msg("Bu kaya bloğunu kırmak için kazma gerekli.", 1.8)
+            self.player.action_cd = 0.5
+            return True
+        hp = self._wall_hp.get((tx, ty), SURFACE_ROCK[t][1]) - power
+        self.health.spend(3.0)
+        self._wear(slot)
+        cx, cy = (tx + 0.5) * TILE, (ty + 0.5) * TILE
+        self.burst(cx, cy, (0.6, 0.58, 0.55), 4)
+        self.sound("mine")
+        if hasattr(self, "pollute"):
+            self.pollute("mine", tx, ty, 0.5)
+        if hp > 0:
+            self._wall_hp[(tx, ty)] = hp
+            return True
+        self._wall_hp.pop((tx, ty), None)
+        w.set_tile(tx, ty, SURFACE_ROCK[t][0])
+        self.drop_items({"stone": 2}, cx, cy)
+        self.sound("crumble")
+        self.fx("dust", cx, cy, 1.0) if hasattr(self, "fx") else None
         return True
 
     def _front_wall(self):

@@ -233,6 +233,29 @@ class V1035Shots(autoshot.ShotApp):
                 m.show("guide")
             yield ("mod_guide", mg, 1.2)
             yield (None, close_all, 0.3)
+        if want("water"):
+            def water(pack="dogal"):
+                def f():
+                    close_all()
+                    self.set_setting("texture_pack", pack)
+                    g = main.Game(seed=12345, name="Su Testi")
+                    gs.start(g, None)
+                    self.sm.current = "game"
+                    gs.apply_settings()
+                    from game.config import TILE
+                    from game.world import WATER_TILES
+                    p = g.player
+                    tx, ty = int(p.x // TILE), int(p.y // TILE)
+                    spot = next(((x, y) for r in range(1, 160) for x, y in ((tx + r, ty), (tx - r, ty), (tx, ty + r),
+                                 (tx, ty - r)) if g.world.tile_at(x, y) in WATER_TILES), None)
+                    if spot:
+                        p.x, p.y = (spot[0] + 3.5) * TILE, (spot[1] + 0.5) * TILE
+                        g.world.ensure_chunks(p.x, p.y, 3, 5, budget=999)
+                    state["g"] = g
+                return f
+            yield ("water_dogal", water("dogal"), 3.0)
+            yield ("water_klasik", water("klasik"), 3.0)
+            yield (None, lambda: self.set_setting("texture_pack", "dogal"), 0.3)
         if want("perf"):
             def perf():
                 close_all()

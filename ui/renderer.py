@@ -289,13 +289,23 @@ class WorldView(Widget):
                 if liquid_fx:                        # v1.0.0.3.4: bütün sıvılar hareketli (dalga parıltısı)
                     lq = w.tile_at(tx, ty)
                     if lq in (_W, _D, _L, _M):
-                        ph = lt * (1.6 if lq != _L else 0.7) + tx * 0.9 + ty * 1.7
-                        a_ = 0.10 + 0.08 * math.sin(ph)
-                        col = (1.0, 0.75, 0.3, a_ + 0.06) if lq == _L else (0.85, 0.95, 1.0, a_)
-                        off = (math.sin(ph * 0.5) * 0.5 + 0.5) * (TILE - 14)
-                        fp.draw(sp.white, tx * TILE + off, ty * TILE + 8 + (tx % 3) * 6, 12, 2, col)
-                        if lq == _W and w.is_shallow(tx, ty):       # sığ kıyı daha açık
-                            fp.draw(sp.white, tx * TILE, ty * TILE, TILE, TILE, (0.75, 0.9, 0.85, 0.16))
+                        # v1.0.0.3.5 (kullanıcı: su dokusu bozuk, doğal değil): her karoda aynı yerde kayan çizgi ve
+                        # sığ suda kare kare açık renk yerine, karoların yaklaşık üçte birinde rastgele yerde doğup
+                        # sönen kısa parıltılar; karo sınırı görünmez.
+                        hsh = ((tx * 73856093) ^ (ty * 19349663)) & 0xFFFF
+                        if hsh % 3 == 0 or lq == _L:
+                            spd = 0.35 if lq == _L else (0.55 if lq == _D else 0.8)
+                            ph = lt * spd + (hsh % 628) / 100.0
+                            life = math.sin(ph)
+                            if life > 0.15:
+                                a_ = (life - 0.15) * (0.32 if lq != _M else 0.18)
+                                col = (1.0, 0.72, 0.28, a_ + 0.08) if lq == _L else (0.9, 0.97, 1.0, a_)
+                                ln = 5 + (hsh >> 4) % 7
+                                bx = tx * TILE + 3 + ((hsh >> 3) % (TILE - ln - 6)) + math.sin(ph * 0.7) * 2.5
+                                by = ty * TILE + 4 + ((hsh >> 7) % (TILE - 8))
+                                fp.draw(sp.white, bx, by, ln, 1.5, col)
+                                if life > 0.7 and lq != _L:          # dalga tepesinde ikinci kısa çizgi
+                                    fp.draw(sp.white, bx + ln * 0.4, by + 3, ln * 0.6, 1.2, col)
                 fl = w.floor_at(tx, ty)
                 if fl and fl["kind"] == "rail":
                     l, r_, d, u = w.rail_mask(tx, ty)

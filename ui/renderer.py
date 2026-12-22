@@ -23,10 +23,31 @@ DARK_W, DARK_H = 64, 36
 _WOOD_TINTS = {}
 
 
+_MATS = ("stone", "brick")
+
+
+def mat_tex(sp, name, obj):
+    """v1.0.0.3.7: taş/tuğla parçaların kendi dokusu (ad__malzeme), yoksa ahşap doku."""
+    m = (obj.get("data") or {}).get("wood") if obj else None
+    if m in _MATS:
+        return sp.tex.get(name + "__" + m) or sp.tex[name]
+    return sp.tex[name]
+
+
+class _MatTex(object):
+    def __init__(self, tex, mat):
+        self.tex, self.mat = tex, mat
+
+    def __getitem__(self, k):
+        if self.mat in _MATS:
+            return self.tex.get(k + "__" + self.mat) or self.tex[k]
+        return self.tex[k]
+
+
 def wood_tint(obj):
     """v1.0.0: inşa parçasının odun türüne göre renk çarpanı (sıradan Odun = beyaz)."""
     w = (obj.get("data") or {}).get("wood")
-    if not w or w == "wood":
+    if not w or w == "wood" or w in _MATS:
         return (1, 1, 1, 1)
     t = _WOOD_TINTS.get(w)
     if t is None:
@@ -320,7 +341,7 @@ class WorldView(Widget):
                         fp.draw(sp.tex["rug"], tx * TILE, ty * TILE, TILE, TILE)
                 elif fl:
                     x0, y0 = tx * TILE, ty * TILE
-                    fp.draw(sp.tex["floor_inner"], x0, y0, TILE, TILE, wood_tint(fl))
+                    fp.draw(mat_tex(sp, "floor_inner", fl), x0, y0, TILE, TILE, wood_tint(fl))
                     edge = (0.3, 0.19, 0.1, 1)   # komşusu olmayan kenarlara çerçeve: zeminler kesintisiz birleşir
                     if not w.floor_at(tx - 1, ty): fp.draw(sp.white, x0, y0, 2, TILE, edge)
                     if not w.floor_at(tx + 1, ty): fp.draw(sp.white, x0 + TILE - 2, y0, 2, TILE, edge)
@@ -386,7 +407,7 @@ class WorldView(Widget):
                 rf = w.roof_at(tx, ty)
                 if rf:
                     near = under_roof and abs(tx - ptx) <= 8 and abs(ty - pty) <= 8
-                    op.draw(sp.tex["wood_roof"], tx * TILE, ty * TILE + 8, TILE, TILE, (1, 1, 1, 0.22 if near else 1))
+                    op.draw(mat_tex(sp, "wood_roof", rf), tx * TILE, ty * TILE + 8, TILE, TILE, (1, 1, 1, 0.22 if near else 1))
         cst = g.__dict__.get("_creative") if g.rules.get("creative") else None
         if cst and cst.get("tool") and not g.dead:               # v0.6.0: araç alanı vurgusu
             from game.creative import TOOL_AREA
@@ -482,16 +503,16 @@ class WorldView(Widget):
         pool.draw(sp.white, tx * TILE, ty * TILE, TILE, TILE, (rgba[0], rgba[1], rgba[2], 0.25))
         if kind == "wood_wall":                      # v0.5.1: duvarın oturacağı kenar önizlenir
             g = self.game
-            self._draw_wall(pool, tx, ty, g.placement_wall_side(tx, ty, rot)[0], rot % 2, rgba)
+            self._draw_wall(pool, tx, ty, g.placement_wall_side(tx, ty, rot)[0], rot % 2, rgba, mat=g.build_wood())
             return
         tex = self._piece_tex(kind, tx, ty, rot)
         from game.world import FLIP_ROTATABLE
         self._put(pool, tex, (tx + 0.5) * TILE, ty * TILE, rgba, flip=kind in FLIP_ROTATABLE and rot % 2 == 1)
 
-    def _draw_wall(self, pool, tx, ty, side, rot, rgba=(1, 1, 1, 1), shake=0.0):
+    def _draw_wall(self, pool, tx, ty, side, rot, rgba=(1, 1, 1, 1), shake=0.0, mat=None):
         """v0.5.1 duvar: ince (12 px) duvar, ya karonun bir kenarında (s/n/w/e) ya da ortasında. Ortadaki
         duvarlar komşularına kollarla bağlanır (L, T ve + köşeler); kenar duvarları köşede üst üste biner."""
-        t = self.sprites.tex
+        t = _MatTex(self.sprites.tex, mat)
         T, H, F = TILE, 6.0, 28.0
         x0, y0 = tx * T + shake, ty * T
 
@@ -625,7 +646,7 @@ class WorldView(Widget):
         if k == "wood_fence":
             l, r_, d_, u = g.world.fence_mask(obj["tx"], obj["ty"])
             vert = (u or d_) and not (l or r_)
-            self._put(pool, sp.tex["wood_fence_v" if vert else "wood_fence"], cx, by + 2, rgba)
+            self._put(pool, mat_tex(sp, "wood_fence_v" if vert else "wood_fence", obj), cx, by + 2, rgba)
             return
         if k in TREE_KINDS or k in ("rock", "boulder", "stump"):
             from game.world import OBJ_SPECS
@@ -635,7 +656,7 @@ class WorldView(Widget):
                 rgba = (v + 0.1 * (1 - r), v, v, 1)
         if k == "wood_wall":
             self._draw_wall(pool, obj["tx"], obj["ty"], g.world.wall_side(obj), obj.get("rot", 0), rgba,
-                            shake=cx - (obj["tx"] + 0.5) * TILE)
+                            shake=cx - (obj["tx"] + 0.5) * TILE, mat=(obj.get("data") or {}).get("wood"))
         elif k == "wood_door":
             self._put(pool, self._piece_tex(k, obj["tx"], obj["ty"], obj.get("rot", 0), obj["state"]), cx, by, rgba)
         elif k in TREE_KINDS:

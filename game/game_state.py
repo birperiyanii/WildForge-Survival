@@ -1102,6 +1102,8 @@ class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, Villa
         if usable and ITEMS[it].get("sub") != "hammer":
             return False          # kullanılabilir yapılar: balta/kazmayla açılır; yıkmak için çekiç ya da İnşa > Kaldır
         full = STRUCT_HITS.get(obj["kind"], 4)
+        from .v1037.materials import MAT_HITS          # v1.0.0.3.7: taş/tuğla parçalar daha dayanıklı
+        full = int(round(full * MAT_HITS.get((obj.get("data") or {}).get("wood"), 1.0)))
         hp = obj.setdefault("bhp", full)
         obj["bhp"] = hp - 1
         cx, cy = (obj["tx"] + 0.5) * TILE, (obj["ty"] + 0.5) * TILE
@@ -1156,7 +1158,7 @@ class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, Villa
                 self.burst(cx, cy + 30, (0.2, 0.5, 0.2), 2)
                 self.sound("chop")
                 if obj["hp"] <= 0:
-                    self.drop_items({"wood": 4, "fiber": 1}, cx, cy)
+                    self.drop_items({"wood": 4, "leaves": 1}, cx, cy)      # v1.0.0.3.7: lif değil yaprak
                     w.change_kind(obj, "stump")
                     w.schedule(now, REGROW["tree"], obj["id"], "tree")
                     self.sound("fall")
@@ -2502,3 +2504,8 @@ class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, Villa
         if g.player.health <= 0:
             g.respawn()
         return g
+
+
+# v1.0.0.3.7: hata düzeltmeleri, yerleşimler, ticaret yolları, loncalar (game/v1037)
+from .v1037 import install as _install_v1037  # noqa: E402
+_install_v1037(Game)

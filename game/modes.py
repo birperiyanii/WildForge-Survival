@@ -203,6 +203,7 @@ CATEGORIES = (
     ("game", "Oyun Kuralları", ("fire_spread", "tnt", "mob_loot", "natural_regen", "sleep_skip",
                                 "instant_respawn", "friendly_fire")),
     ("cheats", "Hileler", ("keep_inventory", "corpse_recover")),
+    ("survival", "Hayatta Kalma", ("creative_survival",)),
 )
 WORLDGEN_KEYS = ("start_biomes", "only_biome", "villages", "biome_size", "rare_biomes", "structures",
                  "special_sites", "ore_amount", "tree_density")
@@ -219,9 +220,11 @@ HIDE_IN = {
                  "temp_effects"},
     "brutal": {"hostile_opt", "needs_opt", "keep_inventory", "corpse_recover", "instant_respawn"},
     "apocalypse": {"hostile_opt", "needs_opt"},
-    "infinite": set(),
-    "custom": set(),
+    "infinite": {"creative_survival"},
+    "custom": {"creative_survival"},
 }
+for _m in ("peaceful", "brutal", "apocalypse"):
+    HIDE_IN[_m] = set(HIDE_IN[_m]) | {"creative_survival"}
 CUSTOM_ONLY = set(WORLDGEN_KEYS)   # v1.0.0.3.4: kullanıcı kararı, köy ayarı yalnız Özelleştirilmiş Dünya'da (PDF'teki "her modda" yerine)                    # yalnız Özelleştirilmiş Dünya penceresinde   # yalnız Özelleştirilmiş Dünya modunda
 
 
@@ -253,7 +256,12 @@ def start_biome_pool(opts):
     return v or None
 
 
-ALL_OPTIONS = CUSTOM + WORLD_CUSTOM + V060 + V100 + V060_PDF + V1034
+# v1.0.0.3.7 (cihaz testi hatası): Yaratıcı modda can, açlık, susuzluk, enerji, mana göstergeleri, etkileri ve ölüm
+V1037 = (
+    ("creative_survival", "Hayatta kalma göstergeleri ve ölüm", ONOFF, "on"),
+)
+
+ALL_OPTIONS = CUSTOM + WORLD_CUSTOM + V060 + V100 + V060_PDF + V1034 + V1037
 CUSTOM_DEFAULTS = {k: d for k, _, _, d in ALL_OPTIONS}
 PRESET_KEYS = tuple(k for k, _, _, _ in CUSTOM)                 # "Dünyayı Özelleştir" (her mod)
 WORLD_KEYS = tuple(k for k, _, _, _ in WORLD_CUSTOM)            # Özelleştirilmiş Dünya modu
@@ -262,7 +270,7 @@ EDIT_KEYS = ("difficulty", "needs_rate", "nights", "hostile_opt", "needs_opt",  
              "creatures", "weather_freq", "seasons", "day_cycle", "time_speed", "bosses", "temp_effects",
              "hazards", "boss_diff", "tame_speed", "fire_spread", "tnt", "mob_loot", "natural_regen", "sleep_skip",
              "instant_respawn", "friendly_fire", "keep_inventory", "corpse_recover",
-             "hunger_rate", "thirst_rate", "world_events")
+             "hunger_rate", "thirst_rate", "world_events", "creative_survival")
 
 
 def edit_keys_for(mode):
@@ -340,6 +348,10 @@ def rules_for(mode, overrides=None):
         r["instant_respawn"] = False
     if mode == "peaceful":
         r["hostile"] = False
+    if mode == "creative":                              # v1.0.0.3.7: eski kayıtlarda ayar yoksa kapalı kalır
+        r["creative_survival"] = o.get("creative_survival") == "on"
+        if r["creative_survival"]:
+            r["needs"] = True
     return r
 
 

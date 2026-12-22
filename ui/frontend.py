@@ -546,7 +546,14 @@ class EnterScreen(Screen):
         self.list = GridLayout(cols=1, size_hint_y=None, spacing=14 * self.k, padding=(0, 0, 8 * self.k, 0))
         self.list.bind(minimum_height=self.list.setter("height"))
         self.saved.add_widget(self.list)
-        self._put(self.saved, (100, 148, 1080, 620), None, self.groups["saved"])
+        self._put(self.saved, (100, 148, 1080, 500), None, self.groups["saved"])
+        if getattr(self, "saved_back", None) is None:          # v1.0.0.3.5: kayıtlı dünyalardan ana menüye dönüş
+            from .pause import PButton
+            self.saved_back = self._put(PButton("red", "back", "Ana Menü", 34, 44), (115, 665, 337, 102), None,
+                                        self.groups["saved"])
+            self.saved_back.bind(on_release=lambda *a: self.app.goto("menu"))
+        elif self.saved_back not in self.groups["saved"]:
+            self.groups["saved"].append(self.saved_back)
 
     def _put(self, w, rect, fs=None, group=None):
         self.root_fl.add_widget(w)
@@ -603,10 +610,12 @@ class EnterScreen(Screen):
         self.sw_l.opacity = self.sw_r.opacity = 1 if tab == "new" else 0
         for w in self.groups["new"]:
             w.opacity = 1 if tab == "new" else 0
+            w.disabled = tab != "new"                  # v1.0.0.3.5: gizli sekmenin düğmeleri dokunuş almaz
         if tab == "saved":
             self.refresh()
         for w in self.groups["saved"]:
             w.opacity = 1 if tab == "saved" else 0
+            w.disabled = tab != "saved"
         self._fit()
 
     def _pick(self, m, ask=False):

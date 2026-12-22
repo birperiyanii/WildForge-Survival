@@ -62,6 +62,7 @@ class DialoguePanel(BasePanel):
         kw.setdefault("size_hint", (0.86, 0.86))
         super().__init__(screen, **kw)
         self.npc = npc
+        self.corner_close()                              # v1.0.0.3.7: Kapat sağ üstte
         g = self.game
         st = g.vstates[npc.d["vid"]]
         lay = g.lay_of(npc.d["vid"])
@@ -164,7 +165,7 @@ class TradePanel(BasePanel):
         right = BoxLayout(orientation="vertical", spacing=dp(4))
         right.add_widget(Label(text="[b]Sat (çantandan seç)[/b]", markup=True, size_hint_y=None, height=dp(22),
                                color=GOLD_TXT))
-        self.grid = GridLayout(cols=9, spacing=dp(3))
+        self.grid = GridLayout(cols=9, spacing=dp(7), padding=(dp(2), dp(4)))   # v1.0.0.3.7: yuvalar aralıklı
         self.slots = []
         for i in range(self.game.inventory.size):
             s = SlotView(screen.sprites, index=i)

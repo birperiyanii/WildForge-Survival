@@ -206,7 +206,8 @@ def build_one(theme, mode):
     # tahtalar (72×60, sınır 15/18)
     for name, c in (("wood", p["btn"]), ("green", p["green"]), ("blue", p["blue"]), ("red", p["red"])):
         out["ui_plank_" + name] = button(24, 20, c)
-    out["ui_plank_tile"] = plank_tile(48, 16, p)
+    # v1.0.0.3.7 (kullanıcı): Yeni Dünya / Kayıtlı Dünyalar zemini tuğla gibi görünmesin: düz, dikişsiz iç renk
+    out["ui_plank_tile"] = Image.new("RGBA", (48, 16), tuple(p["inner"][:3]) + (255,))
     # yuvalar
     out["ui_slot"] = slot(18, 18, p)
     out["ui_slot_sel"] = slot(18, 18, p, sel=True)

@@ -137,7 +137,9 @@ class WorldOptionsPanel(WoodModal):
         self.keys = keys or (options_for_mode(mode) if mode else PRESET_KEYS)
         self.note_text = note
         self.seed_tools = seed_tools
-        self.root_box.add_widget(title(heading, 22))
+        from .sidepanel import title_row
+        self.title_row = title_row(heading, self._ok)          # v1.0.0.3.7: Kapat sağ üstte
+        self.root_box.add_widget(self.title_row)
         self.cat_btns = {}
         self.base_btns = {}
         self.preset_btns = {}
@@ -174,14 +176,12 @@ class WorldOptionsPanel(WoodModal):
                 sr.add_widget(b)
             self.head.append(sr)
             self._seed_refresh()
-        if self.cats:                                   # kategori sekmeleri üstte, tek satırda
-            tabs = BoxLayout(size_hint_y=None, height=dp(44), spacing=dp(6))
-            for cid, cname, _ in self.cats:
-                b = IconButton("", cname, kind="wood")
-                b.bind(on_release=lambda btn, c=cid: self.show_cat(c))
-                tabs.add_widget(b)
-                self.cat_btns[cid] = b
-            self.root_box.add_widget(tabs)
+        self.side = None
+        if self.cats:                                   # v1.0.0.3.7 (kullanıcı): bölümler solda, içerik sağda
+            from .sidepanel import side_tabs
+            self.side = side_tabs([(cid, cname, CAT_ICONS.get(cid, "gears")) for cid, cname, _ in self.cats],
+                                  self.show_cat)
+            self.cat_btns.update(self.side.btns)
         self.tab_btns = self.cat_btns
         if self.cats and mode != "custom":              # hızlı ön ayarlar (yalnız Temel sekmesinde görünür)
             pr = BoxLayout(size_hint_y=None, height=dp(40), spacing=dp(6))
@@ -207,7 +207,11 @@ class WorldOptionsPanel(WoodModal):
                 texture_size=lambda l, ts: setattr(l, "height", max(dp(30), ts[1] + dp(6))))
         self.tail.append(nl)
         self.sv_holder = BoxLayout()
-        self.root_box.add_widget(self.sv_holder)
+        body = BoxLayout(spacing=dp(10))
+        if self.side is not None:
+            body.add_widget(self.side)
+        body.add_widget(self.sv_holder)
+        self.root_box.add_widget(body)
         row = BoxLayout(size_hint_y=None, height=dp(50), spacing=dp(10))
         rs = IconButton("back", "Varsayılan", kind="wood")
         rs.bind(on_release=lambda *a: self._reset())
@@ -340,7 +344,11 @@ class WorldEditPanel(WoodModal):
         self.orig_mode = world.get("mode", "infinite")
         self.values = dict(CUSTOM_DEFAULTS)
         self.values.update(world.get("options") or {})
-        self.root_box.add_widget(title("Dünyayı Düzenle", 22))
+        from .sidepanel import title_row, side_tabs
+        self.title_row = title_row("Dünyayı Düzenle", self.dismiss)   # v1.0.0.3.7: Kapat sağ üstte
+        self.root_box.add_widget(self.title_row)
+        body = BoxLayout(spacing=dp(10))                 # v1.0.0.3.7 (kullanıcı): mod düğmeleri solda, içerik sağda
+        right = BoxLayout(orientation="vertical", spacing=dp(6))
         top = BoxLayout(size_hint_y=None, height=dp(96), spacing=dp(12))
         cover = Widget(size_hint_x=None, width=dp(150))
         if world.get("cover"):
@@ -371,22 +379,24 @@ class WorldEditPanel(WoodModal):
         self.seed_lbl.bind(size=lambda l, s_: setattr(l, "text_size", s_))
         col.add_widget(self.seed_lbl)
         top.add_widget(col)
-        self.root_box.add_widget(top)
+        right.add_widget(top)
         self.mode = self.orig_mode
-        mrow = BoxLayout(size_hint_y=None, height=dp(46), spacing=dp(4))
-        mrow.add_widget(Label(text="Mod", color=CREAM, bold=True, font_size=sp(15), size_hint_x=0.12))
-        self.mode_btns = {}
-        for m in EDIT_MODES:
-            b = IconButton("", MODES[m]["name"].replace(" Hayatta Kalma", ""),
-                           kind="green" if m == self.mode else "wood")
-            b.bind(on_release=lambda btn, mm=m: self._pick_mode(mm))
-            mrow.add_widget(b)
-            self.mode_btns[m] = b
-        self.root_box.add_widget(mrow)
+        MODE_IC = {"infinite": "globe", "peaceful": "heart", "apocalypse": "skull", "creative": "sparkle",
+                   "brutal": "skull"}
+        side = side_tabs([(m, MODES[m]["name"].replace(" Hayatta Kalma", ""), MODE_IC.get(m, "globe"))
+                          for m in EDIT_MODES], self._pick_mode)
+        side.add_widget(Label(text="Mod", color=GOLD, bold=True, font_size=sp(15), size_hint_y=None, height=dp(24)),
+                        index=len(side.children))
+        self.mode_btns = side.btns
+        for m, b in self.mode_btns.items():
+            b.restyle("green" if m == self.mode else "wood")
         self.KEYS = edit_keys_for_world(self.orig_mode)
         self.sv = ScrollView(do_scroll_x=False, bar_width=dp(4))
         self._fill_keys()
-        self.root_box.add_widget(self.sv)
+        right.add_widget(self.sv)
+        body.add_widget(side)
+        body.add_widget(right)
+        self.root_box.add_widget(body)
         self.msg = Label(text="", color=CREAM, font_size=sp(13), size_hint_y=None, height=dp(22), markup=True)
         self.root_box.add_widget(self.msg)
         row = BoxLayout(size_hint_y=None, height=dp(50), spacing=dp(10))

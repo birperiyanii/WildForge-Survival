@@ -185,3 +185,34 @@ def note(text, height=None):
 
 def spacer(h=8):
     return Widget(size_hint_y=None, height=dp(h))
+
+
+def title_row(text, on_close, size=22):
+    """v1.0.0.3.7 (kullanıcı): başlık ortada, kırmızı Kapat (X) her pencerede sağ üst köşede."""
+    from kivy.uix.floatlayout import FloatLayout
+    from ui.theme import title as _title
+    row = FloatLayout(size_hint_y=None, height=dp(max(size * 1.7, 40)))
+    lb = _title(text, size, size_hint=(1, 1), pos_hint={"x": 0, "y": 0})
+    row.add_widget(lb)
+    b = close_button(on_close, size=40)
+    b.pos_hint = {"right": 1, "top": 1}
+    row.add_widget(b)
+    row.close_btn = b
+    row.title_lbl = lb
+    return row
+
+
+def side_tabs(items, on_pick, width=190):
+    """v1.0.0.3.7: diğer pencerelerdeki gibi solda simgeli bölüm düğmeleri. items: [(anahtar, ad, simge)]."""
+    from kivy.uix.boxlayout import BoxLayout as _BL
+    from kivy.uix.widget import Widget as _W
+    col = _BL(orientation="vertical", size_hint_x=None, width=dp(width), spacing=dp(6))
+    btns = {}
+    for key, name, icon in items:
+        b = IconButton(icon, name, kind="wood", size_hint_y=None, height=dp(46))
+        b.bind(on_release=lambda btn, k=key: on_pick(k))
+        col.add_widget(b)
+        btns[key] = b
+    col.add_widget(_W())
+    col.btns = btns
+    return col

@@ -164,8 +164,8 @@ class CreativePanel(ModalView):
         from ui.sidepanel import close_button
         self.btn_close = self.place(close_button(self.dismiss), 1186, 34, 52, 52)
         self.tab_btns = {}
-        for n, (tid, nm) in enumerate(TABS):
-            b = self.place(IconButton(TAB_ICONS[tid], nm, kind="wood"), 54 + n * 236, 126, 226 if n < 4 else 228, 60)
+        for n, (tid, nm) in enumerate(TABS):              # v1.0.0.3.7 (kullanıcı): sekmeler solda, içerik sağda
+            b = self.place(IconButton(TAB_ICONS[tid], nm, kind="wood"), 54, 126 + n * 66, 226, 58)
             b.bind(on_release=lambda btn, t=tid: self.show(t))
             self.tab_btns[tid] = b
         self._dyn = []
@@ -186,8 +186,16 @@ class CreativePanel(ModalView):
             self._dyn.append(w)
         return w
 
+    # v1.0.0.3.7: içerik alanı (eskiden 54..1214 × 200..660) sağdaki sütuna taşınır: 296..1214 × 126..660
+    CX0, CX1, CY0, CY1 = 54.0, 1214.0, 200.0, 660.0
+    NX0, NX1, NY0, NY1 = 296.0, 1214.0, 126.0, 660.0
+
     def dplace(self, w, x, y, ww, hh):
-        return self.place(w, x, y, ww, hh, dyn=True)
+        fx = (self.NX1 - self.NX0) / (self.CX1 - self.CX0)
+        fy = (self.NY1 - self.NY0) / (self.CY1 - self.CY0)
+        x2 = self.NX0 + (x - self.CX0) * fx
+        y2 = self.NY0 + (y - self.CY0) * fy
+        return self.place(w, x2, y2, ww * fx, hh * fy, dyn=True)
 
     def _lbl_k(self, text, fs, color=CREAM_T, halign="left", **kw):
         l = Label(text=text, markup=True, bold=True, font_size=fs * self.k, color=color, halign=halign,

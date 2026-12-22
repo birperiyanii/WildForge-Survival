@@ -393,6 +393,9 @@ class PauseMenu(RefPanel):
         put(text_label("Oyun Duraklatıldı", color=BANNER_TXT, halign="center", font_name=TITLE_FONT),
             (282, 2, 370, 80), 38)
 
+        from ui.sidepanel import close_button                  # v1.0.0.3.7: Kapat (devam) sağ üstte
+        self.btn_close = put(close_button(lambda: self.dismiss()), (874, 50, 46, 46))
+
         # ---- Seed satırı: Seed · Keşfedilen bölge · Bölge
         put(Box("ui_pause_inset", border=12, disp=6), (L, 98, 854, 46))
         info = put(text_label("Seed: %d   •   Keşfedilen bölge: %d Chunk   •   Bölge: %s" % (

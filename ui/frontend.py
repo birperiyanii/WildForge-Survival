@@ -252,15 +252,16 @@ class MenuScreen(Screen):
         # (başarımlar İstatistikler penceresinin Başarımlar sekmesinde).
         self.corner_btns = {}
         for text, icon, fn, plank, rect in (
-                ("Çıkış", "exit", lambda *a: self._quit(), "red", (24, 578, 210, 62)),
+                ("İstatistikler", "stats", lambda *a: self._records("stats"), "wood", (24, 578, 210, 62)),
                 ("Market", "store", lambda *a: app.open_market_menu(), "wood", (24, 650, 210, 62)),
-                ("İstatistikler", "stats", lambda *a: self._records("stats"), "wood", (24, 722, 210, 62))):
+                ("Çıkış", "exit", lambda *a: self._quit(), "red", (24, 722, 210, 62))):
             if text == "Çıkış" and _platform() == "ios":
                 continue                                  # iOS'ta uygulamalar kendini kapatmaz (Apple kuralı)
             b = MenuButton(icon, t(text), plank if plank != "red" or _has_plank("red") else "wood",
                            size_hint=(None, None))
             b.bind(on_release=fn)
             self._put(b, rect)
+            b._corner = True                              # v1.0.0.3.7: ekranın tam sol alt köşesine üst üste
             self.corner_btns[text] = b
         self.ver = Label(text="Sürüm %s" % C.VERSION_LABEL, color=(0.85, 0.87, 0.78, 0.9), bold=True,
                          halign="right", valign="middle", size_hint=(None, None), outline_width=1,
@@ -305,9 +306,14 @@ class MenuScreen(Screen):
         k = min(W / self.RW, H / self.RH) * ui_k()
         ts = _ts()
         ox, oy = self.root_fl.x + (W - self.RW * k) / 2.0, self.root_fl.y + (H - self.RH * k) / 2.0
+        corner = [it for it in self.items if getattr(it[0], "_corner", False)]
         for w, (x, y, ww, hh), fs in self.items:
             w.size = (ww * k, hh * k)
             w.pos = (ox + x * k, oy + (self.RH - y - hh) * k)
+            if getattr(w, "_corner", False):           # alttan yukarı: Çıkış, Market, İstatistikler
+                i = len(corner) - 1 - [c[0] for c in corner].index(w)
+                m = 12 * k
+                w.pos = (self.root_fl.x + m, self.root_fl.y + m + i * (hh + 10) * k)
             if hasattr(w, "set_k"):
                 w.set_k(k)
             if isinstance(w, MenuButton):
@@ -481,7 +487,9 @@ class EnterScreen(Screen):
         put(Box("ui_enter_frame", border=21, disp=20), (68, 15, 1145, 770))
         self.tab_new = put(PButton("green", "sparkle", "Yeni Dünya", 26, 42), (115, 40, 322, 92))
         self.tab_new.bind(on_release=lambda *a: self.set_tab("new"))
-        self.tab_saved = put(PButton("red", "book", "Kayıtlı Dünyalar", 23, 40), (840, 40, 325, 92))
+        self.tab_saved = put(PButton("red", "book", "Kayıtlı Dünyalar", 23, 40), (820, 40, 300, 92))
+        from .sidepanel import close_button                   # v1.0.0.3.7: Kapat sağ üstte
+        self.btn_close = put(close_button(lambda: app.goto("menu")), (1140, 30, 58, 58))
         self.tab_saved.bind(on_release=lambda *a: self.set_tab("saved"))
         self.sw_l = put(Icon_("swords"), (462, 68, 36, 36))
         self.heading = put(Label(text="Yeni Dünya", bold=True, color=(0.95, 0.79, 0.36, 1), halign="center",
@@ -789,8 +797,17 @@ class AboutScreen(Screen):
         root = menu_layer(self, app.sprites)
         box = wood_box(orientation="vertical", size_hint=(0.82, 0.92), pos_hint={"center_x": 0.5, "center_y": 0.5},
                        padding=(dp(28), dp(16)), spacing=dp(8))
-        lg = Image(source=brand("logo"), size_hint_y=None, height=dp(96), allow_stretch=True, keep_ratio=True)
-        box.add_widget(lg)
+        from kivy.uix.floatlayout import FloatLayout as _FL
+        from .sidepanel import close_button
+        top_ = _FL(size_hint_y=None, height=dp(96))              # v1.0.0.3.7: Kapat sağ üstte
+        lg = Image(source=brand("logo"), size_hint=(1, 1), pos_hint={"x": 0, "y": 0}, allow_stretch=True,
+                   keep_ratio=True)
+        top_.add_widget(lg)
+        xb = close_button(lambda: app.goto("menu"))
+        xb.pos_hint = {"right": 1, "top": 1}
+        top_.add_widget(xb)
+        self.btn_close = xb
+        box.add_widget(top_)
         sv = ScrollView(do_scroll_x=False)
         self.txt = Label(markup=True, color=CREAM, font_size=sp(14), halign="left", valign="top", size_hint_y=None)
         self.txt.bind(width=lambda l, w: setattr(l, "text_size", (w, None)),

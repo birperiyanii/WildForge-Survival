@@ -93,7 +93,11 @@ class MultiplayerScreen(Screen):
         root = menu_layer(self, app.sprites)
         box = wood_box(orientation="vertical", size_hint=(0.96, 0.96), pos_hint={"center_x": 0.5, "center_y": 0.5},
                        padding=(dp(20), dp(12), dp(20), dp(14)), spacing=dp(8))
-        box.add_widget(title("Çok Oyunculu  [size=14sp](Beta — en fazla 2 oyuncu)[/size]", 22, markup=True))
+        from ui.sidepanel import title_row                     # v1.0.0.3.7: Kapat sağ üstte
+        tr = title_row("Çok Oyunculu  [size=14sp](Beta — en fazla 2 oyuncu)[/size]", lambda: self.leave())
+        tr.title_lbl.markup = True
+        self.btn_close = tr.close_btn
+        box.add_widget(tr)
         body = BoxLayout(spacing=dp(12))
         menu_sv = ScrollView(size_hint_x=0.34, do_scroll_x=False)
         menu = GridLayout(cols=1, spacing=dp(5), size_hint_y=None)

@@ -121,9 +121,9 @@ class InventoryPanel(BasePanel):
                           (26, 14, 420, 40), 22)
         from ui.sidepanel import close_button
         # v1.0.0.3.4 (kullanıcının Ekipman & Üretim referansı): sağ üstte kırmızı "Kapat" yazılı düğme
-        self.btn_close = flat_button("Kapat", style="red")
-        self.btn_close.bind(on_release=lambda *a: self.dismiss())
-        put(self.btn_close, (1127, 15, 100, 38), 19)
+        # v1.0.0.3.7 (kullanıcı): bütün pencerelerdeki gibi sağ üst köşede küçük kırmızı Kapat (X)
+        self.btn_close = close_button(self.dismiss)
+        put(self.btn_close, (1204, 8, 48, 48))
         # referansta üretim bölmesinin sol üstünde Sırala: çantayı türe göre dizer (hızlı erişim çubuğu korunur)
         self.btn_sort = flat_button("Sırala", style="wood")
         self.btn_sort.bind(on_release=lambda *a: self._sort())

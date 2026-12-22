@@ -30,8 +30,9 @@ class EquipPanel(BasePanel):
         super().__init__(screen, **kw)
         self.root_box.add_widget(title_label("Ekipman"))
         body = BoxLayout(spacing=dp(10))
-        left = BoxLayout(orientation="vertical", size_hint_x=0.46, spacing=dp(4))
-        self.grid = GridLayout(cols=4, spacing=dp(4), size_hint_y=None)
+        left = BoxLayout(orientation="vertical", size_hint_x=0.52, spacing=dp(4))
+        # v1.0.0.3.7 (kullanıcı): 18 yuva pencereye sığsın: 6 sütun × 3 satır
+        self.grid = GridLayout(cols=6, spacing=dp(4), size_hint_y=None)
         self.grid.bind(minimum_height=self.grid.setter("height"))
         left.add_widget(self.grid)
         self.stats = Label(markup=True, font_size=sp(13), color=TEXT_LIGHT, halign="left", valign="top")
@@ -56,8 +57,8 @@ class EquipPanel(BasePanel):
         sp_ = self.screen.sprites
         self.grid.clear_widgets()
         for s in EQUIP_SLOTS:
-            box = BoxLayout(orientation="vertical", size_hint_y=None, height=dp(74))
-            sv = SlotView(sp_, size_hint=(1, None), height=dp(54))
+            box = BoxLayout(orientation="vertical", size_hint_y=None, height=dp(68))
+            sv = SlotView(sp_, size_hint=(1, None), height=dp(50))
             sv.set(g.equipment[s])
             sv.bind(on_release=lambda w, s=s: self._unequip(s))
             box.add_widget(sv)

@@ -1,5 +1,7 @@
 """0.0.6 Beta pencereleri: harita, keşif günlüğü/koleksiyon, ayarlar."""
 
+import os
+
 from kivy.graphics import Rectangle
 from ui.uicolors import ThemedColor as Color   # v1.0.0.3.8: çerçeve renkleri temaya uyar
 from kivy.graphics.texture import Texture
@@ -366,7 +368,9 @@ class MapPanel(RefPanel):
     # haritadaki otomatik işaretlerin simgeleri
     KIND_ICONS = {"cave_entrance": "cave", "cave_hole": "warn", "cave_up": "sprout", "ore": "pickaxe",
                   "chest": "chest", "secret": "key", "skull": "skull", "custom": "pin", "camp": "flag",
-                  "village": "house", "quest": "quest", "pet": "paw", "npc": "person", "player": "person"}
+                  "village": "house", "quest": "quest", "pet": "paw", "npc": "person", "player": "person",
+                  "boss": "skull", "boss_done": "skull", "wild_camp": "fire", "spawn": "pin", "bed": "bed",
+                  "build": "build"}           # v1.0.0.3.8: boss ve kamp işaretleri de simgeli
 
     def _layers(self):
         g = self.game
@@ -712,6 +716,8 @@ class MapPanel(RefPanel):
                     continue
                 col = tuple(m.get("color", MARKER_COLORS.get(m["kind"], (1, 1, 1, 1))))
                 ic = m.get("icon") or self.KIND_ICONS.get(m["kind"], "pin")
+                if not os.path.exists(ui_path("ui_ic_" + ic)):     # v1.0.0.3.8: eksik simgede iğne
+                    ic = "pin"
                 rr = badge(x, y, ic, col, big=bool(m.get("active")))
                 if m["kind"] == "custom" or m.get("active") or self.zi >= 4:
                     label(m.get("label", ""), (1, 1, 1, 1), x, y + rr + dp(2))

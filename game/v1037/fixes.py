@@ -134,7 +134,9 @@ def register():
     _reg_recipe("compost_leaves", "compost", {"leaves": 6}, None, 1.5)
     _reg_recipe("rope_palm", "rope", {"palm_leaf": 2}, None, 1.0)
     _reg_recipe("pinecone_torch", "torch", {"pine_cone": 1, "wood": 1}, None, 1.0, n=3)
-    _reg_recipe("brick", "brick", {"clay": 2, "coal": 1}, "furnace", 3.0, n=4)
+    # v1.0.0.3.6 tuğla tarifini (p36_brick) zaten ekledi; ikinci bir tuğla tarifi eklenmez
+    if not any(r.get("out") == "brick" for r in RECIPES):
+        _reg_recipe("brick", "brick", {"clay": 2, "coal": 1}, "furnace", 3.0, n=4)
 
 
 def need_name(item_id):

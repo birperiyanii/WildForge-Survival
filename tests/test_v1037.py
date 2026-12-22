@@ -53,7 +53,7 @@ class Bugs(unittest.TestCase):
         for gem in ("diamond", "emerald", "ruby"):
             self.assertIn("raw_" + gem, ITEMS)
             self.assertIn("cut_" + gem, g.recipe_by_id)
-        self.assertIn("brick", g.recipe_by_id)
+        self.assertTrue(any(r["out"] == "brick" for r in g.recipe_by_id.values()))   # 3.6 ya da 3.7 tarifi
 
     def test_fishing_ignores_cast_press(self):
         g = Game(seed=4)

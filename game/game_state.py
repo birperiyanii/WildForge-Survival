@@ -1311,6 +1311,8 @@ class Game(ActorMixin, CombatV110, CombatMixin, BossMixin, UndergroundMixin, Pet
             return "interact"                     # konuş / olta / tekne / binek: eylem tuşunun kendi görevi
         f = self.front_farmland()
         if f is not None and f["data"].get("crop"):
+            if it in ("watering_can", "compost", "manure", "pruning_shears", "bowl_water", "boiled_water"):
+                return "use"                      # v1.0.0.3.6 tek düğme: ekine sulama kabı / gübre
             return "gather"
         fx, fy = self.front_point(20)
         enemy = self.animals.nearest_to_point(fx, fy, 34)

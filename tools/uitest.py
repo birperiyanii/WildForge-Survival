@@ -1842,9 +1842,10 @@ class Tester(main.WildForgeApp):
         for _ in range(4):
             if rab.pet is not None:
                 break
-            rab.x, rab.y = p.x + 26, p.y
             p.action_cd = 0
             yield 0.2
+            rab.x, rab.y = p.x + 26, p.y
+            rab.vx = rab.vy = 0
             yield from self.T(gs.btn_act)
             yield 0.6
         self.ok("Eylem düğmesi (elde yem) > tavşan evcilleşti", rab.pet is not None, "tame=%s" % rab.tame)

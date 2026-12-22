@@ -595,6 +595,10 @@ class GameScreen(Screen):
         run = (mx * mx + my * my) > 0.95 ** 2 and self.joy._touch is not None and not self.joy.dpad or pressed(ks, kb["run"]) or \
             self.pad.held("run") or (self.joy.run_lock and bool(mx or my))
         btn = self.btn_act.held or self._act_tap
+        if btn and not getattr(self, "_act_prev", False) and self.game is not None and self.game.build is None \
+                and not self.app.settings.get("split_use", False):
+            self._ctx = self.game.context_action()   # v1.0.0.3.6: dokunuş anındaki eşya ve hedefe göre (eski kayıt değil)
+        self._act_prev = bool(btn)
         if btn and self._ctx == "use" and not self.app.settings.get("split_use", False):
             if not self._ctx_used and self.game is not None and self.game.build is None:
                 self._ctx_used = True                # tek eylem düğmesi Kullan görevinde: bir dokunuş = bir kullanım

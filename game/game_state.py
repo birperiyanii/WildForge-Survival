@@ -1327,8 +1327,13 @@ class Game(ActorMixin, CombatV110, CombatMixin, BossMixin, UndergroundMixin, Pet
             return "attack"
         if enemy is not None and enemy.pet:
             return "interact"
-        if usable:
-            return "use"
+        if usable and (info or {}).get("use") == "key":
+            o_ = self.find_target_object()
+            from .world import STORAGE
+            if o_ is not None and o_["kind"] in STORAGE:
+                return "interact"                 # v1.0.0.3.6 tek düğme: anahtar eldeyken sandığa dokunmak onu açar
+        if usable or (info or {}).get("creature_jar"):
+            return "use"                          # kavanozdaki canlı: sergile ya da serbest bırak
         if it and it.startswith("seed_") and f is not None:
             return "use"                          # v1.0.0.3.6 tek düğme: sürülmüş tarlaya tohum ek
         obj = self.find_target_object()

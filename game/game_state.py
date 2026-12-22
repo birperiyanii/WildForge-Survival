@@ -871,6 +871,17 @@ class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, Villa
             self.disembark()
             return
         # v0.4.0: önündeki NPC ile konuş, evcil hayvanınla etkileşime geç
+        if getattr(self, "is_guest_turn", False):   # v1.0.0.3.5: misafir de köylüyle selamlaşır
+            npc = self.npc_in_front()
+            if npc is not None and hasattr(self, "talk"):
+                try:
+                    text, _o = self.talk(npc, "greet")
+                except Exception:
+                    text = ""
+                if text:
+                    self.msg("%s: %s" % (npc.name, str(text).split("\n")[0][:90]), 4.0)
+                p.action_cd = 0.6
+                return
         if not getattr(self, "is_guest_turn", False):
             npc = self.npc_in_front()
             if npc is not None:

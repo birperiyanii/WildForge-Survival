@@ -121,6 +121,13 @@ class ClientGame(Game):
         if incoming_depth != self.depth:
             self.apply_layer(incoming_depth, self.player.x, self.player.y)
         self.time = float(m.get("tm", self.time))
+        if isinstance(m.get("qs"), list):                 # v1.0.0.3.5: Host'un dünya görevleri (görev takibi)
+            self.quests = {"active": [{"id": "h%d" % i, "title": str(r[0]), "prog": int(r[1]), "n": int(r[2]),
+                                       "type": str(r[3])} for i, r in enumerate(m["qs"][:6])
+                                      if isinstance(r, list) and len(r) >= 4], "done": 0}
+        wo = m.get("wo")
+        if wo is None or isinstance(wo, str):
+            self.weather_override = wo
         self.day = int(m.get("day", self.day))
         self.play_time = float(m.get("pt", self.play_time))
         me = m.get("me") or {}
@@ -480,3 +487,11 @@ class ClientGame(Game):
 
     def to_save(self):
         raise RuntimeError("Misafir Host dünyasını kaydedemez")
+
+
+def _client_quest_progress(self, q):
+    """Misafirde görev ilerlemesi Host'tan gelir (yerel hesap yok)."""
+    return min(int(q.get("n", 1)), int(q.get("prog", 0)))
+
+
+ClientGame.quest_progress = _client_quest_progress

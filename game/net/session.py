@@ -936,7 +936,11 @@ class HostSession:
                         "depth": getattr(g, "depth", 0), "me": me, "host": host, "an": an, "dr": dr, "bo": bo,
                         "pr": pr, "fl": fl, "ping": round((self.rtt or 0) * 1000), "mk": g.shared_markers_rows(),
                         "np": [npc_row(n) for n in getattr(g, "active_npcs", [])
-                               if abs(n.x - px) < rx and abs(n.y - py) < ry][:14]})
+                               if abs(n.x - px) < rx and abs(n.y - py) < ry][:14],
+                        # v1.0.0.3.5 (v1.0.0 Final §5.10): ortak görevler ve Yaratıcı hava ayarı misafirde de aynı
+                        "qs": [[str(q.get("title", ""))[:40], int(q.get("prog", 0)), int(q.get("n", 1)),
+                                str(q.get("type", ""))[:12]] for q in (getattr(g, "quests", None) or {}).get("active", [])][:6],
+                        "wo": getattr(g, "weather_override", None)})
 
     def _send_world(self):
         if self.guest is None:

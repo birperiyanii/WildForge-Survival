@@ -12,7 +12,7 @@ Dokunma: küçük ok düğmelerine ek olarak değer kutusunun sol yarısı "önc
 import copy
 
 from kivy.clock import Clock
-from kivy.graphics import Color, Ellipse, Line, Rectangle
+from kivy.graphics import BorderImage, Color, Ellipse, Line, Rectangle
 from kivy.uix.behaviors import ButtonBehavior
 from kivy.uix.floatlayout import FloatLayout
 from kivy.uix.image import Image
@@ -63,6 +63,23 @@ COLOR_NAMES = {"hair_c": "Saç Rengi", "hat_c": "Şapka Rengi", "skin": "Ten Ren
 
 def _rgba(c, a=1.0):
     return (c[0] / 255.0, c[1] / 255.0, c[2] / 255.0, (c[3] / 255.0 if len(c) > 3 else 1.0) * a)
+
+
+def _skin(w, name, border=12, disp=None):
+    """v1.0.0.3.8: çerçeve/zemin arayüz görselinden (BorderImage); arayüz teması ve 3.6'nın yeni arayüz paketleri
+    bu görselleri değiştirince pencere de onlara uyar."""
+    from kivy.graphics import BorderImage
+    with w.canvas.before:
+        Color(1, 1, 1, 1)
+        bi = BorderImage(source=ui_path(name), border=(border,) * 4)
+
+    def upd(*a):
+        bi.pos, bi.size = w.pos, w.size
+        d = disp if disp is not None else min(border, w.height * 0.3)
+        bi.display_border = [d] * 4
+    w.bind(pos=upd, size=upd)
+    upd()
+    return w
 
 
 def _frame(w, fill, border, width=1.4, inset=None):
@@ -214,10 +231,9 @@ class TraitSlot(ButtonBehavior, Widget):
         sel = self.panel.game.look.get("trait") == self.tid
         self.canvas.before.clear()
         with self.canvas.before:
-            Color(*tc((0x9E / 255., 0x68 / 255., 0x34 / 255., 1)))
-            Rectangle(pos=self.pos, size=self.size)
-            Color(*tc((0x5A / 255., 0x34 / 255., 0x16 / 255., 1)))
-            Rectangle(pos=(self.x + 4, self.y + 4), size=(self.width - 8, self.height - 8))
+            Color(1, 1, 1, 1)
+            BorderImage(source=ui_path("ui_slot"), border=(14, 14, 14, 14), pos=self.pos, size=self.size,
+                        display_border=[min(14, self.width * 0.22)] * 4)
             Color(*(GOLD if sel else tc((0x3B / 255., 0x20 / 255., 0x0B / 255., 1))))
             Line(rectangle=(self.x + 1, self.y + 1, self.width - 2, self.height - 2), width=2.6 if sel else 1.3)
         m = self.width * 0.16
@@ -242,10 +258,12 @@ class TabTile(ButtonBehavior, Widget):
     def redraw(self, *a):
         self.canvas.before.clear()
         with self.canvas.before:
-            Color(*tc((0xC8 / 255., 0x8D / 255., 0x52 / 255., 1) if self.active else (0x8A / 255., 0x58 / 255., 0x2C / 255., 1)))
-            Rectangle(pos=self.pos, size=self.size)
-            Color(*((0xF0 / 255., 0xC8 / 255., 0x78 / 255., 1) if self.active else tc((0x4A / 255., 0x25 / 255., 0x11 / 255., 1))))
-            Line(rectangle=(self.x + 1, self.y + 1, self.width - 2, self.height - 2), width=1.8 if self.active else 1.2)
+            Color(1, 1, 1, 1)
+            BorderImage(source=ui_path("ui_btn_wood_down" if self.active else "ui_btn_wood"), border=(12, 12, 12, 12),
+                        pos=self.pos, size=self.size, display_border=[min(12, self.height * 0.2)] * 4)
+            if self.active:
+                Color(*GOLD)
+                Line(rectangle=(self.x + 1, self.y + 1, self.width - 2, self.height - 2), width=1.8)
         ih = self.height * 0.46
         self.img.size = (ih, ih)
         self.img.pos = (self.center_x - ih / 2, self.y + self.height * 0.44)
@@ -367,11 +385,10 @@ class CharacterPanel(ModalView):
         self.btn_save = self.place(IB("play", "Kaydet ve Oyna", kind="green"), 952, 44, 258, 52)
         self.btn_save.bind(on_release=lambda *a: self.save_and_play())
         # ---------------------------------------------------- sol: önizleme
-        _frame(self.place(Widget(), 64, 112, 462, 332), (0x4A / 255., 0x25 / 255., 0x11 / 255., 1),
-               (0x2B / 255., 0x14 / 255., 0x08 / 255., 1), 2.2, inset=(0x9E / 255., 0x6E / 255., 0x38 / 255., 1))
+        _skin(self.place(Widget(), 64, 112, 462, 332), "ui_pause_inset", 12)
         self.preview = self.place(Preview(self), 72, 126, 446, 262)
-        _frame(self.place(Label(text="Önizleme", bold=True, font_size=18 * k, color=CREAM), 232, 104, 126, 28),
-               (0x6D / 255., 0x3A / 255., 0x1B / 255., 1), (0x2B / 255., 0x14 / 255., 0x08 / 255., 1), 1.6)
+        _skin(self.place(Label(text="Önizleme", bold=True, font_size=18 * k, color=CREAM), 232, 100, 126, 32),
+              "ui_plate", 12)
         self.armor_btn = self.place(IB("check", "", kind="green"), 74, 396, 188, 40)
         self.armor_btn.bind(on_release=lambda *a: self._armor())
         b = self.place(IB("cube", "Rastgele", kind="wood"), 270, 396, 124, 40)
@@ -381,8 +398,7 @@ class CharacterPanel(ModalView):
         b.bind(on_release=lambda *a: self.reset_all())
         self.btn_reset = b
         # kilitli görünüm parşömeni
-        _frame(self.place(Widget(), 64, 454, 462, 118), (0x5A / 255., 0x34 / 255., 0x18 / 255., 1),
-               (0x2B / 255., 0x14 / 255., 0x08 / 255., 1), 2, inset=(0xC8 / 255., 0x8D / 255., 0x52 / 255., 1))
+        _skin(self.place(Widget(), 64, 454, 462, 118), "ui_enter_desc", 12)
         self.place(Image(source=ui_path("ui_ic_lock"), allow_stretch=True), 80, 494, 30, 34)
         self.info = self.place(self._lbl("", 16, CREAM), 120, 462, 396, 102)
         # kişilik / özellik
@@ -397,8 +413,7 @@ class CharacterPanel(ModalView):
             tb = self.place(TabTile(nm, ic), 538, 112 + i * 70, 98, 64)
             tb.bind(on_release=lambda w, t_=tid: self.show_tab(t_))
             self.tab_btns[tid] = tb
-        _frame(self.place(Widget(), 642, 112, 576, 6 * self.ROW_H + 8), (0x8A / 255., 0x55 / 255., 0x28 / 255., 0.55),
-               (0x4A / 255., 0x25 / 255., 0x11 / 255., 1), 1.8)
+        _skin(self.place(Widget(), 642, 112, 576, 6 * self.ROW_H + 8), "ui_pause_inset", 12)
         self.rows = {}                                      # sekme -> [widget]
         self.vals = {}
         self.btn_ids = {}
@@ -421,7 +436,7 @@ class CharacterPanel(ModalView):
             vb = self._mk(ValueBox(self, vkey, text="", bold=True, font_size=14.5 * k, color=INK,
                                    halign="center", valign="middle", shorten=True), 878, y + 2, 148, h - 4)
             vb.bind(size=lambda w, s_: setattr(w, "text_size", s_))
-            _frame(vb, (0xE5 / 255., 0xCF / 255., 0xA3 / 255., 1), (0x4A / 255., 0x25 / 255., 0x11 / 255., 1), 1.1)
+            _skin(vb, "ui_parch_inset", 6)
             b2 = self._mk(IB("", ">", kind="wood"), 1028, y + 2, 24, h - 4)
             b1.bind(on_release=lambda w, kk=vkey, ck=ckey: self.step(kk, -1, ck))
             b2.bind(on_release=lambda w, kk=vkey, ck=ckey: self.step(kk, 1, ck))
@@ -451,7 +466,7 @@ class CharacterPanel(ModalView):
         vb = self.place(ValueBox(self, "start_item", text="", bold=True, font_size=14.5 * k, color=INK,
                                  halign="center", valign="middle", shorten=True), 878, 619, 148, 26)
         vb.bind(size=lambda w, s_: setattr(w, "text_size", s_))
-        _frame(vb, (0xE5 / 255., 0xCF / 255., 0xA3 / 255., 1), (0x4A / 255., 0x25 / 255., 0x11 / 255., 1), 1.1)
+        _skin(vb, "ui_parch_inset", 6)
         b2 = self.place(IB("", ">", kind="wood"), 1028, 619, 24, 26)
         b1.bind(on_release=lambda w: self.step("start_item", -1))
         b2.bind(on_release=lambda w: self.step("start_item", 1))

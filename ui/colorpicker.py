@@ -384,9 +384,9 @@ class SliderArea(FloatLayout):
 
     def _num(self, numeric=True, **kw):
         ti = TextInput(multiline=False, halign="center", foreground_color=INK,
-                       background_normal="", background_active="", background_color=tc(PARCH),
-                       cursor_color=INK, write_tab=False, input_filter="int" if numeric else None, **kw)
-        _box(ti, (0.96, 0.89, 0.74, 1), WOOD_D, 1.2)
+                       background_normal=ui_path("ui_parch_inset"), background_active=ui_path("ui_parch_inset"),
+                       border=(6, 6, 6, 6), cursor_color=INK, write_tab=False,
+                       input_filter="int" if numeric else None, **kw)
         return ti
 
     def _fs(self, *a):
@@ -445,14 +445,10 @@ class PreviewBox(Widget):
         p = self.picker
         x, y, w, h = self.x, self.y, self.width, self.height
         sw = max(dp(6), w * 0.08)
-        with self.canvas:
-            Color(*tc(WOOD_D))                         # bevel: üst/sol açık, alt/sağ koyu
-            Rectangle(pos=(x, y), size=(w, h))
-            Color(*tc((0.83, 0.55, 0.3, 1)))
-            Rectangle(pos=(x, y + h - 3), size=(w, 3))
-            Rectangle(pos=(x, y), size=(3, h))
-            Color(*tc(DARK))
-            Rectangle(pos=(x + 5, y + 5), size=(w - 10, h - 10))
+        with self.canvas:                             # çerçeve arayüz görselinden (tema / arayüz paketi)
+            Color(1, 1, 1, 1)
+            BorderImage(source=ui_path("ui_slot"), border=(14, 14, 14, 14), pos=(x, y), size=(w, h),
+                        display_border=[min(10, h * 0.2)] * 4)
         ix, iy, iw, ih = x + 7, y + 7, w - 14 - sw - 4, h - 14
         _checker(self.canvas, ix, iy, iw, ih)
         with self.canvas:

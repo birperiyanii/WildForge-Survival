@@ -173,6 +173,37 @@ class V1035Shots(autoshot.ShotApp):
                 CombatControlsSetup(gs.combat_controls).open()
             yield ("combat_setup", setup, 1.0)
             yield (None, close_all, 0.3)
+        if want("worldui"):
+            def nw():
+                close_all()
+                self.goto("enter")
+                self.enter.set_tab("new")
+            yield ("worldui_new", nw, 1.0)
+
+            def opt(cat=None):
+                def f():
+                    close_all()
+                    self.enter._pick("infinite")
+                    self.enter._options()
+                    if cat:
+                        m = [w for w in Window.children if isinstance(w, ModalView)][0]
+                        m.show_cat(cat)
+                return f
+            for c in (None, "rules", "hard", "game", "cheats"):
+                yield ("worldui_opt_%s" % (c or "basic"), opt(c), 1.0)
+
+            def cust(cat=None):
+                def f():
+                    close_all()
+                    self.enter._pick("custom")
+                    self.enter._custom()
+                    if cat:
+                        m = [w for w in Window.children if isinstance(w, ModalView)][0]
+                        m.show_cat(cat)
+                return f
+            yield ("worldui_custom", cust(), 1.0)
+            yield ("worldui_custom_gen", cust("gen"), 1.0)
+            yield (None, close_all, 0.3)
         if want("perf"):
             def perf():
                 close_all()

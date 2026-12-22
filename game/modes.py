@@ -34,14 +34,16 @@ BASE = {
     "sleep_skip": True,      # yatakta uyuyunca gece atlanır
     "instant_respawn": False,  # ölüm ekranı beklemeden hemen doğ
     "friendly_fire": False,  # çok oyunculuda oyuncular birbirine hasar verir
-    "keep_inventory": True,  # ölünce envanter korunur (hile)
-    "corpse_recover": True,  # envanter korunmuyorsa eşyalar cesette kalır ve geri alınır (hile)
+    # v1.0.0.3.5 (kullanıcı: hileler her dünyada açık olmamalı): hileler varsayılan KAPALI; yalnız dünya
+    # oluştururken Özelleştir > Hileler'den açılır. Kapalıyken ölünce eşyalar ölüm yerine düşer (toplanabilir).
+    "keep_inventory": False,  # ölünce envanter korunur (hile)
+    "corpse_recover": False,  # eşyalar cesette kalır, haritada Ceset işareti (hile)
 }
 
 MODES = {
     "infinite": {
         "name": "Sonsuz Hayatta Kalma",
-        "desc": "Aynı dünyada yaşamaya devam et. Ölünce envanterin, yapıların ve dünyan korunur.",
+        "desc": "Aynı dünyada yaşamaya devam et. Ölünce eşyaların ölüm yerine düşer; yapıların ve dünyan korunur.",
         "rules": {},
     },
     "brutal": {
@@ -180,8 +182,8 @@ V1034 = (
     ("sleep_skip", "Geceyi uyuyarak atlama", ONOFF, "on"),
     ("instant_respawn", "Hemen yeniden doğma", ONOFF, "off"),
     ("friendly_fire", "Çok oyunculuda dost ateşi", ONOFF, "off"),
-    ("keep_inventory", "Envanteri koru", ONOFF, "on"),
-    ("corpse_recover", "Öldüğünde cesetten eşyaları geri alma", ONOFF, "on"),
+    ("keep_inventory", "Envanteri koru", ONOFF, "off"),
+    ("corpse_recover", "Öldüğünde cesetten eşyaları geri alma", ONOFF, "off"),
 )
 # v0.6.0 PDF: ayrı açlık ve susuzluk hızları, özel dünya olayları anahtarı (her modda; anlamsız olduğu modda gizli)
 SPEED3 = (("slow", "Yavaş"), ("normal", "Normal"), ("fast", "Hızlı"))

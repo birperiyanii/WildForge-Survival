@@ -748,28 +748,28 @@ class Game(ActorMixin, CombatV110, CombatMixin, BossMixin, UndergroundMixin, Pet
         self.journal_event("Öldün (%s)" % self.death_cause)
         self.open_chest = None
         self.interact_held = False
-        if not self.game_over and not self.rules.get("keep_inventory", True):
+        if not self.game_over and not self.rules.get("keep_inventory", False):
             self._drop_on_death()
 
     def _drop_on_death(self):
-        """v1.0.0.3.4 Hileler: Envanteri koru kapalıysa eşyalar düşer. Cesetten geri alma açıksa ölüm yerinde
-        bir yığın olarak kalır (yaklaşınca toplanır), kapalıysa kaybolur."""
+        """v1.0.0.3.5: Envanteri koru (hile) kapalıyken eşyalar ölüm yerine düşer ve oraya dönüp toplanabilir.
+        Cesetten geri alma (hile) açıksa ayrıca haritaya Ceset işareti konur."""
         p = self.player
-        keep_corpse = self.rules.get("corpse_recover", True)
+        keep_corpse = self.rules.get("corpse_recover", False)
         items = [s_ for s_ in self.inventory.slots if s_]
         items += [v for v in self.equipment.values() if v]
         self.inventory.slots = [None] * self.inventory.size
         self.inventory._changed()
         for k in self.equipment:
             self.equipment[k] = None
+        for it in items:
+            self.world.spawn_drop(list(it), p.x, p.y, delay=1.5, vx=self.rng.uniform(-30, 30),
+                                  vy=self.rng.uniform(-30, 30))
         if keep_corpse:
-            for it in items:
-                self.world.spawn_drop(list(it), p.x, p.y, delay=1.5, vx=self.rng.uniform(-30, 30),
-                                      vy=self.rng.uniform(-30, 30))
             self.add_marker("Ceset", "skull", int(p.x // TILE), int(p.y // TILE))
             self.corpse_note = "Eşyaların ölüm yerinde, haritada Ceset işaretli."
         else:
-            self.corpse_note = "Eşyaların kayboldu."
+            self.corpse_note = "Eşyaların ölüm yerine düştü."
 
     def become_ghost(self):
         """v1.0.0.3.4 Acımasız: ölümden sonra hayalet seyirci. Dünya kayıtlı değil, hiçbir şey değiştirilemez."""

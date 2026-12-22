@@ -823,12 +823,13 @@ class DeathPanel(ModalView):
                      "Hiçbir eşya ya da ilerleme yeni koşuya aktarılmaz.")
         elif g.mode == "infinite":
             title, rtxt = "Sonsuz Hayatta Kalma Modu", "Mod: Sonsuz"
-            lines = ("Sonsuz hayatta kalma modundasın.", "Ölüm kalıcı değildir, dünyan silinmez.",
+            lines = ("Sonsuz hayatta kalma modundasın.", "Ölüm kalıcı değildir, dünyan silinmez." if g.rules.get("keep_inventory", False) else
+                     getattr(g, "corpse_note", "Eşyaların ölüm yerine düştü."),
                      "Sonsuz günler boyunca keşfet, inşa et ve hayatta kal!")
         else:
             title, rtxt = "Öldün", "Mod: %s" % mname
             lines = ("%s modundasın." % mname, "Ölüm nedeni: %s" % (g.death_cause or "Bilinmeyen"),
-                     "Envanterin ve dünyan korunuyor." if g.rules.get("keep_inventory", True)
+                     "Envanterin ve dünyan korunuyor." if g.rules.get("keep_inventory", False)
                      else getattr(g, "corpse_note", "Eşyaların ölüm yerinde."))
         self.title_lbl = place(Label(text=title, font_name=TITLE_FONT, font_size=46 * k, color=(0xB8 / 255., 0x2B / 255., 0x22 / 255., 1),
                                      outline_width=max(2, int(3 * k)), outline_color=(0x24 / 255., 0x0B / 255., 0x08 / 255., 1),

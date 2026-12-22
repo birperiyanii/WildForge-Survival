@@ -441,8 +441,8 @@ class Tester(main.WildForgeApp):
         self.shot("v1034_tnt")
         yield 3.2
         self.ok("TNT patladı ve yanındaki yapıyı kırdı", w.obj_at(tx, ty) is None and w.obj_at(tx + 1, ty) is None)
-        self.set_setting("split_use", True)
-        self.set_setting("split_dodge", True)
+        self.set_setting("split_use", False)
+        self.set_setting("split_dodge", False)
         gs.relayout()
         yield 0.3
 
@@ -730,8 +730,8 @@ class Tester(main.WildForgeApp):
                           if isinstance(h, M.CrashGuard))
         self._n0 = self.guard.n
         sm = self.sm
-        self.set_setting("split_use", True)              # eski bölümler ayrı Kullan/Kaçın düğmelerine dokunur;
-        self.set_setting("split_dodge", True)            # birleşik düğmeler v1034_check'te denenir
+        self.set_setting("split_use", False)              # eski bölümler ayrı Kullan/Kaçın düğmelerine dokunur;
+        self.set_setting("split_dodge", False)            # birleşik düğmeler v1034_check'te denenir
         yield 0.5
         # ---------------- ana menü
         try:

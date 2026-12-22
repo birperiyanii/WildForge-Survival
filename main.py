@@ -215,11 +215,9 @@ class GameScreen(Screen):
         h = set(self.app.settings.get("hud_hidden") or [])
         if self.app.settings.get("input_mode") == "kbm":
             h |= {"joy", "act", "use", "block", "dodge"}     # v0.5.1 klavye/fare: dokunmatik tuşlar gizli
-        if not self.app.settings.get("split_use", False) and getattr(self, "edit", None) is None:
-            h.add("use")                             # v1.0.0.3.4: Vur / Topla / Kullan tek düğme
-        if not self.app.settings.get("split_dodge", False) and getattr(self, "edit", None) is None:
-            h.add("dodge")                           # v1.0.0.3.4: Savun düğmesine çift dokunuş = kaçın
-        h |= {"block", "journal"}                    # v1.0.0.3.6: kalkan kendiliğinden savunur, Günlük duraklatmada
+        # v1.0.0.3.6 (kullanıcı): ekranda tek eylem düğmesi. Kullan, Savun ve Kaçın düğmeleri hiç görünmez (kaçış
+        # çubuğu iki kez itmekle, savunma kalkanla kendiliğinden); Günlük duraklatma menüsünde.
+        h |= {"use", "dodge", "block", "journal"}
         if getattr(self, "session", None) is None:
             h |= {"mp", "chat"}                      # tek oyunculu: çok oyunculu öğeleri yok
         if not self.app.settings.get("show_coords", True):

@@ -4,7 +4,8 @@ Koleksiyon (kategori süzgeci + ilerleme), Bitkiler/Balıklar/Eserler, Başarım
 İstatistik."""
 
 from .i18n import fold
-from kivy.graphics import Color, Rectangle, Line
+from kivy.graphics import Rectangle, Line
+from ui.uicolors import ThemedColor as Color   # v1.0.0.3.8: çerçeve renkleri temaya uyar
 from kivy.metrics import dp, sp
 from kivy.uix.behaviors import ButtonBehavior
 from kivy.uix.boxlayout import BoxLayout

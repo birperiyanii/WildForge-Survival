@@ -3,7 +3,8 @@
 Tasarım alanı görseldeki çerçevenin dış sınırıdır: x 163…1117, y 50…750 → 954×700. Bütün ölçüler bu
 alana göre görsel pikselidir; pencere ekrana tek ölçekle sığdırılır."""
 
-from kivy.graphics import Color, Rectangle
+from kivy.graphics import Rectangle
+from ui.uicolors import ThemedColor as Color   # v1.0.0.3.8: çerçeve renkleri temaya uyar
 from kivy.properties import NumericProperty
 from kivy.uix.widget import Widget
 

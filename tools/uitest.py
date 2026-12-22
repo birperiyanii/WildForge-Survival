@@ -407,6 +407,7 @@ class Tester(main.WildForgeApp):
                 yield from self.T(pe.col_btns[2][0])
                 yield 0.2
                 self.shot("v1034_marker")
+                yield from self.renkler_check(pe)
                 yield from self.T(find(pe, text="Kaydet"))
                 yield 0.4
                 m_ = g.map_markers[-1] if len(g.map_markers) > n0 else {}
@@ -2356,8 +2357,12 @@ class Tester(main.WildForgeApp):
                 h0, s0 = pl["hair"], pl["shirt_c"]
                 yield from self.T(cm.btn_ids["hair"][1])
                 yield 0.3
+                yield from self.T(cm.tab_btns["cloth"])              # v1.0.0.3.8: üst renk Kıyafet sekmesinde
+                yield 0.2
                 yield from self.T(cm.btn_ids["shirt_c"][1])
                 yield 0.3
+                yield from self.T(cm.tab_btns["head"])
+                yield 0.2
                 self.ok("Karakter > saç ve üst rengi değişti", pl["hair"] != h0 and pl["shirt_c"] != s0)
                 a0 = pl["armor"]
                 yield from self.T(cm.armor_btn)
@@ -2368,13 +2373,30 @@ class Tester(main.WildForgeApp):
                 yield 0.3
                 self.ok("Karakter > kilitli şapka atlandı", pg.cosmetic_unlocked(pl["hat"]) and
                         pl["hat"] != hat0)
-                # v1.0.0.1 yeni Karakter ekranı (kullanıcı görseli + ölçü belgesi)
-                yield from self.T(cm.tab_btns["face"])
+                # v1.0.0.3.8 Karakter ekranı: Kafa / Kıyafet / Aksesuar sekmeleri, gömülü Renkler seçicisi
+                yield from self.T(cm.tab_btns["cloth"])
                 yield 0.2
-                self.ok("Karakter > sekme Yüz / Göz", cm.tab == "face")
-                yield from self.T(cm.mini[1])                          # Dağınık
+                self.ok("Karakter > sekme Kıyafet", cm.tab == "cloth" and cm.target == "shirt_c" and
+                        cm.vals["shirt"].parent is not None and cm.vals["hair"].parent is None)
+                yield from self.T(cm.row_bg["pants_c"])
                 yield 0.2
-                self.ok("Karakter > mini saç ikonu (Dağınık)", pl["hair"] == "messy")
+                self.ok("Karakter > satıra dokunma rengi seçiciye bağlar", cm.target == "pants_c")
+                pk_ = cm.picker
+                for tab_ in ("spectrum", "sliders", "grid"):
+                    yield from self.T(pk_.tabs[tab_])
+                    yield 0.2
+                    self.ok("Karakter > Renkler sekmesi %s" % tab_, pk_.tab == tab_)
+                ga_ = pk_.areas["grid"]
+                yield from self.T(ga_)
+                yield 0.2
+                self.ok("Karakter > Renkler ızgarası özel renk verdi", bool(pl.get("pants_c_rgb")),
+                        pl.get("pants_c_rgb"))
+                yield from self.T(cm.btn_ids["pants_c"][1])
+                yield 0.2
+                self.ok("Karakter > ok düğmesi hazır tona döndü", not pl.get("pants_c_rgb"))
+                yield from self.T(cm.tab_btns["head"])
+                yield 0.2
+                self.ok("Karakter > sekme Kafa", cm.tab == "head" and cm.vals["hair"].parent is not None)
                 sw_ = cm.swatch["skin"]
                 yield from self.T(sw_)                                  # şerit ortası: 3. ton
                 yield 0.2
@@ -2384,6 +2406,8 @@ class Tester(main.WildForgeApp):
                 yield 0.2
                 self.ok("Karakter > sakal seçici", pl["beard"] != b0_)
                 p0_ = pl["pants"]
+                yield from self.T(cm.tab_btns["cloth"])
+                yield 0.2
                 yield from self.T(cm.vals["pants"])
                 yield 0.2
                 self.ok("Karakter > değer kutusuna dokunma (alt giyim)", pl["pants"] != p0_)
@@ -2393,6 +2417,8 @@ class Tester(main.WildForgeApp):
                 yield from self.T(cm.btn_voice)
                 yield 0.5
                 self.ok("Karakter > Ses Test Et", getattr(cm, "last_voice", "").startswith("voice_"))
+                yield from self.T(cm.tab_btns["acc"])
+                yield 0.2
                 yield from self.T(cm.btn_ids["voice"][1])
                 yield 0.2
                 self.ok("Karakter > ses tonu", pl["voice"] != "young")
@@ -2425,6 +2451,86 @@ class Tester(main.WildForgeApp):
                 self.ok("Karakter > Kapat değişikliği geri alır", self.settings["look"] == lk_)
         self.ok("v0.5.0 pencereleri kapandı", modal() is None and gs.panel is None)
         yield from self.v060(gs, g)
+
+    # ------------------------------------------------------------ v1.0.0.3.8: Renkler penceresi
+    def renkler_check(self, pe):
+        """Harita işareti > Renkler: sekmeler, ızgara, spektrum, kaydırıcı, kayıtlı renk, +, opaklık, damlalık,
+        Kapat (renk işarete uygulanır). Her düğmeye tek dokunuş."""
+        yield from self.T(pe.btn_colors)
+        yield 0.6
+        rp = modal()
+        self.ok("Renkler penceresi açıldı", rp is not None and rp.__class__.__name__ == "RenklerPanel",
+                type(rp).__name__)
+        if rp is None or rp.__class__.__name__ != "RenklerPanel":
+            return
+        pk = rp.picker
+        for tab in ("spectrum", "sliders", "grid"):
+            yield from self.T(pk.tabs[tab])
+            yield 0.2
+            self.ok("Renkler > sekme %s" % tab, pk.tab == tab and pk.areas[tab].parent is not None)
+            self.shot("v1038_renkler_" + tab)
+        ga = pk.areas["grid"]
+        x0, y0 = ga.to_window(ga.x, ga.y)
+        self.tap_xy(x0 + ga.width * 0.97, y0 + ga.height * 0.98)        # üst sağ: siyah
+        yield 0.2
+        self.ok("Renkler > ızgara hücresi", pk.grid_sel is not None and max(pk.rgb) < 0.1, str(pk.rgb))
+        self.tap_xy(x0 + ga.width * 0.3, y0 + ga.height * 0.5)
+        yield 0.2
+        c1 = pk.rgb
+        yield from self.T(pk.tabs["spectrum"])
+        yield 0.2
+        sa = pk.areas["spectrum"]
+        sx, sy = sa.to_window(sa.x, sa.y)
+        self.tap_xy(sx + sa.width * 0.2, sy + sa.height * 0.8)
+        yield 0.2
+        self.ok("Renkler > spektrum karesi", pk.rgb != c1 and pk.hsv[1] < 0.35, str(pk.hsv))
+        self.tap_xy(sx + sa.width * 0.97, sy + sa.height * 0.5)          # ton şeridi
+        yield 0.2
+        self.ok("Renkler > ton şeridi", abs(pk.hsv[0] - 0.5) < 0.08, str(pk.hsv))
+        yield from self.T(pk.tabs["sliders"])
+        yield 0.2
+        sl = pk.areas["sliders"]
+        rbar = sl.rows[0][1]
+        bx, by = rbar.to_window(rbar.x, rbar.y)
+        self.tap_xy(bx + rbar.width - 2, by + rbar.height / 2.0)
+        yield 0.2
+        self.ok("Renkler > Kırmızı kaydırıcısı", pk.rgb[0] > 0.97, str(pk.rgb))
+        hx = sl.hex_in
+        yield from self.tap_fields(sl, "Renkler HEX kutusu")
+        hx.text = "#4080FF"
+        hx.dispatch("on_text_validate")
+        yield 0.2
+        self.ok("Renkler > HEX kutusu", tuple(int(round(v * 255)) for v in pk.rgb) == (64, 128, 255), str(pk.rgb))
+        sw = pk.swatches
+        n0 = len(pk.saved)
+        cx, cy, r = sw.cells()[-1]
+        wx, wy = sw.to_window(cx, cy)
+        self.tap_xy(wx, wy)                                               # "+"
+        yield 0.2
+        self.ok("Renkler > + seçili rengi kaydetti", pk.saved[0] == "#4080FF" and len(pk.saved) >= min(n0, 11))
+        cx, cy, r = sw.cells()[1]
+        wx, wy = sw.to_window(cx, cy)
+        self.tap_xy(wx, wy)
+        yield 0.2
+        self.ok("Renkler > kayıtlı renk seçildi", "#%02X%02X%02X" % tuple(int(round(v * 255)) for v in pk.rgb)
+                == pk.saved[1].upper())
+        ob = pk.opacity_row.bar
+        ox, oy = ob.to_window(ob.x, ob.y)
+        self.tap_xy(ox + ob.width * 0.5, oy + ob.height / 2.0)
+        yield 0.2
+        self.ok("Renkler > opaklık", 0.4 < pk.alpha < 0.6 and pk.opacity_row.pct.text.endswith("%"),
+                pk.opacity_row.pct.text)
+        yield from self.T(rp.btn_drop)
+        yield 0.2
+        self.ok("Renkler > damlalık açıldı", rp.eyedrop)
+        self.tap_xy(5, 5)
+        yield 0.3
+        self.ok("Renkler > damlalık rengi aldı", not rp.eyedrop and rp.hint.text.startswith("Alınan"), rp.hint.text)
+        want = pk.rgba()
+        yield from self.T(rp.btn_close)
+        yield 0.4
+        self.ok("Renkler > Kapat rengi işarete verdi", tuple(pe.marker.get("color", ())) == tuple(want),
+                str(pe.marker.get("color")))
 
     # ------------------------------------------------------------ v1.0.0: aksesuar, mağaralar, yangın
     def appearance(self, gs, g):

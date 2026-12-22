@@ -6,7 +6,8 @@ pikselidir ve tek ölçekle (k) çizilir. Boyut ve düğme gösterimi (simge / s
 değiştirilir. İnşa modunda Vur / Topla tuşu seçili parçayı yerleştirir ya da kaldırma modunda yapıyı kaldırır.
 Dünyaya dokunmak hedef karoyu seçer (WorldView bu çubuğa iletir)."""
 
-from kivy.graphics import BorderImage, Color, Rectangle
+from kivy.graphics import BorderImage, Rectangle
+from ui.uicolors import ThemedColor as Color   # v1.0.0.3.8: çerçeve renkleri temaya uyar
 from kivy.properties import StringProperty
 from kivy.uix.behaviors import ButtonBehavior
 from kivy.uix.floatlayout import FloatLayout

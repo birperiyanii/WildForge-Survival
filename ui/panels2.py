@@ -1,6 +1,7 @@
 """0.0.6 Beta pencereleri: harita, keşif günlüğü/koleksiyon, ayarlar."""
 
-from kivy.graphics import Color, Rectangle
+from kivy.graphics import Rectangle
+from ui.uicolors import ThemedColor as Color   # v1.0.0.3.8: çerçeve renkleri temaya uyar
 from kivy.graphics.texture import Texture
 from kivy.metrics import dp, sp
 from kivy.uix.boxlayout import BoxLayout
@@ -97,6 +98,10 @@ class MarkerEditPopup(ModalView):
             b.bind(on_release=lambda btn, cc=c: self._color(cc))
             crow.add_widget(b)
             self.col_btns.append((b, c))
+        self.btn_colors = IconButton("palette", "", kind="wood", size_hint_x=None, width=dp(52))   # v1.0.0.3.8
+        self.btn_colors.set_show("icon")
+        self.btn_colors.bind(on_release=lambda *a: self._renkler())
+        crow.add_widget(self.btn_colors)
         box.add_widget(crow)
         grid = GridLayout(cols=5, spacing=dp(6), size_hint_y=None, height=dp(100))
         self.ic_btns = {}
@@ -115,7 +120,14 @@ class MarkerEditPopup(ModalView):
     def _color(self, c):
         self.marker["color"] = list(c)
         for b, cc in self.col_btns:
-            b.text = "✓" if cc == c else ""
+            b.text = "✓" if tuple(cc) == tuple(c) else ""
+
+    def _renkler(self):
+        """v1.0.0.3.8: Renkler penceresi; işarete herhangi bir renk verilir (Kapat'a basınca uygulanır)."""
+        from .colorpicker import RenklerPanel
+        c = self.marker.get("color") or (1, 1, 1, 1)
+        self.renkler = RenklerPanel(color=tuple(c), title="Renkler", on_done=lambda rgba: self._color(tuple(rgba)))
+        self.renkler.open()
 
     def _icon(self, ic):
         self.marker["icon"] = ic

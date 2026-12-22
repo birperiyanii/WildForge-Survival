@@ -212,4 +212,5 @@ class CharacterMixin:
         for k, opts in (("skin", SKIN_TONES), ("hair_c", HAIR_COLORS), ("eyes", EYE_COLORS),
                         ("shirt_c", CLOTH_COLORS), ("pants_c", CLOTH_COLORS), ("hat_c", CLOTH_COLORS)):
             lk[k] = r.randrange(len(opts))
+            lk[k + "_rgb"] = ""                          # v1.0.0.3.8: rastgele görünüm hazır tonlardan
         return lk

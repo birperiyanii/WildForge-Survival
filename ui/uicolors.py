@@ -99,3 +99,28 @@ def hexc(h, a=1.0):
     """'#RRGGBB' -> temaya uyan renk."""
     h = h.lstrip("#")
     return tc((int(h[0:2], 16) / 255.0, int(h[2:4], 16) / 255.0, int(h[4:6], 16) / 255.0, a))
+
+
+def is_frame_color(rgba):
+    """Arayüz çerçeve/ahşap/parşömen ailesinden mi (kahve, bej, koyu sıcak tonlar)? Eşya, biyom, can/mana gibi
+    anlamlı renkler ve beyaz/gri doku tonlamaları değişmez."""
+    import colorsys
+    r, g, b = rgba[0], rgba[1], rgba[2]
+    h, s, v = colorsys.rgb_to_hsv(r, g, b)
+    return 0.02 <= h <= 0.14 and s >= 0.18 and v <= 0.97
+
+
+def tcf(rgba):
+    """Yalnız çerçeve ailesindeki renkleri temaya çevirir."""
+    if len(rgba) >= 3 and is_frame_color(rgba):
+        return tc(rgba)
+    return tuple(rgba) if len(rgba) > 3 else (rgba[0], rgba[1], rgba[2], 1.0)
+
+
+def ThemedColor(*args, **kw):
+    """kivy Color yerine kullanılır (modülde `from ui.uicolors import ThemedColor as Color`): çerçeve ailesindeki
+    renkler seçili arayüz temasına uyar."""
+    from kivy.graphics import Color as _C
+    if len(args) in (3, 4) and not kw and all(isinstance(a, (int, float)) for a in args):
+        return _C(*tcf(args))
+    return _C(*args, **kw)

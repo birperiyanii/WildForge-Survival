@@ -889,7 +889,8 @@ class OptionsPanel(SidePanel):
     """v1.0.0.3.4: Ayarlar, Çok Oyunculu ekranı gibi solda temel düğmeler, sağda içerik; sağ üstte arama ve
     küçük kırmızı Kapat."""
     TITLE = "Ayarlar"
-    TABS = (("general", "Genel", "gear2"), ("video", "Görüntü", "sun"), ("ui", "Arayüz", "layout"),
+    TABS = (("general", "Genel", "gear2"), ("video", "Görüntü", "sun"), ("perf", "Performans", "chart"),
+            ("ui", "Arayüz", "layout"),
             ("look", "Tema ve Doku", "palette"), ("sound", "Ses", "sound"), ("access", "Erişilebilirlik", "eye"),
             ("controls", "Dokunmatik", "hand"), ("kbm", "Klavye / Fare", "keyboard"), ("pad", "Kumanda", "target"),
             ("lang", "Dil", "globe"), ("beta", "Beta", "sparkle"), ("mods", "Modlar", "book"))
@@ -988,6 +989,37 @@ class OptionsPanel(SidePanel):
             add(self._toggle("FPS göstergesi", "show_fps", "quality"))
             add(note("Chunk mesafesi arttıkça daha uzağı yüklenir; telefonda Normal önerilir. Düşük kalite: daha "
                      "az ışık ve parçacık, 30 FPS sınırı (pil dostu)."))
+        elif key == "perf":                         # v1.0.0.3.5 (v1.0.1 §5): ayrı Performans sekmesi
+            row = BoxLayout(spacing=dp(6))
+            pbtns = {}
+            presets = {"battery": ("Pil Dostu", {"quality": "low", "fps_limit": 30, "chunk_radius": 1}),
+                       "balanced": ("Dengeli", {"quality": "medium", "fps_limit": 60, "chunk_radius": 2}),
+                       "best": ("En İyi Görüntü", {"quality": "high", "fps_limit": 60, "chunk_radius": 3})}
+
+            def cur_preset():
+                for pk, (_, vals) in presets.items():
+                    if all(s.get(k_) == v_ for k_, v_ in vals.items()):
+                        return pk
+                return None
+
+            def pick_p(pk):
+                for k_, v_ in presets[pk][1].items():
+                    self.app.set_setting(k_, v_)
+                Clock.schedule_once(lambda dt: self.show("perf"), 0)      # alttaki seçimler de güncellensin
+            cp = cur_preset()
+            for pk, (name, _) in presets.items():
+                b = IconButton("", name, kind="green" if pk == cp else "wood")
+                b.bind(on_release=lambda btn, kk=pk: pick_p(kk))
+                row.add_widget(b)
+                pbtns[pk] = b
+            add(setting_row("Hızlı ayar", row, "chart"))
+            add(self._choice("FPS sınırı", "fps_limit", ((30, "30"), (60, "60"), (90, "90"), (120, "120"),
+                                                          (0, "Sınırsız")), "quality"))
+            add(self._choice("Chunk mesafesi", "chunk_radius", ((1, "Yakın"), (2, "Normal"), (3, "Uzak"),
+                                                                (4, "Çok uzak")), "map"))
+            add(self._toggle("FPS göstergesi", "show_fps", "quality"))
+            add(note("Pil Dostu: düşük kalite, 30 FPS ve yakın chunk mesafesi; eski telefonlarda en akıcısı. "
+                     "Dengeli çoğu cihaz için önerilir. En İyi Görüntü güçlü cihazlar içindir."))
         elif key == "ui":
             add(self._slider("Arayüz boyutu", "ui_scale", 0.7, 1.4, "layout", fmt=lambda v: "%%%d" % (v * 100),
                              live=False))

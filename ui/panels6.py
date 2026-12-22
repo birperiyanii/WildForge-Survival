@@ -356,11 +356,23 @@ class WorldEditPanel(WoodModal):
             self.btn_brutal.bind(on_release=lambda *a: self._brutal_copy())
             row.add_widget(self.btn_brutal)
         self._brutal_armed = False
+        bk = IconButton("reload", "Yedekler", kind="wood")            # v1.0.0.3.5: yedekten geri yükleme
+        bk.bind(on_release=lambda *a: self._backups())
+        row.add_widget(bk)
         save = IconButton("save", "Kaydet", kind="green")
         save.bind(on_release=lambda *a: self._save())
         row.add_widget(save)
         self.btn_save = save
         self.root_box.add_widget(row)
+
+    def _backups(self):
+        from ui.records import BackupPanel
+
+        def done():
+            self.dismiss()
+            if self.on_done:
+                self.on_done()
+        BackupPanel(self.app, self.world, done).open()
 
     def _fill_keys(self):
         self.sv.clear_widgets()

@@ -123,11 +123,25 @@ class V1035Shots(autoshot.ShotApp):
 
         def backups():
             close_all()
-            gs.save_game(quiet=True) if getattr(gs, "wid", None) else None
-            worlds = self.store.list()
+            g = state.get("g") or main.Game(seed=7, name="Yedek Testi")
+            wid = self.store.new_id("Yedek Testi")
+            from game import backups as BK
+            for i in range(3):
+                g.day = 2 + i
+                self.store.save(wid, g.to_save())
+                BK.make_backup(self.store, wid, force=True, now=1.7e9 + i * 700)
+            worlds = [w for w in self.store.list() if w.get("id") == wid] or self.store.list()
             if worlds:
                 from ui.records import BackupPanel
                 BackupPanel(self, worlds[0]).open()
+        if want("perf"):
+            def perf():
+                close_all()
+                op = main.OptionsPanel(self)
+                op.open()
+                op.show("perf")
+            yield ("settings_perf", perf, 1.2)
+            yield (None, close_all, 0.3)
         if want("backup"):
             yield ("backups", backups, 1.0)
             yield (None, close_all, 0.3)

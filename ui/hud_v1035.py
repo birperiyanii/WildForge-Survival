@@ -115,6 +115,15 @@ class HudExtras:
         self.guard.y = H * 0.40
         self.combat.size = (W, H)
         self.combat.pos = (0, 0)
+        sc = self.screen
+        avoid = []
+        for k in ("act", "use", "block", "dodge"):
+            w = getattr(sc, "controls", {}).get(k)
+            if w is not None and w.parent is not None and w.opacity > 0 and not w.disabled and w.width > 4:
+                avoid.append((w.x, w.y, w.width, w.height))
+        hb = getattr(sc, "controls", {}).get("hotbar")
+        floor = (hb.top if hb is not None else H * 0.14)
+        self.combat.arrange(avoid, floor, top_y=min(getattr(sc, "coord_plate", sc.minimap).y, sc.minimap.y) - dp(6))
         self.combat.opacity = 1 if visible else 0
         self.combat.disabled = not visible
         for w in (self.status, self.quest, self.target):

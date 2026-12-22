@@ -137,6 +137,18 @@ class V1035Shots(autoshot.ShotApp):
         if want("combat"):
             yield ("combat_game", new_world(), 2.5)
 
+            def split():
+                self.set_setting("split_use", True)
+                self.set_setting("split_dodge", True)
+                gs.relayout()
+            yield ("combat_split", split, 1.2)
+
+            def unsplit():
+                self.set_setting("split_use", False)
+                self.set_setting("split_dodge", False)
+                gs.relayout()
+            yield (None, unsplit, 0.5)
+
             def pause():
                 close_all()
                 from ui.pause import PauseMenu

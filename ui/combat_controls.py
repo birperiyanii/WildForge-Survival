@@ -215,6 +215,46 @@ class CombatControls(FloatLayout):
         self.cfg = cfg
         save_cfg(cfg)
         self._build()
+        if getattr(self, "_avoid", None) is not None:
+            self.arrange(*self._avoid)
+
+    ORDER = ("roll", "special", "target", "potion", "bash", "attack", "block", "parry", "dodge")
+
+    def arrange(self, avoid, floor_y, top_y=None):
+        """v1.0.0.3.5: düğmeleri oyunun mevcut sağ alt düğmelerinin (Kullan, Savun, Kaçın...) yanına, onlarla
+        çakışmadan iki sütun hâlinde dizer. avoid: [(x, y, w, h)] görünen düğmeler; floor_y: hızlı erişim
+        çubuğunun üstü. Sol el düzeninde aynı şey ayna görüntüsüyle yapılır."""
+        self._avoid = (avoid, floor_y, top_y)
+        if not avoid:
+            return
+        W = self.width or 1.0
+        left = self.cfg["left"]
+        gap = dp(8)
+        edge = (max(x + w for x, y, w, h in avoid) + gap) if left else (min(x for x, y, w, h in avoid) - gap)
+        side = 1 if left else -1                   # sütunlar kenardan içeri doğru
+        items = [self.btns[k] for k in self.ORDER if k in self.btns]
+        sp_ = self.btns.get("spell")
+        if sp_ is not None:
+            items.append(sp_)
+        cell = max([b.width for b in items] + [dp(50)]) + gap
+        n = len(self.slot_btns)
+        sw = (self.slot_btns[0].width + dp(4)) if n else 0
+        y0 = floor_y + gap
+        for cols in (2, 3, 4, 5):
+            rows = (len(items) + cols - 1) // cols
+            top = y0 + rows * cell
+            if top_y is None or top + (self.slot_btns[0].height + gap if n else 0) <= top_y or cols == 5:
+                break
+        for i, b in enumerate(items):
+            col, row = i % cols, i // cols
+            b.pos_hint = {}
+            b.center = (edge + side * (cell * (col + 0.5)), y0 + row * cell + cell / 2.0)
+        # büyü yuvaları: düğme sütunlarının üstünde, kenara yaslı tek sıra
+        for i, b in enumerate(self.slot_btns):
+            b.pos_hint = {}
+            k_ = i if side > 0 else (n - 1 - i)          # 1 hep solda
+            b.center = (edge + side * (sw * (k_ + 0.5)), top + b.height / 2.0)
+
 
 
 class CombatControlsSetup(SidePanel):

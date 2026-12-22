@@ -738,6 +738,21 @@ class Tester(main.WildForgeApp):
             Window.screenshot(name=os.path.join(OUT, "menu_b%s.png" % TAG))
         except Exception:
             pass
+        # v1.0.0.3.5 ana menü: Devam Et (kayıt yokken pasif), Başarımlar, İstatistikler, Çıkış
+        self.menu.on_pre_enter()
+        yield 0.3
+        cont = self.menu.btn_continue
+        self.ok("Ana menü > Devam Et kayıt yokken pasif", cont is not None and cont.disabled)
+        for label, tab in (("Başarımlar", "ach"), ("İstatistikler", "stats")):
+            yield from self.T(find(self.menu, contains=label))
+            yield 0.7
+            m = modal()
+            self.ok("Ana menü > %s" % label, m is not None and m.__class__.__name__ == "RecordsPanel" and m.tab == tab)
+            if m is not None:
+                m.dismiss()
+                yield 0.4
+        q = find(self.menu, contains="Çıkış")
+        self.ok("Ana menü > Çıkış düğmesi görünür", q is not None and not q.disabled)
         yield from self.T(find(self.menu, contains="Giriş"))
         yield 0.4
         self.ok("Ana menü > Giriş", sm.current == "enter")
@@ -2435,6 +2450,145 @@ class Tester(main.WildForgeApp):
             yield 0.8
         self.ok("Yüzeye dönüldü", g.depth == 0)
 
+    # ------------------------------------------------------------ v1.0.0.3.5: yeni düğmeler tek dokunuşla
+    def v1035(self, gs, g):
+        from game.config import TILE
+
+        def close():
+            for _ in range(4):
+                m = modal()
+                if m is None:
+                    break
+                m.dismiss()
+                yield 0.4
+            if gs.panel is not None:
+                gs.panel.dismiss()
+                yield 0.4
+
+        def opened(name):
+            m = modal()
+            return m is not None and m.__class__.__name__ == name
+
+        yield from close()
+        # HUD: görev takibi ve durum satırı
+        g.quests["active"].append({"id": "qui", "npc": "x", "vid": None, "cat": "v100_dig", "type": "dig",
+                                   "title": "Kazı Ekibi", "n": 2, "prog": 0, "target": None, "desc": "",
+                                   "reward": {"coin": 10}})
+        gs.hud1035.update(g, force=True)
+        yield 0.4
+        yield from self.T(gs.hud1035.quest)
+        yield 0.6
+        self.ok("v1.0.0.3.5 HUD görev takibi > Günlük", opened("JournalPanel"))
+        yield from close()
+        yield from self.T(gs.hud1035.status)
+        yield 0.6
+        self.ok("v1.0.0.3.5 HUD durum satırı > Sağlık", opened("HealthPanel"))
+        yield from close()
+        g.quests["active"] = [q for q in g.quests["active"] if q.get("id") != "qui"]
+        # Duraklat > Büyü Kitabı / Uzmanlık / Ekipman Tezgâhı
+        for cls in ("SpellBookPanel", "MasteryPanel", "GearBenchPanel"):
+            from ui.pause import PauseMenu
+            gs.open_panel(PauseMenu(gs))
+            yield 0.6
+            pm = modal()
+            btn = getattr(pm, "v110_btns", {}).get(cls) if pm is not None else None
+            yield from self.T(btn)
+            yield 0.9
+            self.ok("v1.1.0 Duraklat > %s" % cls, opened(cls))
+            if cls == "SpellBookPanel" and opened(cls):
+                sb = modal()
+                keys = list(sb.tab_btns)
+                if len(keys) > 1:
+                    yield from self.T(sb.tab_btns[keys[1]])
+                    yield 0.5
+                    self.ok("Büyü Kitabı sekme değişti", sb.tab == keys[1])
+            yield from close()
+        # Savaş düğmeleri: İksir, Hedef, büyü yuvası
+        cc = gs.combat_controls
+        for bid in ("potion", "target", "special", "roll", "spell"):
+            b = cc.btns.get(bid)
+            n0 = self.guard.n
+            yield from self.T(b)
+            yield 0.4
+            self.ok("v1.1.0 savaş düğmesi: %s" % bid, b is not None and self.guard.n == n0)
+        if cc.slot_btns:
+            yield from self.T(cc.slot_btns[0])
+            yield 0.3
+            self.ok("v1.1.0 büyü yuvası 1", True)
+        yield from close()
+        # Çanta: Filtre ve Ayrıntı
+        inv = main.InventoryPanel(gs)
+        gs.open_panel(inv)
+        yield 0.6
+        t0 = inv.btn_filter.text
+        yield from self.T(inv.btn_filter)
+        yield 0.4
+        self.ok("v1.0.0.3.5 Çanta > Filtre", inv.btn_filter.text != t0, t0 + " -> " + inv.btn_filter.text)
+        for _ in range(12):
+            if inv.btn_filter.text.endswith("Tümü"):
+                break
+            yield from self.T(inv.btn_filter)
+            yield 0.3
+        idx = next((i for i, sl in enumerate(g.inventory.slots) if sl), None)
+        if idx is not None:
+            inv.sel = idx
+            inv.refresh()
+            yield 0.3
+        yield from self.T(inv.btn_detail)
+        yield 0.6
+        self.ok("v1.0.0.3.5 Çanta > Ayrıntı", opened("ItemDetailPanel") or idx is None)
+        yield from close()
+        # Vinç: halat onarımı
+        p = g.player
+        tx, ty = int(p.x // TILE) + 2, int(p.y // TILE)
+        o = g.world.obj_at(tx, ty)
+        if o:
+            g.world.remove_object(o)
+        cr = g.world.place("crane", tx, ty)
+        if cr is not None:
+            from game import crane as CRm
+            CRm.ensure_data(cr)["wear"] = CRm.MAX_WEAR
+            g.inventory.add("rope", 4)
+            from ui.pause import CranePanel
+            gs.open_panel(CranePanel(gs, cr))
+            yield 0.6
+            cp = modal()
+            rb = next((b for k, b in getattr(cp, "btns", {}).items() if "repair" in str(k)), None)
+            yield from self.T(rb)
+            yield 0.5
+            self.ok("v1.0.0 Vinç > Halatı onar", CRm.ensure_data(cr)["wear"] < CRm.MAX_WEAR)
+            yield from close()
+        # Ayarlar > Dokunmatik > Savaş Düğmeleri
+        from ui.frontend import OptionsPanel
+        op = OptionsPanel(self)
+        op.open()
+        yield 0.6
+        op.show("controls")
+        yield 0.6
+        yield from self.T(find(op, contains="Savaş Düğmeleri"))
+        yield 0.8
+        self.ok("Ayarlar > Savaş Düğmeleri", opened("CombatControlsSetup"))
+        if opened("CombatControlsSetup"):
+            su = modal()
+            before = dict(su.cfg["show"])
+            yield from self.T(find(su, text="Kapalı"))
+            yield 0.5
+            self.ok("Savaş Düğmeleri > aç/kapat", su.cfg["show"] != before)
+            su._set("show", next(k for k in before if su.cfg["show"][k] != before[k]))
+            su.dismiss()
+            yield 0.4
+        op = modal()
+        if op is not None and op.__class__.__name__ == "OptionsPanel":
+            op.show("perf")
+            yield 0.6
+            q0 = self.settings.get("fps_limit")
+            yield from self.T(find(op, text="Pil Dostu"))
+            yield 0.5
+            self.ok("Ayarlar > Performans > Pil Dostu", self.settings.get("fps_limit") == 30, str(q0))
+            yield from self.T(find(op, text="Dengeli"))
+            yield 0.5
+        yield from close()
+
     # ------------------------------------------------------------ v0.6.0: Yaratıcı Mod ve Acımasız yeni koşu
     def v060(self, gs, g):
         from game.modes import rules_for
@@ -2552,6 +2706,7 @@ class Tester(main.WildForgeApp):
         gs.relayout()
         yield 0.3
         yield from self.v100(gs, g, shot, close_modal)
+        yield from self.v1035(gs, g)
         yield from self.appearance(self.game_screen, g)
         # ---- Acımasız: oyun bitti > Yeni Koşu
         g.rules = rules_for("brutal", g.options)

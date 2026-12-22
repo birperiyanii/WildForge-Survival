@@ -1876,6 +1876,29 @@ class Game(ActorMixin, CombatV110, CombatMixin, BossMixin, UndergroundMixin, Pet
             side = ("e" if dx > 0 else "w") if abs(dx) > abs(dy) else ("n" if dy > 0 else "s")
         return side, lone
 
+    @staticmethod
+    def _merge_sides(a, b):
+        """İki kenar kümesini birleştirir (ör. "s" + "e" -> "se"); orta ya da direk yeni kenarla değişir."""
+        a = "" if (not a or a == "c" or a.startswith("x")) else a
+        b = "" if (not b or b == "c" or b.startswith("x")) else b
+        out = "".join(c for c in "nswe" if c in a or c in b)
+        return out or "c"
+
+    def _wall_join_ok(self, kind, tx, ty, rot):
+        """Seçili karoda zaten kenar duvarı varsa ve yeni kenar henüz yoksa oraya eklenebilir."""
+        if kind != "wood_wall":
+            return False
+        o = self.world.obj_at(tx, ty)
+        if o is None or o["kind"] != "wood_wall":
+            return False
+        cur = self.world.wall_side(o)
+        if cur == "c" or cur.startswith("x"):
+            return False
+        side, _lone = self.placement_wall_side(tx, ty, rot)
+        if side == "c" or side.startswith("x"):
+            return False
+        return any(c not in cur for c in side)
+
     def build_rotate(self):
         if self.build is not None:
             n = len(self.WALL_SIDES) if self.build.get("piece") == "wood_wall" else 2   # duvar: oto, kenarlar, L, orta
@@ -1961,7 +1984,7 @@ class Game(ActorMixin, CombatV110, CombatMixin, BossMixin, UndergroundMixin, Pet
             return None
         kind = ITEMS[self.build["piece"]]["place"]
         tx, ty = self.build_target()
-        ok = self._placement_ok(kind, tx, ty)
+        ok = self._placement_ok(kind, tx, ty) or self._wall_join_ok(kind, tx, ty, self.build["rot"])
         reason = "" if ok else "Burası uygun değil"
         if ok and self.build_cost(self.build["piece"]) is None:
             ok, reason = False, "Malzeme yetersiz"
@@ -1984,12 +2007,18 @@ class Game(ActorMixin, CombatV110, CombatMixin, BossMixin, UndergroundMixin, Pet
                 self.inventory.remove(it, n)
         if kind == "wood_wall":
             side, lone = self.placement_wall_side(tx, ty, rot)
-            o = self.world.place(kind, tx, ty, rot, side=side)
-            if lone:
+            old_w = self.world.obj_at(tx, ty)
+            if old_w is not None and old_w["kind"] == "wood_wall":
+                o = old_w                              # v1.0.0.3.5: aynı karonun başka kenarına duvar eklenir
+                o["data"]["side"] = self._merge_sides(self.world.wall_side(old_w), side)
+                o["data"].pop("auto", None)
                 o["data"]["manual"] = True
-            elif rot % len(self.WALL_SIDES) == 0:
-                o["data"]["auto"] = True               # zemin değişince duvar kenarı da güncellenir
+                self.world.mark_changed(o)
             else:
+                o = self.world.place(kind, tx, ty, rot, side=side)
+                # v1.0.0.3.5 (kullanıcı: duvarlar her köşeye stabil yerleşmiyor): kenar yerleştirildiği anda sabitlenir;
+                # sonradan zemin eklenip kaldırılınca duvar yerinden kaymaz.
+                o["data"].pop("auto", None)
                 o["data"]["manual"] = True
         else:
             self.world.place(kind, tx, ty, rot)

@@ -1338,6 +1338,9 @@ class Game(ActorMixin, CombatV110, CombatMixin, BossMixin, UndergroundMixin, Pet
                                                       "terrarium") and not obj["data"].get("item") \
                 and (info or {}).get("cat") not in ("weapon", "tool"):
             return "use"                          # v1.0.0.3.6 tek düğme: eldeki eseri / canlıyı sergile
+        if obj is not None and not it and obj["kind"] in ("display_case", "display_shelf", "aquarium", "pedestal",
+                                                          "terrarium") and obj["data"].get("item"):
+            return "use"                          # boş elle sergilenen eseri al (Al)
         if obj is not None:
             from .world import STRUCTURES
             return "interact" if obj["kind"] in STRUCTURES else "gather"

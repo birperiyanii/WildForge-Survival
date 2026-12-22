@@ -1010,7 +1010,8 @@ class GameScreen(Screen):
                 ic = g.CTX_ICONS.get(ctx, "sword")
                 if self.btn_act.icon != ic:
                     self.btn_act.icon = ic
-            if label in ("Vur / Topla", "Vur", "Topla") and getattr(g, "mount", None) is None:
+            if (label in ("Vur / Topla", "Vur", "Topla") or (label == "Kullan" and getattr(self, "_ctx", "") == "interact")) \
+                    and getattr(g, "mount", None) is None:
                 fx_, fy_ = g.front_point(20)
                 pa = g.animals.nearest_to_point(fx_, fy_, 30, pets=True)
                 if pa is not None and pa.pet:

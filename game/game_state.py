@@ -1312,6 +1312,8 @@ class Game(ActorMixin, CombatV110, CombatMixin, BossMixin, UndergroundMixin, Pet
         fx, fy = self.front_point(20)
         pa_ = self.animals.nearest_to_point(fx, fy, 30, pets=True)
         if pa_ is not None and pa_.pet and pa_.uid != self.mount:
+            if it and (is_consumable(it) or it in ("saddle", "bond_charm", "gear", "spring", "fiber", "pet_treat")):
+                return "use"                      # elde yem: evcil hayvanı besler (ya da yersin)
             return "interact"                     # v1.0.0.3.6 tek düğme: evcil hayvan önündeyse penceresi / ürünü
         f = self.front_farmland()
         if f is not None and f["data"].get("crop"):

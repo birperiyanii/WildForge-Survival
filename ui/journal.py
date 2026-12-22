@@ -19,7 +19,7 @@ from game.items import ITEMS, CATEGORY_ORDER
 from .craftui import search_input
 from .hud import flat_button, panel_bg, TEXT_LIGHT
 from .pause import RefPanel
-from .sprites import MAP_COLORS, ui_path
+from .sprites import ui_path
 
 GOLD = (1.0, 0.86, 0.45, 1)
 SUB = (0.86, 0.8, 0.66, 1)
@@ -566,10 +566,12 @@ class JournalPanel(RefPanel):
                   "güncellemelerde[/color]" % (n, len(live), 100 * n // max(1, len(live)), len(planned)),
                   frac=n / float(max(1, len(live))))
         grid = self._grid(3)
+        from .panels2 import map_colors                  # v1.0.0.3.8: doku paketine uyan harita renkleri
+        mc = map_colors()
         for bid in live + planned:
             b = BIOMES[bid]
             found = bid in j["biomes"]
-            col = MAP_COLORS.get((b.get("ground") or [None])[0], (80, 120, 60))
+            col = mc.get((b.get("ground") or [None])[0], (80, 120, 60))
             tex = sp_.tex.get(b["trees"][0]) if b.get("trees") else None
             if bid in planned:
                 grid.add_widget(Card(None, "???", "", False, thumb_col=(40, 30, 24), height=dp(150)))

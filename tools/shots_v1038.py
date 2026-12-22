@@ -23,9 +23,8 @@ class V1038Shots(autoshot.ShotApp):
     def build(self):
         r = super().build()
         th = os.environ.get("WF_THEME")
-        if th:
-            self.set_setting("ui_theme", th)
-            self.set_setting("texture_pack", th)
+        self.set_setting("ui_theme", th or "klasik")
+        self.set_setting("texture_pack", th or "dogal")
         return r
 
     def scenario(self):
@@ -127,7 +126,16 @@ class V1038Shots(autoshot.ShotApp):
             yield ("inventory" + sfx, lambda: gs.open_panel(main.InventoryPanel(gs)), 1.2)
             yield (None, close_all, 0.3)
         if want("map"):
-            yield ("map" + sfx, lambda: gs.open_panel(main.MapPanel(gs)), 1.2)
+            def map_marks():
+                g = state["g"]
+                sx, sy = g.surface.spawn_tile
+                for i, (nm, kd) in enumerate((("Mağara", "cave_entrance"), ("Demir", "ore"), ("Sandık", "chest"),
+                                              ("Çukur", "cave_hole"), ("Ceset", "skull"))):
+                    g.add_marker(nm, kd, sx + 8 + i * 6, sy - 6 + (i % 2) * 10)
+                p = main.MapPanel(gs)
+                gs.open_panel(p)
+                p.zoom_step(1)
+            yield ("map" + sfx, map_marks, 1.2)
             yield (None, close_all, 0.3)
         if want("pause"):
             yield ("pause" + sfx, lambda: gs.open_panel(main.PauseMenu(gs)), 1.0)

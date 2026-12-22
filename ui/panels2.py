@@ -17,13 +17,45 @@ MAP_STEP = 2          # haritada 2×2 karo = 1 piksel (v0.3.2: daha ayrıntılı
 MAP_PX = 16 // MAP_STEP
 
 
-def chunk_map_pixels(world, cx, cy):
+_PACK_COLORS = {}
+
+
+def map_colors():
+    """v1.0.0.3.8: harita renkleri seçili doku paketine uyar (paketteki zemin karosunun ortalama rengi).
+    Varsayılan paketlerde (Klasik, Doğal) tasarlanmış harita renkleri kullanılır."""
+    from . import sprites as S
+    pack = getattr(S, "_PACK", None) or "klasik"
+    if pack.split("_")[0] in ("klasik", "dogal"):
+        return MAP_COLORS
+    if pack not in _PACK_COLORS:
+        out = dict(MAP_COLORS)
+        try:
+            tiles = S._load_tiles()
+            for t, name in S.TILE_NAMES.items():
+                var = tiles.get(name)
+                if not var:
+                    continue
+                n = r = g = b = 0
+                for row in var[0]:
+                    for i in range(0, len(row), 4):
+                        if row[i + 3] > 128:
+                            r, g, b, n = r + row[i], g + row[i + 1], b + row[i + 2], n + 1
+                if n:
+                    out[t] = (r // n, g // n, b // n)
+        except Exception:
+            pass
+        _PACK_COLORS[pack] = out
+    return _PACK_COLORS[pack]
+
+
+def chunk_map_pixels(world, cx, cy, colors=None):
     """Bir chunk'ın harita pikselleri (alttan üste RGBA)."""
+    colors = colors or map_colors()
     out = bytearray()
     for ly in range(MAP_PX):
         for lx in range(MAP_PX):
             t = world.tile_at(cx * 16 + lx * MAP_STEP + 2, cy * 16 + ly * MAP_STEP + 2)
-            r, g, b = MAP_COLORS.get(t, (80, 80, 80))
+            r, g, b = colors.get(t, (80, 80, 80))
             out += bytes((r, g, b, 255))
     return bytes(out)
 
@@ -379,7 +411,9 @@ class MapPanel(RefPanel):
         world = self._world(layer)
         self.btn_layer.text = self.btn_layer.lbl.text = "Yüzey" if layer == 0 else "%d. Kat" % layer
         self.btn_layer._lay()
-        cache = self.screen.app.map_cache.setdefault("v2:%s%d:%d" % (g.world_name, g.seed, layer), {})
+        from . import sprites as _S
+        cache = self.screen.app.map_cache.setdefault("v3:%s%d:%d:%s" % (g.world_name, g.seed, layer,
+                                                                         getattr(_S, "_PACK", "")), {})
         if around is not None:
             pc = around
         elif layer == g.depth:

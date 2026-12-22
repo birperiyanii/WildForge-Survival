@@ -256,6 +256,90 @@ class V1035Shots(autoshot.ShotApp):
             yield ("water_dogal", water("dogal"), 3.0)
             yield ("water_klasik", water("klasik"), 3.0)
             yield (None, lambda: self.set_setting("texture_pack", "dogal"), 0.3)
+        if want("theme"):
+            def th(theme, pack):
+                def f():
+                    close_all()
+                    self.set_setting("texture_pack", pack)
+                    self.set_setting("ui_theme", theme)
+                return f
+            yield (None, th("gece", "retro"), 1.5)
+
+            def tg():
+                gs2 = self.game_screen
+                g = main.Game(seed=12345, name="Tema Testi")
+                g.inventory.add("crane", 1)
+                g.inventory.add("moss_filter", 2)
+                gs2.start(g, None)
+                self.sm.current = "game"
+                from game.config import TILE
+                p = g.player
+                g.world.place("crane", int(p.x // TILE) + 1, int(p.y // TILE))
+                g.quests["active"].append({"id": "qd", "npc": "x", "vid": None, "cat": "v100_dig", "type": "dig",
+                                           "title": "Kazı Ekibi", "n": 3, "prog": 1, "target": None, "desc": "",
+                                           "reward": {"coin": 50}})
+                state["g"] = g
+            yield ("theme_game", tg, 2.5)
+
+            def tp():
+                from ui.pause import PauseMenu
+                self.game_screen.open_panel(PauseMenu(self.game_screen))
+            yield ("theme_pause", tp, 1.0)
+            yield (None, close_all, 0.3)
+
+            def tsb():
+                from ui.spellbook import SpellBookPanel
+                self.game_screen.open_panel(SpellBookPanel(self.game_screen))
+            yield ("theme_spellbook", tsb, 1.0)
+            yield (None, close_all, 0.3)
+
+            def tinv():
+                inv = main.InventoryPanel(self.game_screen)
+                self.game_screen.open_panel(inv)
+            yield ("theme_inventory", tinv, 1.0)
+            yield (None, close_all, 0.3)
+
+            def tmenu():
+                self.goto("menu")
+                self.menu.on_pre_enter()
+            yield ("theme_menu", tmenu, 1.0)
+
+            def topt():
+                self.goto("enter")
+                self.enter._pick("infinite")
+                self.enter._options()
+            yield ("theme_options", topt, 1.0)
+            yield (None, close_all, 0.3)
+            yield (None, th("klasik", "dogal"), 1.5)
+        if want("cliff"):
+            def cliff():
+                close_all()
+                from game.biomes import CLIFF
+                g = main.Game(seed=12345, name="Uçurum Testi")
+                gs.start(g, None)
+                self.sm.current = "game"
+                p = g.player
+                p.dir, p.facing = "right", (1, 0)
+                tx, ty = g.front_tile()
+                for dx in range(0, 3):
+                    for dy in range(-1, 2):
+                        o = g.world.obj_at(tx + dx, ty + dy)
+                        if o:
+                            g.world.remove_object(o)
+                        g.world.set_tile(tx + dx, ty + dy, CLIFF)
+                gs.hud1035.update(g, force=True)
+                state["g"] = g
+            yield ("cliff_target", cliff, 2.0)
+
+            def mine():
+                g = state["g"]
+                g.inventory.add("pickaxe", 1)
+                g.hotbar_index = next(i for i, sl in enumerate(g.inventory.slots) if sl and sl[0] == "pickaxe")
+                for _ in range(12):
+                    g.player.action_cd = 0
+                    g.health.stamina = 100
+                    g.interact()
+            yield ("cliff_mined", mine, 1.5)
         if want("perf"):
             def perf():
                 close_all()

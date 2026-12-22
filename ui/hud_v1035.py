@@ -105,7 +105,7 @@ class HudExtras:
         self.target.text_size = self.target.size
         self.target.font_size = 0.032 * H * ts
         self.target.center_x = W / 2.0
-        self.target.y = H * 0.74
+        self.target.y = H * 0.585                     # oyuncunun başının hemen üstü (mesajlarla çakışmaz)
         self.strip.pos = (cb.x, self.quest.y - self.strip.height - dp(4))
         self.tinfo.size = (0.42 * H, 0.11 * H)
         self.tinfo.center_x = W / 2.0
@@ -213,8 +213,34 @@ def target_line(g):
         from game.items import ITEMS
         from game.nature import NATURE
         k = ob["kind"]
-        nm = (NATURE.get(k) or {}).get("name") or (ITEMS.get(k) or {}).get("name") or ""
+        spec = NATURE.get(k) or {}
+        nm = spec.get("name") or (ITEMS.get(k) or {}).get("name") or \
+            {"rock": "Kaya", "boulder": "Büyük Kaya", "tree": "Ağaç", "bush": "Çalı", "pebble": "Çakıl"}.get(k, "")
         if nm:
             hp = ob.get("hp")
-            return nm + (("  ·  %d" % hp) if isinstance(hp, (int, float)) and hp > 0 and k in NATURE else "")
+            tool = tool_hint(k, spec)
+            return nm + (("  ·  %d" % hp) if isinstance(hp, (int, float)) and hp > 0 and k in NATURE else "") + \
+                (("  ·  [color=ffd27a]%s[/color]" % tool) if tool else "")
+    # v1.0.0.3.5: önündeki karo blok gibi duran kaya ise adı ve neyle kırıldığı görünür
+    try:
+        from game.biomes import TILE_INFO, CAVE_WALLS
+        from game.underground_play import SURFACE_ROCK
+        tx, ty = g.front_tile()
+        t = g.world.tile_at(tx, ty)
+        if (g.depth == 0 and t in SURFACE_ROCK) or (g.depth > 0 and t in CAVE_WALLS):
+            return "%s  ·  [color=ffd27a]Kazma ile kırılır[/color]" % TILE_INFO[t][0]
+    except Exception:
+        pass
     return None
+
+
+def tool_hint(kind, spec):
+    """Nesneyi neyin kırdığı (oyuncuya hangi aletin gerektiği belli olsun)."""
+    t = spec.get("type")
+    if kind in ("rock", "boulder") or t in ("rock", "ore", "crystal") or kind.startswith("ore_"):
+        return "Kazma ile kırılır"
+    if kind == "tree" or t in ("tree", "log", "cactus"):
+        return "Balta ile kesilir"
+    if kind in ("bush", "tall_grass", "pebble", "mushroom") or t in ("bush", "pick"):
+        return "Elle toplanır"
+    return ""

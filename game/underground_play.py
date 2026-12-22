@@ -204,7 +204,8 @@ class UndergroundMixin:
             if obj["hp"] <= 0:
                 self.pollute("mine", obj["tx"], obj["ty"])
                 lo, hi = o["drop"]
-                self.drop_items({ore: self.rng.randint(lo, hi)}, cx, cy)
+                from .v1037.fixes import gem_drop          # v1.0.0.3.7: değerli taşlar ham düşer
+                self.drop_items({gem_drop(ore): self.rng.randint(lo, hi)}, cx, cy)
                 if self.rng.random() < 0.5:
                     self.drop_items({"stone": 1}, cx, cy)
                 self.world.remove_object(obj)        # damar tükendi (kayda geçer)

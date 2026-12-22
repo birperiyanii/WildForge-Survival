@@ -365,7 +365,7 @@ class CombatMixin:
             p.action_cd = 0.4
             return True
         cost = info.get("stamina_cost", 0)
-        mana = 10.0 if info.get("sub") == "staff" and not self.rules["creative"] else 0.0   # v1.0.0.3.4
+        mana = 10.0 if info.get("sub") == "staff" and (not self.rules["creative"] or self.rules.get("creative_survival")) else 0.0   # v1.0.0.3.4
         if mana and getattr(p, "mana", 100.0) < mana:
             self.msg("Asa için manan yetersiz.", 1.5)
             p.action_cd = 0.4

@@ -13,6 +13,7 @@ from kivy.uix.scrollview import ScrollView
 from kivy.uix.textinput import TextInput
 from kivy.uix.widget import Widget
 
+from game.v1037.fixes import need_name
 from game.items import ITEMS
 from game.recipes import STATIONS, MAX_QUEUE
 from .hud import flat_button, panel_bg, TEXT_LIGHT
@@ -184,7 +185,7 @@ class RecipeRow(ButtonBehavior, BoxLayout):
         parts = []
         for it, n in list(r["needs"].items())[:2]:
             have = g.inventory.count(it)
-            parts.append("[color=%s]%s: %d/%d[/color]" % ("bfe8a8" if have >= n else "ffa090", ITEMS[it]["name"],
+            parts.append("[color=%s]%s: %d/%d[/color]" % ("bfe8a8" if have >= n else "ffa090", need_name(it),
                                                           have, n))
         more = "…" if len(r["needs"]) > 2 else ""
         col = BoxLayout(orientation="vertical", padding=(0, dp(2)))
@@ -439,7 +440,7 @@ class CraftBrowser(BoxLayout):
             isz = 24 * k if k else dp(20)
             ic = Image(texture=self.sprites.icon(it), size_hint_x=None, width=isz, fit_mode="contain")
             row.add_widget(ic)
-            lb = Label(text="[color=%s]%s: %d/%d[/color]" % ("8fe08f" if have >= n else "ff8f80", ITEMS[it]["name"],
+            lb = Label(text="[color=%s]%s: %d/%d[/color]" % ("8fe08f" if have >= n else "ff8f80", need_name(it),
                                                             have, n), markup=True,
                        font_size=17 * k if k else sp(14),
                        halign="left", valign="middle", shorten=True)

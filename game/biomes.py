@@ -21,7 +21,8 @@ eski kayıtların keşfedilmiş alanları, üstündeki yapılar ve değişiklikl
 WORLD_SETTINGS = {"size": "infinite", "distribution": "natural",
                   "variety": "regional", "rare_frequency": "balanced"}
 
-BIOME_REV = 11         # v1.0.0.3.5 (11): yeni chunk'larda yapılar arası en az 16 karo. v1.0.0.3.4 (10): yeni chunk'larda daha çok mağara girişi. bu sürümde açık olan en yüksek revizyon (9: v0.5.1 Savan, Tundra, 10 özel biyom)
+BIOME_REV = 12         # v1.0.0.3.6 (12): yeni bitkiler, nadir bitkiler, krater, vadi/dağ göletleri, zehirli göller, çöl bataklığı.
+# v1.0.0.3.5 (11): yeni chunk'larda yapılar arası en az 16 karo. v1.0.0.3.4 (10): yeni chunk'larda daha çok mağara girişi. bu sürümde açık olan en yüksek revizyon (9: v0.5.1 Savan, Tundra, 10 özel biyom)
 START_BIOME = "green_forest"
 RARE_GATE = 0.66       # Balanced: özel biyomlar yalnızca nadirlik gürültüsü bu eşiğin üstündeyken aday olur
 START_CALM_R = 260     # başlangıç çevresi (karo) ılıman iklime çekilir (ilk 90 karo tamamen)
@@ -32,6 +33,8 @@ MEADOW, LEAVES, MOSS, SNOW, ICE, DUNE, DRY, MUD, MARSH, JUNGLE, CLIFF, PEAK, ASH
 # v0.2.0 yeraltı karoları
 (CAVE_FLOOR, CAVE_WALL, DIRT_FLOOR, CRYSTAL_FLOOR, ANCIENT_FLOOR, ANCIENT_WALL, SECRET_WALL, GAS_FLOOR,
  CRACKED, RUBBLE, DEEP_FLOOR) = range(23, 34)
+# v1.0.0.3.6: zehirli sıvı, soğumuş lav yolu (güvenli geçit), krater kenarı
+POISON, BASALT_PATH, CRATER_RIM = range(34, 37)
 CAVE_WALLS = {CAVE_WALL, ANCIENT_WALL, SECRET_WALL, RUBBLE}      # kazma ile kazılabilen engeller
 
 TILE_INFO = {
@@ -53,6 +56,9 @@ TILE_INFO = {
     SECRET_WALL: ("Çatlak Duvar", True, False, 1.0), GAS_FLOOR: ("Gazlı Zemin", False, False, 0.95),
     CRACKED: ("Çatlak Zemin", False, False, 1.0), RUBBLE: ("Moloz", True, False, 1.0),
     DEEP_FLOOR: ("Derin Mağara Zemini", False, False, 1.0),
+    # v1.0.0.3.6
+    POISON: ("Zehirli Su", True, False, 1.0), BASALT_PATH: ("Soğumuş Lav Yolu", False, False, 1.06),
+    CRATER_RIM: ("Krater Kenarı", True, False, 1.0),
 }
 BLOCKING = {k for k, v in TILE_INFO.items() if v[1]}
 WATERY = {k for k, v in TILE_INFO.items() if v[2]}          # içilebilir su (bataklık: kirli)
@@ -511,12 +517,88 @@ def realized(biome_id, rev=BIOME_REV):
     return r
 
 
-def flora_pick(biome_id, tile, r):
-    """r ∈ [0,1) için biyom+zemine göre doğal nesne (yoksa None)."""
-    lst = BIOMES[biome_id]["_flora_cum"].get(tile)
+def flora_pick(biome_id, tile, r, rev=BIOME_REV):
+    """r ∈ [0,1) için biyom+zemine göre doğal nesne (yoksa None). rev ≥ 12: v1.0.0.3.6 bitki tablosu."""
+    b = BIOMES[biome_id]
+    lst = (b.get("_flora_cum11") if rev >= 12 else None) or b["_flora_cum"]
+    lst = lst.get(tile)
     if not lst:
         return None
     for acc, kind in lst:
         if r < acc:
             return kind
     return None
+
+
+# ================================================================ v1.0.0.3.6 (rev 12) biyom bitkileri
+# PDF v0.1.1–v0.1.4 karşılaştırmasında eksik kalan bitkiler. Yalnızca rev 12 ile ilk kez üretilen
+# chunk'larda çıkar (keşfedilmiş eski bölgeler, üstündeki değişiklikler ve yapılar bozulmaz).
+FLORA_ADD = {
+    "dense_forest": {MOSS: [("vine", 0.03), ("swamp_roots", 0.015)], FOREST: [("vine", 0.02)],
+                     ROCKY: [("lichen", 0.03)]},
+    "autumn_forest": {LEAVES: [("autumn_flower", 0.03)], GRASS: [("autumn_flower", 0.02)]},
+    "meadow": {ROCKY: [("lichen", 0.015)]},
+    "desert": {MARSH: [("reeds", 0.12), ("lily", 0.03)], MUD: [("reeds", 0.06), ("swamp_shrub", 0.03)],
+               SAND: [("desert_flower", 0.005)], DUNE: [("desert_flower", 0.004)],
+               DRY: [("desert_flower", 0.004), ("desert_mineral", 0.008)],
+               ROCKY: [("desert_mineral", 0.02)]},
+    "snowy_forest": {SNOW: [("lichen", 0.018), ("moss_patch", 0.01)], ROCKY: [("lichen", 0.04)]},
+    "snowy_mountains": {SNOW: [("mountain_shrub", 0.015), ("mountain_grass", 0.02), ("lichen", 0.015),
+                               ("ice_block", 0.012), ("coal_rock", 0.006), ("silver_rock", 0.004),
+                               ("moss_patch", 0.006)],
+                        ROCKY: [("lichen", 0.03), ("coal_rock", 0.012), ("silver_rock", 0.006),
+                                ("mountain_flower", 0.006)],
+                        ICE: [("ice_block", 0.03)]},
+    "swamp": {MUD: [("vine", 0.025), ("swamp_roots", 0.03), ("moss_patch", 0.02), ("swamp_shrub", 0.02)],
+              GRASS: [("swamp_shrub", 0.02), ("vine", 0.01)]},
+    "rocky_mountains": {ROCKY: [("mountain_shrub", 0.02), ("mountain_grass", 0.03), ("small_pine", 0.02),
+                                ("moss_patch", 0.01), ("mountain_flower", 0.01), ("lichen", 0.02)],
+                        GRASS: [("small_pine", 0.03), ("mountain_flower", 0.015), ("mountain_grass", 0.03)]},
+    "tropical_forest": {JUNGLE: [("vine", 0.04), ("big_leaf", 0.04), ("tropical_flower", 0.02),
+                                 ("tropical_mushroom", 0.012)],
+                        GRASS: [("big_leaf", 0.02), ("tropical_flower", 0.01)]},
+    "volcanic": {BASALT: [("heat_plant", 0.012), ("volcanic_flower", 0.004), ("heatstone_rock", 0.008)],
+                 ASH: [("ash_plant", 0.025), ("heat_plant", 0.01), ("volcanic_flower", 0.003)],
+                 CRACKED: [("heat_plant", 0.012), ("heatstone_rock", 0.006)]},
+    "mushroom_forest": {MYCEL: [("swamp_roots", 0.02), ("moss_patch", 0.025)]},
+    "ashlands": {ASH: [("ash_plant", 0.02)], BASALT: [("heatstone_rock", 0.005)]},
+    "ancient_forest": {MOSS: [("vine", 0.02), ("swamp_roots", 0.015)]},
+    "deep_mire": {MUD: [("vine", 0.02), ("swamp_roots", 0.025), ("swamp_shrub", 0.015)]},
+    "savanna": {DRY: [("desert_flower", 0.003)]},
+    "tundra": {SNOW: [("lichen", 0.02)], ROCKY: [("lichen", 0.03)]},
+}
+for _bid, _adds in FLORA_ADD.items():
+    _b = BIOMES[_bid]
+    _f11 = {t: list(rows) for t, rows in _b["flora"].items()}
+    for _tile, _rows in _adds.items():
+        _f11.setdefault(_tile, [])
+        _f11[_tile] = _f11[_tile] + list(_rows)
+    _cum = {}
+    for _tile, _rows in _f11.items():
+        _acc, _lst = 0.0, []
+        for _k, _p in _rows:
+            _acc += _p
+            _lst.append((_acc, _k))
+        _cum[_tile] = _lst
+    _b["flora11"] = _f11
+    _b["_flora_cum11"] = _cum
+
+# Nadir bitkiler: 36×36 karoluk hücrede en fazla bir aday; biyom ve zemin tutmalı, olasılık p (Balanced).
+# Biyom açıklamasındaki "rare" metni artık gerçek nesnedir.
+RARE_PLANTS = {
+    "giant_oak": {"biomes": ("dense_forest", "ancient_forest"), "tiles": (FOREST, MOSS), "p": 0.42},
+    "sky_bloom": {"biomes": ("meadow", "blossom_valley"), "tiles": (MEADOW, GRASS), "p": 0.45},
+    "golden_leaf_pile": {"biomes": ("autumn_forest",), "tiles": (LEAVES,), "p": 0.45},
+    "lotus": {"biomes": ("swamp", "deep_mire"), "tiles": (MARSH,), "p": 0.5},
+    "edelweiss": {"biomes": ("snowy_mountains", "rocky_mountains"), "tiles": (SNOW, ROCKY, GRASS), "p": 0.4},
+    "jungle_orchid": {"biomes": ("tropical_forest",), "tiles": (JUNGLE,), "p": 0.42},
+    "ember_bloom": {"biomes": ("volcanic", "ashlands"), "tiles": (BASALT, ASH, CRACKED), "p": 0.4},
+}
+RARE_CELL = 36
+
+
+def altitude_temp(elev):
+    """v1.0.0.3.6: yükseklikle sıcaklık düşer (dağlarda zirveye doğru ~-9 °C). elev: dünya yüksekliği 0..1."""
+    if elev <= 0.55:
+        return 0.0
+    return -(min(elev, 0.8) - 0.55) * 45.0

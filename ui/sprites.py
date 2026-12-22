@@ -15,7 +15,7 @@ from game.world import BUSH_KINDS
 from game.biomes import (DEEP, WATER, SAND, GRASS, FOREST, ROCKY, MOUNTAIN, MEADOW, LEAVES, MOSS, SNOW, ICE,
                          DUNE, DRY, MUD, MARSH, JUNGLE, CLIFF, PEAK, ASH, LAVA, BASALT, MYCEL,
                          CAVE_FLOOR, CAVE_WALL, DIRT_FLOOR, CRYSTAL_FLOOR, ANCIENT_FLOOR, ANCIENT_WALL, SECRET_WALL,
-                         GAS_FLOOR, CRACKED, RUBBLE, DEEP_FLOOR, CAVE_WALLS)
+                         GAS_FLOOR, CRACKED, RUBBLE, DEEP_FLOOR, CAVE_WALLS, POISON, BASALT_PATH, CRATER_RIM)
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SPRITE_DIR = os.path.join(ROOT, "assets", "sprites")
@@ -115,8 +115,74 @@ MAP_COLORS.update({CAVE_FLOOR: (92, 90, 100), CAVE_WALL: (30, 28, 34), DIRT_FLOO
                    SECRET_WALL: (70, 62, 50), GAS_FLOOR: (110, 150, 60), CRACKED: (80, 76, 90), RUBBLE: (60, 58, 64),
                    DEEP_FLOOR: (66, 76, 100)})
 FACED = {CAVE_WALL: "cave_wall_face", ANCIENT_WALL: "ancient_wall_face", SECRET_WALL: "secret_wall_face"}
+# v1.0.0.3.6: zehirli su, soğumuş lav yolu, krater kenarı (dokuları her pakette yüklemede türetilir)
+TILE_NAMES.update({POISON: "poison", BASALT_PATH: "basalt_path", CRATER_RIM: "crater_rim"})
+MAP_COLORS.update({POISON: (96, 176, 52), BASALT_PATH: (92, 80, 74), CRATER_RIM: (74, 40, 34)})
+
+
+def _recolor(rows, fn):
+    out = []
+    for y, r in enumerate(rows):
+        b = bytearray(r)
+        for i in range(0, len(b), 4):
+            b[i], b[i + 1], b[i + 2] = fn(b[i], b[i + 1], b[i + 2], i // 4, y)
+        out.append(bytes(b))
+    return out
+
+
+def _clamp(v):
+    return 0 if v < 0 else (255 if v > 255 else int(v))
+
+
+def _derive_tiles(tiles):
+    """Pakette olmayan v1.0.0.3.6 zemin dokularını mevcut dokulardan üretir (her doku paketinde tutarlı)."""
+    def poison(r, g, b, x, y):
+        lum = (r * 0.3 + g * 0.59 + b * 0.11)
+        lum = 120 + (lum - 120) * 0.55                      # pürüzsüz, yağlı yüzey (çimenden ayrılsın)
+        return _clamp(lum * 0.42 + 28), _clamp(lum * 0.72 + 44), _clamp(lum * 0.18 + 6)
+
+    def path(r, g, b, x, y):
+        k = 1.28 if (x % 5 and y % 4) else 0.78          # yassı taş döşeme izi
+        return _clamp(r * k + 10), _clamp(g * k + 6), _clamp(b * k + 2)
+
+    def rim(r, g, b, x, y):
+        lum = (r * 0.3 + g * 0.59 + b * 0.11)
+        return _clamp(lum * 0.95 + 30), _clamp(lum * 0.48 + 8), _clamp(lum * 0.4 + 6)
+
+    def hot(r, g, b, x, y):
+        lum = (r * 0.3 + g * 0.59 + b * 0.11)
+        if lum < 62:                                       # çatlakların içi kor gibi parlar
+            return 235, _clamp(80 + lum * 1.4), 24
+        return _clamp(lum * 0.72 + 14), _clamp(lum * 0.6 + 8), _clamp(lum * 0.58 + 8)
+
+    def gas_ground(r, g, b, x, y):                         # gazlı zemin: mağara tabanı, hafif yosunlu
+        return _clamp(r * 0.86 + 4), _clamp(g * 0.92 + 12), _clamp(b * 0.8)
+
+    plan = (("gas_ground", "cave_floor", gas_ground), ("poison", "water", poison), ("poison_edge", "water_edge", poison),
+            ("basalt_path", "basalt", path), ("crater_rim", "mountain", rim),
+            ("crater_rim_face", "mountain_face", rim), ("cracked_hot", "cracked", hot))
+    for name, src, fn in plan:
+        if name not in tiles and src in tiles:
+            tiles[name] = [_recolor(v, fn) for v in tiles[src]]
+    return tiles
 
 _TILES = None
+
+
+def _make_puff(n=32):
+    """Ortası dolu, kenarı sıfıra inen yuvarlak bulut dokusu (beyaz; renk çizimde verilir)."""
+    import math as _m
+    buf = bytearray()
+    c = (n - 1) / 2.0
+    for y in range(n):
+        for x in range(n):
+            d = _m.hypot(x - c, y - c) / c
+            a = 0 if d >= 1 else int(255 * (1 - d * d) ** 1.6)
+            buf += bytes((255, 255, 255, a))
+    t = Texture.create(size=(n, n), colorfmt="rgba")
+    t.blit_buffer(bytes(buf), colorfmt="rgba", bufferfmt="ubyte")
+    t.min_filter = t.mag_filter = "linear"
+    return t
 
 
 def _load_tiles():
@@ -130,7 +196,7 @@ def _load_tiles():
         tiles = {}
         for name, offsets in idx["tiles"].items():
             tiles[name] = [[blob[o + r * row:o + (r + 1) * row] for r in range(idx["size"])] for o in offsets]
-        _TILES = tiles
+        _TILES = _derive_tiles(tiles)
     return _TILES
 
 
@@ -143,6 +209,14 @@ def _tile_name(world, tx, ty, t):
         return FACED[t]                  # mağara duvarının görünen ön yüzü
     if t == WATER and world.tile_at(tx, ty + 1) not in (WATER, DEEP):
         return "water_edge"              # kıyının ışıklı kenarı
+    if t == POISON and world.tile_at(tx, ty + 1) != POISON:
+        return "poison_edge"
+    if t == CRATER_RIM and world.tile_at(tx, ty - 1) != CRATER_RIM:
+        return "crater_rim_face"         # krater kenarının dışa bakan yüzü
+    if t == GAS_FLOOR and "gas_ground" in (_TILES or {}):
+        return "gas_ground"              # v1.0.0.3.6: gaz zemine değil üstünde yeşil bulut olarak çizilir
+    if t == CRACKED and not getattr(world, "depth", 0):
+        return "cracked_hot"             # v1.0.0.3.6 volkanik yüzeyde kor çatlaklar
     return TILE_NAMES.get(t, "grass")
 
 
@@ -246,6 +320,7 @@ class Sprites:
                     tex.min_filter = "linear"       # küçültülerek çizilir: kırpışmasın
         self.white = Texture.create(size=(1, 1))
         self.white.blit_buffer(b"\xff\xff\xff\xff", colorfmt="rgba", bufferfmt="ubyte")
+        self.puff = _make_puff()                  # v1.0.0.3.6: yumuşak kenarlı bulut parçası (gaz, buhar)
         self.shadow = self.tex["shadow"]
         self.ui.update({fn[:-4]: _load_ui(fn[:-4]) for fn in names if fn.startswith("ui_") and fn.endswith(".png")})
         self._apply_mods()

@@ -364,12 +364,12 @@ class UndergroundMixin:
         # --- gaz cebi: uzun kalırsan zehirlenirsin
         if tile == GAS_FLOOR and needs:
             self._gas_t += dt
-            self.health.add_contamination(1.5 * dt)
+            self.health.add_contamination(1.5 * dt * self.rules.get("hazard_mult", 1.0))
             if "gas" not in self._warned:
                 self._warned.add("gas")
                 self.msg("Zehirli gaz! Burada uzun kalma.", 3)
                 self.sound("gas")
-            if self._gas_t > 5.0 and not self.health.has("poison"):
+            if self._gas_t > 5.0 / max(0.3, self.rules.get("hazard_mult", 1.0)) and not self.health.has("poison"):
                 self.health.add("poison")
                 self.msg("Gazdan zehirlendin!", 3)
         else:
@@ -448,7 +448,7 @@ class UndergroundMixin:
         self.burst((cx + 0.5) * TILE, (cy + 0.5) * TILE, (0.5, 0.45, 0.4), 10)
         if hit or w.collides(p.x, p.y, p.radius):
             if self.rules["needs"]:
-                p.damage(14, "Mağara çökmesi")
+                p.damage(14 * self.rules.get("hazard_mult", 1.0), "Mağara çökmesi")
                 self.health.add("bruise")
             p.x, p.y = self._free_spot(w, int(p.x // TILE), int(p.y // TILE))
         self.msg("Mağara çöktü! Geçit molozla kapandı (kazma ile açılabilir).", 3)
@@ -537,7 +537,7 @@ class UndergroundMixin:
                 r["t"] = 0.0
                 self.sound("cart")
         else:
-            r["t"] += RIDE_SPEED * dt / TILE
+            r["t"] += RIDE_SPEED * dt / TILE * self.rail_slope(r)      # v1.0.0.3.6: yokuşta yavaş, inişte hızlı
             while r["t"] >= 1.0 and r["dir"] is not None:
                 r["t"] -= 1.0
                 r["tx"] += r["dir"][0]

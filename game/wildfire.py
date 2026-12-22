@@ -47,7 +47,7 @@ class WildfireMixin:
                 self.fx("fire", x, y, 1.1)
             p = self.player
             if self.rules.get("needs") and (p.x - x) ** 2 + (p.y - y) ** 2 < (TILE * 1.2) ** 2:
-                p.damage(3, "Orman yangını")
+                p.damage(3 * self.rules.get("hazard_mult", 1.0), "Orman yangını")
             if not rain and st["n"] < MAX_PER_FIRE and self.rng.random() < 0.18:
                 self._fire_spread(o)
             if st["burn"][oid] <= 0:

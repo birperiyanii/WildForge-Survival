@@ -14,6 +14,7 @@ from .config import TILE, WORLD_W, WORLD_H, CHUNK
 
 from .biomes import (DEEP, WATER, SAND, GRASS, FOREST, ROCKY, MOUNTAIN, MEADOW, LEAVES, MOSS, SNOW, ICE, DUNE, DRY, MUD, MARSH, JUNGLE, CLIFF, PEAK, ASH, LAVA, BASALT, MYCEL, BLOCKING, BIOMES, BIOME_REV, START_CALM_R, classify, realized, flora_pick)
 from .biomes import LAND_WALK as _LW, DIRT_FLOOR, ANCIENT_FLOOR  # noqa: E402
+from .biomes import POISON, BASALT_PATH, CRATER_RIM, CRACKED, RARE_PLANTS, RARE_CELL  # noqa: E402  v1.0.0.3.6
 from .nature import NATURE, TREE_KINDS
 from . import equipment as _equipment     # v0.3.0 eşya/tarif verisini kaydeder
 
@@ -38,7 +39,9 @@ BUSH_KINDS = {"bush"} | {k for k, v in NATURE.items() if v["type"] == "bush"}
 GLOW_KINDS = {k for k, v in NATURE.items() if v.get("light")}
 
 BLOCKING_TILES = set(BLOCKING)
-WATER_TILES = {DEEP, WATER, MARSH, ICE}     # içilebilir su (bataklık kirli, buz kırılıp eritilir)
+_LIQ = {DEEP, WATER, MARSH, LAVA, POISON}        # v1.0.0.3.6: oyuncunun girebildiği sıvılar
+WATER_TILES = {DEEP, WATER, MARSH}     # içilebilir su (bataklık kirli). v1.0.0.3.6: buzdan doğrudan içilmez, kırılıp eritilir
+NEAR_WATER_TILES = {DEEP, WATER, MARSH, ICE}   # yerleşim/site seçimi için su yakınlığı
 
 # Nesne özellikleri: hp, engel olup olmadığı, etkileşim türü
 OBJ_SPECS = {
@@ -409,6 +412,11 @@ class World:
     def _classify_v3(self, tx, ty, elev, local, bid):
         """v0.1.1+ arazi: yükseklik/su aynı mantık, zemin ve su yapısı biyoma göre."""
         water = BIOMES[bid]["water"]
+        rev11 = self.rev_at(tx, ty) >= 12                    # v1.0.0.3.6 (rev 12) arazi ayrıntıları
+        if rev11:
+            t11 = self._classify_v11(tx, ty, elev, local, bid, water)
+            if t11 is not None:
+                return t11
         if elev < 0.30:
             return DEEP
         if elev < 0.335:
@@ -452,8 +460,13 @@ class World:
         if bid == "volcanic":
             if elev > 0.78:
                 return MOUNTAIN
-            if abs(fbm(self.s_cliff, tx, ty, 30.0, 2) - 0.5) < 0.022:
+            lv = abs(fbm(self.s_cliff, tx, ty, 30.0, 2) - 0.5)
+            if lv < 0.022:
+                if rev11 and fbm(self.s_pass, tx, ty, 9.0, 2) > 0.6:
+                    return BASALT_PATH               # v1.0.0.3.6: lav akıntısının üstünden güvenli geçit
                 return LAVA
+            if rev11 and lv < 0.03 and moist < 0.4:
+                return CRACKED                       # lav kenarında çatlak, sıcak zemin
             return ASH if moist > 0.55 else BASALT
         if elev > 0.74:
             return MOUNTAIN
@@ -510,6 +523,124 @@ class World:
             return GRASS if moist > 0.6 else MEADOW
         return FOREST if moist > 0.53 else GRASS
 
+    # ------------------------------------------------------------ v1.0.0.3.6 (rev 12) arazi
+    def _crater_at(self, tx, ty):
+        """Volkanik kraterler: 64×64 hücrede en fazla bir tane. (merkeze uzaklık / ölçek, yol açısına uzaklık)."""
+        cs = 64
+        cx, cy = tx // cs, ty // cs
+        if hash2(self.s_cave + 21, cx, cy) > min(0.95, 0.6 * getattr(self, "special_mult", 1.0)):
+            return None
+        hx = cx * cs + 14 + hash2(self.s_cave + 22, cx, cy) * (cs - 28)
+        hy = cy * cs + 14 + hash2(self.s_cave + 23, cx, cy) * (cs - 28)
+        sc = 1.0 + hash2(self.s_cave + 24, cx, cy) * 0.5
+        dx, dy = tx + 0.5 - hx, ty + 0.5 - hy
+        d = math.hypot(dx, dy) / sc
+        if d > 9.5:
+            return None
+        ang = math.atan2(dy, dx)
+        gap = hash2(self.s_cave + 25, cx, cy) * math.tau
+        da = abs((ang - gap + math.pi) % math.tau - math.pi)
+        return d, da
+
+    def _classify_v11(self, tx, ty, elev, local, bid, water):
+        """rev 12 özel arazi: krater, volkanik tepe yamacı, vadi, dağ göleti, zehirli göl. Yoksa None."""
+        if bid in ("volcanic", "ashlands") and elev >= 0.30:
+            c = self._crater_at(tx, ty)
+            if c is not None:
+                d, da = c
+                path = da < 0.42 / max(1.0, d * 0.25)
+                if d < 2.3:
+                    return LAVA                      # krater gölü
+                if d < 3.8:
+                    return BASALT_PATH if path else CRATER_RIM
+                if d < 6.5:
+                    return BASALT_PATH if path else CRACKED
+                if path and d < 9.0:
+                    return BASALT_PATH               # kratere çıkan güvenli yol
+            if bid == "volcanic" and local < 0.29 and elev < 0.7 and \
+                    hash2(self.s_oasis + 7, tx >> 4, ty >> 4) < 0.35:
+                return POISON                        # kükürtlü zehirli gölcük
+            if bid == "volcanic" and 0.70 < elev <= 0.78:
+                return CRACKED                       # volkanik tepenin çatlak yamacı
+        if bid in ("rocky_mountains", "snowy_mountains") and elev >= 0.36:
+            v = abs(fbm(self.s_river + 5, tx, ty, 70.0, 2) - 0.5)
+            frozen = bid == "snowy_mountains"
+            if v < 0.032 and elev < 0.82:            # derin vadi: tabanı yürünür, ortasından dere geçer
+                if v < 0.008 and local < 0.5:
+                    return ICE if frozen else WATER
+                return SNOW if frozen else GRASS
+            if 0.58 < elev < 0.8 and local < 0.33:   # dağ göleti (yüksekte çukur)
+                return ICE if frozen else WATER
+        if bid in ("desert", "red_canyon") and 0.30 <= elev < 0.6 and local < 0.35 and \
+                hash2(self.s_oasis + 11, tx >> 5, ty >> 5) < 0.32:
+            if local < 0.27:                         # v1.0.0.3.6 çöl bataklığı: tuzlu, sazlı vaha batağı
+                return MARSH
+            if local < 0.31:
+                return MUD
+            return GRASS
+        if water == "marsh" and 0.36 <= elev < 0.6 and local < 0.33 and \
+                hash2(self.s_oasis + 9, tx >> 4, ty >> 4) < 0.3:
+            return POISON                            # bataklıkta zehirli göl
+        return None
+
+    def elevation(self, tx, ty):
+        """Karonun dünya yüksekliği (0..1). Yeraltında 0. Önbellekli."""
+        if getattr(self, "depth", 0) or self.gen_version == 1:
+            return 0.0
+        c = self.__dict__.setdefault("_elev_c", {})
+        e = c.get((tx, ty))
+        if e is None:
+            if len(c) > 40000:
+                c.clear()
+            local = fbm(self.s_elev, tx, ty, 34.0, 4)
+            cont = fbm(self.s_cont, tx, ty, 240.0, 3)
+            e = local * 0.55 + cont * 0.65 - 0.10
+            c[(tx, ty)] = e
+        return e
+
+    def river_flow(self, tx, ty):
+        """Nehir karosunda akıntı: (fx, fy) yokuş aşağı birim yön × güç. Nehir değilse None. (rev 12)"""
+        if getattr(self, "depth", 0) or self.gen_version == 1 or self.rev_at(tx, ty) < 12:
+            return None
+        if self.tile_at(tx, ty) != WATER or (tx, ty) in self.tile_over:
+            return None
+        c = self.__dict__.setdefault("_flow_c", {})
+        key = (tx, ty)
+        if key in c:
+            return c[key]
+        if len(c) > 20000:
+            c.clear()
+        out = None
+        e = self.elevation(tx, ty)
+        if 0.36 <= e < 0.66:
+            river = fbm(self.s_river, tx, ty, 95.0, 3)
+            width = 0.008 + max(0.0, 0.62 - e) * 0.06
+            if abs(river - 0.5) < width:
+                gx = self.elevation(tx + 4, ty) - self.elevation(tx - 4, ty)
+                gy = self.elevation(tx, ty + 4) - self.elevation(tx, ty - 4)
+                m = math.hypot(gx, gy)
+                if m > 1e-6:
+                    k = min(1.0, 0.35 + m * 40.0)    # dik yerde akıntı güçlü
+                    out = (-gx / m * k, -gy / m * k)
+        c[key] = out
+        return out
+
+    def rare_plant_at(self, tx, ty, tile):
+        """v1.0.0.3.6 nadirlik kuralı: 36×36 hücrede tek aday konum; biyom ve zemin tutarsa p olasılıkla."""
+        cs = RARE_CELL
+        cx, cy = tx // cs, ty // cs
+        hx = cx * cs + 3 + int(hash2(self.s_obj + 41, cx, cy) * (cs - 6))
+        hy = cy * cs + 3 + int(hash2(self.s_obj + 42, cx, cy) * (cs - 6))
+        if (tx, ty) != (hx, hy):
+            return None
+        b = self.biome_at(tx, ty)
+        for kind, rp in RARE_PLANTS.items():
+            if b in rp["biomes"] and tile in rp["tiles"]:
+                if hash2(self.s_obj + 43, cx, cy) < rp["p"] * getattr(self, "rare_mult", 1.0):
+                    return kind
+                return None
+        return None
+
     ZONE_NAMES = ("Güvenli Bölge", "Riskli Bölge", "Ölümcül Bölge")
 
     def zone_at(self, tx, ty):
@@ -561,7 +692,7 @@ class World:
 
     def site_at(self, tx, ty, tile):
         """v0.5.0: biyoma uygun kazı alanı (40×40 karoluk hücrede en fazla bir tane). Tür adı ya da None."""
-        if tile in BLOCKING_TILES or tile in (WATER, DEEP, MARSH, LAVA) or getattr(self, "depth", 0):
+        if tile in BLOCKING_TILES or tile in (WATER, DEEP, MARSH, LAVA, POISON, BASALT_PATH) or getattr(self, "depth", 0):
             return None
         cs = 40
         cx, cy = tx // cs, ty // cs
@@ -645,15 +776,20 @@ class World:
     def gen_object_kind(self, tx, ty, tile):
         r = hash2(self.s_obj, tx, ty)
         if self.gen_version != 1 and self.rev_at(tx, ty) > 0:
-            spaced = self.rev_at(tx, ty) >= 11            # v1.0.0.3.5 (rev 11): yeni bölgelerde yapı mesafesi
-            for kind, ok in (("cave_entrance", self.rev_at(tx, ty) >= 5 and self.entrance_at(tx, ty, tile)),
-                             ("fire_shrine", self.rev_at(tx, ty) >= 6 and self.shrine_at(tx, ty, tile)),
-                             ("dig_site", self.rev_at(tx, ty) >= 8 and self.site_at(tx, ty, tile))):
+            rev = self.rev_at(tx, ty)
+            spaced = rev >= 11            # v1.0.0.3.5 (rev 11): yeni bölgelerde yapı mesafesi
+            for kind, ok in (("cave_entrance", rev >= 5 and self.entrance_at(tx, ty, tile)),
+                             ("fire_shrine", rev >= 6 and self.shrine_at(tx, ty, tile)),
+                             ("dig_site", rev >= 8 and self.site_at(tx, ty, tile))):
                 if ok:
                     if spaced and self.site_crowded(kind, tx, ty):
                         break
                     return kind
-            k = flora_pick(self.biome_at(tx, ty), tile, r)
+            if rev >= 12:                 # v1.0.0.3.6 (rev 12): nadir bitkiler
+                rp = self.rare_plant_at(tx, ty, tile)
+                if rp:
+                    return rp
+            k = flora_pick(self.biome_at(tx, ty), tile, r, rev)
             if spaced and k == "cave_entrance":
                 return "boulder"          # dağlarda rastgele giriş yok; girişler hücre düzeninde ve aralıklı
             return k
@@ -718,7 +854,8 @@ class World:
                 kind = self.gen_object_kind(tx, ty, t)
                 if not kind and getattr(self, "rich", False) and hash2(self.s_obj + 13, tx, ty) < 0.07 \
                         and self.gen_version != 1 and self.rev_at(tx, ty) > 0:
-                    kind = flora_pick(self.biome_at(tx, ty), t, hash2(self.s_obj + 14, tx, ty))   # bol kaynak
+                    kind = flora_pick(self.biome_at(tx, ty), t, hash2(self.s_obj + 14, tx, ty),
+                                      self.rev_at(tx, ty))                                  # bol kaynak
                 td = getattr(self, "tree_density", "normal")                     # v1.0.0 ağaç yoğunluğu
                 if td != "normal" and self.gen_version != 1:
                     ht = hash2(self.s_obj + 31, tx, ty)
@@ -902,7 +1039,7 @@ class World:
         return (tx, ty)
 
     def _spawn_ok(self, tx, ty):
-        if not (self._near_tile(tx, ty, WATER_TILES, 9) and self._near_tile(tx, ty, {FOREST}, 12)):
+        if not (self._near_tile(tx, ty, NEAR_WATER_TILES, 9) and self._near_tile(tx, ty, {FOREST}, 12)):
             return False
         if self.gen_version == 1:
             return True
@@ -1067,7 +1204,8 @@ class World:
         r = self.wall_rects(obj)
         return r[0] if r else None
 
-    def collides(self, px, py, r):
+    def collides(self, px, py, r, swim=False):
+        """swim=True (oyuncu, v1.0.0.3.6): su, lav ve zehir gibi sıvı karolarına girilebilir."""
         t = TILE
         x0 = int((px - r) // t)
         x1 = int((px + r - 0.001) // t)
@@ -1076,6 +1214,10 @@ class World:
         for ty in range(y0, y1 + 1):
             for tx in range(x0, x1 + 1):
                 if self.tile_blocked(tx, ty):
+                    if swim and self.tile_at(tx, ty) in _LIQ:
+                        o = self.obj_at(tx, ty)
+                        if not (o and self.obj_blocks(o)):
+                            continue
                     o = self.obj_at(tx, ty)
                     if o and o["kind"] == "wood_wall" and self.wall_side(o) != "c" and \
                             self.tile_at(tx, ty) not in BLOCKING_TILES:

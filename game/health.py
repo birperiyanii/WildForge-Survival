@@ -77,12 +77,18 @@ class Health:
         if cid == "poison" and hasattr(g, "resist") and cid not in self.conditions:
             if g.rng.random() < g.resist("res_poison"):
                 return                    # zehir direnci: zehirlenmeyi önleyebilir
+        dmode = "on"
+        if CONDITIONS[cid]["kind"] == "disease" and cid != "poison":     # v1.0.0.3.6: Özelleştir > Hastalıklar
+            dmode = (getattr(g, "rules", None) or {}).get("diseases", "mild")
+            if dmode == "off":
+                return
         if cid in self.conditions:
             spec = CONDITIONS[cid]
             if spec["dur"]:
-                self.conditions[cid]["t"] = spec["dur"]   # süre yenilenir
+                self.conditions[cid]["t"] = spec["dur"] * (0.5 if dmode == "mild" else 1.0)   # süre yenilenir
             return
-        self.conditions[cid] = {"t": CONDITIONS[cid]["dur"] or 0, "age": 0.0, "treated": False}
+        dur = CONDITIONS[cid]["dur"] or 0
+        self.conditions[cid] = {"t": dur * (0.5 if dmode == "mild" else 1.0), "age": 0.0, "treated": False}
         self.effects = self._effects()
         if announce:
             self.game.msg("Yeni durum: %s — %s" % (CONDITIONS[cid]["name"], CONDITIONS[cid]["desc"]), 4.5)
@@ -118,6 +124,9 @@ class Health:
             drain = spec.get("drain", 0.0)
             if cid == "cut" and st["treated"]:
                 drain = 0.0
+            if spec["kind"] == "disease" and cid != "poison" and \
+                    (getattr(self.game, "rules", None) or {}).get("diseases", "mild") == "mild":
+                drain *= 0.5                      # v1.0.0.3.6 hafif hastalık: can kaybı yarı
             e["drain"] += drain
             e["regen"] *= spec.get("regen", 1.0)
             e["hunger"] *= spec.get("hunger", 1.0)
@@ -163,17 +172,29 @@ class Health:
         if info.get("poison"):
             self.add("poison")
 
+    def disease_mode(self):
+        """v1.0.0.3.6 Özelleştir > Hastalıklar: off / mild (hafif, varsayılan) / on."""
+        return (getattr(self.game, "rules", None) or {}).get("diseases", "mild")
+
     def add_contamination(self, amount):
         self.contamination += amount
-        if self.contamination >= CONTAMINATION_LIMIT and not self.has("stomach"):
+        lim = CONTAMINATION_LIMIT * (1.6 if self.disease_mode() == "mild" else 1.0)
+        if self.contamination >= lim and not self.has("stomach"):
             self.contamination = 0.0
             self.add("stomach")
         elif amount > 0:
             self.game.msg("Mide riski arttı (%d/%d). Suyu kaynatmayı dene." %
-                          (self.contamination, CONTAMINATION_LIMIT), 2.5)
+                          (self.contamination, lim), 2.5)
 
     def spend(self, amount):
         self.stamina = max(0.0, self.stamina - amount)
+        g = self.game                                  # v1.0.0.3.6: çaba acıktırır ve susatır
+        p = getattr(g, "player", None)
+        rules = getattr(g, "rules", None) or {}
+        if p is not None and amount > 0 and rules.get("needs", True):
+            from . import config as _C
+            p.hunger = max(0.0, p.hunger - amount * _C.EXERT_HUNGER * rules.get("hunger", 1.0))
+            p.thirst = max(0.0, p.thirst - amount * _C.EXERT_THIRST * rules.get("thirst", 1.0))
 
     def treat(self, item_id):
         """Tedavi eşyası kullanır. Uygun durum yoksa False (eşya harcanmaz)."""
@@ -252,6 +273,8 @@ class Health:
         amb = b["temp"] + 4.0 - (15.0 - b["night_temp"]) * night
         if hasattr(g, "season_temp"):             # v0.5.0 mevsim ve hava olayı (yeraltında 0)
             amb += g.season_temp()
+        if hasattr(g, "altitude_temp"):           # v1.0.0.3.6: yükseldikçe hava soğur
+            amb += g.altitude_temp()
             if sheltered:
                 amb += g.comfort_effects()["warmth"]
         amb -= 5.0 * self.rain if not roofed else 0.0
@@ -275,7 +298,7 @@ class Health:
         # Soğuk algınlığı: uzun süre üşümek
         if self.body_temp < 35.8:
             self.cold_exposure += dt
-            if self.cold_exposure > 90 and not self.has("cold"):
+            if self.cold_exposure > (180 if self.disease_mode() == "mild" else 90) and not self.has("cold"):
                 self.add("cold")
                 self.cold_exposure = 0.0
         else:
@@ -295,7 +318,7 @@ class Health:
                 self.remove("cut")
                 self.add("infected_wound")
                 continue
-            if cid == "infected_wound" and st["age"] > 60:
+            if cid == "infected_wound" and st["age"] > (120 if self.disease_mode() == "mild" else 60):
                 self.add("infection")
             if spec["dur"] is None:
                 continue

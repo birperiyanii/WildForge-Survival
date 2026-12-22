@@ -394,7 +394,7 @@ class TestV012Biomes(unittest.TestCase):
         p = g.player
         tx, ty = int(p.x // TILE), int(p.y // TILE)
         g.world.set_tile(tx + 1, ty, ICE)
-        self.assertTrue(g.world.water_near(p.x, p.y, 40))             # buz kırılıp su içilebilir
+        self.assertFalse(g.world.water_near(p.x, p.y, 40))            # v1.0.0.3.6 cihaz testi: buzdan içilmez
 
     def test_08_snow_slows(self):
         def dist_on(tile):
@@ -884,15 +884,20 @@ class TestV014Special(unittest.TestCase):
         self.assertIn("obsidian_rock", objs)
 
     def test_05_lava_blocks(self):
+        # v1.0.0.3.6: lav artik girilebilir sivi; arazi icin hala engel,
+        # oyuncu icinde yavaslar ve yanar.
         self.assertTrue(TILE_INFO[LAVA][1])
         g = self._game("volcanic")
         p = g.player
         tx, ty = int(p.x // TILE), int(p.y // TILE)
         for dy in range(-3, 4):
-            g.world.set_tile(tx + 3, ty + dy, LAVA)
-        for _ in range(60):
-            g.update(0.05, 1.0, 0.0)
-        self.assertLess(p.x, (tx + 3) * TILE)
+            for dx in range(-3, 4):
+                g.world.set_tile(tx + dx, ty + dy, LAVA)
+        self.assertLess(g.liquid_speed(), 0.6)
+        h0 = p.health
+        for _ in range(20):
+            g.update(0.05, 0.0, 0.0)
+        self.assertLess(p.health, h0)
 
     def test_06_lava_burns(self):
         g = self._game("volcanic")

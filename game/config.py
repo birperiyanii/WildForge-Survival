@@ -22,8 +22,12 @@ ACTION_COOLDOWN = 0.38    # sn (vuruş/toplama aralığı)
 
 # Hayatta kalma (100 = tam dolu)
 # v1.0.0.3.4: açlık ve susuzluk barı 2 oyun gününde (48 dk) biter; hareketsizken yarı hızda
-HUNGER_DECAY = 100.0 / 2880.0
-THIRST_DECAY = 100.0 / 2880.0
+# v1.0.0.3.6 (cihaz testi: "çok gezip blok kırsam da çok yavaş azalıyor"): açlık 36 dk, susuzluk 30 dk.
+# Üstüne her çaba (kazma, vurma, koşma, kaçınma) harcanan dayanıklılıkla orantılı açlık ve susuzluk düşürür.
+HUNGER_DECAY = 100.0 / 2160.0
+THIRST_DECAY = 100.0 / 1800.0
+EXERT_HUNGER = 0.05            # harcanan her dayanıklılık puanı başına açlık
+EXERT_THIRST = 0.07            # ... ve susuzluk
 IDLE_NEEDS_MULT = 0.5
 STARVE_DAMAGE = 0.8            # can/sn, açlık 0 iken
 DEHYDRATE_DAMAGE = 1.1         # can/sn, susuzluk 0 iken

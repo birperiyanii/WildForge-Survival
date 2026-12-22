@@ -53,9 +53,10 @@ def give(g, **items):
 
 
 def finish(g):
+    # v1.0.0.3.6: istasyon işleri istasyonun kendi kuyruğunda bekler
     for _ in range(200):
         g.update_crafting(0.5)
-        if not g.craft_queue:
+        if not g.craft_queue and not g.__dict__.get("_st_live"):
             break
 
 

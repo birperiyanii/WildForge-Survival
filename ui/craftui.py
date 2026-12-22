@@ -348,6 +348,15 @@ class CraftBrowser(BoxLayout):
         self.row_k = k
         self.refresh()
 
+    # v1.0.0.3.6: istasyon penceresi kendi durum/üretim/kuyruk işlevlerini verebilir
+    def status_of(self, rid):
+        fn = getattr(self.panel, "status_fn", None)
+        return fn(rid) if fn else self.game.craft_status(rid)
+
+    def queue_len(self):
+        fn = getattr(self.panel, "queue_len", None)
+        return fn() if fn else len(self.game.craft_queue)
+
     def _toggle_ok(self):
         self.only_ok = not self.only_ok
         self.refresh()
@@ -361,8 +370,9 @@ class CraftBrowser(BoxLayout):
         q = fold(self.search.text.strip())
         out = []
         order = {"ok": 0, "queue": 1, "materials": 2, "station": 3}
+        status = self.status_of
         for r in g.recipes:
-            st = g.craft_status(r["id"])
+            st = status(r["id"])
             if st == "locked":
                 continue
             # v1.0.0.3.4: çalışma masası el (envanter) tariflerini de gösterir
@@ -418,7 +428,7 @@ class CraftBrowser(BoxLayout):
             return
         r = g.recipe_by_id[self.sel]
         info = ITEMS[r["out"]]
-        st = g.craft_status(r["id"])
+        st = self.status_of(r["id"])
         self.d_icon.texture = self.sprites.icon(r["out"])
         self.d_title.text = "[b]%s[/b]\n[color=d8ccb0]%dx[/color]" % (info["name"], r["n"])
         self.d_desc.text = info.get("desc", "")[:110]
@@ -437,7 +447,7 @@ class CraftBrowser(BoxLayout):
             row.add_widget(lb)
             self.d_needs.add_widget(row)
         stn = ""
-        if r["station"]:
+        if r["station"] and not getattr(self.panel, "status_fn", None):
             here = g.near_station(r["station"])
             stn = "[color=%s]%s %s[/color]" % ("8fe08f" if here else "ffb070", STATIONS[r["station"]]["name"],
                                                "yakında" if here else "gerekli")
@@ -450,11 +460,11 @@ class CraftBrowser(BoxLayout):
         self.count_label.text = "%dx" % self.craft_count
         enough = g.rules.get("creative") or g.inventory.has_all(
             {item_id: n * self.craft_count for item_id, n in r["needs"].items()})
-        room = len(g.craft_queue) + self.craft_count <= MAX_QUEUE
+        room = self.queue_len() + self.craft_count <= MAX_QUEUE
         self.btn_make.disabled = st not in ("ok", "materials", "queue") or not enough or not room
         self.btn_count_down.disabled = self.craft_count <= 1
         self.btn_count_up.disabled = (self.craft_count >= MAX_QUEUE
-                                      or len(g.craft_queue) + self.craft_count >= MAX_QUEUE)
+                                      or self.queue_len() + self.craft_count >= MAX_QUEUE)
 
     def _set_count(self, count):
         self.craft_count = max(1, min(MAX_QUEUE, int(count)))
@@ -463,7 +473,8 @@ class CraftBrowser(BoxLayout):
     def make(self):
         if self.sel is None:
             return
-        if self.game.craft(self.sel, self.craft_count):
+        fn = getattr(self.panel, "craft_fn", None) or self.game.craft
+        if fn(self.sel, self.craft_count):
             self.panel.screen.app.play("craft")
         self.refresh()
         if hasattr(self.panel, "on_crafted"):

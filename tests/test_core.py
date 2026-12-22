@@ -1075,6 +1075,7 @@ class TestV005(unittest.TestCase):
     def setUp(self):
         self.g = Game(seed=5005)
         quiet(self.g)
+        self.g.rules["diseases"] = "on"       # v1.0.0.3.6: Özelleştir > Hastalıklar: Tam (eski davranış)
         self.h = self.g.health
 
     def run_for(self, secs, mx=0.0, my=0.0):
@@ -1678,7 +1679,7 @@ class TestLongRun(unittest.TestCase):
                 g.respawn()
             p = g.player
             self.assertFalse(math.isnan(p.x) or math.isnan(p.y))
-            self.assertFalse(g.world.collides(p.x, p.y, p.radius - 1))
+            self.assertFalse(g.player_collides(p.x, p.y, p.radius - 1))
         self.assertLess(len(g.particles), 81)
         self.assertLess(len(g.animals.animals), 60)
         print("\n  36000 kare simülasyon süresi: %.1f sn" % (time.time() - t0))

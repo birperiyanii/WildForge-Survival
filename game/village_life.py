@@ -374,9 +374,9 @@ class VillageMixin:
                     n.bubble_t = 2.5
                 if gs == "work" and self.rng.random() < dt * 0.5:
                     n.anim += 1
-                    if n.prof == "smith" and _d2(n.x, n.y, self.player.x, self.player.y) < 300 * 300 \
+                    if _d2(n.x, n.y, self.player.x, self.player.y) < 300 * 300 \
                             and self.rng.random() < 0.3:
-                        self.sound("anvil")
+                        self.village_work_sound(n)          # v1.0.0.3.6: her mesleğin kendi iş sesi
 
     def _free_near(self, x, y):
         w = self.world

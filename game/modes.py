@@ -185,6 +185,12 @@ V1034 = (
     ("keep_inventory", "Envanteri koru", ONOFF, "off"),
     ("corpse_recover", "Öldüğünde cesetten eşyaları geri alma", ONOFF, "off"),
 )
+# v1.0.0.3.6 (cihaz testi): hastalıklar Özelleştir'den seçilir. Zehirlenme hastalık sayılmaz (zehirli canlı,
+# zehirli su, gaz), bu ayardan etkilenmez.
+DISEASE_OPTS = (("off", "Kapalı"), ("mild", "Hafif"), ("on", "Tam"))
+V1036 = (
+    ("diseases", "Hastalıklar", DISEASE_OPTS, "mild"),
+)
 # v0.6.0 PDF: ayrı açlık ve susuzluk hızları, özel dünya olayları anahtarı (her modda; anlamsız olduğu modda gizli)
 SPEED3 = (("slow", "Yavaş"), ("normal", "Normal"), ("fast", "Hızlı"))
 V060_PDF = (
@@ -201,7 +207,7 @@ CATEGORIES = (
                         "start_coins", "start_time", "start_season", "map_reveal")),
     ("rules", "Dünya Kuralları", ("creatures", "weather_freq", "seasons", "world_events", "day_cycle",
                                    "time_speed", "nights", "bosses", "hostile_opt", "needs_opt", "tame_speed")),
-    ("hard", "Zorluk", ("temp_effects", "hazards", "boss_diff")),
+    ("hard", "Zorluk", ("temp_effects", "hazards", "diseases", "boss_diff")),
     ("game", "Oyun Kuralları", ("fire_spread", "tnt", "mob_loot", "natural_regen", "sleep_skip",
                                 "instant_respawn", "friendly_fire")),
     ("cheats", "Hileler", ("keep_inventory", "corpse_recover")),
@@ -216,7 +222,7 @@ BASE_MODES = ("infinite", "brutal", "peaceful", "apocalypse", "creative")
 # bir ayar o modda anlamsızsa gizlenir (mod kimliği korunur)
 HIDE_IN = {
     "creative": {"difficulty", "needs_rate", "hunger_rate", "thirst_rate", "resources", "start_kit", "start_coins",
-                 "nights", "temp_effects", "hazards", "boss_diff", "hostile_opt", "needs_opt"},
+                 "nights", "temp_effects", "hazards", "diseases", "boss_diff", "hostile_opt", "needs_opt"},
     "peaceful": {"difficulty", "boss_diff", "hostile_opt", "needs_opt", "needs_rate", "hunger_rate", "thirst_rate",
                  "temp_effects"},
     "brutal": {"hostile_opt", "needs_opt", "keep_inventory", "corpse_recover", "instant_respawn"},
@@ -255,7 +261,7 @@ def start_biome_pool(opts):
     return v or None
 
 
-ALL_OPTIONS = CUSTOM + WORLD_CUSTOM + V060 + V100 + V060_PDF + V1034
+ALL_OPTIONS = CUSTOM + WORLD_CUSTOM + V060 + V100 + V060_PDF + V1034 + V1036
 CUSTOM_DEFAULTS = {k: d for k, _, _, d in ALL_OPTIONS}
 PRESET_KEYS = tuple(k for k, _, _, _ in CUSTOM)                 # "Dünyayı Özelleştir" (her mod)
 WORLD_KEYS = tuple(k for k, _, _, _ in WORLD_CUSTOM)            # Özelleştirilmiş Dünya modu
@@ -264,7 +270,7 @@ EDIT_KEYS = ("difficulty", "needs_rate", "nights", "hostile_opt", "needs_opt",  
              "creatures", "weather_freq", "seasons", "day_cycle", "time_speed", "bosses", "temp_effects",
              "hazards", "boss_diff", "tame_speed", "fire_spread", "tnt", "mob_loot", "natural_regen", "sleep_skip",
              "instant_respawn", "friendly_fire", "keep_inventory", "corpse_recover",
-             "hunger_rate", "thirst_rate", "world_events")
+             "hunger_rate", "thirst_rate", "world_events", "diseases")
 
 
 def edit_keys_for(mode):
@@ -350,6 +356,7 @@ def rules_for(mode, overrides=None):
     r["temp_mult"] *= {"mild": 0.6, "harsh": 1.4}.get(o.get("temp_effects"), 1.0)
     r["hazard_mult"] *= {"mild": 0.6, "harsh": 1.5}.get(o.get("hazards"), 1.0)
     r["boss_mult"] *= {"easy": 0.75, "hard": 1.35}.get(o.get("boss_diff"), 1.0)
+    r["diseases"] = o.get("diseases") if o.get("diseases") in ("off", "mild", "on") else "mild"
     for k in ("fire_spread", "tnt", "mob_loot", "natural_regen", "sleep_skip", "instant_respawn",
               "friendly_fire", "keep_inventory", "corpse_recover"):
         if o.get(k) in ("on", "off"):

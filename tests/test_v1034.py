@@ -250,7 +250,7 @@ class Stage4to9(unittest.TestCase):
     def test_day_and_needs(self):
         from game import config as C
         self.assertEqual(C.DAY_LENGTH, 1440.0)
-        self.assertAlmostEqual(100.0 / C.HUNGER_DECAY, 2880.0)
+        self.assertAlmostEqual(100.0 / C.HUNGER_DECAY, 2160.0)   # v1.0.0.3.6 cihaz testi: daha hızlı
 
     def test_deep_sleep(self):
         from game import config as C

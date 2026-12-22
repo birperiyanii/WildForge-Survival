@@ -2192,7 +2192,9 @@ class Tester(main.WildForgeApp):
                 for _ in range(60):
                     g.update_crafting(0.1)
                 yield 0.4
-                self.ok("Üret > sebze çorbası pişti", inv.count("vegetable_soup") >= 1)
+                # v1.0.0.3.6: ocağın kendi üretimi; oyuncu ocağın başındaysa çorba doğrudan çantaya gelir
+                self.ok("Üret > ocağın kendi kuyruğunda pişti, sebze çorbası çantada",
+                        getattr(cp, "sobj", None) is not None and inv.count("vegetable_soup") >= 1)
             yield from close_modal()
             yield 0.5
         g.world.remove_object(pot)
@@ -2705,6 +2707,7 @@ class Tester(main.WildForgeApp):
         g.rules, g.mode = old_rules, old_mode
         gs.relayout()
         yield 0.3
+        yield from self.v1036(gs, g)
         yield from self.v100(gs, g, shot, close_modal)
         yield from self.v1035(gs, g)
         yield from self.appearance(self.game_screen, g)
@@ -2730,6 +2733,161 @@ class Tester(main.WildForgeApp):
                     break
             self.ok("Oyun Bitti > Yeni Koşu yeni dünya açtı", gs.game is not old and gs.game.mode == "brutal")
             shot("brutal_newrun")
+
+    # ------------------------------------------------------------ v1.0.0.3.6
+    def v1036(self, gs, g):
+        """İstasyonun kendi üretim penceresi (sekmeler, Üret, iptal, Hepsini Al, Kapat), Böcek Ağı, Teraryum,
+        kavanozu bırakma, sıvıya girme (su, lav, zehir)."""
+        from game.biomes import GRASS, WATER, LAVA, POISON
+        from game.entities import Animal
+        from game.items import ITEMS as I_
+
+        def shot(name):
+            try:
+                Window.screenshot(name=os.path.join(OUT, "v1036_%s%s.png" % (name, TAG)))
+            except Exception:
+                pass
+        p = g.player
+        inv = g.inventory
+        w = g.world
+        p.y -= 40 * TILE
+        tx0, ty0 = int(p.x // TILE), int(p.y // TILE)
+        w.ensure_chunks(p.x, p.y, 2, 3, budget=99)
+        for xx in range(tx0 - 8, tx0 + 18):
+            for yy in range(ty0 - 6, ty0 + 7):
+                for lay in (w.tile_obj, w.floors):
+                    oid = lay.get((xx, yy))
+                    if oid and oid in w.objects:
+                        w.remove_object(w.objects[oid])
+                w.set_tile(xx, yy, GRASS)
+        p.x, p.y = (tx0 + 0.5) * TILE, (ty0 + 0.5) * TILE
+        g.animals.animals = [a for a in g.animals.animals if a.pet]
+        for i in range(len(inv.slots)):
+            inv.slots[i] = None
+        for k, n in (("wood", 40), ("fiber", 30), ("rope", 6), ("sand", 20), ("moss", 6)):
+            inv.add(k, n)
+        inv._changed()
+        wb = w.place("workbench", tx0 + 1, ty0)
+        p.dir, p.facing, p.action_cd = "right", (1.0, 0.0), 0
+        yield 0.3
+        # ---- istasyon penceresi: Kullan ile açılır
+        yield from self.T(gs.btn_act)
+        yield 0.8
+        cp = modal()
+        self.ok("Çalışma masasına dokun > kendi üretim penceresi", cp is not None and getattr(cp, "sobj", None) is wb)
+        if cp is not None and getattr(cp, "sobj", None) is wb:
+            br = cp.browser
+            self.ok("İstasyon penceresi yalnız kendi sekmelerini gösterir", 1 < len(br.tabs) <= 12)
+            for key in list(br.tabs):
+                yield from self.T(br.tabs[key])
+                yield 0.15
+                self.ok("İstasyon sekmesi tek dokunuşla: %s" % key, br.cat == key)
+            yield from self.T(br.tabs["all"])
+            yield 0.3
+            rid = "v1036_bug_net"
+            if rid in br.rows:
+                yield from self.T(br.rows[rid])
+                yield 0.3
+            self.ok("Böcek Ağı tarifi seçildi", br.sel == rid, str(br.sel))
+            w0 = inv.count("wood")
+            yield from self.T(br.btn_make)
+            yield 0.4
+            self.ok("Üret > masanın KENDİ kuyruğuna girdi", len(g.station_queue(wb)) == 1 and not g.craft_queue,
+                    "q=%s cq=%s st=%s n=%s sobj=%s msg=%s" % (g.station_queue(wb), g.craft_queue,
+                                                       g.station_status(wb, rid), br.craft_count,
+                                                       cp.sobj is wb, [m[0] for m in g.messages]))
+            shot("station_queue")
+            xb = None
+            for c in walk(cp.q_box):
+                if getattr(c, "text", None) == "X":
+                    xb = c
+                    break
+            if xb is not None:
+                yield from self.T(xb)
+                yield 0.4
+            self.ok("Kuyruktaki X > iş iptal, malzeme iade", g.station_queue(wb) == [] and inv.count("wood") == w0)
+            yield from self.T(br.btn_make)
+            yield 0.4
+            for _ in range(40):
+                g.update_crafting(0.1)
+            yield 0.5
+            self.ok("İş bitti, oyuncu masanın yanında > ürün doğrudan çantada", inv.count("bug_net") == 1)
+            yield from self.T(br.btn_make)
+            yield 0.4
+            hx, hy = p.x, p.y
+            p.x += 12 * TILE                       # oyuncu uzakta: ürün masanın çıktısında bekler
+            for _ in range(40):
+                g.update_crafting(0.1)
+            p.x, p.y = hx, hy
+            yield 0.6
+            self.ok("Oyuncu uzaktayken iş bitti > ürün masanın çıktısında", g.station_output(wb).count("bug_net") == 1)
+            self.ok("Hepsini Al etkin", not cp.btn_take.disabled)
+            shot("station_output")
+            yield from self.T(cp.btn_take)
+            yield 0.4
+            self.ok("Hepsini Al > ikinci Böcek Ağı da çantada", inv.count("bug_net") == 2)
+            c = find(cp, text="Kapat")
+            if c is not None:
+                yield from self.T(c)
+            else:
+                yield from self.T(getattr(cp, "btn_close", None))
+            yield 0.5
+        self.ok("İstasyon penceresi kapandı", modal() is None and gs.panel is None)
+        # ---- Böcek Ağı ile yakalama ve Teraryum
+        w.remove_object(wb)
+        i_net = next(i for i, s_ in enumerate(inv.slots) if s_ and s_[0] == "bug_net")
+        g.hotbar_index = i_net
+        fx_, fy_ = g.front_point(24)
+        bf = Animal("butterfly", fx_, fy_, g.rng)
+        g.animals.animals.append(bf)
+        p.action_cd = 0
+        yield from self.T(gs.btn_act)
+        yield 0.4
+        self.ok("Böcek Ağı + Vur/Topla > kelebek kavanozda", inv.count("jar_butterfly") == 1)
+        ter = w.place("terrarium", tx0 + 1, ty0)
+        g.hotbar_index = next(i for i, s_ in enumerate(inv.slots) if s_ and s_[0] == "jar_butterfly")
+        yield from self.T(gs.btn_use)
+        yield 0.4
+        self.ok("Kavanoz + Kullan (Teraryuma bakarken) > sergilendi", ter["data"].get("item") == "jar_butterfly")
+        shot("terrarium")
+        inv.add("jar_frog", 1)
+        w.remove_object(ter)
+        g.hotbar_index = next(i for i, s_ in enumerate(inv.slots) if s_ and s_[0] == "jar_frog")
+        n0 = len([a for a in g.animals.animals if a.kind == "frog"])
+        yield from self.T(gs.btn_use)
+        yield 0.4
+        self.ok("Kavanoz + Kullan > kurbağa serbest bırakıldı", inv.count("jar_frog") == 0 and
+                len([a for a in g.animals.animals if a.kind == "frog"]) >= n0)
+        # ---- sıvılar: joystick ile göle yürü
+        for xx in range(tx0 + 2, tx0 + 9):
+            for yy in range(ty0 - 3, ty0 + 4):
+                w.set_tile(xx, yy, WATER)
+        p.x, p.y = (tx0 + 0.5) * TILE, (ty0 + 0.5) * TILE
+        p.invuln = 99
+        gs.joy.vec = (1.0, 0.0)
+        for _ in range(12):
+            yield 0.25
+            if g.liquid_here() and g.liquid_here()[1] >= 2:
+                break
+        gs.joy.vec = (0.0, 0.0)
+        li = g.liquid_here()
+        self.ok("Joystick > suya girildi (yüzme)", li is not None and li[0] == "water", str(li and li[:2]))
+        shot("swim")
+        for t_, nm in ((LAVA, "lava"), (POISON, "poison")):
+            for xx in range(tx0 + 2, tx0 + 9):
+                for yy in range(ty0 - 3, ty0 + 4):
+                    w.set_tile(xx, yy, t_)
+            yield 0.4
+            self.ok("Sıvı değişti: %s içinde" % nm, (g.liquid_here() or ("",))[0] == nm)
+            shot(nm)
+        for xx in range(tx0 + 2, tx0 + 9):
+            for yy in range(ty0 - 3, ty0 + 4):
+                w.set_tile(xx, yy, GRASS)
+        p.x, p.y = (tx0 + 0.5) * TILE, (ty0 + 0.5) * TILE
+        p.invuln = 0
+        g.health.conditions.clear()
+        p.health = p.max_health
+        yield 0.3
 
 
 if __name__ == "__main__":

@@ -530,8 +530,8 @@ class Game(ActorMixin, CombatV110, CombatMixin, BossMixin, UndergroundMixin, Pet
             if tile not in (MARSH,):
                 speed *= max(1.0, 1.0 / max(0.5, TILE_INFO.get(tile, TILE_INFO[3])[3])) ** 0.5
         speed *= TILE_INFO.get(tile, TILE_INFO[3])[3]      # kar, çamur, bataklık yavaşlatır
-        if tile == WATER and not mounted:
-            speed *= 0.55                                   # v1.0.0.3.4 sığ kıyı suyunda yavaş yürünür
+        if not mounted:
+            speed *= self.liquid_speed()                    # v1.0.0.3.6 sıvıya ve derinliğe göre (su, lav, zehir)
         if self.fishing:
             self.fishing = None
             self.msg("Balık kaçtı (hareket ettin).", 1.5)
@@ -546,7 +546,8 @@ class Game(ActorMixin, CombatV110, CombatMixin, BossMixin, UndergroundMixin, Pet
             speed = C.PLAYER_SPEED * self.boat_speed() * (1.3 if self.running else 1.0)
             coll = self.boat_collides
         else:
-            coll = self._mount_collides if mounted and self.mount_swims() else self.world.collides
+            coll = self._mount_collides if mounted and self.mount_swims() else (
+                self.world.collides if mounted else self.player_collides)     # v1.0.0.3.6: yaya sıvıya girer
         if getattr(self, "fly", False) and self.rules.get("creative"):     # v0.6.0 Yaratıcı: uçuş
             speed = C.PLAYER_SPEED * 2.2
             coll = lambda *a: False                                       # noqa: E731
@@ -938,6 +939,10 @@ class Game(ActorMixin, CombatV110, CombatMixin, BossMixin, UndergroundMixin, Pet
         if self.world.water_near(p.x, p.y, C.INTERACT_RANGE * 0.8):
             self.drink()
             return
+        if self.world.tile_near(p.x, p.y, C.INTERACT_RANGE * 0.8, {ICE}):
+            self.msg("Buz donmuş, içilmez. Kazmayla buz kır, kamp ateşinde kaseyle erit.", 2.2)
+            p.action_cd = 0.4
+            return
         p.action_cd = 0.15
         if not self.interact_held:
             self.msg("Yakında etkileşilecek bir şey yok.", 1.5)
@@ -1076,7 +1081,7 @@ class Game(ActorMixin, CombatV110, CombatMixin, BossMixin, UndergroundMixin, Pet
         elif t == "cactus":
             power, slot = self._tool_power("axe")
             if slot is None and self.rules["needs"]:
-                self.player.damage(3, "Kaktüs dikeni")
+                self.player.damage(self.hazard(3), "Kaktüs dikeni")
                 if self.rng.random() < 0.3:
                     self.health.add("cut")
                 self.msg("Dikenler battı! Baltayla kesmek daha güvenli.", 2)
@@ -2556,3 +2561,6 @@ class Game(ActorMixin, CombatV110, CombatMixin, BossMixin, UndergroundMixin, Pet
 
 
 _v110_post_install(Game)
+# v1.0.0.3.6: sıvılar, yükseklik sıcaklığı, tehlike ayarı, nadir bitkiler, teraryum, istasyon üretimi (game/v1036.py)
+from .v1036 import install as _v1036_install  # noqa: E402
+_v1036_install(Game)

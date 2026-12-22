@@ -12,8 +12,10 @@ BLEND_PRIO = {
     "deep": -1, "water": 0, "water_edge": 0, "marsh": 1, "mud": 2, "forest": 3, "jungle": 3, "moss": 4, "grass": 5, "leaves": 6, "meadow": 6,
     "mycel": 6, "basalt": 4, "ash": 7, "dry": 7, "rocky": 8, "sand": 9, "dune": 9, "snow": 10,
     # yeraltı zeminleri
-    "dirt_floor": 1, "deep_floor": 2, "cave_floor": 3, "rubble": 4, "cracked": 4, "gas_floor": 5,
+    "dirt_floor": 1, "deep_floor": 2, "cave_floor": 3, "rubble": 4, "cracked": 4, "gas_floor": 5, "gas_ground": 3,
     "ancient_floor": 6, "crystal_floor": 7,
+    # v1.0.0.3.6
+    "poison": 0, "poison_edge": 0, "basalt_path": 5, "cracked_hot": 4,
 }
 _cache = {}
 

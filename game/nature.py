@@ -114,6 +114,67 @@ NATURE.update({
 })
 
 
+# ---------------------------------------------------------------- v1.0.0.3.6 biyom bitkileri, nadir bitkiler, yüzey cevheri
+NATURE.update({
+    "vine": {"name": "Sarmaşık", "type": "pick", "hp": 1, "regrow": 360.0, "drops": {"fiber": 2},
+             "bonus": {"rope": (0.15, 1)}},
+    "swamp_roots": {"name": "Kökler", "type": "pick", "hp": 1, "regrow": 480.0, "drops": {"fiber": 2},
+                    "bonus": {"healing_herb": (0.12, 1)}},
+    "lichen": {"name": "Liken", "type": "pick", "hp": 1, "regrow": 600.0, "drops": {"moss": 1},
+               "bonus": {"healing_herb": (0.08, 1)}},
+    "mountain_shrub": {"name": "Dağ Çalısı", "type": "pick", "hp": 1, "regrow": 420.0,
+                       "drops": {"fiber": 1, "wood": 1}},
+    "mountain_grass": {"name": "Dayanıklı Dağ Otu", "type": "pick", "hp": 1, "regrow": 300.0, "drops": {"fiber": 2}},
+    "mountain_flower": {"name": "Dağ Çiçeği", "type": "pick", "hp": 1, "regrow": 480.0, "drops": {"flower": 1},
+                        "bonus": {"healing_herb": (0.2, 1)}},
+    "small_pine": {"name": "Küçük Çam", "type": "tree", "hp": 4, "block": True, "regrow": 700.0,
+                   "drops": {"wood": 3, "fiber": 1}},
+    "desert_flower": {"name": "Çöl Çiçeği", "type": "pick", "hp": 1, "regrow": 900.0, "drops": {"flower": 1},
+                      "bonus": {"cactus_flesh": (0.4, 1)}},
+    "heat_plant": {"name": "Isıya Dayanıklı Bitki", "type": "pick", "hp": 1, "regrow": 600.0,
+                   "drops": {"fiber": 2}, "bonus": {"ash": (0.3, 1)}},
+    "ash_plant": {"name": "Kül Bitkisi", "type": "pick", "hp": 1, "regrow": 500.0, "drops": {"ash": 1, "fiber": 1}},
+    "volcanic_flower": {"name": "Volkan Çiçeği", "type": "pick", "hp": 1, "regrow": 900.0, "drops": {"flower": 1},
+                        "bonus": {"heatstone": (0.25, 1)}, "light": 30.0},
+    "autumn_flower": {"name": "Sonbahar Çiçeği", "type": "pick", "hp": 1, "regrow": 420.0, "drops": {"flower": 1}},
+    "tropical_flower": {"name": "Tropikal Çiçek", "type": "pick", "hp": 1, "regrow": 400.0, "drops": {"flower": 1},
+                        "bonus": {"tropical_fruit": (0.15, 1)}},
+    "tropical_mushroom": {"name": "Tropikal Mantar", "type": "pick", "hp": 1, "regrow": 450.0,
+                          "drops": {"mushroom": 1}, "bonus": {"healing_herb": (0.1, 1)}},
+    "big_leaf": {"name": "Büyük Yapraklı Bitki", "type": "pick", "hp": 1, "regrow": 380.0, "drops": {"fiber": 3}},
+    "swamp_shrub": {"name": "Nem Çalısı", "type": "pick", "hp": 1, "regrow": 360.0, "drops": {"fiber": 1, "reed": 1}},
+    # nadir bitkiler (biomes.RARE_PLANTS kuralıyla çıkar; toplayınca keşif günlüğüne yazılır)
+    "giant_oak": {"name": "Dev Meşe", "type": "tree", "hp": 22, "block": True, "regrow": 3600.0, "rare": True,
+                  "drops": {"wood": 14, "acorn": 4}, "bonus": {"heartwood": (1.0, 1)}},
+    "sky_bloom": {"name": "Gök Mavisi Kır Çiçeği", "type": "pick", "hp": 1, "regrow": 2400.0, "rare": True,
+                  "drops": {"sky_petal": 1, "flower": 1}, "light": 24.0},
+    "golden_leaf_pile": {"name": "Altın Yaprak Yığını", "type": "pick", "hp": 1, "regrow": 2400.0, "rare": True,
+                         "drops": {"golden_leaf": 1, "fiber": 1}, "bonus": {"acorn": (0.6, 2)}},
+    "lotus": {"name": "Nilüfer Çiçeği", "type": "pick", "hp": 1, "regrow": 2400.0, "rare": True,
+              "drops": {"lotus_flower": 1}},
+    "edelweiss": {"name": "Dağ Yıldızı", "type": "pick", "hp": 1, "regrow": 2400.0, "rare": True,
+                  "drops": {"edelweiss_flower": 1}},
+    "jungle_orchid": {"name": "Nadir Orkide", "type": "pick", "hp": 1, "regrow": 2400.0, "rare": True,
+                      "drops": {"orchid": 1}},
+    "ember_bloom": {"name": "Kor Çiçeği", "type": "pick", "hp": 1, "regrow": 2400.0, "rare": True,
+                    "drops": {"ember_petal": 1}, "light": 45.0},
+    # yüzey kaynakları
+    "ice_block": {"name": "Buz Kütlesi", "type": "rock", "hp": 7, "block": True, "drops": {"ice": 3}},
+    "coal_rock": {"name": "Kömürlü Kaya", "type": "rock", "hp": 11, "block": True, "drops": {"stone": 2, "coal": 2}},
+    "silver_rock": {"name": "Gümüşlü Kaya", "type": "rock", "hp": 14, "block": True,
+                    "drops": {"stone": 2, "silver_ore": 1}},
+    "desert_mineral": {"name": "Çöl Minerali", "type": "rock", "hp": 10, "block": True,
+                       "drops": {"sand": 2, "stone": 1}, "bonus": {"gold_ore": (0.45, 1), "crystal_shard": (0.25, 1)}},
+    "heatstone_rock": {"name": "Ateştaşı Kayası", "type": "rock", "hp": 15, "block": True,
+                       "drops": {"heatstone": 2, "stone": 1}, "light": 26.0},
+})
+# reeds artık ayrı "Saz" eşyası da verir (bataklık: lif, saz, kil, odun, mantar)
+NATURE["reeds"]["drops"] = {"reed": 2, "fiber": 1}
+# buz sütunu buz verir (buz kaynağı)
+NATURE["ice_pillar"]["drops"] = {"ice": 2, "stone": 1}
+RARE_KINDS = {k for k, v in NATURE.items() if v.get("rare")}
+
+
 def _ores():
     from .ores import ORES, ORE_KIND
     for oid, o in ORES.items():

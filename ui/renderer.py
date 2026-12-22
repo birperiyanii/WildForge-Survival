@@ -12,7 +12,10 @@ from kivy.uix.widget import Widget
 from game.config import TILE
 from game.biomes import BIOMES
 from game.nature import TREE_KINDS
-SWAY = {"tall_grass", "flower_red", "flower_yellow", "flower_blue", "fern", "reeds"}
+SWAY = {"tall_grass", "flower_red", "flower_yellow", "flower_blue", "fern", "reeds",
+        # v1.0.0.3.6 bitkileri
+        "mountain_grass", "mountain_flower", "desert_flower", "autumn_flower", "tropical_flower", "sky_bloom",
+        "big_leaf", "vine", "edelweiss", "jungle_orchid", "heat_plant", "ash_plant", "swamp_shrub"}
 from .sprites import build_chunk_texture, PS
 from game.config import CHUNK
 
@@ -156,6 +159,7 @@ class WorldView(Widget):
         tp = self.terrain_pool
         tp.begin()
         built = 0
+        stale = self.__dict__.setdefault("_stale_tex", set())
         g = self.game
         tint = g.season_tint() if hasattr(g, "season_tint") else (1, 1, 1)
         if getattr(g.world, "apocalypse", False) and not getattr(g, "depth", 0):   # v0.6.0 Kıyamet atmosferi
@@ -171,6 +175,11 @@ class WorldView(Widget):
                 if tex is None and built < 2:
                     tex = build_chunk_texture(w, cx, cy)
                     self.chunk_tex[key] = tex
+                    built += 1
+                elif key in stale and built < 3:
+                    tex = build_chunk_texture(w, cx, cy)
+                    self.chunk_tex[key] = tex
+                    stale.discard(key)
                     built += 1
                 if tex is not None:
                     tp.draw(tex, cx * cs, cy * cs, cs, cs, trgba)
@@ -261,15 +270,20 @@ class WorldView(Widget):
         if w is not getattr(self, "_world_ref", None):      # katman değişti: dokular yeniden
             self.chunk_tex = {}
             self._world_ref = w
+        # v1.0.0.3.6: değişen chunk dokusu silinmez, eskisi çizilirken yerinde yenilenir. Eskiden bütün
+        # dokular bir anda silinip kare başına 2 tane üretiliyordu; mağara çökmesi gibi toplu değişikliklerde
+        # ekran yeşil karelerle yanıp sönüyor, oyun donmuş gibi görünüyordu.
+        stale = self.__dict__.setdefault("_stale_tex", set())
         dirty = getattr(w, "dirty_chunks", None)
+        had_dirty = bool(dirty)
         if dirty:
-            for k in dirty:
-                self.chunk_tex.pop(k, None)
+            stale.update(k for k in dirty if k in self.chunk_tex)
             dirty.clear()
         sp = self.sprites
         if w.tile_over and getattr(self, "_over_n", 0) != len(w.tile_over):
             self._over_n = len(w.tile_over)
-            self.chunk_tex.clear()       # arazi değiştiyse dokuları yenile
+            if not had_dirty:
+                stale.update(self.chunk_tex)       # set_tile dışından değişiklik: hepsi sırayla yenilenir
         self._draw_terrain(w, vw, vh)
         tx0, tx1 = int(self.cam_x // TILE) - 1, int((self.cam_x + vw) // TILE) + 2
         ptx, pty = int(p.x // TILE), int(p.y // TILE)
@@ -281,21 +295,17 @@ class WorldView(Widget):
         fp.begin()
         drawables = []   # (sıralama y'si, çizim fonksiyonu argümanları)
         liquid_fx = self.quality != "low"
-        if liquid_fx:
-            from game.biomes import WATER as _W, DEEP as _D, LAVA as _L, MARSH as _M
-            lt = g.play_time
+        from game.liquids import LIQUID_TILES as _LQ
+        from game.biomes import GAS_FLOOR as _GAS
+        gas_tiles = []
+        lt = g.play_time
         for ty in range(ty0, ty1):
             for tx in range(tx0, tx1):
-                if liquid_fx:                        # v1.0.0.3.4: bütün sıvılar hareketli (dalga parıltısı)
-                    lq = w.tile_at(tx, ty)
-                    if lq in (_W, _D, _L, _M):
-                        ph = lt * (1.6 if lq != _L else 0.7) + tx * 0.9 + ty * 1.7
-                        a_ = 0.10 + 0.08 * math.sin(ph)
-                        col = (1.0, 0.75, 0.3, a_ + 0.06) if lq == _L else (0.85, 0.95, 1.0, a_)
-                        off = (math.sin(ph * 0.5) * 0.5 + 0.5) * (TILE - 14)
-                        fp.draw(sp.white, tx * TILE + off, ty * TILE + 8 + (tx % 3) * 6, 12, 2, col)
-                        if lq == _W and w.is_shallow(tx, ty):       # sığ kıyı daha açık
-                            fp.draw(sp.white, tx * TILE, ty * TILE, TILE, TILE, (0.75, 0.9, 0.85, 0.16))
+                lq = w.tile_at(tx, ty)
+                if lq in _LQ:                        # v1.0.0.3.6: derinlik, şeffaflık, hareket (dalga, kabarcık, akıntı)
+                    self._draw_liquid_tile(fp, w, tx, ty, lq, lt, liquid_fx)
+                elif lq == _GAS:
+                    gas_tiles.append((tx, ty))
                 fl = w.floor_at(tx, ty)
                 if fl and fl["kind"] == "rail":
                     l, r_, d, u = w.rail_mask(tx, ty)
@@ -387,6 +397,8 @@ class WorldView(Widget):
                 if rf:
                     near = under_roof and abs(tx - ptx) <= 8 and abs(ty - pty) <= 8
                     op.draw(sp.tex["wood_roof"], tx * TILE, ty * TILE + 8, TILE, TILE, (1, 1, 1, 0.22 if near else 1))
+        if gas_tiles:                                  # v1.0.0.3.6: zehirli gaz yerde değil havada, yeşil bulut
+            self._draw_gas(op, gas_tiles, lt)
         cst = g.__dict__.get("_creative") if g.rules.get("creative") else None
         if cst and cst.get("tool") and not g.dead:               # v0.6.0: araç alanı vurgusu
             from game.creative import TOOL_AREA
@@ -475,6 +487,137 @@ class WorldView(Widget):
         self._draw_darkness(g)
         self._draw_rain(g)
         self.flash_color.a = p.hurt_flash * 0.8
+
+    def _draw_gas(self, op, tiles, t):
+        """Zehirli gaz: her karoda ağır ağır dönen, kenarları yumuşak yeşil bulut parçaları. Bulutlar karo
+        sınırını aşar, birbirine karışır; yoğun kısımda koyulaşır, kenarda incelir."""
+        puff = self.sprites.puff
+        low = self.quality == "low"
+        for tx, ty in tiles:
+            h = (tx * 73856093 ^ ty * 19349663) & 1023
+            n = 1 if low else 2
+            for i in range(n):
+                ph = h * 0.013 + i * 2.4
+                sp_ = 0.35 + (h % 7) * 0.04
+                ox = math.sin(t * sp_ + ph) * 9 + (i - 0.5) * 10
+                oy = math.cos(t * sp_ * 0.8 + ph * 1.3) * 6 + 6 + i * 6
+                r = 50 + ((h >> (3 + i)) % 5) * 5 + math.sin(t * 0.9 + ph) * 4
+                a = 0.2 + 0.07 * math.sin(t * 0.7 + ph * 2)
+                cx, cy = tx * TILE + TILE / 2 + ox, ty * TILE + TILE / 2 + oy
+                op.draw(puff, cx - r / 2, cy - r / 2, r, r, (0.42, 0.86, 0.22, a))
+            if not low and h % 3 == 0:                   # koyu öz: gazın yoğun yerleri
+                r = 30
+                cx = tx * TILE + TILE / 2 + math.sin(t * 0.5 + h) * 5
+                cy = ty * TILE + TILE / 2 + 10 + math.cos(t * 0.6 + h) * 4
+                op.draw(puff, cx - r / 2, cy - r / 2, r, r, (0.25, 0.55, 0.1, 0.28))
+
+    def _draw_liquid_tile(self, fp, w, tx, ty, lq, lt, fx):
+        """v1.0.0.3.6: sıvının derinliği ve şeffaflığı. Sığ su dibi (kum, çakıl) gösterir; derin su koyulaşır.
+        Lav opak ve parlaktır, kenarında kabuk bağlar; zehirli su yeşil ve bulanıktır, kabarcıklar çıkarır."""
+        from game import liquids as L
+        sp = self.sprites
+        wh = sp.white
+        d = L.depth_at(w, tx, ty)
+        grp = L.GROUP[lq]
+        x0, y0 = tx * TILE, ty * TILE
+        hh = int(L.bubble_phase(tx, ty, 0.0) * 97)
+        if grp == "water":
+            if d == 1:                                   # sığ: dip görünür (şeffaf)
+                fp.draw(wh, x0, y0, TILE, TILE, (0.80, 0.86, 0.62, 0.30))
+                fp.draw(wh, x0 + 5 + hh % 13, y0 + 6 + hh % 11, 4, 3, (0.55, 0.5, 0.4, 0.45))
+                fp.draw(wh, x0 + 18 + hh % 7, y0 + 17 + hh % 9, 3, 3, (0.62, 0.58, 0.46, 0.4))
+            elif d == 3 and lq != L.DEEP:                # derin (doku zaten koyu olan okyanus hariç)
+                fp.draw(wh, x0, y0, TILE, TILE, (0.02, 0.07, 0.22, 0.30))
+        elif grp == "marsh":
+            fp.draw(wh, x0, y0, TILE, TILE, (0.24, 0.22, 0.08, 0.22))
+        elif grp == "lava":
+            if d == 1:                                   # kenarda kararan kabuk
+                fp.draw(wh, x0, y0, TILE, TILE, (0.16, 0.05, 0.02, 0.28))
+                fp.draw(wh, x0 + 4 + hh % 15, y0 + 5 + hh % 13, 8, 5, (0.12, 0.05, 0.03, 0.55))
+            elif d == 3:                                 # derin lav: akkor çekirdek
+                pul = 0.16 + 0.08 * math.sin(lt * 1.7 + tx * 0.6 + ty * 0.4)
+                fp.draw(wh, x0, y0, TILE, TILE, (1.0, 0.86, 0.36, pul))
+        elif grp == "poison":
+            if d == 1:                                   # sığ zehir: bulanık dip
+                fp.draw(wh, x0, y0, TILE, TILE, (0.70, 0.88, 0.36, 0.16))
+                fp.draw(wh, x0 + 6 + hh % 11, y0 + 8 + hh % 9, 4, 3, (0.2, 0.28, 0.1, 0.4))
+            elif d == 3:
+                fp.draw(wh, x0, y0, TILE, TILE, (0.02, 0.16, 0.03, 0.34))
+        if not fx:
+            return
+        if grp in ("water", "marsh"):                    # dalga parıltısı
+            ph = lt * 1.6 + tx * 0.9 + ty * 1.7
+            a_ = (0.10 + 0.08 * math.sin(ph)) * (0.6 if grp == "marsh" else 1.0)
+            off = (math.sin(ph * 0.5) * 0.5 + 0.5) * (TILE - 14)
+            fp.draw(wh, x0 + off, y0 + 8 + (tx % 3) * 6, 12, 2, (0.85, 0.95, 1.0, a_))
+            fl = w.river_flow(tx, ty) if grp == "water" and hasattr(w, "river_flow") else None
+            if fl is not None:                           # nehir: akış yönünde kayan köpük izleri
+                for k in range(2):
+                    u = (lt * (0.45 + abs(fl[0]) * 0.2 + abs(fl[1]) * 0.2) + (hh + k * 37) / 97.0) % 1.0
+                    cx = x0 + TILE / 2 + (u - 0.5) * TILE * fl[0] * 1.6 + (k - 0.5) * 9 * fl[1]
+                    cy = y0 + TILE / 2 + (u - 0.5) * TILE * fl[1] * 1.6 - (k - 0.5) * 9 * fl[0]
+                    al = 0.45 * math.sin(u * math.pi)
+                    fp.draw(wh, cx - 2, cy - 1, 4, 2, (0.92, 0.97, 1.0, al))
+                    fp.draw(wh, cx - 2 - fl[0] * 4, cy - 1 - fl[1] * 4, 3, 2, (0.92, 0.97, 1.0, al * 0.6))
+        elif grp == "lava":
+            ph = lt * 0.7 + tx * 0.9 + ty * 1.7
+            off = (math.sin(ph * 0.5) * 0.5 + 0.5) * (TILE - 14)
+            fp.draw(wh, x0 + off, y0 + 8 + (tx % 3) * 6, 12, 2, (1.0, 0.75, 0.3, 0.16 + 0.08 * math.sin(ph)))
+        if grp == "poison":                              # yüzeyde süzülen sarımsı köpük
+            ph = lt * 1.1 + tx * 0.7 + ty * 1.3
+            off = (math.sin(ph * 0.5) * 0.5 + 0.5) * (TILE - 12)
+            fp.draw(wh, x0 + off, y0 + 10 + (ty % 3) * 5, 10, 2, (0.95, 1.0, 0.45, 0.22 + 0.1 * math.sin(ph)))
+        if grp in ("lava", "poison"):                    # kabarcıklar: büyüyüp patlar
+            u = (lt * (0.55 if grp == "lava" else 0.8) + hh / 97.0) % 1.0
+            sz = 2 + u * (5 if grp == "lava" else 4)
+            col = (1.0, 0.6, 0.15, 0.7 * (1 - u)) if grp == "lava" else (0.75, 1.0, 0.35, 0.65 * (1 - u))
+            fp.draw(wh, x0 + 6 + hh % 18 - sz / 2, y0 + 8 + hh % 15 - sz / 2, sz, sz, col)
+            if grp == "poison" and d >= 2:               # zehirli buhar
+                u2 = (u + 0.5) % 1.0
+                fp.draw(wh, x0 + 16 + hh % 9, y0 + 14 + u2 * 14, 3, 3, (0.6, 0.95, 0.3, 0.25 * (1 - u2)))
+
+    def _draw_station_state(self, pool, obj, cx, by):
+        """İstasyon çalışıyorsa ilerleme çubuğu; çıktıda ürün varsa üstünde salınan ürün simgesi."""
+        g = self.game
+        d = obj["data"]
+        wh = self.sprites.white
+        q = d.get("q") or []
+        top = by + 44
+        if q:
+            job = q[0]
+            tot = job[2] if len(job) > 2 else max(job[1], 0.01)
+            frac = max(0.0, min(1.0, 1.0 - job[1] / max(0.01, tot)))
+            pool.draw(wh, cx - 15, top, 30, 5, (0.12, 0.08, 0.05, 0.85))
+            pool.draw(wh, cx - 14, top + 1, 28 * frac, 3, (0.5, 0.85, 0.35, 1))
+        out = [s_ for s_ in (d.get("out") or []) if s_]
+        if out:
+            bob = math.sin(g.play_time * 3 + obj["tx"]) * 2
+            pool.draw(wh, cx - 12, top + 8 + bob, 24, 22, (0.1, 0.07, 0.04, 0.75))
+            pool.draw(self.sprites.icon(out[0][0]), cx - 10, top + 9 + bob, 20, 20)
+
+    def _draw_submerged(self, pool, p, tex, body_y):
+        """v1.0.0.3.6: sıvının içindeki oyuncunun alt gövdesi sıvının rengiyle örtülür (şeffaflığa göre)."""
+        g = self.game
+        li = g.liquid_here() if hasattr(g, "liquid_here") else None
+        if not li:
+            return
+        grp, d, spec = li
+        h = tex.height * PS / self._dk(tex)
+        line = body_y + h * spec["submerge"][d]
+        r, gg, b = spec["color"]
+        a_ = 0.28 + 0.66 * (1.0 - spec["clarity"])
+        wh = self.sprites.white
+        pool.draw(wh, round(p.x - 11), round(body_y - 2), 22, round(line - body_y + 2), (r, gg, b, a_))
+        hl = (1.0, 0.95, 0.75, 0.75) if grp == "lava" else (0.92, 0.97, 1.0, 0.6)
+        for ww, dy, al in ((34, -2, 0.45), (26, 0, 0.9), (18, 1, 0.6)):   # sıvı yüzeyi: basık halka
+            pool.draw(wh, round(p.x - ww / 2), round(line + dy), ww, 2, (r, gg, b, min(1.0, a_ + 0.1) * al))
+        pool.draw(wh, round(p.x - 12), round(line + 1), 24, 1, hl)
+        if p.moving:                                     # su halkaları
+            circ = self.sprites.tex.get("zone_circle")
+            if circ is not None:
+                u = (g.play_time * 1.6) % 1.0
+                rr = 12 + u * 14
+                pool.draw(circ, p.x - rr, line - rr * 0.35, rr * 2, rr * 0.7, (hl[0], hl[1], hl[2], 0.35 * (1 - u)))
 
     def _ghost(self, pool, kind, tx, ty, ok, rot):
         sp = self.sprites
@@ -590,16 +733,19 @@ class WorldView(Widget):
         sp = self.sprites
         g = self.game
         tex = sp.obj_texture(obj, g.play_time)
-        if obj["kind"] in ("display_case", "display_shelf", "aquarium", "pedestal"):    # v0.5.0 sergi
+        if obj["kind"] in ("display_case", "display_shelf", "aquarium", "pedestal", "terrarium"):    # v0.5.0 sergi
             cx = (obj["tx"] + 0.5) * TILE
             self._put(pool, tex, cx, obj["ty"] * TILE + 2)
             it = obj["data"].get("item")
             if it:
                 ic = sp.icon(it)
                 y = obj["ty"] * TILE + {"display_case": 18, "display_shelf": 26, "aquarium": 16,
-                                        "pedestal": 22}[obj["kind"]]
-                bob = math.sin(g.play_time * 2 + obj["tx"]) * 1.5 if obj["kind"] == "aquarium" else 0
-                pool.draw(ic, round(cx - 10 + bob), y, 20, 20, (1, 1, 1, 0.92 if obj["kind"] != "aquarium" else 0.8))
+                                        "pedestal": 22, "terrarium": 15}[obj["kind"]]
+                bob = math.sin(g.play_time * 2 + obj["tx"]) * 1.5 if obj["kind"] in ("aquarium", "terrarium") else 0
+                if obj["kind"] == "terrarium":           # v1.0.0.3.6 canlı sergi: canlı içeride kıpırdar
+                    y += abs(math.sin(g.play_time * 3.1 + obj["ty"])) * 3
+                pool.draw(ic, round(cx - 10 + bob), y, 20, 20, (1, 1, 1, 0.92 if obj["kind"] not in ("aquarium", "terrarium")
+                                                                else 0.85))
             return
         cx = (obj["tx"] + 0.5) * TILE
         by = obj["ty"] * TILE
@@ -653,6 +799,9 @@ class WorldView(Widget):
             from game.world import FLIP_ROTATABLE
             flip = k in FLIP_ROTATABLE and obj.get("rot", 0) == 1
             self._put(pool, tex, cx, by + 2, rgba, lift=0, flip=flip)
+            d_ = obj.get("data") or {}
+            if d_.get("q") or d_.get("out"):              # v1.0.0.3.6 istasyonun kendi üretimi: durum işareti
+                self._draw_station_state(pool, obj, cx, by)
             if k == "cave_entrance":                 # v1.0.0.3.4: maden girişi uzaktan anlaşılsın (salınan işaret)
                 ic = self.sprites.ui.get("ui_ic_cave")
                 if ic is not None:
@@ -818,7 +967,13 @@ class WorldView(Widget):
             p_lift = mt.height * PS * 0.55 / self._dk(mt)
             self._draw_body(pool, p, f, tex, rgba, p.y - p.radius - 2 + p_lift, remote)
         else:
-            self._draw_body(pool, p, f, tex, rgba, p.y - p.radius - 2, remote)
+            sink = 0.0
+            li = None if remote else (g.liquid_here() if hasattr(g, "liquid_here") else None)
+            if li:                               # v1.0.0.3.6: sıvıya batan gövde (derinliğe göre)
+                sink = tex.height * PS / self._dk(tex) * li[2]["submerge"][li[1]] * 0.45
+                if li[1] >= li[2]["swim_from"]:
+                    sink += round(math.sin(g.play_time * 3.2)) * PS * 0.5
+            self._draw_body(pool, p, f, tex, rgba, p.y - p.radius - 2 - sink, remote)
         # v0.3.0: kuşanılan zırh karakterde görünür (miğfer, göğüslük, kalkan)
         eq = getattr(g, "equipment", {})
         show_armor = remote or getattr(g, "look", {}).get("armor", True)
@@ -829,6 +984,8 @@ class WorldView(Widget):
                 ov = self.sprites.tex.get("ov_%s_%s" % (slot, mat))
                 if ov is not None:
                     self._put(pool, ov, p.x, p.y - p.radius - 2 + lift, rgba, flip=(p.dir == "left"))
+        if not remote and mnt is None and bt is None:
+            self._draw_submerged(pool, p, tex, p.y - p.radius - 2 - sink)
         sh = eq.get("offhand")
         if sh and p.dir != "up":
             stex = self.sprites.icons.get(sh[0])
@@ -866,7 +1023,11 @@ class WorldView(Widget):
     def _draw_rain(self, g):
         rp = self.rain_pool
         rp.begin()
-        r = g.health.rain if self.show_weather else 0
+        r0 = g.health.rain if self.show_weather else 0
+        dt_ = self._fx_dt(g)
+        rv = self.__dict__.get("_rain_vis", r0)          # v1.0.0.3.6: yağmur biyom sınırında birden kesilmez
+        rv += (r0 - rv) * (1.0 - math.exp(-dt_ / 1.6))
+        self._rain_vis = r = 0.0 if rv < 0.01 and r0 == 0 else rv
         if r > 0 and not (hasattr(g, "snowing") and g.snowing()):
             t = g.play_time
             W, H = self.width, self.height
@@ -880,15 +1041,52 @@ class WorldView(Widget):
         self._draw_biome_fx(g, rp)
         rp.end()
 
+    def _fx_dt(self, g):
+        t = g.play_time
+        last = self.__dict__.get("_fx_t")
+        self._fx_t = t
+        dt = 1 / 60.0 if last is None else min(0.25, max(0.0, t - last))
+        self._fx_last_dt = dt
+        return dt
+
+    def _biome_weather_mix(self, g):
+        """v1.0.0.3.6: hava ve atmosfer hedefi oyuncunun çevresindeki biyomların ağırlıklı karışımı. Biyom
+        sınırına yaklaştıkça komşu biyomun havası yavaş yavaş artar; sınırda ileri geri gidince titremez."""
+        def one(bid):
+            b = BIOMES[bid]
+            wx = b["weather"]
+            return {"fog": 1.0 if wx.get("fog") else 0.0, "leaves": 1.0 if wx.get("leaves") else 0.0,
+                    "dark": b["effects"].get("dark", 0.0), "snow": 1.0 if wx.get("snow") else 0.0,
+                    "sand": 1.0 if wx.get("sand") else 0.0, "ash": 1.0 if wx.get("ash") else 0.0,
+                    "spores": 1.0 if wx.get("spores") else 0.0}
+        w = g.world
+        p = g.player
+        if getattr(g, "depth", 0) or not hasattr(w, "biome_at") or p is None:
+            return one(g.biome)
+        tx, ty = int(p.x // TILE), int(p.y // TILE)
+        cache = self.__dict__.get("_bmix")
+        if cache and abs(cache[0] - tx) + abs(cache[1] - ty) < 3 and cache[2] == g.biome:
+            return dict(cache[3])
+        acc, tot = {}, 0.0
+        for dx, dy, wgt in ((0, 0, 3.0), (14, 0, 1), (-14, 0, 1), (0, 14, 1), (0, -14, 1),
+                            (10, 10, 0.7), (-10, 10, 0.7), (10, -10, 0.7), (-10, -10, 0.7),
+                            (7, 0, 1.5), (-7, 0, 1.5), (0, 7, 1.5), (0, -7, 1.5)):
+            try:
+                bid = g.biome if (dx, dy) == (0, 0) else w.biome_at(tx + dx, ty + dy)
+                v = one(bid)
+            except (KeyError, TypeError):
+                continue
+            for k, x in v.items():
+                acc[k] = acc.get(k, 0.0) + x * wgt
+            tot += wgt
+        out = {k: x / tot for k, x in acc.items()} if tot else one(g.biome)
+        self._bmix = (tx, ty, g.biome, dict(out))
+        return out
+
     def _draw_biome_fx(self, g, rp):
         """Biyom atmosferi: sis, düşen yapraklar, gölge. Geçişler yumuşak (lerp)."""
-        b = BIOMES[g.biome]
-        wx = b["weather"]
         fx = self._fx
-        tgt = {"fog": 1.0 if wx.get("fog") else 0.0, "leaves": 1.0 if wx.get("leaves") else 0.0,
-               "dark": b["effects"].get("dark", 0.0), "snow": 1.0 if wx.get("snow") else 0.0,
-               "sand": 1.0 if wx.get("sand") else 0.0, "ash": 1.0 if wx.get("ash") else 0.0,
-               "spores": 1.0 if wx.get("spores") else 0.0}
+        tgt = self._biome_weather_mix(g)
         wid = g.weather_id() if hasattr(g, "weather_id") else None      # v0.5.0 hava olayları
         if wid:
             tgt["fog"] = max(tgt["fog"], g.fog_level() * 2.5)
@@ -902,8 +1100,9 @@ class WorldView(Widget):
             tgt["snow"] = 1.0
         if hasattr(g, "season") and g.season == "autumn" and g.climate() == "temperate":
             tgt["leaves"] = max(tgt["leaves"], 0.6)
+        kf = 1.0 - math.exp(-self.__dict__.get("_fx_last_dt", 1 / 60.0) / 2.2)   # zamana bağlı, kare hızından bağımsız
         for k, v in tgt.items():
-            fx[k] = fx.get(k, 0.0) + (v - fx.get(k, 0.0)) * 0.02
+            fx[k] = fx.get(k, 0.0) + (v - fx.get(k, 0.0)) * kf
         W, H = self.width, self.height
         t = g.play_time
         white = self.sprites.white
@@ -920,9 +1119,17 @@ class WorldView(Widget):
         if fx["fog"] > 1.0:                                           # v0.5.0 sis olayı: görüş azalır
             rp.draw(white, 0, 0, W, H, (0.82, 0.86, 0.86, min(0.45, 0.2 * (fx["fog"] - 1.0))))
         if fx["fog"] > 0.01:
-            for i in range(4):
-                y = ((i * 0.27 + t * 0.006 * (i + 1)) % 1.2 - 0.1) * H
-                rp.draw(white, -W * 0.1, y, W * 1.2, H * 0.16, (0.85, 0.9, 0.88, 0.07 * fx["fog"]))
+            # v1.0.0.3.6: sis keskin kenarlı yatay şeritler değil; yumuşak, ağır ağır kayan bulut parçaları.
+            # Şeritler farklı hızlarda kayıp üst üste binince ekran titriyordu.
+            puff = self.sprites.puff
+            n = 7 if self.quality == "low" else 12
+            a = min(0.16, 0.075 * fx["fog"])
+            for i in range(n):
+                fx_, fy_, sp_ = self._drops[i * 3]
+                size = (0.55 + fy_ * 0.45) * max(W, H)
+                x = (fx_ * (W + size) + t * (6 + 4 * sp_)) % (W + size) - size
+                y = fy_ * (H + size * 0.5) - size * 0.5 + math.sin(t * 0.05 + i) * 20
+                rp.draw(puff, x, y, size, size * 0.6, (0.86, 0.9, 0.9, a))
         if fx["leaves"] > 0.01:
             cols = ((0.86, 0.36, 0.12), (0.93, 0.62, 0.16), (0.74, 0.2, 0.1), (0.95, 0.8, 0.3))
             n = int(28 * fx["leaves"])

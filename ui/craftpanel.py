@@ -11,7 +11,7 @@ from kivy.uix.image import Image
 
 from game.items import ITEMS
 from game.recipes import STATIONS
-from .craftui import CraftBrowser, CATS_FULL, refresh_input
+from .craftui import CraftBrowser, CATS_FULL, refresh_input, recipe_cat_full
 from .pause import RefPanel, Box, PButton, Deco, text_label, GOLD, CREAM
 
 
@@ -25,31 +25,62 @@ class CraftPanel(RefPanel):
         put = self.put
         g = self.game
         self.station = station if station in STATIONS else None
+        # v1.0.0.3.6: her istasyonun KENDİ üretimi: yanındaki istasyon nesnesinin kendi kuyruğu ve çıktısı
+        self.sobj = g.nearest_station_obj(self.station) if self.station and hasattr(g, "nearest_station_obj") \
+            else None
+        cats = CATS_FULL
+        if self.sobj is not None:
+            o = self.sobj
+            self.status_fn = lambda rid: g.station_status(o, rid)
+            self.craft_fn = lambda rid, n: g.station_craft(o, rid, n)
+            self.queue_len = lambda: len(g.station_queue(o))
+            have = {recipe_cat_full(r) for r in g.recipes if g.station_accepts(o, r)}
+            cats = tuple(c for c in CATS_FULL if c[0] == "all" or c[0] in have)
         put(Box("ui_pause_frame", border=18, disp=16), (0, 0, 1170, 707))
-        put(Deco("hline"), (285, 41, 175, 3))
-        put(Deco("hline"), (710, 41, 175, 3))
-        self.title = put(text_label("", color=GOLD, halign="center"), (440, 16, 290, 52), 34)
-        b = CraftBrowser(self, station=self.station, cats=CATS_FULL)
+        if self.sobj is None:
+            put(Deco("hline"), (285, 41, 175, 3))
+            put(Deco("hline"), (710, 41, 175, 3))
+            self.title = put(text_label("", color=GOLD, halign="center"), (440, 16, 290, 52), 34)
+        else:
+            from .pause import Icon
+            from game.equipment import STATION_DEFS
+            ic = Image(texture=screen.sprites.icon(self.sobj["kind"]), fit_mode="contain")
+            put(ic, (330, 12, 52, 52))
+            self.title = put(text_label("", color=GOLD, halign="left"), (392, 8, 460, 44), 32)
+            desc = STATION_DEFS.get(self.sobj["kind"], (None, ""))[1] or "Bu istasyonun kendi üretimi."
+            put(text_label(desc + "  ·  Bu istasyonun kendi kuyruğu ve çıktısı var.", color=CREAM,
+                           halign="left", bold=False), (392, 48, 700, 26), 15)
+        b = CraftBrowser(self, station=self.station, cats=cats)
         self.browser = b
         for w in (b._tabs, b._lbox, b._dbox, b.search):
             if w.parent is not None:
                 w.parent.remove_widget(w)
             w.size_hint = (None, None)
-        n = len(CATS_FULL)
+        n = len(cats)
         tw_ = min(1096, n * 62 + 8)
         put(b._tabs, (37 + (1096 - tw_) / 2.0, 80, tw_, 75))
         put(b._lbox, (45, 168, 535, 512))
         put(b._dbox, (600, 168, 262, 512))
         put(b.search, (898, 168, 240, 46), 20)
-        self.q_head = put(PButton("wood", "", "Üretim kuyruğu", 22, 0), (898, 226, 240, 54))
-        self.q_box = put(BoxLayout(orientation="vertical", spacing=4), (898, 292, 240, 290))
+        if self.sobj is None:
+            self.q_head = put(PButton("wood", "", "Üretim kuyruğu", 22, 0), (898, 226, 240, 54))
+            self.q_box = put(BoxLayout(orientation="vertical", spacing=4), (898, 292, 240, 290))
+        else:
+            self.q_head = put(PButton("wood", "", "İstasyon kuyruğu", 20, 0), (898, 222, 240, 44))
+            self.q_box = put(BoxLayout(orientation="vertical", spacing=3), (898, 270, 240, 196))
+            put(text_label("Çıktı", color=GOLD, halign="left"), (902, 470, 120, 30), 20)
+            self.out_box = put(BoxLayout(orientation="vertical", spacing=4), (898, 502, 240, 92))
+            self.btn_take = put(PButton("green", "", "Hepsini Al", 20, 0), (898, 598, 240, 44))
+            self.btn_take.bind(on_release=lambda *a: self._take())
+            self._osig = None
         extra = []
         if g.rules.get("creative"):
             extra.append(("Malzeme Kutusu", lambda *a: (g.creative_supply(), b.refresh())))
         if self.station in self.FORGE:
             extra.append(("Geliştir / Tamir", lambda *a: self._forge()))
         for i, (txt, fn) in enumerate(extra[:1]):
-            eb = put(PButton("green", "anvil", txt, 18, 26), (898, 588, 240, 36))
+            rect = (898, 588, 240, 36) if self.sobj is None else (898, 648, 240, 36)
+            eb = put(PButton("green", "anvil", txt, 18, 26), rect)
             eb.bind(on_release=fn)
         self.btn_close = self.put_close()
         self.btn_make = b.btn_make
@@ -63,7 +94,13 @@ class CraftPanel(RefPanel):
 
     def _title(self):
         g = self.game
-        if self.station:
+        if self.sobj is not None:
+            q = g.station_queue(self.sobj)
+            self.title.text = "%s [size=%d][color=%s]%s[/color][/size]" % (
+                STATIONS[self.station]["name"], int(self.title.font_size * 0.55) or 12,
+                "88ee88" if q else "cccccc", ("çalışıyor (%d iş)" % len(q)) if q else "boşta")
+            self.title.markup = True
+        elif self.station:
             here = g.near_station(self.station)
             self.title.text = "%s [size=%d][color=%s]%s[/color][/size]" % (
                 STATIONS[self.station]["name"], int(self.title.font_size * 0.5) or 12,
@@ -104,9 +141,21 @@ class CraftPanel(RefPanel):
             b.row_k = k * 1.15
             b.refresh()
             self._refresh_queue(force=True)
+            if self.sobj is not None:
+                self._refresh_out(force=True)
 
     def _tick(self, dt):
         g = self.game
+        if self.sobj is not None:
+            q = g.station_queue(self.sobj)
+            ids = tuple(j[0] for j in q)
+            if ids != self._queue_ids:
+                self.browser.refresh()
+                self._queue_ids = ids
+            self._refresh_queue()
+            self._refresh_out()
+            self._title()
+            return
         ids = tuple(r for r, _ in g.craft_queue)
         if ids != self._queue_ids:
             self.browser.refresh()
@@ -115,6 +164,8 @@ class CraftPanel(RefPanel):
 
     def _refresh_queue(self, force=False):
         g = self.game
+        if self.sobj is not None:
+            return self._refresh_station_queue(force)
         sig = tuple((r, round(t, 1)) for r, t in g.craft_queue)
         if sig == self._qsig and not force:
             return
@@ -137,6 +188,83 @@ class CraftPanel(RefPanel):
                                  text_size=(200 * k, 34 * k)))
             box.add_widget(row)
         box.add_widget(Label())
+
+    # ---------------------------------------------------------------- v1.0.0.3.6 istasyon kuyruğu ve çıktı
+    def _refresh_station_queue(self, force=False):
+        g = self.game
+        q = g.station_queue(self.sobj)
+        sig = tuple((j[0], round(j[1], 1)) for j in q)
+        if sig == self._qsig and not force:
+            return
+        self._qsig = sig
+        box = self.q_box
+        box.clear_widgets()
+        k = self._k_list or 1.0
+        if not q:
+            box.add_widget(Label(text="Boş", color=(0.85, 0.75, 0.6, 1), font_size=26 * k))
+            return
+        from kivy.graphics import Color as _C, Rectangle as _R
+        for i, job in enumerate(q[:5]):
+            rid, t = job[0], job[1]
+            tot = job[2] if len(job) > 2 else max(t, 0.01)
+            r = g.recipe_by_id.get(rid)
+            row = BoxLayout(size_hint_y=None, height=34 * k, spacing=4 * k)
+            if r:
+                row.add_widget(Image(texture=self.screen.sprites.icon(r["out"]), size_hint_x=None,
+                                     width=28 * k, fit_mode="contain"))
+            nm = ITEMS[r["out"]]["name"] if r else rid
+            lb = Label(text="%s  [color=f0c860]%.1f sn[/color]" % (nm, max(0.0, t)), markup=True, color=CREAM,
+                       font_size=14 * k, halign="left", valign="middle", text_size=(150 * k, 34 * k), shorten=True)
+            if i == 0:                                      # ilk işin ilerleme çubuğu
+                frac = 1.0 - max(0.0, t) / max(0.01, tot)
+                with lb.canvas.before:
+                    _C(0.2, 0.12, 0.06, 0.9)
+                    bg = _R()
+                    _C(0.45, 0.78, 0.35, 0.85)
+                    fg = _R()
+
+                def _u(w, *a, bg=bg, fg=fg, frac=frac):
+                    bg.pos, bg.size = (w.x, w.y + 1), (w.width, 4 * k)
+                    fg.pos, fg.size = (w.x, w.y + 1), (w.width * frac, 4 * k)
+                lb.bind(pos=_u, size=_u)
+            row.add_widget(lb)
+            from .hud import flat_button
+            xb = flat_button("X", style="red", font_size=15 * k, size_hint_x=None, width=30 * k)
+            xb.bind(on_release=lambda *a, i=i: (g.station_cancel(self.sobj, i), self.browser.refresh(),
+                                               self._refresh_station_queue(True)))
+            row.add_widget(xb)
+            box.add_widget(row)
+        box.add_widget(Label())
+
+    def _refresh_out(self, force=False):
+        g = self.game
+        out = g.station_output(self.sobj)
+        sig = tuple(tuple(s_[:2]) if s_ else None for s_ in out.slots)
+        if sig == self._osig and not force:
+            return
+        self._osig = sig
+        box = self.out_box
+        box.clear_widgets()
+        k = self._k_list or 1.0
+        from kivy.uix.gridlayout import GridLayout
+        grid = GridLayout(cols=4, spacing=4 * k)
+        n = 0
+        for s_ in out.slots:
+            cell = BoxLayout(orientation="vertical")
+            if s_:
+                n += 1
+                cell.add_widget(Image(texture=self.screen.sprites.icon(s_[0]), fit_mode="contain"))
+                cell.add_widget(Label(text="x%d" % s_[1], font_size=13 * k, color=CREAM, size_hint_y=0.4))
+            else:
+                cell.add_widget(Label(text="·", color=(0.6, 0.5, 0.4, 1), font_size=18 * k))
+            grid.add_widget(cell)
+        box.add_widget(grid)
+        self.btn_take.disabled = n == 0
+
+    def _take(self):
+        self.game.station_collect(self.sobj)
+        self._refresh_out(force=True)
+        self.browser.refresh()
 
     def _forge(self):
         screen, st = self.screen, self.station

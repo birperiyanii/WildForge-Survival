@@ -21,6 +21,7 @@ CAT_HELP = {
     "gen": "Dünya üretimini değiştirir ve dünya oluştuktan sonra değişmez. Her dünya bütün biyomları içermez.",
     "rules": "Zaman, hava, mevsim, canlı ve boss kuralları. Modun kimliği (ör. kalıcı ölüm) korunur.",
     "hard": "Sıcaklık, çevresel tehlike ve boss zorluğu çarpanları.",
+    "survival": "Yaratıcı modda can, açlık, susuzluk, enerji ve mana göstergeleri, etkileri ve ölüm.",
     "game": "Ateş, TNT, ganimet, can yenilenmesi, uyku, yeniden doğma ve çok oyunculuda dost ateşi.",
     "cheats": "Hileler her dünyada kapalı başlar. Envanteri koru açıksa ölünce hiçbir şey kaybolmaz; kapalıysa "
               "eşyalar ölüm yerine düşer. Cesetten geri alma açıksa ölüm yeri haritada Ceset olarak işaretlenir. "
@@ -118,133 +119,165 @@ CAT_ICONS = {"basic": "gears", "rules": "sun", "hard": "skull", "game": "flame",
              "start": "globe", "gen": "house", "mode": "target", "all": "gears"}
 
 
-class WorldOptionsPanel(SidePanel):
-    """Yeni dünya ayarları (v1.0.0.3.5: Çok Oyunculu ekranının düzeni — solda ayar grupları, sağda o grubun
-    ayarları, sağ üstte küçük Kapat ve arama, altta Varsayılan / Tamam).
-    mode=<5 moddan biri>: "Oynanış Ayarları" (v1.0.0.3.7'ye kadar adı "Özelleştir"; oynanış ayarları: Temel, Dünya Kuralları, Zorluk, Oyun Kuralları, Hileler).
-    mode="custom": "Özelleştirilmiş Dünya" (Oyun Modu + dünya üretimi ayarları)."""
-    MENU_W = 0.25
+class WorldOptionsPanel(WoodModal):
+    """Yeni dünya ayarları. v1.0.0.3.7 (kullanıcı isteği): v1.0.0.3.3'teki görünüm geri geldi — başlık ortada,
+    kategori sekmeleri üstte bir satırda, oyun modu tek satırda; ayarlar ve özellikler bugünkü gibi.
+    mode=<5 moddan biri>: "Oynanış Ayarları" (v1.0.0.3.7'ye kadar adı "Özelleştir"): Temel, Dünya Kuralları, Zorluk,
+    Oyun Kuralları, Hileler (+ Yaratıcı'da Hayatta Kalma).
+    mode="custom": "Özelleştirilmiş Dünya": oyun modu satırı (birden çok mod seçilebilir, kuralları birleşir) +
+    dünya üretimi (Başlangıç ve Biyomlar, Yapılar ve Kaynaklar)."""
 
     def __init__(self, values, on_done, keys=None, heading="Oynanış Ayarları", note=None, mode=None, seed_tools=None,
                  **kw):
-        from game.modes import WORLDGEN_CATEGORIES
+        from game.modes import WORLDGEN_CATEGORIES, BASE_MODES, PRESETS
+        super().__init__(**kw)
         self.values = values
         self.on_done = on_done
         self.mode = mode
         self.keys = keys or (options_for_mode(mode) if mode else PRESET_KEYS)
         self.note_text = note
         self.seed_tools = seed_tools
+        self.root_box.add_widget(title(heading, 22))
+        self.cat_btns = {}
         self.base_btns = {}
         self.preset_btns = {}
         self.all_btns = {}
+        self.preset = None
+        self.head = []                                  # kaydırılan üst satırlar (telefon yüksekliği dar)
+        self.tail = []
         src = WORLDGEN_CATEGORIES if mode == "custom" else CATEGORIES
-        self.cats = [c for c in src if options_for_mode(mode, c[0])] if mode else [("all", "Ayarlar", self.keys)]
-        tabs = [(cid, cname, CAT_ICONS.get(cid, "gears")) for cid, cname, _ in self.cats]
-        if mode == "custom":
-            tabs = [("mode", "Oyun Modu", "target")] + tabs
-        self.TITLE = heading
-        self.TABS = tuple(tabs)
-        super().__init__(**kw)
-        self.cat_btns = self.tab_btns
+        self.cats = [c for c in src if options_for_mode(mode, c[0])] if mode else []
+        self.TABS = tuple((cid, cname, CAT_ICONS.get(cid, "gears")) for cid, cname, _ in self.cats) or \
+            (("all", "Ayarlar", "gears"),)
+        if mode == "custom":                            # oyun modu satırı (en az biri; çoklu seçimde kurallar birleşir)
+            br = BoxLayout(size_hint_y=None, height=dp(44), spacing=dp(5))
+            br.add_widget(Label(text="Oyun modu:", color=GOLD, bold=True, font_size=sp(14), size_hint_x=None,
+                                width=dp(96)))
+            sel = self._selected_modes()
+            for m in BASE_MODES:
+                b = IconButton("", MODES[m]["name"].replace(" Hayatta Kalma", "").replace(" Keşif", ""),
+                               kind="green" if m in sel else "wood")
+                b.bind(on_release=lambda btn, mm=m: self.pick_base(mm))
+                br.add_widget(b)
+                self.base_btns[m] = b
+            self.head.append(br)
         self.seed_lbl = Label(text="", markup=True, color=CREAM, font_size=sp(14), halign="left")
-        foot = BoxLayout(size_hint_y=None, height=dp(52), spacing=dp(10))
+        self.seed_lbl.bind(size=lambda l, s_: setattr(l, "text_size", s_))
+        if seed_tools is not None:
+            sr = BoxLayout(size_hint_y=None, height=dp(42), spacing=dp(6))
+            sr.add_widget(self.seed_lbl)
+            for ic, tx, fn in (("reload", "Rastgele Seed", seed_tools.random_seed),
+                               ("copy", "Paylaşım Kodu Kopyala", seed_tools.copy_share),
+                               ("sync", "Kodu Yapıştır", seed_tools.paste_share)):
+                b = IconButton(ic, tx, kind="wood", size_hint_x=0.55)
+                b.bind(on_release=lambda btn, f=fn: (f(), self._seed_refresh()))
+                sr.add_widget(b)
+            self.head.append(sr)
+            self._seed_refresh()
+        if self.cats:                                   # kategori sekmeleri üstte, tek satırda
+            tabs = BoxLayout(size_hint_y=None, height=dp(44), spacing=dp(6))
+            for cid, cname, _ in self.cats:
+                b = IconButton("", cname, kind="wood")
+                b.bind(on_release=lambda btn, c=cid: self.show_cat(c))
+                tabs.add_widget(b)
+                self.cat_btns[cid] = b
+            self.root_box.add_widget(tabs)
+        self.tab_btns = self.cat_btns
+        if self.cats and mode != "custom":              # hızlı ön ayarlar (yalnız Temel sekmesinde görünür)
+            pr = BoxLayout(size_hint_y=None, height=dp(40), spacing=dp(6))
+            pr.add_widget(Label(text="Ön ayar:", color=GOLD, bold=True, font_size=sp(14), size_hint_x=None,
+                                width=dp(80)))
+            for pid, pname, _vals in PRESETS:
+                b = IconButton("", pname, kind="wood")
+                b.bind(on_release=lambda btn, p_=pid: self.apply_preset(p_))
+                pr.add_widget(b)
+                self.preset_btns[pid] = b
+            self.preset_row = pr
+        else:
+            self.preset_row = None
+        self.cat_help = Label(text="", markup=True, font_size=sp(13), color=MUTED, size_hint_y=None, height=dp(34),
+                              halign="left", valign="middle")
+        self.cat_help.bind(size=lambda l, s_: setattr(l, "text_size", (s_[0], None)),
+                           texture_size=lambda l, ts: setattr(l, "height", max(dp(30), ts[1] + dp(6))))
+        self.head.append(self.cat_help)
+        nl = Label(text=note or "Modun kendi kuralları korunur (ör. Acımasız'da ölüm kalıcıdır). Başlangıç sikkesiyle "
+                                "Market'ten alışveriş yapabilirsin.",
+                   font_size=sp(13), color=MUTED, size_hint_y=None, height=dp(38), halign="center")
+        nl.bind(size=lambda l, s_: setattr(l, "text_size", (s_[0], None)),
+                texture_size=lambda l, ts: setattr(l, "height", max(dp(30), ts[1] + dp(6))))
+        self.tail.append(nl)
+        self.sv_holder = BoxLayout()
+        self.root_box.add_widget(self.sv_holder)
+        row = BoxLayout(size_hint_y=None, height=dp(50), spacing=dp(10))
         rs = IconButton("back", "Varsayılan", kind="wood")
         rs.bind(on_release=lambda *a: self._reset())
         ok = IconButton("play", "Tamam", kind="green")
         ok.bind(on_release=lambda *a: self._ok())
-        self.msg_lbl = Label(text="", markup=True, color=(1, 0.6, 0.53, 1), font_size=sp(14), halign="center")
-        self.msg_lbl.bind(size=lambda l, s_: setattr(l, "text_size", s_))
-        foot.add_widget(rs)
-        foot.add_widget(self.msg_lbl)
-        foot.add_widget(ok)
-        self.children[0].add_widget(foot)
+        row.add_widget(rs)
+        row.add_widget(ok)
+        self.root_box.add_widget(row)
         self.btn_ok = ok
-        self.show(self.TABS[0][0])
+        self.msg_lbl = self.cat_help
+        if self.cats:
+            self.show_cat(self.cats[0][0])
+        else:
+            self.cat = "all"
+            self._fill(self.keys)
 
     # ------------------------------------------------------------------ içerik
-    def _keys_of(self, key):
-        if key == "all":
-            return list(self.keys)
-        return options_for_mode(self.mode, key)
+    def _fill(self, keys):
+        self.sv_holder.clear_widgets()
+        sv = ScrollView(do_scroll_x=False, bar_width=dp(4))       # her içerik değişiminde yeni ScrollView
+        self.rows = option_rows(self.values, keys)
+        self.all_btns.update(self.rows.btns)
+        box = GridLayout(cols=1, spacing=dp(6), size_hint_y=None)  # mod, seed, ön ayar ve açıklama da kayar
+        box.bind(minimum_height=box.setter("height"))
+        head = list(self.head)
+        if self.preset_row is not None:
+            if self.preset_row.parent is not None:
+                self.preset_row.parent.remove_widget(self.preset_row)
+            if getattr(self, "cat", None) == "basic":
+                head.insert(len(head) - 1, self.preset_row)
+        for w in head:
+            if w.parent is not None:
+                w.parent.remove_widget(w)
+            box.add_widget(w)
+        box.add_widget(self.rows)
+        for w in self.tail:
+            if w.parent is not None:
+                w.parent.remove_widget(w)
+            box.add_widget(w)
+        sv.add_widget(box)
+        self.sv_holder.add_widget(sv)
+        self.scroll = sv
 
-    def build_tab(self, key, add):
-        from game.modes import BASE_MODES, PRESETS
-        if key == "mode":                                 # Özelleştirilmiş Dünya: taban mod zorunlu
-            add(note("5 moddan en az birini seç; birden çoğunu seçersen kuralları birleşir (ör. Acımasız + Kıyamet). "
-                     "İlk seçtiğin mod dünyanın modu olur. Diğer sekmelerdeki ayarlar dünyanın üretimini belirler ve "
-                     "dünya oluştuktan sonra değişmez. Oynanış ayarları ayrı: Oynanış Ayarları düğmesi."))
-            grid = GridLayout(cols=1, spacing=dp(6), size_hint_y=None)
-            grid.bind(minimum_height=grid.setter("height"))
-            sel = self._selected_modes()
-            for m in BASE_MODES:
-                on = m in sel
-                b = IconButton("check" if on else "", MODES[m]["name"], kind="green" if on else "wood",
-                               size_hint_y=None, height=dp(48))
-                b.bind(on_release=lambda btn, mm=m: self.pick_base(mm))
-                b.search_text = MODES[m]["name"]
-                self.base_btns[m] = b
-                grid.add_widget(b)
-            grid.search_text = "oyun modu " + " ".join(MODES[m]["name"] for m in BASE_MODES)
-            add(grid)
-            self._seed_row(add)
-            return
-        if key == self.TABS[0][0] or (self.mode == "custom" and key == "start"):
-            if key in ("basic", "all", "start") and self.seed_tools is not None and self.mode != "custom":
-                self._seed_row(add)
-        if key == "basic" and self.mode != "custom":     # hızlı ön ayarlar yalnız Temel'de
-            pr = BoxLayout(size_hint_y=None, height=dp(44), spacing=dp(6))
-            pr.add_widget(Label(text="Ön ayar:", color=GOLD, bold=True, font_size=sp(14), size_hint_x=None,
-                                width=dp(80)))
-            self.preset_btns = {}
-            for pid, pname, _vals in PRESETS:
-                b = IconButton("", pname, kind="green" if getattr(self, "preset", None) == pid else "wood")
-                b.bind(on_release=lambda btn, p_=pid: self.apply_preset(p_))
-                pr.add_widget(b)
-                self.preset_btns[pid] = b
-            pr.search_text = "ön ayar " + " ".join(n for _p, n, _v in PRESETS)
-            add(pr)
-        if CAT_HELP.get(key):
-            add(note(CAT_HELP[key]))
-        keys = self._keys_of(key)
-        rows = option_rows(self.values, keys)
-        self.rows = rows
-        self.all_btns.update(rows.btns)
-        names = {o[0]: o[1] for o in ALL_OPTIONS}
-        for row, k in zip(list(reversed(rows.children)), [k for k in keys if k in names]):
-            rows.remove_widget(row)
-            row.search_text = "%s %s" % (names[k], " ".join(b.text for b in rows.btns[k].values()))
-            add(row)
-        if key == self.TABS[-1][0] and self.note_text is None and self.mode != "custom":
-            add(note("Modun kendi kuralları korunur (ör. Acımasız'da ölüm kalıcıdır). Başlangıç sikkesiyle "
-                     "Market'ten alışveriş yapabilirsin."))
+    def show_cat(self, cid):
+        self.cat = cid
+        for c, b in self.cat_btns.items():
+            b.restyle("green" if c == cid else "wood")
+        for p_, b in self.preset_btns.items():
+            b.restyle("green" if p_ == self.preset else "wood")
+        self.cat_help.text = CAT_HELP.get(cid, "")
+        self._fill(options_for_mode(self.mode, cid) if cid != "all" else list(self.keys))
 
-    def show(self, key):
-        super().show(key)
-        self.cat = key
+    def show(self, key):                                # eski adla çağıranlar için
+        self.show_cat(key if key in self.cat_btns or key == "all" else (self.cats[0][0] if self.cats else "all"))
 
-    def _seed_row(self, add):
+    @property
+    def tab(self):
+        return getattr(self, "cat", None)
+
+    def _seed_refresh(self):
         st = self.seed_tools
         if st is None:
             return
-        sr = BoxLayout(size_hint_y=None, height=dp(44), spacing=dp(6))
-        if self.seed_lbl.parent is not None:
-            self.seed_lbl.parent.remove_widget(self.seed_lbl)
-        sr.add_widget(self.seed_lbl)
-        for ic, tx, fn in (("reload", "Rastgele Seed", st.random_seed),
-                           ("copy", "Paylaşım Kodu Kopyala", st.copy_share),
-                           ("sync", "Kodu Yapıştır", st.paste_share)):
-            b = IconButton(ic, tx, kind="wood", size_hint_x=0.6)
-            b.bind(on_release=lambda btn, f=fn: (f(), self._seed_refresh()))
-            sr.add_widget(b)
-        sr.search_text = "seed rastgele paylaşım kodu"
-        add(sr)
-        self._seed_refresh()
+        t_ = st.seed_in.text.strip()
+        self.seed_lbl.text = "Seed: [b]%s[/b]" % (t_[:24] if t_ else "rastgele")
 
     # ------------------------------------------------------------------ eylemler
     def _ok(self):
-        if self.mode == "custom" and self.values.get("base_mode") not in MODES:
-            self.msg_lbl.text = "Önce 5 moddan birini seç."
-            self.show("mode")
+        if self.mode == "custom" and self.values.get("base_mode") not in self.base_btns:
+            self.cat_help.text = "[color=ff9a88]Özelleştirilmiş dünya için önce 5 moddan birini seç.[/color]"
             return
         self.dismiss()
         self.on_done()
@@ -256,32 +289,21 @@ class WorldOptionsPanel(SidePanel):
         return out
 
     def pick_base(self, m):
-        """v1.0.0.3.5: modlar çoklu seçilir (en az biri). İlk seçilen dünyanın modu, diğerleri kurallara eklenir."""
+        """Modlar çoklu seçilir (en az biri). İlk seçilen dünyanın modu, diğerleri kurallara eklenir."""
         sel = self._selected_modes()
-        first = not sel
         if m in sel:
             if len(sel) == 1:
-                self.msg_lbl.text = "En az bir mod seçili kalmalı."
+                self.cat_help.text = "[color=ff9a88]En az bir mod seçili kalmalı.[/color]"
                 return
             sel.remove(m)
         else:
             sel.append(m)
         self.values["base_mode"] = sel[0]
         self.values["extra_modes"] = sel[1:]
-        self.msg_lbl.text = ""
         for k, b in self.base_btns.items():
             b.restyle("green" if k in sel else "wood")
-        if first:                                        # ilk seçimden sonra: dünya üretimi ayarları
-            nxt = next((c for c, _n, _i in self.TABS if c != "mode"), None)
-            if nxt:
-                self.show(nxt)
-
-    def _seed_refresh(self):
-        st = self.seed_tools
-        if st is None:
-            return
-        t_ = st.seed_in.text.strip()
-        self.seed_lbl.text = "Seed: [b]%s[/b]" % (t_[:24] if t_ else "rastgele")
+        names = " + ".join(MODES[x]["name"] for x in sel)
+        self.cat_help.text = "Kurallar [b]%s[/b] modundan gelir; aşağıdaki ayarlar dünyanın üretimini belirler." % names
 
     def apply_preset(self, pid):
         from game.modes import PRESETS
@@ -291,17 +313,14 @@ class WorldOptionsPanel(SidePanel):
             if k in allowed:
                 self.values[k] = v
         self.preset = pid
-        self.show(getattr(self, "cat", self.TABS[0][0]))
-
-    def show_cat(self, cid):
-        self.show(cid)
+        self.show_cat(getattr(self, "cat", self.cats[0][0] if self.cats else "all"))
 
     def _reset(self):
         for k in self.keys:
             d = CUSTOM_DEFAULTS[k]
             self.values[k] = list(d) if k in MULTI_KEYS else d
         self.preset = None
-        self.show(getattr(self, "cat", self.TABS[0][0]))
+        self.show_cat(getattr(self, "cat", self.cats[0][0] if self.cats else "all"))
 
 
 class WorldEditPanel(WoodModal):

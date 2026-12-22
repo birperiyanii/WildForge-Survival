@@ -763,6 +763,7 @@ class Tester(main.WildForgeApp):
         yield from self.T(cb["Market"])
         yield 0.7
         self.ok("Ana menü > Market (kayıtlı dünyalar)", sm.current == "enter" and self.enter.tab == "saved")
+        self.enter.tab = "new"                         # sonraki adımlar Yeni Dünya sekmesinden başlar
         self.goto("menu")
         yield 0.5
         q = find(self.menu, contains="Çıkış")
@@ -2835,16 +2836,24 @@ class Tester(main.WildForgeApp):
             yield from self.T(ob)
             yield 0.4
         self.ok("Meslekler > Odakla", ob is not None and len(g.prof["active"]) == a0 + 1)
-        # Anlaşmalar > Kabul Et
+        # Anlaşmalar > Kabul Et (önerilerin bazıları peşin mal ister; kabul edilebilen ilk öneri denenir)
         yield from self.T(cp.tab_btns["contracts"])
         yield 0.4
         k0 = len(g.trade["contracts"])
-        kb = find(cp.body, text="Kabul Et")
-        if kb is not None:
+        kbs = sorted([w for w in walk(cp.body) if getattr(w, "text", None) == "Kabul Et"], key=lambda w: -w.y)
+        tried = 0
+        for kb in kbs[:4]:
+            if kb.get_root_window() is None:
+                continue
+            tried += 1
             yield from self.T(kb)
             yield 0.5
-        self.ok("Anlaşmalar > Kabul Et", kb is None or len(g.trade["contracts"]) == k0 + 1,
-                "buton yok" if kb is None else "")
+            if len(g.trade["contracts"]) > k0:
+                break
+            kbs2 = sorted([w for w in walk(cp.body) if getattr(w, "text", None) == "Kabul Et"], key=lambda w: -w.y)
+            kbs[:] = kbs2
+        self.ok("Anlaşmalar > Kabul Et", not kbs or len(g.trade["contracts"]) == k0 + 1,
+                "denendi %d, mesaj: %s" % (tried, [m[0] for m in g.messages[-2:]]))
         # Eğitim > Eğitim Al
         yield from self.T(cp.tab_btns["train"])
         yield 0.4

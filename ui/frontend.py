@@ -638,10 +638,12 @@ class EnterScreen(Screen):
         from ui.panels6 import WorldOptionsPanel
         m = self.options.get("base_mode") if self.mode == "custom" else self.mode
         if m not in MODES or m == "custom":
-            self._custom()
+            # v1.0.0.3.7 (kullanıcı: iki panel aynı özelliği sunamaz): Oynanış Ayarları hiçbir zaman dünya üretimi
+            # penceresini açmaz; Özelleştirilmiş Dünya'da önce oyun modu seçilir.
+            self.status.text = "Oynanış ayarları için önce Özelleştirilmiş Dünya'da oyun modunu seç."
             return
         WorldOptionsPanel(self.options, lambda: self._pick(self.mode), mode=m, seed_tools=self,
-                          heading="Oynanış Ayarları: %s" % MODES[m]["name"].replace(" Hayatta Kalma", "").replace(" Keşif", "")).open()
+                          heading="Oynanış Ayarları — %s" % MODES[m]["name"]).open()
 
     def _custom(self):
         from ui.panels6 import WorldOptionsPanel

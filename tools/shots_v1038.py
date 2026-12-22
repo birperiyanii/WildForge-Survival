@@ -147,8 +147,13 @@ class V1038Shots(autoshot.ShotApp):
             yield extra
         if want("creative"):
             yield ("creative_game" + sfx, new_world(True), 2.5)
-            yield ("creative_panel" + sfx, lambda: gs.open_creative() if hasattr(gs, "open_creative") else None,
-                   1.2)
+            yield ("creative_panel" + sfx, lambda: gs.open_creative(), 1.2)
+            yield ("creative_tools" + sfx, lambda: [w.show("tools") for w in Window.children if hasattr(w, "tab_btns")
+                                                    and hasattr(w, "cplace")], 1.0)
+            yield ("creative_time" + sfx, lambda: [w.show("time") for w in Window.children if hasattr(w, "cplace")],
+                   1.0)
+            yield ("creative_search" + sfx, lambda: [setattr(w.search, "text", "taş") for w in Window.children
+                                                     if hasattr(w, "cplace")], 1.0)
             yield (None, close_all, 0.3)
 
 

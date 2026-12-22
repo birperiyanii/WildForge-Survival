@@ -22,6 +22,79 @@ from .hud import flat_button, TEXT_LIGHT
 from .panels import BasePanel
 from .sprites import ui_path
 
+
+_CUBES = {}
+
+
+def block_texture(tile_id):
+    """v1.0.0.3.8: zemin bloğunun izometrik küpü seçili doku paketindeki karodan çizilir (Klasik / Doğal dışındaki
+    paketlerde; onlarda hazır küp görseli kullanılır). Dönüş: Kivy dokusu ya da None."""
+    from kivy.graphics.texture import Texture
+    from . import sprites as S
+    pack = S._PACK or "klasik"
+    if pack.split("_")[0] in ("klasik", "dogal"):
+        return None
+    name = S.TILE_NAMES.get(tile_id)
+    key = (pack, name)
+    if key in _CUBES:
+        return _CUBES[key]
+    tex = None
+    try:
+        var = S._load_tiles().get(name)
+        if var:
+            rows = var[0]
+            n = len(rows)
+            W = 64
+            buf = bytearray(W * W * 4)
+
+            def put(px, py, u, v, shade):
+                ti = min(n - 1, max(0, int(v * n)))
+                tj = min(n - 1, max(0, int(u * n)))
+                row = rows[ti]
+                r_, g_, b_, a_ = row[tj * 4], row[tj * 4 + 1], row[tj * 4 + 2], row[tj * 4 + 3]
+                o = ((W - 1 - py) * W + px) * 4             # Kivy dokusu alttan üste
+                buf[o:o + 4] = bytes((int(r_ * shade), int(g_ * shade), int(b_ * shade), 255 if a_ else 0))
+
+            faces = (((2.0, 17.0), (30.0, -15.0), (30.0, 15.0), 1.0),      # üst: A, u yönü, v yönü, gölge
+                     ((2.0, 17.0), (30.0, 15.0), (0.0, 30.0), 0.78),
+                     ((32.0, 32.0), (30.0, -15.0), (0.0, 30.0), 0.6))
+            for py in range(W):
+                for px in range(W):
+                    for (ax, ay), (ux, uy), (vx, vy), sh in faces:
+                        det = ux * vy - uy * vx
+                        dx, dy = px + 0.5 - ax, py + 0.5 - ay
+                        u = (dx * vy - dy * vx) / det
+                        v = (ux * dy - uy * dx) / det
+                        if 0 <= u < 1 and 0 <= v < 1:
+                            put(px, py, u, v, sh)
+                            break
+            tex = Texture.create(size=(W, W), colorfmt="rgba")
+            tex.blit_buffer(bytes(buf), colorfmt="rgba", bufferfmt="ubyte")
+            tex.mag_filter = "nearest"
+    except Exception:
+        tex = None
+    _CUBES[key] = tex
+    return tex
+
+
+def block_image(icon, **kw):
+    tex = block_texture(icon)
+    if tex is not None:
+        return Image(texture=tex, allow_stretch=True, keep_ratio=True, **kw)
+    return Image(source=ui_path("cube_%s" % CR.BLOCK_NAMES.get(icon, "grass")), allow_stretch=True, keep_ratio=True,
+                 **kw)
+
+
+TAB_ICONS = {"inv": "bag", "tools": "hammer", "time": "sun2", "life": "paw", "gen": "dove"}
+CAT_ICONS = {"blocks": "cube", "build": "house", "furniture": "bed", "tools": "pickaxe", "weapons": "sword",
+             "armor": "helmet", "resources": "leaf", "minerals": "relic", "plants": "sprout", "farm": "seeds",
+             "food": "apple", "potions": "urn", "vehicles": "wave", "special": "sparkle", "creatures": "rabbit",
+             "mounts": "saddle", "npcs": "person", "nature": "pine", "structures": "flag"}
+CREAM_T = (0xF6 / 255., 0xEB / 255., 0xD7 / 255., 1)
+INK_T = (0x2E / 255., 0x1C / 255., 0x0E / 255., 1)
+
+
+
 TABS = (("inv", "Envanter"), ("tools", "Araçlar"), ("time", "Zaman ve Hava"), ("life", "Canlılar ve NPC"),
         ("gen", "Uçuş ve Geçmiş"))
 
@@ -91,8 +164,7 @@ class EntryTile(ButtonBehavior, BoxLayout):
             self._ln = Line(width=1.3)
         self.bind(pos=self._upd, size=self._upd)
         if kind == "tile":
-            im = Image(source=ui_path("cube_%s" % CR.BLOCK_NAMES.get(icon, "grass")), size_hint=(1, None),
-                       height=62 * k, allow_stretch=True, keep_ratio=True)
+            im = block_image(icon, size_hint=(1, None), height=62 * k)
         else:
             tex = entry_texture(sprites, kind, icon)
             im = Image(texture=tex, size_hint=(1, None), height=62 * k, allow_stretch=True, keep_ratio=True)
@@ -334,8 +406,7 @@ class CreativePanel(ModalView):
             return
         key, name, kind, icon = self.sel
         if kind == "tile":
-            im = Image(source=ui_path("cube_%s" % CR.BLOCK_NAMES.get(icon, "grass")), allow_stretch=True,
-                       size_hint_y=None, height=116 * k)
+            im = block_image(icon, size_hint_y=None, height=116 * k)
         else:
             tex = entry_texture(self.screen.app.sprites, kind, icon)
             if tex is not None:

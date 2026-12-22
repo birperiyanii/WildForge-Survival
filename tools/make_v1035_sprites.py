@@ -126,6 +126,9 @@ def main():
         f = filter_obj(k)
         f.save(os.path.join(OUT, k + ".png"))
         icon_of(f).save(os.path.join(OUT, "icon_%s.png" % k))
+    src = os.path.join(OUT, "ui_plank_green.png")          # ana menü Çıkış düğmesi için kırmızı levha
+    if os.path.exists(src):
+        _recolor(Image.open(src), -0.30, 1.05, 0.95).save(os.path.join(OUT, "ui_plank_red.png"))
     print("canlılar:", ", ".join(made))
     print("nesneler: crane, moss_filter, reed_filter, charcoal_filter (+ ikonlar)")
 

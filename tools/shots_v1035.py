@@ -1,0 +1,99 @@
+"""v1.0.0.3.5 ekran görüntüleri: ana menü (Devam Et, Başarımlar, İstatistikler, Çıkış), Başarımlar/İstatistikler,
+Yedekler, vinç penceresi, özel mağaralar ve yeni canlılar. Kullanım:
+  xvfb-run -s "-screen 0 1560x720x24" python tools/shots_v1035.py   ->  shots_v1035/"""
+import os
+import sys
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, ROOT)
+sys.path.insert(0, os.path.join(ROOT, "tools"))
+os.environ.setdefault("WF_SHOT_OUT", os.path.join(ROOT, "shots_v1035"))
+
+import autoshot  # noqa: E402
+from kivy.core.window import Window  # noqa: E402
+from kivy.uix.modalview import ModalView  # noqa: E402
+
+autoshot.OUT = os.environ["WF_SHOT_OUT"]
+os.makedirs(autoshot.OUT, exist_ok=True)
+main = autoshot.main
+
+
+class V1035Shots(autoshot.ShotApp):
+    def scenario(self):
+        gs = self.game_screen
+        state = {}
+        only = set(filter(None, os.environ.get("WF_ONLY", "").split(",")))
+
+        def want(name):
+            return not only or any(name.startswith(o) for o in only)
+
+        def close_all():
+            for w in list(Window.children):
+                if isinstance(w, ModalView):
+                    w.dismiss()
+            if gs.panel is not None:
+                gs.panel.dismiss()
+
+        def new_world(depth=0):
+            def f():
+                from game.config import TILE
+                g = main.Game(seed=12345, name="v1.0.0.3.5 Testi")
+                g.inventory.add("crane", 1)
+                g.inventory.add("moss_filter", 2)
+                g.inventory.add("rope", 6)
+                gs.start(g, None)
+                self.sm.current = "game"
+                state["g"] = g
+                if depth:
+                    p = g.player
+                    tx, ty = int(p.x // TILE), int(p.y // TILE)
+                    g.unlocked.update(range(1, depth + 1)) if hasattr(g, "unlocked") else None
+                    g.change_depth(depth, tx, ty, portal="crane")
+            return f
+
+        if want("menu"):
+            def menu():
+                self.goto("menu")
+                self.menu.on_pre_enter()
+            yield ("menu", menu, 1.2)
+
+            def rec(tab):
+                def f():
+                    close_all()
+                    from ui.records import RecordsPanel
+                    RecordsPanel(self, tab).open()
+                return f
+            yield ("records_ach", rec("ach"), 1.0)
+            yield ("records_stats", rec("stats"), 1.0)
+            yield (None, close_all, 0.3)
+        if want("game"):
+            yield ("game", new_world(), 2.5)
+
+            def crane():
+                g = state["g"]
+                from game.config import TILE
+                p = g.player
+                o = g.world.place("crane", int(p.x // TILE) + 1, int(p.y // TILE))
+                g.world.place("moss_filter", int(p.x // TILE) - 1, int(p.y // TILE))
+                from ui.pause import CranePanel
+                gs.open_panel(CranePanel(gs, o))
+            yield ("crane_panel", crane, 1.0)
+            yield (None, close_all, 0.3)
+        if want("cave"):
+            for d in (2, 3, 4):
+                yield ("cave_%d" % d, new_world(d), 3.0)
+
+        def backups():
+            close_all()
+            gs.save_game(quiet=True) if getattr(gs, "wid", None) else None
+            worlds = self.store.list()
+            if worlds:
+                from ui.records import BackupPanel
+                BackupPanel(self, worlds[0]).open()
+        if want("backup"):
+            yield ("backups", backups, 1.0)
+            yield (None, close_all, 0.3)
+
+
+if __name__ == "__main__":
+    V1035Shots().run()

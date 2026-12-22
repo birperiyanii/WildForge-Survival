@@ -207,6 +207,16 @@ class MenuButton(ButtonBehavior, Widget):
             self._bf.size = (self.badge.width - 2 * k, self.badge.height - 2 * k)
 
 
+def _platform():
+    from kivy.utils import platform
+    return platform
+
+
+def _has_plank(kind):
+    import os as _os
+    return _os.path.exists(ui_path("ui_plank_" + kind))
+
+
 class MenuScreen(Screen):
     """v0.5.1 ana menü — referans görsel (1280×800) birebir: logo + SURVIVAL şeridi, dört perçinli ahşap
     düğme, sağ altta sürüm. Öğeler görsel pikseliyle verilir ve ekrana tek ölçekle (ortalı) sığar."""
@@ -223,7 +233,9 @@ class MenuScreen(Screen):
         self.logo = Image(source=brand("logo"), allow_stretch=True, keep_ratio=True, size_hint=(None, None))
         self.logo.texture and setattr(self.logo.texture, "mag_filter", "nearest")
         self._put(self.logo, (273, 23, 734, 288))
+        self.btn_continue = None
         for i, (text, icon, fn, plank, badge) in enumerate((
+                ("Devam Et", "play2", lambda *a: self._continue(), "green", ""),     # v1.0.0.3.5 (v1.0.1 §5)
                 ("Giriş", "play", lambda *a: app.goto("enter"), "green", ""),
                 ("Çok Oyunculu", "globe2", lambda *a: app.goto("mp"), "blue", "Beta"),
                 ("Modlar", "book", lambda *a: app.open_mod_manager(), "wood", ""),
@@ -231,7 +243,20 @@ class MenuScreen(Screen):
                 ("Oyun Hakkında", "info2", lambda *a: app.goto("about"), "wood", ""))):
             b = MenuButton(icon, t(text), plank, badge, size_hint=(None, None))
             b.bind(on_release=fn)
-            self._put(b, (410, 329 + i * 82, 460, 72))
+            self._put(b, (410, 318 + i * 72, 460, 64))
+            if i == 0:
+                self.btn_continue = b
+        # v1.0.0.3.5 (v1.0.1 §5): Başarımlar, İstatistikler ve Çıkış (köşelerde küçük düğmeler)
+        for text, icon, fn, plank, rect in (
+                ("Başarımlar", "trophy", lambda *a: self._records("ach"), "wood", (24, 650, 210, 62)),
+                ("İstatistikler", "stats", lambda *a: self._records("stats"), "wood", (1046, 650, 210, 62)),
+                ("Çıkış", "exit", lambda *a: self._quit(), "red", (1046, 722, 210, 62))):
+            if text == "Çıkış" and _platform() == "ios":
+                continue                                  # iOS'ta uygulamalar kendini kapatmaz (Apple kuralı)
+            b = MenuButton(icon, t(text), plank if plank != "red" or _has_plank("red") else "wood",
+                           size_hint=(None, None))
+            b.bind(on_release=fn)
+            self._put(b, rect)
         # sikke marketi (v0.5.1'de onaylandı): menü sütununu bozmamak için sol alt köşede küçük düğme
         mk = MenuButton("store", "Market", "wood", size_hint=(None, None))
         mk.bind(on_release=lambda *a: app.open_market_menu())
@@ -239,8 +264,34 @@ class MenuScreen(Screen):
         self.ver = Label(text="Sürüm %s" % C.VERSION_LABEL, color=(0.85, 0.87, 0.78, 0.9), bold=True,
                          halign="right", valign="middle", size_hint=(None, None), outline_width=1,
                          outline_color=(0.1, 0.1, 0.05, 0.6))
-        self._put(self.ver, (1000, 762, 260, 26), 15)
+        self._put(self.ver, (1000, 14, 260, 26), 15)
         root.bind(pos=self._fit, size=self._fit)
+
+    # ------------------------------------------------------------ v1.0.0.3.5
+    def on_pre_enter(self, *a):
+        try:
+            worlds = self.app.store.list()
+        except Exception:
+            worlds = []
+        self._last = worlds[0] if worlds else None
+        b = self.btn_continue
+        if b is not None:
+            b.text = b.lbl.text = (t("Devam Et") + ": " + self._last["name"][:18]) if self._last else t("Devam Et")
+            b.disabled = self._last is None
+            b.opacity = 1.0 if self._last else 0.55
+
+    def _continue(self):
+        if getattr(self, "_last", None):
+            self.app.play_world(self._last["id"])
+        else:
+            self.app.goto("enter")
+
+    def _records(self, tab):
+        from ui.records import RecordsPanel
+        RecordsPanel(self.app, tab).open()
+
+    def _quit(self):
+        self.app.stop()
 
     def _put(self, w, rect, fs=None):
         self.root_fl.add_widget(w)

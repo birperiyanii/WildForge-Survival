@@ -68,6 +68,11 @@ class WorldStore:
     def save(self, wid, data):
         data = dict(data)
         data["saved_at"] = time.time()
+        try:                                              # v1.0.0.3.5: zaman damgalı yedek (en çok 10 dk'da bir)
+            from .backups import make_backup
+            make_backup(self, wid)
+        except OSError:
+            pass
         write_save(self.path(wid), data)
 
     def load(self, wid):
@@ -158,3 +163,5 @@ class WorldStore:
         for p in (self.path(wid), self.path(wid) + ".bak", self.path(wid) + ".tmp", self.cover_path(wid)):
             if os.path.exists(p):
                 os.remove(p)
+        from .backups import delete_all                   # v1.0.0.3.5: dünyanın yedekleri de silinir
+        delete_all(self, wid)

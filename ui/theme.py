@@ -87,6 +87,27 @@ class IconButton(ButtonBehavior, Widget):
                          halign="center", valign="middle")
         self.add_widget(self.lbl)
         self.bind(pos=self._lay, size=self._lay, font_scale=self._lay, state=self._state, text=self._text, icon=self._seticon)
+        self.bind(disabled=self._on_disabled)
+        _register_hover(self)
+
+    # ------------------------------------------------------------ v1.0.0.3.5 (v1.0.1 §7) düğme durumları
+    def _tint(self, rgba):
+        self._bgc.rgba = rgba
+
+    def _on_disabled(self, *a):
+        self._tint((0.55, 0.55, 0.55, 0.6) if self.disabled else (1, 1, 1, 1))
+        self.lbl.color = (0.75, 0.72, 0.66, 0.8) if self.disabled else CREAM
+
+    def set_hover(self, on):
+        if self.disabled or self.state == "down":
+            return
+        self._tint((1.12, 1.08, 0.95, 1) if on else (1, 1, 1, 1))
+
+    def flash(self, kind="success", dur=0.45):
+        """Başarılı (yeşil) ya da hatalı (kırmızı) işlem geri bildirimi; kısa süre sonra normale döner."""
+        from kivy.clock import Clock as _Clock
+        self._tint((0.65, 1.0, 0.65, 1) if kind == "success" else (1.0, 0.55, 0.5, 1))
+        _Clock.schedule_once(lambda dt: self._on_disabled(), dur)
 
     def _text(self, *a):
         self.lbl.text = self.text
@@ -293,3 +314,40 @@ def install_tap_focus():
 
     TextInput.on_touch_down = on_touch_down
     TextInput.on_touch_up = on_touch_up
+
+
+# ---------------------------------------------------------------------- v1.0.0.3.5 masaüstü: fare üstündeyken vurgu
+import weakref as _weakref
+_HOVER = _weakref.WeakSet()
+_HOVER_ON = {"bound": False, "last": None}
+
+
+def _register_hover(btn):
+    from kivy.utils import platform as _pf
+    if _pf in ("android", "ios"):
+        return
+    _HOVER.add(btn)
+    if not _HOVER_ON["bound"]:
+        from kivy.core.window import Window as _W
+        _W.bind(mouse_pos=_on_mouse)
+        _HOVER_ON["bound"] = True
+
+
+def _on_mouse(win, pos):
+    last = _HOVER_ON["last"]
+    last = last() if last is not None else None
+    if last is not None and last.get_root_window() is not None and last.collide_point(*last.to_widget(*pos)):
+        return
+    if last is not None:
+        last.set_hover(False)
+        _HOVER_ON["last"] = None
+    for b in list(_HOVER):
+        try:
+            if b.get_root_window() is None or b.opacity <= 0:
+                continue
+            if b.collide_point(*b.to_widget(*pos)):
+                b.set_hover(True)
+                _HOVER_ON["last"] = _weakref.ref(b)
+                return
+        except Exception:
+            continue

@@ -305,3 +305,45 @@ class SaveTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class SpacingAndAimTests(unittest.TestCase):
+    def test_structures_spaced(self):
+        import math
+        from game.world import World
+        w = World(1)
+        for cy in range(10, 22):
+            for cx in range(10, 22):
+                w.load_chunk(cx, cy)
+        pts = [(o["tx"], o["ty"]) for o in w.objects.values()
+               if o["kind"] in ("cave_entrance", "fire_shrine", "dig_site")]
+        self.assertTrue(pts)
+        for i, a in enumerate(pts):
+            for b in pts[i + 1:]:
+                self.assertGreaterEqual(math.hypot(a[0] - b[0], a[1] - b[1]), w.SITE_GAP)
+
+    def test_thrown_auto_aims_and_staff_uses_mana(self):
+        from game.entities import Animal
+        g = new_game()
+        g.update(0.05)
+        g.animals.animals.clear()
+        p = g.player
+        a = Animal("wolf", p.x, p.y + 120, g.rng)
+        g.animals.animals.append(a)
+        g.inventory.slots[g.hotbar_index] = ["throwing_knife", 5]
+        p.facing = (1.0, 0.0)
+        p.action_cd = 0
+        g.projectiles.clear()
+        g.try_weapon_attack()
+        pr = g.projectiles[-1]
+        self.assertGreater(pr["vy"], abs(pr["vx"]))
+        g.inventory.slots[g.hotbar_index] = ["crystal_staff", 1]
+        p.action_cd = 0
+        m0 = p.mana
+        g.try_weapon_attack()
+        self.assertLess(p.mana, m0)
+        p.mana = 2
+        p.action_cd = 0
+        g.projectiles.clear()
+        g.try_weapon_attack()
+        self.assertEqual(g.projectiles, [])

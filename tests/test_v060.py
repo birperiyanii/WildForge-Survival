@@ -40,7 +40,8 @@ class ModeRules(unittest.TestCase):
         g._die()
         self.assertFalse(g.game_over)
         self.assertTrue(g.respawn() is not False)
-        self.assertGreaterEqual(g.inventory.count("wood"), 5)
+        # v1.0.0.3.5: dünya korunur, eşyalar ölüm yerinde yerde bekler (Envanteri koru hilesi kapalı)
+        self.assertGreaterEqual(sum(d["n"] for d in g.world.drops if d["item"] == "wood"), 5)
         self.assertGreater(g.player.invuln, 0)              # kısa süreli hasar bağışıklığı
 
     def test_brutal_death_ends_run(self):

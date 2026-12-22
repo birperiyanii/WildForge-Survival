@@ -220,6 +220,10 @@ class TestEquipment(unittest.TestCase):
             g.interact()
             self.assertLess(wolf.hp, 999, wid)
         g = clear_game()
+        from game.v110 import enemies as _en                          # v1.1.0: kurt mermiden kaçabilir
+        _dodge = _en.PROFILES["wolf"].get("dodge")
+        _en.PROFILES["wolf"]["dodge"] = 0
+        self.addCleanup(_en.PROFILES["wolf"].__setitem__, "dodge", _dodge)
         for wid, ammo in (("wood_bow", "arrow"), ("steel_crossbow", "bolt"), ("crystal_staff", None)):
             equip_hand(g, wid)
             if ammo:
@@ -274,6 +278,9 @@ class TestEquipment(unittest.TestCase):
         p.invuln = 0
         st0 = g.health.stamina
         dur0 = g.equipment["offhand"][2]
+        if hasattr(g, "def110"):
+            g.def110["guard_t"] = 1.0          # v1.1.0: kalkanı kaldırdığın an mükemmel blok olur; burada normal blok
+
         p.damage(20, "Kurt saldırısı")
         self.assertLess(100 - p.health, plain * 0.4)
         self.assertLess(g.health.stamina, st0)
@@ -569,7 +576,8 @@ class TestCombat(unittest.TestCase):
         g.equip(idx)
         p.health, p.invuln = 100, 0
         p.damage(20, "Lav yanığı")
-        self.assertAlmostEqual(100 - p.health, 20 * 0.5, places=3)    # çevresel direnç
+        self.assertLessEqual(100 - p.health, 20 * 0.5 + 1e-6)          # çevresel direnç (v1.1.0 zırh malzemesi ek direnç verir)
+        self.assertGreater(100 - p.health, 0)
 
     def test_22_loot(self):
         g = clear_game()

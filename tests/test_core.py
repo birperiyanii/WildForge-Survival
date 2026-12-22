@@ -318,7 +318,9 @@ class TestGameplay(unittest.TestCase):
         self.assertEqual(g.death_cause, "Kurt saldırısı")
         g.respawn()
         self.assertFalse(g.dead)
-        self.assertEqual(g.inventory.count("wood"), 10)
+        # v1.0.0.3.5: "Envanteri koru" bir hile ve varsayılan kapalı: eşyalar ölüm yerine düşer
+        self.assertEqual(g.inventory.count("wood"), 0)
+        self.assertEqual(sum(d["n"] for d in g.world.drops if d["item"] == "wood"), 10)
         self.assertEqual((g.player.x, g.player.y), g.world.spawn_px)
 
 

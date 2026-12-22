@@ -38,11 +38,33 @@ def _f(c, a=1.0):
     return (c[0] / 255.0, c[1] / 255.0, c[2] / 255.0, a)
 
 
+HUD37 = ("health", "hunger", "thirst", "stamina", "mana", "air")
+
+
+def _hud37(key, empty):
+    """v1.0.0.3.7 (kullanıcı seçimi): 11×11 elle çizilmiş, kalın koyu hatlı simgeler (can, but, damla, şimşek,
+    yıldız, hava baloncuğu) assets/hud37/*.png."""
+    import os
+    from kivy.core.image import Image as CoreImage
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    p = os.path.join(root, "assets", "hud37", key + ("_empty" if empty else "") + ".png")
+    if not os.path.exists(p):
+        return None
+    tex = CoreImage(p).texture
+    tex.mag_filter = tex.min_filter = "nearest"
+    return tex
+
+
 def icon_texture(key, empty=False, col=None):
     """7×7 simge + 1 piksel koyu hat (9×9), en yakın komşu süzgeçli doku."""
     ck = (key, empty, col)
     if ck in _TEX:
         return _TEX[ck]
+    if key in HUD37 and not col:
+        tex = _hud37(key, empty)
+        if tex is not None:
+            _TEX[ck] = tex
+            return tex
     m = IC[key]
     base, hi, _dk = COL[key]
     if col:

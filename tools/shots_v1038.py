@@ -1,0 +1,148 @@
+"""v1.0.0.3.8 ekran görüntüleri: Renkler, Karakter, Çanta (Bilgi), Harita, Yaratıcı, Ayarlar, tema denemeleri.
+Kullanım: xvfb-run -s "-screen 0 1560x720x24" python tools/shots_v1038.py
+WF_ONLY=ad1,ad2 yalnız o adlarla başlayan adımlar; WF_THEME=gece birleşik mod (arayüz + doku) dener.
+Görüntüler shots_v1038/ klasörüne yazılır (WF_SHOT_OUT ile değişir)."""
+import os
+import sys
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, ROOT)
+sys.path.insert(0, os.path.join(ROOT, "tools"))
+os.environ.setdefault("WF_SHOT_OUT", os.path.join(ROOT, "shots_v1038"))
+
+import autoshot  # noqa: E402
+from kivy.core.window import Window  # noqa: E402
+from kivy.uix.modalview import ModalView  # noqa: E402
+
+autoshot.OUT = os.environ["WF_SHOT_OUT"]
+os.makedirs(autoshot.OUT, exist_ok=True)
+main = autoshot.main
+
+
+class V1038Shots(autoshot.ShotApp):
+    def build(self):
+        r = super().build()
+        th = os.environ.get("WF_THEME")
+        if th:
+            self.set_setting("ui_theme", th)
+            self.set_setting("texture_pack", th)
+        return r
+
+    def scenario(self):
+        gs = self.game_screen
+        state = {}
+        only = set(filter(None, os.environ.get("WF_ONLY", "").split(",")))
+        sfx = os.environ.get("WF_THEME", "")
+        sfx = ("_" + sfx) if sfx else ""
+
+        def want(name):
+            return not only or any(name.startswith(o) for o in only)
+
+        def close_all():
+            for w in list(Window.children):
+                if isinstance(w, ModalView):
+                    w.dismiss()
+            if gs.panel is not None:
+                gs.panel.dismiss()
+
+        def new_world(creative=False):
+            def f():
+                g = main.Game(seed=12345, name="Ekran Testi", mode="creative") if creative else \
+                    main.Game(seed=12345, name="Ekran Testi")
+                for iid, n in (("wood", 30), ("stone", 12), ("fiber", 10), ("bread", 3), ("stone_pickaxe", 1),
+                               ("sleeping_bag", 1)):
+                    try:
+                        g.inventory.add(iid, n)
+                    except Exception:
+                        pass
+                gs.start(g, None)
+                self.sm.current = "game"
+                state["g"] = g
+            return f
+
+        def char():
+            from ui.panels5 import CharacterPanel, ProfileScreen
+            CharacterPanel(ProfileScreen(self)).open()
+
+        def char_tab(tab, target=None):
+            def f():
+                for w in list(Window.children):
+                    if hasattr(w, "show_tab") and hasattr(w, "picker"):
+                        w.show_tab(tab)
+                        if target:
+                            w.set_target(target)
+                        if tab == "head" and target == "hair_c":
+                            w.picker.show_tab("spectrum")
+                        if tab == "cloth":
+                            w.picker.show_tab("sliders")
+            return f
+
+        def renkler(tab):
+            def f():
+                close_all()
+                from ui.colorpicker import RenklerPanel
+                p = RenklerPanel(color=(37, 83, 232, 255))
+                p.open()
+                p.picker.show_tab(tab)
+            return f
+
+        def settings(tab):
+            def f():
+                close_all()
+                self.open_settings(self.sm.current_screen)
+                for w in list(Window.children):
+                    if isinstance(w, ModalView) and hasattr(w, "show"):
+                        w.show(tab)
+            return f
+
+        yield ("menu" + sfx, lambda: None, 1.2)
+        if want("character"):
+            yield ("character_head" + sfx, char, 1.0)
+            yield ("character_hair_spectrum" + sfx, char_tab("head", "hair_c"), 0.6)
+            yield ("character_cloth" + sfx, char_tab("cloth", "shirt_c"), 0.6)
+            yield ("character_acc" + sfx, char_tab("acc"), 0.6)
+            yield (None, close_all, 0.3)
+        if want("settings"):
+            for tab in getattr(self, "settings_tabs", ("general", "video", "ui", "look", "sound", "access",
+                                                         "controls")):
+                yield ("settings_" + tab + sfx, settings(tab), 0.8)
+            yield (None, close_all, 0.3)
+        yield (None, lambda: self.goto("menu"), 0.3)
+        yield ("game" + sfx, new_world(), 2.5)
+        if want("renkler"):
+            for tab in ("grid", "spectrum", "sliders"):
+                yield ("renkler_" + tab + sfx, renkler(tab), 0.8)
+            yield (None, close_all, 0.3)
+        if want("inventory"):
+            def inv_info():
+                close_all()
+                p = main.InventoryPanel(gs)
+                gs.open_panel(p)
+                if hasattr(p, "show_info"):
+                    p.sel = ("inv", 0) if hasattr(p, "sel") else None
+                    try:
+                        p.select_slot(0)
+                    except Exception:
+                        pass
+            yield ("inventory" + sfx, lambda: gs.open_panel(main.InventoryPanel(gs)), 1.2)
+            yield (None, close_all, 0.3)
+        if want("map"):
+            yield ("map" + sfx, lambda: gs.open_panel(main.MapPanel(gs)), 1.2)
+            yield (None, close_all, 0.3)
+        if want("pause"):
+            yield ("pause" + sfx, lambda: gs.open_panel(main.PauseMenu(gs)), 1.0)
+            yield (None, close_all, 0.3)
+        if want("craft"):
+            yield ("craft" + sfx, lambda: gs.open_panel(main.CraftPanel(gs)), 1.0)
+            yield (None, close_all, 0.3)
+        for extra in getattr(self, "extra_steps", lambda s: ())(state):
+            yield extra
+        if want("creative"):
+            yield ("creative_game" + sfx, new_world(True), 2.5)
+            yield ("creative_panel" + sfx, lambda: gs.open_creative() if hasattr(gs, "open_creative") else None,
+                   1.2)
+            yield (None, close_all, 0.3)
+
+
+if __name__ == "__main__":
+    V1038Shots().run()

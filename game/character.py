@@ -44,6 +44,12 @@ START_ITEMS = (("explorer_compass", 1), ("fishing_rod", 1), ("bread", 3), ("torc
 NEW_LOOK_DEFAULTS = {"beard": "none", "eye_t": "curious", "pants": "trousers", "pose": "ready", "voice": "young",
                      "trait": "compass", "start_item": "explorer_compass"}
 
+# v1.0.0.3.8 Renkler seçici: hazır tonlara ek olarak her renk serbestçe seçilebilir. Özel renk "<anahtar>_rgb"
+# alanında "#RRGGBBAA" olarak tutulur (boş: hazır ton kullanılır). Değiştirilemez metin: varsayılan sözlük paylaşılsa da
+# güvenli, kayıt ve ağ için JSON'a uygun.
+RGB_KEYS = ("hair_c", "hat_c", "skin", "eyes", "shirt_c", "pants_c")
+NEW_LOOK_DEFAULTS.update({k + "_rgb": "" for k in RGB_KEYS})
+
 
 def register():
     if "explorer_compass" not in ITEMS:
@@ -78,12 +84,33 @@ def voice_clip(look, n):
     return "voice_%s_%d" % ((look or {}).get("voice", "young"), n % VOICE_CLIPS)
 
 
+def parse_rgb(h):
+    """"#RRGGBB" ya da "#RRGGBBAA" -> (r, g, b, a) 0..255; geçersizse None."""
+    h = (h or "").strip().lstrip("#") if isinstance(h, str) else ""
+    if len(h) not in (6, 8):
+        return None
+    try:
+        v = tuple(int(h[i:i + 2], 16) for i in range(0, len(h), 2))
+    except ValueError:
+        return None
+    return v if len(v) == 4 else v + (255,)
+
+
+def look_color(look, key, palette):
+    """Görünüm rengi (0..255): özel renk seçildiyse o (opaklıkla), yoksa hazır ton."""
+    c = parse_rgb((look or {}).get(key + "_rgb"))
+    if c is not None:
+        return c
+    return palette[(look or {}).get(key, 0) % len(palette)]
+
+
 def player_layers(look, d, f, colors):
-    """Karakter katmanları (çizim sırasıyla): [(sprite adı, renk ya da None)]. colors: (SKIN, HAIR, EYE, CLOTH)."""
+    """Karakter katmanları (çizim sırasıyla): [(sprite adı, renk ya da None)]. colors: (SKIN, HAIR, EYE, CLOTH).
+    Renk 3 (r, g, b) ya da özel renkte 4 (r, g, b, a) bileşenlidir."""
     SKIN, HAIR, EYE, CLOTH = colors
-    skin = SKIN[look["skin"] % len(SKIN)]
-    hair = HAIR[look["hair_c"] % len(HAIR)]
-    pants_c = CLOTH[look["pants_c"] % len(CLOTH)]
+    skin = look_color(look, "skin", SKIN)
+    hair = look_color(look, "hair_c", HAIR)
+    pants_c = look_color(look, "pants_c", CLOTH)
     layers = [("pc_body_%s_%d" % (d, f), skin)]
     if look.get("pants") == "shorts":
         layers += [("pc_legs_%s_%d" % (d, f), skin), ("pc_pants_shorts_%s_%d" % (d, f), pants_c)]
@@ -91,9 +118,9 @@ def player_layers(look, d, f, colors):
         layers.append(("pc_pants_%s_%d" % (d, f), pants_c))
     if look.get("acc") == "acc_cape" and d != "up":
         layers.insert(0, ("pc_acc_cape_%s" % d, None))
-    layers.append(("pc_shirt_%s_%s_%d" % (look["shirt"], d, f), CLOTH[look["shirt_c"] % len(CLOTH)]))
+    layers.append(("pc_shirt_%s_%s_%d" % (look["shirt"], d, f), look_color(look, "shirt_c", CLOTH)))
     layers.append(("pc_eyew_%s" % d, None))
-    layers.append(("pc_eye_%s" % d, EYE[look["eyes"] % len(EYE)]))
+    layers.append(("pc_eye_%s" % d, look_color(look, "eyes", EYE)))
     if d != "up":
         if look.get("eye_t", "curious") != "curious":
             layers.append(("pc_eyet_%s_%s" % (look["eye_t"], d), None))
@@ -103,7 +130,8 @@ def player_layers(look, d, f, colors):
     if look.get("acc") in ("acc_scarf", "acc_monocle") or (look.get("acc") == "acc_cape" and d == "up"):
         layers.append(("pc_%s_%s" % (look["acc"], d), None))
     if look.get("hat") and look["hat"] != "none":
-        hc = CLOTH[look.get("hat_c", 4) % len(CLOTH)] if look["hat"] in ("cap", "hood") else None
+        hc = look_color(dict(look, hat_c=look.get("hat_c", 4)), "hat_c", CLOTH) if look["hat"] in ("cap", "hood") \
+            else None
         layers.append(("pc_hat_%s_%s" % (look["hat"], d), hc))
     return layers
 

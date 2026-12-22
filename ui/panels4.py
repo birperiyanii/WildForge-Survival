@@ -67,7 +67,12 @@ class DialoguePanel(BasePanel):
         lay = g.lay_of(npc.d["vid"])
         head = BoxLayout(size_hint_y=None, height=dp(120), spacing=dp(12))
         tex = screen.sprites.tex.get("npc_%s_down_0" % npc.prof)
-        head.add_widget(tex_image(tex, (dp(64), dp(96))))
+        n_por = sum(1 for k in screen.sprites.tex if k.startswith("portrait_"))     # v1.0.0.3.6 fantezi portre
+        if n_por:
+            tex = screen.sprites.tex.get("portrait_%d" % (sum(map(ord, str(npc.d.get("id", npc.name)))) % n_por), tex)
+            head.add_widget(tex_image(tex, (dp(96), dp(96))))
+        else:
+            head.add_widget(tex_image(tex, (dp(64), dp(96))))
         info = BoxLayout(orientation="vertical", spacing=dp(2))
         comm = STYLES[lay["v"]["style"]].get("community")
         self.name_lbl = Label(text="[b]%s[/b]  ·  %s  ·  [color=c8e0a0]%s[/color]%s" % (

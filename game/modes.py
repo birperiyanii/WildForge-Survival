@@ -222,7 +222,7 @@ WORLDGEN_CATEGORIES = (
 BASE_MODES = ("infinite", "brutal", "peaceful", "apocalypse", "creative")
 # bir ayar o modda anlamsızsa gizlenir (mod kimliği korunur)
 HIDE_IN = {
-    "creative": {"difficulty", "needs_rate", "hunger_rate", "thirst_rate", "resources", "start_kit", "start_coins",
+    "creative": {"keep_inventory", "corpse_recover", "difficulty", "needs_rate", "hunger_rate", "thirst_rate", "resources", "start_kit", "start_coins",
                  "nights", "temp_effects", "hazards", "diseases", "boss_diff", "hostile_opt", "needs_opt"},
     "peaceful": {"difficulty", "boss_diff", "hostile_opt", "needs_opt", "needs_rate", "hunger_rate", "thirst_rate",
                  "temp_effects"},
@@ -277,8 +277,11 @@ WORLD_KEYS = tuple(k for k, _, _, _ in WORLD_CUSTOM)            # Özelleştiril
 EDIT_KEYS = ("difficulty", "needs_rate", "nights", "hostile_opt", "needs_opt",        # v1.0.0: + dünyayı bozmayan
              "creatures", "weather_freq", "seasons", "day_cycle", "time_speed", "bosses", "temp_effects",
              "hazards", "boss_diff", "tame_speed", "fire_spread", "tnt", "mob_loot", "natural_regen", "sleep_skip",
-             "instant_respawn", "friendly_fire", "keep_inventory", "corpse_recover",
+             "instant_respawn", "friendly_fire",
              "hunger_rate", "thirst_rate", "world_events", "diseases", "creative_survival")
+# v1.0.0.3.6 (kullanıcı): hileler yalnız dünya oluşturulmadan önce seçilir; kayıtlı dünyada değiştirilemez ve
+# Acımasız ile Yaratıcı modda hiç gösterilmez.
+CHEAT_KEYS = ("keep_inventory", "corpse_recover")
 
 
 def edit_keys_for(mode):

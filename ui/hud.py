@@ -159,8 +159,11 @@ class Bar(Widget):
 
     def __init__(self, color, **kw):
         super().__init__(**kw)
+        from .sprites import _theme_file
+        fr = _theme_file("ui_bar_frame")           # v1.0.0.3.6 Fantezi teması: Pixel UI pack 3 çerçevesi
+        self._themed = bool(fr)
         with self.canvas:
-            Color(0.08, 0.06, 0.05, 1)
+            Color(0.08, 0.06, 0.05, 0 if fr else 1)
             self._frame = Rectangle()
             Color(0.2, 0.16, 0.13, 1)
             self._bg = Rectangle()
@@ -168,6 +171,9 @@ class Bar(Widget):
             self._fill = Rectangle()
             Color(1, 1, 1, 0.22)
             self._shine = Rectangle()
+            if fr:
+                Color(1, 1, 1, 1)
+                self._bframe = BorderImage(source=fr, border=(3, 7, 3, 7))
         self.bind(pos=self._lay, size=self._lay, value=self._lay)
 
     def set_color(self, rgb):
@@ -176,6 +182,18 @@ class Bar(Widget):
     def _lay(self, *a):
         p = dp(2)
         self._frame.pos, self._frame.size = self.pos, self.size
+        if self._themed:
+            self._bframe.pos, self._bframe.size = self.pos, self.size
+            p = dp(3)
+            ix = dp(7)
+            self._bg.pos = (self.x + ix, self.y + p)
+            self._bg.size = (max(0, self.width - 2 * ix), self.height - 2 * p)
+            w = max(0.0, min(1.0, self.value)) * max(0, self.width - 2 * ix)
+            self._fill.pos = self._bg.pos
+            self._fill.size = (w, self.height - 2 * p)
+            self._shine.pos = (self.x + ix, self.top - p - dp(2))
+            self._shine.size = (w, dp(2))
+            return
         self._bg.pos = (self.x + p, self.y + p)
         self._bg.size = (self.width - 2 * p, self.height - 2 * p)
         w = max(0.0, min(1.0, self.value)) * (self.width - 2 * p)

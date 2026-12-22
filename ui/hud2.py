@@ -17,7 +17,8 @@ from ui.hud import Joystick
 from ui.sprites import ui_path, MAP_COLORS
 from ui.theme import CREAM, IconButton, outline_rect
 
-EDITABLE = ("joy", "act", "use", "block", "dodge", "hotbar", "msg", "journal", "pause",
+# v1.0.0.3.6: Kullan/Savun/Kaçın düğmeleri yok (tek eylem düğmesi), Günlük duraklatma menüsünde
+EDITABLE = ("joy", "act", "hotbar", "msg", "pause",
             "minimap", "coords", "mp", "clock", "chat", "pets", "creative", "buildbar")
 EDIT_NAMES = {"joy": "Hareket", "act": "Vur / Topla", "use": "Kullan", "block": "Savun", "dodge": "Kaçın",
               "build": "İnşa Et", "bag": "Çanta", "hotbar": "Hızlı erişim + Çanta", "msg": "Mesaj kutusu",
@@ -25,8 +26,8 @@ EDIT_NAMES = {"joy": "Hareket", "act": "Vur / Topla", "use": "Kullan", "block": 
               "coords": "Koordinatlar", "mp": "Çok oyunculu", "clock": "Gün / saat / biyom", "chat": "Sohbet",
               "pets": "Evcil hayvanlar", "stats": "Göstergeler", "creative": "Yaratıcı menü",
               "buildbar": "İnşa çubuğu"}
-HIDEABLE = ("msg", "journal", "pause", "minimap", "coords", "mp", "clock", "chat", "pets", "creative",
-            "use", "block", "dodge", "hotbar", "act", "stats")     # v0.4.1: yön çubuğu dışında hepsi
+HIDEABLE = ("msg", "pause", "minimap", "coords", "mp", "clock", "chat", "pets", "creative",
+            "hotbar", "act", "stats")     # v0.4.1: yön çubuğu dışında hepsi
 BASE_SIZE = {"joy": 0.34, "act": 0.27, "use": 0.185, "block": 0.155, "dodge": 0.155,
              "build": 0.135, "bag": 0.135}       # ekran yüksekliğinin kesri (kare/yuvarlak)
 BOX_SIZE = {"msg": (0.95, 0.14), "equip": (0.25, 0.085), "journal": (0.25, 0.085), "pause": (0.085, 0.085),

@@ -45,6 +45,25 @@ NEW_ITEMS = {
     "heatstone_charm": {"name": "Ateştaşı Tılsımı", "cat": "accessory", "sub": "charm", "slot": "charm", "stack": 1,
                         "props": {"res_heat": 0.35}, "rarity": 1, "value": 45,
                         "desc": "Sıcağa ve lav yanığına karşı %35 direnç."},
+    # ek istek: canı, açlığı, susuzluğu, hızı ve manayı kalıcı artıran ekipmanlar + suda sınırsız nefes
+    "life_heart_brooch": {"name": "Yaşam Kalbi Broşu", "cat": "accessory", "sub": "brooch", "slot": "brooch",
+                          "stack": 1, "props": {"max_health": 30}, "rarity": 2, "value": 120,
+                          "desc": "Takılıyken en yüksek can +30."},
+    "satiety_belt": {"name": "Tokluk Kemeri", "cat": "accessory", "sub": "belt", "slot": "belt", "stack": 1,
+                     "props": {"hunger_save": 0.35}, "rarity": 2, "value": 90,
+                     "desc": "Takılıyken açlık %35 daha yavaş azalır."},
+    "dew_necklace": {"name": "Çiy Kolyesi", "cat": "accessory", "sub": "neck", "slot": "neck", "stack": 1,
+                     "props": {"thirst_save": 0.35}, "rarity": 2, "value": 90,
+                     "desc": "Takılıyken susuzluk %35 daha yavaş azalır."},
+    "wind_cape": {"name": "Rüzgâr Pelerini", "cat": "accessory", "sub": "cape", "slot": "cape", "stack": 1,
+                  "props": {"move": 0.15}, "rarity": 2, "value": 100,
+                  "desc": "Takılıyken yürüme hızı %15 artar."},
+    "mana_ring": {"name": "Mana Yüzüğü", "cat": "accessory", "sub": "ring", "slot": "ring", "stack": 1,
+                  "props": {"max_mana": 50, "mana_regen": 0.5}, "rarity": 2, "value": 120,
+                  "desc": "Takılıyken en yüksek mana +50, mana %50 daha hızlı dolar."},
+    "sea_breath_bracelet": {"name": "Deniz Nefesi Bilekliği", "cat": "accessory", "sub": "wrist", "slot": "wrist",
+                            "stack": 1, "props": {"water_breath": 1}, "rarity": 3, "value": 150,
+                            "desc": "Takılıyken suyun altında nefesin hiç azalmaz."},
     "terrarium": {"name": "Teraryum", "cat": "placeable", "stack": 5, "place": "terrarium", "value": 12,
                   "desc": "Canlı sergi alanı: kavanozdaki canlıyı seçip Kullan ile içine bırak. Ev konforunda "
                           "dekorasyon sayılır."},
@@ -66,6 +85,13 @@ NEW_RECIPES = (
     ("v1036_bug_net", "bug_net", {"wood": 2, "fiber": 4, "rope": 1}, "workbench", 2.0, 1),
     ("v1036_terrarium", "terrarium", {"wood": 6, "sand": 8, "moss": 2}, "workbench", 3.0, 1),
     ("v1036_heatstone_charm", "heatstone_charm", {"heatstone": 4, "obsidian": 1, "rope": 1}, "workbench", 4.0, 1),
+    ("v1036_life_heart", "life_heart_brooch", {"heartwood": 1, "ruby": 1, "gold_ingot": 1}, "jewelry", 8.0, 1),
+    ("v1036_satiety_belt", "satiety_belt", {"leather": 3, "golden_leaf": 2, "rope": 1}, "leather_bench", 6.0, 1),
+    ("v1036_dew_necklace", "dew_necklace", {"lotus_flower": 1, "silver_ingot": 1, "sapphire": 1}, "jewelry", 8.0, 1),
+    ("v1036_wind_cape", "wind_cape", {"cloth": 3, "sky_petal": 2, "feather": 4}, "loom", 6.0, 1),
+    ("v1036_mana_ring", "mana_ring", {"amethyst": 2, "gold_ingot": 1, "crystal_shard": 2}, "jewelry", 8.0, 1),
+    ("v1036_sea_breath", "sea_breath_bracelet", {"edelweiss_flower": 1, "lotus_flower": 2, "silver_ingot": 2},
+     "jewelry", 10.0, 1),
 )
 
 # ------------------------------------------------------------------ canlı: Magma Tazısı (saldırgan volkan canlısı)
@@ -83,7 +109,8 @@ WORK_FX = {"smith": (1.0, 0.7, 0.25), "carpenter": (0.7, 0.55, 0.35), "miner": (
            "farmer": (0.55, 0.42, 0.28), "cook": (0.9, 0.9, 0.9), "glow_sage": (0.5, 0.9, 1.0)}
 
 _REGISTERED = []
-STATION_OUT = 8        # v1.0.0.3.6: istasyon çıktı bölmesi (yuva)
+STATION_OUT = 8           # v1.0.0.3.6: istasyon çıktı bölmesi (yuva)
+BREATH_MAX = 100.0        # nefes (10 baloncuk)
 
 
 # v1.0.0.3.6 (cihaz testi: "her biyomda farklı bitkiler var ama toplayınca hepsi aynı ürün geliyor"):
@@ -134,6 +161,20 @@ def _plant_products():
         g = list(ITEMS[base].get("group") or [base])
         g += [i for i in ids if i not in g]
         ITEMS[base]["group"] = g
+
+
+def armor_durability(g):
+    """Kuşanılan zırh parçalarının (kalkan dahil) toplam kalan / en yüksek dayanıklılığı (HUD zırh barı, Sağlık)."""
+    cur = mx = 0.0
+    for slot, it in (getattr(g, "equipment", None) or {}).items():
+        if not it:
+            continue
+        info = ITEMS.get(it[0], {})
+        if info.get("cat") != "armor" or not info.get("durability"):
+            continue
+        mx += info["durability"]
+        cur += max(0.0, it[2] if len(it) > 2 else info["durability"])
+    return int(cur), int(mx)
 
 
 def register():
@@ -230,6 +271,47 @@ class V1036Mixin:
     def player_collides(self, px, py, r):
         return self.world.collides(px, py, r, swim=True)
 
+    # ------------------------------------------------------------ nefes (v1.0.0.3.6 ek istek)
+    def breath_drain(self, li):
+        """Saniyede nefes kaybı. Su, bataklık ve zehirli suda: derin 6, orta 3; sığda yalnız yorgunken (enerji
+        bitince yüzüstü düşersin) 5. Su Nefesi takısıyla 0."""
+        if li is None or self.stat("water_breath") > 0:
+            return 0.0
+        grp, d, spec = li
+        if grp == "lava":
+            return 0.0
+        if d >= 3:
+            return 6.0
+        if d == 2:
+            return 3.0
+        return 5.0 if self.health.stamina <= 0.5 else 0.0
+
+    def _breath_tick(self, dt, li, needs):
+        p = self.player
+        if not hasattr(p, "breath"):
+            p.breath = BREATH_MAX
+        drain = self.breath_drain(li) if needs else 0.0
+        if drain > 0:
+            p.breath = max(0.0, p.breath - drain * dt)
+            if p.breath <= 0:
+                t = self.__dict__.get("_drown_t", 0.0) + dt
+                if t >= 0.5:
+                    t = 0.0
+                    p.damage(self.hazard(L.DROWN_DMG * 0.5), L.DROWN_CAUSE)
+                    self.fx("splash", p.x, p.y + 10, 0.5)
+                self._drown_t = t
+                if "drown" not in self._warned:
+                    self._warned.add("drown")
+                    self.msg("Nefesin bitti, boğuluyorsun! Hemen kıyıya çık.", 2.5)
+            elif p.breath < 30 and "breath_low" not in self._warned:
+                self._warned.add("breath_low")
+                self.msg("Nefesin azalıyor.", 1.8)
+        else:
+            p.breath = min(BREATH_MAX, p.breath + 30.0 * dt)
+            if p.breath > 60:
+                self._warned.discard("drown")
+                self._warned.discard("breath_low")
+
     def _liquid_tick(self, dt):
         """Her kare: sıvının içindeyken hız dışındaki bütün etkiler; lav kenarındaki sıcaklık (eski davranış)."""
         if self.dead:
@@ -239,6 +321,7 @@ class V1036Mixin:
         needs = self.rules["needs"]
         li = self.liquid_here()
         st = self.__dict__.setdefault("_liq", {"key": None, "t": 0.0, "snd": 0.0, "pz": 0.0, "seen": []})
+        self._breath_tick(dt, li, needs)
         if li is None:
             st["key"] = None
             st["pz"] = max(0.0, st["pz"] - dt)
@@ -269,13 +352,6 @@ class V1036Mixin:
         if grp == "water":
             if d >= 3 or w.tile_at(int(p.x // TILE), int(p.y // TILE)) not in (L.WATER,):
                 h.wet = min(100.0, h.wet + 12.0 * dt)       # derin suda da ıslanılır (sağlık modülü sığı sayar)
-            if needs and d >= 3 and h.stamina <= 0.5 and tick:
-                p.damage(self.hazard(L.DROWN_DMG * 0.5), L.DROWN_CAUSE)
-                if "drown" not in self._warned:
-                    self._warned.add("drown")
-                    self.msg("Boğuluyorsun! Hemen kıyıya yüz.", 2.5)
-            elif h.stamina > 10:
-                self._warned.discard("drown")
             fl = w.river_flow(int(p.x // TILE), int(p.y // TILE)) if hasattr(w, "river_flow") else None
             if fl is not None:                               # nehir akıntısı yokuş aşağı sürükler
                 nx = p.x + fl[0] * L.CURRENT_SPEED * dt
@@ -320,9 +396,9 @@ class V1036Mixin:
     def _liquid_text(self, grp, d, needs):
         nm = L.describe(grp, d)
         if grp == "water":
-            eff = ("yürüyebilirsin, ıslanırsın" if d == 1 else
-                   "yüzüyorsun: yavaşsın, enerji harcarsın" if d == 2 else
-                   "derin yüzme: enerji biterse boğulursun")
+            eff = ("yürüyebilirsin, ıslanırsın; enerjin biterse burada da boğulabilirsin" if d == 1 else
+                   "yüzüyorsun: yavaşsın, enerji ve nefes harcarsın" if d == 2 else
+                   "derin yüzme: nefesin hızla azalır, biterse boğulursun")
         elif grp == "marsh":
             eff = "çamurlu ve bulanık; çok yavaşlatır, hastalık bulaştırabilir"
         elif grp == "lava":
@@ -432,6 +508,25 @@ class V1036Mixin:
 
     def v1036_second(self):
         self.pet_area_tick()
+        self.apply_gear_maxes()
+
+    # ---------------------------------------------------------------- kalıcı artış ekipmanları (ek istek)
+    def base_max_health(self):
+        sk = self.skill_rank("hardy") if hasattr(self, "skill_rank") else 0
+        return 100.0 + 10.0 * sk + self.stat("max_health")
+
+    def apply_gear_maxes(self):
+        """Mana Yüzüğü: en yüksek mana ve dolma hızı. (Can, Yaşam Kalbi ile sağlık modülünde hesaplanır.)"""
+        p = self.player
+        if p is None:
+            return
+        sk = self.skill_rank("arcane") if hasattr(self, "skill_rank") else 0
+        p.max_mana = 100.0 + 20.0 * sk + self.stat("max_mana")
+        regen = self.stat("mana_regen")
+        if regen and p.mana < p.max_mana:
+            p.mana = min(p.max_mana, p.mana + 1.2 * regen)
+        p.mana = min(p.mana, p.max_mana)
+        self.health.effects = self.health._effects()
 
     # ---------------------------------------------------------------- ray eğimi
     def rail_slope(self, r):
@@ -650,14 +745,34 @@ def install(Game):
             setattr(Game, name, fn)
     # lav kontrolü artık bütün sıvıları yönetir
     Game._lava_check = V1036Mixin._liquid_tick
+    from .v1036_packs import install as _packs_install     # paketlerdeki yeni eşyalar (av, olta, ağaç, araçlar)
 
     _old_try = Game.try_weapon_attack
 
-    def try_weapon_attack(self):
+    def held_staff_spell(self):
+        """v1.0.0.3.6: Büyü düğmesi ve büyü yuvası düğmeleri ekrandan kalktı. Elde bir asa varken tek eylem düğmesi
+        1. hızlı yuvadaki büyüyü yapar. (v1.0.0.3.7'nin asa sistemi bu yöntemi değiştirip her asanın kendi büyüsünü
+        döndürür.) Dönüş: büyü kimliği ya da asa yoksa / yuva boşsa None."""
+        it, _s = self.weapon()
+        if not it or ITEMS[it].get("sub") != "staff" or not hasattr(self, "spellbook"):
+            return None
+        sid = self.spellbook["slots"][0]
+        return sid if sid is not None and self.knows_spell(sid) else None
+
+    def try_weapon_attack(self, *a, **kw):
         if self.try_catch():
             return True
-        return _old_try(self)
+        sid = self.held_staff_spell()
+        if sid is not None:
+            self.cast_spell(sid=sid)
+            return True                                      # bekleme / mana mesajı da bir dokunuşu karşılar
+        it, _s = self.weapon()
+        if it and ITEMS[it].get("sub") == "staff" and "staff_slot_hint" not in self._warned:
+            self._warned.add("staff_slot_hint")
+            self.msg("Asayla büyü yapmak için Büyü Kitabı'nda 1. hızlı yuvaya bir büyü koy.", 3)
+        return _old_try(self, *a, **kw)
     Game.try_weapon_attack = try_weapon_attack
+    Game.held_staff_spell = held_staff_spell
 
     _old_nat = Game._interact_nature
 
@@ -723,6 +838,9 @@ def install(Game):
         self.v1036_second()
         return r
     Game._v050_second = _v050_second
+    _packs_install(Game)
+    from game.v1036_shield import install as _shield_install
+    _shield_install(Game)
 
 
 def _max_queue():

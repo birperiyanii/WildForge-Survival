@@ -79,6 +79,9 @@ class Bar(Widget):
         self._l.pos, self._l.size = (x + b, y + h - b - 4 * k), (fw, 4 * k)
 
 
+from game.v1036 import armor_durability   # noqa: E402  (v1.0.0.3.6 zırh barı ile ortak)
+
+
 class HealthPanel(RefPanel):
     REF_W, REF_H = 1280.0, 800.0
     DW, DH = 954.0, 700.0
@@ -100,18 +103,24 @@ class HealthPanel(RefPanel):
 
         # ---- TEMEL DEĞERLER
         section("TEMEL DEĞERLER", 126, 229)
+        # v1.0.0.3.6 (ek istek): mana ve zırh dayanıklılığı da burada
+        arm, arm_mx = armor_durability(g)
         core = (("heart", "Sağlık", p.health, p.max_health, "7e231c", "D9534F", "d83a3a"),
                 ("meat", "Açlık", p.hunger, 100, "6e3818", "E08A3C", "e8862e"),
                 ("drop", "Susuzluk", p.thirst, 100, "1f4f7e", "4A90D9", "3d8ee0"),
-                ("bolt", "Enerji", h.stamina, 100, "6e4c14", "E0B038", "f2c53a"))
+                ("bolt", "Enerji", h.stamina, 100, "6e4c14", "E0B038", "f2c53a"),
+                ("sparkle", "Mana", getattr(p, "mana", 0), getattr(p, "max_mana", 100), "2e1f5e", "8A6AE0",
+                 "7b5cf0"),
+                ("shield", "Zırh", arm, arm_mx, "33363c", "A8B0BC", "b8c2d0"))
         self.cards = {}
         for i, (ic, name, v, mx, fill, edge, col) in enumerate(core):
-            x = 36 + i * 224
-            put(Card(fill, edge), (x, 165, 209, 85))
-            put(Icon(ic), (x + 14, 177, 26, 26))
-            put(text_label(name), (x + 46, 175, 150, 30), 21)
-            put(Bar(col, v / float(mx or 1)), (x + 14, 210, 181, 28))
-            lb = put(text_label("%d / %d" % (v, mx), halign="center"), (x + 14, 210, 181, 28), 17)
+            x = 36 + i * 147.5
+            put(Card(fill, edge), (x, 165, 138, 85))
+            put(Icon(ic), (x + 10, 177, 24, 24))
+            put(text_label(name), (x + 38, 175, 98, 30), 18)
+            put(Bar(col, v / float(mx or 1) if mx else 0.0), (x + 10, 210, 118, 28))
+            lb = put(text_label(("%d / %d" % (v, mx)) if mx else "Zırh yok", halign="center"),
+                     (x + 10, 210, 118, 28), 15)
             self.cards[name] = lb
 
         # ---- VÜCUT VE ORTAM

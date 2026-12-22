@@ -18,7 +18,11 @@ _GROUPS = {
     "weather": ("rain", "thunder", "storm"),
     "music": ("music_day", "music_night", "music_cave", "music_apoc", "music_menu", "music_calm"),
 }
+_GROUPS["sfx_ui"] = ("ui_cozy_click", "ui_cozy_click2", "ui_cozy_confirm", "ui_cozy_back", "ui_cozy_open",
+                     "ui_cozy_close", "ui_cozy_toggle_on", "ui_cozy_toggle_off", "ui_cozy_tab", "ui_cozy_error",
+                     "ui_cozy_success", "ui_cozy_reward", "ui_cozy_coin", "ui_cozy_levelup", "ui_cozy_notify")
 CHANNEL_OF = {snd: ch for ch, names in _GROUPS.items() for snd in names}
+CHANNEL_OF.update({n: "sfx" for n in _GROUPS.pop("sfx_ui")})      # v1.0.0.3.6 arayüz sesleri: Ses efektleri
 EFFECT_CHANNELS = {"blocks", "hostile", "friendly", "players"}      # Ses efektleri bunları da etkiler
 
 CAPTIONS = {

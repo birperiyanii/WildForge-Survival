@@ -48,6 +48,9 @@ class SkillMixin:
         d["xp"] += n
         if level_of(d["xp"]) > before:
             self.msg("Seviye %d! Yetenek puanı kazandın (Duraklat > Yetenekler)." % level_of(d["xp"]), 3.5)
+            p = self.player
+            if p is not None and hasattr(self, "fx"):          # v1.0.0.3.6 kanat efekti
+                self.fx("wings", p.x, p.y + 6, 1.8)
 
     def learn_skill(self, sid):
         if sid not in SKILLS or self.skill_rank(sid) >= MAX_RANK or self.skill_points() <= 0:
@@ -62,8 +65,9 @@ class SkillMixin:
         p = self.player
         if p is None:
             return
-        p.max_health = 100.0 + 10.0 * self.skill_rank("hardy")
-        p.max_mana = 100.0 + 20.0 * self.skill_rank("arcane")
+        gear = hasattr(self, "equipment")                    # v1.0.0.3.6 ekipman katkısı (kurulum bitince)
+        p.max_health = 100.0 + 10.0 * self.skill_rank("hardy") + (self.stat("max_health") if gear else 0.0)
+        p.max_mana = 100.0 + 20.0 * self.skill_rank("arcane") + (self.stat("max_mana") if gear else 0.0)
         p.health = min(p.health, p.max_health)
         p.mana = min(getattr(p, "mana", p.max_mana), p.max_mana)
 

@@ -178,7 +178,8 @@ class BuildBar(FloatLayout):
         self.b_ok.bind(on_release=self._confirm)
         self.b_rm = BarButton("pickaxe", "Kaldır")
         self.b_rm.bind(on_release=self._toggle_remove)
-        self.b_exit = BarButton("exit", "Çık", kind="red")
+        # v1.0.0.3.6 (kullanıcı): İnşa paneli aç/kapa; aynı "İnşa" düğmesine dokununca kapanır
+        self.b_exit = BarButton("build", "İnşa", kind="red")
         self.b_exit.bind(on_release=lambda *a: self.screen.toggle_build(False))
         self.b_mat = BarButton("leaf", "Malzeme")                    # v1.0.0: odun türü (Oto, Odun, Çam, ...)
         self.b_mat.bind(on_release=lambda *a: (self._game().build_cycle_wood(), setattr(self, "_sig", None)))

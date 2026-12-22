@@ -414,7 +414,7 @@ def register():
                    "props": dict(s.get("res", {})), "sockets": s.get("sockets", 0), "req": s.get("req", 0),
                    "repair": {EQ.MATERIALS[s["mat"]]["ingot"] if s.get("mat") in EQ.MATERIALS else "wood": 1},
                    "rarity": 1 if s.get("res") else 0, "value": 25,
-                   "desc": s.get("desc") or "Savun düğmesiyle saldırıları engeller (%%%d)." % int(s["block"] * 100)})
+                   "desc": s.get("desc") or "Takılıyken saldırıları kendiliğinden engeller (%%%d)." % int(s["block"] * 100)})
         _recipe("a_" + iid, iid, s["needs"], s["st"], 5.0)
     # --- zırh setleri
     for sid, (nm, cls, defm, dur, tier, mat_main, mat_extra, st, per, rar) in NEW_ARMOR_SETS.items():

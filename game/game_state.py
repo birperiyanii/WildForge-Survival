@@ -267,7 +267,7 @@ class Game(ActorMixin, CombatV110, CombatMixin, BossMixin, UndergroundMixin, Pet
         self.floaters.append([x, y, text, 1.2])
 
     FX_DUR = {"dust": 0.45, "heal": 0.8, "magic": 0.45, "splash": 0.6, "explosion": 0.7, "slash": 0.18,
-              "fire": 0.6, "wind": 0.9, "fog": 2.4}
+              "fire": 0.6, "wind": 0.9, "fog": 2.4, "wings": 1.1}
 
     def fx(self, kind, x, y, scale=1.0):
         """Kullanıcının efekt sayfasından 6 karelik animasyon (yalnız görsel; oyun durumunu etkilemez)."""

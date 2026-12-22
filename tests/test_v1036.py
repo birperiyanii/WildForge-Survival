@@ -83,13 +83,16 @@ class Liquids(unittest.TestCase):
             g.update(1 / 30.0, 0, 0)
         self.assertTrue(g.health.has("poison"))
 
-    def test_drowning_when_stamina_gone(self):
+    def test_drowning_when_breath_gone(self):
         g = Game(seed=3)
         pool(g, DEEP, 3)
-        g.health.stamina = 0.0
         hp = g.player.health
+        for _ in range(30):
+            g.update(1 / 30.0, 0, 0)
+        self.assertLess(g.player.breath, 100.0)               # derin suda nefes azalır
+        self.assertEqual(g.player.health, hp)
+        g.player.breath = 0.5
         for _ in range(40):
-            g.health.stamina = 0.0
             g.update(1 / 30.0, 0, 0)
         self.assertLess(g.player.health, hp)
         self.assertEqual(g.player.last_damage, L.DROWN_CAUSE)
@@ -438,3 +441,259 @@ class DeviceBugs(unittest.TestCase):
             src = f.read()
         self.assertNotIn("self.chunk_tex.clear()       # arazi değiştiyse", src)
         self.assertIn("_stale_tex", src)
+
+
+class ExtraRequests(unittest.TestCase):
+    """Kullanıcının 03:33 ek istekleri ve Fantezi görünümü."""
+
+    def test_shallow_water_drowning_when_exhausted(self):
+        g = Game(seed=3)
+        pool(g, WATER, 3)
+        tx, ty = int(g.player.x // TILE), int(g.player.y // TILE)
+        for dy in range(-3, 4):                         # hepsi sığ olsun: tek sıra
+            for dx in range(-3, 4):
+                if (dx, dy) != (0, 0):
+                    g.world.set_tile(tx + dx, ty + dy, GRASS)
+        self.assertEqual(L.depth_at(g.world, tx, ty), 1)
+        for _ in range(20):
+            g.update(1 / 30.0, 0, 0)
+        self.assertEqual(g.player.breath, 100.0)               # dinçken sığ suda nefes azalmaz
+        for _ in range(20):
+            g.health.stamina = 0.0
+            g.update(1 / 30.0, 0, 0)
+        self.assertLess(g.player.breath, 100.0)                # yorgunken sığ suda da boğulabilirsin
+
+    def test_sea_breath_bracelet(self):
+        g = Game(seed=3)
+        pool(g, DEEP, 3)
+        g.equipment["wrist"] = ["sea_breath_bracelet", 1]
+        for _ in range(60):
+            g.update(1 / 30.0, 0, 0)
+        self.assertEqual(g.player.breath, 100.0)
+
+    def test_boost_accessories(self):
+        g = Game(seed=4)
+        p = g.player
+        for iid, slot in (("life_heart_brooch", "brooch"), ("satiety_belt", "belt"), ("dew_necklace", "neck"),
+                          ("wind_cape", "cape"), ("mana_ring", "ring1")):
+            self.assertIn(iid, ITEMS)
+            self.assertTrue(any(r["out"] == iid for r in g.recipes), iid)
+        h0 = g.health.effects["hunger"]
+        m0 = g.move_bonus() if hasattr(g, "move_bonus") else 0
+        g.equipment["brooch"] = ["life_heart_brooch", 1]
+        g.equipment["belt"] = ["satiety_belt", 1]
+        g.equipment["neck"] = ["dew_necklace", 1]
+        g.equipment["cape"] = ["wind_cape", 1]
+        g.equipment["ring1"] = ["mana_ring", 1]
+        g.apply_gear_maxes()
+        g.update(1 / 30.0, 0, 0)
+        self.assertEqual(p.max_health, 130.0)
+        self.assertEqual(p.max_mana, 150.0)
+        self.assertLess(g.health.effects["hunger"], h0)
+        self.assertLess(g.health.effects["thirst"], 1.0)
+        self.assertGreater(g.stat("move"), 0.1)
+
+    def test_armor_durability_for_hud(self):
+        from game.v1036 import armor_durability
+        g = Game(seed=4)
+        self.assertEqual(armor_durability(g), (0, 0))
+        mx = ITEMS["iron_chest"]["durability"]
+        g.equipment["chest"] = ["iron_chest", 1, mx // 2]
+        cur, m = armor_durability(g)
+        self.assertEqual(m, mx)
+        self.assertEqual(cur, mx // 2)
+
+    def test_cheats_only_at_world_creation(self):
+        from game.modes import EDIT_KEYS, options_for_mode, CHEAT_KEYS
+        for k in CHEAT_KEYS:
+            self.assertNotIn(k, EDIT_KEYS)
+            self.assertIn(k, options_for_mode("infinite"))
+            self.assertNotIn(k, options_for_mode("brutal"))
+            self.assertNotIn(k, options_for_mode("creative"))
+
+    def test_fantasy_pack_and_theme_files(self):
+        from ui.sprites import TEXTURE_STYLES, UI_THEMES, COMBOS
+        self.assertIn("fantezi", dict(TEXTURE_STYLES))
+        self.assertIn("fantezi", dict(UI_THEMES))
+        self.assertTrue(any(c[0] == "fantezi" for c in COMBOS))
+        pk = os.path.join(ROOT, "assets", "packs", "fantezi")
+        th = os.path.join(ROOT, "assets", "themes", "fantezi")
+        n = len([f for f in os.listdir(pk) if f.startswith("icon_")])
+        self.assertGreater(n, 550)
+        for nm in ("ui_panel", "ui_btn", "ui_btn_down", "ui_slot", "ui_slot_sel", "ui_pause_frame", "hud_health"):
+            self.assertTrue(os.path.exists(os.path.join(th, nm + ".png")), nm)
+        for nm in ("hud_armor_full", "hud_armor_half", "hud_armor_empty", "hud_breath", "hud_breath_empty"):
+            self.assertTrue(os.path.exists(os.path.join(SPR, nm + ".png")), nm)
+        snd = os.path.join(ROOT, "assets", "sounds")
+        self.assertTrue(os.path.exists(os.path.join(snd, "ui_cozy_click.wav")))
+
+
+class PackItems(unittest.TestCase):
+    """Paketlerde olup oyunda olmayan nesneler: her birinin kaydı, ikonu, kaynağı ve işi."""
+
+    def test_all_registered_with_icons_and_source(self):
+        from game import v1036_packs as P
+        from game.archaeology import SITES
+        from game.map_markers import CAMP_LOOT
+        g = Game(seed=11)
+        made = set(r["out"] for r in g.recipes)
+        hunt = set(i for t in P.HUNT_EXTRA.values() for i, _, _ in t)
+        nat = set(i for t in P.NATURE_EXTRA.values() for i, _, _ in t)
+        sea = set(i for t in P.SEA_LOOT.values() for i, _ in t)
+        site = set(i for s in SITES.values() for i in s["loot"])
+        camp = set(x[0] for x in CAMP_LOOT)
+        for iid in list(P.PACK_ITEMS) + list(P.VALUABLES):
+            self.assertIn(iid, ITEMS)
+            self.assertTrue(os.path.exists(os.path.join(ROOT, "assets", "packs", "fantezi", "icon_%s.png" % iid)), iid)
+            self.assertTrue(os.path.exists(os.path.join(SPR, "icon_%s.png" % iid)), iid)
+            self.assertTrue(iid in made | hunt | nat | sea | site | camp | {"chest_key"}, "kaynağı yok: " + iid)  # anahtar kilitlerken verilir
+
+    def test_hunt_extra_and_knife(self):
+        g = Game(seed=12)
+        from game.entities import SPECS
+
+        class A:
+            kind, x, y, age = "bear", g.player.x, g.player.y, "adult"
+        got = {}
+        old = g.drop_items
+        g.drop_items = lambda d, x, y: [got.__setitem__(k, got.get(k, 0) + n) for k, n in d.items()]
+        for _ in range(40):
+            g._loot_animal(A())
+        g.drop_items = old
+        self.assertGreater(got.get("bone", 0), 20)
+        self.assertGreater(got.get("claw", 0), 10)
+        self.assertIn("bear", SPECS)
+
+    def test_telescope_grapple_watch_sack(self):
+        g = Game(seed=13)
+        p = g.player
+        g.inventory.slots[0] = ["telescope", 1, 30]
+        n0 = len(g.world.explored)
+        self.assertTrue(g.use_slot(0))
+        self.assertGreater(len(g.world.explored), n0)
+        g.inventory.slots[1] = ["gold_sack", 1]
+        c0 = g.inventory.count("coin")
+        self.assertTrue(g.use_slot(1))
+        self.assertGreaterEqual(g.inventory.count("coin") - c0, 15)
+        g.inventory.slots[2] = ["pocket_watch", 1]
+        self.assertTrue(g.use_slot(2))
+        # kanca: önü boş açık alanda ileri çeker
+        tx, ty = int(p.x // TILE), int(p.y // TILE)
+        for dx in range(0, 9):
+            for dy in (-1, 0, 1):
+                g.world.set_tile(tx + dx, ty + dy, GRASS)
+                o = g.world.obj_at(tx + dx, ty + dy)
+                if o:
+                    g.world.remove_object(o) if hasattr(g.world, "remove_object") else None
+        p.x, p.y = (tx + .5) * TILE, (ty + .5) * TILE
+        p.facing = (1, 0)
+        g.inventory.slots[3] = ["grappling_hook", 1, 40]
+        x0 = p.x
+        g.use_slot(3)
+        self.assertGreater(p.x - x0, TILE * 2)
+
+    def test_foods_and_recipes(self):
+        g = Game(seed=14)
+        for rid in ("p36_cheese", "p36_cake", "p36_sushi", "p36_katana", "p36_backpack", "p36_telescope",
+                    "p36_grapple", "p36_bone_arrow", "p36_first_aid", "p36_pearl_necklace"):
+            self.assertIn(rid, g.recipe_by_id)
+        self.assertEqual(ITEMS["full_canteen"]["returns"], "canteen")
+        self.assertEqual(ITEMS["big_backpack"]["bag_slots"], 36)
+        from game.v110 import arms as AR
+        self.assertIn("bone_arrow", AR.AMMO_FAMILIES["arrow"])
+
+    def test_fantasy_fx_frames(self):
+        for k in ("magic", "heal", "slash", "fire", "splash", "explosion", "dust"):
+            for i in range(6):
+                self.assertTrue(os.path.exists(os.path.join(ROOT, "assets", "packs", "fantezi", "fxa_%s_%d.png" % (k, i))))
+        for i in range(6):
+            self.assertTrue(os.path.exists(os.path.join(SPR, "fxa_wings_%d.png" % i)))
+
+    def test_padlock_and_key(self):
+        g = Game(seed=15)
+        p = g.player
+        tx, ty = g.front_tile()
+        g.inventory.slots[0] = ["chest", 1]
+        g.hotbar_index = 0
+        g.world.set_tile(tx, ty, GRASS)
+        o = g.world.obj_at(tx, ty)
+        if o:
+            g.world.remove_object(o)
+        self.assertTrue(g.place_selected() if hasattr(g, "place_selected") else g.try_place())
+        chest = g.world.obj_at(tx, ty)
+        self.assertEqual(chest["kind"], "chest")
+        g.inventory.slots[1] = ["padlock", 1]
+        self.assertTrue(g.use_slot(1))
+        self.assertTrue(chest.get("lock"))
+        self.assertEqual(g.inventory.count("chest_key"), 1)
+        g.inventory.remove("chest_key", 1)
+        g._interact_object(chest)
+        self.assertIsNone(g.open_chest)
+        g.give({"chest_key": 1})
+        g._interact_object(chest)
+        self.assertIs(g.open_chest, chest)
+        self.assertIn("lock", g.world.to_save()["placed"][-1])
+
+
+class MapLayout(unittest.TestCase):
+    """Harita penceresinin kalıcı düzeni: bölgeler tasarım alanının içinde ve birbiriyle çakışmıyor."""
+
+    def test_regions(self):
+        import ast                                   # pencere açmadan: sınıf sabitleri kaynaktan okunur
+        src = ast.parse(open(os.path.join(ROOT, "ui", "panels2.py"), encoding="utf-8").read())
+        cls = next(n for n in src.body if isinstance(n, ast.ClassDef) and n.name == "MapPanel")
+        consts = {}
+        for n in cls.body:
+            if isinstance(n, ast.Assign):
+                for t in n.targets:
+                    if isinstance(t, ast.Name):
+                        try:
+                            consts[t.id] = ast.literal_eval(n.value)
+                        except ValueError:
+                            pass
+                    elif isinstance(t, ast.Tuple):
+                        for e, v in zip(t.elts, n.value.elts):
+                            consts[e.id] = ast.literal_eval(v)
+        M = type("M", (), consts)
+        regs = [M.R_VIEW, M.R_SIDE, M.R_BOTTOM]
+        for x, y, w, h in regs:
+            self.assertTrue(0 <= x and x + w <= M.DW and 70 <= y and y + h <= M.DH - 20, (x, y, w, h))
+        for i, a in enumerate(regs):
+            for b in regs[i + 1:]:
+                self.assertFalse(a[0] < b[0] + b[2] and b[0] < a[0] + a[2] and a[1] < b[1] + b[3] and
+                                 b[1] < a[1] + a[3], (a, b))
+        # işaret listesi yan sütuna sığar
+        self.assertLessEqual(M.R_SIDE[1] + 220 + len(M.LEGEND) * 29, M.R_SIDE[1] + M.R_SIDE[3])
+        for ic, _, _ in M.LEGEND:
+            self.assertTrue(os.path.exists(os.path.join(SPR, "ui_ic_%s.png" % ic)), ic)
+        for ic in M.KIND_ICONS.values():
+            self.assertTrue(os.path.exists(os.path.join(SPR, "ui_ic_%s.png" % ic)), ic)
+
+
+class ScreenButtons(unittest.TestCase):
+    """v1.0.0.3.6: tek eylem düğmesi; asa eldeyken 1. hızlı yuvadaki büyü; kalkan kendiliğinden savunur."""
+
+    def test_staff_casts_first_slot(self):
+        g = Game(seed=31)
+        g.inventory.slots[0] = ["crystal_staff", 1, 200]
+        g.hotbar_index = 0
+        self.assertIsNone(g.held_staff_spell())                 # yuva boş: eski asa saldırısı
+        g.spellbook["known"]["fireball"] = 1.0
+        g.spellbook["slots"][0] = "fireball"
+        self.assertEqual(g.held_staff_spell(), "fireball")
+        p = g.player
+        p.mana = p.max_mana
+        m0 = p.mana
+        self.assertTrue(g.try_weapon_attack())
+        self.assertLess(p.mana, m0)
+        g.inventory.slots[0] = ["stone_sword", 1, 50] if "stone_sword" in ITEMS else ["wood", 1]
+        self.assertIsNone(g.held_staff_spell())
+
+    def test_passive_shield(self):
+        g = Game(seed=32)
+        plain = g.mitigate_damage(20.0, "Kurt saldırısı")
+        g.equipment["offhand"] = ["wood_shield", 1, 80]
+        blocked = g.mitigate_damage(20.0, "Kurt saldırısı")
+        self.assertLess(blocked, plain)
+        self.assertFalse(g.blocking)                              # yürüme yavaşlamaz, düğme gerekmez
+

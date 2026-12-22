@@ -76,7 +76,7 @@ def kill_all_near(g):
 
 class TestCrafting(unittest.TestCase):
     def test_01_stations_placeable(self):
-        self.assertEqual(len(STATION_DEFS), 12)
+        self.assertEqual(len(STATION_DEFS), 13)    # v1.0.0.3.7: + Asa Tezgâhı
         g = clear_game()
         kinds = [k for k in STATION_DEFS if k != "workbench"]
         for k in kinds:
@@ -203,7 +203,7 @@ class TestCrafting(unittest.TestCase):
 class TestEquipment(unittest.TestCase):
     def test_07_all_weapon_types(self):
         subs = {ITEMS[i]["sub"] for i in ITEMS if ITEMS[i]["cat"] == "weapon" and ITEMS[i].get("sub")}
-        self.assertTrue({"sword", "war_axe", "dagger", "spear", "hammer", "bow", "crossbow", "staff"} <= subs)
+        self.assertTrue({"sword", "war_axe", "dagger", "spear", "hammer", "bow", "crossbow", "spell_staff"} <= subs)  # v1.0.0.3.6 asalar büyü yapar
         self.assertLess(ITEMS["steel_dagger"]["cd"], ITEMS["steel_sword"]["cd"])
         self.assertLess(ITEMS["steel_sword"]["cd"], ITEMS["steel_war_axe"]["cd"])
         self.assertGreater(ITEMS["steel_spear"]["reach"], ITEMS["steel_sword"]["reach"])

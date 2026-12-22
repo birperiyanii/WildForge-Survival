@@ -78,10 +78,14 @@ class CraftPanel(RefPanel):
             extra.append(("Malzeme Kutusu", lambda *a: (g.creative_supply(), b.refresh())))
         if self.station in self.FORGE:
             extra.append(("Geliştir / Tamir", lambda *a: self._forge()))
-        for i, (txt, fn) in enumerate(extra[:1]):
+        if self.station == "staff_bench":                     # v1.0.0.3.6 Usta Asa'nın büyüsü
+            extra.append(("Usta Asa Büyüsü", lambda *a: self._master_staff()))
+        self.btn_extra = None
+        for i, (txt, fn) in enumerate(extra[-1:]):
             rect = (898, 588, 240, 36) if self.sobj is None else (898, 648, 240, 36)
-            eb = put(PButton("green", "anvil", txt, 18, 26), rect)
+            eb = put(PButton("green", "anvil" if self.station != "staff_bench" else "sparkle", txt, 18, 26), rect)
             eb.bind(on_release=fn)
+            self.btn_extra = eb
         self.btn_close = self.put_close()
         self.btn_make = b.btn_make
         self._qsig = None
@@ -271,6 +275,10 @@ class CraftPanel(RefPanel):
         self.dismiss()
         from .panels3 import ForgePanel
         Clock.schedule_once(lambda dt: screen.open_panel(ForgePanel(screen, st)), 0.05)
+
+    def _master_staff(self):
+        from .staffui import MasterStaffPanel
+        MasterStaffPanel(self.screen).open()
 
     def refresh(self):
         self.browser.refresh()

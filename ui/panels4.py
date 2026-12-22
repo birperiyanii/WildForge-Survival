@@ -3,6 +3,7 @@ yardımcı yetenekler, binek, çanta, isim). Bütün düğmeler tek dokunuşla �
 
 from kivy.clock import Clock
 from kivy.metrics import dp, sp
+from kivy.uix.anchorlayout import AnchorLayout
 from kivy.uix.boxlayout import BoxLayout
 from kivy.uix.gridlayout import GridLayout
 from kivy.uix.image import Image
@@ -139,58 +140,140 @@ class DialoguePanel(BasePanel):
 
 
 # ======================================================================================= ticaret
+class _BuySlot(SlotView):
+    """v1.0.0.3.7: tüccarın satılık eşyası; çanta yuvasıyla aynı boy, sol üstte fiyatı."""
+
+    def __init__(self, sprites, index=0, **kw):
+        super().__init__(sprites, index=index, **kw)
+        self.price_lbl = Label(font_size=sp(10), bold=True, halign="left", valign="top", color=(1, 0.86, 0.35, 1),
+                               outline_width=2, outline_color=(0, 0, 0, 1))
+        self.add_widget(self.price_lbl)
+
+    def _layout(self, *a):
+        super()._layout(*a)
+        if hasattr(self, "price_lbl"):
+            self.price_lbl.pos = (self.x + dp(4), self.y)
+            self.price_lbl.size = (self.width - dp(4), self.height - dp(2))
+            self.price_lbl.text_size = self.price_lbl.size
+
+
 class TradePanel(BasePanel):
+    """v1.0.0.3.7 düzeni: iki eşit sütun. Solda tüccarın satılık eşyaları, sağda çanta; ikisi aynı yuva boyu ve
+    aralığında, kendi sütununda ortalı. Altlarında hizalı Satın Al / Sat düğmeleri, en altta takas satırı."""
+
+    COLS = 9
+    ROWS = 5
+
     def __init__(self, screen, npc, **kw):
-        kw.setdefault("size_hint", (0.94, 0.94))
+        kw.setdefault("size_hint", (0.94, None))
         super().__init__(screen, **kw)
         self.npc = npc
-        self.root_box.padding = (dp(16), dp(10))
-        head = BoxLayout(size_hint_y=None, height=dp(36))
+        self.root_box.padding = (dp(18), dp(10), dp(18), dp(12))
+        self.root_box.spacing = dp(6)
+        head = BoxLayout(size_hint_y=None, height=dp(36), padding=(0, 0, dp(46), 0))
         head.add_widget(title_label("Ticaret · %s (%s)" % (npc.name, PROFS[npc.prof]["name"])))
-        self.money = Label(markup=True, font_size=sp(15), size_hint_x=None, width=dp(260), color=TEXT_LIGHT)
+        self.money = Label(markup=True, font_size=sp(15), size_hint_x=None, width=dp(250), color=TEXT_LIGHT)
         head.add_widget(self.money)
         self.root_box.add_widget(head)
         self.info = Label(markup=True, font_size=sp(13), size_hint_y=None, height=dp(22), color=(0.9, 0.85, 0.7, 1))
         self.root_box.add_widget(self.info)
-        body = BoxLayout(spacing=dp(10))
-        left = BoxLayout(orientation="vertical", spacing=dp(4))
-        left.add_widget(Label(text="[b]Satın Al[/b]", markup=True, size_hint_y=None, height=dp(22), color=GOLD_TXT))
-        self.buy_sv = ScrollView()
-        left.add_widget(self.buy_sv)
-        left.add_widget(Label(text="[b]Takas[/b]", markup=True, size_hint_y=None, height=dp(22), color=GOLD_TXT))
-        self.barter_box = GridLayout(cols=1, size_hint_y=None, spacing=dp(4))
-        self.barter_box.bind(minimum_height=self.barter_box.setter("height"))
-        left.add_widget(self.barter_box)
-        body.add_widget(left)
-        right = BoxLayout(orientation="vertical", spacing=dp(4))
-        right.add_widget(Label(text="[b]Sat (çantandan seç)[/b]", markup=True, size_hint_y=None, height=dp(22),
-                               color=GOLD_TXT))
-        self.grid = GridLayout(cols=9, spacing=dp(7), padding=(dp(2), dp(4)))   # v1.0.0.3.7: yuvalar aralıklı
-        self.slots = []
-        for i in range(self.game.inventory.size):
-            s = SlotView(screen.sprites, index=i)
-            s.bind(on_release=self._pick)
-            self.grid.add_widget(s)
-            self.slots.append(s)
-        right.add_widget(self.grid)
-        row = BoxLayout(size_hint_y=None, height=dp(46), spacing=dp(6))
+        self.gap = dp(18)
+        self.body = BoxLayout(spacing=self.gap, size_hint_y=None)
+        self.cols_ = []
+        self.buy_grid = GridLayout(cols=self.COLS, size_hint=(None, None))
+        self.grid = GridLayout(cols=self.COLS, size_hint=(None, None))
+        self.buy_btn = flat_button("Satın Al", style="green", font_size=sp(14), size_hint_y=None, height=dp(44),
+                                   disabled=True)
+        self.buy_btn.bind(on_release=lambda *a: self._buy(self.bsel) if self.bsel is not None else None)
         self.sell1 = flat_button("1 Sat", style="green", font_size=sp(14))
         self.sell1.bind(on_release=lambda *a: self._sell(1))
         self.sell_all = flat_button("Hepsini Sat", style="green", font_size=sp(14))
         self.sell_all.bind(on_release=lambda *a: self._sell(999))
-        row.add_widget(self.sell1)
-        row.add_widget(self.sell_all)
-        right.add_widget(row)
-        body.add_widget(right)
-        self.root_box.add_widget(body)
-        talk = flat_button("Konuşmaya dön", style="wood")
+        sell_row = BoxLayout(size_hint_y=None, height=dp(44), spacing=dp(8))
+        sell_row.add_widget(self.sell1)
+        sell_row.add_widget(self.sell_all)
+        for title, grid, bottom in (("Satın Al (tüccarın eşyaları)", self.buy_grid, self.buy_btn),
+                                    ("Sat (çantandan seç)", self.grid, sell_row)):
+            col = BoxLayout(orientation="vertical", spacing=dp(6))
+            col.add_widget(Label(text="[b]%s[/b]" % title, markup=True, size_hint_y=None, height=dp(22),
+                                 color=GOLD_TXT))
+            holder = AnchorLayout(anchor_x="center", anchor_y="top", size_hint_y=None)
+            holder.add_widget(grid)
+            col.add_widget(holder)
+            brow = AnchorLayout(anchor_x="center", anchor_y="top", size_hint_y=None, height=dp(44))
+            bottom.size_hint_x = None
+            brow.add_widget(bottom)
+            col.add_widget(brow)
+            self.cols_.append((col, holder, grid, bottom))
+            self.body.add_widget(col)
+        self.root_box.add_widget(self.body)
+        self.slots = []
+        for i in range(self.game.inventory.size):
+            sv = SlotView(screen.sprites, index=i)
+            sv.bind(on_release=self._pick)
+            self.grid.add_widget(sv)
+            self.slots.append(sv)
+        self.buy_slots = []
+        # takas: tek, tam genişlikte satır
+        self.barter_row = BoxLayout(size_hint_y=None, height=dp(40), spacing=dp(8))
+        self.barter_row.add_widget(Label(text="[b]Takas[/b]", markup=True, size_hint_x=None, width=dp(70),
+                                         color=GOLD_TXT))
+        self.barter_box = BoxLayout(spacing=dp(8))
+        self.barter_row.add_widget(self.barter_box)
+        self.root_box.add_widget(self.barter_row)
+        talk = flat_button("Konuşmaya dön", style="wood", size_hint_x=None, width=dp(200), font_size=sp(14))
         talk.bind(on_release=lambda *a: swap_panel(self, lambda: DialoguePanel(self.screen, self.npc)))
-        self.root_box.add_widget(self.close_row([talk]))
+        self.barter_row.add_widget(talk)
+        self.corner_close()
         self.sel = None
+        self.bsel = None
+        from kivy.core.window import Window
+        Window.bind(size=self._fit)
+        self.bind(on_dismiss=lambda *a: Window.unbind(size=self._fit))
         self.refresh()
+        self._fit()
+
+    def _fit(self, *a):
+        """Yuva boyu: iki sütuna ve ekran yüksekliğine sığan en büyük ortak boy (en fazla 60 dp)."""
+        from kivy.core.window import Window
+        W, H = Window.size
+        pw = W * self.size_hint_x
+        sp_ = dp(7)
+        rb = self.root_box
+        col_w = (pw - rb.padding[0] - rb.padding[2] - self.gap) / 2.0
+        by_w = (col_w - dp(8) - (self.COLS - 1) * sp_) / self.COLS
+        limit = H * 0.95
+        # yükseklik = dolgu + başlık + bilgi + gövde (etiket + ızgara + düğme) + takas satırı + aralıklar
+        fixed = (rb.padding[1] + rb.padding[3] + dp(36) + dp(22) + dp(40) + 3 * rb.spacing
+                 + dp(22) + dp(44) + 2 * dp(6) + dp(16))
+        by_h = (limit - fixed - (self.ROWS - 1) * sp_) / self.ROWS
+        s = max(dp(26), min(dp(60), by_w, by_h))
+        gw = self.COLS * s + (self.COLS - 1) * sp_
+        holder = None
+        for col, holder, grid, bottom in self.cols_:
+            n = len(grid.children)
+            r = max(1, -(-n // self.COLS))
+            grid.spacing = sp_
+            grid.size = (gw, r * s + (r - 1) * sp_)
+            for c in grid.children:
+                c.size_hint = (None, None)
+                c.size = (s, s)
+            holder.height = max(self.ROWS, r) * s + (max(self.ROWS, r) - 1) * sp_
+            bottom.width = gw
+        # iki ızgara: kenarlardan ve birbirinden eşit boşluk
+        free = max(0.0, pw - rb.padding[0] - rb.padding[2] - 2 * gw)
+        g3 = free / 3.0
+        self.body.padding = (g3, 0, g3, 0)
+        self.body.spacing = g3
+        for col, _h, _g, _b in self.cols_:
+            col.size_hint_x = None
+            col.width = gw
+        self.body.height = dp(22) + dp(6) + holder.height + dp(6) + dp(44)
+        self.height = min(limit, fixed - dp(22) - dp(44) - 2 * dp(6) + self.body.height)
 
     def _pick(self, slot):
         self.sel = slot.index
+        self.bsel = None
         self.refresh()
 
     def _sell(self, n):
@@ -201,6 +284,17 @@ class TradePanel(BasePanel):
         self.info.text = msg
         if not self.game.inventory.slots[self.sel]:
             self.sel = None
+        self.refresh()
+
+    def _pick_buy(self, slot):
+        stock = self.npc.d.get("stock") or []
+        if slot.index < len(stock) and stock[slot.index][1] > 0:
+            self.bsel = slot.index
+            self.sel = None
+            it = stock[slot.index][0]
+            self.info.text = "%s: tanesi %d Sikke (stok %d)" % (
+                ITEMS[it]["name"], buy_price(it, self.game.vstates[self.npc.d["vid"]]["level"], self.npc.d["friend"]),
+                stock[slot.index][1])
         self.refresh()
 
     def _buy(self, idx):
@@ -227,27 +321,45 @@ class TradePanel(BasePanel):
                 self.info.text = "%s: tanesi %d Sikke" % (ITEMS[it]["name"], sell_price(d, it))
             else:
                 self.info.text = "%s bunu satın almıyor." % self.npc.name
-        box = GridLayout(cols=1, size_hint_y=None, spacing=dp(4))
-        box.bind(minimum_height=box.setter("height"))
-        for i, (it, left) in enumerate(d.get("stock") or []):
-            row = BoxLayout(size_hint_y=None, height=dp(44), spacing=dp(6))
-            row.add_widget(tex_image(self.screen.sprites.icon(it), (dp(36), dp(36))))
-            row.add_widget(wrap_label("%s  [color=a0a0a0](%d)[/color]" % (ITEMS[it]["name"], left), 14))
+        stock = d.get("stock") or []
+        need = max(self.COLS * self.ROWS, len(stock))
+        while len(self.buy_slots) < need:
+            bs = _BuySlot(self.screen.sprites, index=len(self.buy_slots))
+            bs.bind(on_release=self._pick_buy)
+            self.buy_grid.add_widget(bs)
+            self.buy_slots.append(bs)
+        if self.bsel is not None and (self.bsel >= len(stock) or stock[self.bsel][1] <= 0):
+            self.bsel = None
+        for bs in self.buy_slots:
+            k = bs.index
+            if k < len(stock):
+                it, left = stock[k]
+                bs.set([it, max(1, left)] if left > 0 else [it, 1], selected=(k == self.bsel))
+                bs.count_lbl.text = str(left)
+                bs.price_lbl.text = "%d" % buy_price(it, st["level"], d["friend"])
+                bs.opacity = 1 if left > 0 else 0.45
+            else:
+                bs.set(None)
+                bs.price_lbl.text = ""
+                bs.opacity = 1
+        if self.bsel is not None:
+            it = stock[self.bsel][0]
             price = buy_price(it, st["level"], d["friend"])
-            b = flat_button("%d Sikke" % price, style="green" if left > 0 else "wood", size_hint_x=None,
-                            width=dp(110), font_size=sp(14), disabled=left <= 0)
-            b.bind(on_release=lambda btn, k=i: self._buy(k))
-            row.add_widget(b)
-            box.add_widget(row)
-        self.buy_sv.clear_widgets()
-        self.buy_sv.add_widget(box)
+            self.buy_btn.text = "Satın Al · %d Sikke" % price
+            self.buy_btn.disabled = False
+        else:
+            self.buy_btn.text = "Satın Al"
+            self.buy_btn.disabled = True
+        if getattr(self, "cols_", None) and len(self.buy_grid.children) != getattr(self, "_nb", -1):
+            self._nb = len(self.buy_grid.children)
+            self._fit()
         self.barter_box.clear_widgets()
         for k, (give, get, lim) in enumerate(PROFS[self.npc.prof]["barter"]):
             used = d.get("barter", {}).get(str(k), 0)
             txt = "%s  →  %s  (%d/%d)" % (", ".join("%d %s" % (n, ITEMS[i]["name"]) for i, n in give.items()),
                                           ", ".join("%d %s" % (n, ITEMS[i]["name"]) for i, n in get.items()), used, lim)
-            b = flat_button(txt, style="wood", size_hint_y=None, height=dp(40), font_size=sp(12),
-                            disabled=used >= lim)
+            b = flat_button(txt, style="wood", font_size=sp(12), disabled=used >= lim)
+            b.halign = "center"
             b.bind(on_release=lambda btn, kk=k: self._barter(kk))
             self.barter_box.add_widget(b)
 

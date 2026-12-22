@@ -321,6 +321,21 @@ def icon_for(iid, info):
     return raven(*spec), "raven"
 
 
+def make_staff_bench():
+    """Asa Tezgâhı: Büyü Masası çiziminden altın-kahve tonda, üstünde bir asa (klasik ve fantezi)."""
+    desk = Image.open(os.path.join(SP, "arcane_desk.png")).convert("RGBA")
+    bench = hue(desk, (0.85, 0.62, 0.30), min_sat=0.15)
+    st = raven(93, 7).resize((max(8, desk.width // 2), max(8, desk.width // 2)), Image.NEAREST)
+    bench.paste(st, (desk.width - st.width - 1, 0), st)
+    bench.save(os.path.join(SP, "staff_bench.png"))
+    ic = Image.open(os.path.join(SP, "icon_arcane_desk.png")).convert("RGBA")
+    ic = hue(ic, (0.85, 0.62, 0.30), min_sat=0.15)
+    s16 = raven(93, 7).resize((ic.width * 3 // 4, ic.height * 3 // 4), Image.NEAREST)
+    ic.paste(s16, (ic.width - s16.width, 0), s16)
+    ic.save(os.path.join(SP, "icon_staff_bench.png"))
+    ic.resize((16, 16), Image.NEAREST).save(os.path.join(PACK, "icon_staff_bench.png"))
+
+
 def make_icons():
     from game.game_state import Game        # bütün eşyalar kayıtlı olsun
     from game.items import ITEMS
@@ -626,6 +641,7 @@ def make_fx():
 
 
 def main():
+    make_staff_bench()
     done, kept = make_icons()
     make_theme()
     make_hud_extras()

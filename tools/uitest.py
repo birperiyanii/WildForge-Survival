@@ -119,6 +119,14 @@ class Tester(main.WildForgeApp):
             yield from self.T(jb)
             yield 0.6
 
+    def _use_btn(self, gs):
+        """v1.0.0.3.6'dan beri Kullan tek eylem düğmesine katıldı; görünmüyorsa eylem düğmesi denenir."""
+        b = getattr(gs, "btn_use", None)
+        if b is not None and b.parent is not None and b.opacity > 0 and not b.disabled and b.width > 1:
+            return b
+        gs.game.player.action_cd = 0
+        return gs.btn_act
+
     def T(self, w):
         """Kaydırılabilir listedeyse önce görünür yere kaydır (bir kare bekle), sonra dokun."""
         from kivy.uix.scrollview import ScrollView
@@ -1799,8 +1807,13 @@ class Tester(main.WildForgeApp):
         self.ok("Diyalog > Ticaret penceresi", t is not None and t.__class__.__name__ == "TradePanel")
         if t is not None:
             c0 = inv.count("coin")
-            buy = [w for w in walk(t) if getattr(w, "text", "").endswith("Sikke") and not getattr(w, "disabled", 1)]
-            yield from self.T(buy[0] if buy else None)
+            stock_ = n.d.get("stock") or []
+            k_ = next((i for i, (it_, l_) in enumerate(stock_) if l_ > 0), None)
+            yield from self.T(t.buy_slots[k_] if k_ is not None else None)
+            yield 0.3
+            self.ok("Ticaret > tüccar yuvasına dokun > Satın Al düğmesi fiyatıyla açıldı",
+                    not t.buy_btn.disabled and t.buy_btn.text.endswith("Sikke"), t.buy_btn.text)
+            yield from self.T(t.buy_btn)
             yield 0.5
             self.ok("Ticaret > satın al", inv.count("coin") < c0)
             sl = {s.index: s for s in t.slots}
@@ -1890,9 +1903,11 @@ class Tester(main.WildForgeApp):
         p.dir, p.facing = "right", (1.0, 0.0)
         for _ in range(2):
             rab.x, rab.y = p.x + 26, p.y
-            yield from self.T(gs.btn_use)
+            yield from self.T(self._use_btn(gs))
             yield 0.4
         self.ok("Kullan (yiyecekle) > tavşan evcilleşti", rab.pet is not None, "tame=%s" % rab.tame)
+        if rab.pet is None:                                # betik dursun diye: kalan adımlar yine denensin
+            g.make_pet(rab)
         yield 0.5
         self.ok("Evcil hayvan tuşu HUD'da göründü", gs.btn_pets.opacity == 1 and not gs.btn_pets.disabled)
         horse = Animal("horse", p.x - 40, p.y, g.rng)
@@ -2072,22 +2087,22 @@ class Tester(main.WildForgeApp):
             face_right()
         # ---- tarım
         hold("hoe")
-        yield from self.T(gs.btn_use)
+        yield from self.T(self._use_btn(gs))
         yield 0.4
         f = g.front_farmland()
         self.ok("Çapa + Kullan > tarla sürüldü", f is not None)
         if f is None:
             return
         hold("seed_wheat", 3)
-        yield from self.T(gs.btn_use)
+        yield from self.T(self._use_btn(gs))
         yield 0.4
         self.ok("Tohum + Kullan > ekildi", f["data"].get("crop") == "wheat")
         hold("watering_can", 1, 6)
-        yield from self.T(gs.btn_use)
+        yield from self.T(self._use_btn(gs))
         yield 0.4
         self.ok("Sulama kabı + Kullan > sulandı", f["data"].get("w", -1) > g.play_time)
         hold("compost", 2)
-        yield from self.T(gs.btn_use)
+        yield from self.T(self._use_btn(gs))
         yield 0.4
         self.ok("Kompost + Kullan > gübrelendi", f["data"].get("f", 0) >= 1)
         shot("farm_planted")
@@ -2125,7 +2140,7 @@ class Tester(main.WildForgeApp):
         hold("fishing_rod")
         inv.slots[1] = ["worm_bait", 3]
         inv._changed()
-        yield from self.T(gs.btn_use)
+        yield from self.T(self._use_btn(gs))
         yield 0.4
         self.ok("Olta + Kullan > olta atıldı (yemli)", g.fishing is not None and g.fishing.get("bait") == "worm_bait")
         if g.fishing:
@@ -2138,7 +2153,7 @@ class Tester(main.WildForgeApp):
                 if attempt:
                     g.hotbar_index = 0
                     face_right()
-                    yield from self.T(gs.btn_use)
+                    yield from self.T(self._use_btn(gs))
                     yield 0.3
                     if g.fishing:
                         g.fishing["t"] = 0.0
@@ -2157,7 +2172,7 @@ class Tester(main.WildForgeApp):
             for yy in range(ty0 - 2, ty0 + 3):
                 g.world.set_tile(xx, yy, WATER)
         hold("raft")
-        yield from self.T(gs.btn_use)
+        yield from self.T(self._use_btn(gs))
         yield 0.4
         rf = next((o for o in g.world.objects.values() if o["kind"] == "raft"), None)
         self.ok("Sal + Kullan > suya indirildi", rf is not None)
@@ -2210,7 +2225,7 @@ class Tester(main.WildForgeApp):
             tg_ = g.find_target_object()
             dig_log_.append("%s@%s sel=%s L=%s" % (tg_ and tg_["kind"], tg_ and (tg_["tx"], tg_["ty"]),
                                                    g.selected_item(), site["data"].get("layer")))
-            yield from self.T(gs.btn_use)
+            yield from self.T(self._use_btn(gs))
             yield 0.5
         self.ok("Fırça + Kullan x3 > kazı bitti, eser bulundu", site["id"] not in g.world.objects and
                 len(g.journal.get("artifacts", {})) >= 1,
@@ -2227,7 +2242,7 @@ class Tester(main.WildForgeApp):
                 inv.slots[0], inv.slots[k] = inv.slots[k], inv.slots[0]
                 inv._changed()
             face_right()
-            yield from self.T(gs.btn_use)
+            yield from self.T(self._use_btn(gs))
             yield 0.4
             self.ok("Eser + Kullan > vitrinde sergilendi", case["data"].get("item") == art)
             shot("museum")
@@ -2278,12 +2293,12 @@ class Tester(main.WildForgeApp):
         inv._changed()
         g.hotbar_index = 0
         p.hunger = 40
-        yield from self.T(gs.btn_use)
+        yield from self.T(self._use_btn(gs))
         yield 0.4
         self.ok("Bölgesel yemek + Kullan > yendi, soğuğa direnç", "res_cold" in g.buffs and p.hunger > 60)
         # ---- kamp
         hold("camp_kit")
-        yield from self.T(gs.btn_use)
+        yield from self.T(self._use_btn(gs))
         yield 0.5
         fl = next((o for o in g.world.objects.values() if o["kind"] == "camp_flag"), None)
         self.ok("Kamp seti + Kullan > çadır, ateş, bayrak kuruldu", fl is not None and any(
@@ -2792,11 +2807,76 @@ class Tester(main.WildForgeApp):
             self.ok("Oyun Bitti > Yeni Koşu yeni dünya açtı", gs.game is not old and gs.game.mode == "brutal")
             shot("brutal_newrun")
 
+    # ------------------------------------------------------------ v1.0.0.3.7 asa sistemi
+    def staff37(self, gs, g):
+        """Büyü asası eylem düğmesiyle büyü yapar; Asa Tezgâhı > Usta Asa Büyüsü > seçim (tek dokunuş)."""
+        from game.config import TILE
+        p = g.player
+        w = g.world
+        inv = g.inventory
+        while modal() is not None:
+            modal().dismiss()
+            yield 0.3
+        tx0, ty0 = int(p.x // TILE), int(p.y // TILE)
+        o_ = w.obj_at(tx0 + 1, ty0)
+        if o_:
+            w.remove_object(o_)
+
+        def shot(name):
+            Window.screenshot(name=os.path.join(OUT, "%s%s.png" % (name, TAG)))
+        # ---- asalar: büyü asası eylem düğmesiyle büyü yapar
+        for i in range(len(inv.slots)):
+            inv.slots[i] = None
+        inv.slots[0] = ["staff_fireball", 1, 100]
+        g.hotbar_index = 0
+        p.mana = p.max_mana
+        g.spellbook["cds"].clear()
+        p.action_cd = 0
+        m0 = p.mana
+        yield from self.T(gs.btn_act)
+        yield 0.4
+        self.ok("Ateş Topu Asası + eylem düğmesi > büyü yapıldı (mana düştü)", p.mana < m0, "%.0f>%.0f" % (m0, p.mana))
+        shot("staff_cast")
+        # ---- Asa Tezgâhı: Usta Asa'nın büyüsü tezgâhta seçilir
+        sb = w.place("staff_bench", tx0 + 1, ty0)
+        inv.slots[1] = ["master_staff_fire", 1, 400]
+        g.hotbar_index = 2
+        p.dir, p.facing, p.action_cd = "right", (1.0, 0.0), 0
+        yield from self.T(gs.btn_act)
+        yield 0.8
+        cp = modal()
+        self.ok("Asa Tezgâhı'na dokun > tezgâhın üretim penceresi", cp is not None and getattr(cp, "sobj", None) is sb)
+        if cp is not None and getattr(cp, "btn_extra", None) is not None:
+            yield from self.T(cp.btn_extra)
+            yield 0.6
+            mp_ = modal()
+            self.ok("Usta Asa Büyüsü düğmesi > seçim penceresi", mp_ is not None and
+                    mp_.__class__.__name__ == "MasterStaffPanel")
+            b_ = getattr(mp_, "btns", {}).get((1, "fire_ring"))
+            if b_ is not None:
+                yield from self.T(b_)
+                yield 0.4
+            from game.v1036_staffs import staff_spell
+            self.ok("Usta Asa artık Ateş Halkası yapıyor (tek dokunuş)", staff_spell(inv.slots[1]) == "fire_ring")
+            shot("master_staff")
+            if mp_ is not None:
+                mp_.dismiss()
+            yield 0.3
+        m = modal()
+        if m is not None:
+            m.dismiss()
+        yield 0.3
+        w.remove_object(sb)
+        inv.slots[0] = None
+        inv.slots[1] = None
+        inv._changed()
+
     # ------------------------------------------------------------ v1.0.0.3.7
     def v1037(self, gs, g):
         """Topluluk penceresi (9 sekme), Yönet > Yerleşim penceresi (9 sekme), Yerleştir > önizleme çubuğu
         (Döndür, İptal, Onayla), Pazar Al, Anlaşma Kabul Et, Meslek Odakla, Lonca görevi Al, Eğitim Al. Her düğmeye
         bir kez dokunulur ve sonucu denetlenir."""
+        yield from self.staff37(gs, g)
         import math as _m
         from game.config import TILE
 
@@ -3099,7 +3179,7 @@ class Tester(main.WildForgeApp):
         self.ok("Böcek Ağı + Vur/Topla > kelebek kavanozda", inv.count("jar_butterfly") == 1)
         ter = w.place("terrarium", tx0 + 1, ty0)
         g.hotbar_index = next(i for i, s_ in enumerate(inv.slots) if s_ and s_[0] == "jar_butterfly")
-        yield from self.T(gs.btn_use)
+        yield from self.T(self._use_btn(gs))
         yield 0.4
         self.ok("Kavanoz + Kullan (Teraryuma bakarken) > sergilendi", ter["data"].get("item") == "jar_butterfly")
         shot("terrarium")
@@ -3107,7 +3187,7 @@ class Tester(main.WildForgeApp):
         w.remove_object(ter)
         g.hotbar_index = next(i for i, s_ in enumerate(inv.slots) if s_ and s_[0] == "jar_frog")
         n0 = len([a for a in g.animals.animals if a.kind == "frog"])
-        yield from self.T(gs.btn_use)
+        yield from self.T(self._use_btn(gs))
         yield 0.4
         self.ok("Kavanoz + Kullan > kurbağa serbest bırakıldı", inv.count("jar_frog") == 0 and
                 len([a for a in g.animals.animals if a.kind == "frog"]) >= n0)
@@ -3189,27 +3269,27 @@ class Tester(main.WildForgeApp):
         inv.add("telescope", 1)
         g.hotbar_index = next(i for i, s_ in enumerate(inv.slots) if s_ and s_[0] == "telescope")
         n0 = len(w.explored)
-        yield from self.T(gs.btn_use)
+        yield from self.T(self._use_btn(gs))
         yield 0.3
         self.ok("Dürbün + Kullan > haritada alan açıldı", len(w.explored) > n0)
         inv.add("grappling_hook", 1)
         g.hotbar_index = next(i for i, s_ in enumerate(inv.slots) if s_ and s_[0] == "grappling_hook")
         x0 = p.x
-        yield from self.T(gs.btn_use)
+        yield from self.T(self._use_btn(gs))
         yield 0.3
         self.ok("Kancalı Halat + Kullan > ileri çekildi", p.x - x0 > 2 * TILE, "%.0f" % (p.x - x0))
         p.x, p.y = (tx0 + 0.5) * TILE, (ty0 + 0.5) * TILE
         inv.add("gold_sack", 1)
         g.hotbar_index = next(i for i, s_ in enumerate(inv.slots) if s_ and s_[0] == "gold_sack")
         c0 = inv.count("coin")
-        yield from self.T(gs.btn_use)
+        yield from self.T(self._use_btn(gs))
         yield 0.3
         self.ok("Altın Kesesi + Kullan > sikkeler çantada", inv.count("coin") >= c0 + 15)
         # ---- asma kilit
         ch = w.place("chest", tx0 + 1, ty0)
         inv.add("padlock", 1)
         g.hotbar_index = next(i for i, s_ in enumerate(inv.slots) if s_ and s_[0] == "padlock")
-        yield from self.T(gs.btn_use)
+        yield from self.T(self._use_btn(gs))
         yield 0.3
         self.ok("Asma Kilit + Kullan > sandık kilitlendi, anahtar çantada", ch.get("lock") and inv.count("chest_key") == 1)
         inv.remove("chest_key", 1)
@@ -3229,21 +3309,6 @@ class Tester(main.WildForgeApp):
         g.open_chest = None
         yield 0.4
         w.remove_object(ch)
-        # ---- asa eldeyken tek eylem düğmesi 1. hızlı yuvadaki büyüyü yapar (Büyü düğmesi yok)
-        for i in range(len(inv.slots)):
-            inv.slots[i] = None
-        inv.slots[0] = ["crystal_staff", 1, 200]
-        g.hotbar_index = 0
-        g.spellbook["known"]["fireball"] = max(1.0, g.spellbook["known"].get("fireball", 0))
-        g.spellbook["slots"][0] = "fireball"
-        g.spellbook["cds"].clear()
-        p.mana = p.max_mana
-        p.action_cd = 0
-        m0 = p.mana
-        yield from self.T(gs.btn_act)
-        yield 0.4
-        self.ok("Asa + tek eylem düğmesi > 1. yuvadaki büyü (mana düştü)", p.mana < m0, "%.0f>%.0f" % (m0, p.mana))
-        shot("staff_cast")
         inv.slots[0] = None
                 # ---- çubuğu bir yöne hızlıca iki kez itmek = yuvarlanma
         g.dodge_cd = 0

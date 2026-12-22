@@ -675,22 +675,6 @@ class MapLayout(unittest.TestCase):
 class ScreenButtons(unittest.TestCase):
     """v1.0.0.3.6: tek eylem düğmesi; asa eldeyken 1. hızlı yuvadaki büyü; kalkan kendiliğinden savunur."""
 
-    def test_staff_casts_first_slot(self):
-        g = Game(seed=31)
-        g.inventory.slots[0] = ["crystal_staff", 1, 200]
-        g.hotbar_index = 0
-        self.assertIsNone(g.held_staff_spell())                 # yuva boş: eski asa saldırısı
-        g.spellbook["known"]["fireball"] = 1.0
-        g.spellbook["slots"][0] = "fireball"
-        self.assertEqual(g.held_staff_spell(), "fireball")
-        p = g.player
-        p.mana = p.max_mana
-        m0 = p.mana
-        self.assertTrue(g.try_weapon_attack())
-        self.assertLess(p.mana, m0)
-        g.inventory.slots[0] = ["stone_sword", 1, 50] if "stone_sword" in ITEMS else ["wood", 1]
-        self.assertIsNone(g.held_staff_spell())
-
     def test_passive_shield(self):
         g = Game(seed=32)
         plain = g.mitigate_damage(20.0, "Kurt saldırısı")
@@ -699,3 +683,49 @@ class ScreenButtons(unittest.TestCase):
         self.assertLess(blocked, plain)
         self.assertFalse(g.blocking)                              # yürüme yavaşlamaz, düğme gerekmez
 
+class Staffs(unittest.TestCase):
+    """Her büyüye bir asa, 8 Usta Asa, Asa Tezgâhı."""
+
+    def test_items_and_recipes(self):
+        from game.v110 import spells as SP
+        g = Game(seed=21)
+        for sid in SP.SPELLS:
+            self.assertIn("staff_" + sid, ITEMS)
+            r = g.recipe_by_id["stf_" + sid]
+            self.assertEqual(r["station"], "staff_bench")
+            self.assertTrue(os.path.exists(os.path.join(SPR, "icon_staff_%s.png" % sid)))
+        for sc in SP.SCHOOLS:
+            from game.v1036_staffs import MASTER_RECIPE
+            self.assertEqual(g.recipe_by_id[MASTER_RECIPE.get(sc, "stf_master_" + sc)]["station"], "staff_bench")
+        self.assertIn("staff_bench", ITEMS)
+        self.assertTrue(os.path.exists(os.path.join(SPR, "staff_bench.png")))
+
+    def test_unlock_by_learning(self):
+        from game.v110 import spells as SP
+        g = Game(seed=22)
+        self.assertEqual(g.craft_status("stf_fireball"), "locked")
+        g.spellbook["known"]["fireball"] = 0.0
+        self.assertNotEqual(g.craft_status("stf_fireball"), "locked")
+        self.assertEqual(g.craft_status("stf_master_fire"), "locked")
+        for sid in SP.spells_of("fire"):
+            g.spellbook["known"][sid] = 0.0
+        self.assertNotEqual(g.craft_status("stf_master_fire"), "locked")
+
+    def test_cast_and_master_choice(self):
+        g = Game(seed=23)
+        p = g.player
+        p.mana = p.max_mana
+        g.inventory.slots[0] = ["staff_fireball", 1, 100]
+        g.hotbar_index = 0
+        m0 = p.mana
+        self.assertTrue(g.try_weapon_attack())
+        self.assertLess(p.mana, m0)
+        g.inventory.slots[1] = ["master_staff_fire", 1, 400]
+        self.assertFalse(g.set_master_spell(1, "fire_ring"))          # tezgâh yok
+        g.world.place("staff_bench", int(p.x // TILE) + 1, int(p.y // TILE))
+        self.assertTrue(g.set_master_spell(1, "fire_ring"))
+        self.assertFalse(g.set_master_spell(1, "ice_bolt"))           # başka okul olmaz
+        from game.v1036_staffs import staff_spell
+        self.assertEqual(staff_spell(g.inventory.slots[1]), "fire_ring")
+        g2 = Game.from_save(g.to_save())
+        self.assertEqual(staff_spell(g2.inventory.slots[1]), "fire_ring")

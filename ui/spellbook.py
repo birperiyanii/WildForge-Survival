@@ -10,8 +10,8 @@ from game.v110 import combos as CB
 from ui.sidepanel import SidePanel, note, spacer
 from ui.theme import IconButton, CREAM
 
-TABS = tuple((k, d["name"], d["icon"]) for k, d in SP.SCHOOLS.items()) + (("slots", "Hızlı Yuvalar", "grid4"),
-                                                                          ("combo", "Element Tepkileri", "sparkle"))
+# v1.0.0.3.6 (kullanıcı): büyüler hızlı yuvaya konmaz; her büyü bir asayla yapılır (Asa Tezgâhı)
+TABS = tuple((k, d["name"], d["icon"]) for k, d in SP.SCHOOLS.items()) + (("combo", "Element Tepkileri", "sparkle"),)
 TIER = {1: "I", 2: "II", 3: "III"}
 
 
@@ -82,12 +82,9 @@ class SpellBookPanel(SidePanel):
                 ", ".join(SP.SRC_NAMES[s_] for s_ in d["src"][:4]))
             btns = []
             if known:
-                slot = g.spellbook["slots"].index(sid) if sid in g.spellbook["slots"] else -1
-                nxt = (slot + 1) % SP.QUICK_SLOTS
-                btns.append(_btn("grid4", "Yuva %d" % (slot + 1) if slot >= 0 else "Yuvaya Koy",
-                                 lambda s_=sid, n=nxt: self._do(g.set_spell_slot, s_, n)))
-                btns.append(_btn("sparkle", "Kullan", lambda s_=sid: (g.cast_spell(sid=s_), self.dismiss()),
-                                 ok=g.spell_cd(sid) <= 0, w=100))
+                has = g.inventory.count("staff_" + sid) > 0
+                info += "\n[size=%d]%s[/size]" % (int(sp(12)), "Asası çantanda: eline alıp eylem düğmesine bas." if has
+                                                   else "Asası Asa Tezgâhı'nda üretilebilir.")
             elif lv >= need:
                 busy = bool(g.spellbook.get("research"))
                 cost = g.research_cost(sid)

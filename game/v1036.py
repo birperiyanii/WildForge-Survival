@@ -749,30 +749,12 @@ def install(Game):
 
     _old_try = Game.try_weapon_attack
 
-    def held_staff_spell(self):
-        """v1.0.0.3.6: Büyü düğmesi ve büyü yuvası düğmeleri ekrandan kalktı. Elde bir asa varken tek eylem düğmesi
-        1. hızlı yuvadaki büyüyü yapar. (v1.0.0.3.7'nin asa sistemi bu yöntemi değiştirip her asanın kendi büyüsünü
-        döndürür.) Dönüş: büyü kimliği ya da asa yoksa / yuva boşsa None."""
-        it, _s = self.weapon()
-        if not it or ITEMS[it].get("sub") != "staff" or not hasattr(self, "spellbook"):
-            return None
-        sid = self.spellbook["slots"][0]
-        return sid if sid is not None and self.knows_spell(sid) else None
-
     def try_weapon_attack(self, *a, **kw):
+        # v1.0.0.3.7: büyü yuvası kalktı; her asa kendi büyüsünü yapar (game/v1036_staffs.py)
         if self.try_catch():
             return True
-        sid = self.held_staff_spell()
-        if sid is not None:
-            self.cast_spell(sid=sid)
-            return True                                      # bekleme / mana mesajı da bir dokunuşu karşılar
-        it, _s = self.weapon()
-        if it and ITEMS[it].get("sub") == "staff" and "staff_slot_hint" not in self._warned:
-            self._warned.add("staff_slot_hint")
-            self.msg("Asayla büyü yapmak için Büyü Kitabı'nda 1. hızlı yuvaya bir büyü koy.", 3)
         return _old_try(self, *a, **kw)
     Game.try_weapon_attack = try_weapon_attack
-    Game.held_staff_spell = held_staff_spell
 
     _old_nat = Game._interact_nature
 
@@ -839,6 +821,8 @@ def install(Game):
         return r
     Game._v050_second = _v050_second
     _packs_install(Game)
+    from .v1036_staffs import install as _staffs_install     # her büyüye bir asa, Asa Tezgâhı
+    _staffs_install(Game)
     from game.v1036_shield import install as _shield_install
     _shield_install(Game)
 

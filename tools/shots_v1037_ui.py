@@ -137,6 +137,97 @@ class S(autoshot.ShotApp):
                 g.update(0.1)
         yield (None, nw, 2.0)
         yield (shot("Oyun ekranı"), lambda: None, 1.0)
+        if os.environ.get("WF_STAFF"):                     # asa sistemi: tezgâh, Usta Asa seçimi, Büyü Kitabı
+            from game.config import TILE
+            from game.v110 import spells as SP
+
+            def prep():
+                g = gs.game
+                p = g.player
+                tx, ty = int(p.x // TILE) + 2, int(p.y // TILE)
+                o = g.world.obj_at(tx, ty)
+                if o:
+                    g.world.remove_object(o)
+                g.world.place("staff_bench", tx, ty)
+                for sid in list(SP.spells_of("fire")) + ["ice_bolt", "light_bolt", "crystal_shard"]:
+                    g.spellbook["known"][sid] = max(1.0, g.spellbook["known"].get(sid, 0))
+                inv = g.inventory
+                inv.slots[0] = ["staff_fireball", 1, 100]
+                inv.slots[1] = ["master_staff_fire", 1, 400]
+                inv.slots[2] = ["crystal_staff", 1, 400]
+                for it, k in {"maple_wood": 10, "ruby": 12, "crystal_shard": 10, "refined_crystal": 6,
+                              "star_alloy": 2, "relic": 4}.items():
+                    try:
+                        inv.add(it, k)
+                    except Exception:
+                        pass
+                inv._changed()
+
+            def cp():
+                prep()
+                from ui.craftpanel import CraftPanel
+                for w in list(Window.children):
+                    if hasattr(w, "dismiss") and w.__class__.__name__ != "WindowSDL":
+                        try:
+                            w.dismiss()
+                        except Exception:
+                            pass
+                c = CraftPanel(gs, station="staff_bench")
+                c.open()
+                return c
+
+            def mp():
+                from ui.staffui import MasterStaffPanel
+                for w in list(Window.children):
+                    if w.__class__.__name__ in ("CraftPanel", "MasterStaffPanel"):
+                        w.dismiss()
+                MasterStaffPanel(gs).open()
+
+            def sb():
+                for w in list(Window.children):
+                    if w.__class__.__name__ in ("CraftPanel", "MasterStaffPanel"):
+                        w.dismiss()
+                __import__("ui.spellbook", fromlist=["SpellBookPanel"]).SpellBookPanel(gs).open()
+
+            def held():
+                for w in list(Window.children):
+                    if w.__class__.__name__ in ("CraftPanel", "MasterStaffPanel", "SpellBookPanel"):
+                        w.dismiss()
+                gs.game.hotbar_index = 0
+            yield (shot("Asa Tezgâhı"), cp, 1.4)
+            yield (shot("Usta Asa büyü seçimi"), mp, 1.2)
+            yield (shot("Büyü Kitabı (asa sistemi)"), sb, 1.2)
+            yield (shot("Ateş Topu Asası elde"), held, 1.2)
+            return
+        if os.environ.get("WF_TRADE"):                     # ticaret penceresi: boş ve eşya seçili
+            from game.npcs import restock
+            import random as _r
+
+            def tnpc():
+                g = gs.game
+                npc = next(iter(g.npcs.values()), None)
+                if npc is None:
+                    npc = g.creative_spawn_npc("merchant", g.player.x, g.player.y)
+                vid = npc.d.get("vid")
+                lvl = g.vstates[vid]["level"] if vid in g.vstates else 1
+                npc.d["stock"] = None
+                restock(npc.d, g.day, lvl, _r.Random(3))
+                return npc
+
+            def tr(pick):
+                def f():
+                    from ui.panels4 import TradePanel
+                    for w in list(Window.children):
+                        if w.__class__.__name__ == "TradePanel":
+                            w.dismiss()
+                    t = TradePanel(gs, tnpc())
+                    t.open()
+                    if pick:
+                        t._pick_buy(t.buy_slots[0])
+                return f
+            yield (shot("Ticaret"), tr(False), 1.2)
+            yield (shot("Ticaret - tüccar eşyası seçili"), tr(True), 1.2)
+            return
         if os.environ.get("WF_CARD"):                      # eşya kartı: en küçük ve en büyük hâli
             from game.items import ITEMS as _IT
 
@@ -256,6 +347,12 @@ class S(autoshot.ShotApp):
             npc = next(iter(g.npcs.values()), None)
             if npc is None:
                 npc = g.creative_spawn_npc("farmer", g.player.x, g.player.y)
+            from game.npcs import restock
+            import random as _r
+            vid = npc.d.get("vid")
+            lvl = g.vstates[vid]["level"] if vid in getattr(g, "vstates", {}) else 1
+            npc.d["stock"] = None
+            restock(npc.d, g.day, lvl, _r.Random(3))
             st["npc"] = npc
             return npc
         yield (shot("Konuşma"), op(lambda: __import__("ui.panels4", fromlist=["DialoguePanel"]).DialoguePanel(

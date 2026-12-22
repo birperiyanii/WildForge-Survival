@@ -47,5 +47,22 @@ class ThemeTests(unittest.TestCase):
         self.assertEqual(missing, [])
 
 
+    def test_staff_icons_pack_style(self):
+        """Kesin kural: her yeni eşyaya onaylı 16x16 tarzda ikon; asalar paketten, taşı okul renginde."""
+        from PIL import Image
+        from game.game_state import Game
+        from game.items import ITEMS
+        Game(seed=1)
+        p = os.path.join(ROOT, "assets", "source", "item_icons_v1037.json")
+        data = json.load(open(p, encoding="utf-8"))
+        staffs = [i for i, d in ITEMS.items() if d.get("sub") == "spell_staff"]
+        self.assertEqual(len(staffs), 56)                     # 48 büyü asası + 8 Usta Asa
+        for i in staffs:
+            self.assertEqual(data.get(i), "paket+boya", i)
+            im = Image.open(os.path.join(ROOT, "assets", "sprites", "icon_%s.png" % i))
+            self.assertEqual(im.size, (16, 16), i)
+        self.assertIn("staff_bench", data)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -500,8 +500,42 @@ def scroll_elem(iid):
     return "rune"
 
 
+STAFF_BASE = {1: "Wand_1", 2: "Staff_Short_1", 3: "Staff_4"}      # büyü asası: kademeye göre boy
+MASTER_BASE = "Staff_6"                                            # Usta Asa: büyük yuvarlak taşlı asa
+_STAFF_IDX = {}
+
+
+def staff_icon(iid):
+    """v1.0.0.3.7 asa sistemi: büyü asası = kademeye göre paketteki değnek/kısa asa/asa, taşı okul renginde,
+    sağ altta büyüye özgü işaret; yeni Usta Asalar = paketteki büyük asa, taşı okul renginde."""
+    from game.items import ITEMS
+    d = ITEMS.get(iid) or {}
+    if d.get("sub") != "spell_staff":
+        return None
+    sc = d.get("master") or d.get("school")
+    if sc not in R:
+        return None
+    if d.get("master"):
+        if iid.startswith("master_staff_"):
+            return recolor(pk(MASTER_BASE), sc, "sat")
+        if iid in DIRECT:                                        # eski 4 asa: kendi biçimi, taşı okul renginde
+            return recolor(pk(DIRECT[iid]), sc, "sat")
+        return None
+    from game.v110 import spells as SP
+    sid = d.get("cast")
+    sp_ = SP.SPELLS.get(sid) or {}
+    if sc not in _STAFF_IDX:
+        _STAFF_IDX[sc] = [k for k in SP.SPELLS if SP.SPELLS[k]["school"] == sc]
+    lst = _STAFF_IDX[sc]
+    base = STAFF_BASE.get(sp_.get("tier", 1), "Wand_1")
+    return mark(recolor(pk(base), sc, "sat"), sc, lst.index(sid) if sid in lst else 0)
+
+
 def make(iid, orig):
     """(ikon, kaynak) — kaynak: "paket", "paket+boya", "çizim", "yeniden çizim"."""
+    st = staff_icon(iid)
+    if st is not None:
+        return st, "paket+boya"
     if iid in DIRECT:
         return pk(DIRECT[iid]), "paket"
     if iid in RECOLOR:

@@ -143,6 +143,26 @@ class V1035Shots(autoshot.ShotApp):
                 gs.relayout()
             yield ("combat_split", split, 1.2)
 
+            def dpad():
+                self.set_setting("touch_style", "dpad")
+                gs.apply_settings()
+                gs.relayout()
+                from kivy.tests.common import UnitTestTouch
+                j = gs.joy
+                hx, hy = j._home()
+                t = UnitTestTouch(hx + j.radius * 0.7, hy + j.radius * 0.7)
+                t.touch_down()
+                state["dpad_vec"] = j.vec
+                state["dpad_t"] = t
+            yield ("combat_dpad", dpad, 1.0)
+
+            def dpad_up():
+                print("DPAD VEC", state.get("dpad_vec"))
+                state["dpad_t"].touch_up()
+                self.set_setting("touch_style", "normal")
+                gs.apply_settings()
+            yield (None, dpad_up, 0.3)
+
             def unsplit():
                 self.set_setting("split_use", False)
                 self.set_setting("split_dodge", False)

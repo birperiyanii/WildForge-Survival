@@ -421,6 +421,8 @@ class GameScreen(Screen):
     def apply_settings(self):
         s = self.app.settings
         self.joy.fixed = s.get("touch_style", "normal") == "classic"
+        self.joy.dpad = s.get("touch_style", "normal") == "dpad"          # v1.0.0.3.5 yön tuşları
+        self.joy.reset()
         pack = s.get("texture_pack", "dogal")
         if pack != getattr(self.app.sprites, "requested", pack):
             self.app.sprites.load(pack)                 # doku paketi canlı değişir
@@ -555,7 +557,7 @@ class GameScreen(Screen):
         pmx, pmy = self.pad.move()
         mx += pmx
         my += pmy
-        run = (mx * mx + my * my) > 0.95 ** 2 and self.joy._touch is not None or pressed(ks, kb["run"]) or \
+        run = (mx * mx + my * my) > 0.95 ** 2 and self.joy._touch is not None and not self.joy.dpad or pressed(ks, kb["run"]) or \
             self.pad.held("run") or (self.joy.run_lock and bool(mx or my))
         btn = self.btn_act.held or self._act_tap
         if btn and self._ctx == "use" and not self.app.settings.get("split_use", False):

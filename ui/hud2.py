@@ -356,6 +356,7 @@ class DpadJoystick(Joystick):
             self.knob = Rectangle(source=ui_path("ui_round"))
 
     fixed = False            # v1.0.0.3.4 "Klasik (sabit)": çubuk yerinde durur, yalnız çubuğa dokununca çalışır
+    dpad = False             # v1.0.0.3.5 "Yön tuşları": sabit 4 ok + çapraz; basılan oka göre tam hızla yürür
     run_lock = False         # ortaya basılı tutunca koşu açılır/kapanır
     on_run_toggle = None
 
@@ -373,17 +374,17 @@ class DpadJoystick(Joystick):
         if self._touch is None and self.collide_point(*t.pos):
             hx, hy = self._home()
             d = math.hypot(t.x - hx, t.y - hy)
-            if self.fixed and d > self.radius * 1.25:
+            if (self.fixed or self.dpad) and d > self.radius * 1.25:
                 return False                 # sabit çubuk: başka yere dokunmak hareket ettirmez
             self._touch = t.uid
             t.grab(self)
-            if self.fixed:
+            if self.fixed or self.dpad:
                 self._place(hx, hy)
             else:
                 self._place(*t.pos)
             self._c_base.a = 0.95
             self._press_pos = (t.x, t.y)
-            near_center = d <= self.radius * 0.4 if self.fixed else True
+            near_center = d <= self.radius * 0.4 if (self.fixed or self.dpad) else True
             self._hold_ev = Clock.schedule_once(lambda dt: self._hold_run(t.uid), 0.6) if near_center else None
             self._update(t)
             return True
@@ -409,18 +410,10 @@ class DpadJoystick(Joystick):
             return True
         return False
 
-    def reset(self):
-        ev = getattr(self, "_hold_ev", None)
-        if ev is not None:
-            ev.cancel()
-            self._hold_ev = None
-        super().reset()
-        self._c_base.rgba = (1, 0.85, 0.35, 0.8) if self.run_lock else (1, 1, 1, 0.8)
-
     def _place(self, cx, cy):
         super()._place(cx, cy)
         r = self.radius
-        a, b = r * 0.72, r * 0.16
+        a, b = (r * 0.5, r * 0.3) if self.dpad else (r * 0.72, r * 0.16)    # yön tuşlarında oklar büyük
         pts = [((0, 1)), ((0, -1)), ((1, 0)), ((-1, 0))]
         for t, (dx, dy) in zip(self._tri, pts):
             tipx, tipy = cx + dx * (a + b), cy + dy * (a + b)
@@ -429,9 +422,53 @@ class DpadJoystick(Joystick):
             t.points = (tipx, tipy, bx + px, by + py, bx - px, by - py)
 
     def _knob(self, x, y):
-        k = self.radius * 0.46
+        k = self.radius * (0.3 if self.dpad else 0.46)
         self.knob.pos = (x - k, y - k)
         self.knob.size = (2 * k, 2 * k)
+
+    def _update(self, t):
+        if not self.dpad:
+            return super()._update(t)
+        cx, cy = self._center
+        dx, dy = t.x - cx, t.y - cy
+        r = self.radius
+        if math.hypot(dx, dy) < r * 0.22:                 # orta: durur (basılı tutunca koşu aç/kapa)
+            self.vec = (0.0, 0.0)
+            self._knob(cx, cy)
+            self._lit(None)
+            return
+        a = math.atan2(dy, dx)
+        step = round(a / (math.pi / 4)) % 8                # 8 yön: 4 ok + çaprazlar
+        ang = step * math.pi / 4
+        vx, vy = math.cos(ang), math.sin(ang)
+        self.vec = (round(vx, 3), round(vy, 3))
+        self._knob(cx + vx * r * 0.62, cy + vy * r * 0.62)
+        self._lit(step)
+
+    def _lit(self, step):
+        """Basılan ok parlar (çaprazda iki komşu ok birlikte)."""
+        on = set()
+        if step is not None:
+            on = {0: {2}, 1: {0, 2}, 2: {0}, 3: {0, 3}, 4: {3}, 5: {1, 3}, 6: {1}, 7: {1, 2}}[step]
+        self._arrows_c.rgba = (0.9, 0.86, 0.74, 0.75)
+        # tek renk komutu bütün üçgenleri boyar; parlaklığı oklara göre ayrı bir katmanda gösteririz
+        if not hasattr(self, "_lit_tris"):
+            from kivy.graphics import Color as C_, Triangle as T_
+            with self.canvas:
+                self._lit_c = C_(1, 0.85, 0.35, 0.95)
+                self._lit_tris = [T_() for _ in range(4)]
+        for i, tr in enumerate(self._lit_tris):
+            tr.points = self._tri[i].points if i in on else (0, 0, 0, 0, 0, 0)
+
+    def reset(self):
+        ev = getattr(self, "_hold_ev", None)
+        if ev is not None:
+            ev.cancel()
+            self._hold_ev = None
+        Joystick.reset(self)
+        self._c_base.rgba = (1, 0.85, 0.35, 0.8) if self.run_lock else (1, 1, 1, 0.8)
+        if hasattr(self, "_lit_tris"):
+            self._lit(None)
 
 
 # ---------------------------------------------------------------------- yerleşim düzenleyici

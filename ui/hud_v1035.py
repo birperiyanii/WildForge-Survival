@@ -1,0 +1,186 @@
+"""v1.0.0.3.5 (v1.0.1 PDF §5 Oyun içi HUD): durum etkisi simgeleri, görev takibi ve hedef bilgisi.
+
+* Durum simgeleri: sağlık durumları, iksir etkileri ve mağara tehlikeleri küçük simgeler olarak "Sağlıklı"
+  plakasının altında; her simgenin altında kalan süre ya da kısa ad. Dokununca Sağlık penceresi açılır.
+* Görev takibi: etkin ilk görevin adı ve ilerlemesi (ör. "Kazı Ekibi 1/3"); dokununca Günlük açılır.
+* Hedef bilgisi: önündeki canlının adı ve canı ya da nesnenin adı, ekranın üst ortasında kısa bir satır.
+Hepsi mevcut HUD ölçeğine (ui_scale, text_scale) uyar ve öğe gizlendiğinde görünmez."""
+
+from kivy.graphics import Color, Rectangle
+from kivy.metrics import dp
+from kivy.uix.behaviors import ButtonBehavior
+from kivy.uix.label import Label
+from kivy.uix.widget import Widget
+
+from ui.sprites import ui_path
+from ui.theme import IconButton
+
+MAX_ICONS = 8
+BUFF_ICON = {"dmg": "sword", "def": "shield", "res_cold": "thermo", "res_heat": "sun", "res_poison": "herb",
+             "light": "eye", "stamina_regen": "bolt"}
+COND_ICON = {"poison": "skull", "bleeding": "drop", "infection": "warn", "cold": "thermo", "stomach": "stomach",
+             "fracture": "warn", "infected_wound": "warn", "burn": "flame"}
+HAZ_ICON = {"heat": "flame", "cold": "thermo", "spores": "mushrooms", "darkness": "eye", "sharp_crystal": "warn",
+            "traps": "warn"}
+
+
+class StatusRow(ButtonBehavior, Widget):
+    def __init__(self, **kw):
+        super().__init__(**kw)
+        self.items = []
+        self.labels = []
+        self.bind(pos=self._draw, size=self._draw)
+
+    def set_items(self, items):
+        """items: [(simge, kısa yazı, renk)]"""
+        items = list(items)[:MAX_ICONS]
+        if items == self.items:
+            return
+        self.items = items
+        self._draw()
+
+    def _draw(self, *a):
+        self.canvas.clear()
+        for lb in self.labels:
+            self.remove_widget(lb)
+        self.labels = []
+        s = self.height * 0.66
+        x = self.x
+        with self.canvas:
+            for icon, txt, col in self.items:
+                Color(0, 0, 0, 0.45)
+                Rectangle(pos=(x, self.y + self.height - s - dp(2)), size=(s + dp(4), s + dp(4)))
+                Color(*col)
+                Rectangle(source=ui_path("ui_ic_" + icon), pos=(x + dp(2), self.y + self.height - s), size=(s, s))
+                x += s + dp(8)
+        x = self.x
+        for icon, txt, col in self.items:
+            lb = Label(text=txt, font_size=self.height * 0.26, size_hint=(None, None), size=(s + dp(8), self.height * 0.3),
+                       pos=(x - dp(2), self.y), outline_width=1, outline_color=(0, 0, 0, 1), halign="center")
+            lb.text_size = lb.size
+            self.add_widget(lb)
+            self.labels.append(lb)
+            x += s + dp(8)
+
+
+class HudExtras:
+    def __init__(self, screen):
+        self.screen = screen
+        root = screen.root
+        self.status = StatusRow(size_hint=(None, None))
+        self.status.bind(on_release=lambda *a: screen.open_panel(_health_panel(screen)))
+        root.add_widget(self.status)
+        self.quest = IconButton("quest", "", kind="wood", size_hint=(None, None))
+        self.quest.lbl.markup = True
+        self.quest.bind(on_release=lambda *a: screen.open_panel(_journal(screen)))
+        root.add_widget(self.quest)
+        self.target = Label(text="", markup=True, size_hint=(None, None), halign="center", valign="middle",
+                            outline_width=2, outline_color=(0, 0, 0, 1), color=(1, 0.95, 0.85, 1))
+        root.add_widget(self.target)
+        self._t = 0
+
+    def layout(self, W, H, ts=1.0):
+        cb = self.screen.cond_btn
+        visible = cb.opacity > 0
+        h = 0.07 * H
+        self.status.size = (0.5 * H, h)
+        self.status.pos = (cb.x, cb.y - h - dp(4))
+        self.quest.size = (0.46 * H, 0.068 * H)
+        self.quest.pos = (cb.x, self.status.y - self.quest.height - dp(4))
+        self.quest.font_scale = ts
+        self.target.size = (0.9 * H, 0.05 * H)
+        self.target.text_size = self.target.size
+        self.target.font_size = 0.032 * H * ts
+        self.target.center_x = W / 2.0
+        self.target.y = H * 0.74
+        for w in (self.status, self.quest, self.target):
+            w.opacity = 1 if visible else 0
+            w.disabled = not visible
+        self.update(self.screen.game, force=True)
+
+    def update(self, g, force=False):
+        if g is None:
+            return
+        self._t += 1
+        if not force and self._t % 4:
+            return
+        self.status.set_items(status_items(g))
+        q = quest_line(g)
+        self.quest.text = q or ""
+        self.quest.opacity = (1 if q else 0) if self.screen.cond_btn.opacity > 0 else 0
+        self.quest.disabled = not q
+        self.target.text = target_line(g) or ""
+
+
+def _health_panel(screen):
+    from ui.panels import HealthPanel
+    return HealthPanel(screen)
+
+
+def _journal(screen):
+    from ui.panels2 import JournalPanel
+    return JournalPanel(screen)
+
+
+def status_items(g):
+    out = []
+    try:
+        from game.health import CONDITIONS
+        for c in g.health.conditions:
+            out.append((COND_ICON.get(c, "warn"), CONDITIONS[c]["name"][:7], (1, 0.6, 0.55, 1)))
+    except Exception:
+        pass
+    for k, v in getattr(g, "buffs", {}).items():
+        out.append((BUFF_ICON.get(k, "sparkle"), "%ds" % int(v[1]), (0.8, 0.7, 1, 1)))
+    hz = getattr(getattr(g, "hazards", None), "timers", {}) or {}
+    if getattr(g, "depth", 0) > 0:
+        from game.special_caves import HAZARDS
+        for h_, t in hz.items():
+            if h_ in HAZARDS and t >= HAZARDS[h_].get("grace", 0):
+                out.append((HAZ_ICON.get(h_, "warn"), HAZARDS[h_]["name"][:7], (1, 0.75, 0.4, 1)))
+    fx = g.pollution_fx() if hasattr(g, "pollution_fx") else {}
+    if fx.get("cough"):
+        out.append(("cloud", "Kirli", (0.75, 0.75, 0.7, 1)))
+    return out
+
+
+def quest_line(g):
+    qs = (getattr(g, "quests", None) or {}).get("active") or []
+    if not qs:
+        return None
+    q = qs[0]
+    try:
+        prog = g.quest_progress(q)
+    except Exception:
+        prog = q.get("prog", 0)
+    done = prog >= q.get("n", 1)
+    return "%s%s  %d/%d%s" % ("[color=a8f0a0]" if done else "", q.get("title", "Görev")[:22], prog, q.get("n", 1),
+                              " ✓[/color]" if done else ("  (+%d)" % (len(qs) - 1) if len(qs) > 1 else ""))
+
+
+def target_line(g):
+    try:
+        fx, fy = g.front_point(26)
+        a = g.animals.nearest_to_point(fx, fy, 40)
+    except Exception:
+        a = None
+    if a is not None and a.alive:
+        mx = float(a.spec.get("hp", 1)) * (g.rules.get("enemy_hp", 1.0) if a.spec.get("ai") in
+                                             ("predator", "defensive") else 1.0)
+        hp = max(0, int(a.hp))
+        col = "ff9a88" if a.spec.get("ai") == "predator" else ("ffd27a" if a.spec.get("ai") == "defensive" else "c8f0c0")
+        name = a.pet["name"] if getattr(a, "pet", None) else a.spec.get("name", a.kind)
+        return "[color=%s]%s[/color]  ·  Can %d/%d" % (col, name, hp, max(hp, int(mx)))
+    try:
+        ob = g.find_target_object()
+    except Exception:
+        ob = None
+    if ob:
+        from game.items import ITEMS
+        from game.nature import NATURE
+        k = ob["kind"]
+        nm = (NATURE.get(k) or {}).get("name") or (ITEMS.get(k) or {}).get("name") or ""
+        if nm:
+            hp = ob.get("hp")
+            return nm + (("  ·  %d" % hp) if isinstance(hp, (int, float)) and hp > 0 and k in NATURE else "")
+    return None

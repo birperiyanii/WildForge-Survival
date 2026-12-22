@@ -79,6 +79,18 @@ class V1035Shots(autoshot.ShotApp):
                 gs.open_panel(CranePanel(gs, o))
             yield ("crane_panel", crane, 1.0)
             yield (None, close_all, 0.3)
+
+            def hud():
+                g = state["g"]
+                g.buffs["dmg"] = [0.25, 80.0]
+                g.buffs["res_cold"] = [0.7, 150.0]
+                g.quests["active"].append({"id": "qdemo", "npc": "x", "vid": None, "cat": "v100_dig", "type": "dig",
+                                           "title": "Kazı Ekibi", "n": 3, "prog": 1, "target": None, "desc": "",
+                                           "reward": {"coin": 50}})
+                fx, fy = g.front_point(26)
+                a = g.animals.spawn_at("wolf", int(fx // 32), int(fy // 32), 0) if hasattr(g.animals, "spawn_at") else None
+                gs.hud1035.update(g, force=True)
+            yield ("hud", hud, 1.5)
         if want("cave"):
             for d in (2, 3, 4):
                 yield ("cave_%d" % d, new_world(d), 3.0)

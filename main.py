@@ -190,6 +190,8 @@ class GameScreen(Screen):
                           outline_width=2, outline_color=(0, 0, 0, 1))
         root.add_widget(self.hint)
         self.build_bar = BuildBar(self)
+        from ui.hud_v1035 import HudExtras            # v1.0.0.3.5: durum simgeleri, görev takibi, hedef bilgisi
+        self.hud1035 = HudExtras(self)
         root.bind(size=lambda *a: self.relayout())
         Clock.schedule_once(lambda dt: self.relayout(), 0)
 
@@ -356,6 +358,8 @@ class GameScreen(Screen):
         self.tags_lbl.text_size = self.tags_lbl.size
         self.tags_lbl.font_size = 0.03 * H * ts
         self.tags_lbl.pos = (W - 0.014 * H - self.tags_lbl.width, H * 0.36)
+        if getattr(self, "hud1035", None) is not None and self.game is not None:
+            self.hud1035.layout(W, H, ts)
 
     def caption(self, text):
         """Altyazı: aynı ses arka arkaya gelirse sayaç artar; her biri 3 sn görünür."""
@@ -930,6 +934,7 @@ class GameScreen(Screen):
     def _update_hud(self):
         g = self.game
         self.stats.set(g.player, g.health)
+        self.hud1035.update(g)
         has_pets = bool(g.all_pets()) if hasattr(g, "all_pets") else False
         if has_pets != getattr(self, "_pets_vis", None):
             self._pets_vis = has_pets

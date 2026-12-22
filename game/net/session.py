@@ -17,6 +17,7 @@ from ..config import TILE
 from ..items import ITEMS
 from ..recipes import RECIPE_BY_ID
 from .protocol import PROTO_VERSION, valid, clean_name
+from ..v110.netsync import V110_RPC, host_rpc as _v110_rpc, state_for as _v110_state
 from .transport import Server, Beacon, Conn, connect, relay_open, relay_wait_pair, local_ips
 
 MP_MODES = ("infinite", "peaceful", "creative", "custom")
@@ -197,6 +198,7 @@ class HostSession:
         self._last_inv = None
         self._last_eq = None
         self._last_health_t = 0.0
+        self._v110_last = {}
         self._msg_seen = set()
         self.lost_tokens = {}          # bağlantısı kopan misafir: ad -> token (yeniden bağlanma)
         self.history = []
@@ -615,6 +617,7 @@ class HostSession:
            "respawn": (), "close_ui": (), "creative_supply": (), "build": (str, int, int, int),
            "build_remove": (int, int), "set_hotbar": (int,), "use_slot": (int,), "destroy_slot": (int,),
            "equip_to": (int, str), "coop": (str, int), "mark": (int, int, int, str, int)}
+    RPC.update(V110_RPC)                                   # v1.1.0 savaş ve büyü istekleri
 
     def _rpc(self, name, args):
         g = self.g
@@ -649,6 +652,9 @@ class HostSession:
             g.share_marker(conv[0], conv[1], conv[2], conv[3], a.name, conv[4] if len(conv) > 4 else 0)
             return
         with g.acting(a):
+            if name in V110_RPC:                           # v1.1.0: Host kurallarıyla, misafirin aktöründe
+                _v110_rpc(g, self, name, conv, self._where)
+                return
             if name == "coop":                             # v1.0.0 eşya ver / iyileştir (sunucuda doğrulanır)
                 if conv[0] in ("give", "heal") and (conv[0] != "give" or 0 <= conv[1] < inv_n):
                     g.coop_action(conv[0], conv[1])
@@ -880,6 +886,7 @@ class HostSession:
               "cq": st["craft_queue"], "inv_cd": round(p.action_cd, 2), "inv": None, "eq": None, "buffs": st["buffs"],
               "blk": st["blocking"], "dodge": round(st["dodge_t"], 3), "invuln": round(p.invuln, 2),
               "hurt": round(p.hurt_flash, 2), "slow": round(st["slow_t"], 2), "pcd": round(st["potion_cd"], 2)}
+        me["v110"] = _v110_state(g, st, self.__dict__.setdefault("_v110_last", {}))
         now = time.time()
         if now - self._last_health_t > 0.4:
             self._last_health_t = now

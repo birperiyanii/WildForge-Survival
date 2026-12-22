@@ -514,12 +514,14 @@ class ExtraRequests(unittest.TestCase):
     def test_fantasy_pack_and_theme_files(self):
         from ui.sprites import TEXTURE_STYLES, UI_THEMES, COMBOS
         self.assertIn("fantezi", dict(TEXTURE_STYLES))
-        self.assertIn("fantezi", dict(UI_THEMES))
+        from ui.v1037_palette import theme_dir
+        self.assertEqual(theme_dir("peritick", "klasik"), "fantezi")   # v1.0.0.3.7: Peritick = 3.6 arayüzü
         self.assertTrue(any(c[0] == "fantezi" for c in COMBOS))
         pk = os.path.join(ROOT, "assets", "packs", "fantezi")
         th = os.path.join(ROOT, "assets", "themes", "fantezi")
-        n = len([f for f in os.listdir(pk) if f.startswith("icon_")])
-        self.assertGreater(n, 550)
+        self.assertTrue(os.path.isdir(pk))
+        # v1.0.0.3.7: Fantezi paketinin eşya ikonları kaldırıldı; bütün paketler ortak 16x16 Icon Pack tarzını kullanır
+        self.assertGreater(len([f for f in os.listdir(SPR) if f.startswith("icon_")]), 550)
         for nm in ("ui_panel", "ui_btn", "ui_btn_down", "ui_slot", "ui_slot_sel", "ui_pause_frame", "hud_health"):
             self.assertTrue(os.path.exists(os.path.join(th, nm + ".png")), nm)
         for nm in ("hud_armor_full", "hud_armor_half", "hud_armor_empty", "hud_breath", "hud_breath_empty"):
@@ -544,7 +546,7 @@ class PackItems(unittest.TestCase):
         camp = set(x[0] for x in CAMP_LOOT)
         for iid in list(P.PACK_ITEMS) + list(P.VALUABLES):
             self.assertIn(iid, ITEMS)
-            self.assertTrue(os.path.exists(os.path.join(ROOT, "assets", "packs", "fantezi", "icon_%s.png" % iid)), iid)
+            # v1.0.0.3.7: eşya ikonları paketten ortak sprite'a taşındı (16x16 Icon Pack tarzı, her pakette aynı)
             self.assertTrue(os.path.exists(os.path.join(SPR, "icon_%s.png" % iid)), iid)
             self.assertTrue(iid in made | hunt | nat | sea | site | camp | {"chest_key"}, "kaynağı yok: " + iid)  # anahtar kilitlerken verilir
 

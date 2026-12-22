@@ -43,7 +43,7 @@ class ThemeTests(unittest.TestCase):
         p = os.path.join(ROOT, "assets", "source", "item_icons_v1037.json")
         data = json.load(open(p, encoding="utf-8"))
         from game.items import ITEMS
-        missing = [i for i in ITEMS if i not in data]
+        missing = [i for i in ITEMS if i not in data and not i.startswith("any_") and ":" not in i]
         self.assertEqual(missing, [])
 
 

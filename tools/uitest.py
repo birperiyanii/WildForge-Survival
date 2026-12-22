@@ -1052,6 +1052,32 @@ class Tester(main.WildForgeApp):
         gs = self.game_screen
         g = gs.game
         yield 1.0
+        if os.environ.get("WF_ONLY") == "joy":            # yalnızca yön çubuğu + pencere denemesi
+            p = g.player
+            joy = gs.joy
+            hx, hy = joy._home()
+            t = UnitTestTouch(hx, hy)
+            t.touch_down()
+            t.touch_move(hx + joy.radius, hy)
+            yield 0.3
+            self.tap(gs.btn_bag)
+            yield 0.5
+            log("DBG modal=%s vec=%s touch=%s" % (modal(), joy.vec, joy._touch))
+            t.touch_up()
+            yield 0.3
+            log("DBG after up vec=%s touch=%s" % (joy.vec, joy._touch))
+            m = modal()
+            if m is not None:
+                kb = find(m, text="Kapat")
+                log("DBG kapat=%s" % kb)
+                yield from self.T(kb)
+                yield 0.5
+            log("DBG after close modal=%s vec=%s touch=%s" % (modal(), joy.vec, joy._touch))
+            x1 = p.x
+            yield 0.5
+            log("DBG dx=%s" % (p.x - x1))
+            self.finish()
+            return
         if os.environ.get("WF_ONLY") == "v1037":          # yalnızca v1.0.0.3.7 düğmeleri (hızlı deneme)
             yield from self.v1037(gs, g)
             self.finish()
@@ -1541,7 +1567,8 @@ class Tester(main.WildForgeApp):
         x1 = p.x
         yield 0.5
         self.ok("Yürürken pencere açıp kapat > çubuk takılı kalmadı",
-                joy.vec == (0.0, 0.0) and joy._touch is None and abs(p.x - x1) < 2)
+                joy.vec == (0.0, 0.0) and joy._touch is None and abs(p.x - x1) < 2,
+                "vec=%s touch=%s dx=%.1f modal=%s" % (joy.vec, joy._touch, p.x - x1, modal()))
         t = UnitTestTouch(hx, hy)
         t.touch_down()
         t.touch_move(hx, hy + joy.radius)

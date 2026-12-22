@@ -10,7 +10,8 @@ def install(Game):
     from .behavior import BehaviorMixin
     from . import materials
     materials.register()
-    mixins = [BehaviorMixin, materials.MaterialMixin]
+    from .core import CoreMixin
+    mixins = [BehaviorMixin, materials.MaterialMixin, CoreMixin]
     try:
         from .settlement import SettlementMixin
         mixins.append(SettlementMixin)
@@ -27,7 +28,8 @@ def install(Game):
     except ImportError:
         pass
     keep = {"reel": "_reel_v1034", "sleep": "_sleep_v1034", "build_cost": "_build_cost_v1034",
-            "build_cycle_wood": "_build_cycle_wood_v1034"}
+            "build_cycle_wood": "_build_cycle_wood_v1034", "_interact_object": "_interact_object_v1034",
+            "use_selected": "_use_selected_v1034"}
     for name, old in keep.items():
         if not hasattr(Game, old) and hasattr(Game, name):
             setattr(Game, old, getattr(Game, name))
@@ -73,7 +75,3 @@ def install(Game):
     Game.update = update
     Game._to_save = _to_save
     Game.from_save = classmethod(from_save)
-    if not hasattr(Game, "_init_v1037"):
-        Game._init_v1037 = lambda self, data=None: None
-        Game.v1037_dump = lambda self: {}
-        Game.update_v1037 = lambda self, dt: None

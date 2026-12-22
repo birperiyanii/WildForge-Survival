@@ -72,6 +72,9 @@ class CombatV110(_Fight, MagicMixin, MasteryMixin):
             self._v110_reset_actor(((saved or {}).get("combat") or {}).get("v110"))
 
 
+from .magic import TEACHERS  # noqa: E402
+
+
 def post_install(Game):
     """game_state.py sonunda çağrılır: Game'in kendi yöntemlerine (karışımlardan önce gelenlere) v1.1.0 eklemeleri."""
     if getattr(Game, "_v110_post", False):
@@ -96,6 +99,32 @@ def post_install(Game):
 
     Game.use_selected = use_selected
     Game.use_slot = use_slot
+
+    # NPC öğretmen: köy diyaloğuna "Büyü öğret" konusu eklenir (village_life.py değişmeden).
+    if hasattr(Game, "talk"):
+        orig_talk = Game.talk
+
+        def talk(self, npc, topic="greet"):
+            from .spells import SPELLS
+            if topic == "teach" or topic.startswith("teach:"):
+                if topic.startswith("teach:"):
+                    sid = topic[6:]
+                    ok = self.learn_from_teacher(npc, sid)
+                    text = ("%s öğrenildi." % SPELLS[sid]["name"]) if ok else "Bunu şimdi öğretemem."
+                else:
+                    text = "Sana şunları öğretebilirim:"
+                offer = self.teacher_spells(npc)
+                if not offer:
+                    text += "\nŞu an öğretebileceğim bir büyü yok."
+                opts = [("%s (%d sikke)" % (SPELLS[sid]["name"], c), "teach:" + sid) for sid, c in offer[:6]]
+                return text, opts + [("Geri", "greet")]
+            text, opts = orig_talk(self, npc, topic)
+            if opts and getattr(npc, "prof", None) in TEACHERS and not (getattr(npc, "state", "") == "sleep"):
+                pos = max(0, len(opts) - 1)
+                opts = list(opts[:pos]) + [("Büyü öğret", "teach")] + list(opts[pos:])
+            return text, opts
+
+        Game.talk = talk
 
 
 install()

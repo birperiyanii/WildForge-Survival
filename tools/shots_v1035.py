@@ -224,6 +224,15 @@ class V1035Shots(autoshot.ShotApp):
             yield ("worldui_custom", cust(), 1.0)
             yield ("worldui_custom_gen", cust("gen"), 1.0)
             yield (None, close_all, 0.3)
+        if want("modguide"):
+            def mg():
+                close_all()
+                from ui.mod_manager import ModManagerPanel
+                m = ModManagerPanel(self)
+                m.open()
+                m.show("guide")
+            yield ("mod_guide", mg, 1.2)
+            yield (None, close_all, 0.3)
         if want("perf"):
             def perf():
                 close_all()

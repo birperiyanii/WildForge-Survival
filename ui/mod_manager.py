@@ -18,7 +18,7 @@ class ModManagerPanel(SidePanel):
     v1.0.0.3.4: solda bölümler, sağda içerik; her modun açıklaması tam görünür; sağ üstte arama ve Kapat."""
     TITLE = "Modlar"
     TABS = (("installed", "Yüklü Modlar", "book"), ("catalog", "Katalog", "store"),
-            ("sources", "Kaynaklar", "web"))
+            ("sources", "Kaynaklar", "web"), ("guide", "Kendi Modunu Yap", "hammer"))
 
     def __init__(self, app, **kwargs):
         self.app = app
@@ -36,6 +36,24 @@ class ModManagerPanel(SidePanel):
         return self.body
 
     def build_tab(self, key, add):
+        if key == "guide":                       # v1.0.0.3.5: oyuncuların kendi modlarını yapma rehberi
+            from game.mod_guide import SECTIONS
+            from kivy.uix.label import Label as L_
+            for head, text, code in SECTIONS:
+                h = L_(text="[b]%s[/b]" % head, markup=True, color=(1, 0.86, 0.45, 1), font_size=sp(16),
+                       size_hint_y=None, height=dp(30), halign="left", valign="middle")
+                h.bind(size=lambda l, s_: setattr(l, "text_size", s_))
+                h.search_text = head + " " + text
+                add(h)
+                n_ = note(text)
+                n_.search_text = head + " " + text
+                add(n_)
+                if code:
+                    c = note("[font=RobotoMono-Regular][color=c8e0a0]%s[/color][/font]" % code.replace("[", "&bl;")
+                             .replace("]", "&br;"))
+                    c.search_text = head + " " + code
+                    add(c)
+            return
         store = self.app.mod_store
         installed = {m["id"]: m for m in store.installed()}
         if key == "installed":

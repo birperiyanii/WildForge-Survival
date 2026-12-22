@@ -629,7 +629,7 @@ class AnimalManager(EcoMixin):
         a.sleep = False
         a.goal = None
         a.hidden = 0.0
-        self._set_vel(a, a.x - x, a.y - y, a.spec["run"] * a.speed_k)
+        self._set_vel(a, a.x - x, a.y - y, a.spec.get("run", a.spec.get("speed", 50) * 1.8) * a.speed_k)
         a.timer = 0.6
 
     def _nearest(self, a, kind, r):

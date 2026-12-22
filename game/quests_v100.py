@@ -178,7 +178,9 @@ def village_mood_bonus(g):
 def event_sell(e):
     """npcs.EVENT_SELL için (çarpan, eşyalar): Hasat Şenliği dışındaki etkinliklerde köy tüccarları."""
     items = _items()
-    fx = VILLAGE_EVENT_ACTS.get(e, (None, {}))[1] if e else {}
+    if isinstance(e, dict):
+        e = e.get("kind") or e.get("id")
+    fx = VILLAGE_EVENT_ACTS.get(e, (None, {}))[1] if isinstance(e, str) else {}
     if "sell_fish" in fx:
         return fx["sell_fish"], frozenset(i for i in items if "fish" in i and items[i].get("cat") in ("food", "resource"))
     if "sell_starstone" in fx:

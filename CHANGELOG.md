@@ -1,5 +1,13 @@
 # Değişiklik Günlüğü
 
+## v1.0.0.3.5 — Mağaralar, vinç, kirlilik, yeni arayüz parçaları ve masaüstü/iOS
+- Özel mağara türleri ve tehlikeleri, ışığa tepki veren 14 yeraltı canlısı, vinç, kirlilik ve filtreler.
+- Haritada boss alanları ve terk edilmiş kamplar; kazı, koleksiyon, köy ve etkinlik görevleri; biyom müziği.
+- Ana menüde Devam Et, Başarımlar, İstatistikler, Çıkış; dünya yedekleri ve geri yükleme.
+- HUD durum ikonları, görev takibi, hedef bilgisi; çantada filtre ve eşya karşılaştırma; Performans ayarları.
+- Misafire görev ve hava durumu eşitlemesi.
+- Windows, macOS (PyInstaller) ve iOS (kivy-ios) derleme iş akışları, elle başlatılır. Web ertelendi.
+
 ## v1.0.0.3.4 — Arayüz düzeni, kontroller, inşa, hayatta kalma ve ilk 3 PDF
 - Ekipman ve Üretim penceresi referans görsele göre: ekipman 9×2, çanta 9×4, hızlı erişim 9; Sırala, Kapat, arama,
   6 kategori, tarif kartı (−/+/Üret), Sil, Hepsini Bırak, Kullan, Böl, 1 Bırak.

@@ -365,6 +365,7 @@ def register():
         if k not in SPECS:
             SPECS[k] = dict(v)
             added.append(k)
+        SPECS[k].setdefault("run", int(SPECS[k].get("speed", 50) * 1.8))   # kaçma/saldırı hızı
     for k, v in CAVE_ECO.items():
         ECO.setdefault(k, dict(v))
     return added

@@ -1314,6 +1314,9 @@ class Game(ActorMixin, CombatV110, CombatMixin, BossMixin, UndergroundMixin, Pet
             return "gather"
         fx, fy = self.front_point(20)
         enemy = self.animals.nearest_to_point(fx, fy, 34)
+        if enemy is not None and not enemy.pet and it and (is_consumable(it) or it in (
+                "saddle", "bond_charm", "gear", "spring", "fiber", "pet_treat")) and self.tame_target() is enemy:
+            return "use"                          # v1.0.0.3.6 tek düğme: elde yem varken canlıyı besler / evcilleştirir
         if enemy is not None and not enemy.pet:
             return "attack"
         if enemy is not None and enemy.pet:

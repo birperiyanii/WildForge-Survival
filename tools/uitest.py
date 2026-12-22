@@ -1841,7 +1841,7 @@ class Tester(main.WildForgeApp):
         p.dir, p.facing = "right", (1.0, 0.0)
         for _ in range(2):
             rab.x, rab.y = p.x + 26, p.y
-            yield from self.T(gs.btn_use)
+            yield from self.T(gs.btn_act)
             yield 0.4
         self.ok("Kullan (yiyecekle) > tavşan evcilleşti", rab.pet is not None, "tame=%s" % rab.tame)
         yield 0.5
@@ -2023,22 +2023,22 @@ class Tester(main.WildForgeApp):
             face_right()
         # ---- tarım
         hold("hoe")
-        yield from self.T(gs.btn_use)
+        yield from self.T(gs.btn_act)
         yield 0.4
         f = g.front_farmland()
         self.ok("Çapa + Kullan > tarla sürüldü", f is not None)
         if f is None:
             return
         hold("seed_wheat", 3)
-        yield from self.T(gs.btn_use)
+        yield from self.T(gs.btn_act)
         yield 0.4
         self.ok("Tohum + Kullan > ekildi", f["data"].get("crop") == "wheat")
         hold("watering_can", 1, 6)
-        yield from self.T(gs.btn_use)
+        yield from self.T(gs.btn_act)
         yield 0.4
         self.ok("Sulama kabı + Kullan > sulandı", f["data"].get("w", -1) > g.play_time)
         hold("compost", 2)
-        yield from self.T(gs.btn_use)
+        yield from self.T(gs.btn_act)
         yield 0.4
         self.ok("Kompost + Kullan > gübrelendi", f["data"].get("f", 0) >= 1)
         shot("farm_planted")
@@ -2076,7 +2076,7 @@ class Tester(main.WildForgeApp):
         hold("fishing_rod")
         inv.slots[1] = ["worm_bait", 3]
         inv._changed()
-        yield from self.T(gs.btn_use)
+        yield from self.T(gs.btn_act)
         yield 0.4
         self.ok("Olta + Kullan > olta atıldı (yemli)", g.fishing is not None and g.fishing.get("bait") == "worm_bait")
         if g.fishing:
@@ -2089,7 +2089,7 @@ class Tester(main.WildForgeApp):
                 if attempt:
                     g.hotbar_index = 0
                     face_right()
-                    yield from self.T(gs.btn_use)
+                    yield from self.T(gs.btn_act)
                     yield 0.3
                     if g.fishing:
                         g.fishing["t"] = 0.0
@@ -2108,7 +2108,7 @@ class Tester(main.WildForgeApp):
             for yy in range(ty0 - 2, ty0 + 3):
                 g.world.set_tile(xx, yy, WATER)
         hold("raft")
-        yield from self.T(gs.btn_use)
+        yield from self.T(gs.btn_act)
         yield 0.4
         rf = next((o for o in g.world.objects.values() if o["kind"] == "raft"), None)
         self.ok("Sal + Kullan > suya indirildi", rf is not None)
@@ -2161,7 +2161,7 @@ class Tester(main.WildForgeApp):
             tg_ = g.find_target_object()
             dig_log_.append("%s@%s sel=%s L=%s" % (tg_ and tg_["kind"], tg_ and (tg_["tx"], tg_["ty"]),
                                                    g.selected_item(), site["data"].get("layer")))
-            yield from self.T(gs.btn_use)
+            yield from self.T(gs.btn_act)
             yield 0.5
         self.ok("Fırça + Kullan x3 > kazı bitti, eser bulundu", site["id"] not in g.world.objects and
                 len(g.journal.get("artifacts", {})) >= 1,
@@ -2178,7 +2178,7 @@ class Tester(main.WildForgeApp):
                 inv.slots[0], inv.slots[k] = inv.slots[k], inv.slots[0]
                 inv._changed()
             face_right()
-            yield from self.T(gs.btn_use)
+            yield from self.T(gs.btn_act)
             yield 0.4
             self.ok("Eser + Kullan > vitrinde sergilendi", case["data"].get("item") == art)
             shot("museum")
@@ -2229,12 +2229,12 @@ class Tester(main.WildForgeApp):
         inv._changed()
         g.hotbar_index = 0
         p.hunger = 40
-        yield from self.T(gs.btn_use)
+        yield from self.T(gs.btn_act)
         yield 0.4
         self.ok("Bölgesel yemek + Kullan > yendi, soğuğa direnç", "res_cold" in g.buffs and p.hunger > 60)
         # ---- kamp
         hold("camp_kit")
-        yield from self.T(gs.btn_use)
+        yield from self.T(gs.btn_act)
         yield 0.5
         fl = next((o for o in g.world.objects.values() if o["kind"] == "camp_flag"), None)
         self.ok("Kamp seti + Kullan > çadır, ateş, bayrak kuruldu", fl is not None and any(
@@ -2854,7 +2854,7 @@ class Tester(main.WildForgeApp):
         self.ok("Böcek Ağı + Vur/Topla > kelebek kavanozda", inv.count("jar_butterfly") == 1)
         ter = w.place("terrarium", tx0 + 1, ty0)
         g.hotbar_index = next(i for i, s_ in enumerate(inv.slots) if s_ and s_[0] == "jar_butterfly")
-        yield from self.T(gs.btn_use)
+        yield from self.T(gs.btn_act)
         yield 0.4
         self.ok("Kavanoz + Kullan (Teraryuma bakarken) > sergilendi", ter["data"].get("item") == "jar_butterfly")
         shot("terrarium")
@@ -2862,7 +2862,7 @@ class Tester(main.WildForgeApp):
         w.remove_object(ter)
         g.hotbar_index = next(i for i, s_ in enumerate(inv.slots) if s_ and s_[0] == "jar_frog")
         n0 = len([a for a in g.animals.animals if a.kind == "frog"])
-        yield from self.T(gs.btn_use)
+        yield from self.T(gs.btn_act)
         yield 0.4
         self.ok("Kavanoz + Kullan > kurbağa serbest bırakıldı", inv.count("jar_frog") == 0 and
                 len([a for a in g.animals.animals if a.kind == "frog"]) >= n0)
@@ -2944,27 +2944,27 @@ class Tester(main.WildForgeApp):
         inv.add("telescope", 1)
         g.hotbar_index = next(i for i, s_ in enumerate(inv.slots) if s_ and s_[0] == "telescope")
         n0 = len(w.explored)
-        yield from self.T(gs.btn_use)
+        yield from self.T(gs.btn_act)
         yield 0.3
         self.ok("Dürbün + Kullan > haritada alan açıldı", len(w.explored) > n0)
         inv.add("grappling_hook", 1)
         g.hotbar_index = next(i for i, s_ in enumerate(inv.slots) if s_ and s_[0] == "grappling_hook")
         x0 = p.x
-        yield from self.T(gs.btn_use)
+        yield from self.T(gs.btn_act)
         yield 0.3
         self.ok("Kancalı Halat + Kullan > ileri çekildi", p.x - x0 > 2 * TILE, "%.0f" % (p.x - x0))
         p.x, p.y = (tx0 + 0.5) * TILE, (ty0 + 0.5) * TILE
         inv.add("gold_sack", 1)
         g.hotbar_index = next(i for i, s_ in enumerate(inv.slots) if s_ and s_[0] == "gold_sack")
         c0 = inv.count("coin")
-        yield from self.T(gs.btn_use)
+        yield from self.T(gs.btn_act)
         yield 0.3
         self.ok("Altın Kesesi + Kullan > sikkeler çantada", inv.count("coin") >= c0 + 15)
         # ---- asma kilit
         ch = w.place("chest", tx0 + 1, ty0)
         inv.add("padlock", 1)
         g.hotbar_index = next(i for i, s_ in enumerate(inv.slots) if s_ and s_[0] == "padlock")
-        yield from self.T(gs.btn_use)
+        yield from self.T(gs.btn_act)
         yield 0.3
         self.ok("Asma Kilit + Kullan > sandık kilitlendi, anahtar çantada", ch.get("lock") and inv.count("chest_key") == 1)
         inv.remove("chest_key", 1)

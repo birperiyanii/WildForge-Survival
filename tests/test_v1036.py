@@ -512,10 +512,9 @@ class ExtraRequests(unittest.TestCase):
             self.assertNotIn(k, options_for_mode("creative"))
 
     def test_fantasy_pack_and_theme_files(self):
-        from ui.sprites import TEXTURE_STYLES, UI_THEMES, COMBOS
-        self.assertIn("fantezi", dict(TEXTURE_STYLES))
-        self.assertIn("fantezi", dict(UI_THEMES))
-        self.assertTrue(any(c[0] == "fantezi" for c in COMBOS))
+        with open(os.path.join(ROOT, "ui", "sprites.py"), encoding="utf-8") as f:     # kivy olmadan (CI testleri)
+            src = f.read()
+        self.assertIn('("fantezi", "Fantezi")', src)               # TEXTURE_STYLES → UI_THEMES, COMBOS
         pk = os.path.join(ROOT, "assets", "packs", "fantezi")
         th = os.path.join(ROOT, "assets", "themes", "fantezi")
         n = len([f for f in os.listdir(pk) if f.startswith("icon_")])

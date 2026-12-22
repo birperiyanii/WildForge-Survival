@@ -757,6 +757,8 @@ class EnterScreen(Screen):
             from game.modes import WORLDGEN_KEYS
             for k in WORLDGEN_KEYS:                       # dünya üretimi ayarları yalnız Özelleştirilmiş Dünya'da
                 opts.pop(k, None)
+            opts.pop("extra_modes", None)                 # çoklu mod yalnız Özelleştirilmiş Dünya'da
+            opts.pop("base_mode", None)
         self.name_in.text = self.seed_in.text = ""
         self.app.create_world(name, seed, mode, opts)
 

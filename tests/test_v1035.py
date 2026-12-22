@@ -232,6 +232,68 @@ class BackupTests(unittest.TestCase):
         RC.stat_rows(s)
 
 
+class CustomWorldTests(unittest.TestCase):
+    def test_multi_mode_rules(self):
+        from game.modes import rules_for
+        r = rules_for("infinite", {"extra_modes": ["brutal", "apocalypse"]})
+        self.assertTrue(r["permadeath"])
+        self.assertTrue(r["apocalypse"])
+        self.assertGreaterEqual(r["enemy_dmg"], 1.5)
+        r2 = rules_for("apocalypse", {"extra_modes": ["peaceful"]})
+        self.assertFalse(r2["hostile"])
+
+    def test_cheats_off_by_default(self):
+        from game.modes import rules_for
+        for m in ("infinite", "apocalypse", "creative", "peaceful"):
+            r = rules_for(m, {})
+            self.assertFalse(r["keep_inventory"])
+            self.assertFalse(r["corpse_recover"])
+
+    def test_death_drops_items(self):
+        g = new_game()
+        g.inventory.add("wood", 5)
+        n0 = len(g.world.drops)
+        g._die()
+        self.assertGreater(len(g.world.drops), n0)
+
+
+class WallAndRockTests(unittest.TestCase):
+    def test_wall_edges_join(self):
+        g = Game(seed=5, mode="creative")
+        p = g.player
+        tx, ty = int(p.x // TILE) + 2, int(p.y // TILE)
+        for x in range(tx - 2, tx + 3):
+            for y in range(ty - 2, ty + 3):
+                o = g.world.obj_at(x, y)
+                if o:
+                    g.world.remove_object(o)
+        g.build = {"piece": "wood_wall", "rot": 0, "cursor": (tx, ty), "remove": False}
+        for dx, dy in ((-1.2, 0), (1.2, 0), (0, 1.2), (0, -1.2)):
+            p.x, p.y = (tx + 0.5 + dx) * TILE, (ty + 0.5 + dy) * TILE
+            g.build["cursor"] = (tx, ty)
+            self.assertTrue(g.build_confirm())
+        self.assertEqual(sorted(g.world.wall_side(g.world.obj_at(tx, ty))), sorted("nswe"))
+
+    def test_surface_cliff_mines(self):
+        from game.biomes import CLIFF, ROCKY
+        g = new_game()
+        p = g.player
+        g.inventory.slots = [None] * g.inventory.size
+        g.inventory.add("pickaxe", 1)
+        g.hotbar_index = 0
+        p.dir, p.facing = "right", (1, 0)
+        tx, ty = g.front_tile()
+        o = g.world.obj_at(tx, ty)
+        if o:
+            g.world.remove_object(o)
+        g.world.set_tile(tx, ty, CLIFF)
+        for _ in range(20):
+            p.action_cd = 0
+            g.health.stamina = 100
+            g.interact()
+        self.assertEqual(g.world.tile_at(tx, ty), ROCKY)
+
+
 class SaveTests(unittest.TestCase):
     def test_v1035_roundtrip(self):
         g = new_game()

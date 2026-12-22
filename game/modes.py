@@ -73,8 +73,8 @@ MODES = {
 }
 MODES["custom"] = {
     "name": "Özelleştirilmiş Dünya",
-    "desc": "Biyomları, köyleri, tehditleri ve ihtiyaçları sen belirle. Varsayılan dünya özelliklerini düzenle; "
-            "ölünce envanterin ve dünyan korunur.",
+    "desc": "5 moddan en az birini seç (birden çoğunu birleştirebilirsin); biyomları, köyleri ve yapıları sen "
+            "belirle.",
     "rules": {},
 }
 MODE_ORDER = ["infinite", "brutal", "peaceful", "apocalypse", "creative", "custom"]
@@ -291,9 +291,27 @@ START_KITS = {"basic": {"axe": 1, "pickaxe": 1, "cooked_meat": 3, "torch": 3},
                            "bowl_water": 2}}
 
 
+def merge_mode_rules(r, extra):
+    """v1.0.0.3.5 Özelleştirilmiş Dünya: birden çok mod seçildiğinde kuralları birleştirir. Açık/kapalı kurallarda
+    'daha belirgin' olan kazanır (kalıcı ölüm, kıyamet, yaratıcı açılır; tehdit ve ihtiyaç kapanır), sayısal
+    çarpanlarda büyük olan alınır."""
+    for m in extra or ():
+        if m not in MODES or m == "custom":
+            continue
+        for k, v in MODES[m]["rules"].items():
+            if k in ("hostile", "needs"):
+                r[k] = r[k] and v
+            elif isinstance(v, bool):
+                r[k] = r.get(k, False) or v
+            elif isinstance(v, (int, float)):
+                r[k] = max(r.get(k, 0), v)
+    return r
+
+
 def rules_for(mode, overrides=None):
     r = dict(BASE)
     r.update(MODES[mode]["rules"])
+    merge_mode_rules(r, (overrides or {}).get("extra_modes"))
     if overrides and mode == "creative":
         for k in MODES[mode].get("toggles", ()):
             if k in overrides:
@@ -336,11 +354,11 @@ def rules_for(mode, overrides=None):
               "friendly_fire", "keep_inventory", "corpse_recover"):
         if o.get(k) in ("on", "off"):
             r[k] = o[k] == "on"
-    if mode == "brutal":
+    if mode == "brutal" or "brutal" in ((overrides or {}).get("extra_modes") or ()):
         r["permadeath"] = True                          # hiçbir ayar kalıcı ölümü kaldıramaz
         r["keep_inventory"] = False
         r["instant_respawn"] = False
-    if mode == "peaceful":
+    if mode == "peaceful" or "peaceful" in ((overrides or {}).get("extra_modes") or ()):
         r["hostile"] = False
     return r
 

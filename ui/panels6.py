@@ -170,12 +170,14 @@ class WorldOptionsPanel(SidePanel):
     def build_tab(self, key, add):
         from game.modes import BASE_MODES, PRESETS
         if key == "mode":                                 # Özelleştirilmiş Dünya: taban mod zorunlu
-            add(note("Kurallar seçtiğin moddan gelir; diğer sekmelerdeki ayarlar dünyanın üretimini belirler ve "
+            add(note("5 moddan en az birini seç; birden çoğunu seçersen kuralları birleşir (ör. Acımasız + Kıyamet). "
+                     "İlk seçtiğin mod dünyanın modu olur. Diğer sekmelerdeki ayarlar dünyanın üretimini belirler ve "
                      "dünya oluştuktan sonra değişmez. Oynanış ayarları için Özelleştir."))
             grid = GridLayout(cols=1, spacing=dp(6), size_hint_y=None)
             grid.bind(minimum_height=grid.setter("height"))
+            sel = self._selected_modes()
             for m in BASE_MODES:
-                on = self.values.get("base_mode") == m
+                on = m in sel
                 b = IconButton("check" if on else "", MODES[m]["name"], kind="green" if on else "wood",
                                size_hint_y=None, height=dp(48))
                 b.bind(on_release=lambda btn, mm=m: self.pick_base(mm))
@@ -247,14 +249,32 @@ class WorldOptionsPanel(SidePanel):
         self.dismiss()
         self.on_done()
 
+    def _selected_modes(self):
+        b = self.values.get("base_mode")
+        out = [b] if b in MODES and b != "custom" else []
+        out += [m for m in (self.values.get("extra_modes") or []) if m in MODES and m != "custom" and m not in out]
+        return out
+
     def pick_base(self, m):
-        self.values["base_mode"] = m
+        """v1.0.0.3.5: modlar çoklu seçilir (en az biri). İlk seçilen dünyanın modu, diğerleri kurallara eklenir."""
+        sel = self._selected_modes()
+        first = not sel
+        if m in sel:
+            if len(sel) == 1:
+                self.msg_lbl.text = "En az bir mod seçili kalmalı."
+                return
+            sel.remove(m)
+        else:
+            sel.append(m)
+        self.values["base_mode"] = sel[0]
+        self.values["extra_modes"] = sel[1:]
         self.msg_lbl.text = ""
         for k, b in self.base_btns.items():
-            b.restyle("green" if k == m else "wood")
-        nxt = next((c for c, _n, _i in self.TABS if c != "mode"), None)
-        if nxt:                                          # sonraki adım: dünya üretimi ayarları
-            self.show(nxt)
+            b.restyle("green" if k in sel else "wood")
+        if first:                                        # ilk seçimden sonra: dünya üretimi ayarları
+            nxt = next((c for c, _n, _i in self.TABS if c != "mode"), None)
+            if nxt:
+                self.show(nxt)
 
     def _seed_refresh(self):
         st = self.seed_tools

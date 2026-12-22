@@ -15,7 +15,7 @@ from kivy.uix.widget import Widget
 
 from ui.hud import Joystick
 from ui.sprites import ui_path, MAP_COLORS
-from ui.theme import CREAM, IconButton, outline_rect
+from ui.theme import HUD_CREAM as CREAM, IconButton, outline_rect   # HUD yazıları temadan bağımsız
 
 # v1.0.0.3.6: Kullan/Savun/Kaçın düğmeleri yok (tek eylem düğmesi), Günlük duraklatma menüsünde
 EDITABLE = ("joy", "act", "hotbar", "msg", "pause",
@@ -132,6 +132,8 @@ class StatIcons(Widget):
     def _draw(self, *a):
         self.canvas.before.clear()
         q = getattr(self, "_q", {k: 20 for k in self.ROWS})
+        if getattr(self, "mode", "icons") != "numbers":     # v1.0.0.3.7: Bar stili (6 stil, varsayılan 3)
+            return self._draw37(q)
         rows = len(self.ROWS) + 1
         rh = self.height / rows
         s = min(rh * 0.92, self.width / 10.6)
@@ -208,6 +210,44 @@ class StatIcons(Widget):
         self.temp_lbl.font_size = max(sp(10), s * 0.62)
         self.temp_lbl.pos = (bx + bw + dp(6), y - s * 0.1)
         self.temp_lbl.size = (s * 3, s * 1.2)
+        self.temp_lbl.text_size = self.temp_lbl.size
+
+
+    def _draw37(self, q):
+        from kivy.app import App as _App
+        from ui.v1037_bars import draw_row, draw_group, temp_color
+        try:
+            style = int(_App.get_running_app().settings.get("bar_style", 3))
+        except Exception:
+            style = 3
+        for lb in self.num_lbls:
+            lb.opacity = 0
+        t = self.temp
+        tv = max(0.04, min(1.0, (t - 33) / 7.0))
+        tcol = temp_color(t)
+        with self.canvas.before:
+            if style in (4, 6):
+                keys = list(self.ROWS) + ["temp"]
+                vals = {k: q[k] / 20.0 for k in self.ROWS}
+                vals["temp"] = tv
+                gh = min(self.height * 0.8, self.width / len(keys) * (2.4 if style == 4 else 1.0))
+                gy = self.top - gh
+                draw_group(keys, style, vals, {"temp": tcol}, self.x, gy, self.width, gh)
+                lx, ly, ls = self.x, gy - self.height * 0.16, self.height * 0.14
+            else:
+                rows = len(self.ROWS) + 1
+                rh = self.height / rows
+                s = min(rh * 0.92, self.width / 10.6)
+                for r, key in enumerate(self.ROWS):
+                    y = self.top - (r + 1) * rh + (rh - s) / 2
+                    draw_row(key, style, q[key] / 20.0, self.x, y, s * 10.6, s)
+                y = self.y + (rh - s) / 2
+                end = draw_row("temp", 1 if style == 3 else style, tv, self.x, y, s * 7.8, s, col=tcol)
+                lx, ly, ls = end + dp(6), y - s * 0.1, s
+        self.temp_lbl.text = "%.1f°" % t
+        self.temp_lbl.font_size = max(sp(10), ls * 0.62)
+        self.temp_lbl.pos = (lx, ly)
+        self.temp_lbl.size = (ls * 3, ls * 1.2)
         self.temp_lbl.text_size = self.temp_lbl.size
 
 

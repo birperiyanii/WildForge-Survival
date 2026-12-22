@@ -20,10 +20,80 @@ from ui.sprites import ui_path, ROOT
 FONT_DIR = os.path.join(ROOT, "assets", "fonts")
 TITLE_FONT = os.path.join(FONT_DIR, "Bitter-ExtraBold.ttf")
 BRAND_DIR = os.path.join(ROOT, "assets", "branding")
-GOLD = (0.98, 0.84, 0.42, 1)
-CREAM = (1, 0.96, 0.86, 1)
-MUTED = (0.86, 0.78, 0.62, 1)
+
+
+class _Col(list):
+    """v1.0.0.3.7: temaya göre yerinde değişen renk. Bütün modüller aynı nesneyi kullandığı için tema değişince
+    sonradan kurulan her yazı yeni rengi alır (Kivy rengi kopyalar)."""
+
+
+GOLD = _Col((0.98, 0.84, 0.42, 1))
+CREAM = _Col((1, 0.96, 0.86, 1))
+MUTED = _Col((0.86, 0.78, 0.62, 1))
+BTN_TXT = _Col((1, 0.96, 0.86, 1))         # düğme üstündeki yazı (temanın düğme rengine göre)
+TITLE_TXT = _Col((0.98, 0.84, 0.42, 1))    # çerçeve üstündeki başlık
+HUD_CREAM = (1, 0.96, 0.86, 1)             # oyun dünyasının üstündeki yazılar temadan bağımsız (açık + koyu gölge)
+PAL = {}
 _fonts_done = False
+
+
+def _f(c):
+    return (c[0] / 255.0, c[1] / 255.0, c[2] / 255.0, 1)
+
+
+def apply_palette(theme=None, mode=None):
+    """v1.0.0.3.7: seçili tema ve modun yazı renklerini uygular (dokular assets/themes/t37_*)."""
+    from ui.v1037_palette import palette, DEFAULT_THEME, DEFAULT_MODE, text_on
+    p = palette(theme or DEFAULT_THEME, mode or DEFAULT_MODE)
+    PAL.clear()
+    PAL.update(p)
+    CREAM[:] = _f(p["txt"])
+    MUTED[:] = _f(p["muted"])
+    GOLD[:] = _f(p["accent_txt"])
+    BTN_TXT[:] = _f(p["btn_txt"])
+    TITLE_TXT[:] = _f(p["title"])
+    PAL["kind_txt"] = {k: _f(text_on(p[c])) for k, c in (
+        ("wood", "btn"), ("green", "green"), ("red", "red"), ("blue", "blue"), ("amber", "gold"),
+        ("gold", "gold"), ("sel", "sel"), ("round", "btn"), ("square", "btn"), ("act", "sel"))}
+    return p
+
+
+def kind_txt(kind):
+    """Düğme türünün yazı rengi (zemin açıksa koyu, koyuysa açık)."""
+    return PAL.get("kind_txt", {}).get(kind, BTN_TXT)
+
+
+def _is_dark(c):
+    try:
+        return (c[0] * 0.299 + c[1] * 0.587 + c[2] * 0.114) < 0.5
+    except Exception:
+        return False
+
+
+_LABEL_PATCHED = [False]
+
+
+def patch_labels():
+    """v1.0.0.3.7 yazı kuralı: koyu yazıya koyu dış hat çizilmez (bulanık durur); açık yazı koyu gölgesini korur."""
+    if _LABEL_PATCHED[0]:
+        return
+    _LABEL_PATCHED[0] = True
+    orig = Label.__init__
+
+    def _fix(lbl, *a):
+        if _is_dark(lbl.color) and lbl.outline_width and _is_dark(lbl.outline_color):
+            lbl._wf_ow = lbl.outline_width
+            lbl.outline_width = 0
+        elif getattr(lbl, "_wf_ow", None) and not _is_dark(lbl.color):
+            lbl.outline_width = lbl._wf_ow
+            lbl._wf_ow = None
+
+    def __init__(self, **kw):
+        orig(self, **kw)
+        _fix(self)
+        self.fbind("color", _fix)
+
+    Label.__init__ = __init__
 
 
 def register_fonts():
@@ -31,11 +101,12 @@ def register_fonts():
     global _fonts_done
     if _fonts_done:
         return
-    reg = os.path.join(FONT_DIR, "FiraSans-SemiBold.ttf")
+    reg = os.path.join(FONT_DIR, "FiraSans-Bold.ttf")             # v1.0.0.3.7: bütün yazılar Fira Sans Bold
     bold = os.path.join(FONT_DIR, "FiraSans-Bold.ttf")
     if os.path.exists(reg) and os.path.exists(bold):
         LabelBase.register(name="Roboto", fn_regular=reg, fn_bold=bold, fn_italic=reg, fn_bolditalic=bold)
     _fonts_done = True
+    patch_labels()
 
 
 def brand(name):
@@ -94,8 +165,8 @@ class IconButton(ButtonBehavior, Widget):
                 self._bg = Rectangle(source=ui_path(self.BG[kind][0]))
             self._icc = Color(1, 1, 1, 1)
             self._ic = Rectangle(source=ui_path("ui_ic_" + icon) if icon else None)
-        self.lbl = Label(text=text, bold=True, color=CREAM, outline_width=2, outline_color=(0, 0, 0, 1),
-                         halign="center", valign="middle")
+        self.lbl = Label(text=text, bold=True, color=kind_txt(kind), outline_width=2,
+                         outline_color=(0.12, 0.08, 0.06, 1), halign="center", valign="middle")
         self.add_widget(self.lbl)
         self.bind(pos=self._lay, size=self._lay, font_scale=self._lay, state=self._state, text=self._text, icon=self._seticon)
         self.bind(disabled=self._on_disabled)
@@ -107,7 +178,7 @@ class IconButton(ButtonBehavior, Widget):
 
     def _on_disabled(self, *a):
         self._tint((0.55, 0.55, 0.55, 0.6) if self.disabled else (1, 1, 1, 1))
-        self.lbl.color = (0.75, 0.72, 0.66, 0.8) if self.disabled else CREAM
+        self.lbl.color = (0.75, 0.72, 0.66, 0.8) if self.disabled else kind_txt(self.kind)
 
     def set_hover(self, on):
         if self.disabled or self.state == "down":
@@ -129,6 +200,8 @@ class IconButton(ButtonBehavior, Widget):
             return
         self.kind = kind
         self._bg.source = ui_path(self.BG[kind][0])
+        if not self.disabled:
+            self.lbl.color = kind_txt(kind)
 
     def _seticon(self, *a):
         self._ic.source = ui_path("ui_ic_" + self.icon) if self.icon else None

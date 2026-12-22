@@ -1309,7 +1309,7 @@ class GameScreen(Screen):
 
 
 # ====================================================================== UYGULAMA
-DEFAULT_SETTINGS = {"texture_pack": "fantezi", "ui_theme": "fantezi", "ui_sounds": True, "look_v1036": False, "volume": 0.6, "sound_on": True, "sfx_combat": True, "quality": "medium", "brightness": 1.0,
+DEFAULT_SETTINGS = {"texture_pack": "fantezi", "ui_theme37": "klasik", "ui_mode37": "klasik", "bar_style": 3, "ui_sounds": True, "look_v1036": False, "volume": 0.6, "sound_on": True, "sfx_combat": True, "quality": "medium", "brightness": 1.0,
                     "fov": 1.0, "show_fps": False, "show_coords": True, "left_handed": False, "button_scale": 1.0,
                     "layout": None, "player_name": "", "big_buttons": False, "hud_hidden": [],
                     "ui_scale": 1.0, "text_scale": 1.0,
@@ -1379,8 +1379,14 @@ class WildForgeApp(App):
                     json.dump(self.settings, f)
             except OSError:
                 pass
-        from ui.sprites import set_ui_theme
-        self._theme_built = set_ui_theme(self.settings.get("ui_theme", "klasik"))   # v1.0.0.2 arayüz teması
+        if not self.settings.get("look_v1037"):     # v1.0.0.3.7 (kullanıcı): Klasik tema, Klasik mod varsayılan
+            self.settings["look_v1037"] = True
+            self.settings["ui_theme37"] = "klasik"
+            self.settings["ui_mode37"] = "klasik"
+            self.settings["bar_style"] = 3
+        from ui.sprites import set_ui_theme37
+        self._theme_built = set_ui_theme37(self.settings.get("ui_theme37", "klasik"),
+                                           self.settings.get("ui_mode37", "klasik"))   # v1.0.0.3.7 tema + mod
         self.sprites = Sprites(self.settings.get("texture_pack", "dogal"))
         self.sprites.load_mod_icons(self.mod_store)
         self.sounds = {}
@@ -1573,9 +1579,10 @@ class WildForgeApp(App):
             gs_ = self.game_screen
             gs_.view.chunk_tex = {}
             gs_._inv_version = -1
-        if key == "ui_theme":                            # v1.0.0.2: ekranlar yeni temayla yeniden kurulur
-            from ui.sprites import set_ui_theme, ui_theme
-            if set_ui_theme(value) != getattr(self, "_theme_built", "klasik"):
+        if key in ("ui_theme37", "ui_mode37"):          # v1.0.0.3.7: ekranlar yeni tema/modla yeniden kurulur
+            from ui.sprites import set_ui_theme37, ui_theme
+            if set_ui_theme37(self.settings.get("ui_theme37", "klasik"),
+                              self.settings.get("ui_mode37", "klasik")) != getattr(self, "_theme_built", "klasik"):
                 self._theme_built = ui_theme()
                 self.sprites.reload_ui()
                 Clock.schedule_once(lambda dt: self._rescale_now(), 0)
@@ -1589,7 +1596,7 @@ class WildForgeApp(App):
             apply_ui_scale(self.settings.get("ui_scale", 1.0), self.settings.get("text_scale", 1.0))
             Clock.schedule_once(lambda dt: self._rescale_now(), 0)
         if key in ("left_handed", "button_scale", "layout", "fov", "brightness", "quality", "hud_hidden",
-                   "show_coords", "ui_scale", "text_scale", "stat_mode", "fps_limit", "chunk_radius", "input_mode",
+                   "show_coords", "ui_scale", "text_scale", "stat_mode", "bar_style", "fps_limit", "chunk_radius", "input_mode",
                    "build_size", "build_buttons", "texture_pack", "button_style", "creative_bar",
                    "show_weather", "effects", "beta", "show_build"):
             gs = self.game_screen

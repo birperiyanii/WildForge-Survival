@@ -63,7 +63,8 @@ def palette(theme=DEFAULT_THEME, mode=DEFAULT_MODE):
         inner = mix(inner, (255, 255, 255), 0.1)
         ol = mix(fr, (0, 0, 0), 0.55)
     p = {"theme": theme, "mode": mode, "fr": fr, "inner": inner, "sub": sub_of(inner), "btn": btn, "sel": sel,
-         "ol": ol, "red": RED, "blue": BLUE, "green": GREEN, "gold": sel, "acc": acc}
+         "ol": ol, "red": RED, "blue": BLUE, "green": sel, "gold": sel, "acc": acc}
+    # "green" = seçili / açık / onay rolü: temanın vurgu rengi (kullanıcı kuralı: seçili seçenek vurgu renginde)
     p["txt"] = text_on(inner)
     p["title"] = text_on(fr)
     p["muted"] = mix(p["txt"], inner, 0.3)

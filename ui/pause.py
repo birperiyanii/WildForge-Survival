@@ -114,7 +114,8 @@ class PButton(ButtonBehavior, Widget):
         self.icon = Icon(icon) if icon else None
         if self.icon:
             self.add_widget(self.icon)
-        self.lbl = text_label(text if show_text else "", halign="left")
+        from ui.theme import kind_txt
+        self.lbl = text_label(text if show_text else "", halign="left", color=kind_txt(kind))
         self.lbl.outline_width = 2
         self.add_widget(self.lbl)
         self.sub = text_label(sub, color=SUBGREEN, halign="left") if sub else None
@@ -518,6 +519,8 @@ class PauseMenu(RefPanel):
         on = g.rules[key]
         btn.text = btn.lbl.text = "%s: %s" % (label, "Açık" if on else "Kapalı")
         btn.kind = "green" if on else "wood"
+        from ui.theme import kind_txt
+        btn.lbl.color = kind_txt(btn.kind)
         btn._state()
         btn._lay()
 

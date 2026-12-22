@@ -1051,8 +1051,11 @@ class OptionsPanel(SidePanel):
                              fmt=lambda v: "%%%d" % round(v * 100), live=False))
             add(note("Arayüz ve yazı boyutu bütün ekranlara (menüler, dünya oluşturma, pencereler, oyun) aynı anda "
                      "uygulanır. Güvenli alan, çentikli ekranlarda düğmelerin kenara taşmasını önler."))
-            add(self._choice("Göstergeler", "stat_mode", (("icons", "Simge"), ("bars", "Çubuk"),
-                                                           ("numbers", "Rakam")), "info"))
+            add(self._choice("Göstergeler", "stat_mode", (("icons", "Bar"), ("numbers", "Rakam")), "info"))
+            from ui.v1037_bars import BAR_STYLES          # v1.0.0.3.7 (kullanıcı): 6 bar stili, varsayılan 3
+            add(self._grid_choice("Bar stili", "bar_style", BAR_STYLES, "heart", 3,
+                                  int(self.app.settings.get("bar_style", 3)),
+                                  lambda v: self.app.set_setting("bar_style", v)))
             add(self._choice("Oyun içi düğmeler", "button_style", (("icon", "Simge"), ("both", "Simge + Yazı"),
                                                                     ("text", "Yazı")), "layout"))
             add(self._choice("İnşa çubuğu boyutu", "build_size", (("xsmall", "%65"), ("small", "%80"),
@@ -1173,28 +1176,28 @@ class OptionsPanel(SidePanel):
         return box
 
     def _appearance(self, add):
-        """v1.0.0.2 (kullanıcı kararları): Birleşik mod ikisini birden ayarlar; arayüz teması ve oyun içi doku
-        (tarz × çözünürlük) ayrı ayrı da seçilir."""
-        from ui.sprites import COMBOS, UI_THEMES, TEXTURE_STYLES, RESOLUTIONS, split_pack, pack_name
+        """v1.0.0.2 (kullanıcı kararları): oyun içi doku (tarz × çözünürlük) ayrı seçilir.
+        v1.0.0.3.7 (kullanıcı): arayüz teması 7 tema × 3 mod (Klasik, Gündüz, Gece); Bar stili 6 seçenek."""
+        from ui.sprites import COMBOS, UI_THEMES, UI_MODES, TEXTURE_STYLES, RESOLUTIONS, split_pack, pack_name
         app = self.app
         st, rs = split_pack(app.settings.get("texture_pack", "dogal"))
-        ui = app.settings.get("ui_theme", "klasik")
-        combo = next((c[0] for c in COMBOS if c[2] == ui and pack_name(c[3], c[4]) == pack_name(st, rs)), None)
+        combo = next((c[0] for c in COMBOS if pack_name(c[3], c[4]) == pack_name(st, rs)), None)
 
         def set_combo(cid):
             c = next(c for c in COMBOS if c[0] == cid)
             app.set_setting("texture_pack", pack_name(c[3], c[4]))
-            app.set_setting("ui_theme", c[2])
 
         def set_style(v):
             app.set_setting("texture_pack", pack_name(v, split_pack(app.settings.get("texture_pack"))[1]))
 
         def set_res(v):
             app.set_setting("texture_pack", pack_name(split_pack(app.settings.get("texture_pack"))[0], v))
-        add(self._grid_choice("Birleşik mod (arayüz + oyun içi)", "combo", [(c[0], c[1]) for c in COMBOS],
+        add(self._grid_choice("Arayüz teması", "ui_theme37", UI_THEMES, "layout", 4,
+                              app.settings.get("ui_theme37", "klasik"), lambda v: app.set_setting("ui_theme37", v)))
+        add(self._grid_choice("Tema modu", "ui_mode37", UI_MODES, "sun", 3,
+                              app.settings.get("ui_mode37", "klasik"), lambda v: app.set_setting("ui_mode37", v)))
+        add(self._grid_choice("Hazır doku seti", "combo", [(c[0], c[1]) for c in COMBOS],
                               "sparkle2", 4, combo, set_combo))
-        add(self._grid_choice("Arayüz teması", "ui_theme", UI_THEMES, "layout", 4, ui,
-                              lambda v: app.set_setting("ui_theme", v)))
         add(self._grid_choice("Oyun içi doku (tarz)", "texture_pack", TEXTURE_STYLES, "map", 4, st, set_style))
         add(self._grid_choice("Arayüz sesleri", "ui_sounds", [("on", "Açık"), ("off", "Kapalı")], "sound", 2,
                               "on" if app.settings.get("ui_sounds", True) else "off",
@@ -1209,11 +1212,10 @@ class OptionsPanel(SidePanel):
         from ui.sprites import COMBOS, split_pack, pack_name
         s = self.app.settings
         st, rs = split_pack(s.get("texture_pack", "dogal"))
-        ui = s.get("ui_theme", "klasik")
-        cur = {"texture_pack": st, "texture_res": rs, "ui_theme": ui,
+        cur = {"texture_pack": st, "texture_res": rs, "ui_theme37": s.get("ui_theme37", "klasik"),
+               "ui_mode37": s.get("ui_mode37", "klasik"), "bar_style": int(s.get("bar_style", 3)),
                "ui_sounds": "on" if s.get("ui_sounds", True) else "off",
-               "combo": next((c[0] for c in COMBOS if c[2] == ui and pack_name(c[3], c[4]) == pack_name(st, rs)),
-                             None)}
+               "combo": next((c[0] for c in COMBOS if pack_name(c[3], c[4]) == pack_name(st, rs)), None)}
         for key, v in cur.items():
             for k2, b2 in getattr(self, "choice_btns", {}).get(key, {}).items():
                 b2.restyle("green" if k2 == v else "wood")

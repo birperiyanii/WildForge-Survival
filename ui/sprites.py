@@ -32,7 +32,9 @@ TEXTURE_STYLES = [("klasik", "Klasik"), ("dogal", "Doğal"), ("gercekci", "Gerç
                   ("gunduz", "Gündüz (açık)"), ("gece", "Gece (koyu)"),
                   ("fantezi", "Fantezi")]          # v1.0.0.3.6: kullanıcının gönderdiği paketlerden (depoda hazır)
 RESOLUTIONS = [(8, "8×8"), (16, "16×16"), (32, "32×32"), (48, "48×48"), (64, "64×64")]
-UI_THEMES = [(k, n) for k, n in TEXTURE_STYLES if k != "dogal"]          # Klasik = mevcut arayüz
+# v1.0.0.3.7 (kullanıcı): arayüz teması 7 tema × 3 mod (ui/v1037_palette.py, assets/themes/t37_<tema>_<mod>);
+# eski doku tarzına bağlı arayüz temaları kaldırıldı. Ayarlarda "Arayüz teması" ve "Tema modu" ayrı seçilir.
+from ui.v1037_palette import THEMES as UI_THEMES, MODES as UI_MODES          # noqa: E402
 # birleşik mod: (ad, arayüz teması, doku tarzı, çözünürlük)
 COMBOS = [(k, n, "klasik" if k == "dogal" else k, k, 48 if k == "gercekci" else 16) for k, n in TEXTURE_STYLES]
 TEXTURE_PACKS = [(k, n) for k, n in TEXTURE_STYLES]                       # eski adlar (16×16)
@@ -93,6 +95,20 @@ def set_ui_theme(theme):
     global _THEME
     _THEME = theme if theme and theme != "klasik" and os.path.isdir(os.path.join(THEME_ROOT, theme)) else None
     return _THEME or "klasik"
+
+
+def set_ui_theme37(theme, mode):
+    """v1.0.0.3.7: tema + mod (t37_<tema>_<mod>) dokuları ve yazı renkleri birlikte uygulanır."""
+    from ui.v1037_palette import theme_dir, THEMES, MODES, DEFAULT_THEME, DEFAULT_MODE
+    theme = theme if theme in dict(THEMES) else DEFAULT_THEME
+    mode = mode if mode in dict(MODES) else DEFAULT_MODE
+    set_ui_theme(theme_dir(theme, mode))
+    try:
+        from ui.theme import apply_palette
+        apply_palette(theme, mode)
+    except Exception:
+        pass
+    return ui_theme()
 
 
 def ui_theme():

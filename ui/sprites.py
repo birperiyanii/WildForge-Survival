@@ -123,6 +123,11 @@ FACED = {CAVE_WALL: "cave_wall_face", ANCIENT_WALL: "ancient_wall_face", SECRET_
 # v1.0.0.3.6: zehirli su, soğumuş lav yolu, krater kenarı (dokuları her pakette yüklemede türetilir)
 TILE_NAMES.update({POISON: "poison", BASALT_PATH: "basalt_path", CRATER_RIM: "crater_rim"})
 MAP_COLORS.update({POISON: (96, 176, 52), BASALT_PATH: (92, 80, 74), CRATER_RIM: (74, 40, 34)})
+from game.biomes import MANA_POOL, ENERGY_POOL, SATIETY_POOL, SHADOW_POOL  # noqa: E402  renkli göletler
+TILE_NAMES.update({MANA_POOL: "mana_pool", ENERGY_POOL: "energy_pool", SATIETY_POOL: "satiety_pool",
+                   SHADOW_POOL: "shadow_pool"})
+MAP_COLORS.update({MANA_POOL: (150, 90, 220), ENERGY_POOL: (236, 200, 60), SATIETY_POOL: (236, 130, 180),
+                   SHADOW_POOL: (30, 30, 40)})
 
 
 def _recolor(rows, fn):
@@ -169,6 +174,13 @@ def _derive_tiles(tiles):
     for name, src, fn in plan:
         if name not in tiles and src in tiles:
             tiles[name] = [_recolor(v, fn) for v in tiles[src]]
+
+    def grey(r, g, b, x, y):                               # renkli göletler: su dokusunun açık gri hâli
+        lum = (r * 0.3 + g * 0.59 + b * 0.11)              # (renk, sıvı ton geçişinde verilir)
+        return _clamp(lum * 1.1 + 60), _clamp(lum * 1.1 + 60), _clamp(lum * 1.1 + 60)
+    for name in ("mana_pool", "energy_pool", "satiety_pool", "shadow_pool"):
+        if name not in tiles and "water" in tiles:
+            tiles[name] = [_recolor(v, grey) for v in tiles["water"]]
     return tiles
 
 _TILES = None
@@ -244,14 +256,23 @@ def _tile_name(world, tx, ty, t):
 # v1.0.0.3.6 (kullanıcı seçimi "B, çok tonlu geçiş"): sıvının derinlik bölgeleri keskin sınırla değil, kıyıdan
 # ortaya doğru basamaklı tonlarla geçer. Renkler onaylanan örnekten (arayuz-secim/ikonlar/sivi-gecis.png).
 LIQ_TONES = {"water": ((120, 200, 230), (60, 150, 210), (32, 100, 180), (18, 60, 130)),
+             "mana": ((200, 156, 250), (150, 88, 234), (104, 42, 198), (58, 16, 124)),
+             "energy": ((255, 238, 122), (248, 204, 44), (220, 156, 14), (150, 92, 0)),
+             "satiety": ((255, 188, 220), (240, 124, 182), (210, 74, 144), (132, 30, 90)),
+             "shadow": ((104, 104, 124), (60, 60, 78), (32, 32, 46), (10, 10, 16)),
              "lava": ((255, 210, 80), (250, 140, 40), (220, 70, 30), (140, 30, 20)),
              "poison": ((190, 240, 120), (120, 200, 70), (70, 150, 60), (40, 90, 50))}
 LIQ_MIX = 0.62           # tonun ağırlığı: doku (dalga, kabarcık izleri) altta görünmeye devam eder
 LIQ_BLOCK = 2            # 2×2 sanat pikseli bloklar: piksel sanatına uygun basamaklar
 
 
-_LIQ_MARK = {"water": (255, 0, 254), "deep": (255, 0, 254), "lava": (254, 0, 255), "poison": (253, 1, 255)}
-_MARK_GRP = {(255, 0, 254): "water", (254, 0, 255): "lava", (253, 1, 255): "poison"}
+_LIQ_MARK = {"water": (255, 0, 254), "deep": (255, 0, 254), "lava": (254, 0, 255), "poison": (253, 1, 255),
+             "mana_pool": (252, 2, 255), "energy_pool": (251, 3, 255), "satiety_pool": (250, 4, 255),
+             "shadow_pool": (249, 5, 255)}
+_MARK_GRP = {(255, 0, 254): "water", (254, 0, 255): "lava", (253, 1, 255): "poison", (252, 2, 255): "mana",
+             (251, 3, 255): "energy", (250, 4, 255): "satiety", (249, 5, 255): "shadow"}
+LIQ_MIX_GRP = {"mana": 0.93, "energy": 0.93, "satiety": 0.93, "shadow": 0.95}
+LIQ_DEPTH_GAIN = {"mana": 1.75, "energy": 1.75, "satiety": 1.75, "shadow": 1.75}   # küçük göletler: derin öz belirgin
 
 
 def _liquid_gradient(world, x0, y0, n, tpx, buf, tiles, name_at):
@@ -308,10 +329,12 @@ def _liquid_gradient(world, x0, y0, n, tpx, buf, tiles, name_at):
             fx = u_ - i
             v = (d_(i, j, g_) * (1 - fx) * (1 - fy) + d_(i + 1, j, g_) * fx * (1 - fy) +
                  d_(i, j + 1, g_) * (1 - fx) * fy + d_(i + 1, j + 1, g_) * fx * fy)
-            t = max(0.0, min(3.0, (v - 0.5) * 1.2))          # kıyı en açık, en derin en koyu
+            gain = LIQ_DEPTH_GAIN.get(g_)
+            t = max(0.0, min(3.0, (v - 0.35) * gain if gain else (v - 0.5) * 1.2))   # kıyı açık, derin koyu
             ii = min(2, int(t))
             f = round((t - ii) * 3) / 3.0                   # üçte birlik basamaklar
             tones = LIQ_TONES[g_]
+            k = LIQ_MIX_GRP.get(g_, LIQ_MIX)
             a_, c_ = tones[ii], tones[ii + 1]
             col = (a_[0] + (c_[0] - a_[0]) * f, a_[1] + (c_[1] - a_[1]) * f, a_[2] + (c_[2] - a_[2]) * f)
             for yy in range(b):

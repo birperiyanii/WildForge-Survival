@@ -121,7 +121,7 @@ class GameScreen(Screen):
         self.btn_creative = IconButton("mode_creative", "", kind="square", size_hint=(None, None))   # v0.6.0
         self.btn_creative.bind(on_release=lambda *a: self.open_creative())
         self.minimap = MiniMap(size_hint=(None, None))
-        self.minimap.bind(on_release=lambda *a: self.open_panel(MapPanel(self)))
+        self.minimap.bind(on_release=lambda *a: self.open_map())
         self.coord_plate = Plate(size_hint=(None, None))
         from ui.hud_v1036 import ArmorBar
         self.armor_bar = ArmorBar(sp_, size_hint=(None, None))         # v1.0.0.3.6 zırh barı (sağ üst)
@@ -866,6 +866,13 @@ class GameScreen(Screen):
             self.root.remove_widget(bar)
             self.hint.opacity = 1
 
+    def open_map(self):
+        g = self.game
+        if g is not None and getattr(g, "shadow_blind", 0.0) > 0:      # v1.0.0.3.6 siyah gaz
+            g.msg("Siyah gazın içinde harita görünmüyor.", 2.0)
+            return
+        self.open_panel(MapPanel(self))
+
     def open_pets(self):
         if self.game is not None and not getattr(self.game, "is_client", False):
             from ui.panels4 import PetsPanel
@@ -1184,7 +1191,7 @@ class GameScreen(Screen):
             acts = {"use": lambda: self.game.use_selected(), "inventory": lambda: self.open_panel(InventoryPanel(self)),
                     "craft": lambda: self.open_panel(CraftPanel(self)),
                     "health": lambda: self.open_panel(HealthPanel(self)),
-                    "map": lambda: self.open_panel(MapPanel(self)), "journal": lambda: self.open_panel(JournalPanel(self)),
+                    "map": lambda: self.open_map(), "journal": lambda: self.open_panel(JournalPanel(self)),
                     "build": lambda: self.toggle_build(), "dodge": lambda: self.game.dodge(*self._move_vec()),
                     "pets": lambda: self.open_pets()}
             by_key = {v: a for a, v in kb.items() if a in acts or a == "rotate"}

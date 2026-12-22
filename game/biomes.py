@@ -21,7 +21,7 @@ eski kayıtların keşfedilmiş alanları, üstündeki yapılar ve değişiklikl
 WORLD_SETTINGS = {"size": "infinite", "distribution": "natural",
                   "variety": "regional", "rare_frequency": "balanced"}
 
-BIOME_REV = 12         # v1.0.0.3.6 (12): yeni bitkiler, nadir bitkiler, krater, vadi/dağ göletleri, zehirli göller, çöl bataklığı.
+BIOME_REV = 13         # v1.0.0.3.6 (13): renkli sıvı göletleri. (12) v1.0.0.3.6 (12): yeni bitkiler, nadir bitkiler, krater, vadi/dağ göletleri, zehirli göller, çöl bataklığı.
 # v1.0.0.3.5 (11): yeni chunk'larda yapılar arası en az 16 karo. v1.0.0.3.4 (10): yeni chunk'larda daha çok mağara girişi. bu sürümde açık olan en yüksek revizyon (9: v0.5.1 Savan, Tundra, 10 özel biyom)
 START_BIOME = "green_forest"
 RARE_GATE = 0.66       # Balanced: özel biyomlar yalnızca nadirlik gürültüsü bu eşiğin üstündeyken aday olur
@@ -35,6 +35,8 @@ MEADOW, LEAVES, MOSS, SNOW, ICE, DUNE, DRY, MUD, MARSH, JUNGLE, CLIFF, PEAK, ASH
  CRACKED, RUBBLE, DEEP_FLOOR) = range(23, 34)
 # v1.0.0.3.6: zehirli sıvı, soğumuş lav yolu (güvenli geçit), krater kenarı
 POISON, BASALT_PATH, CRATER_RIM = range(34, 37)
+# v1.0.0.3.6 (kullanıcı isteği): renkli sıvı göletleri (mor mana, sarı enerji, pembe tokluk, siyah gölge)
+MANA_POOL, ENERGY_POOL, SATIETY_POOL, SHADOW_POOL = range(37, 41)
 CAVE_WALLS = {CAVE_WALL, ANCIENT_WALL, SECRET_WALL, RUBBLE}      # kazma ile kazılabilen engeller
 
 TILE_INFO = {
@@ -59,6 +61,8 @@ TILE_INFO = {
     # v1.0.0.3.6
     POISON: ("Zehirli Su", True, False, 1.0), BASALT_PATH: ("Soğumuş Lav Yolu", False, False, 1.06),
     CRATER_RIM: ("Krater Kenarı", True, False, 1.0),
+    MANA_POOL: ("Mor Sıvı", True, False, 1.0), ENERGY_POOL: ("Sarı Sıvı", True, False, 1.0),
+    SATIETY_POOL: ("Pembe Sıvı", True, False, 1.0), SHADOW_POOL: ("Siyah Sıvı", True, False, 1.0),
 }
 BLOCKING = {k for k, v in TILE_INFO.items() if v[1]}
 WATERY = {k for k, v in TILE_INFO.items() if v[2]}          # içilebilir su (bataklık: kirli)

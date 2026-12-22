@@ -399,6 +399,13 @@ class WorldView(Widget):
                     op.draw(sp.tex["wood_roof"], tx * TILE, ty * TILE + 8, TILE, TILE, (1, 1, 1, 0.22 if near else 1))
         if gas_tiles:                                  # v1.0.0.3.6: zehirli gaz yerde değil havada, yeşil bulut
             self._draw_gas(op, gas_tiles, lt)
+        try:                                           # v1.0.0.3.6: renkli gaz bulutları (mor, mavi, kırmızı...)
+            from game.v1036_fluids import gas_zones
+            zs = gas_zones(w, self.cam_x, self.cam_y, self.cam_x + vw, self.cam_y + vh)
+        except Exception:
+            zs = ()
+        if zs:
+            self._draw_gas_zones(op, zs, lt)
         cst = g.__dict__.get("_creative") if g.rules.get("creative") else None
         if cst and cst.get("tool") and not g.dead:               # v0.6.0: araç alanı vurgusu
             from game.creative import TOOL_AREA
@@ -487,6 +494,27 @@ class WorldView(Widget):
         self._draw_darkness(g)
         self._draw_rain(g)
         self.flash_color.a = p.hurt_flash * 0.8
+
+    def _draw_gas_zones(self, op, zones, t):
+        """Renkli gaz bulutu: çok tonlu yumuşak kenarlı parçalar; ortası yoğun, kenara doğru şeffaflaşır."""
+        from game.v1036_fluids import GASES
+        puff = getattr(self.sprites, "puff_steps", None) or self.sprites.puff
+        n = 4 if self.quality == "low" else 7
+        for zx, zy, r, kind in zones:
+            col = GASES[kind]["color"]
+            dark = kind == "shadow_gas"
+            h = int(zx * 7 + zy * 13) & 1023
+            for i in range(n):
+                ph = h * 0.017 + i * 1.9
+                ang = i * 2.39996
+                dd = (0.15 + 0.5 * ((i * 37 + h) % 10) / 10.0) * r
+                cx = zx + math.cos(ang) * dd + math.sin(t * 0.35 + ph) * 8
+                cy = zy + math.sin(ang) * dd * 0.75 + math.cos(t * 0.3 + ph) * 6
+                rr = r * (0.9 + 0.25 * math.sin(t * 0.6 + ph))
+                op.draw(puff, cx - rr, cy - rr * 0.8, rr * 2, rr * 1.6,
+                        (col[0], col[1], col[2], (0.5 if dark else 0.30) + 0.06 * math.sin(t * 0.7 + ph)))
+            op.draw(puff, zx - r * 0.6, zy - r * 0.45, r * 1.2, r * 0.9,
+                    (col[0] * 0.8, col[1] * 0.8, col[2] * 0.8, 0.55 if dark else 0.32))     # yoğun öz
 
     def _draw_gas(self, op, tiles, t):
         """Zehirli gaz: her karoda ağır ağır dönen, kenarları yumuşak yeşil bulut parçaları. Bulutlar karo
@@ -1215,6 +1243,9 @@ class WorldView(Widget):
         z = self.zoom
         sx = self.width / DARK_W
         sy = self.height / DARK_H
+        if getattr(g, "shadow_blind", 0.0) > 0:          # siyah gaz: yalnız oyuncunun çevresi görünür
+            pl = g.player
+            lights.append(((pl.x - self.cam_x) * z / sx, (pl.y + 14 - self.cam_y) * z / sy, 70 * z / sx, 70 * z / sy))
         for lx, ly, lr in g.world.light_sources():
             px, py = (lx - self.cam_x) * z / sx, (ly - self.cam_y) * z / sy
             rx, ry = lr * z / sx, lr * z / sy

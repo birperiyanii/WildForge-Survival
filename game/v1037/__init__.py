@@ -27,6 +27,9 @@ def install(Game):
         mixins.append(GuildMixin)
     except ImportError:
         pass
+    from . import ecology                       # 3.4 hatası 3: gerçek dünya ekosistemi (biyom revizyonu 13)
+    ecology.register()
+    mixins.append(ecology.EcologyMixin)
     keep = {"reel": "_reel_v1034", "sleep": "_sleep_v1034", "build_cost": "_build_cost_v1034",
             "build_cycle_wood": "_build_cycle_wood_v1034", "_interact_object": "_interact_object_v1034",
             "use_selected": "_use_selected_v1034"}
@@ -87,6 +90,24 @@ def install(Game):
                 b += ROADS[fl["kind"]][2] - 1.0          # v1.0.0.3.7 yollar: üzerinde daha hızlı yürünür
             return b
         Game.move_bonus = move_bonus
+    if hasattr(Game, "mastery_xp"):            # v1.0.0.3.5 savaş/büyü ustalığı → lonca meslekleri (PDF v1.2.5 §1)
+        _mxp = Game.mastery_xp
+
+        def mastery_xp(self, b, n):
+            _mxp(self, b, n)
+            if hasattr(self, "prof"):
+                self.guild_xp_event("m_" + b, n)
+        Game.mastery_xp = mastery_xp
+    if hasattr(Game, "spell_cast") or hasattr(Game, "cast_spell"):
+        nm = "cast_spell" if hasattr(Game, "cast_spell") else "spell_cast"
+        _cast = getattr(Game, nm)
+
+        def cast(self, *a, **kw):
+            r = _cast(self, *a, **kw)
+            if r and hasattr(self, "prof"):
+                self.guild_xp_event("spell", 1)
+            return r
+        setattr(Game, nm, cast)
     Game.__init__ = __init__
     Game.update = update
     Game._to_save = _to_save

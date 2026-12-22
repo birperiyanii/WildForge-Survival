@@ -211,6 +211,56 @@ class V1037Shots(autoshot.ShotApp):
         yield (None, walls, 0.6)
         yield ("07_tas_tugla_yol", lambda: None, 1.5)
         yield ("08_uyku", sleep, 3.0)
+
+        def eco(biome, animals, flora):
+            def f():
+                close_all()
+                g = st["g"]
+                g.sleeping = None
+                g.time = 0.4
+                from game.entities import Animal
+                w = g.world
+                spot = None
+                for R in range(0, 4000, 40):
+                    for ang in range(0, 360, 15):
+                        tx = int(math.cos(math.radians(ang)) * R)
+                        ty = int(math.sin(math.radians(ang)) * R)
+                        if w.biome_at(tx, ty) == biome and w.biome_at(tx + 8, ty) == biome and \
+                                w.biome_at(tx - 8, ty) == biome:
+                            spot = (tx, ty)
+                            break
+                    if spot:
+                        break
+                log("eco", biome, spot)
+                if not spot:
+                    return
+                p = g.player
+                p.x, p.y = (spot[0] + 0.5) * 32, (spot[1] + 0.5) * 32
+                w.ensure_chunks(p.x, p.y, 2, 2, budget=99)
+                LW = __import__("game.biomes", fromlist=["LAND_WALK"]).LAND_WALK
+                for i, kind in enumerate(flora):         # yeni bitki/yapılar görünsün diye yakına
+                    ox, oy = (-6 + i * 4, 3 + (i % 2))
+                    tx, ty = spot[0] + ox, spot[1] + oy
+                    o = w.obj_at(tx, ty)
+                    if o is not None:
+                        w.remove_object(o)
+                    if w.tile_at(tx, ty) in LW:
+                        w.place(kind, tx, ty)
+                g.animals.animals = [a for a in g.animals.animals if math.hypot(a.x - p.x, a.y - p.y) > 900]
+                for i, kind in enumerate(animals):
+                    a = Animal(kind, p.x + (-260 + i * 110), p.y - 120 + (i % 2) * 70, g.rng)
+                    a.vx = a.vy = 0
+                    g.animals.animals.append(a)
+            return f
+        yield (None, close_all, 0.3)
+        yield ("09_savan", eco("savanna", ["lion", "zebra", "giraffe", "elephant", "zebra", "lion"],
+                               ["acacia", "baobab", "termite_mound", "acacia"]), 2.0)
+        yield ("10_tundra", eco("tundra", ["reindeer", "reindeer", "polar_bear", "arctic_fox"],
+                                ["inuksuk", "winter_bush"]), 2.0)
+        yield ("11_tayga", eco("snowy_forest", ["moose", "lynx", "reindeer"], ["pine_snow"]), 2.0)
+        yield ("12_kiyi", eco("coral_shores", ["beach_crab", "sea_turtle", "seagull", "beach_crab"],
+                              ["shell_pile", "coral", "palm"]), 2.0)
+        yield ("13_col", eco("desert", ["camel", "lizard"], ["saguaro", "adobe_ruin", "sandstone_arch"]), 2.0)
         yield (None, close_all, 0.3)
 
 

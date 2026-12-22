@@ -6,6 +6,7 @@ from ..items import ITEMS
 class CoreMixin:
     def _init_v1037(self, data=None):
         data = data or {}
+        self.eco_seen = list(data.get("eco_seen") or [])
         self._settle_init(data.get("settlements"))
         if hasattr(self, "_trade_init"):
             self._trade_init(data.get("trade"))
@@ -13,7 +14,7 @@ class CoreMixin:
             self._guild_init(data.get("guilds"))
 
     def v1037_dump(self):
-        d = {"settlements": self._settle_dump()}
+        d = {"settlements": self._settle_dump(), "eco_seen": list(getattr(self, "eco_seen", []))}
         if hasattr(self, "_trade_dump"):
             d["trade"] = self._trade_dump()
         if hasattr(self, "_guild_dump"):
@@ -22,6 +23,11 @@ class CoreMixin:
 
     def update_v1037(self, dt):
         self.update_settlements(dt)
+        if hasattr(self, "_eco_v1037_tick"):
+            self._eco_t = getattr(self, "_eco_t", 0.0) + dt
+            if self._eco_t > 2.0:
+                self._eco_t = 0.0
+                self._eco_v1037_tick()
         if hasattr(self, "update_trade"):
             self.update_trade(dt)
         if hasattr(self, "update_guilds"):

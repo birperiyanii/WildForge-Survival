@@ -101,6 +101,41 @@ class Bugs(unittest.TestCase):
         self.assertNotIn("wood", g.build_cost("wood_wall"))
 
 
+class Ecology(unittest.TestCase):
+    def test_real_world_biomes_have_new_life(self):
+        from game.biomes import BIOMES, BIOME_REV, GRASS, flora_pick
+        from game.entities import SPECS
+        from game.v1037 import ecology as EC
+        self.assertGreaterEqual(BIOME_REV, 13)
+        for k in EC.NEW_SPECS:
+            self.assertIn(k, SPECS)
+        fa = [k for k, _ in BIOMES["savanna"]["fauna"]]
+        for k in ("lion", "zebra", "giraffe", "elephant"):
+            self.assertIn(k, fa)
+        self.assertIn("reindeer", [k for k, _ in BIOMES["tundra"]["fauna"]])
+        import random
+        r = random.Random(3)
+        picks = {flora_pick("savanna", GRASS, r.random()) for _ in range(5000)}
+        self.assertIn("acacia", picks)
+        old = {flora_pick("savanna", GRASS, r.random(), rev=12) for _ in range(5000)}
+        self.assertNotIn("acacia", old, "eski bölgelerin bitki tablosu değişmemeli")
+
+    def test_new_woods_count_as_wood(self):
+        g = Game(seed=11)
+        g.inventory.add("acacia_wood", 5)
+        self.assertGreaterEqual(g.inventory.count("wood"), 5)
+        from game.nature import NATURE
+        self.assertIn("acacia_wood", NATURE["acacia"]["drops"])
+
+    def test_sprites_exist(self):
+        root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        from game.v1037 import ecology as EC
+        for k in list(EC.NEW_SPECS):
+            self.assertTrue(os.path.exists(os.path.join(root, "assets", "sprites", k + "_0.png")), k)
+        for k in EC.NEW_NATURE:
+            self.assertTrue(os.path.exists(os.path.join(root, "assets", "sprites", k + ".png")), k)
+
+
 class Settlements(unittest.TestCase):
     def test_catalog(self):
         self.assertEqual(len(S.TIERS), 6)

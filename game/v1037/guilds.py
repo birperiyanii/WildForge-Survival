@@ -70,6 +70,12 @@ XP_MAP = {
     "spell": [("mage", 3), ("elementalist", 2)], "potion": [("alchemist_p", 5), ("witch", 2)],
     "ritual": [("ritualist", 8), ("witch", 4)], "rune": [("runesmith", 8)], "crystal_spell": [("crystal_mage", 4)],
     "spirit": [("spirit_seeker", 6)], "magic_beast": [("beast_mage", 8)],
+    # v1.0.0.3.5 savaş/büyü ustalık dallarından (game/v110/mastery.py) gelen deneyim
+    "m_melee": [("warrior", 0.6), ("weaponmaster", 0.4)], "m_heavy": [("warrior", 0.6), ("weaponmaster", 0.6)],
+    "m_light": [("warrior", 0.4), ("weaponmaster", 0.6)], "m_ranged": [("archer", 0.8), ("hunter_p", 0.3)],
+    "m_defense": [("guardian", 0.8), ("defender", 0.6)], "m_shield": [("guardian", 1.0), ("defender", 0.4)],
+    "m_elemental": [("elementalist", 1.0), ("mage", 0.6)], "m_support": [("mage", 0.8)],
+    "m_spellblade": [("runesmith", 0.6), ("mage", 0.4)],
 }
 DAILY_SOFT = 60.0             # bir meslekte günde bu kadar deneyimden sonra kazanç azalır
 REPEAT_DECAY = 0.985          # aynı eylem art arda yapıldıkça çarpan

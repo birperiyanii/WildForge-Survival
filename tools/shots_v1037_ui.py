@@ -1,0 +1,289 @@
+"""v1.0.0.3.7 arayüz ekran görüntüleri: bütün pencereler seçilen temada (varsayılan Klasik tema, Klasik mod).
+Her pencere ayrı dosya (numaralı) + tek birleşik görsel (pencereler.jpg).
+Kullanım: xvfb-run -s "-screen 0 1560x720x24" env WF_W=1560 WF_H=720 python tools/shots_v1037_ui.py
+Ortam: TH (tema), MD (mod), WF_SHOT_OUT (çıktı klasörü)."""
+import os
+import sys
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, ROOT)
+sys.path.insert(0, os.path.join(ROOT, "tools"))
+os.chdir(ROOT)
+os.environ.setdefault("WF_SHOT_OUT", os.path.join(ROOT, "shots_v1037", "pencereler"))
+
+import autoshot  # noqa: E402
+from kivy.core.window import Window  # noqa: E402
+from kivy.uix.modalview import ModalView  # noqa: E402
+
+autoshot.OUT = os.environ["WF_SHOT_OUT"]
+os.makedirs(autoshot.OUT, exist_ok=True)
+main = autoshot.main
+log = autoshot.log
+TH = os.environ.get("TH", "klasik")
+MD = os.environ.get("MD", "klasik")
+NAMES = []
+
+
+class S(autoshot.ShotApp):
+    def scenario(self):
+        gs = self.game_screen
+        st = {}
+        n = [0]
+
+        def shot(title):
+            n[0] += 1
+            name = "%02d_%s" % (n[0], title)
+            NAMES.append((name, title))
+            return name
+
+        def close_all():
+            for w in list(Window.children):
+                if isinstance(w, ModalView):
+                    w.dismiss()
+            if gs.panel is not None:
+                gs.panel.dismiss()
+
+        def setth():
+            self.set_setting("ui_theme37", TH)
+            self.set_setting("ui_mode37", MD)
+
+        def modal():
+            for w in list(Window.children):
+                if isinstance(w, ModalView):
+                    return w
+
+        yield (None, setth, 1.0)
+        # ---------------------------------------------------------------- giriş ekranları
+        yield (shot("Ana menü"), lambda: self.goto("menu"), 1.2)
+        yield (shot("Yeni Dünya"), lambda: (self.goto("enter"), self.enter.set_tab("new")), 1.2)
+        yield (shot("Oynanış Ayarları"), lambda: (self.enter._pick("infinite"), self.enter._options()), 1.0)
+        yield (None, close_all, 0.4)
+        yield (shot("Özelleştirilmiş Dünya"), lambda: self.enter._custom(), 1.0)
+        yield (None, close_all, 0.4)
+
+        def saved():
+            g = main.Game(seed=777, name="Örnek Dünya")
+            try:
+                d = g.to_save()
+                d["name"] = "Örnek Dünya"
+                self.store.save(self.store.new_id("Örnek Dünya"), d)
+            except Exception as e:
+                log("save failed", repr(e))
+            self.goto("enter")
+            self.enter.set_tab("saved")
+        yield (shot("Kayıtlı Dünyalar"), saved, 1.2)
+
+        def edit_world():
+            from ui.panels6 import WorldEditPanel
+            w = self.store.list()[0]
+            WorldEditPanel(self, w, lambda *a: None).open()
+        yield (shot("Dünyayı Düzenle"), edit_world, 1.0)
+        yield (None, close_all, 0.4)
+
+        def backup():
+            from ui.records import BackupPanel
+            BackupPanel(self, self.store.list()[0]).open()
+        yield (shot("Yedekler"), backup, 1.0)
+        yield (None, close_all, 0.4)
+        yield (None, lambda: self.goto("menu"), 0.6)
+        yield (shot("Ayarlar"), lambda: self.open_settings(self.menu if hasattr(self, "menu") else None), 1.2)
+
+        def tab(name):
+            def f():
+                m = modal()
+                if m is not None and hasattr(m, "show_tab"):
+                    m.show_tab(name)
+                elif m is not None and hasattr(m, "set_tab"):
+                    m.set_tab(name)
+            return f
+        yield (shot("Ayarlar - Görünüm"), tab("look"), 1.0)
+        yield (None, close_all, 0.4)
+        yield (shot("Modlar"), lambda: self.open_mod_manager(), 1.0)
+        yield (None, close_all, 0.4)
+        yield (shot("Market"), lambda: self.open_market_menu(), 1.0)
+        yield (None, close_all, 0.4)
+
+        def rec(t):
+            def f():
+                from ui.records import RecordsPanel
+                RecordsPanel(self, t).open()
+            return f
+        yield (shot("İstatistikler"), rec("stats"), 1.0)
+        yield (None, close_all, 0.3)
+        yield (shot("Başarımlar"), rec("ach"), 1.0)
+        yield (None, close_all, 0.3)
+        yield (shot("Oyun Hakkında"), lambda: self.goto("about"), 1.0)
+        yield (shot("Çok Oyunculu"), lambda: self.goto("mp"), 1.0)
+
+        def profile():
+            from ui.panels5 import CharacterPanel, ProfileScreen
+            CharacterPanel(ProfileScreen(self)).open()
+        yield (shot("Karakter"), profile, 1.2)
+        yield (None, close_all, 0.4)
+
+        # ---------------------------------------------------------------- oyun
+        def nw():
+            g = main.Game(seed=12345, name="Tema")
+            gs.start(g, None)
+            self.sm.current = "game"
+            st["g"] = g
+            for it, k in {"wood": 40, "stone": 30, "rope": 6, "iron_ingot": 6, "apple": 5, "health_potion": 2,
+                          "steel_sword": 1, "steel_helmet": 1, "bread": 3, "torch": 6, "coin": 200}.items():
+                try:
+                    g.inventory.add(it, k)
+                except Exception:
+                    pass
+            for _ in range(20):
+                g.update(0.1)
+        yield (None, nw, 2.0)
+        yield (shot("Oyun ekranı"), lambda: None, 1.0)
+        if os.environ.get("WF_AIR"):                       # hava baloncukları: 6 bar stilinde
+            def air(stl):
+                def f():
+                    self.settings["bar_style"] = stl
+                    st["g"]._breath_tick = lambda *a, **k: None
+                    st["g"].player.breath = 45.0
+                    gs.stats._q = None
+                    gs.stats.set(st["g"].player, st["g"].health) if hasattr(st["g"], "health") else None
+                    gs.stats._draw()
+                return f
+            for stl in range(1, 7):
+                yield (shot("Hava baloncukları stil %d" % stl), air(stl), 0.6)
+            return
+        yield (shot("Duraklatma"), lambda: gs.open_panel(main.PauseMenu(gs)), 1.2)
+        yield (None, close_all, 0.4)
+
+        def op(factory):
+            def f():
+                close_all()
+                gs.open_panel(factory())
+            return f
+        yield (shot("Envanter"), op(lambda: main.InventoryPanel(gs)), 1.2)
+        yield (shot("Üretim"), op(lambda: main.CraftPanel(gs)), 1.2)
+        yield (shot("Tezgâh"), op(lambda: main.CraftPanel(gs, station="workbench")), 1.2)
+        yield (shot("Fırın"), op(lambda: main.CraftPanel(gs, station="furnace")), 1.2)
+
+        def place(kind, dx=2):
+            g = st["g"]
+            from game.config import TILE
+            p = g.player
+            tx, ty = int(p.x // TILE) + dx, int(p.y // TILE)
+            o = g.world.obj_at(tx, ty)
+            if o:
+                g.world.remove_object(o)
+            return g.world.place(kind, tx, ty)
+
+        def chest():
+            o = place("chest")
+            return main.ChestPanel(gs, o)
+        yield (shot("Sandık"), op(chest), 1.2)
+
+        def fire():
+            o = place("campfire", 3)
+            return main.CampfirePanel(gs, o)
+        yield (shot("Kamp Ateşi"), op(fire), 1.2)
+        yield (shot("Sağlık"), op(lambda: main.HealthPanel(gs)), 1.2)
+        yield (shot("Günlük"), op(lambda: __import__("ui.journal", fromlist=["JournalPanel"]).JournalPanel(gs)), 1.2)
+        yield (shot("Harita"), op(lambda: __import__("ui.panels2", fromlist=["MapPanel"]).MapPanel(gs)), 1.2)
+        yield (shot("Evcil Hayvanlar"), lambda: (close_all(), gs.open_pets()), 1.2)
+        yield (shot("Oyun içi Market"), lambda: (close_all(), gs.open_market()), 1.2)
+        yield (shot("Yetenekler"), op(lambda: __import__("ui.skills", fromlist=["SkillPanel"]).SkillPanel(gs)), 1.2)
+        yield (shot("Büyü Kitabı"),
+               op(lambda: __import__("ui.spellbook", fromlist=["SpellBookPanel"]).SpellBookPanel(gs)), 1.2)
+        yield (shot("Savaş Uzmanlığı"),
+               op(lambda: __import__("ui.mastery_panel", fromlist=["MasteryPanel"]).MasteryPanel(gs)), 1.2)
+        yield (shot("Ekipman Tezgâhı"),
+               op(lambda: __import__("ui.gear_bench", fromlist=["GearBenchPanel"]).GearBenchPanel(gs)), 1.2)
+        yield (shot("Ekipman"), op(lambda: __import__("ui.panels3", fromlist=["EquipPanel"]).EquipPanel(gs)), 1.2)
+
+        def item_card():
+            from ui.itemcard import ItemDetailPanel
+            g = st["g"]
+            slots = g.inventory.slots
+            idx = next(i for i, s in enumerate(slots) if s)
+            j = next((i for i, s in enumerate(slots) if s and i != idx), idx)
+            return ItemDetailPanel(gs, slots[idx], slots[j])
+        yield (shot("Eşya Kartı"), op(item_card), 1.2)
+        yield (shot("Topluluk - Yerleşimler"),
+               op(lambda: __import__("ui.v1037", fromlist=["CommunityPanel"]).CommunityPanel(gs, tab="settle")), 1.2)
+        yield (shot("Topluluk - Ticaret"),
+               op(lambda: __import__("ui.v1037", fromlist=["CommunityPanel"]).CommunityPanel(gs, tab="net")), 1.2)
+        yield (shot("Topluluk - Loncalar"),
+               op(lambda: __import__("ui.v1037", fromlist=["CommunityPanel"]).CommunityPanel(gs, tab="guilds")), 1.2)
+        yield (shot("Yerleşim Kur"), op(lambda: __import__("ui.v1037", fromlist=["FoundPanel"]).FoundPanel(gs)), 1.2)
+
+        def village():
+            g = st["g"]
+            from ui.panels4 import VillagePanel
+            vid = g._nearest_vid(g.player.x, g.player.y)
+            if vid not in g.vstates:
+                g._scan_villages()
+            return VillagePanel(gs, vid)
+        yield (shot("Köy"), op(village), 1.2)
+
+        def npc_():
+            g = st["g"]
+            npc = next(iter(g.npcs.values()), None)
+            if npc is None:
+                npc = g.creative_spawn_npc("farmer", g.player.x, g.player.y)
+            st["npc"] = npc
+            return npc
+        yield (shot("Konuşma"), op(lambda: __import__("ui.panels4", fromlist=["DialoguePanel"]).DialoguePanel(
+            gs, npc_())), 1.2)
+        yield (shot("Ticaret"), op(lambda: __import__("ui.panels4", fromlist=["TradePanel"]).TradePanel(
+            gs, st.get("npc") or npc_())), 1.2)
+
+        def elev():
+            o = place("elevator", 2)
+            from ui.pause import ElevatorPanel
+            return ElevatorPanel(gs, o)
+        yield (shot("Asansör"), op(elev), 1.2)
+
+        def crane():
+            o = place("crane", 4)
+            from ui.pause import CranePanel
+            return CranePanel(gs, o)
+        yield (shot("Vinç"), op(crane), 1.2)
+        yield (shot("Ayarlar (oyun içi)"), lambda: (close_all(), self.open_settings_panel(gs)), 1.2)
+        yield (None, close_all, 0.4)
+        yield (shot("Ölüm"), op(lambda: main.DeathPanel(gs)), 1.2)
+        yield (None, close_all, 0.4)
+
+        # Yaratıcı dünya: Gerçeklik, Hileler ve Yaratıcı panel
+        def cw():
+            close_all()
+            g = main.Game(seed=99, name="Yaratıcı", mode="creative")
+            gs.start(g, None)
+            self.sm.current = "game"
+            st["g"] = g
+            for _ in range(10):
+                g.update(0.1)
+        yield (None, cw, 2.0)
+        yield (shot("Duraklatma (Yaratıcı)"), lambda: gs.open_panel(main.PauseMenu(gs)), 1.2)
+        yield (shot("Gerçekliği Değiştir"),
+               op(lambda: __import__("ui.reality", fromlist=["RealityPanel"]).RealityPanel(gs)), 1.2)
+        yield (shot("Yaratıcı Envanter"), lambda: (close_all(), gs.open_creative("inv")), 1.2)
+        yield (shot("Yaratıcı Araçlar"), lambda: (close_all(), gs.open_creative("tools")), 1.2)
+        yield (None, close_all, 0.4)
+
+
+if __name__ == "__main__":
+    S().run()
+    try:
+        from PIL import Image, ImageDraw, ImageFont
+        out = autoshot.OUT
+        fs = [(n, t) for n, t in NAMES if os.path.exists(os.path.join(out, n + ".png"))]
+        cols, tw, th = 4, 520, 240
+        F = ImageFont.truetype(os.path.join(ROOT, "assets", "fonts", "FiraSans-Bold.ttf"), 18)
+        rows = (len(fs) + cols - 1) // cols
+        sheet = Image.new("RGB", (cols * (tw + 10) + 10, rows * (th + 34) + 10), (40, 40, 48))
+        d = ImageDraw.Draw(sheet)
+        for i, (n, t) in enumerate(fs):
+            im = Image.open(os.path.join(out, n + ".png")).convert("RGB").resize((tw, th))
+            x, y = 10 + (i % cols) * (tw + 10), 10 + (i // cols) * (th + 34)
+            sheet.paste(im, (x, y + 28))
+            d.text((x, y + 2), "%d. %s" % (i + 1, t), font=F, fill=(240, 240, 245))
+        sheet.save(os.path.join(out, "pencereler.jpg"), quality=86)
+        log("sheet", len(fs))
+    except Exception as e:
+        log("sheet failed", repr(e))

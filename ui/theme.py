@@ -44,7 +44,18 @@ def _f(c):
 
 def apply_palette(theme=None, mode=None):
     """v1.0.0.3.7: seçili tema ve modun yazı renklerini uygular (dokular assets/themes/t37_*)."""
-    from ui.v1037_palette import palette, DEFAULT_THEME, DEFAULT_MODE, text_on
+    from ui.v1037_palette import palette, DEFAULT_THEME, DEFAULT_MODE, text_on, PERITICK
+    if theme == PERITICK:                     # özgün görünüm: özgün yazı renkleri, tema boyaması yok
+        PAL.clear()
+        PAL["peritick"] = True
+        for col, v in ((CREAM, (1, 0.96, 0.86, 1)), (MUTED, (0.86, 0.78, 0.62, 1)), (GOLD, (0.98, 0.84, 0.42, 1)),
+                       (BTN_TXT, (1, 0.96, 0.86, 1)), (TITLE_TXT, (0.98, 0.84, 0.42, 1)),
+                       (BANNER_TXT, (0.98, 0.84, 0.42, 1))):
+            col[:] = list(v)
+        PAL["kind_txt"] = {}
+        set_regular_font(True)
+        return PAL
+    set_regular_font(False)
     p = palette(theme or DEFAULT_THEME, mode or DEFAULT_MODE)
     PAL.clear()
     PAL.update(p)
@@ -106,15 +117,20 @@ def patch_labels():
     Label.__init__ = __init__
 
 
+def set_regular_font(original):
+    """Peritick: özgün yazı tipi (Fira Sans SemiBold); diğer temalar: Fira Sans Bold."""
+    reg = os.path.join(FONT_DIR, "FiraSans-SemiBold.ttf" if original else "FiraSans-Bold.ttf")
+    bold = os.path.join(FONT_DIR, "FiraSans-Bold.ttf")
+    if os.path.exists(reg) and os.path.exists(bold):
+        LabelBase.register(name="Roboto", fn_regular=reg, fn_bold=bold, fn_italic=reg, fn_bolditalic=bold)
+
+
 def register_fonts():
     """Varsayılan yazı tipini (Roboto adı altında) Fira Sans yapar: bütün etiketler etkilenir."""
     global _fonts_done
     if _fonts_done:
         return
-    reg = os.path.join(FONT_DIR, "FiraSans-Bold.ttf")             # v1.0.0.3.7: bütün yazılar Fira Sans Bold
-    bold = os.path.join(FONT_DIR, "FiraSans-Bold.ttf")
-    if os.path.exists(reg) and os.path.exists(bold):
-        LabelBase.register(name="Roboto", fn_regular=reg, fn_bold=bold, fn_italic=reg, fn_bolditalic=bold)
+    set_regular_font(PAL.get("peritick", False))   # v1.0.0.3.7: bütün yazılar Fira Sans Bold (Peritick: özgün)
     _fonts_done = True
     patch_labels()
 
@@ -177,6 +193,7 @@ class IconButton(ButtonBehavior, Widget):
             self._ic = Rectangle(source=ui_path("ui_ic_" + icon) if icon else None)
         self.lbl = Label(text=text, bold=True, color=kind_txt(kind), outline_width=2,
                          outline_color=(0.12, 0.08, 0.06, 1), halign="center", valign="middle")
+        self.lbl._wf_keep = True
         self.add_widget(self.lbl)
         self.bind(pos=self._lay, size=self._lay, font_scale=self._lay, state=self._state, text=self._text, icon=self._seticon)
         self.bind(disabled=self._on_disabled)
@@ -480,3 +497,201 @@ def _on_mouse(win, pos):
                 return
         except Exception:
             continue
+
+
+# ---------------------------------------------------------------------- v1.0.0.3.7 açık temada okunurluk
+def _darken_keep_hue(c):
+    """Açık zemin için: açık bir yazı rengini aynı tonda koyu hâline çevirir; renksiz (krem, beyaz) yazı temanın
+    yazı rengine (CREAM) döner."""
+    import colorsys as _cs
+    r, g, b = c[0], c[1], c[2]
+    h, s, v = _cs.rgb_to_hsv(r, g, b)
+    if s < 0.22:
+        return tuple(CREAM[:3]) + (c[3] if len(c) > 3 else 1,)
+    r2, g2, b2 = _cs.hsv_to_rgb(h, min(1.0, s * 1.1 + 0.1), 0.38)
+    return (r2, g2, b2, c[3] if len(c) > 3 else 1)
+
+
+def _btn_kind(bg):
+    bg = bg or ""
+    for k in ("wood", "red", "gold", "sel", "blue", "amber"):
+        if "_" + k in bg:
+            return k
+    return "green"
+
+
+def theme_label(w):
+    """Bir yazıyı ya da düğmeyi açık temaya uyarlar (bir kez). Düğme yazısı düğmenin rengine göre."""
+    if getattr(w, "_wf_keep", False):
+        return
+    from kivy.uix.button import Button
+    if isinstance(w, Button):
+        if w.text and not w.disabled:
+            want = list(kind_txt(_btn_kind(w.background_normal)))
+            if list(w.color) != want:
+                w.color = want
+        if getattr(w, "markup", False) and "[color" in (w.text or ""):
+            t = adapt_markup(w.text, PAL.get({"wood": "btn", "red": "red", "blue": "blue"}.get(
+                _btn_kind(w.background_normal), "sel")))
+            if t != w.text:
+                w.text = t
+        return
+    if not isinstance(w, Label):
+        return
+    if _on_dark_bg(w):                      # koyu kutu üstündeki yazı (günlük satırı, sağlık kartı) açık kalır
+        if getattr(w, "_wf_orig", None) is not None:
+            w.color = w._wf_orig
+            w._wf_orig = None
+        if getattr(w, "_wf_orig_text", None) is not None:
+            w.text = w._wf_orig_text
+            w._wf_orig_text = None
+        elif _is_dark(tuple(w.color)) and not getattr(w, "_wf_lit", False):
+            w._wf_lit = True                  # temanın koyu yazısı koyu renkli kart üstünde: açık yazı
+            w.color = [0.98, 0.95, 0.88, w.color[3]]
+        w._wf_darkbg = True
+        return
+    c = tuple(w.color)
+    if not _is_dark(c):
+        w._wf_orig = c
+        w.color = _darken_keep_hue(c)
+    if getattr(w, "markup", False) and "[color" in (w.text or ""):
+        t = adapt_markup(w.text)
+        if t != w.text:
+            if getattr(w, "_wf_orig_text", None) is None:
+                w._wf_orig_text = w.text
+            w.text = t
+
+
+def _dark_rects(widget):
+    """Bir widget'ın tuvalinde koyu renkle çizilmiş dikdörtgenler: [(x, y, w, h)]."""
+    from kivy.graphics import Color as _C, Rectangle as _R, RoundedRectangle as _RR, BorderImage as _B
+    out = []
+    for cv in (widget.canvas.before, widget.canvas):
+        if cv is None:
+            continue
+        col = None
+        for ins in cv.children:
+            if isinstance(ins, _C):
+                col = ins.rgba
+            elif isinstance(ins, (_R, _RR, _B)) and col is not None and not getattr(ins, "source", None) \
+                    and _plain_tex(ins):
+                lum = col[0] * 0.299 + col[1] * 0.587 + col[2] * 0.114
+                if col[3] > 0.55 and lum < 0.36:
+                    out.append((ins.pos[0], ins.pos[1], ins.size[0], ins.size[1]))
+    return out
+
+
+def _plain_tex(ins):
+    t = getattr(ins, "texture", None)
+    return t is None or "default.png" in str(t)
+
+
+_RECOL = {}          # id(Color) -> özgün rgba (tema değişince yeniden hesaplanır)
+
+
+def _is_brown_dark(c):
+    import colorsys as _cs
+    h, sat, v = _cs.rgb_to_hsv(c[0], c[1], c[2])
+    lum = c[0] * 0.299 + c[1] * 0.587 + c[2] * 0.114
+    return c[3] > 0.55 and lum < 0.36 and (sat < 0.3 or 0.02 <= h <= 0.30)
+
+
+def recolor_boxes(widget):
+    """v1.0.0.3.7: pencerelerin kodda sabit koyu kahverengi kutuları (günlük satırı, sağlık kartı, yaratıcı ızgara)
+    temanın kutu tonuna boyanır; düzen aynı kalır."""
+    from kivy.graphics import Color as _C, Rectangle as _R, RoundedRectangle as _RR
+    sub = PAL.get("sub")
+    if not sub or "Map" in type(widget).__name__ or "Minimap" in type(widget).__name__:
+        return                                   # harita zemini olduğu gibi kalır
+    tgt = [sub[0] / 255.0, sub[1] / 255.0, sub[2] / 255.0]
+    for cv in (widget.canvas.before, widget.canvas):
+        if cv is None:
+            continue
+        kids = cv.children
+        for i, ins in enumerate(kids):
+            if not isinstance(ins, _C):
+                continue
+            j = i + 1
+            while j < len(kids) and type(kids[j]).__name__ == "BindTexture":
+                j += 1
+            nxt = kids[j] if j < len(kids) else None
+            if not isinstance(nxt, (_R, _RR)) or getattr(nxt, "source", None) or not _plain_tex(nxt):
+                continue
+            if nxt.size[0] < 40 or nxt.size[1] < 22:
+                continue
+            key = id(ins)
+            orig = _RECOL.get(key)
+            if orig is None:
+                cur = tuple(ins.rgba)
+                if not _is_brown_dark(cur):
+                    continue
+                orig = cur
+                _RECOL[key] = orig
+            lum = orig[0] * 0.299 + orig[1] * 0.587 + orig[2] * 0.114
+            k = 0.92 if lum < 0.12 else 1.0          # en koyu katman (dış hat) biraz daha koyu kalır
+            want = [tgt[0] * k, tgt[1] * k, tgt[2] * k, orig[3]]
+            if [round(x, 3) for x in ins.rgba] != [round(x, 3) for x in want]:
+                ins.rgba = want
+
+
+def _on_dark_bg(lbl):
+    try:
+        cx, cy = lbl.center
+        w = lbl
+        for lvl in range(5):
+            if w is None:
+                break
+            cands = [w]
+            par = w.parent
+            if lvl < 4 and par is not None and len(par.children) < 250:   # yanına konmuş kart (sağlık kartları)
+                cands += [c for c in par.children if c is not w and c.collide_point(cx, cy)]
+            for c in cands:
+                for x, y, ww, hh in _dark_rects(c):
+                    if ww > 8 and hh > 8 and x <= cx <= x + ww and y <= cy <= y + hh:
+                        return True
+            w = par
+    except Exception:
+        return False
+    return False
+
+
+def _light_theme():
+    inner = PAL.get("inner")
+    return bool(inner) and (inner[0] * 299 + inner[1] * 587 + inner[2] * 114) / 1000.0 > 150
+
+
+def theme_pass(*a):
+    """Açık temada (Klasik, Gündüz ve açık temalar) açık pencere ve menü ekranlarındaki yazılar okunur hâle
+    getirilir. Oyun dünyasının üstündeki yazılar (HUD) dokunulmaz."""
+    light = _light_theme()
+    try:
+        from kivy.core.window import Window as _W
+        from kivy.uix.modalview import ModalView
+        from kivy.uix.textinput import TextInput as _TI
+        from kivy.app import App as _A
+        roots = [w for w in _W.children if isinstance(w, ModalView)]
+        app = _A.get_running_app()
+        sm = getattr(app, "sm", None)
+        if sm is not None and sm.current != "game" and sm.current_screen is not None:
+            roots.append(sm.current_screen)
+        for r in roots:
+            for w in r.walk(restrict=True):
+                recolor_boxes(w)
+            if not light:
+                continue
+            for w in r.walk(restrict=True):
+                if isinstance(w, Label):
+                    theme_label(w)
+                elif isinstance(w, _TI) and not _is_dark(tuple(w.hint_text_color)):
+                    w.hint_text_color = list(MUTED)
+                    if not _is_dark(tuple(w.foreground_color)):
+                        w.foreground_color = list(CREAM)
+    except Exception:
+        import traceback, os as _os
+        if _os.environ.get("WF_THEME_DEBUG"):
+            traceback.print_exc()
+
+
+def start_theme_pass():
+    from kivy.clock import Clock as _C
+    _C.schedule_interval(theme_pass, 0.35)

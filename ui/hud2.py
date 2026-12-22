@@ -123,6 +123,8 @@ class StatIcons(Widget):
              "thirst": p.thirst / 100.0, "stamina": h.stamina / 100.0,
              "mana": getattr(p, "mana", 100.0) / max(1.0, getattr(p, "max_mana", 100.0))}
         q = {k: round(max(0.0, min(1.0, x)) * 20) for k, x in v.items()}
+        br = getattr(p, "breath", 100.0)                 # v1.0.0.3.7: hava baloncukları (sıvıda azalır)
+        q["air"] = round(max(0.0, min(1.0, br / 100.0)) * 20) if br < 99.5 else None
         t = round(h.body_temp, 1)
         if q != getattr(self, "_q", None) or t != self.temp:
             self._q = q
@@ -226,22 +228,24 @@ class StatIcons(Widget):
         tv = max(0.04, min(1.0, (t - 33) / 7.0))
         tcol = temp_color(t)
         with self.canvas.before:
+            air = q.get("air")
+            rows_ = list(self.ROWS) + (["air"] if air is not None else [])
             if style in (4, 6):
-                keys = list(self.ROWS) + ["temp"]
-                vals = {k: q[k] / 20.0 for k in self.ROWS}
+                keys = rows_ + ["temp"]
+                vals = {k: q[k] / 20.0 for k in rows_}
                 vals["temp"] = tv
                 gh = min(self.height * 0.8, self.width / len(keys) * (2.4 if style == 4 else 1.0))
                 gy = self.top - gh
                 draw_group(keys, style, vals, {"temp": tcol}, self.x, gy, self.width, gh)
                 lx, ly, ls = self.x, gy - self.height * 0.16, self.height * 0.14
             else:
-                rows = len(self.ROWS) + 1
+                rows = len(rows_) + 1
                 rh = self.height / rows
                 s = min(rh * 0.92, self.width / 10.6)
-                for r, key in enumerate(self.ROWS):
+                for r, key in enumerate(rows_):            # hava satırı göstergelerin altına eklenir
                     y = self.top - (r + 1) * rh + (rh - s) / 2
                     draw_row(key, style, q[key] / 20.0, self.x, y, s * 10.6, s)
-                y = self.y + (rh - s) / 2
+                y = self.top - (len(rows_) + 1) * rh + (rh - s) / 2
                 end = draw_row("temp", 1 if style == 3 else style, tv, self.x, y, s * 7.8, s, col=tcol)
                 lx, ly, ls = end + dp(6), y - s * 0.1, s
         self.temp_lbl.text = "%.1f°" % t

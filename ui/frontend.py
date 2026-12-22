@@ -154,6 +154,7 @@ class MenuButton(ButtonBehavior, Widget):
             self._shade = Rectangle()
         self.lbl = Label(text=text, bold=True, color=kind_txt(plank), outline_width=2,
                          outline_color=(0.12, 0.07, 0.04, 1), halign="center", valign="middle")
+        self.lbl._wf_keep = True
         self.add_widget(self.lbl)
         self.badge = None
         if badge:

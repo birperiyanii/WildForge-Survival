@@ -20,13 +20,16 @@ def _row(icon, text, sub="", ok=True, height=58):
     with ic.canvas:
         Color(1, 1, 1, 1 if ok else 0.35)
         r = Rectangle(source=ui_path("ui_ic_" + icon))
-    ic.bind(pos=lambda w, v: setattr(r, "pos", (w.x, w.center_y - dp(18))), size=lambda w, v: setattr(r, "size", w.size))
+    r.size = (dp(32), dp(32))
+    ic.bind(pos=lambda w, v: setattr(r, "pos", (w.x + dp(2), w.center_y - dp(16))))
     box = BoxLayout(size_hint=(None, None), size=(dp(40), dp(height - 8)))
     box.add_widget(ic)
     row.add_widget(box)
     lb = Label(text="[b]%s[/b]%s" % (text, ("\n[size=%d]%s[/size]" % (int(sp(13)), sub)) if sub else ""),
                markup=True, color=CREAM if ok else MUTED, halign="left", valign="middle", font_size=sp(16))
-    lb.bind(size=lambda l, s: setattr(l, "text_size", s))
+    lb.bind(width=lambda l, w: setattr(l, "text_size", (w, None)))
+    # v1.0.0.3.7: Fira Sans satır yüksekliği daha büyük; satır yazıya göre uzar, ilk satır kaybolmaz
+    lb.bind(texture_size=lambda l, t: setattr(row, "height", max(dp(height), t[1] + dp(10))))
     row.add_widget(lb)
     row.search_text = "%s %s" % (text, sub)
     return row

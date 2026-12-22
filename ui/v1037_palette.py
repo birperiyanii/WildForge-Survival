@@ -7,7 +7,9 @@ Kurallar: saf siyah dış hat yok (dış hat parçanın kendi renginin koyu tonu
 Bu dosya Kivy'ye bağlı değildir: doku üreticisi (tools/make_v1037_themes.py) ve oyun aynı renkleri kullanır."""
 
 THEMES = [("klasik", "Klasik"), ("tas", "Taş"), ("ahsap", "Ahşap"), ("parsomen", "Parşömen"),
-          ("koyu", "Koyu fantastik"), ("kristal", "Kristal buz"), ("orman", "Orman")]
+          ("koyu", "Koyu fantastik"), ("kristal", "Kristal buz"), ("orman", "Orman"), ("peritick", "Peritick")]
+# v1.0.0.3.7 (kullanıcı isteği): "Peritick" arayüzün temasız özgün hâlidir: özgün dokular, renkler ve yazı tipi
+PERITICK = "peritick"
 MODES = [("klasik", "Klasik"), ("gunduz", "Gündüz"), ("gece", "Gece")]
 DEFAULT_THEME, DEFAULT_MODE = "klasik", "klasik"
 
@@ -77,4 +79,6 @@ def palette(theme=DEFAULT_THEME, mode=DEFAULT_MODE):
 
 
 def theme_dir(theme, mode):
+    if theme == PERITICK:
+        return "fantezi"                     # 3.6.n varsayılan arayüzü (özgün dokular)
     return "t37_%s_%s" % (theme, mode)

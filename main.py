@@ -1384,6 +1384,10 @@ class WildForgeApp(App):
             self.settings["ui_theme37"] = "klasik"
             self.settings["ui_mode37"] = "klasik"
             self.settings["bar_style"] = 3
+        from ui.theme import start_theme_pass
+        start_theme_pass()                          # v1.0.0.3.7: açık temada pencere yazıları okunur
+        from ui.theme import start_theme_pass
+        start_theme_pass()                          # v1.0.0.3.7: açık temada pencere yazıları okunur
         from ui.sprites import set_ui_theme37
         self._theme_built = set_ui_theme37(self.settings.get("ui_theme37", "klasik"),
                                            self.settings.get("ui_mode37", "klasik"))   # v1.0.0.3.7 tema + mod

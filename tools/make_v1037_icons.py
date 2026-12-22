@@ -14,7 +14,7 @@ from PIL import Image
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC = os.path.join(ROOT, "assets", "source", "icons_essential")
-SPR = os.path.join(ROOT, "assets", "sprites")
+SPR = os.path.join(ROOT, "assets", "themes", "_icons37")   # Peritick (özgün arayüz) assets/sprites'takileri kullanır
 OUTLINE = (70, 64, 116, 255)
 
 P = {'L': (215, 215, 242), 'G': (184, 184, 217), 'g': (148, 148, 175), 'h': (110, 104, 150),

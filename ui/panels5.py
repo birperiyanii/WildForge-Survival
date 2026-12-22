@@ -59,6 +59,22 @@ COSMETIC_KEYS = ("hair", "shirt", "hat", "acc")
 MINI_HAIR = ("short", "messy", "long", "braid", "spiky", "tied")
 
 
+def _tc(r, g, b, a=1.0):
+    """v1.0.0.3.7: kodda sabit kahverengi tonlar seçili temanın rengine çevrilir; açıklık aynı kalır."""
+    import colorsys
+    try:
+        from ui.theme import PAL
+        t = PAL.get("btn")
+    except Exception:
+        t = None
+    h0, l0, s0 = colorsys.rgb_to_hls(r / 255.0, g / 255.0, b / 255.0)
+    if not t:
+        return (r / 255.0, g / 255.0, b / 255.0, a)
+    ht, lt, st = colorsys.rgb_to_hls(t[0] / 255.0, t[1] / 255.0, t[2] / 255.0)
+    rr, gg, bb = colorsys.hls_to_rgb(ht, l0, min(1.0, st * 0.9))
+    return (rr, gg, bb, a)
+
+
 def _rgba(c, a=1.0):
     return (c[0] / 255.0, c[1] / 255.0, c[2] / 255.0, a)
 
@@ -167,9 +183,9 @@ class HeadIcon(ButtonBehavior, Widget):
         self.canvas.before.clear()                   # çocuk etiket ana tuvalde: yalnız before/after temizlenir
         self.canvas.after.clear()
         with self.canvas.before:
-            Color(0x3A / 255., 0x21 / 255., 0x10 / 255., 0.9)
+            Color(*_tc(0x3A, 0x21, 0x10, 0.9))
             Rectangle(pos=self.pos, size=self.size)
-            Color(*(GOLD if sel else (0x9E / 255., 0x6E / 255., 0x38 / 255., 1)))
+            Color(*(GOLD if sel else _tc(0x9E, 0x6E, 0x38, 1)))
             Line(rectangle=(self.x + 1, self.y + 1, self.width - 2, self.height - 2), width=2.2 if sel else 1.1)
         s = min(self.width * 0.62 / 16, self.height * 0.62 / 13)
         draw_look(self.canvas.before, p.screen.sprites, look, "down", self.center_x - 8 * s,
@@ -197,7 +213,7 @@ class Swatches(Widget):
         bw = self.width / n
         self.canvas.clear()
         with self.canvas:
-            Color(0x2B / 255., 0x14 / 255., 0x08 / 255., 1)
+            Color(*_tc(0x2B, 0x14, 0x08, 1))
             Rectangle(pos=self.pos, size=self.size)
             for i, c in enumerate(self.colors):
                 Color(*_rgba(c))
@@ -245,11 +261,11 @@ class TraitSlot(ButtonBehavior, Widget):
         sel = self.panel.game.look.get("trait") == self.tid
         self.canvas.before.clear()
         with self.canvas.before:
-            Color(0x9E / 255., 0x68 / 255., 0x34 / 255., 1)
+            Color(*_tc(0x9E, 0x68, 0x34, 1))
             Rectangle(pos=self.pos, size=self.size)
-            Color(0x5A / 255., 0x34 / 255., 0x16 / 255., 1)
+            Color(*_tc(0x5A, 0x34, 0x16, 1))
             Rectangle(pos=(self.x + 4, self.y + 4), size=(self.width - 8, self.height - 8))
-            Color(*(GOLD if sel else (0x3B / 255., 0x20 / 255., 0x0B / 255., 1)))
+            Color(*(GOLD if sel else _tc(0x3B, 0x20, 0x0B, 1)))
             Line(rectangle=(self.x + 1, self.y + 1, self.width - 2, self.height - 2), width=2.6 if sel else 1.3)
         m = self.width * 0.16
         self.img.pos, self.img.size = (self.x + m, self.y + m), (self.width - 2 * m, self.height - 2 * m)
@@ -273,9 +289,9 @@ class TabTile(ButtonBehavior, Widget):
     def redraw(self, *a):
         self.canvas.before.clear()
         with self.canvas.before:
-            Color(*((0xC8 / 255., 0x8D / 255., 0x52 / 255., 1) if self.active else (0x8A / 255., 0x58 / 255., 0x2C / 255., 1)))
+            Color(*(_tc(0xC8, 0x8D, 0x52, 1) if self.active else _tc(0x8A, 0x58, 0x2C, 1)))
             Rectangle(pos=self.pos, size=self.size)
-            Color(*((0xF0 / 255., 0xC8 / 255., 0x78 / 255., 1) if self.active else (0x4A / 255., 0x25 / 255., 0x11 / 255., 1)))
+            Color(*(_tc(0xF0, 0xC8, 0x78, 1) if self.active else _tc(0x4A, 0x25, 0x11, 1)))
             Line(rectangle=(self.x + 1, self.y + 1, self.width - 2, self.height - 2), width=1.8 if self.active else 1.2)
         ih = self.height * 0.46
         self.img.size = (ih, ih)
@@ -353,9 +369,9 @@ class CharacterPanel(ModalView):
         self.btn_close = self.place(close_button(self.cancel), 1182, 30, 52, 52)
         orn = self.place(Widget(), 380, 44, 520, 56)
         with orn.canvas:
-            Color(0xC8 / 255., 0x96 / 255., 0x50 / 255., 1)
+            Color(*_tc(0xC8, 0x96, 0x50, 1))
             ln1, ln2 = Line(width=1.4), Line(width=1.4)
-            Color(0xE0 / 255., 0x70 / 255., 0x30 / 255., 1)
+            Color(*_tc(0xE0, 0x70, 0x30, 1))
             dm1, dm2 = Line(width=2), Line(width=2)
 
         def upd_orn(w, *a):
@@ -372,11 +388,11 @@ class CharacterPanel(ModalView):
         self.btn_save = self.place(IB("play", "Kaydet ve Oyna", kind="green"), 922, 46, 248, 50)
         self.btn_save.bind(on_release=lambda *a: self.save_and_play())
         # ---------------------------------------------------- sol: önizleme
-        _frame(self.place(Widget(), 64, 112, 462, 332), (0x4A / 255., 0x25 / 255., 0x11 / 255., 1),
-               (0x2B / 255., 0x14 / 255., 0x08 / 255., 1), 2.2, inset=(0x9E / 255., 0x6E / 255., 0x38 / 255., 1))
+        _frame(self.place(Widget(), 64, 112, 462, 332), _tc(0x4A, 0x25, 0x11, 1),
+               _tc(0x2B, 0x14, 0x08, 1), 2.2, inset=_tc(0x9E, 0x6E, 0x38, 1))
         self.preview = self.place(Preview(self), 72, 126, 446, 262)
         tag = _frame(self.place(Label(text="Önizleme", bold=True, font_size=18 * k, color=CREAM), 232, 104, 126, 28),
-                     (0x6D / 255., 0x3A / 255., 0x1B / 255., 1), (0x2B / 255., 0x14 / 255., 0x08 / 255., 1), 1.6)
+                     _tc(0x6D, 0x3A, 0x1B, 1), _tc(0x2B, 0x14, 0x08, 1), 1.6)
         self.armor_btn = self.place(IB("check", "", kind="green"), 74, 396, 188, 40)
         self.armor_btn.bind(on_release=lambda *a: self._armor())
         b = self.place(IB("cube", "Rastgele", kind="wood"), 270, 396, 124, 40)
@@ -386,8 +402,8 @@ class CharacterPanel(ModalView):
         b.bind(on_release=lambda *a: self.reset_all())
         self.btn_reset = b
         # kilitli görünüm parşömeni
-        _frame(self.place(Widget(), 64, 454, 462, 118), (0x5A / 255., 0x34 / 255., 0x18 / 255., 1),
-               (0x2B / 255., 0x14 / 255., 0x08 / 255., 1), 2, inset=(0xC8 / 255., 0x8D / 255., 0x52 / 255., 1))
+        _frame(self.place(Widget(), 64, 454, 462, 118), _tc(0x5A, 0x34, 0x18, 1),
+               _tc(0x2B, 0x14, 0x08, 1), 2, inset=_tc(0xC8, 0x8D, 0x52, 1))
         self.place(Image(source=ui_path("ui_ic_lock"), allow_stretch=True), 80, 494, 30, 34)
         self.info = self.place(self._lbl("", 16, CREAM), 120, 462, 396, 102)
         # kişilik / özellik
@@ -402,8 +418,8 @@ class CharacterPanel(ModalView):
             tb = self.place(TabTile(nm, ic), tx, 112, tw, 66)
             tb.bind(on_release=lambda w, t_=tid: self.show_tab(t_))
             self.tab_btns[tid] = tb
-        _frame(self.place(Widget(), 538, 182, 680, 492), (0x8A / 255., 0x55 / 255., 0x28 / 255., 0.55),
-               (0x4A / 255., 0x25 / 255., 0x11 / 255., 1), 1.8)
+        _frame(self.place(Widget(), 538, 182, 680, 492), _tc(0x8A, 0x55, 0x28, 0.55),
+               _tc(0x4A, 0x25, 0x11, 1), 1.8)
         self.rows = {}
         self.vals = {}
         self.btn_ids = {}
@@ -416,7 +432,7 @@ class CharacterPanel(ModalView):
             with bg.canvas.before:
                 bgc = Color(0, 0, 0, 0)
                 bgr = Rectangle()
-                Color(0x4A / 255., 0x25 / 255., 0x11 / 255., 0.35)
+                Color(*_tc(0x4A, 0x25, 0x11, 0.35))
                 bgl = Line(width=1)
             def upd_bg(w, *a, r=bgr, l=bgl):
                 r.pos, r.size = w.pos, w.size
@@ -432,7 +448,7 @@ class CharacterPanel(ModalView):
                 vb = self.place(ValueBox(self, key, text="", bold=True, font_size=14.5 * k, color=INK,
                                          halign="center", valign="middle", shorten=True), 844, y + 1, 174, h - 2)
                 vb.bind(size=lambda w, s_: setattr(w, "text_size", s_))
-                _frame(vb, (0xE5 / 255., 0xCF / 255., 0xA3 / 255., 1), (0x4A / 255., 0x25 / 255., 0x11 / 255., 1), 1.1)
+                _frame(vb, _tc(0xE5, 0xCF, 0xA3, 1), _tc(0x4A, 0x25, 0x11, 1), 1.1)
                 b2 = self.place(IB("", ">", kind="wood"), 1020, y + 1, 24, h - 2)
                 b1.bind(on_release=lambda w, kk=key: self.step(kk, -1))
                 b2.bind(on_release=lambda w, kk=key: self.step(kk, 1))
@@ -443,7 +459,7 @@ class CharacterPanel(ModalView):
                 vb = self.place(ValueBox(self, ckey, text="", bold=True, font_size=14.5 * k, color=INK,
                                          halign="center", valign="middle"), 844, y + 1, 174, h - 2)
                 vb.bind(size=lambda w, s_: setattr(w, "text_size", s_))
-                _frame(vb, (0xE5 / 255., 0xCF / 255., 0xA3 / 255., 1), (0x4A / 255., 0x25 / 255., 0x11 / 255., 1), 1.1)
+                _frame(vb, _tc(0xE5, 0xCF, 0xA3, 1), _tc(0x4A, 0x25, 0x11, 1), 1.1)
                 b2 = self.place(IB("", ">", kind="wood"), 1020, y + 1, 24, h - 2)
                 b1.bind(on_release=lambda w, kk=ckey: self.step(kk, -1))
                 b2.bind(on_release=lambda w, kk=ckey: self.step(kk, 1))
@@ -466,7 +482,7 @@ class CharacterPanel(ModalView):
         # ---------------------------------------------------- alt: başlangıç eşyası
         line = self.place(Widget(), 546, 612, 664, 2)
         with line.canvas:
-            Color(0x4A / 255., 0x25 / 255., 0x11 / 255., 1)
+            Color(*_tc(0x4A, 0x25, 0x11, 1))
             lr = Rectangle()
         line.bind(pos=lambda w, v: setattr(lr, "pos", w.pos), size=lambda w, v: setattr(lr, "size", w.size))
         lr.pos, lr.size = line.pos, line.size
@@ -476,7 +492,7 @@ class CharacterPanel(ModalView):
         vb = self.place(ValueBox(self, "start_item", text="", bold=True, font_size=14.5 * k, color=INK,
                                  halign="center", valign="middle", shorten=True), 844, 619, 174, 26)
         vb.bind(size=lambda w, s_: setattr(w, "text_size", s_))
-        _frame(vb, (0xE5 / 255., 0xCF / 255., 0xA3 / 255., 1), (0x4A / 255., 0x25 / 255., 0x11 / 255., 1), 1.1)
+        _frame(vb, _tc(0xE5, 0xCF, 0xA3, 1), _tc(0x4A, 0x25, 0x11, 1), 1.1)
         b2 = self.place(IB("", ">", kind="wood"), 1020, 619, 24, 26)
         b1.bind(on_release=lambda w: self.step("start_item", -1))
         b2.bind(on_release=lambda w: self.step("start_item", 1))
@@ -584,7 +600,7 @@ class CharacterPanel(ModalView):
             b.set_active(t_ == tid)
         for key, (c, tab) in self.row_bg.items():
             on = tab == tid or (tid == "colors" and any(r[0] == key and r[5] for r in ROWS))
-            c.rgba = (0xF5 / 255., 0xD0 / 255., 0x56 / 255., 0.16) if on else (0, 0, 0, 0)
+            c.rgba = _tc(0xF5, 0xD0, 0x56, 0.16) if on else (0, 0, 0, 0)
 
     def cancel(self):
         lk = self.game.look

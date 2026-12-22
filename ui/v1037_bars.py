@@ -19,13 +19,15 @@ IC = {
     "stamina": ["....XX.", "...XX..", "..XX...", ".XXXXX.", "...XX..", "..XX...", ".XX...."],
     "mana": ["...X...", "..XXX..", ".XXXXX.", "XXXXXXX", ".XXXXX.", "..XXX..", "...X..."],
     "temp": ["...X...", "..X.X..", "..XXX..", "..XXX..", ".XXXXX.", ".XXXXX.", "..XXX.."],
+    "air": ["..XXX..", ".X...X.", "X.....X", "X.....X", "X.....X", ".X...X.", "..XXX.."],   # hava baloncuğu
 }
 COL = {"health": ((222, 52, 60), (255, 120, 120), (120, 20, 30)),
        "hunger": ((214, 128, 52), (255, 190, 110), (120, 60, 20)),
        "thirst": ((52, 140, 230), (130, 200, 255), (20, 60, 120)),
        "stamina": ((240, 200, 40), (255, 240, 140), (140, 100, 10)),
        "mana": ((150, 80, 230), (210, 160, 255), (70, 30, 120)),
-       "temp": ((120, 200, 120), (190, 240, 190), (40, 100, 40))}
+       "temp": ((120, 200, 120), (190, 240, 190), (40, 100, 40)),
+       "air": ((150, 215, 255), (235, 250, 255), (40, 90, 140))}
 FR = (58, 50, 52)
 EMPTY = (70, 70, 80)
 TRACK = (50, 50, 60)
@@ -56,7 +58,7 @@ def icon_texture(key, empty=False, col=None):
             elif any(inside(i + a, j + b) for a, b in ((1, 0), (-1, 0), (0, 1), (0, -1))):
                 px[j + 1][i + 1] = FR + (255,)
     if not empty:
-        hx, hy = (4, 0) if key == "stamina" else (2, 1)
+        hx, hy = (4, 0) if key == "stamina" else ((2, 2) if key == "air" else (2, 1))
         px[hy + 1][hx + 1] = hi + (255,)
     buf = bytearray()
     for row in reversed(px):                      # Kivy dokuları aşağıdan yukarı

@@ -224,6 +224,8 @@ def build_one(theme, mode):
 def build_all(only=None):
     n = 0
     for th, _ in THEMES:
+        if th == "peritick":                       # özgün arayüz: doku üretilmez
+            continue
         for md, _ in MODES:
             if only and (th, md) not in only:
                 continue

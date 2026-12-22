@@ -285,6 +285,10 @@ def ui_path(name):
         p = os.path.join(THEME_ROOT, _THEME, name + ".png")
         if os.path.exists(p):
             return p
+        if name.startswith("ui_ic_"):                 # v1.0.0.3.7: yeni arayüz ikonları (Peritick: özgün ikonlar)
+            p = os.path.join(THEME_ROOT, "_icons37", name + ".png")
+            if os.path.exists(p):
+                return p
     return _path(name + ".png")
 
 

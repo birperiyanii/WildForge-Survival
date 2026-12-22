@@ -255,6 +255,13 @@ class WorldView(Widget):
     def screen_to_world(self, sx, sy):
         return sx / self.zoom + self.cam_x, sy / self.zoom + self.cam_y
 
+    def _head_bubbles(self):
+        try:
+            from kivy.app import App
+            return App.get_running_app().game_screen.stats.mode == "numbers"
+        except Exception:
+            return False
+
     def _text_tex(self, text, size=13, color=(1, 1, 1, 1)):
         key = (text, size, color)
         tex = self._label_cache.get(key)
@@ -1148,7 +1155,7 @@ class WorldView(Widget):
                 pool.draw(st, round(p.x + fx * 26 - 20), round(p.y + fy * 22 - 12), 40, 40,
                           (1, 1, 1, 1), flip=(fx < 0))
         br = getattr(p, "breath", 100.0)
-        if not remote and br < 99.5:                    # v1.0.0.3.6 nefes baloncukları (başın üstünde)
+        if not remote and br < 99.5 and self._head_bubbles():   # v1.0.0.3.7: sol üstte; yalnız "Rakam" kipinde başta
             bt, be = self.sprites.hud.get("breath"), self.sprites.hud.get("breath_empty")
             if bt is not None:
                 n = int(math.ceil(br / 10.0))

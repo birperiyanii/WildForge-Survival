@@ -197,8 +197,10 @@ class MultiplayerScreen(Screen):
         getattr(self, "_sec_" + key)(c)
 
     def _heading(self, c, text):
-        c.add_widget(Label(text=text, bold=True, color=GOLD, font_size=sp(17), size_hint_y=None, height=dp(28),
-                           halign="left", valign="middle", text_size=(None, None)))
+        lb = Label(text=text, bold=True, color=GOLD, font_size=sp(17), size_hint_y=None, height=dp(26),
+                   halign="left", valign="middle")
+        lb.bind(size=lambda l, z: setattr(l, "text_size", z))      # v1.0.0.3.7: başlık kutunun içinde, solda
+        c.add_widget(lb)
 
     def _scroll(self, c):
         sv = ScrollView(do_scroll_x=False)
@@ -702,23 +704,23 @@ class MultiplayerScreen(Screen):
 
     def _sec_settings(self, c):
         self._heading(c, "Multiplayer ayarları")
-        row = BoxLayout(size_hint_y=None, height=dp(50), spacing=dp(8))
+        row = BoxLayout(size_hint_y=None, height=dp(44), spacing=dp(8))
         self.name_in = wood_input("Oyuncu adın (diğer oyuncu bunu görür)")
         self.name_in.text = self.store.data["name"]
         row.add_widget(self.name_in)
         c.add_widget(row)
-        row = BoxLayout(size_hint_y=None, height=dp(50), spacing=dp(8))
+        row = BoxLayout(size_hint_y=None, height=dp(44), spacing=dp(8))
         self.relay_set = wood_input("Aracı sunucu adresi (isteğe bağlı, adres:port)")
         self.relay_set.text = self.store.data["relay"]
         row.add_widget(self.relay_set)
         c.add_widget(row)
         auto = self.store.data["auto_accept_friends"]
         b = IconButton("", "Kayıtlı arkadaşları otomatik kabul et: %s" % ("Açık" if auto else "Kapalı"),
-                       kind="green" if auto else "wood", size_hint_y=None, height=dp(46))
+                       kind="green" if auto else "wood", size_hint_y=None, height=dp(42))
         b.bind(on_release=lambda *a: (self.store.data.__setitem__("auto_accept_friends", not auto), self.store.save(),
                                       self.show("settings")))
         c.add_widget(b)
-        sv = IconButton("", "Kaydet", kind="green", size_hint_y=None, height=dp(48))
+        sv = IconButton("", "Kaydet", kind="green", size_hint_y=None, height=dp(42))
         sv.bind(on_release=lambda *a: self._save_settings())
         c.add_widget(sv)
         c.add_widget(wrap_label("Veri kullanımı (ölçülen değil, tahmini): oyun sırasında ~4–15 KB/sn; katılırken "

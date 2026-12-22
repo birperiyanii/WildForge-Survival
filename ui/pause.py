@@ -116,6 +116,7 @@ class PButton(ButtonBehavior, Widget):
             self.add_widget(self.icon)
         from ui.theme import kind_txt
         self.lbl = text_label(text if show_text else "", halign="left", color=kind_txt(kind))
+        self.lbl._wf_keep = True
         self.lbl.outline_width = 2
         self.add_widget(self.lbl)
         self.sub = text_label(sub, color=SUBGREEN, halign="left") if sub else None

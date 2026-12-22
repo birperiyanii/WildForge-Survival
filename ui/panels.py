@@ -680,11 +680,12 @@ class CampfirePanel(BasePanel):
         super().__init__(screen, size_hint=(0.5, 0.7), **kw)
         self.fire = fire
         self.root_box.add_widget(title_label("Kamp Ateşi"))
-        self.info = Label(text="", font_size=sp(14), halign="center", markup=True)
+        self.info = Label(text="", font_size=sp(14), halign="center", markup=True, size_hint_y=None)
+        self.info.bind(texture_size=lambda l, t: setattr(l, "height", t[1] + dp(6)))   # v1.0.0.3.7: satırlar sığar
         self.root_box.add_widget(self.info)
         for text, action in (("Odun Ekle (+90 sn)", "fuel"), ("Et / Balık Pişir", "cook"),
                              ("Su Kaynat (kase su)", "boil"), ("Söndür", "extinguish")):
-            b = flat_button(text, size_hint_y=None, height=dp(48))
+            b = flat_button(text, size_hint_y=None, height=dp(42))
             b.bind(on_release=lambda btn, a=action: self._do(a))
             self.root_box.add_widget(b)
         self.root_box.add_widget(self.close_row())
@@ -699,7 +700,7 @@ class CampfirePanel(BasePanel):
         f = self.fire
         lit = f["state"] == "lit"
         g = self.game
-        self.info.text = "%s\nYakıt: %d sn\n\nOdun: %d   Çiğ et: %d   Kase su: %d" % (
+        self.info.text = "%s  ·  Yakıt: %d sn\nOdun: %d   Çiğ et: %d   Kase su: %d" % (
             "[color=ffaa44]Yanıyor[/color]" if lit else "[color=aaaaaa]Sönük[/color]",
             f["data"].get("fuel", 0), g.inventory.count("wood"), g.inventory.count("raw_meat"),
             g.inventory.count("bowl_water"))

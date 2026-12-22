@@ -959,7 +959,8 @@ class Tester(main.WildForgeApp):
                     yield 0.6
                     self.ok("Ayarlar > Doku çözünürlüğü 16×16", self.sprites.pack == "dogal")
                 self.ok("Ayarlar > Birleşik mod ve Arayüz teması seçenekleri",
-                        len(p.choice_btns.get("combo", {})) == 13 and len(p.choice_btns.get("ui_theme", {})) == 12)   # v1.0.0.3.6 +Fantezi
+                        len(p.choice_btns.get("combo", {})) == 13 and len(p.choice_btns.get("ui_theme37", {})) == 8
+                        and len(p.choice_btns.get("ui_mode37", {})) == 3)   # v1.0.0.3.7: 7 tema + Peritick, 3 mod
                 if sv_ is not None:
                     sv_.scroll_y = 1
                     yield 0.3
@@ -2402,25 +2403,25 @@ class Tester(main.WildForgeApp):
         self.set_setting("texture_pack", "dogal")
         yield 0.6
         yield from self.v1034_check()                        # v1.0.0.3.4 + Ekipman/Üretim referansı
-        self.set_setting("ui_theme", "kiyamet")              # arayüz teması oyun sürerken
-        yield 1.5
-        gs2 = self.game_screen
-        yield from self.T(gs2.btn_pause)
-        yield 1.0
-        Window.screenshot(name=os.path.join(OUT, "theme_kiyamet_pause%s.png" % TAG))
         from ui.sprites import ui_theme
-        self.ok("Arayüz teması Kıyamet (oyun sürüyor)", ui_theme() == "kiyamet" and self.game_screen.game is g)
-        m_ = None
         from kivy.uix.modalview import ModalView
-        for w in Window.children:
-            if isinstance(w, ModalView):
-                m_ = w
-        if m_ is not None:
-            m_.dismiss()
+        for th_, md_, want_ in (("orman", "gece", "t37_orman_gece"), ("peritick", "klasik", "fantezi")):
+            self.set_setting("ui_theme37", th_)              # v1.0.0.3.7: tema ve mod oyun sürerken
+            self.set_setting("ui_mode37", md_)
+            yield 1.5
+            yield from self.T(self.game_screen.btn_pause)
+            yield 1.0
+            Window.screenshot(name=os.path.join(OUT, "theme_%s_%s_pause%s.png" % (th_, md_, TAG)))
+            self.ok("Arayüz teması %s / %s (oyun sürüyor)" % (th_, md_), ui_theme() == want_ and self.game_screen.game is g,
+                    ui_theme())
+            for w in list(Window.children):
+                if isinstance(w, ModalView):
+                    w.dismiss()
             yield 0.5
-        self.set_setting("ui_theme", "klasik")
+        self.set_setting("ui_theme37", "klasik")
+        self.set_setting("ui_mode37", "klasik")
         yield 1.5
-        self.ok("Arayüz teması Klasik'e döndü", ui_theme() == "klasik")
+        self.ok("Arayüz teması Klasik'e döndü", ui_theme() == "t37_klasik_klasik")
 
     def v100(self, gs, g, shot, close_modal):
         from game.entities import Animal

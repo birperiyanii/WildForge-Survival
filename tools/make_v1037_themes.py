@@ -201,8 +201,7 @@ def build_one(theme, mode):
     out["ui_mode_card_sel"] = box(16, 16, p, fill=mix(p["sub"], p["sel"], 0.18), ring=p["sel"])
     out["ui_parch_inset"] = box(16, 8, p)
     out["ui_pause_inset"] = box(12, 12, p)
-    pb = dk(p["fr"], 0.3) if lum(p["fr"]) > 128 else lt(p["fr"], 0.1)
-    out["ui_pause_banner"] = box(16, 16, p, fill=pb, edge=p["ol"])
+    out["ui_pause_banner"] = box(16, 16, p, fill=p["banner"], edge=p["ol"])
     out["ui_ribbon"] = ribbon(40, 9, p)
     # tahtalar (72×60, sınır 15/18)
     for name, c in (("wood", p["btn"]), ("green", p["green"]), ("blue", p["blue"]), ("red", p["red"])):

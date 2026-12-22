@@ -32,6 +32,7 @@ CREAM = _Col((1, 0.96, 0.86, 1))
 MUTED = _Col((0.86, 0.78, 0.62, 1))
 BTN_TXT = _Col((1, 0.96, 0.86, 1))         # düğme üstündeki yazı (temanın düğme rengine göre)
 TITLE_TXT = _Col((0.98, 0.84, 0.42, 1))    # çerçeve üstündeki başlık
+BANNER_TXT = _Col((0.98, 0.84, 0.42, 1))   # başlık bandının yazısı
 HUD_CREAM = (1, 0.96, 0.86, 1)             # oyun dünyasının üstündeki yazılar temadan bağımsız (açık + koyu gölge)
 PAL = {}
 _fonts_done = False
@@ -52,6 +53,7 @@ def apply_palette(theme=None, mode=None):
     GOLD[:] = _f(p["accent_txt"])
     BTN_TXT[:] = _f(p["btn_txt"])
     TITLE_TXT[:] = _f(p["title"])
+    BANNER_TXT[:] = _f(p["banner_txt"])
     PAL["kind_txt"] = {k: _f(text_on(p[c])) for k, c in (
         ("wood", "btn"), ("green", "green"), ("red", "red"), ("blue", "blue"), ("amber", "gold"),
         ("gold", "gold"), ("sel", "sel"), ("round", "btn"), ("square", "btn"), ("act", "sel"))}
@@ -81,17 +83,25 @@ def patch_labels():
     orig = Label.__init__
 
     def _fix(lbl, *a):
-        if _is_dark(lbl.color) and lbl.outline_width and _is_dark(lbl.outline_color):
-            lbl._wf_ow = lbl.outline_width
-            lbl.outline_width = 0
-        elif getattr(lbl, "_wf_ow", None) and not _is_dark(lbl.color):
-            lbl.outline_width = lbl._wf_ow
-            lbl._wf_ow = None
+        if getattr(lbl, "_wf_busy", False):
+            return
+        lbl._wf_busy = True
+        try:
+            if _is_dark(lbl.color) and lbl.outline_width and _is_dark(lbl.outline_color):
+                lbl._wf_ow = lbl.outline_width
+                lbl.outline_width = 0
+            elif getattr(lbl, "_wf_ow", None) and not _is_dark(lbl.color):
+                lbl.outline_width = lbl._wf_ow
+                lbl._wf_ow = None
+        finally:
+            lbl._wf_busy = False
 
     def __init__(self, **kw):
         orig(self, **kw)
         _fix(self)
         self.fbind("color", _fix)
+        self.fbind("outline_width", _fix)
+        self.fbind("outline_color", _fix)
 
     Label.__init__ = __init__
 
@@ -192,7 +202,10 @@ class IconButton(ButtonBehavior, Widget):
         _Clock.schedule_once(lambda dt: self._on_disabled(), dur)
 
     def _text(self, *a):
-        self.lbl.text = self.text
+        from ui.v1037_palette import text_on
+        bgk = {"wood": "btn", "round": "btn", "square": "btn", "green": "sel", "sel": "sel", "gold": "sel",
+               "act": "sel", "red": "red"}.get(self.kind, "btn")
+        self.lbl.text = adapt_markup(self.text, PAL.get(bgk))
         self._lay()
 
     def restyle(self, kind):
@@ -265,6 +278,31 @@ class IconButton(ButtonBehavior, Widget):
         self.lbl.text_size = self.lbl.size
 
 
+import re as _re
+_MC = _re.compile(r"\[color=#?([0-9a-fA-F]{6})\]")
+
+
+def adapt_markup(text, bg=None):
+    """v1.0.0.3.7: açık temada (Klasik, Gündüz) koyu zemin için seçilmiş açık [color] renkleri koyulaştırılır,
+    böylece plaka ve düğme yazıları okunur kalır. bg: zeminin rengi (verilmezse temanın iç rengi)."""
+    bg = bg or PAL.get("inner")
+    if not bg or not text or "[color" not in text:
+        return text
+    light_bg = (bg[0] * 299 + bg[1] * 587 + bg[2] * 114) / 1000.0 > 150
+    if not light_bg:
+        return text
+
+    def fix(m):
+        h = m.group(1)
+        r, g, b = int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16)
+        if (r * 299 + g * 587 + b * 114) / 1000.0 < 120:
+            return m.group(0)
+        mx = max(r, g, b) or 1
+        k = 0.42 * 255.0 / mx
+        return "[color=%02x%02x%02x]" % (int(r * k * 0.95), int(g * k * 0.95), int(b * k * 0.95))
+    return _MC.sub(fix, text)
+
+
 class Plate(Label):
     """Koyu ahşap plaka üzerinde yazı (gün/saat, koordinat, durum)."""
 
@@ -280,7 +318,13 @@ class Plate(Label):
         with self.canvas.before:
             Color(1, 1, 1, 0.94)
             self._bi = BorderImage(source=ui_path("ui_plate"), border=(12, 12, 12, 12), display_border=[dp(8)] * 4)
-        self.bind(pos=self._u, size=self._u)
+        self.bind(pos=self._u, size=self._u, text=self._adapt)
+        self._adapt()
+
+    def _adapt(self, *a):
+        t = adapt_markup(self.text, PAL.get("sub"))
+        if t != self.text:
+            self.text = t
 
     def _u(self, *a):
         self._bi.pos, self._bi.size = self.pos, self.size

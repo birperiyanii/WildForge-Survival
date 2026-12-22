@@ -70,6 +70,8 @@ def palette(theme=DEFAULT_THEME, mode=DEFAULT_MODE):
     p["muted"] = mix(p["txt"], inner, 0.3)
     p["btn_txt"] = text_on(btn)
     # başlık vurgusu: koyu zeminde temanın seçili rengi (açık), açık zeminde onun koyu tonu
+    p["banner"] = mix(fr, (0, 0, 0), 0.3) if lum(fr) > 128 else mix(fr, (255, 255, 255), 0.1)
+    p["banner_txt"] = mix(sel, (255, 255, 255), 0.45) if lum(p["banner"]) <= 150 else mix(sel, (0, 0, 0), 0.5)
     p["accent_txt"] = mix(sel, (255, 255, 255), 0.25) if lum(inner) <= 150 else mix(sel, (0, 0, 0), 0.45)
     return p
 

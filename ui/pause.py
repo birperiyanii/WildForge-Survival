@@ -18,8 +18,7 @@ from kivy.uix.widget import Widget
 from .theme import ui_path
 from .panels import BasePanel
 
-CREAM = (0xF6 / 255.0, 0xEB / 255.0, 0xD7 / 255.0, 1)
-GOLD = (0xF4 / 255.0, 0xD0 / 255.0, 0x6F / 255.0, 1)
+from ui.theme import CREAM, GOLD, PAL, MUTED, TITLE_FONT    # noqa: E402  v1.0.0.3.7: yazı renkleri temaya göre
 SUBGREEN = (0x8C / 255.0, 0xE0 / 255.0, 0x8A / 255.0, 1)
 SHADOW = (0.10, 0.05, 0.02, 1)
 REF_W, REF_H = 1344.0, 756.0
@@ -89,7 +88,8 @@ class PlankFill(Widget):
 
 
 def text_label(text, color=CREAM, halign="left", bold=True, **kw):
-    return Label(text=text, color=color, bold=bold, halign=halign, valign="middle", markup=True,
+    from ui.theme import adapt_markup
+    return Label(text=adapt_markup(text), color=color, bold=bold, halign=halign, valign="middle", markup=True,
                  outline_width=1, outline_color=SHADOW, **kw)
 
 
@@ -189,20 +189,28 @@ class PSlider(Widget):
 
     def __init__(self, **kw):
         super().__init__(**kw)
+        # v1.0.0.3.7 (kullanıcı kuralı): dolgu temanın vurgu rengi, tutamaç temanın düğme rengi, boş kısım
+        # zeminin bir tonu (gündüzde beyaz, gecede siyah tonu); dış hat renklerin koyu tonu
+        sel, btn, sub, ol = (PAL.get(k) for k in ("sel", "btn", "sub", "ol"))
+        f = lambda c, t=0.0: ((c[0] * (1 - t)) / 255.0, (c[1] * (1 - t)) / 255.0, (c[2] * (1 - t)) / 255.0, 1)  # noqa
+        lt = lambda c, t: tuple((c[i] + (255 - c[i]) * t) / 255.0 for i in range(3)) + (1,)               # noqa
+        if not sel:
+            sel, btn, sub, ol = (230, 184, 58), (239, 230, 213), (92, 67, 40), (26, 13, 5)
+        track = tuple(int(c * 0.72) for c in sub) if sum(sub) > 380 else tuple(min(255, int(c * 1.0 + 30)) for c in sub)
         with self.canvas:
-            Color(*SHADOW)
+            Color(*f(ol))
             self._edge = Rectangle()
-            Color(0x5C / 255.0, 0x43 / 255.0, 0x28 / 255.0, 1)
+            Color(*f(track))
             self._ch = Rectangle()
-            Color(0xE6 / 255.0, 0xB8 / 255.0, 0x3A / 255.0, 1)
+            Color(*f(sel))
             self._fill = Rectangle()
-            Color(1, 0.93, 0.6, 1)
+            Color(*lt(sel, 0.35))
             self._fl = Rectangle()
-            Color(0x3A / 255.0, 0x25 / 255.0, 0x12 / 255.0, 1)
+            Color(*f(btn, 0.5))
             self._hb = Rectangle()
-            Color(0xEF / 255.0, 0xE6 / 255.0, 0xD5 / 255.0, 1)
+            Color(*f(btn))
             self._h = Rectangle()
-            Color(0.72, 0.66, 0.58, 1)
+            Color(*f(btn, 0.18))
             self._hs = Rectangle()
         self.bind(pos=self._u, size=self._u, value=self._u, k=self._u)
 
@@ -263,21 +271,26 @@ class Deco(Widget):
         self.canvas.clear()
         x, y, w, h = self.x, self.y, self.width, self.height
         with self.canvas:
+            sub = PAL.get("sub", (110, 80, 50))
+            ol = PAL.get("ol", (26, 13, 5))
+            fr = PAL.get("fr", (226, 178, 95))
+            dkc = tuple(c * 0.7 / 255.0 for c in sub) + (1,)
+            ltc = tuple(min(1.0, c * 1.12 / 255.0) for c in sub) + (1,)
             if self.kind == "vline":
-                Color(0.17, 0.08, 0.03, 1)
+                Color(*dkc)
                 Rectangle(pos=(x, y), size=(w / 2.0, h))
-                Color(0.55, 0.37, 0.2, 1)
+                Color(*ltc)
                 Rectangle(pos=(x + w / 2.0, y), size=(w / 2.0, h))
             elif self.kind == "hline":
-                Color(0.62, 0.45, 0.27, 1)
+                Color(*dkc)
                 Rectangle(pos=(x, y), size=(w, h))
             else:
                 left = self.kind == "tip_l"
                 tipx = x if left else x + w
                 base = x + w if left else x
-                Color(0.10, 0.05, 0.02, 1)
+                Color(*(tuple(c / 255.0 for c in ol) + (1,)))
                 Triangle(points=[tipx, y + h / 2.0, base, y, base, y + h])
-                Color(0xE2 / 255.0, 0xB2 / 255.0, 0x5F / 255.0, 1)
+                Color(*(tuple(c / 255.0 for c in fr) + (1,)))
                 ins = w * 0.28
                 Triangle(points=[tipx + (ins if left else -ins), y + h / 2.0, base, y + h * 0.2, base, y + h * 0.8])
 
@@ -349,161 +362,204 @@ class RefPanel(BasePanel):
 
 
 class PauseMenu(RefPanel):
+    """v1.0.0.3.7 (kullanıcı onayı, pause2): orijinal akış korunur, tema uygulanır. Başlık şeridi, üstte Seed
+    satırı; solda Dünya & Karakter, Hayvanlar/Topluluk/Günlük, Arkadaşını Davet Et + Bluetooth, ses ve parlaklık;
+    sağda büyük Devam Et, 2×3 simgeli düğmeler (Ayarlar/Gerçeklik, Kaydet/Son Kaydı Yükle, Market/Hileler) ve
+    normal boyda Kaydet ve Ana Menü. Simgeli düğmeler, okunur yazı, boşluk yok."""
+    DW, DH = 934.0, 560.0
+
     def __init__(self, screen, **kw):
         super().__init__(screen, **kw)
+        from ui.theme import BANNER_TXT
         g = self.game
         put = self.put
-        later = lambda f: (lambda: Clock.schedule_once(lambda dt: f(), 0.15))
+        later = lambda f: (lambda: Clock.schedule_once(lambda dt: f(), 0.15))   # noqa: E731
         sess = getattr(screen, "session", None)
         client = getattr(g, "is_client", False)
+        L, LW = 40, 406            # sol sütun
+        R, RW = 488, 406           # sağ sütun
+        hw = (RW - 8) / 2.0
 
         # ---- çerçeve ve başlık
-        put(Box("ui_pause_frame", border=18, disp=18), (0, 37, 934, 603))
-        put(Deco("tip_l"), (200, 24, 30, 38))
-        put(Deco("tip_r"), (704, 24, 30, 38))
-        put(Box("ui_pause_banner", border=15, disp=12), (228, 0, 478, 86))
-        put(text_label("Oyun Duraklatıldı", color=GOLD, halign="center"), (228, 0, 478, 86), 40)
+        put(Box("ui_pause_frame", border=18, disp=18), (0, 40, 934, 520))
+        put(Deco("tip_l"), (258, 26, 26, 36))
+        put(Deco("tip_r"), (650, 26, 26, 36))
+        put(Box("ui_pause_banner", border=15, disp=12), (282, 2, 370, 80))
+        put(text_label("Oyun Duraklatıldı", color=BANNER_TXT, halign="center", font_name=TITLE_FONT),
+            (282, 2, 370, 80), 38)
 
-        # ---- bilgi şeridi: Seed · Keşfedilen bölge · Bölge
-        put(Box("ui_pause_inset", border=12, disp=6), (38, 110, 857, 52))
-        seed = put(text_label("Seed: [color=ffffff]%d[/color]" % g.seed, halign="right"), (48, 116, 236, 40), 22)
-        self.seed_lbl = seed
-        cp = put(_TapIcon(name="copy"), (290, 124, 24, 24))
+        # ---- Seed satırı: Seed · Keşfedilen bölge · Bölge
+        put(Box("ui_pause_inset", border=12, disp=6), (L, 98, 854, 46))
+        info = put(text_label("Seed: %d   •   Keşfedilen bölge: %d Chunk   •   Bölge: %s" % (
+            g.seed, len(g.world.explored), g.biome_name()), halign="center"), (L + 10, 102, 800, 38), 21)
+        self.seed_lbl = info
+        cp = put(_TapIcon(name="copy"), (L + 818, 110, 24, 24))
         cp.bind(on_release=lambda *a: self._copy_seed())
-        put(text_label("•", halign="center"), (318, 116, 20, 40), 22)
-        put(text_label("Keşfedilen bölge: [color=ffffff]%d Chunk[/color]" % len(g.world.explored),
-                       halign="center"), (338, 116, 312, 40), 22)
-        put(text_label("•", halign="center"), (650, 116, 20, 40), 22)
-        put(Icon("pine"), (676, 124, 24, 24))
-        put(text_label("Bölge: [color=ffffff]%s[/color]" % g.biome_name()), (706, 116, 186, 40), 22)
 
-        # ---- sol: Dünya & Karakter kutusu
-        put(Box("ui_pause_inset", border=12, disp=6), (38, 188, 406, 133))
-        put(text_label("Dünya & Karakter", color=(0.93, 0.82, 0.62, 1), halign="center"), (38, 194, 406, 36), 23)
-        if not client:                                     # v1.0.0.3.4 Yetenek Ağacı
+        # ---- sol: Dünya & Karakter
+        creative = g.mode == "creative"
+        bh = 132 if creative else 96
+        put(Box("ui_pause_inset", border=12, disp=6), (L, 158, LW, bh))
+        put(text_label("Dünya & Karakter", halign="center"), (L + 96, 162, LW - 192, 34), 23)
+        if not client:                                     # v1.0.0.3.4 Yetenek Ağacı, v1.1.0 pencereleri
             pts = g.skill_points()
-            sk = put(PButton("amber" if pts > 0 else "wood", "sparkle", "Yetenekler", 10, 26, show_text=False),
-                     (392, 194, 44, 36))
-            sk.bind(on_release=lambda *a: self._run(lambda: screen.open_panel(__import__(
-                "ui.skills", fromlist=["SkillPanel"]).SkillPanel(screen))))
-            self.btn_skills = sk
-            # v1.0.0.3.5: v1.1.0 Büyü Kitabı, Savaş Uzmanlığı ve Ekipman Tezgâhı
             self.v110_btns = {}
-            for icon, mod, cls, rect in (("book", "ui.spellbook", "SpellBookPanel", (344, 194, 44, 36)),
-                                         ("swords", "ui.mastery_panel", "MasteryPanel", (46, 194, 44, 36)),
-                                         ("anvil", "ui.gear_bench", "GearBenchPanel", (94, 194, 44, 36))):
-                b = put(PButton("wood", icon, "", 10, 26, show_text=False), rect)
+            for icon, mod, cls, rect in (("swords", "ui.mastery_panel", "MasteryPanel", (L + 6, 164, 42, 34)),
+                                         ("anvil", "ui.gear_bench", "GearBenchPanel", (L + 52, 164, 42, 34)),
+                                         ("book", "ui.spellbook", "SpellBookPanel", (L + LW - 94, 164, 42, 34))):
+                b = put(PButton("wood", icon, "", 10, 24, show_text=False), rect)
                 b.bind(on_release=lambda *a, m=mod, c=cls: self._run(lambda: screen.open_panel(
                     getattr(__import__(m, fromlist=[c]), c)(screen))))
                 self.v110_btns[cls] = b
-        put(Deco("hline"), (56, 233, 370, 2))
+            sk = put(PButton("amber" if pts > 0 else "wood", "sparkle", "Yetenekler", 10, 24, show_text=False),
+                     (L + LW - 48, 164, 42, 34))
+            sk.bind(on_release=lambda *a: self._run(lambda: screen.open_panel(__import__(
+                "ui.skills", fromlist=["SkillPanel"]).SkillPanel(screen))))
+            self.btn_skills = sk
         p = g.player
-        put(Icon("clock"), (58, 249, 22, 22))
-        put(text_label(g.clock_text().split()[-1]), (88, 244, 86, 32), 21)
-        put(Icon("coords"), (178, 249, 22, 22))
-        put(text_label("X: %d, Y: %d" % (int(p.x // 32), -int(p.y // 32))), (208, 244, 220, 32), 21)
         st = screen.cond_btn.text if hasattr(screen, "cond_btn") else "Sağlıklı"
-        put(Icon("heart"), (58, 285, 22, 22))
-        cond = put(text_label(st or "Sağlıklı"), (88, 280, 200, 32), 21)
+        y2 = 206
+        put(Icon("clock"), (L + 14, y2 + 6, 22, 22))
+        put(text_label(g.clock_text().split()[-1]), (L + 40, y2, 70, 34), 20)
+        put(Icon("coords"), (L + 114, y2 + 6, 22, 22))
+        put(text_label("X: %d, Y: %d" % (int(p.x // 32), -int(p.y // 32))), (L + 140, y2, 130, 34), 20)
+        put(Icon("heart"), (L + 274, y2 + 6, 22, 22))
+        cond = put(text_label(st or "Sağlıklı"), (L + 300, y2, 100, 34), 20)
         cond.shorten = True
-        if g.mode == "creative":            # Yaratıcı mod anahtarları (önceden onaylı) kutunun sağ alt köşesinde
+        if creative:                     # Yaratıcı mod anahtarları (önceden onaylı)
             for i, (key, label) in enumerate((("needs", "Açlık"), ("hostile", "Tehdit"))):
                 on = g.rules[key]
-                t = put(PButton("green" if on else "wood", "", "%s: %s" % (label, "Açık" if on else "Kapalı"), 15, 0),
-                        (234 + i * 104, 280, 100, 34))
-                t.bind(on_release=lambda btn, kk=key, lb=label: self._toggle(btn, kk, lb))
+                tb = put(PButton("green" if on else "wood", "", "%s: %s" % (label, "Açık" if on else "Kapalı"),
+                                 16, 0), (L + 10 + i * 196, 246, 190, 36))
+                tb.bind(on_release=lambda btn, kk=key, lb=label: self._toggle(btn, kk, lb))
+        y = 158 + bh + 12
 
-        # ---- sol: Evcil Hayvanlar (+ Karakter, Market)
+        # ---- sol: Hayvanlar · Topluluk · Günlük
+        cw = (LW - 16) / 3.0
         if not client:
-            # v1.0.0.3.4: Karakter yalnızca giriş ekranında; burada Evcil Hayvanlar ve Market
-            ev = put(PButton("wood", "dog", "Evcil Hayvanlar", 22, 34, align="left"), (38, 331, 200, 60))
+            ev = put(PButton("wood", "dog", "Hayvanlar", 19, 28), (L, y, cw, 52))
             ev.bind(on_release=lambda *a: self._run(later(screen.open_pets)))
+            self.btn_pets = ev
             # v1.0.0.3.7 Topluluk: yerleşimler, ticaret yolları, meslekler ve loncalar
-            cm = put(PButton("wood", "house", "Topluluk", 22, 34, align="left"), (244, 331, 134, 60))
+            cm = put(PButton("wood", "house", "Topluluk", 19, 28), (L + cw + 8, y, cw, 52))
             cm.bind(on_release=lambda *a: self._run(later(lambda: __import__(
                 "ui.v1037", fromlist=["open_community"]).open_community(screen))))
             self.btn_community = cm
-            mk = put(PButton("wood", "store", "Market", 10, 34, show_text=False), (384, 331, 60, 60))
-            mk.bind(on_release=lambda *a: self._run(later(screen.open_market)))
-            self.btn_pets = ev
-        # v1.0.0.3.6 (kullanıcı): Günlük düğmesi oyun ekranından duraklatma menüsüne taşındı
-        jr = put(PButton("wood", "book", "Günlük", 10, 34, show_text=False),
-                 (318, 331, 60, 60) if not client else (384, 331, 60, 60))
+        # v1.0.0.3.6 (kullanıcı): Günlük duraklatma menüsünde
+        jr = put(PButton("wood", "book", "Günlük", 19, 28), (L + 2 * (cw + 8), y, cw, 52) if not client
+                 else (L, y, LW, 52))
         jr.bind(on_release=lambda *a: self._run(later(lambda: screen.open_panel(
             __import__("ui.journal", fromlist=["JournalPanel"]).JournalPanel(screen)))))
         self.btn_journal = jr
+        y += 62
+
         # ---- sol: Arkadaşını Davet Et (Wi-Fi) [+ Bluetooth / Sohbet]
         from game.net.session import mp_allowed
-        if client:                       # misafir: boşluk kalmasın, iki satır da dolu
-            b = put(PButton("wood", "chat", "Sohbet", 25, 38, align="left"), (38, 331, 340, 60))
-            b.bind(on_release=lambda *a: self._run(later(screen.open_chat)))
+        if client:
             sess_ = getattr(g, "session", None)
             host = ((getattr(sess_, "welcome", None) or {}).get("host") or "Host")
             kind = getattr(getattr(sess_, "conn", None), "label", "") or ""
             via = "Bluetooth" if kind == "bluetooth" else ("İnternet" if kind == "relay" else "Wi-Fi")
-            put(PButton("blue", "handshake", "Bağlı: %s" % host, 21, 46, align="left",
-                        sub="%s · Misafir" % via, sub_fs=18), (38, 402, 406, 72))
+            put(PButton("blue", "handshake", "Bağlı: %s · %s" % (host, via), 19, 30), (L, y, LW - 70, 56))
+            c = put(PButton("blue", "chat", "Sohbet", 10, 32, show_text=False), (L + LW - 62, y, 62, 56))
+            c.bind(on_release=lambda *a: self._run(later(screen.open_chat)))
         elif sess is not None:
             n = len(getattr(sess, "players", {}) or {})
-            b = put(PButton("blue", "handshake", "Çok Oyunculu (Host)", 21, 46, align="left",
-                            sub="Açık · %d oyuncu" % n, sub_fs=18), (38, 402, 326, 72))
+            b = put(PButton("blue", "handshake", "Çok Oyunculu (Host) · %d" % n, 19, 30), (L, y, LW - 70, 56))
             b.bind(on_release=lambda *a: self._run(later(screen.open_host_panel)))
-            c = put(PButton("blue", "chat", "Sohbet", 10, 40, show_text=False), (372, 402, 72, 72))
+            c = put(PButton("blue", "chat", "Sohbet", 10, 32, show_text=False), (L + LW - 62, y, 62, 56))
             c.bind(on_release=lambda *a: self._run(later(screen.open_chat)))
         else:
             ok = mp_allowed(g.mode)
             bt = hasattr(screen, "invite_bt") and ok
-            b = put(PButton("blue", "handshake", "Arkadaşını Davet Et (Wi-Fi)", 21, 40 if bt else 46, align="left",
-                            sub="Açık" if ok else "Bu modda kapalı", sub_fs=18), (38, 402, 326 if bt else 406, 72))
+            b = put(PButton("blue", "handshake", "Arkadaşını Davet Et (Wi-Fi)" if ok else "Davet bu modda kapalı",
+                            19, 30), (L, y, LW - 70 if bt else LW, 56))
             b.bind(on_release=lambda *a: self._run(screen.invite_lan))
             self.btn_invite = b
             if bt:
-                c = put(PButton("blue", "bluetooth", "Bluetooth", 10, 40, show_text=False), (372, 402, 72, 72))
+                c = put(PButton("blue", "bluetooth", "Bluetooth", 10, 32, show_text=False), (L + LW - 62, y, 62, 56))
                 c.bind(on_release=lambda *a: self._run(screen.invite_bt))
                 self.btn_bt = c
+        y += 66
 
         # ---- sol: Müzik & Ses, Parlaklık
         app = screen.app
-        put(Box("ui_pause_inset", border=12, disp=6), (38, 485, 406, 127))
+        sh = 512 - y
+        put(Box("ui_pause_inset", border=12, disp=6), (L, y, LW, sh))
         self.sliders = {}
-        for i, (name, key, lo, hi, ic) in enumerate((("Müzik & Ses", "volume", 0, 1, "sound"),
-                                                       ("Parlaklık", "brightness", 0.6, 1.4, "sun"))):
-            y = 489 + i * 60
-            put(text_label(name, color=(0.93, 0.82, 0.62, 1)), (52, y, 240, 28), 19)
-            put(Icon(ic), (52, y + 31, 26, 26))
-            sl = put(PSlider(min=lo, max=hi, value=app.settings[key]), (102, y + 30, 325, 28))
+        rows = (("Müzik & Ses", "volume", 0, 1, "sound"), ("Parlaklık", "brightness", 0.6, 1.4, "sun"))
+        rh = sh / 2.0
+        for i, (name, key, lo, hi, ic) in enumerate(rows):
+            yy = y + i * rh
+            put(text_label(name), (L + 14, yy + 4, 240, 26), 18)
+            put(Icon(ic), (L + 14, yy + rh - 32, 24, 24))
+            sl = put(PSlider(min=lo, max=hi, value=app.settings[key]), (L + 50, yy + rh - 34, LW - 70, 28))
             sl.bind(value=lambda w, v, kk=key: app.set_setting(kk, round(v, 2)))
             self.sliders[key] = sl
 
         # ---- sütun ayırıcı
-        put(Deco("vline"), (465, 188, 4, 424))
+        put(Deco("vline"), (L + LW + 19, 158, 4, 354))
 
         # ---- sağ sütun
-        cont = put(PButton("green", "play2", "Devam Et", 34, 44),
-                   (491, 186, 406, 155) if client else (491, 186, 406, 122))
+        cont = put(PButton("green", "play2", "Devam Et", 34, 44), (R, 158, RW, 96))
         cont.bind(on_release=lambda *a: self.dismiss())
         self.btn_continue = cont
-        real = not client and g.reality_allowed()          # v1.0.0.3.4 Gerçekliği Değiştir
-        st_ = put(PButton("wood", "gear2", "Ayarlar", 27, 34),
-                  (491, 357, 406, 115) if client else (491, 324, 199 if real else 406, 72))
-        st_.bind(on_release=lambda *a: self._run(lambda: screen.app.open_settings_panel(screen)))
+        real = not client and g.reality_allowed()          # Gerçekliği Değiştir / Hileler: Yaratıcı ya da hile açık
+        grid = [("Ayarlar", "gear2", "wood", lambda *a: self._run(lambda: screen.app.open_settings_panel(screen)),
+                 "btn_settings")]
         if real:
-            rb = put(PButton("blue", "globegear", "Gerçekliği Değiştir", 18, 30, lay="stack"), (698, 324, 199, 72))
-            rb.bind(on_release=lambda *a: self._run(lambda: screen.open_panel(__import__(
-                "ui.reality", fromlist=["RealityPanel"]).RealityPanel(screen))))
-            self.btn_reality = rb
+            grid.append(("Gerçeklik", "globegear", "blue", lambda *a: self._run(lambda: screen.open_panel(
+                __import__("ui.reality", fromlist=["RealityPanel"]).RealityPanel(screen))), "btn_reality"))
         if not client:
             can_load = g.mode != "brutal" and sess is None
-            sv = put(PButton("wood", "save2", "Kaydet", 21, 36, lay="stack"),
-                     (491, 416, 193 if can_load else 406, 96))
-            sv.bind(on_release=lambda *a: self._run(screen.save_game))
+            grid.append(("Kaydet", "save2", "wood", lambda *a: self._run(screen.save_game), "btn_save"))
             if can_load:
-                ld = put(PButton("wood", "reload2", "Son Kaydı Yükle", 21, 36, lay="stack"), (701, 416, 196, 96))
-                ld.bind(on_release=lambda *a: self._run(screen.load_game))
-        ex = put(PButton("red", "door", "Kaydet ve Ana Menü" if not client else "Dünyadan Ayrıl", 26, 36),
-                 (491, 488, 406, 115) if client else (491, 527, 406, 76))
+                grid.append(("Son Kaydı Yükle", "reload2", "wood", lambda *a: self._run(screen.load_game), "btn_load"))
+            grid.append(("Market", "store", "wood", lambda *a: self._run(later(screen.open_market)), "btn_market"))
+            if real:
+                grid.append(("Hileler", "sparkle", "wood", lambda *a: self._run(later(self._cheats)), "btn_cheats"))
+        # 2 sütunlu ızgara; tek kalan satırın düğmesi tam genişlik (boşluk kalmaz)
+        rows_ = []
+        i = 0
+        pair_ok = {("Ayarlar", "Gerçeklik"), ("Kaydet", "Son Kaydı Yükle"), ("Market", "Hileler")}
+        while i < len(grid):
+            if i + 1 < len(grid) and (grid[i][0], grid[i + 1][0]) in pair_ok:
+                rows_.append([grid[i], grid[i + 1]])
+                i += 2
+            else:
+                rows_.append([grid[i]])
+                i += 1
+        n_rows = len(rows_) + 1
+        gy = 266
+        rh_ = (512 - gy - 8 * (n_rows - 1)) / float(n_rows)
+        rh_ = min(rh_, 58)
+        for r, row in enumerate(rows_):
+            yy = gy + r * (rh_ + 8)
+            for c_, (text, icon, kind, fn, attr) in enumerate(row):
+                x = R + c_ * (hw + 8)
+                w = hw if len(row) == 2 else RW
+                fs = 21 if len(text) < 12 else 17
+                b = put(PButton(kind, icon, text, fs, 28), (x, yy, w, rh_))
+                b.bind(on_release=fn)
+                setattr(self, attr, b)
+        ex = put(PButton("red", "door", "Kaydet ve Ana Menü" if not client else "Dünyadan Ayrıl", 22, 30),
+                 (R, 512 - rh_, RW, rh_))
         ex.bind(on_release=lambda *a: self._run(screen.to_menu))
+        self.btn_exit = ex
         self.start_fit()
+
+    def _cheats(self):
+        """Hileler: Yaratıcı modda yaratıcı araçları; hile açık dünyada açık hilelerin listesi."""
+        g = self.game
+        scr = self.screen
+        if g.mode == "creative" or g.rules.get("creative"):
+            if hasattr(scr, "open_creative"):
+                scr.open_creative("tools")
+                return
+        from game.modes import CHEAT_KEYS
+        names = {"keep_inventory": "Envanteri koru", "corpse_recover": "Ceset kurtarma"}
+        on = [names.get(k, k) for k in CHEAT_KEYS if (getattr(g, "options", None) or {}).get(k)]
+        g.msg("Bu dünyada açık hileler: %s (dünya oluşturulurken seçildi)" % (", ".join(on) or "yok"), 4)
 
     def _copy_seed(self):
         try:

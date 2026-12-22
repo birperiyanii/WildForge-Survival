@@ -134,25 +134,26 @@ def wood_box(**kw):
 
 # ---------------------------------------------------------------------- ana menü
 class MenuButton(ButtonBehavior, Widget):
-    """Ana menü düğmesi (referans görsel): perçinli koyu ahşap çerçeve, solda ikon kutusu, sağda renkli
-    damarlı levha ve ortalı yazı; istenirse kırmızı 'Beta' rozeti."""
+    """Ana menü düğmesi. v1.0.0.3.7 (kullanıcı kuralları): temanın düğmesi; simge ve yazı birlikte, düğmenin
+    ortasında, aralarında küçük boşlukla tek grup; yazı simgeye binmez, düğmeden taşmaz (sığmazsa küçülür);
+    istenirse kırmızı 'Beta' rozeti."""
     text = StringProperty("")
 
     def __init__(self, icon, text, plank, badge="", **kw):
         super().__init__(**kw)
         from kivy.graphics import BorderImage
+        from ui.theme import kind_txt
         self.text = text
         self.k = 1.0
+        self.plank = plank
         with self.canvas:
             Color(1, 1, 1, 1)
-            self._fr = BorderImage(source=ui_path("ui_menu_frame"), border=(15, 15, 15, 15))
-            self._ib = BorderImage(source=ui_path("ui_menu_iconbox"), border=(9, 9, 9, 9))
             self._pl = BorderImage(source=ui_path("ui_plank_" + plank), border=(15, 18, 15, 18))
             self._ic = Rectangle(source=ui_path("ui_ic_" + icon))
             self._bc = Color(0, 0, 0, 0)
             self._shade = Rectangle()
-        self.lbl = Label(text=text, bold=True, color=(0.97, 0.95, 0.91, 1), outline_width=2,
-                         outline_color=(0.14, 0.07, 0.03, 1), halign="center", valign="middle")
+        self.lbl = Label(text=text, bold=True, color=kind_txt(plank), outline_width=2,
+                         outline_color=(0.12, 0.07, 0.04, 1), halign="center", valign="middle")
         self.add_widget(self.lbl)
         self.badge = None
         if badge:
@@ -166,41 +167,37 @@ class MenuButton(ButtonBehavior, Widget):
         self.bind(pos=self._lay, size=self._lay, state=self._st)
 
     def _st(self, *a):
-        self._bc.rgba = (0, 0, 0, 0.22 if self.state == "down" else 0)
+        self._bc.rgba = (0, 0, 0, 0.18 if self.state == "down" else 0)
+        self._pl.source = ui_path("ui_plank_" + self.plank)
 
     def _lay(self, *a):
         k = self.k
         x, y, w, h = self.x, self.y, self.width, self.height
-        self._fr.pos, self._fr.size = (x, y), (w, h)
-        self._fr.display_border = [12 * k] * 4
-        m = 8 * k
-        ib = h - 2 * m
-        self._ib.pos, self._ib.size = (x + m, y + m), (ib, ib)
-        self._ib.display_border = [6 * k] * 4
-        s = ib * 0.6
-        self._ic.pos, self._ic.size = (x + m + (ib - s) / 2, y + m + (ib - s) / 2), (s, s)
-        px = x + m + ib + 5 * k
-        pw = w - (px - x) - m
-        self._pl.pos, self._pl.size = (px, y + m), (pw, ib)
-        self._pl.display_border = [12 * k, 14 * k, 12 * k, 14 * k]
+        self._pl.pos, self._pl.size = (x, y), (w, h)
+        self._pl.display_border = [10 * k, 12 * k, 10 * k, 12 * k]
         self._shade.pos, self._shade.size = (x, y), (w, h)
-        self.lbl.font_size = 24 * k * getattr(self, "ts", 1.0)
+        s = h * 0.52
+        gap = 10 * k
+        bw = 46 * k if self.badge else 0
+        self.lbl.font_size = 23 * k * getattr(self, "ts", 1.0)
         self.lbl.text_size = (None, None)
         self.lbl.texture_update()
         tw = self.lbl.texture_size[0]
-        room = pw - 16 * k - (46 * k if self.badge else 0)
-        if tw > room > 0:                      # yazı büyütülünce düğmeden taşmasın
+        room = w - 28 * k - s - gap - bw
+        if tw > room > 0:                      # yazı sığmıyorsa küçülür (taşma yok)
             self.lbl.font_size *= room / float(tw)
             self.lbl.texture_update()
             tw = self.lbl.texture_size[0]
-        bw = 46 * k if self.badge else 0
-        cx = px + pw / 2.0
-        self.lbl.size = (tw, ib)
-        self.lbl.pos = (cx - (tw + bw) / 2.0, y + m)
+        total = s + gap + tw + (bw + 6 * k if self.badge else 0)
+        gx = x + (w - total) / 2.0
+        cy = y + h / 2.0 + 1.5 * k
+        self._ic.pos, self._ic.size = (gx, cy - s / 2.0), (s, s)
+        self.lbl.size = (tw, h)
+        self.lbl.pos = (gx + s + gap, cy - h / 2.0)
         if self.badge:
             self.badge.font_size = 13 * k
             self.badge.size = (40 * k, 21 * k)
-            self.badge.pos = (self.lbl.right + 6 * k, self.center_y - 10.5 * k)
+            self.badge.pos = (self.lbl.right + 6 * k, cy - 10.5 * k)
             self.badge.text_size = self.badge.size
             self._bb.pos, self._bb.size = self.badge.pos, self.badge.size
             self._bf.pos = (self.badge.x + k, self.badge.y + k)
@@ -230,9 +227,13 @@ class MenuScreen(Screen):
         root.children[-1].layout = "menu"
         self.root_fl = root
         self.items = []
+        # v1.0.0.3.7 (kullanıcı seçimi "Ortada pencere"): logo ve düğmeler ortadaki çerçeveli pencerede
+        from ui.pause import Box
+        self.window = Box("ui_panel", border=24, disp=18, size_hint=(None, None))
+        self._put(self.window, (372, 18, 536, 764))
         self.logo = Image(source=brand("logo"), allow_stretch=True, keep_ratio=True, size_hint=(None, None))
         self.logo.texture and setattr(self.logo.texture, "mag_filter", "nearest")
-        self._put(self.logo, (273, 23, 734, 288))
+        self._put(self.logo, (410, 44, 460, 180))
         self.btn_continue = None
         for i, (text, icon, fn, plank, badge) in enumerate((
                 ("Devam Et", "play2", lambda *a: self._continue(), "green", ""),     # v1.0.0.3.5 (v1.0.1 §5)
@@ -243,7 +244,7 @@ class MenuScreen(Screen):
                 ("Oyun Hakkında", "info2", lambda *a: app.goto("about"), "wood", ""))):
             b = MenuButton(icon, t(text), plank, badge, size_hint=(None, None))
             b.bind(on_release=fn)
-            self._put(b, (410, 318 + i * 72, 460, 64))
+            self._put(b, (420, 250 + i * 82, 440, 66))
             if i == 0:
                 self.btn_continue = b
         # v1.0.0.3.7 (kullanıcı isteği): sol altta Çıkış, Market ve İstatistikler; Başarımlar düğmesi kalktı
@@ -306,6 +307,8 @@ class MenuScreen(Screen):
         for w, (x, y, ww, hh), fs in self.items:
             w.size = (ww * k, hh * k)
             w.pos = (ox + x * k, oy + (self.RH - y - hh) * k)
+            if hasattr(w, "set_k"):
+                w.set_k(k)
             if isinstance(w, MenuButton):
                 w.k = k
                 w.ts = ts

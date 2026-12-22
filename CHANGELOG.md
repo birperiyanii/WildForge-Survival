@@ -1,5 +1,23 @@
 # Değişiklik Günlüğü
 
+## v1.0.0.3.7 — Yerleşimler, ticaret yolları, loncalar ve gerçek dünya ekosistemi
+- Kendi yerleşimini kur (Yerleşim Sancağı): arazi değerlendirmesi, 6 gelişim kademesi (Kamp → Büyük Yerleşim),
+  38 yapı (konut, üretim, ortak alan, savunma), biyoma göre mimari, önizlemeli yerleştirme (Döndür/Onayla/İptal),
+  yapı geliştirme, renk, onarım, yıkım; ortak depo, NPC göçü ve meslekleri, mutluluk, itibar, talepler, olaylar,
+  tehditler, çok oyunculu yetkiler. Keşfedilen köyler de yönetilir. Topluluk penceresi Duraklat menüsünde.
+- Ticaret yolları: yerleşimler arası rotalar, 10 yol türü (üzerinde daha hızlı yürünür), dünyada ilerleyen
+  kervanlar, araçlar, 10 tüccar türü, arz-talebe göre sınırlı fiyatlar, pazar al/sat, anlaşmalar, ticaret haritası.
+- Loncalar ve uzmanlıklar: 6 grupta 53 meslek, Acemi'den Üstat'a 6 rütbe, uzmanlık ağaçları, 13 lonca ve 8 gizli
+  topluluk, lonca görevleri, eğitim, sinerjiler; savaş ve büyü ustalığı (v1.1.0) lonca mesleklerine deneyim verir.
+- Cihaz testi düzeltmeleri: düz odunun adı Meşe Odunu (Kayın ve Kuru Odun eklendi); taş ve tuğla duvar/zemin/çatı/çit;
+  kırılan şeyler kaynağına uygun eşya düşürür (yaprak, kozalak, buz, örümcek ipeği); ham değerli taşlar ve kesimi;
+  olta atılır atılmaz "erken çektin" denmez; uyurken gün döngüsü işler (hareket edince uyanırsın); Yaratıcı modda
+  isteğe bağlı can, açlık, susuzluk, enerji, mana göstergeleri ve ölüm (Özelleştir).
+- Gerçek dünya ekosistemi (biyom revizyonu 13): savanda aslan, zebra, zürafa, fil, akasya, baobab, termit tepesi;
+  tundrada ren geyiği, kutup ayısı, İnuksuk; taygada Kanada geyiği ve vaşak; kıyıda yengeç, deniz kaplumbağası,
+  martı, deniz kabuğu, mercan; çölde saguaro, kerpiç harabesi, kumtaşı kemer; bataklıkta kunduz ve barajı; bambu.
+  Yeni bitki ve yapılar yalnızca ilk kez keşfedilen bölgelerde çıkar; eski bölgeler korunur.
+
 ## v1.0.0.3.6 — Sıvılar, biyom ayrıntıları, istasyonların kendi üretimi, PDF eksikleri
 - Sıvılar (su, bataklık, lav, zehirli su): sığ/orta/derin bölgeler, şeffaflık, yumuşak kıyı köpüğü; içine girilir,
   her birinde hız ve etki farklı (yüzme ve boğulma, lav yanığı, zehirlenme). Nehirlerde akıntı yönü.

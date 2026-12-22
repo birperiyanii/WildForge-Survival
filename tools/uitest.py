@@ -1023,6 +1023,10 @@ class Tester(main.WildForgeApp):
         gs = self.game_screen
         g = gs.game
         yield 1.0
+        if os.environ.get("WF_ONLY") == "v1037":          # yalnızca v1.0.0.3.7 düğmeleri (hızlı deneme)
+            yield from self.v1037(gs, g)
+            self.finish()
+            return
         Window.screenshot(name=os.path.join(OUT, "game%s.png" % TAG))
         for nm in ("minimap", "btn_pause", "btn_journal", "coord_plate", "btn_dodge"):
             w = getattr(gs, nm)
@@ -2710,6 +2714,7 @@ class Tester(main.WildForgeApp):
         yield from self.v1036(gs, g)
         yield from self.v100(gs, g, shot, close_modal)
         yield from self.v1035(gs, g)
+        yield from self.v1037(gs, g)
         yield from self.appearance(self.game_screen, g)
         # ---- Acımasız: oyun bitti > Yeni Koşu
         g.rules = rules_for("brutal", g.options)
@@ -2733,6 +2738,193 @@ class Tester(main.WildForgeApp):
                     break
             self.ok("Oyun Bitti > Yeni Koşu yeni dünya açtı", gs.game is not old and gs.game.mode == "brutal")
             shot("brutal_newrun")
+
+    # ------------------------------------------------------------ v1.0.0.3.7
+    def v1037(self, gs, g):
+        """Topluluk penceresi (9 sekme), Yönet > Yerleşim penceresi (9 sekme), Yerleştir > önizleme çubuğu
+        (Döndür, İptal, Onayla), Pazar Al, Anlaşma Kabul Et, Meslek Odakla, Lonca görevi Al, Eğitim Al. Her düğmeye
+        bir kez dokunulur ve sonucu denetlenir."""
+        import math as _m
+        from game.config import TILE
+
+        def close():
+            for _ in range(4):
+                m = modal()
+                if m is None:
+                    break
+                m.dismiss()
+                yield 0.4
+            if gs.panel is not None:
+                gs.panel.dismiss()
+                yield 0.4
+
+        def opened(name):
+            m = modal()
+            return m is not None and m.__class__.__name__ == name
+
+        yield from close()
+        g.s_place = None
+        p = g.player
+        x0, y0 = p.x, p.y
+        inv = g.inventory
+        saved_slots = [list(x) if x else None for x in inv.slots]
+        inv.slots = [None] * len(inv.slots)                # dolu envanter düğme denemesini bozmasın
+        inv._changed()
+        for it, n in (("settlement_banner", 1), ("coin", 300), ("wood", 120), ("stone", 80), ("rope", 10)):
+            inv.add(it, n)
+        sid = None
+        for ox, oy in ((90, 0), (0, 90), (-90, 0), (0, -90), (130, 0), (0, 130), (-130, 0), (0, -130)):
+            p.x, p.y = x0 + ox * TILE, y0 + oy * TILE
+            g.world.ensure_chunks(p.x, p.y, 2, 2, budget=99)
+            ok, sid = g.found_settlement("Deneme")
+            if ok:
+                break
+            sid = None
+        self.ok("v1.0.0.3.7: yerleşim kuruldu", sid is not None)
+        if sid is None:
+            p.x, p.y = x0, y0
+            return
+        rec = g.settlement(sid)
+        rec["store"].update({"wood": 60, "stone": 40, "wheat": 30, "bread": 6})
+        p.x, p.y = (rec["cx"] + 0.5) * TILE, (rec["cy"] + 4.5) * TILE
+        yield 0.5
+        # Duraklat > Topluluk
+        yield from self.T(gs.btn_pause)
+        yield 0.6
+        b = find(modal(), text="Topluluk") if modal() is not None else None
+        yield from self.T(b)
+        yield 0.7
+        self.ok("Duraklat > Topluluk tek dokunuşla açılır", opened("CommunityPanel"))
+        cp = modal()
+        if cp is None or cp.__class__.__name__ != "CommunityPanel":
+            yield from close()
+            return
+        for key, _n, _i in cp.TABS:
+            yield from self.T(cp.tab_btns[key])
+            yield 0.4
+            self.ok("Topluluk > %s sekmesi" % _n, cp.tab == key and len(cp.body.children) > 0)
+        # Pazar > Al
+        yield from self.T(cp.tab_btns["market"])
+        yield 0.4
+        c0 = inv.count("coin")
+        ab = find(cp.body, text="Al")
+        if ab is not None:
+            yield from self.T(ab)
+            yield 0.5
+        self.ok("Pazar > Al (sikke azaldı)", ab is not None and inv.count("coin") < c0, "%d -> %d" % (c0, inv.count("coin")))
+        # Meslekler > Odakla
+        yield from self.T(cp.tab_btns["profs"])
+        yield 0.4
+        a0 = len(g.prof["active"])
+        ob = find(cp.body, text="Odakla")
+        if ob is not None:
+            yield from self.T(ob)
+            yield 0.4
+        self.ok("Meslekler > Odakla", ob is not None and len(g.prof["active"]) == a0 + 1)
+        # Anlaşmalar > Kabul Et
+        yield from self.T(cp.tab_btns["contracts"])
+        yield 0.4
+        k0 = len(g.trade["contracts"])
+        kb = find(cp.body, text="Kabul Et")
+        if kb is not None:
+            yield from self.T(kb)
+            yield 0.5
+        self.ok("Anlaşmalar > Kabul Et", kb is None or len(g.trade["contracts"]) == k0 + 1,
+                "buton yok" if kb is None else "")
+        # Eğitim > Eğitim Al
+        yield from self.T(cp.tab_btns["train"])
+        yield 0.4
+        tb = None
+        for w in walk(cp.body):
+            if getattr(w, "search_text", None) == "Demircilik Kitabı":
+                tb = find(w, text="Eğitim Al")
+        xp0 = sum(g.prof["xp"].values())
+        if tb is not None:
+            yield from self.T(tb)
+            yield 0.5
+        self.ok("Eğitim > Eğitim Al", tb is not None and sum(g.prof["xp"].values()) > xp0,
+                "btn=%s coin=%d xp=%.1f->%.1f msgs=%s" % (tb is not None, inv.count("coin"), xp0,
+                                                         sum(g.prof["xp"].values()), [m[0] for m in g.messages[-3:]]
+                                                         if hasattr(g, "messages") else "-"))
+        # Yerleşimler > Yönet
+        yield from self.T(cp.tab_btns["settle"])
+        yield 0.4
+        yb = None
+        for w in walk(cp.body):
+            if getattr(w, "text", None) == "Yönet":
+                yb = w
+        yield from self.T(yb)
+        yield 0.7
+        self.ok("Topluluk > Yönet > Yerleşim penceresi", opened("SettlementPanel"))
+        sp_ = modal()
+        if sp_ is not None and sp_.__class__.__name__ == "SettlementPanel":
+            for key, _n, _i in sp_.TABS:
+                yield from self.T(sp_.tab_btns[key])
+                yield 0.4
+                self.ok("Yerleşim > %s sekmesi" % _n, sp_.tab == key and len(sp_.body.children) > 0)
+            yield from self.T(sp_.tab_btns["build"])
+            yield 0.4
+            pb = None
+            for w in walk(sp_.body):
+                if getattr(w, "search_text", "").startswith("Küçük Ev"):
+                    pb = find(w, text="Yerleştir")
+            yield from self.T(pb)
+            yield 0.7
+            bar = getattr(gs, "_v1037_bar", None)
+            self.ok("İnşa > Yerleştir: önizleme ve Onayla/İptal çubuğu", g.s_place is not None and bar is not None and
+                    bar.get_root_window() is not None and modal() is None,
+                    "btn=%s place=%s bar=%s modal=%s wood=%d stone=%d" % (
+                        pb is not None, g.s_place, bar, modal(), inv.count("wood"), inv.count("stone")))
+            if bar is not None and g.s_place is not None:
+                r0 = g.s_place.get("rot", 0)
+                yield from self.T(bar.b_rot)
+                yield 0.3
+                self.ok("Önizleme > Döndür", g.s_place.get("rot", 0) != r0)
+                yield from self.T(bar.b_no)
+                yield 0.5
+                self.ok("Önizleme > İptal", g.s_place is None and bar.get_root_window() is None)
+                # uygun bir yerde Onayla
+                g.settle_place_start(sid, "small_house")
+                done = False
+                for d in (5, 7, 9):
+                    for ang in range(0, 360, 25):
+                        p.x = (rec["cx"] + 0.5 + _m.cos(_m.radians(ang)) * d) * TILE
+                        p.y = (rec["cy"] + 0.5 + _m.sin(_m.radians(ang)) * d) * TILE
+                        pv = g.settle_place_preview()
+                        if pv and pv[1]:
+                            done = True
+                            break
+                    if done:
+                        break
+                yield 0.6
+                n0 = len(rec["buildings"])
+                bar = getattr(gs, "_v1037_bar", None)
+                if bar is not None:
+                    yield from self.T(bar.b_ok)
+                    yield 0.5
+                self.ok("Önizleme > Onayla yapıyı kurar", len(rec["buildings"]) == n0 + 1)
+                g.s_place = None
+        yield from close()
+        # Lonca görevi Al (üyelik API ile)
+        g.prof["guilds"].setdefault("smiths", {"pts": 0.0, "rank": 0, "day": g.day, "rewards": []})
+        from ui.v1037 import CommunityPanel
+        gs.open_panel(CommunityPanel(gs, tab="guilds"))
+        yield 0.7
+        cp = modal()
+        q0 = len(g.prof.get("quests", []))
+        qb = find(cp.body, text="Al") if cp is not None else None
+        if qb is not None:
+            yield from self.T(qb)
+            yield 0.5
+        self.ok("Loncalar > görev Al", qb is not None and len(g.prof.get("quests", [])) == q0 + 1)
+        xb = find(cp, text="Kapat") if cp is not None else None
+        yield from self.T(xb)
+        yield 0.5
+        self.ok("Topluluk > Kapat", modal() is None)
+        p.x, p.y = x0, y0
+        inv.slots = saved_slots
+        inv._changed()
+        yield 0.3
 
     # ------------------------------------------------------------ v1.0.0.3.6
     def v1036(self, gs, g):

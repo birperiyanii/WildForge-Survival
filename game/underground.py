@@ -199,6 +199,11 @@ class _CaveLayerBase(World):
                 return DEEP if (wv < 0.27 and d >= 2) else WATER
             if d >= 3 and wv > 0.8 and not frozen and biome != "crystal_caverns":
                 return LAVA                        # derinlerde küçük lav havuzları
+        if chamber and not frozen:                     # v1.0.0.3.6: nadir mor (mana) ve derinde siyah göletler
+            from .v1036_fluids import pool_tile
+            pt = pool_tile(self, tx, ty, biome, d)
+            if pt is not None:
+                return pt
         if d >= 2 and not frozen and fbm(self.c_gas, tx, ty, 22.0, 2) > 0.775 - 0.008 * d:
             return GAS_FLOOR
         if d >= 2 and fbm(self.c_crack, tx, ty, 11.0, 2) > 0.77:

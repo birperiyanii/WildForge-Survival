@@ -1311,18 +1311,43 @@ class Game(ActorMixin, CombatV110, CombatMixin, BossMixin, UndergroundMixin, Pet
                                 or info["cat"] == "placeable"))
         if self.npc_in_front() is not None or self.fishing or self.boat is not None or self.mount is not None:
             return "interact"                     # konuş / olta / tekne / binek: eylem tuşunun kendi görevi
+        fx, fy = self.front_point(20)
+        pa_ = self.animals.nearest_to_point(fx, fy, 30, pets=True)
+        if pa_ is not None and pa_.pet and pa_.uid != self.mount:
+            return "interact"                     # v1.0.0.3.6 tek düğme: evcil hayvan önündeyse penceresi / ürünü
         f = self.front_farmland()
         if f is not None and f["data"].get("crop"):
+            if it in ("watering_can", "compost", "manure", "pruning_shears", "bowl_water", "boiled_water"):
+                return "use"                      # v1.0.0.3.6 tek düğme: ekine sulama kabı / gübre
             return "gather"
         fx, fy = self.front_point(20)
         enemy = self.animals.nearest_to_point(fx, fy, 34)
+        if enemy is not None and not enemy.pet and it and (is_consumable(it) or it in (
+                "saddle", "bond_charm", "gear", "spring", "fiber", "pet_treat")) and self.tame_target() is enemy:
+            return "use"                          # v1.0.0.3.6 tek düğme: elde yem varken canlıyı besler / evcilleştirir
         if enemy is not None and not enemy.pet:
             return "attack"
         if enemy is not None and enemy.pet:
             return "interact"
-        if usable:
-            return "use"
+        if usable and (info or {}).get("use") == "key":
+            o_ = self.find_target_object()
+            from .world import STORAGE
+            if o_ is not None and o_["kind"] in STORAGE:
+                return "interact"                 # v1.0.0.3.6 tek düğme: anahtar eldeyken sandığa dokunmak onu açar
+        if usable or (info or {}).get("creature_jar"):
+            return "use"                          # kavanozdaki canlı: sergile ya da serbest bırak
+        if it and it.startswith("seed_") and f is not None:
+            return "use"                          # v1.0.0.3.6 tek düğme: sürülmüş tarlaya tohum ek
         obj = self.find_target_object()
+        if obj is not None and it in ("shovel", "brush") and obj["kind"] == "dig_site":
+            return "use"                          # v1.0.0.3.6 tek düğme: kazı alanında kürek / fırça
+        if obj is not None and it and obj["kind"] in ("display_case", "display_shelf", "aquarium", "pedestal",
+                                                      "terrarium") and not obj["data"].get("item") \
+                and (info or {}).get("cat") not in ("weapon", "tool"):
+            return "use"                          # v1.0.0.3.6 tek düğme: eldeki eseri / canlıyı sergile
+        if obj is not None and not it and obj["kind"] in ("display_case", "display_shelf", "aquarium", "pedestal",
+                                                          "terrarium") and obj["data"].get("item"):
+            return "use"                          # boş elle sergilenen eseri al (Al)
         if obj is not None:
             from .world import STRUCTURES
             return "interact" if obj["kind"] in STRUCTURES else "gather"

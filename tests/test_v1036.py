@@ -512,11 +512,11 @@ class ExtraRequests(unittest.TestCase):
             self.assertNotIn(k, options_for_mode("creative"))
 
     def test_fantasy_pack_and_theme_files(self):
-        from ui.sprites import TEXTURE_STYLES, UI_THEMES, COMBOS
-        self.assertIn("fantezi", dict(TEXTURE_STYLES))
-        from ui.v1037_palette import theme_dir
-        self.assertEqual(theme_dir("peritick", "klasik"), "fantezi")   # v1.0.0.3.7: Peritick = 3.6 arayüzü
-        self.assertTrue(any(c[0] == "fantezi" for c in COMBOS))
+        with open(os.path.join(ROOT, "ui", "sprites.py"), encoding="utf-8") as f:     # kivy olmadan (CI testleri)
+            src = f.read()
+        self.assertIn('("fantezi", "Fantezi")', src)               # TEXTURE_STYLES → UI_THEMES, COMBOS
+        with open(os.path.join(ROOT, "ui", "v1037_palette.py"), encoding="utf-8") as f:   # v1.0.0.3.7: Peritick = 3.6 arayüzü
+            self.assertIn('"peritick"', f.read())
         pk = os.path.join(ROOT, "assets", "packs", "fantezi")
         th = os.path.join(ROOT, "assets", "themes", "fantezi")
         self.assertTrue(os.path.isdir(pk))
@@ -729,3 +729,91 @@ class Staffs(unittest.TestCase):
         self.assertEqual(staff_spell(g.inventory.slots[1]), "fire_ring")
         g2 = Game.from_save(g.to_save())
         self.assertEqual(staff_spell(g2.inventory.slots[1]), "fire_ring")
+
+
+
+
+class ColoredFluids(unittest.TestCase):
+    """v1.0.0.3.6: renkli sıvılar ve gazlar; etkiler yalnız içindeyken."""
+
+    def _pool(self, g, tile):
+        from game.biomes import GRASS
+        p = g.player
+        tx, ty = int(p.x // TILE), int(p.y // TILE)
+        for yy in range(ty - 4, ty + 5):
+            for xx in range(tx - 4, tx + 5):
+                g.world.set_tile(xx, yy, tile if (xx - tx) ** 2 + (yy - ty) ** 2 < 12 else GRASS)
+
+    def _gas(self, g, kind):
+        from game import v1036_fluids as F
+        p = g.player
+        g.world.__dict__["_gas_cells"] = {}
+        key = (int(p.x // TILE) // F.GAS_CELL, int(p.y // TILE) // F.GAS_CELL)
+        g.world._gas_cells[key] = (p.x, p.y, 3 * TILE, kind)
+
+    def test_pools(self):
+        from game.biomes import MANA_POOL, ENERGY_POOL, SATIETY_POOL, SHADOW_POOL, GRASS
+        g = Game(seed=41)
+        p = g.player
+        self._pool(g, MANA_POOL)
+        p.mana = 10
+        for _ in range(20):
+            g.update(0.05)
+        self.assertGreater(p.max_mana, 100)                       # geçici ekstra mana
+        self.assertGreater(p.mana, 30)
+        self._pool(g, GRASS)
+        g.update(0.05)
+        self.assertLessEqual(p.mana, p.max_mana)
+        self._pool(g, ENERGY_POOL)
+        g.health.stamina = 20
+        for _ in range(10):
+            g.update(0.1)
+        self.assertGreater(g.health.stamina, 25)
+        self._pool(g, SATIETY_POOL)
+        p.hunger = 40
+        for _ in range(10):
+            g.update(0.1)
+        self.assertGreater(p.hunger, 40)
+        self._pool(g, SHADOW_POOL)
+        g.update(0.05)
+        self.assertTrue(g.player_hidden())
+
+    def test_gases(self):
+        g = Game(seed=42)
+        p = g.player
+        for kind, attr in (("thirst_gas", "thirst"), ("appetite_gas", "hunger")):
+            self._gas(g, kind)
+            v0 = getattr(p, attr)
+            for _ in range(10):
+                g.update(0.1)
+            self.assertLess(getattr(p, attr), v0, kind)
+        self._gas(g, "bleed_gas")                                  # kanama: can yenilenmez
+        p.health = p.max_health * 0.5
+        g.update(0.1)
+        h0 = p.health
+        p.health += 5                                           # iyileşme denemesi (ör. bandaj)
+        for _ in range(5):
+            g.update(0.1)
+        self.assertLessEqual(p.health, h0 + 0.01)
+        self._gas(g, "fatigue_gas")
+        g.health.stamina = 80
+        for _ in range(10):
+            g.update(0.1)
+        self.assertLess(g.health.stamina, 80)
+        self._gas(g, "mana_gas")
+        p.mana = 50
+        for _ in range(10):
+            g.update(0.1)
+        self.assertLess(p.mana, 50)
+        self._gas(g, "shadow_gas")
+        g.update(0.05)
+        self.assertGreater(g.shadow_blind, 0)
+        self.assertGreaterEqual(g.darkness(), 0.86)
+
+    def test_generation_rare_and_matching(self):
+        from game import v1036_fluids as F
+        g = Game(seed=77)
+        zs = F.gas_zones(g.world, -300 * TILE, -300 * TILE, 300 * TILE, 300 * TILE)
+        for zx, zy, r, kind in zs:
+            b = g.world.biome_at(int(zx // TILE), int(zy // TILE))
+            self.assertIn(kind, F.SURFACE_GASES.get(b, ()), b)

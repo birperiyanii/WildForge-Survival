@@ -100,6 +100,17 @@ jobs:
             echo "=== Gradle stack trace ==="
             (cd "$DIST" && ./gradlew clean assembleDebug --stacktrace) > /tmp/wildforge-gradle-stack.log 2>&1 || true
             grep -A 12 -B 3 -E "What went wrong|Caused by:|build.gradle:[0-9]+" /tmp/wildforge-gradle-stack.log | tail -n 100 || tail -n 80 /tmp/wildforge-gradle-stack.log
+            echo "=== İlk derlemenin istisnası ==="
+            grep -nE "Caused by|Exception:|ZipException|OutOfMemory" /tmp/wildforge-build.log | tail -n 20 || true
+            # v1.0.0.3.6: ilk Gradle çalışması compressDebugAssets'te ara sıra düşüyor, aynı girdilerle yeniden çalışma
+            # başarılı oluyor. Yeniden çalışma APK ürettiyse onu kullan.
+            OUT_APK=$(ls "$DIST"/build/outputs/apk/debug/*.apk 2>/dev/null | head -n 1)
+            if grep -q "BUILD SUCCESSFUL" /tmp/wildforge-gradle-stack.log && [ -n "$OUT_APK" ]; then
+              mkdir -p bin
+              cp "$OUT_APK" "bin/wildforgesurvival-retry-debug.apk"
+              echo "Yeniden çalışmadaki APK kullanılıyor: $OUT_APK"
+              result=0
+            fi
           else
             tail -n 30 /tmp/wildforge-build.log
           fi

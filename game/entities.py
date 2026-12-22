@@ -829,6 +829,8 @@ class AnimalManager(EcoMixin):
             return
         r = (a.spec["night_aggro_r"] if g.is_night() else a.spec["aggro_r"]) * g.rules["detect"] * \
             getattr(g, "mod_behavior", {}).get("aggro", 1.0)
+        if getattr(g, "hidden_t", 0.0) > 0:
+            r = 0                         # v1.0.0.3.6 siyah sıvı: canlılar oyuncuyu görmez
         if a.sleep:
             r *= 0.35                     # uyuyan yırtıcı ancak çok yaklaşınca uyanır
         elif a.hunger < 30:
@@ -839,6 +841,8 @@ class AnimalManager(EcoMixin):
             r = 0                         # yavrular saldırmaz
         if a.angry > 0:
             r = max(r, 420)
+        if getattr(g, "hidden_t", 0.0) > 0:
+            r = 0                         # siyah sıvının içindeyken kızgın canlı da seni göremez
         if not g.rules["hostile"] or a.trust:
             r = 0                         # Barışçıl / Yaratıcı ya da güven kazanılmış canlı
         if p.health > 0 and p.invuln <= 0 and _dist2(a.x, a.y, p.x, p.y) < r * r:
@@ -894,7 +898,7 @@ class AnimalManager(EcoMixin):
         if self.protect_young(a):
             return
         if g.rules["hostile"] and p.health > 0 and p.invuln <= 0 and not a.trust and a.age == "adult":
-            r = a.spec["guard_r"] * g.rules["detect"]
+            r = a.spec["guard_r"] * g.rules["detect"] * (0.0 if getattr(g, "hidden_t", 0.0) > 0 else 1.0)
             if a.angry > 0:
                 r = max(r, 300)
             if _dist2(a.x, a.y, p.x, p.y) < r * r:

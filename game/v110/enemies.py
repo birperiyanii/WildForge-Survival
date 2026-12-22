@@ -246,7 +246,8 @@ def _combat_ai(mgr, a, dt):
     c = a.c110
     dx, dy = p.x - a.x, p.y - a.y
     d = math.hypot(dx, dy) or 1.0
-    engaged = a.angry > 0 or (a.spec["ai"] == "predator" and d < a.spec.get("aggro_r", 120) * g.rules["detect"])
+    engaged = a.angry > 0 or (a.spec["ai"] == "predator" and d < a.spec.get("aggro_r", 120) * g.rules["detect"]
+                              and not getattr(g, "hidden_t", 0.0) > 0)
     if not engaged or p.health <= 0 or getattr(g, "dead", False):
         return False
     if a.flee_timer > 0:

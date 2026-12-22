@@ -125,7 +125,7 @@ class GameScreen(Screen):
         self.btn_creative = IconButton("mode_creative", "", kind="square", size_hint=(None, None))   # v0.6.0
         self.btn_creative.bind(on_release=lambda *a: self.open_creative())
         self.minimap = MiniMap(size_hint=(None, None))
-        self.minimap.bind(on_release=lambda *a: self.open_panel(MapPanel(self)))
+        self.minimap.bind(on_release=lambda *a: self.open_map())
         self.coord_plate = Plate(size_hint=(None, None))
         from ui.hud_v1036 import ArmorBar
         self.armor_bar = ArmorBar(sp_, size_hint=(None, None))         # v1.0.0.3.6 zırh barı (sağ üst)
@@ -613,7 +613,13 @@ class GameScreen(Screen):
         run = (mx * mx + my * my) > 0.95 ** 2 and self.joy._touch is not None and not self.joy.dpad or pressed(ks, kb["run"]) or \
             self.pad.held("run") or (self.joy.run_lock and bool(mx or my))
         btn = self.btn_act.held or self._act_tap
-        if btn and self._ctx == "use" and not self.app.settings.get("split_use", False):
+        if btn and not getattr(self, "_act_prev", False) and self.game is not None and self.game.build is None \
+                and not self.app.settings.get("split_use", False):
+            self._ctx = self.game.context_action()   # v1.0.0.3.6: dokunuş anındaki eşya ve hedefe göre (eski kayıt değil)
+        self._act_prev = bool(btn)
+        g_ = self.game
+        tool_on = g_ is not None and g_.rules.get("creative") and g_.__dict__.get("_creative", {}).get("tool")
+        if btn and self._ctx == "use" and not self.app.settings.get("split_use", False) and not tool_on:
             if not self._ctx_used and self.game is not None and self.game.build is None:
                 self._ctx_used = True                # tek eylem düğmesi Kullan görevinde: bir dokunuş = bir kullanım
                 self.game.use_selected()
@@ -913,6 +919,13 @@ class GameScreen(Screen):
             self.root.remove_widget(bar)
             self.hint.opacity = 1
 
+    def open_map(self):
+        g = self.game
+        if g is not None and getattr(g, "shadow_blind", 0.0) > 0:      # v1.0.0.3.6 siyah gaz
+            g.msg("Siyah gazın içinde harita görünmüyor.", 2.0)
+            return
+        self.open_panel(MapPanel(self))
+
     def open_pets(self):
         if self.game is not None and not getattr(self.game, "is_client", False):
             from ui.panels4 import PetsPanel
@@ -1057,7 +1070,8 @@ class GameScreen(Screen):
                 ic = g.CTX_ICONS.get(ctx, "sword")
                 if self.btn_act.icon != ic:
                     self.btn_act.icon = ic
-            if label in ("Vur / Topla", "Vur", "Topla") and getattr(g, "mount", None) is None:
+            if (label in ("Vur / Topla", "Vur", "Topla") or (label == "Kullan" and getattr(self, "_ctx", "") == "interact")) \
+                    and getattr(g, "mount", None) is None:
                 fx_, fy_ = g.front_point(20)
                 pa = g.animals.nearest_to_point(fx_, fy_, 30, pets=True)
                 if pa is not None and pa.pet:
@@ -1231,7 +1245,7 @@ class GameScreen(Screen):
             acts = {"use": lambda: self.game.use_selected(), "inventory": lambda: self.open_panel(InventoryPanel(self)),
                     "craft": lambda: self.open_panel(CraftPanel(self)),
                     "health": lambda: self.open_panel(HealthPanel(self)),
-                    "map": lambda: self.open_panel(MapPanel(self)), "journal": lambda: self.open_panel(JournalPanel(self)),
+                    "map": lambda: self.open_map(), "journal": lambda: self.open_panel(JournalPanel(self)),
                     "build": lambda: self.toggle_build(), "dodge": lambda: self.game.dodge(*self._move_vec()),
                     "pets": lambda: self.open_pets()}
             by_key = {v: a for a, v in kb.items() if a in acts or a == "rotate"}

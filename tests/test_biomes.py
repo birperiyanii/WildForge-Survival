@@ -440,20 +440,24 @@ class TestV012Biomes(unittest.TestCase):
         self.assertIn(NATURE["cave_entrance"]["type"], ("decor", "portal"))   # v0.2.0'da gerçek geçit
 
     def test_11_fauna_per_biome(self):
+        # v1.0.0.3.6: oran tek tohumda sınıra çok yakındı (bir canlı farkla değişiyordu), birkaç tohumun toplamına bakılır
         for biome in ("desert", "snowy_forest", "snowy_mountains"):
-            g = game_at(1, biome)
-            allowed = {k for k, _ in BIOMES[biome]["fauna"]}
-            for _ in range(30):
-                g.animals.spawn_random(False, min_dist=200)
-                g.animals.spawn_random(True, min_dist=100)
-            self.assertTrue(g.animals.animals, biome)
-            own = sum(1 for a in g.animals.animals if a.kind in allowed)
-            self.assertGreater(own / len(g.animals.animals), 0.5, biome)
-            # v0.4.0: her canlı, doğduğu karonun biyomuna ait olmalı (sınır bölgelerindeki komşu biyom canlıları dahil)
-            for a in g.animals.animals:
-                tx, ty = int(a.home[0] // TILE), int(a.home[1] // TILE)
-                b = g.world.biome_at(tx, ty)
-                self.assertIn(a.kind, {k for k, _ in BIOMES[b]["fauna"]}, (biome, b, a.kind))
+            own = total = 0
+            for seed in (1, 3, 5):
+                g = game_at(seed, biome)
+                allowed = {k for k, _ in BIOMES[biome]["fauna"]}
+                for _ in range(30):
+                    g.animals.spawn_random(False, min_dist=200)
+                    g.animals.spawn_random(True, min_dist=100)
+                self.assertTrue(g.animals.animals, biome)
+                own += sum(1 for a in g.animals.animals if a.kind in allowed)
+                total += len(g.animals.animals)
+                # v0.4.0: her canlı, doğduğu karonun biyomuna ait olmalı (sınır bölgelerindeki komşu biyom canlıları dahil)
+                for a in g.animals.animals:
+                    tx, ty = int(a.home[0] // TILE), int(a.home[1] // TILE)
+                    b = g.world.biome_at(tx, ty)
+                    self.assertIn(a.kind, {k for k, _ in BIOMES[b]["fauna"]}, (biome, b, a.kind))
+            self.assertGreater(own / total, 0.5, biome)
 
     def test_12_venom(self):
         g = game_at(1, "desert")

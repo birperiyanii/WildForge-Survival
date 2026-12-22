@@ -12,10 +12,11 @@ Saf Python: Kivy gerektirmez (testler ve sunucu tarafı için)."""
 
 import math
 
-from .biomes import WATER, DEEP, MARSH, LAVA, POISON
+from .biomes import WATER, DEEP, MARSH, LAVA, POISON, MANA_POOL, ENERGY_POOL, SATIETY_POOL, SHADOW_POOL
 
 # grup: aynı gruptaki karolar derinlik hesabında tek gövde sayılır
-GROUP = {WATER: "water", DEEP: "water", MARSH: "marsh", LAVA: "lava", POISON: "poison"}
+GROUP = {WATER: "water", DEEP: "water", MARSH: "marsh", LAVA: "lava", POISON: "poison",
+         MANA_POOL: "mana", ENERGY_POOL: "energy", SATIETY_POOL: "satiety", SHADOW_POOL: "shadow"}
 LIQUID_TILES = frozenset(GROUP)
 
 LIQUIDS = {
@@ -31,6 +32,19 @@ LIQUIDS = {
     "poison": {"name": "Zehirli Su", "speed": {1: 0.52, 2: 0.4, 3: 0.3}, "swim_from": 3,
                "stamina": {1: 1.5, 2: 2.5, 3: 3.5}, "color": (0.36, 0.78, 0.18), "clarity": 0.35,
                "submerge": {1: 0.24, 2: 0.42, 3: 0.58}, "dmg": {1: 1.2, 2: 2.0, 3: 3.0}},
+    # v1.0.0.3.6 renkli göletler (etkiler v1036_fluids): mor mana, sarı enerji, pembe tokluk, siyah gölge
+    "mana": {"name": "Mor Sıvı", "speed": {1: 0.6, 2: 0.48, 3: 0.4}, "swim_from": 3,
+             "stamina": {1: 0.0, 2: 1.0, 3: 2.0}, "color": (0.62, 0.36, 0.92), "clarity": 0.55,
+             "submerge": {1: 0.22, 2: 0.42, 3: 0.58}},
+    "energy": {"name": "Sarı Sıvı", "speed": {1: 0.66, 2: 0.52, 3: 0.44}, "swim_from": 3,
+               "stamina": {1: 0.0, 2: 0.0, 3: 0.0}, "color": (0.96, 0.82, 0.20), "clarity": 0.5,
+               "submerge": {1: 0.22, 2: 0.42, 3: 0.58}},
+    "satiety": {"name": "Pembe Sıvı", "speed": {1: 0.56, 2: 0.44, 3: 0.36}, "swim_from": 3,
+                "stamina": {1: 0.0, 2: 1.0, 3: 2.0}, "color": (0.94, 0.52, 0.74), "clarity": 0.45,
+                "submerge": {1: 0.22, 2: 0.42, 3: 0.58}},
+    "shadow": {"name": "Siyah Sıvı", "speed": {1: 0.5, 2: 0.4, 3: 0.32}, "swim_from": 3,
+               "stamina": {1: 0.5, 2: 1.5, 3: 2.5}, "color": (0.10, 0.10, 0.14), "clarity": 0.05,
+               "submerge": {1: 0.26, 2: 0.46, 3: 0.62}},
 }
 DEPTH_NAMES = {1: "sığ", 2: "orta derin", 3: "derin"}
 DROWN_DMG = 6.0            # derin suda dayanıklılık bitince saniyede

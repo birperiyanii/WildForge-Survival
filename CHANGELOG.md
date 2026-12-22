@@ -38,6 +38,13 @@
   Savun, Yuvarlan, Özel, İksir, Hedef, Büyü ve 4 büyü yuvası düğmeleri ile Ayarlar'daki ayrı Kullan/Kaçın düğmeleri
   kalktı. Kaçmak için çubuk bir yöne hızlıca iki kez itilir. Kalkan takılıyken saldırıları kendiliğinden karşılar,
   karakter aynı anda saldırmaya devam eder.
+- Sıvılarda derinlik bölgeleri çok tonlu yumuşak geçişle çizilir (kıyı açık, orta koyu); gaz, sis ve bulut da
+  çok tonlu yumuşak kenarlı. Bulutlu, yağmurlu ve fırtınalı havada bulutlar geçer, altlarında hafif gölge olur.
+- Renkli sıvı göletleri ve gaz bulutları (nadir, uydukları yerde; etkiler yalnız içindeyken): mor sıvı manayı
+  doldurur ve geçici +50 mana verir, mor gaz manayı azaltır; sarı sıvı enerjiyi artırır, sarı gaz tüketir; pembe
+  sıvı doyurur, pembe gaz acıktırır; kırmızı gaz kanatır (can yenilenmez, yaralar iyileşmez); mavi gaz susatır; derin yer altında siyah sıvı
+  canlıların seni görmesini engeller, siyah gaz görüşü daraltır ve haritayı gizler. Göletler yalnız ilk kez
+  keşfedilen bölgelerde çıkar (BIOME_REV 13).
 - Günlük düğmesi Duraklat menüsüne taşındı. İnşa düğmesi inşa çubuğunu açar, çubuktaki İnşa düğmesi kapatır;
   Ayarlar > Kontroller > İnşa düğmesi ile tamamen gizlenebilir.
 - Sıvılar (su, bataklık, lav, zehirli su): sığ/orta/derin bölgeler, şeffaflık, yumuşak kıyı köpüğü; içine girilir,

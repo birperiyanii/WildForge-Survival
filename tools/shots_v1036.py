@@ -24,7 +24,7 @@ class V1036Shots(autoshot.ShotApp):
         """WF_ONLY=ad1,ad2 verilirse yalnız o görüntüler (menü ve oyun açılışı her zaman)."""
         only = set(filter(None, os.environ.get("WF_ONLY", "").split(",")))
         for step in self._scenario():
-            if not only or step[0] in ("menu", "game") or step[0] in only:
+            if not only or step[0] in ("menu", "game", None) or step[0] in only:
                 yield step
                 if only and step[0] == "game":
                     yield (None, lambda: None, 3.0)          # oyun ekranı otursun
@@ -419,6 +419,45 @@ class V1036Shots(autoshot.ShotApp):
         yield ("menu", lambda: None, 1.0)
         yield ("game", new_world, 2.5)
         yield (None, liquid_lab, 0.5)
+        def colored_pools():
+            """Renkli göletler yan yana: mor, sarı, pembe, siyah."""
+            from game.biomes import MANA_POOL, ENERGY_POOL, SATIETY_POOL, SHADOW_POOL
+            g = st["g"]
+            sx, sy = st["lab"][0], st["lab"][1] + 40
+            clear_area(sx, sy, 18, 7)
+            for i, t in enumerate((MANA_POOL, ENERGY_POOL, SATIETY_POOL, SHADOW_POOL)):
+                cx = sx - 9 + i * 6
+                for y in range(sy - 4, sy + 4):
+                    for x in range(cx - 4, cx + 4):
+                        if (x + 0.5 - cx) ** 2 + ((y + 0.5 - sy) * 1.1) ** 2 < 6.5:
+                            g.world.set_tile(x, y, t)
+            goto(sx, sy - 3)
+            st["pools_at"] = (sx, sy)
+
+        def colored_gases(blind=False):
+            def f():
+                from game import v1036_fluids as F
+                g = st["g"]
+                sx, sy = st["lab"][0], st["lab"][1] + 60
+                clear_area(sx, sy, 18, 8)
+                kinds = ("mana_gas", "thirst_gas", "bleed_gas", "fatigue_gas", "appetite_gas", "shadow_gas")
+                zones = []
+                for i, k in enumerate(kinds):
+                    zx = (sx - 7 + (i % 3) * 7 + 0.5) * TILE
+                    zy = (sy + (3 if i < 3 else -3) + 0.5) * TILE
+                    zones.append((zx, zy, 2.2 * TILE, k))
+                if blind:
+                    zones = [(zones[5][0], zones[5][1], 3.2 * TILE, "shadow_gas")]
+                F.gas_zones = lambda w, x0, y0, x1, y1, _z=zones: _z
+                F.gas_at = lambda w, x, y, _z=zones: next((z[3] for z in _z if ((x - z[0]) ** 2 + (y - z[1]) ** 2) ** 0.5 < z[2] * 0.8), None)
+                if blind:
+                    goto(int(zones[0][0] // TILE), int(zones[0][1] // TILE))
+                else:
+                    goto(sx, sy)
+            return f
+        yield ("colored_pools", colored_pools, 2.0)
+        yield ("colored_gases", colored_gases(), 3.0)
+        yield ("shadow_gas_inside", colored_gases(True), 2.5)
         yield ("water_shallow", lab_at(-13, 0), 1.2)
         yield ("water_mid", lab_at(-11, 2), 1.2)
         yield ("water_deep", lab_at(-9, 0), 1.2)
@@ -441,6 +480,11 @@ class V1036Shots(autoshot.ShotApp):
         yield (None, close_all, 0.3)
         yield ("desert_marsh", desert_marsh, 1.8)
         yield ("fog_swamp", fog_forest, 3.0)
+
+        def cloudy():
+            st["g"].weather_override = "cloudy"
+            lab_at(-11, 2)()
+        yield ("clouds", cloudy, 4.0)
         yield ("gas_cloud", gas_cave, 7.0)
         yield (None, surface, 0.5)
         yield ("pack_items", pack_items, 1.2)

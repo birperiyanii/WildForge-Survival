@@ -323,6 +323,14 @@ class MiniMap(ButtonBehavior, Widget):
         if self._t < 0.35:
             return
         self._t = 0
+        if getattr(g, "shadow_blind", 0.0) > 0:         # v1.0.0.3.6 siyah gaz: harita gizlenir
+            if not getattr(self, "_blind", False):
+                self._blind = True
+                self.opacity = 0.25
+            return
+        if getattr(self, "_blind", False):
+            self._blind = False
+            self.opacity = 1.0
         w = g.world
         R = self.R
         n = R * 2 + 1

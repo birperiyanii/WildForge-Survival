@@ -15,6 +15,7 @@ from .config import TILE, WORLD_W, WORLD_H, CHUNK
 from .biomes import (DEEP, WATER, SAND, GRASS, FOREST, ROCKY, MOUNTAIN, MEADOW, LEAVES, MOSS, SNOW, ICE, DUNE, DRY, MUD, MARSH, JUNGLE, CLIFF, PEAK, ASH, LAVA, BASALT, MYCEL, BLOCKING, BIOMES, BIOME_REV, START_CALM_R, classify, realized, flora_pick)
 from .biomes import LAND_WALK as _LW, DIRT_FLOOR, ANCIENT_FLOOR  # noqa: E402
 from .biomes import POISON, BASALT_PATH, CRATER_RIM, CRACKED, RARE_PLANTS, RARE_CELL  # noqa: E402  v1.0.0.3.6
+from .biomes import MANA_POOL, ENERGY_POOL, SATIETY_POOL, SHADOW_POOL  # noqa: E402  v1.0.0.3.6 renkli göletler
 from .nature import NATURE, TREE_KINDS
 from . import equipment as _equipment     # v0.3.0 eşya/tarif verisini kaydeder
 
@@ -39,7 +40,7 @@ BUSH_KINDS = {"bush"} | {k for k, v in NATURE.items() if v["type"] == "bush"}
 GLOW_KINDS = {k for k, v in NATURE.items() if v.get("light")}
 
 BLOCKING_TILES = set(BLOCKING)
-_LIQ = {DEEP, WATER, MARSH, LAVA, POISON}        # v1.0.0.3.6: oyuncunun girebildiği sıvılar
+_LIQ = {DEEP, WATER, MARSH, LAVA, POISON, MANA_POOL, ENERGY_POOL, SATIETY_POOL, SHADOW_POOL}        # v1.0.0.3.6: oyuncunun girebildiği sıvılar
 WATER_TILES = {DEEP, WATER, MARSH}     # içilebilir su (bataklık kirli). v1.0.0.3.6: buzdan doğrudan içilmez, kırılıp eritilir
 NEAR_WATER_TILES = {DEEP, WATER, MARSH, ICE}   # yerleşim/site seçimi için su yakınlığı
 
@@ -544,6 +545,11 @@ class World:
 
     def _classify_v11(self, tx, ty, elev, local, bid, water):
         """rev 12 özel arazi: krater, volkanik tepe yamacı, vadi, dağ göleti, zehirli göl. Yoksa None."""
+        if 0.37 <= elev < 0.66 and self.rev_at(tx, ty) >= 13:
+            from .v1036_fluids import pool_tile           # rev 13: nadir renkli sıvı göletleri
+            pt = pool_tile(self, tx, ty, bid, 0)
+            if pt is not None:
+                return pt
         if bid in ("volcanic", "ashlands") and elev >= 0.30:
             c = self._crater_at(tx, ty)
             if c is not None:
@@ -692,7 +698,8 @@ class World:
 
     def site_at(self, tx, ty, tile):
         """v0.5.0: biyoma uygun kazı alanı (40×40 karoluk hücrede en fazla bir tane). Tür adı ya da None."""
-        if tile in BLOCKING_TILES or tile in (WATER, DEEP, MARSH, LAVA, POISON, BASALT_PATH) or getattr(self, "depth", 0):
+        if tile in BLOCKING_TILES or tile in (WATER, DEEP, MARSH, LAVA, POISON, BASALT_PATH, MANA_POOL, ENERGY_POOL, SATIETY_POOL,
+                                                              SHADOW_POOL) or getattr(self, "depth", 0):
             return None
         cs = 40
         cx, cy = tx // cs, ty // cs

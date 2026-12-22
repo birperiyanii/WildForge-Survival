@@ -333,9 +333,8 @@ class V1036Mixin:
         if st["key"] != key:
             if st["key"] is None or st["key"][0] != grp:
                 self.sound({"water": "splash", "marsh": "sfx_wade", "lava": "sfx_lava_bubble",
-                            "poison": "sfx_poison_bubble"}[grp])
-                self.fx("splash", p.x, p.y + 2, 0.7) if grp in ("water", "marsh", "poison") else \
-                    self.fx("fire", p.x, p.y + 4, 0.9)
+                            "poison": "sfx_poison_bubble"}.get(grp, "splash"))
+                self.fx("fire", p.x, p.y + 4, 0.9) if grp == "lava" else self.fx("splash", p.x, p.y + 2, 0.7)
             first = grp + str(d) not in st["seen"]
             if first:
                 st["seen"].append(grp + str(d))
@@ -403,8 +402,11 @@ class V1036Mixin:
             eff = "çamurlu ve bulanık; çok yavaşlatır, hastalık bulaştırabilir"
         elif grp == "lava":
             eff = "YANIYORSUN! Hemen çık" if needs else "çok sıcak ve ağır; zor ilerlersin"
-        else:
+        elif grp == "poison":
             eff = "zehirler ve enerjini emer" if needs else "yapışkan ve ağır; zor ilerlersin"
+        else:
+            from game.v1036_fluids import POOL_TEXT
+            eff = POOL_TEXT.get(grp, "ağır ilerlersin")
         return "%s: %s." % (nm, eff)
 
     def _lava_edge(self, dt, needs):
@@ -825,6 +827,8 @@ def install(Game):
     _staffs_install(Game)
     from game.v1036_shield import install as _shield_install
     _shield_install(Game)
+    from game.v1036_fluids import install as _fluids_install       # renkli sıvılar ve gazlar
+    _fluids_install(Game)
 
 
 def _max_queue():

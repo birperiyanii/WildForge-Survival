@@ -34,6 +34,7 @@ from .character import CharacterMixin
 from .coop import CoopMixin
 from .wildfire import WildfireMixin, TntMixin
 from .skills import SkillMixin
+from .v110 import CombatV110, post_install as _v110_post_install      # v1.1.0 savaş, savunma ve büyü
 from . import woods as _woods                 # noqa: F401  (v1.0.0 biyoma göre odun türleri)
 from .fishing import FishingMixin
 from .archaeology import ExploreMixin, DISPLAYS
@@ -65,7 +66,7 @@ BUILD_PIECES = ["wood_floor", "wood_wall", "wood_door", "wood_roof", "bed", "tab
 DIRS = {"up": (0, 1), "down": (0, -1), "left": (-1, 0), "right": (1, 0)}
 
 
-class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, VillageMixin, SeasonMixin, FarmMixin,
+class Game(ActorMixin, CombatV110, CombatMixin, BossMixin, UndergroundMixin, PetMixin, VillageMixin, SeasonMixin, FarmMixin,
            FishingMixin, ExploreMixin, ProgressMixin, TransportMixin, CreativeMixin, PetGearMixin, CoopMixin, WildfireMixin, TntMixin,
            CharacterMixin, SkillMixin, V1035Mixin):
     def __init__(self, seed=None, mode="infinite", name=None, options=None, mods=None):
@@ -2523,3 +2524,6 @@ class Game(ActorMixin, CombatMixin, BossMixin, UndergroundMixin, PetMixin, Villa
         if g.player.health <= 0:
             g.respawn()
         return g
+
+
+_v110_post_install(Game)

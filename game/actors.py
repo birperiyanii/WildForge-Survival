@@ -112,6 +112,8 @@ class ActorMixin:
         st["health"] = Health(self)
         if saved:
             self._load_guest_state(a, saved)
+        if hasattr(self, "_v110_new_guest"):
+            self._v110_new_guest(a, saved)              # v1.1.0 savaş/büyü durumu (kayıttan ya da temiz)
         p.mitigate = lambda amount, cause, _a=a: self.run_as(_a, self.mitigate_damage, amount, cause)
         self.guests[name] = a
         return a

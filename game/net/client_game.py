@@ -12,9 +12,10 @@ from ..config import TILE
 from ..entities import Animal, SPECS
 from ..game_state import Game
 from ..items import ITEMS
+from ..v110.netsync import ClientV110Mixin
 
 
-class ClientGame(Game):
+class ClientGame(ClientV110Mixin, Game):
     is_client = True
 
     @classmethod
@@ -164,6 +165,7 @@ class ClientGame(Game):
             self.msg(str(text), float(dur))
         for s in me.get("snd", []):
             self.sound(s)
+        self._v110_apply(me)                            # v1.1.0 mana, durum etkileri, büyü kitabı
         ui = me.get("ui")
         if isinstance(ui, dict) and self._ui_block <= 0:
             obj = self.world.objects.get(ui.get("id", ""))

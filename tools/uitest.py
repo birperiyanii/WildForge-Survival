@@ -6,6 +6,7 @@ Ayrıca her adımda oyunun yakaladığı (CrashGuard) hata var mı bakılır.
 Kullanım:  xvfb-run -s "-screen 0 1600x900x24" python tools/uitest.py   (WF_W / WF_H ile pencere boyu)
 Çıktı:     uitest/report.txt, başarısız adımların ekran görüntüleri; çıkış kodu = başarısız adım sayısı."""
 
+import math
 import os
 import sys
 import time
@@ -247,6 +248,11 @@ class Tester(main.WildForgeApp):
         inv.slots[0] = ["cooked_meat", 3]
         inv._changed()
         g.hotbar_index = 0
+        for a_ in g.animals.animals:              # önde duran canlı (ör. başlangıç evcil atı) düğmeyi kendi adına çevirir
+            if math.hypot(a_.x - g.player.x, a_.y - g.player.y) < 120:
+                a_.x += 400
+                if a_.pet:
+                    a_.pet["spot"] = [a_.x, a_.y]
         yield 0.5
         self.ok("Eylem düğmesi: yiyecek seçiliyken 'Kullan'", gs.btn_act.text == "Kullan", gs.btn_act.text)
         inv.slots[0] = None

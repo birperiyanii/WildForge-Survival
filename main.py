@@ -599,7 +599,9 @@ class GameScreen(Screen):
                 and not self.app.settings.get("split_use", False):
             self._ctx = self.game.context_action()   # v1.0.0.3.6: dokunuş anındaki eşya ve hedefe göre (eski kayıt değil)
         self._act_prev = bool(btn)
-        if btn and self._ctx == "use" and not self.app.settings.get("split_use", False):
+        g_ = self.game
+        tool_on = g_ is not None and g_.rules.get("creative") and g_.__dict__.get("_creative", {}).get("tool")
+        if btn and self._ctx == "use" and not self.app.settings.get("split_use", False) and not tool_on:
             if not self._ctx_used and self.game is not None and self.game.build is None:
                 self._ctx_used = True                # tek eylem düğmesi Kullan görevinde: bir dokunuş = bir kullanım
                 self.game.use_selected()

@@ -128,6 +128,14 @@ class InventoryPanel(BasePanel):
         self.btn_sort = flat_button("Sırala", style="wood")
         self.btn_sort.bind(on_release=lambda *a: self._sort())
         put(self.btn_sort, (765, 15, 100, 38), 19)
+        # v1.0.0.3.5 (v1.0.1 §5): kategori filtresi ve eşya ayrıntı/karşılaştırma kartı
+        self.flt = "all"
+        self.btn_filter = flat_button("Filtre: Tümü", style="wood")
+        self.btn_filter.bind(on_release=lambda *a: self._cycle_filter())
+        put(self.btn_filter, (452, 15, 150, 38), 17)
+        self.btn_detail = flat_button("Ayrıntı", style="wood")
+        self.btn_detail.bind(on_release=lambda *a: self._detail())
+        put(self.btn_detail, (610, 15, 145, 38), 18)
         # geri bildirim satırı görselde yok: nesne korunur (testler/iç durum) ama ekranda gösterilmez
         self.status = Label(text="", markup=True)
         self.info = self.status
@@ -414,6 +422,25 @@ class InventoryPanel(BasePanel):
         self.status.text = "Yığın ikiye bölündü." if j is not None else "Bölmek için boş bir yuva gerekli."
         self.refresh()
 
+    def _cycle_filter(self):
+        from ui.itemcard import FILTERS
+        keys = [k for k, _ in FILTERS]
+        self.flt = keys[(keys.index(self.flt) + 1) % len(keys)]
+        self.btn_filter.text = "Filtre: " + dict(FILTERS)[self.flt]
+        self.refresh()
+
+    def _detail(self):
+        if self._need_sel():
+            self.btn_detail.text = "Önce eşya seç"
+            Clock.schedule_once(lambda dt: setattr(self.btn_detail, "text", "Ayrıntı"), 1.6)
+            return
+        from ui.itemcard import ItemDetailPanel
+        g = self.game
+        slot = g.inventory.slots[self.sel]
+        k = g.equip_slot_for(slot[0])
+        eq = g.equipment.get(k) if k else None
+        ItemDetailPanel(self.screen, slot, eq or None).open()
+
     def _sort(self, *a):
         self.game.inventory.sort(start=HOTBAR)   # hızlı erişim çubuğu korunur
         self.sel = None
@@ -460,6 +487,10 @@ class InventoryPanel(BasePanel):
         for s in self.slots:
             s.set(inv.slots[s.index], selected=(s.index == self.sel),
                   highlight=(s.index == self.game.hotbar_index and self.sel is None))
+        from ui.itemcard import matches
+        for s in self.slots:
+            it_ = inv.slots[s.index]
+            s.opacity = 1.0 if matches(it_[0] if it_ else None, getattr(self, "flt", "all")) else 0.3
         self.btn_del.text = "Emin misin? Sil" if self.confirm_del else "Sil"
         if self.sel is not None and inv.slots[self.sel]:
             it, n = inv.slots[self.sel][:2]

@@ -91,6 +91,32 @@ class V1035Shots(autoshot.ShotApp):
                 a = g.animals.spawn_at("wolf", int(fx // 32), int(fy // 32), 0) if hasattr(g.animals, "spawn_at") else None
                 gs.hud1035.update(g, force=True)
             yield ("hud", hud, 1.5)
+
+            def inv_detail():
+                g = state["g"]
+                from game.equipment import new_meta
+                import random
+                for it in ("steel_sword", "bronze_sword"):
+                    g.inventory.add(it, 1, meta=new_meta(it, rng=random.Random(4)))
+                inv = main.InventoryPanel(gs)
+                gs.open_panel(inv)
+                idx = next(i for i, sl in enumerate(g.inventory.slots) if sl and sl[0] == "steel_sword")
+                j = next(i for i, sl in enumerate(g.inventory.slots) if sl and sl[0] == "bronze_sword")
+                g.equipment["offhand"] = None
+                inv.sel = idx
+                inv.refresh()
+                from ui.itemcard import ItemDetailPanel
+                ItemDetailPanel(gs, g.inventory.slots[idx], g.inventory.slots[j]).open()
+            yield ("item_compare", inv_detail, 1.2)
+            yield (None, close_all, 0.3)
+
+            def inv_filter():
+                inv = main.InventoryPanel(gs)
+                gs.open_panel(inv)
+                inv._cycle_filter()
+                inv._cycle_filter()
+            yield ("inventory_filter", inv_filter, 1.2)
+            yield (None, close_all, 0.3)
         if want("cave"):
             for d in (2, 3, 4):
                 yield ("cave_%d" % d, new_world(d), 3.0)

@@ -1,0 +1,304 @@
+name: iOS Derle
+
+# v1.0.0.3.5: kivy-ios ile iOS derlemesi. YALNIZCA elle başlatılır (Actions > "iOS Derle" > Run workflow).
+# Varsayılan çıktı İMZASIZDIR:
+#   - Simülatör uygulaması (.app, zip)       -> Mac'te Xcode Simülatöründe çalışır
+#   - İmzasız cihaz arşivi (.xcarchive, zip) -> Xcode ile kendi Apple kimliğinle imzalayıp telefona yüklenir
+#   - İmzasız .ipa                           -> Sideloadly / AltStore gibi araçlarla ücretsiz Apple kimliğiyle imzalanır
+# İmzalı .ipa ve TestFlight yüklemesi yalnızca ilgili sırlar (Settings > Secrets) eklenirse çalışır.
+# Ayrıntılar ve kullanıcıdan gerekenler: docs/PLATFORMS_v1035.md
+on:
+  workflow_dispatch:
+    inputs:
+      runner:
+        description: "macOS runner (macos-15 daha yeni Xcode içerir; App Store yüklemesi için gerekebilir)"
+        type: choice
+        options: [macos-14, macos-15]
+        default: macos-14
+      xcode:
+        description: "Xcode sürümü (boş = runner varsayılanı; ör. 16.2)"
+        type: string
+        default: ""
+      kivy_ios_version:
+        description: "kivy-ios sürümü (2025.5.17 = Kivy 2.3.1 + Python 3.11)"
+        type: string
+        default: "2025.5.17"
+      simulator_test:
+        description: "Simülatörde aç ve ekran görüntüsü al (engellemez)"
+        type: boolean
+        default: true
+      export_method:
+        description: "İmzalı .ipa türü (yalnızca imza sırları varsa kullanılır)"
+        type: choice
+        options: [ad-hoc, app-store, development]
+        default: ad-hoc
+      testflight:
+        description: "İmzalı .ipa'yı TestFlight'a yükle (app-store + App Store Connect API anahtarı gerekir)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+env:
+  APP_TITLE: WildForge                      # toolchain create adı -> wildforge-ios/wildforge.xcodeproj
+  PROJ: wildforge
+  BUNDLE_ID: org.wildforge.wildforgesurvival  # Android paket kimliğiyle aynı
+  TC: ${{ github.workspace }}/.ios-toolchain  # kivy-ios çalışma klasörü (build/, dist/, wildforge-ios/)
+  APPDIR: ${{ github.workspace }}/.ios-app    # Xcode'un YourApp/ içine eşitlediği oyun klasörü
+  PYTHONIOENCODING: utf-8
+
+jobs:
+  ios:
+    runs-on: ${{ inputs.runner }}
+    timeout-minutes: 180
+    env:
+      HAS_IOS_CERT: ${{ secrets.IOS_CERT_P12_BASE64 != '' && secrets.IOS_PROVISION_PROFILE_BASE64 != '' }}
+      HAS_ASC_KEY: ${{ secrets.ASC_KEY_P8_BASE64 != '' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Xcode seç
+        if: inputs.xcode != ''
+        run: sudo xcode-select -s "/Applications/Xcode_${{ inputs.xcode }}.app"
+
+      - name: Xcode bilgisi
+        run: |
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-version
+          xcrun simctl list runtimes | tail -5
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Homebrew araçları
+        run: |
+          brew install autoconf automake libtool pkg-config || true
+          brew link libtool || true
+
+      - name: kivy-ios ve araçlar
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install "kivy-ios==${{ inputs.kivy_ios_version }}" "Cython==0.29.37" \
+            numpy opencv-python-headless pillow
+          toolchain recipes | grep -E "^(kivy|python3|sdl2|openssl) " || toolchain recipes | head -40
+
+      - name: Sürüm
+        id: ver
+        run: |
+          echo "ver=$(python packaging/wf_version.py)" >> "$GITHUB_OUTPUT"
+          echo "apple=$(python packaging/wf_version.py --apple)" >> "$GITHUB_OUTPUT"
+
+      - name: Doku paketleri ve arayüz temaları (APK derlemesiyle aynı, üretilir)
+        run: python tools/make_appearance.py | tail -3
+
+      - name: Derlenmiş tarif önbelleği (python3 + kivy, ilk derleme ~1 saat)
+        uses: actions/cache@v4
+        with:
+          path: |
+            ${{ env.TC }}/build
+            ${{ env.TC }}/dist
+            ${{ env.TC }}/.cache
+          key: kivyios-${{ inputs.runner }}-${{ inputs.kivy_ios_version }}-${{ inputs.xcode }}-certifi-v1
+
+      - name: Tarifleri derle (python3, kivy) ve certifi ekle
+        working-directory: ${{ env.TC }}
+        run: |
+          mkdir -p "$TC" && cd "$TC"
+          toolchain build python3 kivy
+          toolchain pip install certifi
+          toolchain status | head -40
+
+      - name: Oyun klasörünü hazırla
+        run: python packaging/ios/stage_app.py "$APPDIR"
+
+      - name: Xcode projesini oluştur
+        working-directory: ${{ env.TC }}
+        run: |
+          rm -rf "$PROJ-ios"
+          toolchain create "$APP_TITLE" "$APPDIR"
+          ls "$PROJ-ios"
+
+      - name: Simge (1024x1024, saydamlıksız - App Store kuralı)
+        working-directory: ${{ env.TC }}
+        run: |
+          python - <<'PY'
+          from PIL import Image
+          src = Image.open("${{ github.workspace }}/assets/branding/icon.png").convert("RGBA")
+          bg = Image.new("RGBA", src.size, (0x1E, 0x34, 0x20, 255))     # presplash rengi (buildozer.spec)
+          bg.alpha_composite(src)
+          bg.convert("RGB").resize((1024, 1024), Image.LANCZOS).save("icon1024.png")
+          PY
+          toolchain icon "$PROJ-ios" icon1024.png
+
+      - name: Info.plist (sürüm, kimlik, yatay ekran, yerel ağ izni)
+        working-directory: ${{ env.TC }}
+        run: |
+          P="$PROJ-ios/$PROJ-Info.plist"
+          PB=/usr/libexec/PlistBuddy
+          $PB -c "Set :CFBundleIdentifier $BUNDLE_ID" "$P"
+          $PB -c "Set :CFBundleDisplayName WildForge" "$P"
+          $PB -c "Set :CFBundleShortVersionString ${{ steps.ver.outputs.apple }}" "$P"
+          $PB -c "Set :CFBundleVersion ${{ github.run_number }}" "$P"
+          $PB -c "Add :WFFullVersion string ${{ steps.ver.outputs.ver }}" "$P"
+          # Oyun yalnız yatay (buildozer.spec: orientation = landscape)
+          for k in UISupportedInterfaceOrientations "UISupportedInterfaceOrientations~ipad"; do
+            $PB -c "Delete :$k" "$P"
+            $PB -c "Add :$k array" "$P"
+            $PB -c "Add :$k:0 string UIInterfaceOrientationLandscapeLeft" "$P"
+            $PB -c "Add :$k:1 string UIInterfaceOrientationLandscapeRight" "$P"
+          done
+          $PB -c "Add :UIRequiresFullScreen bool true" "$P"
+          # iOS 14+: aynı Wi-Fi'deki Host'a bağlanmak / Host olmak için yerel ağ izni metni
+          $PB -c "Add :NSLocalNetworkUsageDescription string WildForge Survival, aynı Wi-Fi ağındaki oyuncularla birlikte oynamak için yerel ağı kullanır." "$P"
+          # Kayıtlar Dosyalar uygulamasında görünsün (yedekleme / dünya paylaşımı)
+          $PB -c "Add :UIFileSharingEnabled bool true" "$P"
+          $PB -c "Add :LSSupportsOpeningDocumentsInPlace bool true" "$P"
+          # Yalnızca standart HTTPS kullanılır (ihracat beyanı sorusu)
+          $PB -c "Add :ITSAppUsesNonExemptEncryption bool false" "$P"
+          plutil -lint "$P"
+          cat "$P"
+
+      - name: Şemalar
+        working-directory: ${{ env.TC }}
+        run: xcodebuild -list -project "$PROJ-ios/$PROJ.xcodeproj"
+
+      - name: Simülatör derlemesi (imzasız)
+        working-directory: ${{ env.TC }}
+        run: |
+          xcodebuild -project "$PROJ-ios/$PROJ.xcodeproj" -scheme "$PROJ" -configuration Release \
+            -sdk iphonesimulator -destination "generic/platform=iOS Simulator" \
+            -derivedDataPath "$RUNNER_TEMP/dd-sim" IPHONEOS_DEPLOYMENT_TARGET=13.0 \
+            CODE_SIGNING_ALLOWED=NO build | tail -40
+          APP="$RUNNER_TEMP/dd-sim/Build/Products/Release-iphonesimulator/$PROJ.app"
+          test -d "$APP"
+          mkdir -p "$GITHUB_WORKSPACE/out"
+          NAME="WildForge-Survival-${{ steps.ver.outputs.ver }}-ios-simulator"
+          ditto -c -k --sequesterRsrc --keepParent "$APP" "$GITHUB_WORKSPACE/out/$NAME.zip"
+          echo "SIM_APP=$APP" >> "$GITHUB_ENV"
+
+      - name: Simülatörde açılış testi
+        if: inputs.simulator_test
+        continue-on-error: true
+        timeout-minutes: 12
+        run: |
+          mkdir -p "$GITHUB_WORKSPACE/smoke"
+          DEV=$(xcrun simctl list devices available -j | python3 -c "
+          import json,sys
+          d=json.load(sys.stdin)['devices']
+          c=[x for r,v in d.items() if 'iOS' in r for x in v if x['name'].startswith('iPhone')]
+          print(c[-1]['udid'] if c else '')")
+          test -n "$DEV"
+          xcrun simctl boot "$DEV" || true
+          xcrun simctl bootstatus "$DEV" -b
+          xcrun simctl install "$DEV" "$SIM_APP"
+          xcrun simctl launch --console-pty "$DEV" "$BUNDLE_ID" > "$GITHUB_WORKSPACE/smoke/console.txt" 2>&1 &
+          sleep 60
+          xcrun simctl io "$DEV" screenshot "$GITHUB_WORKSPACE/smoke/ios-sim.png"
+          tail -80 "$GITHUB_WORKSPACE/smoke/console.txt" || true
+          xcrun simctl terminate "$DEV" "$BUNDLE_ID" || true
+          ! grep -q "Traceback" "$GITHUB_WORKSPACE/smoke/console.txt"
+
+      - name: Simülatör sonuçları
+        if: inputs.simulator_test && always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-simulator-smoke
+          path: smoke/
+          if-no-files-found: ignore
+          retention-days: 14
+
+      - name: Cihaz arşivi (imzasız .xcarchive + imzasız .ipa)
+        working-directory: ${{ env.TC }}
+        run: |
+          xcodebuild -project "$PROJ-ios/$PROJ.xcodeproj" -scheme "$PROJ" -configuration Release \
+            -sdk iphoneos -destination "generic/platform=iOS" \
+            -archivePath "$RUNNER_TEMP/WildForge.xcarchive" IPHONEOS_DEPLOYMENT_TARGET=13.0 \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" archive | tail -40
+          NAME="WildForge-Survival-${{ steps.ver.outputs.ver }}-ios"
+          ditto -c -k --sequesterRsrc --keepParent "$RUNNER_TEMP/WildForge.xcarchive" "$GITHUB_WORKSPACE/out/$NAME-unsigned.xcarchive.zip"
+          rm -rf "$RUNNER_TEMP/ipa" && mkdir -p "$RUNNER_TEMP/ipa/Payload"
+          cp -R "$RUNNER_TEMP/WildForge.xcarchive/Products/Applications/$PROJ.app" "$RUNNER_TEMP/ipa/Payload/"
+          (cd "$RUNNER_TEMP/ipa" && zip -qry "$GITHUB_WORKSPACE/out/$NAME-unsigned.ipa" Payload)
+          ls -la "$GITHUB_WORKSPACE/out"
+
+      # ------------------------------------------------------------ isteğe bağlı imza (sırlar varsa)
+      - name: İmza anahtarı ve profil (IOS_CERT_P12_BASE64 + IOS_PROVISION_PROFILE_BASE64 varsa)
+        if: env.HAS_IOS_CERT == 'true'
+        env:
+          P12: ${{ secrets.IOS_CERT_P12_BASE64 }}
+          P12_PASS: ${{ secrets.IOS_CERT_PASSWORD }}
+          PROFILE: ${{ secrets.IOS_PROVISION_PROFILE_BASE64 }}
+        run: |
+          KC="$RUNNER_TEMP/wf-ios.keychain-db"; KCPASS="$(uuidgen)"
+          echo "$P12" | base64 --decode > "$RUNNER_TEMP/cert.p12"
+          security create-keychain -p "$KCPASS" "$KC"
+          security set-keychain-settings -lut 21600 "$KC"
+          security unlock-keychain -p "$KCPASS" "$KC"
+          security import "$RUNNER_TEMP/cert.p12" -P "$P12_PASS" -A -t cert -f pkcs12 -k "$KC"
+          security set-key-partition-list -S apple-tool:,apple: -k "$KCPASS" "$KC" > /dev/null
+          security list-keychains -d user -s "$KC" $(security list-keychains -d user | tr -d '"')
+          rm -f "$RUNNER_TEMP/cert.p12"
+          echo "$PROFILE" | base64 --decode > "$RUNNER_TEMP/wf.mobileprovision"
+          security cms -D -i "$RUNNER_TEMP/wf.mobileprovision" > "$RUNNER_TEMP/wf-profile.plist"
+          UUID=$(/usr/libexec/PlistBuddy -c "Print :UUID" "$RUNNER_TEMP/wf-profile.plist")
+          PNAME=$(/usr/libexec/PlistBuddy -c "Print :Name" "$RUNNER_TEMP/wf-profile.plist")
+          TEAM=$(/usr/libexec/PlistBuddy -c "Print :TeamIdentifier:0" "$RUNNER_TEMP/wf-profile.plist")
+          mkdir -p "$HOME/Library/MobileDevice/Provisioning Profiles"
+          cp "$RUNNER_TEMP/wf.mobileprovision" "$HOME/Library/MobileDevice/Provisioning Profiles/$UUID.mobileprovision"
+          { echo "PROFILE_NAME=$PNAME"; echo "TEAM_ID=$TEAM"; } >> "$GITHUB_ENV"
+
+      - name: İmzalı arşiv ve .ipa
+        if: env.HAS_IOS_CERT == 'true'
+        working-directory: ${{ env.TC }}
+        run: |
+          case "${{ inputs.export_method }}" in
+            development) IDENT="Apple Development" ;;
+            *) IDENT="Apple Distribution" ;;
+          esac
+          xcodebuild -project "$PROJ-ios/$PROJ.xcodeproj" -scheme "$PROJ" -configuration Release \
+            -sdk iphoneos -destination "generic/platform=iOS" \
+            -archivePath "$RUNNER_TEMP/WildForge-signed.xcarchive" IPHONEOS_DEPLOYMENT_TARGET=13.0 \
+            CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM="$TEAM_ID" CODE_SIGN_IDENTITY="$IDENT" \
+            PRODUCT_BUNDLE_IDENTIFIER="$BUNDLE_ID" PROVISIONING_PROFILE_SPECIFIER="$PROFILE_NAME" archive | tail -40
+          cat > "$RUNNER_TEMP/ExportOptions.plist" <<EOF
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+            <key>method</key><string>${{ inputs.export_method }}</string>
+            <key>teamID</key><string>${TEAM_ID}</string>
+            <key>signingStyle</key><string>manual</string>
+            <key>provisioningProfiles</key><dict><key>${BUNDLE_ID}</key><string>${PROFILE_NAME}</string></dict>
+            <key>uploadSymbols</key><false/>
+          </dict></plist>
+          EOF
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/WildForge-signed.xcarchive" \
+            -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" -exportPath "$RUNNER_TEMP/export"
+          NAME="WildForge-Survival-${{ steps.ver.outputs.ver }}-ios-${{ inputs.export_method }}"
+          cp "$RUNNER_TEMP"/export/*.ipa "$GITHUB_WORKSPACE/out/$NAME.ipa"
+          echo "SIGNED_IPA=$GITHUB_WORKSPACE/out/$NAME.ipa" >> "$GITHUB_ENV"
+
+      - name: TestFlight'a yükle (isteğe bağlı)
+        if: env.HAS_IOS_CERT == 'true' && env.HAS_ASC_KEY == 'true' && inputs.testflight && inputs.export_method == 'app-store'
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8_BASE64 }}
+        run: |
+          mkdir -p "$HOME/.appstoreconnect/private_keys"
+          echo "$ASC_KEY_P8" | base64 --decode > "$HOME/.appstoreconnect/private_keys/AuthKey_${ASC_KEY_ID}.p8"
+          xcrun altool --upload-app -f "$SIGNED_IPA" -t ios --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID"
+          rm -f "$HOME/.appstoreconnect/private_keys/AuthKey_${ASC_KEY_ID}.p8"
+
+      - name: Paketleri yükle (Actions artifact)
+        uses: actions/upload-artifact@v4
+        with:
+          name: WildForge-${{ steps.ver.outputs.ver }}-ios
+          path: out/*
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Anahtar zincirini temizle
+        if: always() && env.HAS_IOS_CERT == 'true'
+        run: security delete-keychain "$RUNNER_TEMP/wf-ios.keychain-db" || true

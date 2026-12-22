@@ -131,3 +131,96 @@ def make_icons():
 
 if __name__ == "__main__":
     print("dokular:", make_mats(), "ikonlar:", make_icons())
+
+
+# ---------------------------------------------------------------------------- yollar, araçlar, sancak, NPC'ler
+ROAD_COL = {
+    "road_dirt": ((138, 106, 68), (112, 84, 52), None), "road_stone": ((150, 150, 154), (112, 112, 118), "block"),
+    "road_forest": ((106, 90, 58), (82, 70, 44), "leaf"), "road_pass": ((128, 120, 114), (96, 90, 86), "block"),
+    "road_desert": ((206, 176, 118), (176, 146, 94), None), "road_bridge": ((160, 112, 66), (110, 74, 40), "plank"),
+    "road_boardwalk": ((176, 132, 82), (128, 92, 56), "plank"), "road_swamp": ((96, 96, 60), (70, 70, 44), "plank"),
+    "road_tunnel": ((80, 74, 78), (56, 52, 56), "block"), "road_crystal": ((138, 200, 216), (96, 150, 170), "block"),
+}
+
+
+def make_roads():
+    out = []
+    for rid, (a, b, pat) in ROAD_COL.items():
+        rng = random.Random(rid)
+        im = Image.new("RGBA", (16, 16))
+        px = im.load()
+        for y in range(16):
+            for x in range(16):
+                t = rng.random()
+                c = _mix(a, b, t * 0.5)
+                if pat == "block" and (x % 8 == 7 or y % 4 == 3):
+                    c = _mix(c, b, 0.8)
+                if pat == "plank" and y % 4 == 3:
+                    c = b
+                if pat == "leaf" and rng.random() < 0.08:
+                    c = (70, 110, 50)
+                if x in (0, 15) and pat != "plank":
+                    c = _mix(c, b, 0.6)
+                px[x, y] = c + (255,)
+        im.save(os.path.join(SPR, rid + ".png"))
+        ic = Image.new("RGBA", (16, 16), (0, 0, 0, 0))
+        ic.paste(im.resize((12, 12), Image.NEAREST), (2, 2))
+        q = ic.load()
+        for i in range(1, 15):
+            for (x, y) in ((i, 1), (i, 14), (1, i), (14, i)):
+                q[x, y] = (40, 30, 20, 255)
+        save_icon(ic, rid)
+        out.append(rid)
+    cart = icon("minecart")
+    for vid, col in (("hand_cart", (180, 140, 90)), ("cargo_cart", (150, 110, 70)), ("horse_cart", (190, 120, 70)),
+                     ("caravan_wagon", (220, 200, 160))):
+        save_icon(tint(cart, col, 0.55), vid)
+        out.append(vid)
+    bn = Image.open(os.path.join(SPR, "v_banner.png")).convert("RGBA")
+    bn.thumbnail((16, 16), Image.NEAREST)
+    ic = Image.new("RGBA", (16, 16), (0, 0, 0, 0))
+    ic.alpha_composite(bn, ((16 - bn.width) // 2, 16 - bn.height))
+    save_icon(ic, "settlement_banner")
+    hl = Image.new("RGBA", (16, 16), (0, 0, 0, 0))
+    ring = icon("amethyst_necklace") if os.path.exists(os.path.join(SPR, "icon_amethyst_necklace.png")) else icon("relic")
+    save_icon(tint(ring, (230, 190, 90), 0.5), "heirloom")
+    return len(out) + 2
+
+
+def make_npcs():
+    import sys
+    sys.path.insert(0, os.path.join(ROOT, "tools"))
+    import make_v040 as M
+    from pixelart import ramp, PANTS, GOLD, CLOTH
+    looks = {
+        "tailor": {"shirt": ramp("4a1040", "6e1a5e", "94287e", "b844a0", "d870c0"), "pants": PANTS, "hat": "band",
+                   "scarf": GOLD},
+        "tanner": {"shirt": ramp("3a2010", "5a341a", "7a4a26", "9a6036", "b87e50"), "pants": PANTS, "hat": None,
+                   "apron": ramp("2a1a10", "3e2818", "553822", "6e4a2e")},
+        "alchemist": {"shirt": ramp("10303a", "1a4a5a", "28687a", "3a8898", "5aa8b4"), "pants": PANTS,
+                      "hat": "hood_white"},
+        "librarian": {"shirt": ramp("20203a", "30305a", "44447a", "5c5c9a", "7c7cb8"), "pants": PANTS, "hat": None,
+                      "sash": GOLD},
+        "archaeologist": {"shirt": ramp("5a4a20", "7a6830", "9a8642", "b8a45a", "d4c27a"), "pants": PANTS,
+                          "hat": "straw"},
+        "jeweler": {"shirt": ramp("3a0a1a", "5a1228", "7e1e3a", "a2304e", "c64a68"), "pants": PANTS, "hat": "turban",
+                    "sash": GOLD},
+        "mason": {"shirt": ramp("3a3a3a", "565656", "727272", "8e8e8e", "aaaaaa"), "pants": PANTS, "hat": "cap_red",
+                  "apron": ramp("3a3a30", "52524a", "6a6a60", "828276")},
+    }
+    n = 0
+    for prof, look in looks.items():
+        for d in ("down", "up", "right"):
+            for f in range(3):
+                c = M.Canvas(16, 24, 1)
+                M.person(d, f, look)(c)
+                c.img.save(os.path.join(SPR, "npc_%s_%s_%d.png" % (prof, d, f)))
+                n += 1
+                if d == "right":
+                    c.img.transpose(Image.FLIP_LEFT_RIGHT).save(os.path.join(SPR, "npc_%s_left_%d.png" % (prof, f)))
+                    n += 1
+    return n
+
+
+if __name__ == "__main__":
+    print("yollar/araçlar:", make_roads(), "npc:", make_npcs())

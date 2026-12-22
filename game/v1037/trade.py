@@ -327,7 +327,7 @@ class TradeMixin:
              "merchant": merchant, "day": self.day, "trips": 0, "lost": 0, "prog": None, "note": note,
              "owner": "player"}
         self.trade["routes"][rid] = r
-        self.trade_log("Rota kuruldu: %s ↔ %s" % (a["name"], b["name"]))
+        self.trade_log("Rota kuruldu: %s – %s" % (a["name"], b["name"]))
         self._trade_ancient_roll(r)
         if hasattr(self, "guild_xp_event"):
             self.guild_xp_event("trade_route", 1)
@@ -409,7 +409,7 @@ class TradeMixin:
 
     def _route_name(self, r):
         a, b = self.settlement(r["a"]), self.settlement(r["b"])
-        return "%s ↔ %s" % (a["name"] if a else "?", b["name"] if b else "?")
+        return "%s – %s" % (a["name"] if a else "?", b["name"] if b else "?")
 
     # ---------------------------------------------------------------------- kervan simülasyonu
     def update_trade(self, dt):
@@ -743,16 +743,17 @@ class TradeMixin:
         if len(active) >= 3 + trade_rep_level(self.trade["rep"]):
             return False, "Aynı anda daha fazla anlaşma yürütemezsin."
         c = dict(offer)
+        if c["type"] == "buy_once":
+            rec = self.settlement(c["sid"])
+            if not (rec and rec["store"].get(c["item"], 0) >= c["n"]):
+                return False, "%s deposunda yeterli %s yok." % (rec["name"] if rec else "?", ITEMS[c["item"]]["name"])
+            if self.inventory.count(COIN) < c["pay"]:
+                return False, "Yeterli Sikke yok (%d gerekli)." % c["pay"]
         c["state"] = "active"
         c["id"] = "C%d" % self.trade["nc"]
         self.trade["nc"] += 1
         self.trade["contracts"].append(c)
         if c["type"] == "buy_once":
-            rec = self.settlement(c["sid"])
-            ok = rec and rec["store"].get(c["item"], 0) >= c["n"] and self.inventory.count(COIN) >= c["pay"]
-            if not ok:
-                c["state"] = "failed"
-                return False, "Yerleşimde yeterli stok ya da sende yeterli Sikke yok."
             rec["store"][c["item"]] -= c["n"]
             self.inventory.remove(COIN, c["pay"])
             self.give({c["item"]: c["n"]}) if self.inventory.can_add_all({c["item"]: c["n"]}) else \

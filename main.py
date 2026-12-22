@@ -679,6 +679,8 @@ class GameScreen(Screen):
             g.update(dt, mx, my, run=run)
             if g.rules.get("creative"):
                 self._creative_bar_sync()
+            from ui.v1037 import sync as _sync1037           # v1.0.0.3.7 yapı yerleştirme çubuğu
+            _sync1037(self)
         if sess is not None and not client:
             sess.poll(dt)
             for e in sess.events:
@@ -739,6 +741,9 @@ class GameScreen(Screen):
         """v0.4.0: oyun mantığının istediği pencereler (NPC konuşması, evcil hayvan, köy, ticaret)."""
         kind, arg = g.ui_request
         g.ui_request = None
+        from ui.v1037 import ui_request as _ui1037          # v1.0.0.3.7 yerleşim / topluluk pencereleri
+        if _ui1037(self, kind, arg):
+            return
         from ui.panels4 import DialoguePanel, PetsPanel, VillagePanel, TradePanel
         if kind == "talk" and arg in g.npcs:
             self.open_panel(DialoguePanel(self, g.npcs[arg]))

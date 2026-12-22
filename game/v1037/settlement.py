@@ -531,7 +531,8 @@ class SettlementMixin:
         st = self.vstates[vid]
         rec = {"id": vid, "kind": "village", "name": v["name"], "cx": v["cx"], "cy": v["cy"],
                "biome": (getattr(self, "surface", self.world)).biome_at(v["cx"], v["cy"]), "style": v["style"],
-               "founded": self.day, "tier": min(5, int(st.get("level", 1)) + 1), "buildings": {}, "store": {},
+               "founded": self.day, "tier": min(5, int(st.get("level", 1)) + 1), "buildings": {},
+               "store": {"wheat": 24, "carrot": 12, "bread": 8},
                "nb": 1, "rep": {"pts": {}, "log": []}, "requests": [], "log": [[self.day, "Köy keşfedildi."]],
                "happy": 65.0, "food_days": 3.0, "threat": None, "event": None, "last": self.day,
                "perm": {"build": True, "demolish": False, "store": True, "manage": False, "npc": True},
@@ -1065,6 +1066,12 @@ class SettlementMixin:
                 q = int(v * kmul + rng.random())
                 if q > 0:
                     made[k] = made.get(k, 0) + q
+        if rec["kind"] == "village":
+            # köyün kendi tarlaları ve av alanları: sakinlerini temel düzeyde besler
+            base = len(s["npcs"]) * (0.6 if season == "winter" else 1.0) * mult
+            made["wheat"] = made.get("wheat", 0) + int(base * 1.2 + rng.random())
+            made["carrot"] = made.get("carrot", 0) + int(base * 0.5 + rng.random())
+            made["bread"] = made.get("bread", 0) + int(base * 0.15 + rng.random())
         coin = made.pop("coin", 0)
         rec["coins"] = rec.get("coins", 0) + coin
         cap = s["store_cap"]

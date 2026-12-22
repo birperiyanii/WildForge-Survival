@@ -71,6 +71,22 @@ def install(Game):
         g._init_v1037(data.get("v1037") if isinstance(data, dict) else None)
         return g
 
+    from .. import game_state as _gs
+    from .trade import ROADS
+    for rid in ROADS:
+        if rid not in _gs.BUILD_PIECES:
+            _gs.BUILD_PIECES.append(rid)
+    if "move_bonus" in Game.__dict__ or hasattr(Game, "move_bonus"):
+        _mb = Game.move_bonus
+
+        def move_bonus(self):
+            b = _mb(self)
+            w = self.world
+            fl = w.floor_at(int(self.player.x // 32), int(self.player.y // 32)) if hasattr(w, "floor_at") else None
+            if fl is not None and fl["kind"] in ROADS:
+                b += ROADS[fl["kind"]][2] - 1.0          # v1.0.0.3.7 yollar: üzerinde daha hızlı yürünür
+            return b
+        Game.move_bonus = move_bonus
     Game.__init__ = __init__
     Game.update = update
     Game._to_save = _to_save

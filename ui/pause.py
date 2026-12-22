@@ -406,8 +406,13 @@ class PauseMenu(RefPanel):
         # ---- sol: Evcil Hayvanlar (+ Karakter, Market)
         if not client:
             # v1.0.0.3.4: Karakter yalnızca giriş ekranında; burada Evcil Hayvanlar ve Market
-            ev = put(PButton("wood", "dog", "Evcil Hayvanlar", 25, 38, align="left"), (38, 331, 340, 60))
+            ev = put(PButton("wood", "dog", "Evcil Hayvanlar", 22, 34, align="left"), (38, 331, 200, 60))
             ev.bind(on_release=lambda *a: self._run(later(screen.open_pets)))
+            # v1.0.0.3.7 Topluluk: yerleşimler, ticaret yolları, meslekler ve loncalar
+            cm = put(PButton("wood", "house", "Topluluk", 22, 34, align="left"), (244, 331, 134, 60))
+            cm.bind(on_release=lambda *a: self._run(later(lambda: __import__(
+                "ui.v1037", fromlist=["open_community"]).open_community(screen))))
+            self.btn_community = cm
             mk = put(PButton("wood", "store", "Market", 10, 34, show_text=False), (384, 331, 60, 60))
             mk.bind(on_release=lambda *a: self._run(later(screen.open_market)))
             self.btn_pets = ev

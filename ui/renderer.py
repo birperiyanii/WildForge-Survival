@@ -339,6 +339,8 @@ class WorldView(Widget):
                             drawables.append((ty * TILE + 1, 7, fl))
                     else:
                         fp.draw(sp.tex["rug"], tx * TILE, ty * TILE, TILE, TILE)
+                elif fl and fl["kind"].startswith("road_"):           # v1.0.0.3.7 ticaret yolları
+                    fp.draw(sp.tex.get(fl["kind"]) or sp.tex["floor_inner"], tx * TILE, ty * TILE, TILE, TILE)
                 elif fl:
                     x0, y0 = tx * TILE, ty * TILE
                     fp.draw(mat_tex(sp, "floor_inner", fl), x0, y0, TILE, TILE, wood_tint(fl))
@@ -401,6 +403,7 @@ class WorldView(Widget):
                 self._draw_player(op, ent)
                 if riding:      # araba önde: oyuncu içinde oturuyor gibi
                     self._put(op, sp.tex["minecart"], ent.x, ent.y - 14)
+        self._draw_caravans(op)                                  # v1.0.0.3.7 kervanlar
         # Çatılar (içerideyken saydam)
         for ty in range(ty0, ty1):
             for tx in range(tx0, tx1):
@@ -437,6 +440,8 @@ class WorldView(Widget):
                 if prev:
                     k, tx, ty, ok = prev
                     self._ghost(op, k, tx, ty, ok, 0)
+            if getattr(g, "s_place", None):                     # v1.0.0.3.7 yerleşim yapısı önizlemesi
+                self._settle_ghost(op)
         op.end()
 
         # 3) Efektler: yerdeki eşyalar, parçacıklar, yüzen yazılar
@@ -496,6 +501,111 @@ class WorldView(Widget):
         self._draw_darkness(g)
         self._draw_rain(g)
         self.flash_color.a = p.hurt_flash * 0.8
+
+    # ------------------------------------------------------------ v1.0.0.3.7 yerleşim ve ticaret çizimi
+    def _settle_tex(self, btype, style, lvl):
+        from game.v1037.settlement import bld_sprite
+        return self.sprites.tex.get(bld_sprite(btype, style, lvl)) or self.sprites.tex.get("vh_wood")
+
+    def _draw_settle(self, pool, obj):
+        k = obj["kind"]
+        if k == "s_block":
+            return
+        sp = self.sprites
+        d = obj.get("data") or {}
+        cx = (obj["tx"] + 0.5) * TILE
+        by = obj["ty"] * TILE
+        if k == "s_center":
+            tier = int(d.get("tier", 1))
+            st = d.get("style", "wood")
+            name = "v_banner_" + st if st in ("ash", "glow") else "v_banner"
+            if tier >= 3:
+                self._put(pool, sp.tex.get("v_oasis_well" if st == "oasis" else "v_well") or sp.tex["rock"],
+                          cx + TILE, by + 2)
+            self._put(pool, sp.tex.get(name) or sp.tex["rock"], cx, by + 2)
+            return
+        from game.v1037.settlement import B, COLORS
+        btype = d.get("type")
+        if btype not in B:
+            return
+        tex = self._settle_tex(btype, d.get("style", "wood"), int(d.get("lvl", 1)))
+        foot = d.get("foot") or [[obj["tx"], obj["ty"]]]
+        xs = [c[0] for c in foot]
+        cx = (min(xs) + max(xs) + 1) / 2.0 * TILE
+        g = self.game
+        rec = g.settlement(d.get("sid")) if hasattr(g, "settlement") else None
+        b = rec["buildings"].get(d.get("bid")) if rec else None
+        rgba = COLORS.get(d.get("color", "natural"), COLORS["natural"])[1]
+        if b and b.get("dmg", 0) > 25:
+            v = 1.0 - min(0.4, (b["dmg"] - 25) / 160.0)
+            rgba = (rgba[0] * v, rgba[1] * v * 0.92, rgba[2] * v * 0.88, 1)
+        shake = g.hit_fx.get(obj["id"], 0)
+        if shake:
+            cx += math.sin(shake * 90) * 2
+        if B[btype]["base"] in ("fence", "wall", "gate") and len(foot) > 1:
+            for c in foot:
+                self._put(pool, tex, (c[0] + 0.5) * TILE, c[1] * TILE + 2, rgba)
+        else:
+            self._put(pool, tex, cx, by + 2, rgba)
+        emb = B[btype].get("emb")
+        if emb:
+            ic = sp.icon(emb)
+            pool.draw(ic, round(cx - 9), by + 26, 18, 18, (1, 1, 1, 0.95))
+        if int(d.get("lvl", 1)) >= 3:
+            bn = sp.tex.get("v_banner")
+            if bn is not None:
+                self._put(pool, bn, cx + TILE * 1.1, by + 2, (1, 1, 1, 1), scale=0.7)
+
+    def _settle_ghost(self, pool):
+        g = self.game
+        prev = g.settle_place_preview()
+        if not prev:
+            return
+        foot, ok, _why = prev
+        sp = self.sprites
+        col = (0.4, 1, 0.4, 0.3) if ok else (1, 0.3, 0.3, 0.3)
+        for (x, y) in foot:
+            pool.draw(sp.white, x * TILE, y * TILE, TILE, TILE, col)
+        rec = g.settlement(g.s_place["sid"])
+        tex = self._settle_tex(g.s_place["type"], rec["style"] if rec else "wood", 1)
+        xs = [c[0] for c in foot]
+        ys = [c[1] for c in foot]
+        self._put(pool, tex, (min(xs) + max(xs) + 1) / 2.0 * TILE, min(ys) * TILE + 2,
+                  (0.5, 1, 0.5, 0.6) if ok else (1, 0.45, 0.45, 0.6))
+
+    def _draw_caravans(self, pool):
+        g = self.game
+        tr = getattr(g, "trade", None)
+        if not tr or getattr(g, "depth", 0) != 0:
+            return
+        sp = self.sprites
+        p = g.player
+        from game.v1037.trade import PACK_ANIMAL
+        for r in tr["routes"].values():
+            pos = g.caravan_pos(r)
+            if not pos:
+                continue
+            x, y = pos[0] * TILE, pos[1] * TILE
+            if abs(x - p.x) > 900 or abs(y - p.y) > 600:
+                continue
+            rec = g.settlement(r["a"])
+            animal = PACK_ANIMAL.get(rec.get("biome") if rec else "", "horse")
+            fr = int(g.play_time * 4) % 2
+            at = sp.tex.get("%s_%d" % (animal, fr)) or sp.tex.get("horse@bay_%d" % fr)
+            mt = sp.tex.get("npc_merchant_right_%d" % (int(g.play_time * 6) % 3)) or sp.tex.get("player_right_0")
+            if r["method"] in ("cargo_cart", "horse_cart", "caravan_wagon", "hand_cart"):
+                ct = sp.tex.get("minecart")
+                if ct is not None:
+                    self._put(pool, ct, x - 18, y)
+            if at is not None:
+                self._put(pool, at, x + 10, y)
+            if mt is not None:
+                self._put(pool, mt, x - 30, y)
+            gt = sp.tex.get("npc_guard_right_%d" % (int(g.play_time * 6) % 3))
+            from game.v1037.trade import CARAVANS
+            for k in range(min(2, CARAVANS[r["caravan"]]["guards"])):
+                if gt is not None:
+                    self._put(pool, gt, x + 34 + k * 16, y - 4)
 
     def _ghost(self, pool, kind, tx, ty, ok, rot):
         sp = self.sprites
@@ -608,6 +718,9 @@ class WorldView(Widget):
             pool.draw(self.sprites.white, cx + 6, fl["ty"] * TILE + 34, 3, 3, (1, 1, 0.7, 0.9))
 
     def _draw_obj(self, pool, obj):
+        if obj["kind"] in ("s_bld", "s_block", "s_center"):     # v1.0.0.3.7 yerleşim yapıları
+            self._draw_settle(pool, obj)
+            return
         sp = self.sprites
         g = self.game
         tex = sp.obj_texture(obj, g.play_time)

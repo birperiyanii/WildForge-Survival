@@ -121,11 +121,11 @@ CAT_ICONS = {"basic": "gears", "rules": "sun", "hard": "skull", "game": "flame",
 class WorldOptionsPanel(SidePanel):
     """Yeni dünya ayarları (v1.0.0.3.5: Çok Oyunculu ekranının düzeni — solda ayar grupları, sağda o grubun
     ayarları, sağ üstte küçük Kapat ve arama, altta Varsayılan / Tamam).
-    mode=<5 moddan biri>: "Özelleştir" (oynanış ayarları: Temel, Dünya Kuralları, Zorluk, Oyun Kuralları, Hileler).
+    mode=<5 moddan biri>: "Oynanış Ayarları" (v1.0.0.3.7'ye kadar adı "Özelleştir"; oynanış ayarları: Temel, Dünya Kuralları, Zorluk, Oyun Kuralları, Hileler).
     mode="custom": "Özelleştirilmiş Dünya" (Oyun Modu + dünya üretimi ayarları)."""
     MENU_W = 0.25
 
-    def __init__(self, values, on_done, keys=None, heading="Özelleştir", note=None, mode=None, seed_tools=None,
+    def __init__(self, values, on_done, keys=None, heading="Oynanış Ayarları", note=None, mode=None, seed_tools=None,
                  **kw):
         from game.modes import WORLDGEN_CATEGORIES
         self.values = values
@@ -172,7 +172,7 @@ class WorldOptionsPanel(SidePanel):
         if key == "mode":                                 # Özelleştirilmiş Dünya: taban mod zorunlu
             add(note("5 moddan en az birini seç; birden çoğunu seçersen kuralları birleşir (ör. Acımasız + Kıyamet). "
                      "İlk seçtiğin mod dünyanın modu olur. Diğer sekmelerdeki ayarlar dünyanın üretimini belirler ve "
-                     "dünya oluştuktan sonra değişmez. Oynanış ayarları için Özelleştir."))
+                     "dünya oluştuktan sonra değişmez. Oynanış ayarları ayrı: Oynanış Ayarları düğmesi."))
             grid = GridLayout(cols=1, spacing=dp(6), size_hint_y=None)
             grid.bind(minimum_height=grid.setter("height"))
             sel = self._selected_modes()

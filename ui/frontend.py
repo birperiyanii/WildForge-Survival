@@ -246,21 +246,20 @@ class MenuScreen(Screen):
             self._put(b, (410, 318 + i * 72, 460, 64))
             if i == 0:
                 self.btn_continue = b
-        # v1.0.0.3.5 (v1.0.1 §5): Başarımlar, İstatistikler ve Çıkış (köşelerde küçük düğmeler)
+        # v1.0.0.3.7 (kullanıcı isteği): sol altta Çıkış, Market ve İstatistikler; Başarımlar düğmesi kalktı
+        # (başarımlar İstatistikler penceresinin Başarımlar sekmesinde).
+        self.corner_btns = {}
         for text, icon, fn, plank, rect in (
-                ("Başarımlar", "trophy", lambda *a: self._records("ach"), "wood", (24, 650, 210, 62)),
-                ("İstatistikler", "stats", lambda *a: self._records("stats"), "wood", (1046, 650, 210, 62)),
-                ("Çıkış", "exit", lambda *a: self._quit(), "red", (1046, 722, 210, 62))):
+                ("Çıkış", "exit", lambda *a: self._quit(), "red", (24, 578, 210, 62)),
+                ("Market", "store", lambda *a: app.open_market_menu(), "wood", (24, 650, 210, 62)),
+                ("İstatistikler", "stats", lambda *a: self._records("stats"), "wood", (24, 722, 210, 62))):
             if text == "Çıkış" and _platform() == "ios":
                 continue                                  # iOS'ta uygulamalar kendini kapatmaz (Apple kuralı)
             b = MenuButton(icon, t(text), plank if plank != "red" or _has_plank("red") else "wood",
                            size_hint=(None, None))
             b.bind(on_release=fn)
             self._put(b, rect)
-        # sikke marketi (v0.5.1'de onaylandı): menü sütununu bozmamak için sol alt köşede küçük düğme
-        mk = MenuButton("store", "Market", "wood", size_hint=(None, None))
-        mk.bind(on_release=lambda *a: app.open_market_menu())
-        self._put(mk, (24, 722, 210, 62))
+            self.corner_btns[text] = b
         self.ver = Label(text="Sürüm %s" % C.VERSION_LABEL, color=(0.85, 0.87, 0.78, 0.9), bold=True,
                          halign="right", valign="middle", size_hint=(None, None), outline_width=1,
                          outline_color=(0.1, 0.1, 0.05, 0.6))
@@ -514,7 +513,7 @@ class EnterScreen(Screen):
         self.status = put(Label(text="", color=CREAM, halign="center", valign="middle"), (115, 590, 1050, 40), 18, g)
         self.back = put(PButton("red", "back", "Geri", 34, 44), (115, 655, 337, 102), None, g)
         self.back.bind(on_release=lambda *a: app.goto("menu"))
-        self.opt_btn = put(PButton("amber", "gears", "Özelleştir", 27, 44), (470, 655, 337, 102), None, g)
+        self.opt_btn = put(PButton("amber", "gears", "Oynanış Ayarları", 27, 44), (470, 655, 337, 102), None, g)
         self.opt_btn.bind(on_release=lambda *a: self._options())
         self.go = put(PButton("green", "sword", "Dünyayı Oluştur", 30, 44), (828, 655, 337, 102), None, g)
         self.go.bind(on_release=lambda *a: self._create())
@@ -642,14 +641,14 @@ class EnterScreen(Screen):
             self._custom()
             return
         WorldOptionsPanel(self.options, lambda: self._pick(self.mode), mode=m, seed_tools=self,
-                          heading="Özelleştir: %s" % MODES[m]["name"].replace(" Hayatta Kalma", "").replace(" Keşif", "")).open()
+                          heading="Oynanış Ayarları: %s" % MODES[m]["name"].replace(" Hayatta Kalma", "").replace(" Keşif", "")).open()
 
     def _custom(self):
         from ui.panels6 import WorldOptionsPanel
         WorldOptionsPanel(self.options, lambda: self._pick(self.mode), mode="custom", seed_tools=self,
                           heading="Özelleştirilmiş Dünya",
                           note="Önce 5 moddan birini seç: kurallar o moddan gelir. Bu ayarlar dünyanın üretimini "
-                               "belirler ve dünya oluştuktan sonra değişmez. Oynanış ayarları için Özelleştir.").open()
+                               "belirler ve dünya oluştuktan sonra değişmez. Oynanış ayarları ayrı: Oynanış Ayarları düğmesi.").open()
 
     def on_pre_enter(self, *a):
         self.status.text = ""

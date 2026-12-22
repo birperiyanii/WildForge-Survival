@@ -743,14 +743,28 @@ class Tester(main.WildForgeApp):
         yield 0.3
         cont = self.menu.btn_continue
         self.ok("Ana menü > Devam Et kayıt yokken pasif", cont is not None and cont.disabled)
-        for label, tab in (("Başarımlar", "ach"), ("İstatistikler", "stats")):
-            yield from self.T(find(self.menu, contains=label))
-            yield 0.7
-            m = modal()
-            self.ok("Ana menü > %s" % label, m is not None and m.__class__.__name__ == "RecordsPanel" and m.tab == tab)
-            if m is not None:
-                m.dismiss()
-                yield 0.4
+        # v1.0.0.3.7: Başarımlar düğmesi kalktı; sol altta Çıkış, Market, İstatistikler
+        self.ok("Ana menü > Başarımlar düğmesi yok", find(self.menu, text="Başarımlar") is None)
+        cb = self.menu.corner_btns
+        xs = {k: b.x for k, b in cb.items()}
+        self.ok("Ana menü > Çıkış, Market, İstatistikler sol altta alt alta",
+                len(set(round(x) for x in xs.values())) == 1 and min(xs.values()) < Window.width * 0.3 and
+                all(b.y < Window.height * 0.4 for b in cb.values()), repr(xs))
+        yield from self.T(cb["İstatistikler"])
+        yield 0.7
+        m = modal()
+        self.ok("Ana menü > İstatistikler", m is not None and m.__class__.__name__ == "RecordsPanel" and m.tab == "stats")
+        if m is not None:
+            yield from self.T(m.tab_btns["ach"])
+            yield 0.4
+            self.ok("İstatistikler > Başarımlar sekmesi", m.tab == "ach")
+            m.dismiss()
+            yield 0.4
+        yield from self.T(cb["Market"])
+        yield 0.7
+        self.ok("Ana menü > Market (kayıtlı dünyalar)", sm.current == "enter" and self.enter.tab == "saved")
+        self.goto("menu")
+        yield 0.5
         q = find(self.menu, contains="Çıkış")
         self.ok("Ana menü > Çıkış düğmesi görünür", q is not None and not q.disabled)
         yield from self.T(find(self.menu, contains="Giriş"))
@@ -832,7 +846,7 @@ class Tester(main.WildForgeApp):
                     en.options.get("base_mode") == "infinite")
         yield from self.T(en.cards["infinite"])
         yield 0.2
-        self.ok("Giriş: düğme adı 'Özelleştir'", "Özelleştir" == en.opt_btn.text)
+        self.ok("Giriş: düğme adı 'Oynanış Ayarları' (v1.0.0.3.7)", "Oynanış Ayarları" == en.opt_btn.text)
         yield from self.T(en.opt_btn)
         yield 0.6
         op = modal()

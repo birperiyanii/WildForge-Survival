@@ -1839,11 +1839,15 @@ class Tester(main.WildForgeApp):
         inv._changed()
         g.hotbar_index = 0
         p.dir, p.facing = "right", (1.0, 0.0)
-        for _ in range(2):
+        for _ in range(4):
+            if rab.pet is not None:
+                break
             rab.x, rab.y = p.x + 26, p.y
+            p.action_cd = 0
+            yield 0.2
             yield from self.T(gs.btn_act)
-            yield 0.4
-        self.ok("Kullan (yiyecekle) > tavşan evcilleşti", rab.pet is not None, "tame=%s" % rab.tame)
+            yield 0.6
+        self.ok("Eylem düğmesi (elde yem) > tavşan evcilleşti", rab.pet is not None, "tame=%s" % rab.tame)
         yield 0.5
         self.ok("Evcil hayvan tuşu HUD'da göründü", gs.btn_pets.opacity == 1 and not gs.btn_pets.disabled)
         horse = Animal("horse", p.x - 40, p.y, g.rng)

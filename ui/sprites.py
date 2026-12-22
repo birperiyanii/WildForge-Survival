@@ -190,6 +190,24 @@ def _make_puff(n=32):
     return t
 
 
+def _make_puff_steps(n=24, steps=5):
+    """v1.0.0.3.6 (kullanıcı seçimi): çok tonlu yumuşak geçişli bulut parçası. Ortası yoğun, kenara doğru basamak
+    basamak şeffaflaşır (piksel sanatına uygun, keskin kenar yok). Gaz, sis ve bulutta kullanılır."""
+    import math as _m
+    buf = bytearray()
+    c = (n - 1) / 2.0
+    for y in range(n):
+        for x in range(n):
+            d = _m.hypot(x - c, y - c) / c
+            v = 0.0 if d >= 1 else (1 - d * d) ** 1.2
+            v = round(v * steps) / steps
+            buf += bytes((255, 255, 255, int(255 * v)))
+    t = Texture.create(size=(n, n), colorfmt="rgba")
+    t.blit_buffer(bytes(buf), colorfmt="rgba", bufferfmt="ubyte")
+    t.min_filter = t.mag_filter = "nearest"
+    return t
+
+
 def _load_tiles():
     global _TILES
     if _TILES is None:
@@ -223,12 +241,101 @@ def _tile_name(world, tx, ty, t):
     return TILE_NAMES.get(t, "grass")
 
 
+# v1.0.0.3.6 (kullanıcı seçimi "B, çok tonlu geçiş"): sıvının derinlik bölgeleri keskin sınırla değil, kıyıdan
+# ortaya doğru basamaklı tonlarla geçer. Renkler onaylanan örnekten (arayuz-secim/ikonlar/sivi-gecis.png).
+LIQ_TONES = {"water": ((120, 200, 230), (60, 150, 210), (32, 100, 180), (18, 60, 130)),
+             "lava": ((255, 210, 80), (250, 140, 40), (220, 70, 30), (140, 30, 20)),
+             "poison": ((190, 240, 120), (120, 200, 70), (70, 150, 60), (40, 90, 50))}
+LIQ_MIX = 0.62           # tonun ağırlığı: doku (dalga, kabarcık izleri) altta görünmeye devam eder
+LIQ_BLOCK = 2            # 2×2 sanat pikseli bloklar: piksel sanatına uygun basamaklar
+
+
+_LIQ_MARK = {"water": (255, 0, 254), "deep": (255, 0, 254), "lava": (254, 0, 255), "poison": (253, 1, 255)}
+_MARK_GRP = {(255, 0, 254): "water", (254, 0, 255): "lava", (253, 1, 255): "poison"}
+
+
+def _liquid_gradient(world, x0, y0, n, tpx, buf, tiles, name_at):
+    """Sıvı piksellerinde derinliği karo merkezleri arasında yumuşatır, üçte birlik basamaklarla tonlar. Hangi pikselin
+    sıvı olduğunu, sıvı karolarını tek renkli işaretle değiştirip aynı organik kıyı geçişiyle yeniden dizerek bulur
+    (kıyının kıvrımlı biçimi bozulmaz)."""
+    from game import liquids as L
+    from .tileblend import chunk_rows
+    grp_of = L.GROUP
+    gx = {}
+    dep = {}
+    any_liq = False
+    for ty in range(y0 - 1, y0 + n + 1):
+        for tx in range(x0 - 1, x0 + n + 1):
+            g_ = grp_of.get(world.tile_at(tx, ty))
+            gx[(tx, ty)] = g_
+            dep[(tx, ty)] = L.depth_at(world, tx, ty) if g_ in LIQ_TONES else 0
+            if g_ in LIQ_TONES:
+                any_liq = True
+    if not any_liq:
+        return buf
+    mt = dict(tiles)
+    for nm, col in _LIQ_MARK.items():
+        if nm in tiles:
+            rw = bytes(col + (255,)) * tpx
+            mt[nm] = [[rw] * tpx]
+    from . import tileblend as _tb
+    saved = _tb._wcache
+    _tb._wcache = {}                        # işaret dizimi gerçek dokunun önbelleğini kullanmasın
+    try:
+        mask = chunk_rows(x0, y0, n, tpx, mt, name_at)
+    finally:
+        _tb._wcache = saved
+    out = bytearray(buf)
+    row = n * tpx * 4
+    b = LIQ_BLOCK
+    k = LIQ_MIX
+    size = n * tpx
+
+    def d_(a, c, g_):
+        return dep[(a, c)] if gx.get((a, c)) == g_ else 0
+
+    for py in range(0, size, b):
+        v_ = y0 + (py + b / 2.0) / tpx - 0.5
+        j = int(v_ // 1)
+        fy = v_ - j
+        for px in range(0, size, b):
+            o = py * row + px * 4
+            g_ = _MARK_GRP.get((mask[o], mask[o + 1], mask[o + 2]))
+            if g_ is None:
+                continue
+            u_ = x0 + (px + b / 2.0) / tpx - 0.5
+            i = int(u_ // 1)
+            fx = u_ - i
+            v = (d_(i, j, g_) * (1 - fx) * (1 - fy) + d_(i + 1, j, g_) * fx * (1 - fy) +
+                 d_(i, j + 1, g_) * (1 - fx) * fy + d_(i + 1, j + 1, g_) * fx * fy)
+            t = max(0.0, min(3.0, (v - 0.5) * 1.2))          # kıyı en açık, en derin en koyu
+            ii = min(2, int(t))
+            f = round((t - ii) * 3) / 3.0                   # üçte birlik basamaklar
+            tones = LIQ_TONES[g_]
+            a_, c_ = tones[ii], tones[ii + 1]
+            col = (a_[0] + (c_[0] - a_[0]) * f, a_[1] + (c_[1] - a_[1]) * f, a_[2] + (c_[2] - a_[2]) * f)
+            for yy in range(b):
+                for xx in range(b):
+                    q = o + yy * row + xx * 4
+                    if _MARK_GRP.get((mask[q], mask[q + 1], mask[q + 2])) != g_:
+                        continue
+                    out[q] = int(out[q] * (1 - k) + col[0] * k)
+                    out[q + 1] = int(out[q + 1] * (1 - k) + col[1] * k)
+                    out[q + 2] = int(out[q + 2] * (1 - k) + col[2] * k)
+    return bytes(out)
+
+
 def build_chunk_texture(world, cx, cy):
     """Bir chunk'ın zeminini 256×256 piksellik tek dokuya dizer."""
     from .tileblend import chunk_rows       # biyomlar arası yumuşak geçiş
     tiles = _load_tiles()
     x0, y0 = cx * CHUNK, cy * CHUNK
-    buf = chunk_rows(x0, y0, CHUNK, TPX, tiles, lambda tx, ty: _tile_name(world, tx, ty, world.tile_at(tx, ty)))
+    name_at = lambda tx, ty: _tile_name(world, tx, ty, world.tile_at(tx, ty))      # noqa: E731
+    buf = chunk_rows(x0, y0, CHUNK, TPX, tiles, name_at)
+    try:
+        buf = _liquid_gradient(world, x0, y0, CHUNK, TPX, buf, tiles, name_at)
+    except Exception:                       # görsel iyileştirme: hata zemin çizimini durdurmasın
+        pass
     size = CHUNK * TPX
     tex = Texture.create(size=(size, size), colorfmt="rgba")
     tex.blit_buffer(bytes(buf), colorfmt="rgba", bufferfmt="ubyte")
@@ -337,6 +444,7 @@ class Sprites:
         self.white = Texture.create(size=(1, 1))
         self.white.blit_buffer(b"\xff\xff\xff\xff", colorfmt="rgba", bufferfmt="ubyte")
         self.puff = _make_puff()                  # v1.0.0.3.6: yumuşak kenarlı bulut parçası (gaz, buhar)
+        self.puff_steps = _make_puff_steps()      # v1.0.0.3.6: çok tonlu geçişli gaz / sis / bulut
         self.shadow = self.tex["shadow"]
         self.ui.update({fn[:-4]: _load_ui(fn[:-4]) for fn in names if fn.startswith("ui_") and fn.endswith(".png")})
         self._apply_mods()

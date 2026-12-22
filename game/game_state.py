@@ -1309,6 +1309,10 @@ class Game(ActorMixin, CombatV110, CombatMixin, BossMixin, UndergroundMixin, Pet
                                 or info["cat"] == "placeable"))
         if self.npc_in_front() is not None or self.fishing or self.boat is not None or self.mount is not None:
             return "interact"                     # konuş / olta / tekne / binek: eylem tuşunun kendi görevi
+        fx, fy = self.front_point(20)
+        pa_ = self.animals.nearest_to_point(fx, fy, 30, pets=True)
+        if pa_ is not None and pa_.pet and pa_.uid != self.mount:
+            return "interact"                     # v1.0.0.3.6 tek düğme: evcil hayvan önündeyse penceresi / ürünü
         f = self.front_farmland()
         if f is not None and f["data"].get("crop"):
             if it in ("watering_can", "compost", "manure", "pruning_shears", "bowl_water", "boiled_water"):
@@ -1323,14 +1327,13 @@ class Game(ActorMixin, CombatV110, CombatMixin, BossMixin, UndergroundMixin, Pet
             return "attack"
         if enemy is not None and enemy.pet:
             return "interact"
-        pa_ = self.animals.nearest_to_point(fx, fy, 30, pets=True)
-        if pa_ is not None and pa_.pet and pa_.uid != self.mount:
-            return "interact"                     # v1.0.0.3.6 tek düğme: evcil hayvan önündeyse penceresi (adı yazar)
         if usable:
             return "use"
         if it and it.startswith("seed_") and f is not None:
             return "use"                          # v1.0.0.3.6 tek düğme: sürülmüş tarlaya tohum ek
         obj = self.find_target_object()
+        if obj is not None and it in ("shovel", "brush") and obj["kind"] == "dig_site":
+            return "use"                          # v1.0.0.3.6 tek düğme: kazı alanında kürek / fırça
         if obj is not None and it and obj["kind"] in ("display_case", "display_shelf", "aquarium", "pedestal",
                                                       "terrarium") and not obj["data"].get("item") \
                 and (info or {}).get("cat") not in ("weapon", "tool"):

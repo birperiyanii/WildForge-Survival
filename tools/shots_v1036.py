@@ -24,7 +24,7 @@ class V1036Shots(autoshot.ShotApp):
         """WF_ONLY=ad1,ad2 verilirse yalnız o görüntüler (menü ve oyun açılışı her zaman)."""
         only = set(filter(None, os.environ.get("WF_ONLY", "").split(",")))
         for step in self._scenario():
-            if not only or step[0] in ("menu", "game") or step[0] in only:
+            if not only or step[0] in ("menu", "game", None) or step[0] in only:
                 yield step
                 if only and step[0] == "game":
                     yield (None, lambda: None, 3.0)          # oyun ekranı otursun
@@ -441,6 +441,11 @@ class V1036Shots(autoshot.ShotApp):
         yield (None, close_all, 0.3)
         yield ("desert_marsh", desert_marsh, 1.8)
         yield ("fog_swamp", fog_forest, 3.0)
+
+        def cloudy():
+            st["g"].weather_override = "cloudy"
+            lab_at(-11, 2)()
+        yield ("clouds", cloudy, 4.0)
         yield ("gas_cloud", gas_cave, 7.0)
         yield (None, surface, 0.5)
         yield ("pack_items", pack_items, 1.2)

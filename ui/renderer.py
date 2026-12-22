@@ -491,7 +491,7 @@ class WorldView(Widget):
     def _draw_gas(self, op, tiles, t):
         """Zehirli gaz: her karoda ağır ağır dönen, kenarları yumuşak yeşil bulut parçaları. Bulutlar karo
         sınırını aşar, birbirine karışır; yoğun kısımda koyulaşır, kenarda incelir."""
-        puff = self.sprites.puff
+        puff = getattr(self.sprites, "puff_steps", None) or self.sprites.puff     # çok tonlu geçiş
         low = self.quality == "low"
         for tx, ty in tiles:
             h = (tx * 73856093 ^ ty * 19349663) & 1023
@@ -524,13 +524,11 @@ class WorldView(Widget):
         pf = sp.puff
         big = TILE * 2.1                                 # yumuşak kenarlı leke: komşu karolarla karışır, kare görünmez
         bx, by_ = x0 + TILE / 2 - big / 2, y0 + TILE / 2 - big / 2
+        # v1.0.0.3.6: derinlik tonları zemin dokusunda çok tonlu geçişle (sprites._liquid_gradient) çizilir;
+        # burada yalnız dipteki küçük taşlar, kıyı köpüğü ve hareket kalır.
         if grp == "water":
-            if d == 1:                                   # sığ: dip görünür (şeffaf, kumlu)
-                fp.draw(pf, bx, by_, big, big, (0.86, 0.88, 0.62, 0.26))
-                if hh % 3 == 0:
-                    fp.draw(pf, x0 + 6 + hh % 13, y0 + 6 + hh % 11, 6, 5, (0.5, 0.46, 0.36, 0.45))
-            elif d == 3 and lq != L.DEEP:                # derin (doku zaten koyu olan okyanus hariç)
-                fp.draw(pf, bx, by_, big, big, (0.02, 0.07, 0.22, 0.30))
+            if d == 1 and hh % 3 == 0:                   # sığ: dipte çakıl görünür
+                fp.draw(pf, x0 + 6 + hh % 13, y0 + 6 + hh % 11, 6, 5, (0.5, 0.46, 0.36, 0.35))
             # kıyı: kare çizgi yerine yumuşak, dalgalanan köpük
             for dx_, dy_ in ((0, 1), (0, -1), (1, 0), (-1, 0)):
                 if w.tile_at(tx + dx_, ty + dy_) not in L.LIQUID_TILES:
@@ -543,18 +541,14 @@ class WorldView(Widget):
         elif grp == "marsh":
             fp.draw(pf, bx, by_, big, big, (0.24, 0.22, 0.08, 0.24))
         elif grp == "lava":
-            if d == 1:                                   # kenarda kararan kabuk
-                fp.draw(pf, bx, by_, big, big, (0.16, 0.05, 0.02, 0.30))
-                fp.draw(pf, x0 + 3 + hh % 15, y0 + 4 + hh % 13, 11, 8, (0.12, 0.05, 0.03, 0.6))
-            elif d == 3:                                 # derin lav: akkor çekirdek
-                pul = 0.2 + 0.1 * math.sin(lt * 1.7 + tx * 0.6 + ty * 0.4)
-                fp.draw(pf, bx, by_, big, big, (1.0, 0.86, 0.36, pul))
+            if d == 1 and hh % 2 == 0:                   # kenarda yer yer kabuk parçası
+                fp.draw(pf, x0 + 3 + hh % 15, y0 + 4 + hh % 13, 11, 8, (0.12, 0.05, 0.03, 0.5))
+            elif d == 3:                                 # derin lav: yavaşça nabız atan akkor
+                pul = 0.08 + 0.06 * math.sin(lt * 1.7 + tx * 0.6 + ty * 0.4)
+                fp.draw(pf, bx, by_, big, big, (1.0, 0.7, 0.3, pul))
         elif grp == "poison":
-            if d == 1:                                   # sığ zehir: bulanık dip
-                fp.draw(pf, bx, by_, big, big, (0.70, 0.88, 0.36, 0.18))
-                fp.draw(pf, x0 + 5 + hh % 11, y0 + 7 + hh % 9, 6, 5, (0.2, 0.28, 0.1, 0.45))
-            elif d == 3:
-                fp.draw(pf, bx, by_, big, big, (0.02, 0.16, 0.03, 0.36))
+            if d == 1 and hh % 3 == 0:                   # sığ zehir: bulanık dip
+                fp.draw(pf, x0 + 5 + hh % 11, y0 + 7 + hh % 9, 6, 5, (0.2, 0.28, 0.1, 0.4))
         if not fx:
             return
         if grp in ("water", "marsh"):                    # dalga parıltısı
@@ -1145,7 +1139,7 @@ class WorldView(Widget):
         if fx["fog"] > 0.01:
             # v1.0.0.3.6: sis keskin kenarlı yatay şeritler değil; yumuşak, ağır ağır kayan bulut parçaları.
             # Şeritler farklı hızlarda kayıp üst üste binince ekran titriyordu.
-            puff = self.sprites.puff
+            puff = getattr(self.sprites, "puff_steps", None) or self.sprites.puff
             n = 7 if self.quality == "low" else 12
             a = min(0.16, 0.075 * fx["fog"])
             for i in range(n):
@@ -1154,6 +1148,18 @@ class WorldView(Widget):
                 x = (fx_ * (W + size) + t * (6 + 4 * sp_)) % (W + size) - size
                 y = fy_ * (H + size * 0.5) - size * 0.5 + math.sin(t * 0.05 + i) * 20
                 rp.draw(puff, x, y, size, size * 0.6, (0.86, 0.9, 0.9, a))
+        if wid in ("cloudy", "rain", "storm") and not getattr(g, "depth", 0):
+            # v1.0.0.3.6 (kullanıcı seçimi): ağır ağır geçen bulutlar; çok tonlu yumuşak kenar, altında hafif gölge
+            puff = getattr(self.sprites, "puff_steps", None) or self.sprites.puff
+            n = 3 if self.quality == "low" else 5
+            dark = 0.75 if wid != "cloudy" else 1.0
+            for i in range(n):
+                fx_, fy_, sp_ = self._drops[i * 3 + 1]
+                size = (0.35 + fy_ * 0.3) * max(W, H)
+                x = (fx_ * (W + size) + t * (5 + 3 * sp_)) % (W + size) - size
+                y = fy_ * (H + size * 0.3) - size * 0.3
+                rp.draw(puff, x + size * 0.12, y - size * 0.16, size, size * 0.55, (0.0, 0.0, 0.0, 0.10))
+                rp.draw(puff, x, y, size, size * 0.55, (dark, dark, dark * 1.02, 0.22))
         if fx["leaves"] > 0.01:
             cols = ((0.86, 0.36, 0.12), (0.93, 0.62, 0.16), (0.74, 0.2, 0.1), (0.95, 0.8, 0.3))
             n = int(28 * fx["leaves"])

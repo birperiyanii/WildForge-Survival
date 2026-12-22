@@ -135,8 +135,18 @@ class Health:
             e["speed"] *= spec.get("speed", 1.0)
             e["cd"] *= spec.get("cd", 1.0)
         d = self.derived() if hasattr(self, "nutrition") else []
+        g = getattr(self, "game", None)
+        base_fn = getattr(g, "base_max_health", None)
+        try:
+            e["max_health"] = float(base_fn()) if base_fn else 100.0   # v1.0.0.3.6: yetenek + Yaşam Kalbi
+        except Exception:                                  # oyuncu henüz kurulmamışken
+            e["max_health"] = 100.0
+        stat = getattr(g, "stat", None)
+        if stat is not None and getattr(g, "equipment", None) is not None:
+            e["hunger"] *= 1.0 - min(0.8, stat("hunger_save"))      # Tokluk Kemeri
+            e["thirst"] *= 1.0 - min(0.8, stat("thirst_save"))      # Çiy Kolyesi
         if "malnutrition" in d:
-            e["max_health"] = 80.0
+            e["max_health"] *= 0.8
             e["regen"] *= 0.5
         if "cold_body" in d:
             e["stamina"] *= 0.6

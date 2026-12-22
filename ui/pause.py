@@ -415,15 +415,21 @@ class PauseMenu(RefPanel):
         # ---- sol: Evcil Hayvanlar (+ Karakter, Market)
         if not client:
             # v1.0.0.3.4: Karakter yalnızca giriş ekranında; burada Evcil Hayvanlar ve Market
-            ev = put(PButton("wood", "dog", "Evcil Hayvanlar", 25, 38, align="left"), (38, 331, 340, 60))
+            ev = put(PButton("wood", "dog", "Evcil Hayvanlar", 25, 38, align="left"), (38, 331, 274, 60))
             ev.bind(on_release=lambda *a: self._run(later(screen.open_pets)))
             mk = put(PButton("wood", "store", "Market", 10, 34, show_text=False), (384, 331, 60, 60))
             mk.bind(on_release=lambda *a: self._run(later(screen.open_market)))
             self.btn_pets = ev
+        # v1.0.0.3.6 (kullanıcı): Günlük düğmesi oyun ekranından duraklatma menüsüne taşındı
+        jr = put(PButton("wood", "book", "Günlük", 10, 34, show_text=False),
+                 (318, 331, 60, 60) if not client else (384, 331, 60, 60))
+        jr.bind(on_release=lambda *a: self._run(later(lambda: screen.open_panel(
+            __import__("ui.journal", fromlist=["JournalPanel"]).JournalPanel(screen)))))
+        self.btn_journal = jr
         # ---- sol: Arkadaşını Davet Et (Wi-Fi) [+ Bluetooth / Sohbet]
         from game.net.session import mp_allowed
         if client:                       # misafir: boşluk kalmasın, iki satır da dolu
-            b = put(PButton("wood", "chat", "Sohbet", 25, 38, align="left"), (38, 331, 406, 60))
+            b = put(PButton("wood", "chat", "Sohbet", 25, 38, align="left"), (38, 331, 340, 60))
             b.bind(on_release=lambda *a: self._run(later(screen.open_chat)))
             sess_ = getattr(g, "session", None)
             host = ((getattr(sess_, "welcome", None) or {}).get("host") or "Host")

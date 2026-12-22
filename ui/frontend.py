@@ -1070,15 +1070,15 @@ class OptionsPanel(SidePanel):
             add(self._choice("Dokunmatik çubuk", "touch_style", (("normal", "Normal"), ("classic", "Klasik (sabit)"),
                                                                 ("dpad", "Yön tuşları")),
                              "target"))
-            add(self._toggle("Kullan ayrı düğme", "split_use", "hand"))
-            add(self._toggle("Kaçın ayrı düğme", "split_dodge", "dash"))
             add(note("Yön tuşları: sabit dört ok (ve aralarındaki çaprazlar); basılı tuttuğun yöne yürürsün. "
                      "Klasik çubuk yerinde durur ve yalnızca çubuğa dokununca çalışır. Çubuğun ortasına basılı "
                      "tutmak koşuyu açar, tekrar basılı tutmak yürümeye döner; sona kadar sürüklemek de koşturur. "
-                     "Vur / Topla / Kullan tek düğmedir ve öndeki hedefe göre değişir. Savun düğmesine bir kez "
-                     "dokunmak ya da basılı tutmak savunur, iki kez hızlı dokunmak kaçınır."))
+                     "Eylem düğmesi tektir: elindeki eşyaya ve öndeki hedefe göre vurur, toplar, yer, içer ya da "
+                     "yerleştirir. Kalkan takılıyken saldırıları kendiliğinden karşılar. Çubuğu bir yöne hızlıca "
+                     "iki kez itmek o yöne yuvarlanır. Günlük, Duraklat menüsündedir."))
             add(self._slider("Tuş boyutu", "button_scale", 0.7, 1.5, "layout", fmt=lambda v: "%%%d" % (v * 100)))
             add(self._toggle("Sol el düzeni", "left_handed", "hand"))
+            add(self._toggle("İnşa düğmesi", "show_build", "build"))      # v1.0.0.3.6: görünür ya da hiç yok
             row = BoxLayout(spacing=dp(6))
             ed = IconButton("layout", "Tuş yerleşimini düzenle", kind="green")
             ed.bind(on_release=lambda *a: self._edit())
@@ -1087,10 +1087,6 @@ class OptionsPanel(SidePanel):
             row.add_widget(ed)
             row.add_widget(rs)
             add(setting_row("Yerleşim", row, "layout", height=54))
-            cb = IconButton("swords", "Savaş Düğmeleri", kind="green", size_hint_y=None, height=dp(52))
-            cb.search_text = "savaş düğmeleri büyü iksir hedef özel saldırı yuvarlan"      # v1.1.0 savaş kontrolleri
-            cb.bind(on_release=lambda *a: self._combat_setup())
-            add(cb)
             from ui.hud2 import HIDEABLE, EDIT_NAMES
             head = Label(text="Ekranda göster", color=GOLD, bold=True, size_hint_y=None, height=dp(24))
             add(head)
@@ -1199,6 +1195,9 @@ class OptionsPanel(SidePanel):
         add(self._grid_choice("Arayüz teması", "ui_theme", UI_THEMES, "layout", 4, ui,
                               lambda v: app.set_setting("ui_theme", v)))
         add(self._grid_choice("Oyun içi doku (tarz)", "texture_pack", TEXTURE_STYLES, "map", 4, st, set_style))
+        add(self._grid_choice("Arayüz sesleri", "ui_sounds", [("on", "Açık"), ("off", "Kapalı")], "sound", 2,
+                              "on" if app.settings.get("ui_sounds", True) else "off",
+                              lambda v: app.set_setting("ui_sounds", v == "on")))
         add(self._grid_choice("Doku çözünürlüğü", "texture_res", RESOLUTIONS, "grid4", 5, rs, set_res))
         add(Label(text="Doku paketi; eşyalar, canlılar, bitkiler, yapılar ve inşa ettiklerinin hepsine uygulanır. "
                        "32×32 ve üstünde zemin karoları 16×16 kalır (telefon belleği ve akıcılık).",
@@ -1211,6 +1210,7 @@ class OptionsPanel(SidePanel):
         st, rs = split_pack(s.get("texture_pack", "dogal"))
         ui = s.get("ui_theme", "klasik")
         cur = {"texture_pack": st, "texture_res": rs, "ui_theme": ui,
+               "ui_sounds": "on" if s.get("ui_sounds", True) else "off",
                "combo": next((c[0] for c in COMBOS if c[2] == ui and pack_name(c[3], c[4]) == pack_name(st, rs)),
                              None)}
         for key, v in cur.items():

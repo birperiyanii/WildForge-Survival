@@ -1,6 +1,27 @@
 # Değişiklik Günlüğü
 
 ## v1.0.0.3.6 — Sıvılar, biyom ayrıntıları, istasyonların kendi üretimi, PDF eksikleri
+
+### Ek istekler (sonradan)
+- Sığ suda boğulma ve nefes baloncukları; derin suda nefes azalır, bitince can gider.
+- Sağlık durumu penceresinde Mana ve Zırh kartları; zırh giyince sağ üstte zırh barı (dayanıklılık).
+- Kalıcı artış veren 5 takı (can, açlık, susuzluk, hız, mana) ve suda sınırsız nefes veren Deniz Nefesi Bilekliği.
+- Hile seçenekleri yalnız dünya kurulurken çıkıyor; Yaratıcı modda gösterilmiyor.
+- Fantezi doku paketi (672 ikon) ve Fantezi arayüz teması; 59 arayüz simgesi, gösterge çerçevesi, arayüz sesleri.
+  Klasik ve öteki paketler Ayarlar > Görünüm'de seçilebilir.
+- Paketlerden 65 yeni nesne (av parçaları, deniz ürünleri, yiyecekler, araçlar, silahlar, değerli eserler,
+  asma kilit). Liste: docs/VARLIK_PAKETLERI.md.
+- Fantezi efektleri, seviye atlama kanadı, köylü portreleri.
+- Harita kalıcı düzende: solda büyük harita, sağda pusula, yakınlaştırma ve dokunulabilir işaret listesi, altta tek
+  sıra düğme. İşaretler simgeli. İki parmakla ve fare tekerleğiyle yakınlaştırma; en geniş bakış 0,5×.
+  Keşfedilen her yer haritada kalır (eskiden en yakın 500 bölge çiziliyordu). Düzen test_v1036 ile korunur.
+- Gerçekliği Değiştir duraklatma menüsünde yalnız Yaratıcı modda ya da dünya kurulurken hile açıldıysa görünür.
+- Oyun ekranı sadeleşti: tek eylem düğmesi elindeki eşyaya göre vurur, kazar, toplar, yer, içer, yerleştirir.
+  Savun, Yuvarlan, Özel, İksir, Hedef, Büyü ve 4 büyü yuvası düğmeleri ile Ayarlar'daki ayrı Kullan/Kaçın düğmeleri
+  kalktı. Kaçmak için çubuk bir yöne hızlıca iki kez itilir. Kalkan takılıyken saldırıları kendiliğinden karşılar,
+  karakter aynı anda saldırmaya devam eder.
+- Günlük düğmesi Duraklat menüsüne taşındı. İnşa düğmesi inşa çubuğunu açar, çubuktaki İnşa düğmesi kapatır;
+  Ayarlar > Kontroller > İnşa düğmesi ile tamamen gizlenebilir.
 - Sıvılar (su, bataklık, lav, zehirli su): sığ/orta/derin bölgeler, şeffaflık, yumuşak kıyı köpüğü; içine girilir,
   her birinde hız ve etki farklı (yüzme ve boğulma, lav yanığı, zehirlenme). Nehirlerde akıntı yönü.
 - Her istasyon kendi kuyruğu ve çıktı bölmesiyle çalışır; oyuncu başındaysa ürün çantaya, değilse istasyonda bekler.

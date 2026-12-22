@@ -677,7 +677,15 @@ class CreativeMixin:
 
     # ------------------------------------------------------------ v1.0.0.3.4 Gerçekliği değiştir (her mod)
     def reality_allowed(self):
-        return self.mode != "brutal" and not getattr(self, "is_client", False) and not getattr(self, "ghost", False)
+        """v1.0.0.3.6 (kullanıcı): Gerçekliği Değiştir yalnız Yaratıcı modda ya da dünya oluşturulurken hileler
+        açıldıysa görünür. Öteki dünyalarda duraklatma menüsünde gösterilmez."""
+        if self.mode == "brutal" or getattr(self, "is_client", False) or getattr(self, "ghost", False):
+            return False
+        if self.mode == "creative" or self.rules.get("creative"):
+            return True
+        from .modes import CHEAT_KEYS
+        opts = getattr(self, "options", None) or {}
+        return any(bool(opts.get(k)) for k in CHEAT_KEYS)
 
     def reality_set_spawn(self):
         """Dünya doğma noktası oyuncunun bulunduğu yere taşınır (yatak doğma noktası bırakılır)."""

@@ -42,6 +42,17 @@ def brand(name):
     return os.path.join(BRAND_DIR, name + ".png")
 
 
+def _ui_click(kind="click"):
+    """v1.0.0.3.6: düğme sesi (uygulama yoksa ya da test ortamında sessiz)."""
+    try:
+        from kivy.app import App
+        app = App.get_running_app()
+        if app is not None and hasattr(app, "play_ui"):
+            app.play_ui(kind)
+    except Exception:
+        pass
+
+
 def title(text, size=26, **kw):
     kw.setdefault("size_hint_y", None)
     kw.setdefault("height", dp(size * 1.7))
@@ -133,6 +144,7 @@ class IconButton(ButtonBehavior, Widget):
 
     def on_release(self):
         self.held = False
+        _ui_click()
 
     def on_touch_up(self, t):
         if t.grab_current is self:

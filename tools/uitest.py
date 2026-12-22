@@ -109,6 +109,16 @@ class Tester(main.WildForgeApp):
         t.touch_up()
         return t
 
+    def open_journal(self, gs):
+        """v1.0.0.3.6: Günlük duraklatma menüsünde: Duraklat > Günlük."""
+        yield from self.T(gs.btn_pause)
+        yield 0.6
+        pm = modal()
+        jb = getattr(pm, "btn_journal", None) if pm is not None else None
+        if jb is not None:
+            yield from self.T(jb)
+            yield 0.6
+
     def T(self, w):
         """Kaydırılabilir listedeyse önce görünür yere kaydır (bir kare bekle), sonra dokun."""
         from kivy.uix.scrollview import ScrollView
@@ -250,36 +260,8 @@ class Tester(main.WildForgeApp):
         yield from self.T(gs.btn_act)
         yield 0.3
         self.ok("Eylem düğmesine tek dokunuş çökme yok", True)
-        calls = []
-        orig = g.dodge
-        g.dodge = lambda *a: calls.append(a)
-        for _k in range(3):                      # açık bir bildirim penceresi dokunuşu yutmasın
-            m_ = modal()
-            if m_ is None:
-                break
-            m_.dismiss()
-            yield 0.3
-        yield 0.4
-        presses = []
-        cb_ = lambda *a: presses.append(1)
-        gs.btn_block.bind(on_press=cb_)
-        self.tap(gs.btn_block)
-        self.tap(gs.btn_block)
-        yield 0.2
-        gs.btn_block.unbind(on_press=cb_)
-        g.dodge = orig
-        cxy = gs.btn_block.to_window(*gs.btn_block.center)
-        top_ = []
-        def _walk(w_):
-            for c_ in w_.children:
-                if c_.collide_point(*c_.to_widget(*cxy)) and c_.opacity > 0:
-                    top_.append(c_.__class__.__name__ + ":" + str(getattr(c_, "text", ""))[:12])
-                    break
-        _walk(gs.root)
-        self.ok("Savun düğmesine çift dokunuş = kaçın", len(calls) == 1,
-                "dodge=%d press=%d dis=%s par=%s top=%s win=%s" % (
-                    len(calls), len(presses), gs.btn_block.disabled, gs.btn_block.parent.__class__.__name__, top_,
-                    [c_.__class__.__name__ for c_ in Window.children]))
+        # v1.0.0.3.6: Savun ve Kaçın düğmeleri yok; kalkan kendiliğinden savunur, kaçış joystick'le
+        self.ok("v1.0.0.3.6: Savun düğmesi oyun ekranında yok", gs.btn_block.opacity == 0 and gs.btn_block.disabled)
         self.shot("v1034_hud")
         self.ok("HUD: mana satırı var", "mana" in gs.stats.ROWS)
         # ---- sabit çubuk
@@ -294,12 +276,26 @@ class Tester(main.WildForgeApp):
         far.touch_up()
         self.set_setting("touch_style", "normal")
         gs.apply_settings()
-        # ---- Gerçekliği Değiştir
+        # ---- Gerçekliği Değiştir (v1.0.0.3.6: yalnız Yaratıcı ya da hileyle kurulan dünyada)
+        ki0 = g.options.get("keep_inventory")
+        cr0 = g.options.get("corpse_recover")
+        g.options["keep_inventory"] = False
+        g.options["corpse_recover"] = False
+        yield from self.T(gs.btn_pause)
+        yield 0.6
+        pm = modal()
+        self.ok("Hilesiz dünyada Duraklat: Gerçekliği Değiştir yok", pm is not None and
+                getattr(pm, "btn_reality", None) is None, "mod=%s yaratıcı=%s pm=%s" % (
+                    g.mode, g.rules.get("creative"), type(pm).__name__))
+        if pm is not None:
+            pm.dismiss()
+        yield 0.4
+        g.options["keep_inventory"] = True
         yield from self.T(gs.btn_pause)
         yield 0.6
         pm = modal()
         rb = getattr(pm, "btn_reality", None)
-        self.ok("Duraklat: Gerçekliği Değiştir düğmesi var", rb is not None)
+        self.ok("Hileyle kurulan dünyada Duraklat: Gerçekliği Değiştir var", rb is not None)
         self.shot("v1034_pause")
         if rb is not None:
             yield from self.T(rb)
@@ -347,6 +343,8 @@ class Tester(main.WildForgeApp):
                 yield from self.T(find(rp, text="Kapat"))
                 yield 0.5
                 self.ok("Gerçekliği Değiştir > Kapat", modal() is None)
+        g.options["keep_inventory"] = ki0
+        g.options["corpse_recover"] = cr0
         # ---- Yetenek ağacı
         g.add_xp(60)
         yield from self.T(gs.btn_pause)
@@ -586,9 +584,11 @@ class Tester(main.WildForgeApp):
         self.ok("Referans: 1 Bırak bir eşya bıraktı", inv.count("stone") == c0 - 1)
         # Hepsini Bırak
         ip.sel = next(i for i, s_ in enumerate(inv.slots) if s_ and s_[0] == "stone")
+        c0, n_sel, i_sel = inv.count("stone"), inv.slots[ip.sel][1], ip.sel
         yield from self.T(ip.btn_drop_all)
         yield 0.3
-        self.ok("Referans: Hepsini Bırak yığını bıraktı", inv.count("stone") == 0)
+        self.ok("Referans: Hepsini Bırak yığını bıraktı", inv.slots[i_sel] is None and inv.count("stone") <= c0 - n_sel,
+                "%d/%d" % (inv.count("stone"), c0))
         # Kullan
         g.player.hunger = 40
         ip.sel = next(i for i, s_ in enumerate(inv.slots) if s_ and s_[0] == "berry")
@@ -944,7 +944,7 @@ class Tester(main.WildForgeApp):
                     yield 0.6
                     self.ok("Ayarlar > Doku çözünürlüğü 16×16", self.sprites.pack == "dogal")
                 self.ok("Ayarlar > Birleşik mod ve Arayüz teması seçenekleri",
-                        len(p.choice_btns.get("combo", {})) == 12 and len(p.choice_btns.get("ui_theme", {})) == 11)
+                        len(p.choice_btns.get("combo", {})) == 13 and len(p.choice_btns.get("ui_theme", {})) == 12)   # v1.0.0.3.6 +Fantezi
                 if sv_ is not None:
                     sv_.scroll_y = 1
                     yield 0.3
@@ -970,13 +970,26 @@ class Tester(main.WildForgeApp):
             yield 0.2
             yield from self.T(p.tab_btns["controls"])
             yield 0.4
-            b = find(p, contains="Günlük:")
+            b = find(p, contains="Koordinatlar:")
             yield from self.T(b)
             yield 0.4
-            self.ok("Ayarlar > Kontroller > Günlük gizle", "journal" in (self.settings["hud_hidden"] or []))
-            yield from self.T(find(p, contains="Günlük:"))
+            self.ok("Ayarlar > Kontroller > Koordinatlar gizle", "coords" in (self.settings["hud_hidden"] or []))
+            yield from self.T(find(p, contains="Koordinatlar:"))
             yield 0.4
-            self.ok("Ayarlar > Kontroller > Günlük göster", "journal" not in (self.settings["hud_hidden"] or []))
+            self.ok("Ayarlar > Kontroller > Koordinatlar göster", "coords" not in (self.settings["hud_hidden"] or []))
+            self.ok("Ayarlar > Kontroller: Günlük ve savaş düğmeleri listede yok",
+                    find(p, contains="Günlük:") is None and find(p, contains="Savun:") is None)
+            rb_ = find(p, text="İnşa düğmesi")
+            if rb_ is not None:
+                bb_ = [c for c in rb_.parent.children if getattr(c, "text", "") in ("Açık", "Kapalı")][0]
+                yield from self.T(bb_)
+                yield 0.3
+                self.ok("Ayarlar > Kontroller > İnşa düğmesi gizle", self.settings["show_build"] is False)
+                yield from self.T(bb_)
+                yield 0.3
+                self.ok("Ayarlar > Kontroller > İnşa düğmesi göster", self.settings["show_build"] is True)
+            else:
+                self.ok("Ayarlar > Kontroller > İnşa düğmesi satırı var", False)
             row = find(p, text="Sol el düzeni").parent
             btn = [c for c in row.children if getattr(c, "text", "") in ("Açık", "Kapalı")][0]
             yield from self.T(btn)
@@ -1129,7 +1142,7 @@ class Tester(main.WildForgeApp):
                     yield 0.5
                     self.ok("Harita > Kapat", modal() is None)
                 yield 0.4
-                yield from self.T(gs.btn_journal)
+                yield from self.open_journal(gs)
                 yield 1.0
                 jm_ = modal()
                 self.ok("Günlük açıldı", jm_ is not None and jm_.__class__.__name__ == "JournalPanel")
@@ -1304,8 +1317,7 @@ class Tester(main.WildForgeApp):
             yield 0.5
         self.ok("Pencere kapandı", modal() is None and gs.panel is None)
         # ---------------- üst tuşlar
-        for btn, cls, name in ((gs.btn_journal, "JournalPanel", "Günlük"),
-                               (gs.minimap, "MapPanel", "Mini harita"), (gs.btn_pause, "PauseMenu", "Duraklat"),
+        for btn, cls, name in ((gs.minimap, "MapPanel", "Mini harita"), (gs.btn_pause, "PauseMenu", "Duraklat"),
                                (gs.cond_btn, "HealthPanel", "Durum")):
             yield from self.T(btn)
             yield 0.7
@@ -1430,9 +1442,18 @@ class Tester(main.WildForgeApp):
                 pass
             yield from self.T(bb.b_rm)
             yield 0.2
-            yield from self.T(find(bb, text="Çık"))
+            yield from self.T(find(bb, text="İnşa"))
             yield 0.4
-            self.ok("İnşa > Çık", g.build is None and gs.build_bar.parent is None)
+            self.ok("İnşa > İnşa (tekrar dokununca kapanır)", g.build is None and gs.build_bar.parent is None)
+            # v1.0.0.3.6: Ayarlar'dan İnşa düğmesi gizli / görünür
+            gs.app.set_setting("show_build", False)
+            gs.apply_settings()
+            yield 0.2
+            self.ok("Ayar: İnşa düğmesi gizli (hiç yokmuş gibi)", gs.btn_build.parent is None)
+            gs.app.set_setting("show_build", True)
+            gs.apply_settings()
+            yield 0.2
+            self.ok("Ayar: İnşa düğmesi yeniden görünür", gs.btn_build.parent is gs.hotbar_box)
         # ---------------- vur / kullan / savun / kaçın
         p.dir, p.facing = "up", (0.0, 1.0)
         tx, ty = g.front_tile()
@@ -1448,25 +1469,23 @@ class Tester(main.WildForgeApp):
         inv.slots[1] = ["cooked_meat", 2]
         g.hotbar_index = 1
         p.hunger = 40
-        yield from self.T(gs.btn_use)
         yield 0.3
-        self.ok("Kullan tuşu > yemek", p.hunger > 40)
+        yield from self.T(gs.btn_act)
+        yield 0.3
+        self.ok("Tek eylem düğmesi > yemek", p.hunger > 40)
         g.hotbar_index = 2
         yield from self.T(gs.hotbar[2])
         yield 0.2
         inv.slots[2] = ["steel_shield", 1, 120]
         g.equip(2)
-        t = self.tap(gs.btn_block, hold=True)
-        yield 0.3
-        blk = g.blocking
-        t.touch_up()
-        yield 0.3
-        self.ok("Savun basılı tut > savunma", blk and not g.blocking)
-        g.health.stamina = 100
-        g.dodge_cd = 0
-        yield from self.T(gs.btn_dodge)
         yield 0.2
-        self.ok("Kaçın tuşu", g.dodge_cd > 0)
+        d_ = g.mitigate_damage(20.0, "Kurt")
+        sh_ = g.equipment.get("offhand")
+        g.equipment["offhand"] = None
+        d0_ = g.mitigate_damage(20.0, "Kurt")
+        g.equipment["offhand"] = sh_
+        self.ok("Kalkan takılıyken kendiliğinden savunma (düğmesiz)", sh_ is not None and d_ < d0_ and not g.blocking,
+                "%.1f / %.1f" % (d_, d0_))
         # ---------------- yön çubuğu
         joy = gs.joy
         hx, hy = joy._home()
@@ -1533,15 +1552,15 @@ class Tester(main.WildForgeApp):
         ed = gs.edit
         self.ok("Tuş yerleşimi düzenleyici açıldı", ed is not None)
         if ed is not None:
-            mk = ed.marks["journal"][0]
+            mk = ed.marks["coords"][0]
             yield from self.T(mk)
             yield 0.2
             yield from self.T(find(ed, text="Büyüt"))
             yield 0.3
-            self.ok("Düzenleyici > seç + Büyüt", ed.layout["journal"][2] > 1.0)
+            self.ok("Düzenleyici > seç + Büyüt", ed.layout["coords"][2] > 1.0)
             yield from self.T(find(ed, text="Gizle/Göster"))
             yield 0.3
-            self.ok("Düzenleyici > Gizle", "journal" in self.settings["hud_hidden"])
+            self.ok("Düzenleyici > Gizle", "coords" in self.settings["hud_hidden"])
             yield from self.T(find(ed, text="Gizle/Göster"))
             yield 0.3
             bm = ed.marks["buildbar"][0]                       # v1.0.0 inşa çubuğu yer ve boyut
@@ -1563,12 +1582,13 @@ class Tester(main.WildForgeApp):
                 pass
             yield from self.T(find(ed, text="Kaydet"))
             yield 0.5
-            self.ok("Düzenleyici > Kaydet", gs.edit is None and self.settings["layout"]["journal"][2] > 1.0)
+            self.ok("Düzenleyici > Kaydet", gs.edit is None and self.settings["layout"]["coords"][2] > 1.0)
             self.ok("İnşa çubuğu düzeni kaydedildi", self.settings["layout"]["buildbar"][2] < 1.0)
         # gizlenen öğe gerçekten kaybolur
-        self.set_setting("hud_hidden", ["journal"])
+        self.set_setting("hud_hidden", ["coords"])
         yield 0.3
-        self.ok("Gizlenen öğe ekranda görünmüyor", gs.btn_journal.opacity == 0 and gs.btn_journal.disabled)
+        self.ok("Gizlenen öğe ekranda görünmüyor", gs.coord_plate.opacity == 0)
+        self.ok("Günlük düğmesi oyun ekranında yok (duraklatmada)", gs.btn_journal.opacity == 0 and gs.btn_journal.disabled)
         self.set_setting("hud_hidden", [])
         yield 0.3
         # ---------------- v0.4.1: çift dokunuş süzgeci (Android'de dokunmatik + fare benzetimi)
@@ -1625,7 +1645,7 @@ class Tester(main.WildForgeApp):
         self.set_setting("text_scale", 1.4)
         yield 0.4
         self.ok("Yazı boyutu %140 > tuş yazıları büyüdü", gs.btn_act.lbl.font_size > f0 * 1.2)
-        yield from self.T(gs.btn_journal)
+        yield from self.open_journal(gs)
         yield 0.7
         jm = modal()
         big = find(jm, cls=__import__("kivy.uix.label", fromlist=["Label"]).Label) if jm else None
@@ -1914,7 +1934,7 @@ class Tester(main.WildForgeApp):
         yield from close_modal()
         yield 0.5
         # günlük görevler sekmesi ve harita noktaları
-        yield from self.T(gs.btn_journal)
+        yield from self.open_journal(gs)
         yield 0.7
         jm = modal()
         if jm is not None:
@@ -2224,7 +2244,7 @@ class Tester(main.WildForgeApp):
             yield 0.4
             self.ok("Eylem tuşu > kamp toplandı", inv.count("camp_kit") >= 1 and fl["id"] not in g.world.objects)
         # ---- günlük sekmeleri
-        yield from self.T(gs.btn_journal)
+        yield from self.open_journal(gs)
         yield 0.7
         jm = modal()
         if jm is not None:
@@ -2505,18 +2525,9 @@ class Tester(main.WildForgeApp):
                     yield 0.5
                     self.ok("Büyü Kitabı sekme değişti", sb.tab == keys[1])
             yield from close()
-        # Savaş düğmeleri: İksir, Hedef, büyü yuvası
+        # v1.0.0.3.6 (kullanıcı): savaş düğmeleri ve büyü yuvaları yok; ekranda tek eylem düğmesi
         cc = gs.combat_controls
-        for bid in ("potion", "target", "special", "roll", "spell"):
-            b = cc.btns.get(bid)
-            n0 = self.guard.n
-            yield from self.T(b)
-            yield 0.4
-            self.ok("v1.1.0 savaş düğmesi: %s" % bid, b is not None and self.guard.n == n0)
-        if cc.slot_btns:
-            yield from self.T(cc.slot_btns[0])
-            yield 0.3
-            self.ok("v1.1.0 büyü yuvası 1", True)
+        self.ok("Ekranda savaş düğmesi ve büyü yuvası yok", not cc.btns and not cc.slot_btns)
         yield from close()
         # Çanta: Filtre ve Ayrıntı
         inv = main.InventoryPanel(gs)
@@ -2560,25 +2571,15 @@ class Tester(main.WildForgeApp):
             yield 0.5
             self.ok("v1.0.0 Vinç > Halatı onar", CRm.ensure_data(cr)["wear"] < CRm.MAX_WEAR)
             yield from close()
-        # Ayarlar > Dokunmatik > Savaş Düğmeleri
+        # Ayarlar > Dokunmatik: v1.0.0.3.6'da Savaş Düğmeleri ve ayrı Kullan/Kaçın seçenekleri yok
         from ui.frontend import OptionsPanel
         op = OptionsPanel(self)
         op.open()
         yield 0.6
         op.show("controls")
         yield 0.6
-        yield from self.T(find(op, contains="Savaş Düğmeleri"))
-        yield 0.8
-        self.ok("Ayarlar > Savaş Düğmeleri", opened("CombatControlsSetup"))
-        if opened("CombatControlsSetup"):
-            su = modal()
-            before = dict(su.cfg["show"])
-            yield from self.T(find(su, text="Kapalı"))
-            yield 0.5
-            self.ok("Savaş Düğmeleri > aç/kapat", su.cfg["show"] != before)
-            su._set("show", next(k for k in before if su.cfg["show"][k] != before[k]))
-            su.dismiss()
-            yield 0.4
+        self.ok("Ayarlar > Dokunmatik: Savaş Düğmeleri ve ayrı düğme seçenekleri kalktı",
+                find(op, contains="Savaş Düğmeleri") is None and find(op, contains="ayrı düğme") is None)
         op = modal()
         if op is not None and op.__class__.__name__ == "OptionsPanel":
             op.show("perf")
@@ -2791,9 +2792,9 @@ class Tester(main.WildForgeApp):
             self.ok("Böcek Ağı tarifi seçildi", br.sel == rid, str(br.sel))
             w0 = inv.count("wood")
             yield from self.T(br.btn_make)
-            yield 0.4
+            yield 0.1                              # iş 2 sn sürer: uzun beklemede bitip kuyruktan çıkabilir
             self.ok("Üret > masanın KENDİ kuyruğuna girdi", len(g.station_queue(wb)) == 1 and not g.craft_queue,
-                    "q=%s cq=%s st=%s n=%s sobj=%s msg=%s" % (g.station_queue(wb), g.craft_queue,
+                    "cr=%s q=%s cq=%s st=%s n=%s sobj=%s msg=%s" % (g.rules.get("creative"), g.station_queue(wb), g.craft_queue,
                                                        g.station_status(wb, rid), br.craft_count,
                                                        cp.sobj is wb, [m[0] for m in g.messages]))
             shot("station_queue")
@@ -2888,6 +2889,121 @@ class Tester(main.WildForgeApp):
         g.health.conditions.clear()
         p.health = p.max_health
         yield 0.3
+        yield from self.v1036_extra(gs, g, shot, tx0, ty0)
+
+    def v1036_extra(self, gs, g, shot, tx0, ty0):
+        """Ek istekler: nefes, zırh barı, Sağlık Durumu kartları, paket araçları (Kullan düğmesi), asma kilit."""
+        from game.biomes import GRASS, DEEP
+        p, inv, w = g.player, g.inventory, g.world
+        for i in range(len(inv.slots)):
+            inv.slots[i] = None
+        # ---- zırh barı: zırh giyince görünür
+        for it in ("iron_helmet", "iron_chest"):
+            inv.add(it, 1)
+            g.equip(next(i for i, s_ in enumerate(inv.slots) if s_ and s_[0] == it))
+        yield 0.6
+        self.ok("Zırh giyildi > sağ üstte zırh barı göründü", gs.armor_bar.opacity == 1 and gs.armor_bar.width > 0)
+        # ---- Sağlık Durumu: Mana ve Zırh kartları
+        yield from self.T(gs.cond_btn)
+        yield 0.6
+        hp_ = modal()
+        txt = " ".join(getattr(c, "text", "") or "" for c in walk(hp_)) if hp_ is not None else ""
+        self.ok("Durum düğmesi > Sağlık Durumu (Mana ve Zırh kartı)", hp_ is not None and "Mana" in txt and "Zırh" in txt,
+                txt[:120])
+        shot("health_cards")
+        c = find(hp_, text="Kapat") if hp_ is not None else None
+        if c is not None:
+            yield from self.T(c)
+        elif hp_ is not None:
+            hp_.dismiss()
+        yield 0.4
+        # ---- nefes: derin suda azalır
+        for xx in range(tx0 + 2, tx0 + 9):
+            for yy in range(ty0 - 3, ty0 + 4):
+                w.set_tile(xx, yy, DEEP)
+        p.x, p.y = (tx0 + 5.5) * TILE, (ty0 + 0.5) * TILE
+        p.invuln = 99
+        for _ in range(8):
+            yield 0.25
+        self.ok("Derin suda nefes azalıyor (baloncuklar)", getattr(p, "breath", 100) < 99, str(getattr(p, "breath", None)))
+        shot("breath")
+        for xx in range(tx0 + 2, tx0 + 9):
+            for yy in range(ty0 - 3, ty0 + 4):
+                w.set_tile(xx, yy, GRASS)
+        p.x, p.y = (tx0 + 0.5) * TILE, (ty0 + 0.5) * TILE
+        p.dir, p.facing, p.action_cd = "right", (1.0, 0.0), 0
+        yield 0.6
+        # ---- paket araçları Kullan düğmesiyle
+        inv.add("telescope", 1)
+        g.hotbar_index = next(i for i, s_ in enumerate(inv.slots) if s_ and s_[0] == "telescope")
+        n0 = len(w.explored)
+        yield from self.T(gs.btn_use)
+        yield 0.3
+        self.ok("Dürbün + Kullan > haritada alan açıldı", len(w.explored) > n0)
+        inv.add("grappling_hook", 1)
+        g.hotbar_index = next(i for i, s_ in enumerate(inv.slots) if s_ and s_[0] == "grappling_hook")
+        x0 = p.x
+        yield from self.T(gs.btn_use)
+        yield 0.3
+        self.ok("Kancalı Halat + Kullan > ileri çekildi", p.x - x0 > 2 * TILE, "%.0f" % (p.x - x0))
+        p.x, p.y = (tx0 + 0.5) * TILE, (ty0 + 0.5) * TILE
+        inv.add("gold_sack", 1)
+        g.hotbar_index = next(i for i, s_ in enumerate(inv.slots) if s_ and s_[0] == "gold_sack")
+        c0 = inv.count("coin")
+        yield from self.T(gs.btn_use)
+        yield 0.3
+        self.ok("Altın Kesesi + Kullan > sikkeler çantada", inv.count("coin") >= c0 + 15)
+        # ---- asma kilit
+        ch = w.place("chest", tx0 + 1, ty0)
+        inv.add("padlock", 1)
+        g.hotbar_index = next(i for i, s_ in enumerate(inv.slots) if s_ and s_[0] == "padlock")
+        yield from self.T(gs.btn_use)
+        yield 0.3
+        self.ok("Asma Kilit + Kullan > sandık kilitlendi, anahtar çantada", ch.get("lock") and inv.count("chest_key") == 1)
+        inv.remove("chest_key", 1)
+        g.hotbar_index = next((i for i, s_ in enumerate(inv.slots) if not s_), 0)
+        yield from self.T(gs.btn_act)
+        yield 0.5
+        self.ok("Anahtarsız > kilitli sandık açılmadı", g.open_chest is None and modal() is None)
+        inv.add("chest_key", 1)
+        p.action_cd = 0
+        yield from self.T(gs.btn_act)
+        yield 0.6
+        self.ok("Anahtarla > sandık açıldı", g.open_chest is ch or modal() is not None)
+        shot("chest_unlocked")
+        m = modal()
+        if m is not None:
+            m.dismiss()
+        g.open_chest = None
+        yield 0.4
+        w.remove_object(ch)
+        # ---- asa eldeyken tek eylem düğmesi 1. hızlı yuvadaki büyüyü yapar (Büyü düğmesi yok)
+        for i in range(len(inv.slots)):
+            inv.slots[i] = None
+        inv.slots[0] = ["crystal_staff", 1, 200]
+        g.hotbar_index = 0
+        g.spellbook["known"]["fireball"] = max(1.0, g.spellbook["known"].get("fireball", 0))
+        g.spellbook["slots"][0] = "fireball"
+        g.spellbook["cds"].clear()
+        p.mana = p.max_mana
+        p.action_cd = 0
+        m0 = p.mana
+        yield from self.T(gs.btn_act)
+        yield 0.4
+        self.ok("Asa + tek eylem düğmesi > 1. yuvadaki büyü (mana düştü)", p.mana < m0, "%.0f>%.0f" % (m0, p.mana))
+        shot("staff_cast")
+        inv.slots[0] = None
+                # ---- çubuğu bir yöne hızlıca iki kez itmek = yuvarlanma
+        g.dodge_cd = 0
+        g.health.stamina = 100.0
+        for vec in ((0.0, 0.0), (1.0, 0.0), (0.0, 0.0), (1.0, 0.0)):
+            gs.joy.vec = vec
+            yield 0.05
+        gs.joy.vec = (0.0, 0.0)
+        yield 0.1
+        self.ok("Çubuğu iki kez hızlıca itmek > yuvarlandı", g.dodge_cd > 0, str(g.dodge_cd))
+        p.invuln = 0
+        yield 0.2
 
 
 if __name__ == "__main__":

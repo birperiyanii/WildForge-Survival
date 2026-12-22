@@ -234,6 +234,8 @@ class Stage4to9(unittest.TestCase):
 
     def test_reality(self):
         g = self.g()
+        self.assertFalse(g.reality_allowed())               # v1.0.0.3.6: hile açılmadıysa yok
+        g.options["keep_inventory"] = True                  # dünya kurulurken hile açılmış gibi
         self.assertTrue(g.reality_allowed())
         g.reality_set_spawn()
         self.assertEqual(g.respawn_point(), g.custom_spawn)

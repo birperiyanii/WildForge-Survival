@@ -76,7 +76,7 @@ class EquipPanel(BasePanel):
                            "[b]Savunma:[/b] %.1f  (alınan hasar ×%.2f)\n"
                            "[b]Kalkan:[/b] %s\n[b]Direnç:[/b] %s\n[b]Hareket:[/b] %+d%%\n[b]İksirler:[/b] %s") % (
             st["damage"], st["crit"] * 100, st["cd"], g.defense(), 100.0 / (100 + 4 * g.defense()),
-            ("%%%d engelleme (Savun düğmesi)" % (ITEMS[sh[0]]["block"] * 100)) if sh else "yok",
+            ("%%%d engelleme (kendiliğinden)" % (ITEMS[sh[0]]["block"] * 100)) if sh else "yok",
             ", ".join(res) or "yok", g.move_bonus() * 100, ", ".join(buffs) or "yok")
         self.list.clear_widgets()
         for i, s in enumerate(g.inventory.slots):

@@ -1,0 +1,1841 @@
+{
+ "icons": {
+  "acorn": "raven",
+  "alpine_aster": "raven renk",
+  "alpine_grass": "raven",
+  "amethyst": "raven",
+  "amethyst_boots": "raven zırh",
+  "amethyst_chest": "raven zırh",
+  "amethyst_gloves": "raven zırh",
+  "amethyst_helmet": "raven zırh",
+  "amethyst_necklace": "raven",
+  "amethyst_pants": "raven zırh",
+  "ancient_coin": "16x16 Coin_Ancient",
+  "ancient_scroll": "raven",
+  "antidote": "16x16 Antidote_Vial",
+  "anvil": "raven",
+  "apple": "16x16 Apple_1",
+  "arcane_elixir": "raven iksir",
+  "arrow": "raven",
+  "ash": "raven",
+  "ash_lily": "raven renk",
+  "ash_stem": "raven boyalı",
+  "autumn_crocus": "raven renk",
+  "axe": "raven",
+  "baked_potato": "16x16 Potato",
+  "bamboo": "16x16 Bamboo_1",
+  "banana": "16x16 Banana",
+  "bandage": "16x16 Bandage",
+  "beans": "raven",
+  "berry": "raven",
+  "berry_jam": "raven",
+  "big_backpack": "16x16 Backpack_2",
+  "birch_wood": "raven kütük",
+  "blank_rune": "raven",
+  "blueberry": "raven",
+  "boiled_water": "16x16 Canteen_1",
+  "bolt": "raven",
+  "bone": "16x16 Bone",
+  "bone_arrow": "16x16 Arrow_2",
+  "bone_charm": "raven",
+  "bone_meal": "raven boyalı",
+  "bowl_milk": "16x16 Milk_1",
+  "bowl_water": "16x16 Water_Bottle",
+  "bread": "raven",
+  "brick": "16x16 Brick",
+  "broad_leaf": "raven",
+  "bronze_axe": "raven boyalı",
+  "bronze_boots": "raven zırh",
+  "bronze_chest": "raven zırh",
+  "bronze_dagger": "raven silah",
+  "bronze_dual_daggers": "raven silah",
+  "bronze_gloves": "raven zırh",
+  "bronze_hammer": "raven silah",
+  "bronze_hand_axe": "raven silah",
+  "bronze_heavy_sword": "raven silah",
+  "bronze_helmet": "raven zırh",
+  "bronze_ingot": "raven boyalı",
+  "bronze_light_hammer": "raven silah",
+  "bronze_long_spear": "raven silah",
+  "bronze_pants": "raven zırh",
+  "bronze_pickaxe": "raven boyalı",
+  "bronze_shield": "raven zırh",
+  "bronze_spear": "raven silah",
+  "bronze_sword": "raven silah",
+  "bronze_two_hand_axe": "raven silah",
+  "bronze_war_axe": "raven silah",
+  "burial_mask": "16x16 Mask_2",
+  "buttercup": "raven renk",
+  "cactus_flesh": "raven",
+  "cake": "16x16 Cake_1",
+  "campfire": "raven",
+  "canteen": "16x16 Canteen_2",
+  "carrot": "raven",
+  "cave_root": "raven",
+  "chain_link": "16x16 Chain_Link",
+  "cheese": "16x16 Cheese_1",
+  "cherry": "raven",
+  "chest": "16x16 Treasure_Chest_1",
+  "chest_key": "16x16 Key_2",
+  "claw": "16x16 Claw_1",
+  "claw_gloves": "16x16 Gauntlets_2",
+  "clay": "raven",
+  "cloth": "16x16 Fabric_1",
+  "club": "raven",
+  "coal": "16x16 Coal",
+  "coconut": "raven",
+  "coin": "16x16 Coin_1",
+  "composite_bow": "raven",
+  "cooked_crab": "raven",
+  "cooked_fish": "raven",
+  "cooked_meat": "raven",
+  "cooling_potion": "raven iksir",
+  "copper_boots": "raven zırh",
+  "copper_brooch": "raven",
+  "copper_chest": "raven zırh",
+  "copper_gloves": "raven zırh",
+  "copper_helmet": "raven zırh",
+  "copper_ingot": "raven boyalı",
+  "copper_ore": "16x16 Copper_Ore",
+  "copper_pants": "raven zırh",
+  "copper_ring": "raven",
+  "copper_shield": "raven zırh",
+  "coral": "raven",
+  "corn": "raven",
+  "cornflower": "raven renk",
+  "cotton": "16x16 Wool_Cluster_3",
+  "crab": "raven",
+  "croissant": "16x16 Croissant_1",
+  "crystal_alloy": "raven boyalı",
+  "crystal_arrow": "raven ok",
+  "crystal_boots": "raven zırh",
+  "crystal_chest": "raven zırh",
+  "crystal_dagger": "raven silah",
+  "crystal_dual_daggers": "raven silah",
+  "crystal_gloves": "raven zırh",
+  "crystal_hammer": "raven silah",
+  "crystal_hand_axe": "raven silah",
+  "crystal_heavy_sword": "raven silah",
+  "crystal_helmet": "raven zırh",
+  "crystal_light_hammer": "raven silah",
+  "crystal_long_spear": "raven silah",
+  "crystal_ore": "raven boyalı",
+  "crystal_pants": "raven zırh",
+  "crystal_shard": "raven",
+  "crystal_shield": "raven zırh",
+  "crystal_spear": "raven silah",
+  "crystal_staff": "raven silah",
+  "crystal_sword": "raven silah",
+  "crystal_two_hand_axe": "raven silah",
+  "crystal_war_axe": "raven silah",
+  "cure_potion": "raven iksir",
+  "desert_bloom": "raven renk",
+  "desert_cloak": "16x16 Cloak_Yellow_1",
+  "desert_scimitar": "raven boyalı",
+  "desert_shield": "raven zırh",
+  "desert_wrap": "raven",
+  "dew_necklace": "raven",
+  "diamond": "raven",
+  "diamond_boots": "raven zırh",
+  "diamond_chest": "raven zırh",
+  "diamond_gloves": "raven zırh",
+  "diamond_helmet": "raven zırh",
+  "diamond_pants": "raven zırh",
+  "diamond_ring": "raven",
+  "donut": "16x16 Donut",
+  "dry_leaves": "raven",
+  "dry_twig": "raven",
+  "edelweiss_flower": "16x16 Flower",
+  "egg": "16x16 Egg",
+  "elemental_bow": "raven",
+  "ember_fang": "raven",
+  "ember_pepper": "raven",
+  "ember_petal": "raven",
+  "ember_skewer": "raven",
+  "emerald": "raven",
+  "emerald_boots": "raven zırh",
+  "emerald_chest": "raven zırh",
+  "emerald_gloves": "raven zırh",
+  "emerald_helmet": "raven zırh",
+  "emerald_pants": "raven zırh",
+  "emerald_ring": "raven renk",
+  "endurance_potion": "raven iksir",
+  "explorer_amulet": "raven",
+  "explorer_compass": "16x16 Compass",
+  "explorer_jacket": "raven",
+  "fang": "16x16 Fang_1",
+  "fang_necklace": "16x16 Necklace_3",
+  "feather": "16x16 Feather",
+  "fern_frond": "raven",
+  "fiber": "raven",
+  "fine_rod": "raven",
+  "fire_arrow": "raven ok",
+  "fire_bolt": "raven ok",
+  "fire_shield": "raven zırh",
+  "fire_ward": "raven iksir",
+  "first_aid_kit": "16x16 First_Aid_Kit",
+  "fish_bait": "raven",
+  "fish_carp": "raven balık",
+  "fish_catfish": "raven balık",
+  "fish_clownfish": "raven balık",
+  "fish_cod": "raven balık",
+  "fish_coelacanth": "raven balık",
+  "fish_crystal_fish": "raven balık",
+  "fish_ghost_koi": "raven balık",
+  "fish_golden_carp": "raven balık",
+  "fish_icefish": "raven balık",
+  "fish_mudfish": "raven balık",
+  "fish_perch": "raven balık",
+  "fish_pie": "raven",
+  "fish_pike": "raven balık",
+  "fish_piranha": "raven balık",
+  "fish_salmon": "raven balık",
+  "fish_sardine": "raven balık",
+  "fish_tilapia": "raven balık",
+  "fish_trout": "raven balık",
+  "fishing_rod": "raven",
+  "flour": "raven",
+  "flower": "16x16 Flower",
+  "forest_pie": "raven",
+  "frost_bolt": "raven ok",
+  "frost_glaive": "raven",
+  "frost_shard_arrow": "raven ok",
+  "frost_shield": "raven zırh",
+  "frost_ward": "raven iksir",
+  "frozen_horn": "raven",
+  "full_canteen": "16x16 Canteen_1",
+  "gear": "16x16 Gear",
+  "glass": "16x16 Glass_Shard",
+  "glow_mushroom": "raven",
+  "glowcap": "raven",
+  "glowcap_roast": "raven",
+  "gold_alloy": "raven",
+  "gold_boots": "raven zırh",
+  "gold_chest": "raven zırh",
+  "gold_gloves": "raven zırh",
+  "gold_helmet": "raven zırh",
+  "gold_ingot": "raven",
+  "gold_ore": "16x16 Gold_Ore",
+  "gold_pants": "raven zırh",
+  "gold_sack": "16x16 Gold_Sack_1",
+  "gold_shield": "raven zırh",
+  "golden_chalice": "16x16 Golden_Chalice",
+  "golden_leaf": "raven",
+  "golem_core": "raven",
+  "golem_hammer": "raven boyalı",
+  "grape": "raven",
+  "grappling_hook": "16x16 Grappling Hook",
+  "greater_health_potion": "raven iksir",
+  "greater_mana_potion": "raven iksir",
+  "grilled_fish": "raven",
+  "grilled_octopus": "raven",
+  "grilled_shrimp": "raven boyalı",
+  "grimoire_crystal": "raven kitap",
+  "grimoire_dark": "raven kitap",
+  "grimoire_fire": "raven kitap",
+  "grimoire_ice": "raven kitap",
+  "grimoire_light": "raven kitap",
+  "grimoire_lightning": "raven kitap",
+  "grimoire_nature": "raven kitap",
+  "grimoire_water": "raven kitap",
+  "guard_potion": "raven iksir",
+  "hand_mirror": "16x16 Mirror_1",
+  "healing_herb": "16x16 Herbs_Bundle",
+  "health_potion": "raven iksir",
+  "heartwood": "raven",
+  "heat_leaf": "raven renk",
+  "heatstone": "raven",
+  "heatstone_charm": "raven",
+  "heavy_arrow": "raven boyalı",
+  "heavy_crossbow": "raven",
+  "herbal_remedy": "16x16 Herbs_Bundle",
+  "herbal_tea": "16x16 Coffee_Cup_1",
+  "herbs_bundle": "16x16 Herbs_Bundle",
+  "hibiscus": "raven",
+  "hide": "raven",
+  "hoe": "raven",
+  "honey": "raven boyalı",
+  "hunting_knife": "16x16 Knife",
+  "ice": "raven",
+  "ice_arrow": "raven ok",
+  "inscribed_tablet": "raven",
+  "iron_boots": "raven zırh",
+  "iron_chest": "raven zırh",
+  "iron_gloves": "raven zırh",
+  "iron_helmet": "raven zırh",
+  "iron_ingot": "raven",
+  "iron_nails": "16x16 Iron_Nails",
+  "iron_ore": "16x16 Iron_Ore",
+  "iron_pants": "raven zırh",
+  "iron_shield": "raven zırh",
+  "ironskin_potion": "raven iksir",
+  "jade_figurine": "16x16 Statue_1",
+  "jungle_boots": "raven zırh",
+  "jungle_chest": "raven zırh",
+  "jungle_gloves": "raven zırh",
+  "jungle_helmet": "raven zırh",
+  "jungle_machete": "raven boyalı",
+  "jungle_pants": "raven zırh",
+  "jungle_shield": "raven zırh",
+  "jungle_wood": "raven kütük",
+  "katana": "16x16 Katana",
+  "lamp": "raven",
+  "leather": "raven",
+  "leather_belt": "16x16 Belt",
+  "leather_boots": "raven zırh",
+  "leather_chest": "raven zırh",
+  "leather_gloves": "raven zırh",
+  "leather_helmet": "raven zırh",
+  "leather_pants": "raven zırh",
+  "leather_satchel": "16x16 Backpack_1",
+  "leather_shield": "raven zırh",
+  "lemon": "meyve-sebze",
+  "lichen_tuft": "raven",
+  "life_heart_brooch": "raven",
+  "light_crossbow": "raven",
+  "long_bow": "raven",
+  "lotus_flower": "raven renk",
+  "mace": "16x16 Mace_1",
+  "mana_potion": "raven iksir",
+  "mana_ring": "raven",
+  "mana_tonic": "raven iksir",
+  "maple_wood": "raven kütük",
+  "medicine": "16x16 Pill_Bottle",
+  "melon": "raven",
+  "meteor_fragment": "raven",
+  "miner_lamp_old": "raven",
+  "miner_lantern": "raven",
+  "monster_scale": "16x16 Monster_Scale",
+  "moss": "raven",
+  "mushroom": "raven",
+  "mushroom_soup": "16x16 Bowl_Of_Soup_2",
+  "needle": "16x16 Needle",
+  "nomad_boots": "raven zırh",
+  "nomad_chest": "raven zırh",
+  "nomad_gloves": "raven zırh",
+  "nomad_helmet": "raven zırh",
+  "nomad_pants": "raven zırh",
+  "obsidian": "raven boyalı",
+  "obsidian_arrow": "raven ok",
+  "obsidian_boots": "raven zırh",
+  "obsidian_chest": "raven zırh",
+  "obsidian_dagger": "raven boyalı",
+  "obsidian_gloves": "raven zırh",
+  "obsidian_helmet": "raven zırh",
+  "obsidian_mask": "16x16 Mask_4",
+  "obsidian_pants": "raven zırh",
+  "obsidian_shield": "raven zırh",
+  "octopus": "raven",
+  "old_crown": "16x16 Crown",
+  "old_hourglass": "16x16 Old_Hourglass",
+  "old_letter": "16x16 Letter_1",
+  "old_map": "16x16 Map",
+  "old_pottery": "raven",
+  "omelette": "raven",
+  "onion": "raven",
+  "orchid": "raven renk",
+  "ore_map": "16x16 Map",
+  "padlock": "16x16 Padlock_1",
+  "palm_wood": "raven kütük",
+  "pearl": "raven",
+  "pearl_necklace": "16x16 Necklace_1",
+  "pet_treat": "raven",
+  "pickaxe": "raven",
+  "pierce_arrow": "raven ok",
+  "pierce_bolt": "raven ok",
+  "pine_wood": "raven boyalı",
+  "pocket_watch": "16x16 Gold_Pocket_Watch",
+  "poison_arrow": "raven ok",
+  "poison_herb": "raven",
+  "polar_boots": "raven zırh",
+  "polar_chest": "raven zırh",
+  "polar_gloves": "raven zırh",
+  "polar_helmet": "raven zırh",
+  "polar_pants": "raven zırh",
+  "polished_obsidian": "raven boyalı",
+  "poppy": "raven",
+  "porridge": "raven",
+  "potato": "raven",
+  "pottery_shard": "raven",
+  "prism_blade": "raven",
+  "prismatic_ward": "raven iksir",
+  "pumpkin": "raven",
+  "pumpkin_pie": "raven",
+  "purifying_draught": "raven iksir",
+  "purple_mushroom": "raven renk",
+  "rations": "16x16 Rations_Pack_1",
+  "raw_fish": "raven",
+  "raw_meat": "raven",
+  "recipe_scroll": "16x16 Scroll",
+  "reed": "raven",
+  "refined_crystal": "raven",
+  "relic": "16x16 Statue_1",
+  "repeater": "raven",
+  "rice": "raven",
+  "rice_beans": "raven",
+  "roasted_corn": "raven",
+  "rope": "16x16 Rope",
+  "royal_scepter": "16x16 Imperial_Scepter_1",
+  "ruby": "raven",
+  "ruby_boots": "raven zırh",
+  "ruby_chest": "raven zırh",
+  "ruby_gloves": "raven zırh",
+  "ruby_helmet": "raven zırh",
+  "ruby_pants": "raven zırh",
+  "ruby_ring": "raven",
+  "rune_arrow": "raven ok",
+  "rune_blade": "raven boyalı",
+  "rune_crystal_1": "raven rün",
+  "rune_crystal_2": "raven rün",
+  "rune_crystal_3": "raven rün",
+  "rune_dark_1": "raven rün",
+  "rune_dark_2": "raven rün",
+  "rune_dark_3": "raven rün",
+  "rune_defense_1": "raven rün",
+  "rune_defense_2": "raven rün",
+  "rune_defense_3": "raven rün",
+  "rune_durability_1": "raven rün",
+  "rune_durability_2": "raven rün",
+  "rune_durability_3": "raven rün",
+  "rune_fire_1": "raven rün",
+  "rune_fire_2": "raven rün",
+  "rune_fire_3": "raven rün",
+  "rune_ice_1": "raven rün",
+  "rune_ice_2": "raven rün",
+  "rune_ice_3": "raven rün",
+  "rune_light_1": "raven rün",
+  "rune_light_2": "raven rün",
+  "rune_light_3": "raven rün",
+  "rune_lightning_1": "raven rün",
+  "rune_lightning_2": "raven rün",
+  "rune_lightning_3": "raven rün",
+  "rune_mana_1": "raven rün",
+  "rune_mana_2": "raven rün",
+  "rune_mana_3": "raven rün",
+  "rune_nature_1": "raven rün",
+  "rune_nature_2": "raven rün",
+  "rune_nature_3": "raven rün",
+  "rune_power_1": "raven rün",
+  "rune_power_2": "raven rün",
+  "rune_power_3": "raven rün",
+  "rune_shield": "raven zırh",
+  "rune_spear": "raven boyalı",
+  "rune_wand": "raven",
+  "rune_water_1": "raven rün",
+  "rune_water_2": "raven rün",
+  "rune_water_3": "raven rün",
+  "rusty_pick": "raven boyalı",
+  "saddle": "raven",
+  "salve": "16x16 Ointment_Tube_1",
+  "sand": "raven",
+  "sapphire": "raven",
+  "sapphire_boots": "raven zırh",
+  "sapphire_chest": "raven zırh",
+  "sapphire_gloves": "raven zırh",
+  "sapphire_helmet": "raven zırh",
+  "sapphire_pants": "raven zırh",
+  "sapphire_ring": "raven",
+  "satiety_belt": "16x16 Belt",
+  "scale_shield": "16x16 Shield_3",
+  "scarab_amulet": "16x16 Necklace_3",
+  "scroll_chain_lightning": "raven parşömen",
+  "scroll_charged_strikes": "raven parşömen",
+  "scroll_crystal_armor": "raven parşömen",
+  "scroll_crystal_burst": "raven parşömen",
+  "scroll_crystal_shard": "raven parşömen",
+  "scroll_crystal_shield": "raven parşömen",
+  "scroll_crystal_spikes": "raven parşömen",
+  "scroll_dark_bind": "raven parşömen",
+  "scroll_dark_shield": "raven parşömen",
+  "scroll_dark_wave": "raven parşömen",
+  "scroll_electric_field": "raven parşömen",
+  "scroll_energy_drain": "raven parşömen",
+  "scroll_energy_reflect": "raven parşömen",
+  "scroll_fire_ring": "raven parşömen",
+  "scroll_fire_shield": "raven parşömen",
+  "scroll_fireball": "raven parşömen",
+  "scroll_flame_burst": "raven parşömen",
+  "scroll_flame_wave": "raven parşömen",
+  "scroll_flaming_weapon": "raven parşömen",
+  "scroll_freezing_field": "raven parşömen",
+  "scroll_frost_wave": "raven parşömen",
+  "scroll_healing": "raven parşömen",
+  "scroll_healing_water": "raven parşömen",
+  "scroll_ice_armor": "raven parşömen",
+  "scroll_ice_bolt": "raven parşömen",
+  "scroll_ice_lance": "raven parşömen",
+  "scroll_ice_shield": "raven parşömen",
+  "scroll_light_bolt": "raven parşömen",
+  "scroll_light_burst": "raven parşömen",
+  "scroll_light_shield": "raven parşömen",
+  "scroll_lightning_shield": "raven parşömen",
+  "scroll_natural_healing": "raven parşömen",
+  "scroll_nature_weapon": "raven parşömen",
+  "scroll_plant_shield": "raven parşömen",
+  "scroll_pressure_jet": "raven parşömen",
+  "scroll_purification": "raven parşömen",
+  "scroll_root_bind": "raven parşömen",
+  "scroll_shadow_bolt": "raven parşömen",
+  "scroll_shadow_field": "raven parşömen",
+  "scroll_shock_bolt": "raven parşömen",
+  "scroll_smite": "raven parşömen",
+  "scroll_thorn_field": "raven parşömen",
+  "scroll_thunder_strike": "raven parşömen",
+  "scroll_tidal_wave": "raven parşömen",
+  "scroll_vine_lash": "raven parşömen",
+  "scroll_water_bolt": "raven parşömen",
+  "scroll_water_shield": "raven parşömen",
+  "scroll_water_strike": "raven parşömen",
+  "scythe": "16x16 Scythe_1",
+  "sea_breath_bracelet": "raven",
+  "seashell": "raven",
+  "seed_beans": "raven tohum",
+  "seed_blueberry": "raven tohum",
+  "seed_carrot": "raven tohum",
+  "seed_corn": "raven tohum",
+  "seed_cotton": "raven tohum",
+  "seed_ember_pepper": "raven tohum",
+  "seed_glowcap": "raven tohum",
+  "seed_grape": "raven tohum",
+  "seed_herb": "raven tohum",
+  "seed_melon": "raven tohum",
+  "seed_onion": "raven tohum",
+  "seed_potato": "raven tohum",
+  "seed_pouch": "raven",
+  "seed_pumpkin": "raven tohum",
+  "seed_rice": "raven tohum",
+  "seed_strawberry": "raven tohum",
+  "seed_tomato": "raven tohum",
+  "seed_watermelon": "raven tohum",
+  "seed_wheat": "raven tohum",
+  "shadow_ward": "raven iksir",
+  "short_bow": "raven",
+  "shovel": "raven",
+  "shrimp": "raven",
+  "shrub_twig": "raven",
+  "sickle": "raven",
+  "silk_whisper": "raven",
+  "silver_alloy": "raven",
+  "silver_boots": "raven zırh",
+  "silver_bracelet": "16x16 Bracelet_1",
+  "silver_chest": "raven zırh",
+  "silver_dagger": "raven silah",
+  "silver_dual_daggers": "raven silah",
+  "silver_gloves": "raven zırh",
+  "silver_hammer": "raven silah",
+  "silver_hand_axe": "raven silah",
+  "silver_heavy_sword": "raven silah",
+  "silver_helmet": "raven zırh",
+  "silver_ingot": "raven",
+  "silver_light_hammer": "raven silah",
+  "silver_long_spear": "raven silah",
+  "silver_ore": "raven boyalı",
+  "silver_pants": "raven zırh",
+  "silver_shield": "raven zırh",
+  "silver_spear": "raven silah",
+  "silver_sword": "raven silah",
+  "silver_two_hand_axe": "raven silah",
+  "silver_war_axe": "raven silah",
+  "sky_petal": "raven renk",
+  "slime_gel": "16x16 Slime",
+  "slingshot": "16x16 Slingshot",
+  "small_statue": "16x16 Statue_1",
+  "snow_broth": "16x16 Bowl_Of_Soup_3",
+  "spear": "raven",
+  "speed_potion": "raven iksir",
+  "spellbook_crystal": "raven",
+  "spellbook_dark": "raven",
+  "spellbook_fire": "raven",
+  "spellbook_ice": "raven",
+  "spellbook_light": "raven",
+  "spellbook_lightning": "raven",
+  "spellbook_nature": "raven",
+  "spellbook_water": "raven",
+  "spice_mix": "raven",
+  "spider_silk": "16x16 Spider_Web",
+  "spring": "16x16 Coil",
+  "stamina_tonic": "raven iksir",
+  "star_alloy": "raven boyalı",
+  "star_boots": "raven zırh",
+  "star_charm": "raven",
+  "star_chest": "raven zırh",
+  "star_dagger": "raven silah",
+  "star_dual_daggers": "raven silah",
+  "star_gloves": "raven zırh",
+  "star_hammer": "raven silah",
+  "star_hand_axe": "raven silah",
+  "star_heavy_sword": "raven silah",
+  "star_helmet": "raven zırh",
+  "star_light_hammer": "raven silah",
+  "star_long_spear": "raven silah",
+  "star_pants": "raven zırh",
+  "star_spear": "raven silah",
+  "star_staff": "raven silah",
+  "star_sword": "raven silah",
+  "star_two_hand_axe": "raven silah",
+  "star_war_axe": "raven silah",
+  "starfish": "raven",
+  "starstone": "raven",
+  "starstone_boots": "raven zırh",
+  "starstone_chest": "raven zırh",
+  "starstone_gloves": "raven zırh",
+  "starstone_helmet": "raven zırh",
+  "starstone_pants": "raven zırh",
+  "steel_axe": "raven boyalı",
+  "steel_boots": "raven zırh",
+  "steel_chest": "raven zırh",
+  "steel_crossbow": "raven boyalı",
+  "steel_dagger": "raven silah",
+  "steel_dual_daggers": "raven silah",
+  "steel_gloves": "raven zırh",
+  "steel_hammer": "raven silah",
+  "steel_hand_axe": "raven silah",
+  "steel_heavy_sword": "raven silah",
+  "steel_helmet": "raven zırh",
+  "steel_ingot": "raven boyalı",
+  "steel_light_hammer": "raven silah",
+  "steel_long_spear": "raven silah",
+  "steel_pants": "raven zırh",
+  "steel_pickaxe": "raven boyalı",
+  "steel_shield": "raven zırh",
+  "steel_spear": "raven silah",
+  "steel_sword": "raven silah",
+  "steel_two_hand_axe": "raven silah",
+  "steel_war_axe": "raven silah",
+  "stir_fry": "raven",
+  "stone": "raven",
+  "stone_brick": "16x16 Brick",
+  "stone_idol": "16x16 Statue_2",
+  "stoneheart": "raven boyalı",
+  "storm_arrow": "raven ok",
+  "storm_boots": "raven zırh",
+  "storm_chest": "raven zırh",
+  "storm_gloves": "raven zırh",
+  "storm_helmet": "raven zırh",
+  "storm_pants": "raven zırh",
+  "storm_shield": "raven zırh",
+  "storm_ward": "raven iksir",
+  "straw_hat": "raven",
+  "strawberry": "raven",
+  "strength_potion": "raven iksir",
+  "strong_antidote": "raven iksir",
+  "sushi": "raven",
+  "swamp_leaf": "raven",
+  "swamp_root": "raven",
+  "swamp_stew": "16x16 Bowl_Of_Soup_4",
+  "swamp_trident": "raven boyalı",
+  "swamp_wood": "raven kütük",
+  "telescope": "16x16 Telescope",
+  "tent": "raven",
+  "thorn_arrow": "raven ok",
+  "thread": "16x16 Thread",
+  "throwing_axe": "raven",
+  "throwing_knife": "raven",
+  "tide_boots": "raven zırh",
+  "tide_chest": "raven zırh",
+  "tide_gloves": "raven zırh",
+  "tide_helmet": "raven zırh",
+  "tide_pants": "raven zırh",
+  "tin_ingot": "raven boyalı",
+  "tin_ore": "raven boyalı",
+  "toast": "16x16 Toast",
+  "tomato": "raven",
+  "torch": "raven",
+  "toxic_mushroom": "raven",
+  "tropical_fruit": "raven",
+  "tropical_salad": "raven",
+  "vegetable_soup": "16x16 Bowl_Of_Soup_1",
+  "venom_dagger": "raven boyalı",
+  "venom_gland": "raven",
+  "vine_strand": "raven",
+  "vision_potion": "raven iksir",
+  "volcanic_maul": "raven boyalı",
+  "wanted_poster": "16x16 Wanted_Poster",
+  "warden_staff": "raven",
+  "warmth_potion": "raven iksir",
+  "water_lily": "raven renk",
+  "watermelon": "raven",
+  "wheat": "raven",
+  "wind_cape": "16x16 Cloak_White_1",
+  "winter_berry": "raven",
+  "wood": "16x16 Wood_Log",
+  "wood_bow": "raven",
+  "wood_shield": "raven",
+  "wooden_bowl": "raven",
+  "wool": "16x16 Wool_Cluster_1",
+  "wool_cape": "16x16 Cloak_Red_1",
+  "wool_scarf": "16x16 Cloak_Red_2",
+  "worm_bait": "raven",
+  "wyrm_boots": "raven zırh",
+  "wyrm_gloves": "raven zırh",
+  "wyrm_helmet": "raven zırh",
+  "wyrm_pants": "raven zırh",
+  "wyrm_scale": "16x16 Monster_Scale",
+  "wyrm_scale_chest": "raven boyalı"
+ },
+ "kept_classic": [
+  "alchemy",
+  "aquarium",
+  "arcane_desk",
+  "armor_bench",
+  "bear_trap",
+  "bed",
+  "bedroll",
+  "boat",
+  "bond_charm",
+  "bronze_brooch",
+  "brush",
+  "bug_net",
+  "camp_flag",
+  "camp_kit",
+  "chair",
+  "charcoal_filter",
+  "compost",
+  "cooking_pot",
+  "crane",
+  "crystal_table",
+  "display_case",
+  "display_shelf",
+  "element_altar",
+  "elevator",
+  "ember_grill",
+  "ember_relic",
+  "farmer_sickle_old",
+  "feeder",
+  "flower_pot",
+  "furnace",
+  "glow_relic",
+  "jar_bee",
+  "jar_beetle",
+  "jar_butterfly",
+  "jar_frog",
+  "jar_glowbug",
+  "jewelry",
+  "leather_bench",
+  "loom",
+  "manure",
+  "mech_door",
+  "mech_gear_old",
+  "mechanic",
+  "minecart",
+  "moss_filter",
+  "oven",
+  "painting",
+  "pedestal",
+  "pet_bandana_blue",
+  "pet_bandana_gold",
+  "pet_bandana_red",
+  "pet_bed",
+  "pet_collar",
+  "pet_harness",
+  "pet_leash",
+  "pet_saddlebag",
+  "pressure_plate",
+  "pruning_shears",
+  "raft",
+  "rail",
+  "rail_stop",
+  "reed_filter",
+  "rug",
+  "shelf",
+  "sleeping_bag",
+  "spike_trap",
+  "spore_lantern",
+  "star_fragment_relic",
+  "stonecutter",
+  "stove",
+  "table",
+  "terrarium",
+  "tnt",
+  "water_trough",
+  "watering_can",
+  "weapon_bench",
+  "wood_door",
+  "wood_fence",
+  "wood_floor",
+  "wood_roof",
+  "wood_wall",
+  "workbench"
+ ],
+ "sounds": {
+  "ui_cozy_click": "click-wood-1.wav",
+  "ui_cozy_click2": "click-soft-1.wav",
+  "ui_cozy_confirm": "confirm-1.wav",
+  "ui_cozy_back": "back-1.wav",
+  "ui_cozy_open": "popup-open.wav",
+  "ui_cozy_close": "popup-close.wav",
+  "ui_cozy_toggle_on": "toggle-on.wav",
+  "ui_cozy_toggle_off": "toggle-off.wav",
+  "ui_cozy_tab": "tab-switch-1.wav",
+  "ui_cozy_error": "error-1.wav",
+  "ui_cozy_success": "success-1.wav",
+  "ui_cozy_reward": "item-get.wav",
+  "ui_cozy_coin": "coin.wav",
+  "ui_cozy_levelup": "level-up-short.wav",
+  "ui_cozy_notify": "notify-chime.wav"
+ },
+ "fx": [
+  "magic",
+  "explosion",
+  "splash",
+  "heal",
+  "slash",
+  "dust",
+  "fire",
+  "wings",
+  "portrait x14"
+ ],
+ "ui_icons": [
+  "bag",
+  "book",
+  "chest",
+  "coin",
+  "exit",
+  "eye",
+  "gear",
+  "settings",
+  "hammer",
+  "house",
+  "info",
+  "key",
+  "keyboard",
+  "lock",
+  "search",
+  "pencil",
+  "edit",
+  "play",
+  "reload",
+  "skull",
+  "sun",
+  "trophy",
+  "trash",
+  "food",
+  "herb",
+  "cloud",
+  "palette",
+  "build",
+  "save",
+  "journal",
+  "sprout",
+  "pet",
+  "talk",
+  "chat",
+  "needle_sew",
+  "seeds",
+  "medal",
+  "sword",
+  "shield",
+  "heart",
+  "anvil",
+  "compass",
+  "map",
+  "pickaxe",
+  "helmet",
+  "scroll",
+  "fire",
+  "flame",
+  "target",
+  "sparkle",
+  "clock",
+  "fish",
+  "meat",
+  "apple",
+  "relic",
+  "quest",
+  "warn",
+  "stats",
+  "rating"
+ ],
+ "raven_used": [
+  [
+   1,
+   6
+  ],
+  [
+   3,
+   4
+  ],
+  [
+   3,
+   5
+  ],
+  [
+   5,
+   0
+  ],
+  [
+   5,
+   4
+  ],
+  [
+   5,
+   5
+  ],
+  [
+   5,
+   12
+  ],
+  [
+   6,
+   0
+  ],
+  [
+   6,
+   2
+  ],
+  [
+   6,
+   4
+  ],
+  [
+   6,
+   6
+  ],
+  [
+   6,
+   8
+  ],
+  [
+   7,
+   4
+  ],
+  [
+   7,
+   12
+  ],
+  [
+   9,
+   3
+  ],
+  [
+   9,
+   4
+  ],
+  [
+   9,
+   5
+  ],
+  [
+   9,
+   6
+  ],
+  [
+   9,
+   7
+  ],
+  [
+   10,
+   1
+  ],
+  [
+   10,
+   2
+  ],
+  [
+   10,
+   3
+  ],
+  [
+   10,
+   4
+  ],
+  [
+   10,
+   5
+  ],
+  [
+   10,
+   7
+  ],
+  [
+   10,
+   10
+  ],
+  [
+   10,
+   12
+  ],
+  [
+   10,
+   13
+  ],
+  [
+   10,
+   15
+  ],
+  [
+   12,
+   0
+  ],
+  [
+   12,
+   1
+  ],
+  [
+   12,
+   8
+  ],
+  [
+   12,
+   9
+  ],
+  [
+   12,
+   11
+  ],
+  [
+   13,
+   0
+  ],
+  [
+   13,
+   1
+  ],
+  [
+   13,
+   2
+  ],
+  [
+   13,
+   4
+  ],
+  [
+   13,
+   6
+  ],
+  [
+   14,
+   4
+  ],
+  [
+   14,
+   6
+  ],
+  [
+   14,
+   13
+  ],
+  [
+   15,
+   0
+  ],
+  [
+   15,
+   1
+  ],
+  [
+   15,
+   2
+  ],
+  [
+   15,
+   3
+  ],
+  [
+   15,
+   4
+  ],
+  [
+   15,
+   6
+  ],
+  [
+   15,
+   7
+  ],
+  [
+   15,
+   8
+  ],
+  [
+   15,
+   9
+  ],
+  [
+   15,
+   11
+  ],
+  [
+   15,
+   12
+  ],
+  [
+   15,
+   13
+  ],
+  [
+   16,
+   0
+  ],
+  [
+   16,
+   2
+  ],
+  [
+   16,
+   3
+  ],
+  [
+   16,
+   6
+  ],
+  [
+   16,
+   7
+  ],
+  [
+   17,
+   7
+  ],
+  [
+   17,
+   14
+  ],
+  [
+   18,
+   1
+  ],
+  [
+   18,
+   2
+  ],
+  [
+   18,
+   3
+  ],
+  [
+   18,
+   12
+  ],
+  [
+   19,
+   0
+  ],
+  [
+   19,
+   10
+  ],
+  [
+   19,
+   11
+  ],
+  [
+   19,
+   13
+  ],
+  [
+   20,
+   5
+  ],
+  [
+   21,
+   0
+  ],
+  [
+   21,
+   2
+  ],
+  [
+   21,
+   5
+  ],
+  [
+   21,
+   9
+  ],
+  [
+   21,
+   10
+  ],
+  [
+   21,
+   11
+  ],
+  [
+   21,
+   12
+  ],
+  [
+   21,
+   13
+  ],
+  [
+   21,
+   14
+  ],
+  [
+   21,
+   15
+  ],
+  [
+   22,
+   0
+  ],
+  [
+   22,
+   1
+  ],
+  [
+   22,
+   2
+  ],
+  [
+   22,
+   8
+  ],
+  [
+   22,
+   9
+  ],
+  [
+   22,
+   10
+  ],
+  [
+   22,
+   11
+  ],
+  [
+   22,
+   12
+  ],
+  [
+   22,
+   13
+  ],
+  [
+   22,
+   14
+  ],
+  [
+   22,
+   15
+  ],
+  [
+   23,
+   0
+  ],
+  [
+   23,
+   1
+  ],
+  [
+   23,
+   2
+  ],
+  [
+   23,
+   3
+  ],
+  [
+   23,
+   4
+  ],
+  [
+   23,
+   6
+  ],
+  [
+   23,
+   8
+  ],
+  [
+   23,
+   11
+  ],
+  [
+   23,
+   14
+  ],
+  [
+   25,
+   12
+  ],
+  [
+   25,
+   13
+  ],
+  [
+   26,
+   0
+  ],
+  [
+   26,
+   1
+  ],
+  [
+   26,
+   2
+  ],
+  [
+   26,
+   3
+  ],
+  [
+   26,
+   4
+  ],
+  [
+   26,
+   5
+  ],
+  [
+   26,
+   6
+  ],
+  [
+   26,
+   7
+  ],
+  [
+   26,
+   8
+  ],
+  [
+   26,
+   9
+  ],
+  [
+   26,
+   10
+  ],
+  [
+   26,
+   11
+  ],
+  [
+   26,
+   12
+  ],
+  [
+   26,
+   13
+  ],
+  [
+   26,
+   14
+  ],
+  [
+   26,
+   15
+  ],
+  [
+   27,
+   0
+  ],
+  [
+   27,
+   3
+  ],
+  [
+   27,
+   4
+  ],
+  [
+   27,
+   5
+  ],
+  [
+   27,
+   7
+  ],
+  [
+   27,
+   8
+  ],
+  [
+   27,
+   9
+  ],
+  [
+   27,
+   10
+  ],
+  [
+   27,
+   12
+  ],
+  [
+   27,
+   13
+  ],
+  [
+   27,
+   15
+  ],
+  [
+   28,
+   0
+  ],
+  [
+   28,
+   2
+  ],
+  [
+   29,
+   1
+  ],
+  [
+   29,
+   3
+  ],
+  [
+   29,
+   9
+  ],
+  [
+   29,
+   13
+  ],
+  [
+   29,
+   14
+  ],
+  [
+   30,
+   0
+  ],
+  [
+   30,
+   9
+  ],
+  [
+   30,
+   13
+  ],
+  [
+   32,
+   0
+  ],
+  [
+   32,
+   9
+  ],
+  [
+   32,
+   14
+  ],
+  [
+   33,
+   2
+  ],
+  [
+   33,
+   4
+  ],
+  [
+   33,
+   6
+  ],
+  [
+   33,
+   9
+  ],
+  [
+   34,
+   3
+  ],
+  [
+   34,
+   4
+  ],
+  [
+   34,
+   9
+  ],
+  [
+   34,
+   12
+  ],
+  [
+   35,
+   0
+  ],
+  [
+   35,
+   7
+  ],
+  [
+   35,
+   9
+  ],
+  [
+   36,
+   0
+  ],
+  [
+   36,
+   1
+  ],
+  [
+   36,
+   3
+  ],
+  [
+   36,
+   6
+  ],
+  [
+   36,
+   7
+  ],
+  [
+   41,
+   2
+  ],
+  [
+   62,
+   0
+  ],
+  [
+   64,
+   0
+  ],
+  [
+   90,
+   3
+  ],
+  [
+   90,
+   7
+  ],
+  [
+   90,
+   11
+  ],
+  [
+   90,
+   15
+  ],
+  [
+   91,
+   0
+  ],
+  [
+   91,
+   2
+  ],
+  [
+   91,
+   3
+  ],
+  [
+   91,
+   4
+  ],
+  [
+   91,
+   6
+  ],
+  [
+   91,
+   7
+  ],
+  [
+   91,
+   9
+  ],
+  [
+   91,
+   10
+  ],
+  [
+   91,
+   11
+  ],
+  [
+   91,
+   13
+  ],
+  [
+   92,
+   3
+  ],
+  [
+   92,
+   4
+  ],
+  [
+   92,
+   5
+  ],
+  [
+   92,
+   8
+  ],
+  [
+   92,
+   9
+  ],
+  [
+   92,
+   10
+  ],
+  [
+   92,
+   11
+  ],
+  [
+   92,
+   15
+  ],
+  [
+   93,
+   4
+  ],
+  [
+   93,
+   6
+  ],
+  [
+   93,
+   7
+  ],
+  [
+   94,
+   2
+  ],
+  [
+   94,
+   4
+  ],
+  [
+   94,
+   7
+  ],
+  [
+   94,
+   10
+  ],
+  [
+   112,
+   0
+  ],
+  [
+   112,
+   7
+  ],
+  [
+   112,
+   11
+  ],
+  [
+   112,
+   12
+  ],
+  [
+   112,
+   13
+  ],
+  [
+   115,
+   2
+  ],
+  [
+   115,
+   3
+  ],
+  [
+   115,
+   4
+  ],
+  [
+   115,
+   5
+  ],
+  [
+   115,
+   6
+  ],
+  [
+   115,
+   7
+  ],
+  [
+   115,
+   9
+  ],
+  [
+   115,
+   10
+  ],
+  [
+   119,
+   0
+  ],
+  [
+   120,
+   0
+  ],
+  [
+   121,
+   0
+  ],
+  [
+   122,
+   5
+  ],
+  [
+   123,
+   5
+  ],
+  [
+   124,
+   5
+  ],
+  [
+   125,
+   0
+  ],
+  [
+   128,
+   0
+  ],
+  [
+   132,
+   0
+  ],
+  [
+   132,
+   2
+  ],
+  [
+   134,
+   9
+  ],
+  [
+   134,
+   10
+  ],
+  [
+   136,
+   0
+  ],
+  [
+   136,
+   7
+  ],
+  [
+   136,
+   10
+  ],
+  [
+   136,
+   11
+  ]
+ ],
+ "i16_used": [
+  "Antidote_Vial",
+  "Anvil",
+  "Apple_1",
+  "Arrow_2",
+  "Backpack_1",
+  "Backpack_2",
+  "Bamboo_1",
+  "Banana",
+  "Bandage",
+  "Belt",
+  "Bone",
+  "Bowl_Of_Soup_1",
+  "Bowl_Of_Soup_2",
+  "Bowl_Of_Soup_3",
+  "Bowl_Of_Soup_4",
+  "Bracelet_1",
+  "Brick",
+  "Cake_1",
+  "Canteen_1",
+  "Canteen_2",
+  "Chain_Link",
+  "Cheese_1",
+  "Claw_1",
+  "Cloak_Red_1",
+  "Cloak_Red_2",
+  "Cloak_White_1",
+  "Cloak_Yellow_1",
+  "Coal",
+  "Coffee_Cup_1",
+  "Coil",
+  "Coin_1",
+  "Coin_Ancient",
+  "Compass",
+  "Copper_Ore",
+  "Croissant_1",
+  "Crown",
+  "Donut",
+  "Egg",
+  "Exclamation_Mark",
+  "Fabric_1",
+  "Fang_1",
+  "Feather",
+  "Fire",
+  "First_Aid_Kit",
+  "Fish_1",
+  "Flower",
+  "Gauntlets_2",
+  "Gear",
+  "Glass_Shard",
+  "Gold_Ore",
+  "Gold_Pocket_Watch",
+  "Gold_Sack_1",
+  "Golden_Chalice",
+  "Grappling Hook",
+  "Heart_1",
+  "Helmet_1",
+  "Herbs_Bundle",
+  "Imperial_Scepter_1",
+  "Iron_Nails",
+  "Iron_Ore",
+  "Katana",
+  "Key_2",
+  "Knife",
+  "Leaderboard_1",
+  "Letter_1",
+  "Mace_1",
+  "Map",
+  "Mask_2",
+  "Mask_4",
+  "Meat_Cooked_1",
+  "Milk_1",
+  "Mirror_1",
+  "Monster_Scale",
+  "Necklace_1",
+  "Necklace_3",
+  "Needle",
+  "Ointment_Tube_1",
+  "Old_Hourglass",
+  "Padlock_1",
+  "Pickaxe",
+  "Pill_Bottle",
+  "Potato",
+  "Rations_Pack_1",
+  "Rope",
+  "Scroll",
+  "Scythe_1",
+  "Shield_3",
+  "Slime",
+  "Slingshot",
+  "Spider_Web",
+  "Star_1",
+  "Star_2",
+  "Statue_1",
+  "Statue_2",
+  "Sword_1",
+  "Target_1",
+  "Telescope",
+  "Thread",
+  "Toast",
+  "Treasure_Chest_1",
+  "Wanted_Poster",
+  "Water_Bottle",
+  "Wood_Log",
+  "Wool_Cluster_1",
+  "Wool_Cluster_3"
+ ],
+ "fv_used": [
+  [
+   "Fruits",
+   1,
+   0
+  ]
+ ]
+}

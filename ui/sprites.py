@@ -29,7 +29,8 @@ PACK_ROOT = os.path.join(ROOT, "assets", "packs")
 TEXTURE_STYLES = [("klasik", "Klasik"), ("dogal", "Doğal"), ("gercekci", "Gerçekçi"), ("retro", "Retro"),
                   ("cizgi", "Çizgi Film"), ("kiyamet", "Kıyamet"), ("pastel", "Pastel"),
                   ("minimalist", "Minimalist"), ("vahsi", "Vahşi"), ("bit8", "8 Bit"),
-                  ("gunduz", "Gündüz (açık)"), ("gece", "Gece (koyu)")]
+                  ("gunduz", "Gündüz (açık)"), ("gece", "Gece (koyu)"),
+                  ("fantezi", "Fantezi")]          # v1.0.0.3.6: kullanıcının gönderdiği paketlerden (depoda hazır)
 RESOLUTIONS = [(8, "8×8"), (16, "16×16"), (32, "32×32"), (48, "48×48"), (64, "64×64")]
 UI_THEMES = [(k, n) for k, n in TEXTURE_STYLES if k != "dogal"]          # Klasik = mevcut arayüz
 # birleşik mod: (ad, arayüz teması, doku tarzı, çözünürlük)
@@ -56,6 +57,10 @@ def pack_dir():
     if _PACK and _PACK != "klasik":
         d = os.path.join(PACK_ROOT, _PACK)
         if os.path.isdir(d):
+            return d
+        base = _PACK.rsplit("_", 1)[0]               # v1.0.0.3.6: Fantezi'nin tek çözünürlüğü var (16)
+        d = os.path.join(PACK_ROOT, base)
+        if base == "fantezi" and os.path.isdir(d):
             return d
     return None
 
@@ -239,6 +244,14 @@ def _load(name):
     return tex
 
 
+def _theme_file(name):
+    if _THEME:
+        p = os.path.join(THEME_ROOT, _THEME, name + ".png")
+        if os.path.exists(p):
+            return p
+    return None
+
+
 def _load_ui(name):
     tex = CoreImage(ui_path(name)).texture
     tex.mag_filter = "nearest"
@@ -297,13 +310,18 @@ class Sprites:
         for dct in (self.tex, self.hd, self.icons, self.hud, self.ui):
             dct.clear()
         names = set(os.listdir(SPRITE_DIR))
-        if pack_dir():
-            names |= set(os.listdir(pack_dir()))
+        for d in _pack_chain():                            # v1.0.0.3.6: temel paketteki dosyalar da (efektler)
+            names |= set(os.listdir(d))
         for fn in sorted(names):
             if not fn.endswith(".png") or fn.startswith("ui_"):
                 continue
             name = fn[:-4]
             tex = _load(name)
+            if name.startswith("hud_"):
+                tp = _theme_file(name)                     # v1.0.0.3.6: arayüz teması HUD ikonlarını da değiştirir
+                if tp:
+                    tex = CoreImage(tp).texture
+                    tex.mag_filter = tex.min_filter = "nearest"
             if name.startswith("icon_"):
                 self.icons[name[5:]] = tex
                 if name in hd_names:                       # v1.0.0: Gerçekçi pakette ikonlar da 3× ayrıntılı
@@ -324,9 +342,14 @@ class Sprites:
         self._apply_mods()
 
     def reload_ui(self):
-        """Arayüz teması değişince arayüz dokuları yeniden yüklenir."""
+        """Arayüz teması değişince arayüz dokuları (ve temanın HUD ikonları) yeniden yüklenir."""
         for name in list(self.ui):
             self.ui[name] = _load_ui(name)
+        for key in list(self.hud):
+            tp = _theme_file("hud_" + key) or _path("hud_%s.png" % key)
+            tex = CoreImage(tp).texture
+            tex.mag_filter = tex.min_filter = "nearest"
+            self.hud[key] = tex
 
     def size(self, tex):
         k = self.hd.get(id(tex), 1)

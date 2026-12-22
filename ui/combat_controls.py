@@ -82,10 +82,14 @@ class CombatControls(FloatLayout):
     def g(self):
         return self.game_ref()
 
+    ENABLED = False      # v1.0.0.3.6 (kullanıcı): ekranda tek eylem düğmesi; savaş düğmeleri ve büyü yuvaları yok
+
     def _build(self):
         self.clear_widgets()
         self.btns = {}
         self.slot_btns = []
+        if not self.ENABLED:
+            return
         k = SCALES[self.cfg["scale"]]
         for bid, (icon, name, (rx, by), size, _d) in BUTTONS.items():
             if not self.cfg["show"].get(bid):

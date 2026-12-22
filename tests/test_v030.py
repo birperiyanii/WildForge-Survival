@@ -289,7 +289,12 @@ class TestEquipment(unittest.TestCase):
         g.set_blocking(False)
         p.health, p.invuln = 100, 0
         p.damage(20, "Kurt saldırısı")
-        self.assertAlmostEqual(100 - p.health, plain, places=3)       # savunmadan engel yok
+        # v1.0.0.3.6 (kullanıcı): kalkan takılıyken savunma kendiliğinden olur, düğme gerekmez
+        self.assertLess(100 - p.health, plain * 0.6)
+        g.equipment["offhand"] = None
+        p.health, p.invuln = 100, 0
+        p.damage(20, "Kurt saldırısı")
+        self.assertAlmostEqual(100 - p.health, plain, places=3)       # kalkansız engel yok
 
     def test_10_durability(self):
         g = clear_game()

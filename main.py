@@ -123,8 +123,10 @@ class GameScreen(Screen):
         self.minimap = MiniMap(size_hint=(None, None))
         self.minimap.bind(on_release=lambda *a: self.open_panel(MapPanel(self)))
         self.coord_plate = Plate(size_hint=(None, None))
+        from ui.hud_v1036 import ArmorBar
+        self.armor_bar = ArmorBar(sp_, size_hint=(None, None))         # v1.0.0.3.6 zırh barı (sağ üst)
         for w in (self.btn_journal, self.btn_pause, self.clock_plate, self.mp_plate, self.btn_chat,
-                  self.minimap, self.coord_plate, self.btn_pets, self.btn_creative):
+                  self.minimap, self.coord_plate, self.btn_pets, self.btn_creative, self.armor_bar):
             root.add_widget(w)
         self.tags_lbl = Label(text="", markup=True, size_hint=(None, None), halign="right", valign="top",
                               outline_width=2, outline_color=(0, 0, 0, 1))
@@ -217,6 +219,7 @@ class GameScreen(Screen):
             h.add("use")                             # v1.0.0.3.4: Vur / Topla / Kullan tek düğme
         if not self.app.settings.get("split_dodge", False) and getattr(self, "edit", None) is None:
             h.add("dodge")                           # v1.0.0.3.4: Savun düğmesine çift dokunuş = kaçın
+        h |= {"block", "journal"}                    # v1.0.0.3.6: kalkan kendiliğinden savunur, Günlük duraklatmada
         if getattr(self, "session", None) is None:
             h |= {"mp", "chat"}                      # tek oyunculu: çok oyunculu öğeleri yok
         if not self.app.settings.get("show_coords", True):
@@ -418,8 +421,18 @@ class GameScreen(Screen):
             f = 30
         return 0 if f <= 0 else 1.0 / f
 
+    def apply_build_button(self):
+        """v1.0.0.3.6 (kullanıcı): İnşa düğmesi ayarlardan tamamen görünür ya da hiç yokmuş gibi gizli."""
+        show = self.app.settings.get("show_build", True)
+        bar = self.hotbar_box
+        if show and self.btn_build.parent is None:
+            bar.add_widget(self.btn_build, index=len(bar.children))     # en sol
+        elif not show and self.btn_build.parent is not None:
+            bar.remove_widget(self.btn_build)
+
     def apply_settings(self):
         s = self.app.settings
+        self.apply_build_button()
         self.joy.fixed = s.get("touch_style", "normal") == "classic"
         self.joy.dpad = s.get("touch_style", "normal") == "dpad"          # v1.0.0.3.5 yön tuşları
         self.joy.reset()
@@ -487,8 +500,10 @@ class GameScreen(Screen):
         panel.bind(on_dismiss=self._panel_closed)
         panel.open()
         self.app.play("open")
+        self.app.play_ui("open")
 
     def _panel_closed(self, *a):
+        self.app.play_ui("close")
         g = self.game
         if g is not None and getattr(g, "is_client", False) and (g.open_chest is not None or g.open_campfire is not None):
             g.close_ui()
@@ -530,6 +545,28 @@ class GameScreen(Screen):
         if len(self._block_taps) >= 2:
             self._block_taps = []
             self.game.dodge(*self._move_vec())
+
+    def _flick_dodge(self, dt):
+        """v1.0.0.3.6 (kullanıcı): çubuğu bir yöne hızlıca iki kez itmek o yöne yuvarlanır (Kaçın düğmesi yok).
+        İtiş: çubuk ortadan (<0,3) 0,22 sn içinde uca (>0,85) gider. İki itiş 0,4 sn içinde ve aynı yöndeyse."""
+        jx, jy = self.joy.vec
+        m = (jx * jx + jy * jy) ** 0.5
+        f = self.__dict__.setdefault("_flk", {"t": 0.0, "low": 0.0, "out": False, "last": None})
+        f["t"] += dt
+        if m < 0.3:
+            f["low"] = f["t"]
+            f["out"] = False
+            return
+        if m > 0.85 and not f["out"] and f["t"] - f["low"] <= 0.22:
+            f["out"] = True
+            d = (jx / m, jy / m)
+            last = f["last"]
+            if last is not None and f["t"] - last[0] <= 0.4 and d[0] * last[1][0] + d[1] * last[1][1] > 0.7:
+                f["last"] = None
+                if self.game is not None and not self.game.dead:
+                    self.game.dodge(*d)
+            else:
+                f["last"] = (f["t"], d)
 
     def _update_context(self, dt):
         """Tek eylem düğmesinin görevi (Vur / Topla / Kullan) öndeki hedefe göre hızla değişir. Yazıyı _update_hud
@@ -670,6 +707,7 @@ class GameScreen(Screen):
         else:
             self._update_context(dt)
             mx, my, run, held, blk = self._controls()
+            self._flick_dodge(dt)
             if g.build is not None:          # v0.5.1: inşa modunda Vur / Topla yerleştirir ya da kaldırır
                 if held and not getattr(self, "_build_held", False):
                     self.build_bar._confirm()
@@ -1088,6 +1126,10 @@ class GameScreen(Screen):
             msgs.append("Üretiliyor: %s (%d sn)%s" % (ITEMS[g.recipe_by_id[rid]["out"]]["name"], max(0, left) + 0.99,
                                                       "  +%d" % (len(g.craft_queue) - 1) if len(g.craft_queue) > 1 else ""))
         self.msg_lbl.text = "\n".join(msgs)
+        from ui.hud_v1036 import place_armor_bar
+        anc = self.coord_plate if self.coord_plate.opacity > 0 and self.coord_plate.width > 0 else self.minimap
+        place_armor_bar(self.armor_bar, anc)
+        self.armor_bar.set(g)
         self._update_captions()
         self._update_tutorial(g)
         self.fps_lbl.text = ("FPS %d" % Clock.get_fps()) if self.app.settings["show_fps"] else ""
@@ -1264,13 +1306,13 @@ class GameScreen(Screen):
 
 
 # ====================================================================== UYGULAMA
-DEFAULT_SETTINGS = {"texture_pack": "dogal", "ui_theme": "klasik", "volume": 0.6, "sound_on": True, "sfx_combat": True, "quality": "medium", "brightness": 1.0,
+DEFAULT_SETTINGS = {"texture_pack": "fantezi", "ui_theme": "fantezi", "ui_sounds": True, "look_v1036": False, "volume": 0.6, "sound_on": True, "sfx_combat": True, "quality": "medium", "brightness": 1.0,
                     "fov": 1.0, "show_fps": False, "show_coords": True, "left_handed": False, "button_scale": 1.0,
                     "layout": None, "player_name": "", "big_buttons": False, "hud_hidden": [],
                     "ui_scale": 1.0, "text_scale": 1.0,
                     # v0.5.1
                     "stat_mode": "icons", "fps_limit": 60, "chunk_radius": 2, "input_mode": "touch",
-                    "touch_style": "normal", "split_use": False, "split_dodge": False,
+                    "touch_style": "normal", "split_use": False, "split_dodge": False, "show_build": True,
                     "build_size": "normal", "build_buttons": "icon", "button_style": "both",
                     "creative_bar": "row",
                     "keybinds": {},
@@ -1321,6 +1363,19 @@ class WildForgeApp(App):
         from game.mods import ModStore
         self.mod_store = ModStore(self.user_data_dir)
         self.map_cache = {}
+        if not self.settings.get("look_v1036"):     # v1.0.0.3.6: yeni Fantezi görünüm bir kez varsayılan olur
+            self.settings["look_v1036"] = True
+            self.settings["split_use"] = False      # v1.0.0.3.6 (kullanıcı): tek eylem düğmesi
+            self.settings["split_dodge"] = False
+            if self.settings.get("ui_theme", "klasik") == "klasik":
+                self.settings["ui_theme"] = "fantezi"
+            if self.settings.get("texture_pack", "dogal") == "dogal":
+                self.settings["texture_pack"] = "fantezi"
+            try:
+                with open(self._settings_path, "w", encoding="utf-8") as f:
+                    json.dump(self.settings, f)
+            except OSError:
+                pass
         from ui.sprites import set_ui_theme
         self._theme_built = set_ui_theme(self.settings.get("ui_theme", "klasik"))   # v1.0.0.2 arayüz teması
         self.sprites = Sprites(self.settings.get("texture_pack", "dogal"))
@@ -1470,6 +1525,19 @@ class WildForgeApp(App):
                 snd.stop()
             snd.play()
 
+    def play_ui(self, kind="click"):
+        """v1.0.0.3.6 Fantezi arayüz sesleri (Cozy UI Sounds): düğme, sekme, pencere aç/kapa. Ayarlar > Görünüm >
+        Arayüz sesleri ile kapatılabilir. Aynı ses çok sık çalmaz (çift dokunuş)."""
+        if not self.settings.get("ui_sounds", True):
+            return
+        import time as _t
+        now = _t.monotonic()
+        last = self.__dict__.setdefault("_ui_snd_t", {})
+        if now - last.get(kind, 0.0) < 0.06:
+            return
+        last[kind] = now
+        self.play("ui_cozy_" + kind)
+
     def rebuild_screens(self):
         """v0.5.1: arayüz/yazı boyutu değişince menü ekranları yeni ölçüyle baştan kurulur (her ekran aynı anda
         aynı ölçüyü kullansın). Oyun ekranı yeniden yerleşir; açık pencereler yeni ölçüyle yeniden açılır."""
@@ -1520,7 +1588,7 @@ class WildForgeApp(App):
         if key in ("left_handed", "button_scale", "layout", "fov", "brightness", "quality", "hud_hidden",
                    "show_coords", "ui_scale", "text_scale", "stat_mode", "fps_limit", "chunk_radius", "input_mode",
                    "build_size", "build_buttons", "texture_pack", "button_style", "creative_bar",
-                   "show_weather", "effects", "beta"):
+                   "show_weather", "effects", "beta", "show_build"):
             gs = self.game_screen
             if gs.panel is None and gs.game is not None:
                 gs.apply_settings()

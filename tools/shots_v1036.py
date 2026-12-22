@@ -323,6 +323,99 @@ class V1036Shots(autoshot.ShotApp):
             g.inventory._changed()
             gs.open_panel(main.InventoryPanel(gs))
 
+
+        def pack_items():
+            close_all()
+            g = st["g"]
+            from game import v1036_packs as P
+            for i in range(len(g.inventory.slots)):
+                g.inventory.slots[i] = None
+            for iid in (list(P.PACK_ITEMS) + list(P.VALUABLES))[:len(g.inventory.slots)]:
+                g.inventory.add(iid, 1)
+            g.inventory._changed()
+            gs.open_panel(main.InventoryPanel(gs))
+
+        def pack_items2():
+            close_all()
+            g = st["g"]
+            from game import v1036_packs as P
+            ids = list(P.PACK_ITEMS) + list(P.VALUABLES)
+            for i in range(len(g.inventory.slots)):
+                g.inventory.slots[i] = None
+            for iid in ids[len(g.inventory.slots):]:
+                g.inventory.add(iid, 1)
+            g.inventory._changed()
+            gs.open_panel(main.InventoryPanel(gs))
+
+        def armor_swim():
+            close_all()
+            g = st["g"]
+            for i in range(len(g.inventory.slots)):
+                g.inventory.slots[i] = None
+            for it in ("iron_helmet", "iron_chest", "iron_pants", "iron_boots", "life_heart_brooch", "mana_ring"):
+                g.inventory.add(it, 1)
+                idx = next(i for i, s in enumerate(g.inventory.slots) if s and s[0] == it)
+                g.equip(idx)
+            lab_at(-9, 0)()
+            g.player.breath = 46.0
+
+        def health_panel():
+            close_all()
+            gs.open_panel(main.HealthPanel(gs))
+
+        def cheats_option(mode):
+            def f():
+                from ui.panels6 import WorldOptionsPanel
+                from game.modes import CUSTOM_DEFAULTS
+                close_all()
+                pn = WorldOptionsPanel(dict(CUSTOM_DEFAULTS), lambda *a: None, mode=mode)
+                pn.open()
+                pn.show_cat("cheats")
+            return f
+
+        def fx_show():
+            close_all()
+            g = st["g"]
+            p = g.player
+            for i, k in enumerate(("magic", "heal", "splash", "explosion", "fire", "slash", "dust")):
+                g.fx(k, p.x - 150 + i * 50, p.y + 40, 1.4)
+            g.fx("wings", p.x, p.y + 6, 1.8)
+
+        def portrait():
+            close_all()
+            g = st["g"]
+            from ui.panels4 import DialoguePanel
+            npc = next(iter(g.npcs.values()), None)
+            if npc is None:
+                p = g.player
+                try:
+                    vid = g._nearest_vid(p.x, p.y)
+                    lay = g.lay_of(vid)
+                    log("köy", vid, lay["v"].get("name"))
+                    if vid not in g.vstates:
+                        g._scan_villages()
+                    npc = g.creative_spawn_npc("farmer", p.x, p.y)
+                except Exception as e:      # köy yoksa portre görüntüsü atlanır
+                    log("portre atlandı", repr(e))
+            if npc is None:
+                return
+            gs.open_panel(DialoguePanel(gs, npc))
+
+
+        def map_view():
+            close_all()
+            g = st["g"]
+            p = g.player
+            cx, cy = int(p.x // TILE) >> 4, int(p.y // TILE) >> 4
+            for x in range(cx - 30, cx + 31):                 # geniş keşfedilmiş alan (500 parça sınırını aşar)
+                for y in range(cy - 22, cy + 23):
+                    g.world.explored.add((x, y))
+            tx, ty = int(p.x // TILE), int(p.y // TILE)
+            for i, (k, lb) in enumerate((("cave_entrance", "Mağara"), ("ore", "Demir"), ("chest", "Sandık"),
+                                          ("cave_hole", "Çukur"), ("custom", "Evim"))):
+                g.add_marker(lb, k, tx + 30 * (i - 2), ty + 18 * ((i % 3) - 1), layer=0)
+            gs.open_panel(main.MapPanel(gs))
+
         yield ("menu", lambda: None, 1.0)
         yield ("game", new_world, 2.5)
         yield (None, liquid_lab, 0.5)
@@ -350,6 +443,20 @@ class V1036Shots(autoshot.ShotApp):
         yield ("fog_swamp", fog_forest, 3.0)
         yield ("gas_cloud", gas_cave, 7.0)
         yield (None, surface, 0.5)
+        yield ("pack_items", pack_items, 1.2)
+        yield ("pack_items2", pack_items2, 1.2)
+        yield (None, close_all, 0.3)
+        yield ("armor_breath", armor_swim, 1.6)
+        yield ("health_panel", health_panel, 1.2)
+        yield (None, close_all, 0.3)
+        yield ("cheats_infinite", cheats_option("infinite"), 1.2)
+        yield (None, close_all, 0.3)
+        yield ("cheats_creative", cheats_option("creative"), 1.2)
+        yield (None, close_all, 0.3)
+        yield (None, surface, 0.5)
+        yield ("fx_fantasy", fx_show, 0.35)
+        yield ("portrait", portrait, 1.2)
+        yield ("map", map_view, 4.0)
 
 if __name__ == "__main__":
     V1036Shots().run()

@@ -421,7 +421,7 @@ def register():
         _reg_item(iid, {"name": s["name"], "cat": "armor", "sub": "shield", "slot": "offhand", "block": s["block"],
                         "defense": round(s["block"] * 4, 1), "durability": s["dur"], "material": s.get("mat", "wood"),
                         "upgrade": 3, "repair": {MATERIALS[s["mat"]]["ingot"] if "mat" in s else "wood": 1},
-                        "rarity": 0, "value": 15, "desc": "Savun düğmesiyle saldırıları engeller (%%%d)." %
+                        "rarity": 0, "value": 15, "desc": "Takılıyken saldırıları kendiliğinden engeller (%%%d)." %
                         int(s["block"] * 100)})
         _reg_recipe("a_" + iid, iid, s["needs"], s["st"], 5.0)
 

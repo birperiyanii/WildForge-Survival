@@ -1013,6 +1013,18 @@ class WorldView(Widget):
             if st is not None:
                 pool.draw(st, round(p.x + fx * 26 - 20), round(p.y + fy * 22 - 12), 40, 40,
                           (1, 1, 1, 1), flip=(fx < 0))
+        br = getattr(p, "breath", 100.0)
+        if not remote and br < 99.5:                    # v1.0.0.3.6 nefes baloncukları (başın üstünde)
+            bt, be = self.sprites.hud.get("breath"), self.sprites.hud.get("breath_empty")
+            if bt is not None:
+                n = int(math.ceil(br / 10.0))
+                sz = 10
+                x0 = p.x - 5 * (sz + 1) + 0.5
+                for i in range(10):
+                    tex = bt if i < n else be
+                    if tex is not None:
+                        pool.draw(tex, round(x0 + i * (sz + 1)), round(p.y + 36), sz, sz,
+                                  (1, 1, 1, 1) if i < n else (1, 1, 1, 0.95))
         if remote:                                     # ad etiketi ve can çubuğu
             label = p.name + ("" if p.connected else " (bağlantı koptu)")
             tex_ = self._text_tex(label, 11, (0.75, 0.9, 1, 1))

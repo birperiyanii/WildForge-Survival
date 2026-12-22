@@ -27,6 +27,8 @@ def install(Game):
         mixins.append(GuildMixin)
     except ImportError:
         pass
+    from . import liquids37                     # kova, iksir, karışım, boya, gaz maskesi/bombası, rüzgâr, sızıntı, buhar
+    liquids37.register()
     from . import ecology                       # 3.4 hatası 3: gerçek dünya ekosistemi (biyom revizyonu 13)
     ecology.register()
     mixins.append(ecology.EcologyMixin)
@@ -112,3 +114,4 @@ def install(Game):
     Game.update = update
     Game._to_save = _to_save
     Game.from_save = classmethod(from_save)
+    liquids37.install(Game)

@@ -137,6 +137,75 @@ class S(autoshot.ShotApp):
                 g.update(0.1)
         yield (None, nw, 2.0)
         yield (shot("Oyun ekranı"), lambda: None, 1.0)
+        if os.environ.get("WF_LIQ"):                       # sıvılar, karışım, gölet bitkileri, boya, gaz, buhar
+            from game.config import TILE
+            from game import biomes as B_
+            from game.v1037 import liquids37 as Q_
+
+            def scene():
+                g = gs.game
+                p = g.player
+                w = g.world
+                tx, ty = int(p.x // TILE), int(p.y // TILE)
+                for dx in range(-14, 15):
+                    for dy in range(-7, 8):
+                        o = w.obj_at(tx + dx, ty + dy)
+                        if o:
+                            w.remove_object(o)
+                        w.set_tile(tx + dx, ty + dy, B_.GRASS)
+                g.animals.animals = []
+                w.__dict__["_dyn_gas"] = []
+
+                def pool(x0, y0, rw, rh, t):
+                    for dx in range(rw):
+                        for dy in range(rh):
+                            if (dx in (0, rw - 1)) and (dy in (0, rh - 1)):
+                                continue
+                            w.set_tile(tx + x0 + dx, ty + y0 + dy, t)
+                pool(-12, -5, 5, 4, B_.MANA_POOL)
+                pool(-7, -5, 5, 4, B_.ENERGY_POOL)
+                g.__dict__["_lq_scan"] = 99
+                for dy in range(-4, 0):                       # iki renk yan yana: karışım
+                    w.set_tile(tx - 7, ty + dy, Q_.MIX_TILE["mix_me"])
+                    w.set_tile(tx - 8, ty + dy, Q_.MIX_TILE["mix_me"])
+                pool(3, -5, 5, 4, B_.SATIETY_POOL)
+                pool(9, -5, 5, 4, B_.SHADOW_POOL)
+                pool(-12, 2, 4, 4, Q_.MIX_TILE["mix_sh"])
+                pool(-7, 2, 4, 4, Q_.MIX_TILE["mix_es"])
+                for _ in range(4):
+                    w.__dict__["_pondplant"] = set()
+                    g._pond_plants(rad=16)
+                for k, dx in (("chest", 3), ("chest", 5), ("chest", 7)):
+                    o = w.place(k, tx + dx, ty + 3)
+                    o.setdefault("data", {})["dye"] = {3: "mana", 5: "satiety", 7: "mix_me"}[dx]
+                for dy in range(0, 3):
+                    for dx in (5, 6):
+                        w.set_tile(tx + dx, ty - 1 - dy, B_.LAVA)
+                    w.set_tile(tx + 7, ty - 1 - dy, B_.BASALT)
+                    w.set_tile(tx + 8, ty - 1 - dy, B_.WATER)
+                Q_.add_gas(w, (tx + 7.5) * TILE, (ty - 1.5) * TILE, 2.0 * TILE, "steam", 9999)
+                Q_.add_gas(w, (tx - 3.5) * TILE, (ty + 4.5) * TILE, 2.4 * TILE, "mana_gas", 9999)
+                g.equipment["accessory"] = ["gas_mask", 1, 240]
+                g.equipment["chest"] = ["leather_chest", 1, 100, {"dye": "satiety"}]
+                g.inventory.slots[0] = ["bucket_mana", 1]
+                g.inventory.slots[1] = ["dye_satiety", 5]
+                g.inventory.slots[2] = ["gas_bomb_bleed_gas", 3]
+                g.inventory.slots[3] = ["potion_mix_me", 3]
+                g.inventory.slots[4] = ["steel_sword", 1, 100, {"dye": "mana"}]
+                g.inventory.slots[5] = ["gas_mask", 1, 240]
+                g.inventory._changed()
+                g.hotbar_index = 0
+                w.__dict__.setdefault("dirty_chunks", set()).update(
+                    {w.chunk_of(tx + dx, ty + dy) for dx in range(-16, 17, 4) for dy in range(-8, 9, 4)})
+
+            def dye():
+                g = gs.game
+                g.hotbar_index = 1
+                from ui.v1037_liquids import open_dye_panel
+                open_dye_panel(gs, 1)
+            yield (shot("Renkli sıvılar, karışım, gölet bitkileri, boyalı sandık, gaz ve buhar"), scene, 2.5)
+            yield (shot("Boyama penceresi"), dye, 1.2)
+            return
         if os.environ.get("WF_STAFF"):                     # asa sistemi: tezgâh, Usta Asa seçimi, Büyü Kitabı
             from game.config import TILE
             from game.v110 import spells as SP

@@ -402,8 +402,9 @@ class TestAlchemy(unittest.TestCase):
         for pid, pt in POTIONS.items():
             for k, n in pt["needs"].items():
                 g.inventory.add(k, n)
-            self.assertEqual(g.craft_status("p_" + pid), "ok", pid)
-            self.assertTrue(g.craft("p_" + pid))
+            rid = pt.get("rid", "p_" + pid)                  # v1.0.0.3.7 sıvı iksirleri kendi tarifinde
+            self.assertEqual(g.craft_status(rid), "ok", pid)
+            self.assertTrue(g.craft(rid))
             finish(g)
             self.assertGreaterEqual(g.inventory.count(pid), 1, pid)
 

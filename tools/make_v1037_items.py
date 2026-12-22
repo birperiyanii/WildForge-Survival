@@ -531,11 +531,101 @@ def staff_icon(iid):
     return mark(recolor(pk(base), sc, "sat"), sc, lst.index(sid) if sid in lst else 0)
 
 
+# ------------------------------------------------------------------ v1.0.0.3.7 sıvı, boya, gaz eşyaları
+LQ_TONES = {"water": ((120, 200, 230), (60, 150, 210), (32, 100, 180), (18, 60, 130)),
+            "mana": ((200, 156, 250), (150, 88, 234), (104, 42, 198), (58, 16, 124)),
+            "energy": ((255, 238, 122), (248, 204, 44), (220, 156, 14), (150, 92, 0)),
+            "satiety": ((255, 188, 220), (240, 124, 182), (210, 74, 144), (132, 30, 90)),
+            "shadow": ((150, 150, 172), (96, 96, 118), (56, 56, 74), (24, 24, 34))}
+
+
+def lq_ramp(grp):
+    """Sıvının koyu -> açık rampası; karışım iki rengin ortası."""
+    from game.v1037.liquids37 import MIX_TONES
+    if grp in MIX_TONES:
+        t = list(MIX_TONES[grp])
+    else:
+        t = list(LQ_TONES[grp])
+    return [tuple(int(v) for v in c) for c in reversed(t)]
+
+
+def gas_ramp(kind):
+    from game.v1036_fluids import GASES
+    c = tuple(int(v * 255) for v in GASES[kind]["color"])
+    if kind == "shadow_gas":
+        c = (70, 66, 90)
+    return [mix(c, (20, 16, 28), 0.55), mix(c, (20, 16, 28), 0.2), c, mix(c, (255, 255, 255), 0.45)]
+
+
+def bucket_icon(grp=None):
+    pal = {"m": (96, 100, 116), "M": (150, 156, 172), "h": (205, 210, 222), "d": (66, 68, 82)}
+    rows = ["", "....dddddddd....", "...d........d...", "..d..........d..",
+            "..mMMMMMMMMMMm..", "..mhhhhhhhhhhm..", "..mMMMMMMMMMMm..", "...mMMMMMMMMm...",
+            "...mMhMMMMMMm...", "...mMhMMMMMMm...", "...mMMMMMMMMm...", "....mMMMMMMm....",
+            "....mmmmmmmm....", ""]
+    if grp is not None:
+        r = lq_ramp(grp)
+        pal.update({"a": r[1], "b": r[2], "c": r[3]})
+        rows[4] = "..mhhhhhhhhhhm.."
+        rows[5] = "..mbcbbbbbcbbm.."
+        rows[6] = "..mabbbcbbbbam.."
+        rows[7] = "...maabbbbaam..."
+    return G(rows, pal)
+
+
+def mask_icon():
+    pal = {"k": (58, 60, 66), "K": (96, 100, 108), "g": (150, 220, 235), "G": (220, 250, 255), "f": (120, 110, 90),
+           "F": (170, 156, 120), "s": (80, 70, 60)}
+    rows = ["", "...ssssssssss...", "..sKKKKKKKKKKs..", ".sKKkKKKKKKkKKs.", ".sKgGgKKKKgGgKs.",
+            ".sKggGKKKKggGKs.", ".sKKggKKKKggKKs.", "..sKKKKkkKKKKs..", "...sKKkFFkKKs...",
+            "....skfFFfks....", "....sfFFFFfs....", "....sfFkkFfs....", ".....sffffs.....", "......ssss......"]
+    return G(rows, pal)
+
+
+def filter_icon():
+    pal = {"k": (58, 60, 66), "K": (110, 114, 124), "f": (120, 110, 90), "F": (176, 160, 122), "h": (210, 196, 160)}
+    rows = ["", "", ".....kkkkkk.....", "....kKKKKKKk....", "....kffffffk....", "....kFhFFhFk....",
+            "....kFFhhFFk....", "....kFhFFhFk....", "....kFFhhFFk....", "....kffffffk....",
+            "....kKKKKKKk....", ".....kkkkkk.....", ""]
+    return G(rows, pal)
+
+
+def liquid_icon(iid):
+    from game.items import ITEMS
+    d = ITEMS.get(iid) or {}
+    if iid == "bucket":
+        return bucket_icon()
+    if iid.startswith("bucket_") and d.get("liquid"):
+        return bucket_icon(d["liquid"])
+    if iid.startswith("potion_") and d.get("liquid"):
+        return recolor(pk("Potion_Blue_1"), lq_ramp(d["liquid"]), "sat")
+    if iid.startswith("dye_") and d.get("dye"):
+        return recolor(pk("Antidote_Vial"), lq_ramp(d["dye"]), "all")
+    if iid == "gas_mask":
+        return mask_icon()
+    if iid == "gas_filter":
+        return filter_icon()
+    if iid == "gas_flask":
+        return pk("Potion_Empty_3")
+    if iid.startswith("gas_bomb_") and d.get("gas"):
+        return recolor(pk("Potion_Empty_3"), gas_ramp(d["gas"]), "all")
+    plants = {"violet_lily": ("Flower", "mana", "sat"), "gold_reed": ("Bamboo_1", "energy", "all"),
+              "rose_lotus": ("Flower", "satiety", "sat"), "dusk_moss": ("Leaf", "shadow", "all")}
+    if iid in plants:
+        b, grp, m = plants[iid]
+        return recolor(pk(b), lq_ramp(grp), m)
+    return None
+
+
 def make(iid, orig):
     """(ikon, kaynak) — kaynak: "paket", "paket+boya", "çizim", "yeniden çizim"."""
     st = staff_icon(iid)
     if st is not None:
         return st, "paket+boya"
+    lq = liquid_icon(iid)
+    if lq is not None:
+        return lq, ("çizim" if iid == "bucket" or iid.startswith("bucket_") or iid in ("gas_mask", "gas_filter")
+                    else "paket+boya")
     if iid in DIRECT:
         return pk(DIRECT[iid]), "paket"
     if iid in RECOLOR:

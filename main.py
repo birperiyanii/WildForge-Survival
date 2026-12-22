@@ -733,6 +733,10 @@ class GameScreen(Screen):
         g = self.game
         if g is None:
             return
+        ds_ = g.__dict__.pop("_dye_panel", None)
+        if ds_ is not None and self.panel is None:      # v1.0.0.3.7: boya eldeyken önde yapı yok: boyama penceresi
+            from ui.v1037_liquids import open_dye_panel
+            open_dye_panel(self, ds_)
         sess = getattr(self, "session", None)
         client = getattr(g, "is_client", False)
         if client:
@@ -1452,6 +1456,8 @@ class WildForgeApp(App):
         from ui.sprites import set_ui_theme37
         self._theme_built = set_ui_theme37(self.settings.get("ui_theme37", "klasik"),
                                            self.settings.get("ui_mode37", "klasik"))   # v1.0.0.3.7 tema + mod
+        from ui.v1037_liquids import install as _lq_ui
+        _lq_ui()                                    # v1.0.0.3.7: karışım sıvıları, buhar, boyalar
         self.sprites = Sprites(self.settings.get("texture_pack", "dogal"))
         self.sprites.load_mod_icons(self.mod_store)
         self.sounds = {}

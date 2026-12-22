@@ -437,6 +437,9 @@ class WorldView(Widget):
             zs = ()
         if zs:
             self._draw_gas_zones(op, zs, lt)
+        if g.__dict__.get("_gas_bombs"):              # v1.0.0.3.7: fırlatılan gaz şişesi
+            from .v1037_liquids import draw_bombs
+            draw_bombs(self, op)
         cst = g.__dict__.get("_creative") if g.rules.get("creative") else None
         if cst and cst.get("tool") and not g.dead:               # v0.6.0: araç alanı vurgusu
             from game.creative import TOOL_AREA
@@ -1158,7 +1161,10 @@ class WorldView(Widget):
                 mat = _IT[it2[0]].get("material", "leather")
                 ov = self.sprites.tex.get("ov_%s_%s" % (slot, mat))
                 if ov is not None:
-                    self._put(pool, ov, p.x, p.y - p.radius - 2 + lift, rgba, flip=(p.dir == "left"))
+                    from .v1037_liquids import tint as _dye, _meta_dye, _grey
+                    dy_ = _meta_dye(it2)
+                    self._put(pool, _grey(ov) if dy_ else ov, p.x, p.y - p.radius - 2 + lift, _dye(rgba, dy_),
+                              flip=(p.dir == "left"))       # v1.0.0.3.7: boyalı kıyafet
         if not remote and mnt is None and bt is None:
             self._draw_submerged(pool, p, tex, p.y - p.radius - 2 - sink)
         sh = eq.get("offhand")

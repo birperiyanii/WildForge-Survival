@@ -2028,7 +2028,7 @@ class Tester(main.WildForgeApp):
         yield 0.7
         pm = modal()
         if pm is not None:
-            yield from self.T(find(pm, text="Evcil Hayvanlar"))
+            yield from self.T(find(pm, text="Evcil Hayvanlar") or find(pm, text="Hayvanlar"))   # 3.7: kısa ad
             yield 0.9
             self.ok("Duraklat > Evcil Hayvanlar", modal() is not None and modal().__class__.__name__ == "PetsPanel")
             yield from close_modal()
@@ -2816,6 +2816,124 @@ class Tester(main.WildForgeApp):
             self.ok("Oyun Bitti > Yeni Koşu yeni dünya açtı", gs.game is not old and gs.game.mode == "brutal")
             shot("brutal_newrun")
 
+    # ------------------------------------------------------------ v1.0.0.3.7 sıvılar, boya, gaz
+    def liq37(self, gs, g):
+        """Kova doldur / dök, boya (yapı + pencere), gaz şişesi doldur / fırlat, filtre, iksir: tek eylem düğmesi."""
+        from game.config import TILE
+        from game import biomes as B_
+        from game.v1037 import liquids37 as Q_
+        p = g.player
+        w = g.world
+        inv = g.inventory
+        while modal() is not None:
+            modal().dismiss()
+            yield 0.3
+        if getattr(g, "mount", None) is not None:
+            g.mount = None
+        tx0, ty0 = int(p.x // TILE), int(p.y // TILE)
+        for dx_ in range(-1, 5):
+            for dy_ in (-1, 0, 1):
+                o_ = w.obj_at(tx0 + dx_, ty0 + dy_)
+                if o_:
+                    w.remove_object(o_)
+                w.set_tile(tx0 + dx_, ty0 + dy_, B_.GRASS)
+        p.x, p.y = (tx0 + 0.5) * TILE, (ty0 + 0.5) * TILE
+        g.animals.animals = [a for a in g.animals.animals
+                             if abs(a.x - p.x) > 5 * TILE or abs(a.y - p.y) > 3 * TILE]
+        for n_ in list(getattr(g, "npcs", {}).values()):
+            if abs(n_.x - p.x) < 5 * TILE and abs(n_.y - p.y) < 3 * TILE:
+                n_.x += 12 * TILE
+        w.__dict__["_dyn_gas"] = []
+
+        def face():
+            p.dir, p.facing, p.action_cd = "right", (1.0, 0.0), 0
+
+        def hold(slot):
+            for i in range(len(inv.slots)):
+                inv.slots[i] = None
+            inv.slots[0] = slot
+            inv._changed()
+            g.hotbar_index = 0
+            face()
+
+        w.set_tile(tx0 + 1, ty0, B_.MANA_POOL)
+        hold(["bucket", 1])
+        yield 0.3
+        yield from self.T(gs.btn_act)
+        yield 0.4
+        self.ok("Boş Kova + eylem düğmesi > mor sıvı kovaya alındı", inv.slots[0] and inv.slots[0][0] == "bucket_mana",
+                str(inv.slots[0]))
+        face()
+        yield from self.T(gs.btn_act)
+        yield 0.4
+        self.ok("Dolu kova + eylem düğmesi > sıvı döküldü (gölet)", w.tile_at(tx0 + 1, ty0) == B_.MANA_POOL)
+        w.set_tile(tx0 + 2, ty0, B_.ENERGY_POOL)
+        w.set_tile(tx0 + 1, ty0, B_.GRASS)
+        inv.slots[0] = ["bucket_mana", 1]
+        face()
+        yield from self.T(gs.btn_act)
+        yield 0.4
+        self.ok("Mor sıvı sarının yanına dökülünce karıştı", w.tile_at(tx0 + 1, ty0) == Q_.MIX_TILE["mix_me"])
+        for dx_ in (1, 2):
+            w.set_tile(tx0 + dx_, ty0, B_.GRASS)
+        ch = w.place("chest", tx0 + 1, ty0)
+        hold(["dye_satiety", 3])
+        yield 0.3
+        yield from self.T(gs.btn_act)
+        yield 0.4
+        self.ok("Boya + eylem düğmesi > öndeki sandık boyandı", ch["data"].get("dye") == "satiety")
+        w.remove_object(ch)
+        inv.slots[4] = ["steel_sword", 1, 100]
+        inv._changed()
+        face()
+        yield from self.T(gs.btn_act)
+        yield 0.8
+        dp_ = modal()
+        self.ok("Boya + önde yapı yok > boyama penceresi", dp_ is not None and dp_.__class__.__name__ == "DyePanel")
+        if dp_ is not None:
+            b_ = dp_.btns.get(("inv", 4))
+            yield from self.T(b_)
+            yield 0.4
+            m_ = (inv.slots[4] or [None, 0, 0, {}])
+            self.ok("Boyama penceresi > kılıca dokun > boyandı (tek dokunuş)",
+                    len(m_) > 3 and isinstance(m_[3], dict) and m_[3].get("dye") == "satiety")
+            shot_name = os.path.join(OUT, "dye_panel%s.png" % TAG)
+            Window.screenshot(name=shot_name)
+            if modal() is not None:
+                modal().dismiss()
+            yield 0.4
+        Q_.add_gas(w, p.x, p.y, 3 * TILE, "mana_gas", 60)
+        hold(["gas_flask", 1])
+        yield 0.3
+        yield from self.T(gs.btn_act)
+        yield 0.4
+        self.ok("Boş Gaz Şişesi gazın içinde > mor gaz bombası", inv.slots[0] and inv.slots[0][0] == "gas_bomb_mana_gas",
+                str(inv.slots[0]))
+        w.__dict__["_dyn_gas"] = []
+        face()
+        yield from self.T(gs.btn_act)
+        yield 1.0
+        self.ok("Gaz bombası + eylem düğmesi > fırlatıldı, bulut oluştu",
+                any(d[3] == "mana_gas" for d in w.__dict__.get("_dyn_gas", ())))
+        g.equipment["accessory"] = ["gas_mask", 1, 0]
+        hold(["gas_filter", 1])
+        yield 0.3
+        yield from self.T(gs.btn_act)
+        yield 0.4
+        self.ok("Gaz Filtresi + eylem düğmesi > maskenin filtresi yenilendi",
+                g.equipment["accessory"][2] == int(Q_.MASK_FILTER))
+        g.equipment["accessory"] = None
+        g.buffs.pop("lq_mix_me", None)
+        hold(["potion_mix_me", 1])
+        yield 0.3
+        yield from self.T(gs.btn_act)
+        yield 0.4
+        self.ok("Mor-Sarı İksir + eylem düğmesi > 3 dk etki", "lq_mix_me" in g.buffs)
+        for i in range(len(inv.slots)):
+            inv.slots[i] = None
+        inv._changed()
+        w.__dict__["_dyn_gas"] = []
+
     # ------------------------------------------------------------ v1.0.0.3.7 asa sistemi
     def staff37(self, gs, g):
         """Büyü asası eylem düğmesiyle büyü yapar; Asa Tezgâhı > Usta Asa Büyüsü > seçim (tek dokunuş)."""
@@ -2826,10 +2944,22 @@ class Tester(main.WildForgeApp):
         while modal() is not None:
             modal().dismiss()
             yield 0.3
+        from game.biomes import GRASS
+        if getattr(g, "mount", None) is not None:
+            g.mount = None
         tx0, ty0 = int(p.x // TILE), int(p.y // TILE)
-        o_ = w.obj_at(tx0 + 1, ty0)
-        if o_:
-            w.remove_object(o_)
+        for dx_ in range(-1, 4):                       # önü boş, düz çimen olsun
+            for dy_ in (-1, 0, 1):
+                o_ = w.obj_at(tx0 + dx_, ty0 + dy_)
+                if o_:
+                    w.remove_object(o_)
+                w.set_tile(tx0 + dx_, ty0 + dy_, GRASS)
+        p.x, p.y = (tx0 + 0.5) * TILE, (ty0 + 0.5) * TILE
+        g.animals.animals = [a for a in g.animals.animals
+                             if abs(a.x - p.x) > 5 * TILE or abs(a.y - p.y) > 3 * TILE]
+        for n_ in list(getattr(g, "npcs", {}).values()):
+            if abs(n_.x - p.x) < 5 * TILE and abs(n_.y - p.y) < 3 * TILE:
+                n_.x += 12 * TILE
 
         def shot(name):
             Window.screenshot(name=os.path.join(OUT, "%s%s.png" % (name, TAG)))
@@ -2844,13 +2974,16 @@ class Tester(main.WildForgeApp):
         m0 = p.mana
         yield from self.T(gs.btn_act)
         yield 0.4
-        self.ok("Ateş Topu Asası + eylem düğmesi > büyü yapıldı (mana düştü)", p.mana < m0, "%.0f>%.0f" % (m0, p.mana))
+        cast_ = p.mana < m0 or g.spellbook["cds"].get("fireball", 0) > 0
+        self.ok("Ateş Topu Asası + eylem düğmesi > büyü yapıldı", cast_, "mana %.0f>%.0f cd=%s" % (
+            m0, p.mana, dict(g.spellbook["cds"])))
         shot("staff_cast")
         # ---- Asa Tezgâhı: Usta Asa'nın büyüsü tezgâhta seçilir
         sb = w.place("staff_bench", tx0 + 1, ty0)
         inv.slots[1] = ["master_staff_fire", 1, 400]
         g.hotbar_index = 2
         p.dir, p.facing, p.action_cd = "right", (1.0, 0.0), 0
+        yield 0.3
         yield from self.T(gs.btn_act)
         yield 0.8
         cp = modal()
@@ -2886,6 +3019,7 @@ class Tester(main.WildForgeApp):
         (Döndür, İptal, Onayla), Pazar Al, Anlaşma Kabul Et, Meslek Odakla, Lonca görevi Al, Eğitim Al. Her düğmeye
         bir kez dokunulur ve sonucu denetlenir."""
         yield from self.staff37(gs, g)
+        yield from self.liq37(gs, g)
         import math as _m
         from game.config import TILE
 

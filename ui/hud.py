@@ -218,7 +218,8 @@ class StatBars(BoxLayout):
             ic = Widget(size_hint_x=None, width=dp(18))
             with ic.canvas:
                 Color(1, 1, 1, 1)
-                r = Rectangle(texture=sprites.hud[key])
+                from ui.v1037_bars import stat_texture
+                r = Rectangle(texture=stat_texture(key) or sprites.hud[key])
             ic.bind(pos=lambda w, v, r=r: setattr(r, "pos", (w.x, w.center_y - dp(9))),
                     size=lambda w, v, r=r: setattr(r, "size", (dp(18), dp(18))))
             row.add_widget(ic)

@@ -19,20 +19,21 @@ from ui.theme import HUD_CREAM as CREAM, IconButton, outline_rect   # HUD yazıl
 
 # v1.0.0.3.6: Kullan/Savun/Kaçın düğmeleri yok (tek eylem düğmesi), Günlük duraklatma menüsünde
 EDITABLE = ("joy", "act", "hotbar", "msg", "pause",
-            "minimap", "coords", "mp", "clock", "chat", "pets", "creative", "buildbar")
+            "minimap", "coords", "mp", "clock", "chat", "pets", "creative", "buildbar", "cond")
 EDIT_NAMES = {"joy": "Hareket", "act": "Vur / Topla", "use": "Kullan", "block": "Savun", "dodge": "Kaçın",
               "build": "İnşa Et", "bag": "Çanta", "hotbar": "Hızlı erişim + Çanta", "msg": "Mesaj kutusu",
               "equip": "Ekipman", "journal": "Günlük", "pause": "Duraklat", "minimap": "Mini harita",
               "coords": "Koordinatlar", "mp": "Çok oyunculu", "clock": "Gün / saat / biyom", "chat": "Sohbet",
               "pets": "Evcil hayvanlar", "stats": "Göstergeler", "creative": "Yaratıcı menü",
-              "buildbar": "İnşa çubuğu"}
+              "buildbar": "İnşa çubuğu", "cond": "Sağlık durumu"}
 HIDEABLE = ("msg", "pause", "minimap", "coords", "mp", "clock", "chat", "pets", "creative",
-            "hotbar", "act", "stats")     # v0.4.1: yön çubuğu dışında hepsi
+            "hotbar", "act", "stats", "cond")     # v0.4.1: yön çubuğu dışında hepsi
 BASE_SIZE = {"joy": 0.34, "act": 0.27, "use": 0.185, "block": 0.155, "dodge": 0.155,
              "build": 0.135, "bag": 0.135}       # ekran yüksekliğinin kesri (kare/yuvarlak)
 BOX_SIZE = {"msg": (0.95, 0.14), "equip": (0.25, 0.085), "journal": (0.25, 0.085), "pause": (0.085, 0.085),
             "minimap": (0.3, 0.3), "coords": (0.27, 0.058), "mp": (0.5, 0.075), "clock": (0.34, 0.105),
-            "chat": (0.1, 0.1), "pets": (0.1, 0.1), "creative": (0.1, 0.1)}   # (genişlik, yükseklik), yükseklik biriminde
+            "chat": (0.1, 0.1), "pets": (0.1, 0.1), "creative": (0.1, 0.1),
+            "cond": (0.26, 0.04875)}   # v1.0.0.3.7: sağlık durumu düğmesi göstergelerden ayrı   # (genişlik, yükseklik), yükseklik biriminde
 HOTBAR_N = 9
 
 
@@ -90,6 +91,7 @@ def default_layout(W, H, left=False):
     from ui.build import bar_base                       # v1.0.0: inşa çubuğu düzenlenebilir (yer + boyut)
     put("buildbar", W / 2.0, 0.012 * h + bar_base(W, H)[1] / 2.0)
     put("stats", m + 0.26 * 0.65 * h, H - m - 0.1275 * 0.65 * h)
+    put("cond", m + 0.13 * h, H - m - 0.306 * 0.65 * h - 0.052 * h + 0.024 * h)   # göstergelerin hemen altı
     if left:                                   # sol el: yatay ayna (yalnızca alt kontroller)
         for k in ("act", "use", "block", "dodge", "joy"):
             L[k][0] = 1 - L[k][0]
@@ -144,7 +146,8 @@ class StatIcons(Widget):
                 "stamina": (1.0, 0.9, 0.12), "mana": (0.55, 0.45, 1.0)}
         with self.canvas.before:
             for r, key in enumerate(self.ROWS):
-                tex = self.sp.hud.get(key) or self.sp.hud["thirst"]
+                from ui.v1037_bars import stat_texture
+                tex = stat_texture(key) or self.sp.hud.get(key) or self.sp.hud["thirst"]
                 y = self.top - (r + 1) * rh + (rh - s) / 2
                 n = q[key]
                 lb = self.num_lbls[r]

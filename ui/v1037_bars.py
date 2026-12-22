@@ -211,3 +211,14 @@ def draw_group(keys, style, vals, cols, x, y, w, h):
             ic = r * 0.95
             Color(1, 1, 1, 1)
             Rectangle(texture=icon_texture(k, col=cols.get(k)), pos=(cx - ic / 2.0, cy - ic / 2.0), size=(ic, ic))
+
+
+def stat_texture(key):
+    """Bir değerin (can, açlık, susuzluk, enerji, mana, hava) v1.0.0.3.7 simgesi; Peritick temasında None (özgün)."""
+    try:
+        from ui.theme import PAL
+        if PAL.get("peritick"):
+            return None
+    except Exception:
+        pass
+    return icon_texture(key) if key in HUD37 else None

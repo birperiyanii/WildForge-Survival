@@ -116,7 +116,8 @@ class HealthPanel(RefPanel):
         for i, (ic, name, v, mx, fill, edge, col) in enumerate(core):
             x = 36 + i * 147.5
             put(Card(fill, edge), (x, 165, 138, 85))
-            put(Icon(ic), (x + 10, 177, 24, 24))
+            put(Icon(ic, stat={"heart": "health", "meat": "hunger", "drop": "thirst", "bolt": "stamina",
+                               "sparkle": "mana"}.get(ic)), (x + 10, 177, 24, 24))
             put(text_label(name), (x + 38, 175, 98, 30), 18)
             put(Bar(col, v / float(mx or 1) if mx else 0.0), (x + 10, 210, 118, 28))
             lb = put(text_label(("%d / %d" % (v, mx)) if mx else "Zırh yok", halign="center"),

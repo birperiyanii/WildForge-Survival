@@ -137,6 +137,19 @@ class S(autoshot.ShotApp):
                 g.update(0.1)
         yield (None, nw, 2.0)
         yield (shot("Oyun ekranı"), lambda: None, 1.0)
+        if os.environ.get("WF_COND"):                      # sağlık durumu düğmesi: taşı, büyüt, simge yap
+            def mv():
+                lay = gs.layout
+                lay["cond"] = [0.5, 0.82, 1.4]
+                self.settings["layout"] = {k: v for k, v in lay.items() if k != "_slot"}
+                gs.apply_layout(gs.layout)
+            yield (shot("Sağlık durumu taşındı ve büyüdü"), mv, 0.8)
+            yield (shot("Sağlık durumu simge"), lambda: gs._cond_minimize(True), 0.8)
+            yield (shot("Sağlık durumu simgeden açıldı"), lambda: gs._cond_tap(), 0.8)
+            def ed():
+                gs._cond_minimize(False)
+                gs.open_layout_editor() if hasattr(gs, "open_layout_editor") else None
+            return
         if os.environ.get("WF_AIR"):                       # hava baloncukları: 6 bar stilinde
             def air(stl):
                 def f():

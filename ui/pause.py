@@ -28,11 +28,15 @@ DW, DH = 934.0, 640.0
 class Icon(Widget):
     """Tek bir pixel art ikon (tuval üzerinde; konumu ve boyutu her yerleşimde birlikte güncellenir)."""
 
-    def __init__(self, name="", **kw):
+    def __init__(self, name="", stat=None, **kw):
         super().__init__(**kw)
+        tex = None
+        if stat:                                    # v1.0.0.3.7: değer simgeleri sol üst göstergelerle aynı
+            from ui.v1037_bars import stat_texture
+            tex = stat_texture(stat)
         with self.canvas:
             Color(1, 1, 1, 1)
-            self._r = Rectangle(source=ui_path("ui_ic_" + name))
+            self._r = Rectangle(texture=tex) if tex is not None else Rectangle(source=ui_path("ui_ic_" + name))
         self.bind(pos=self._u, size=self._u)
 
     def _u(self, *a):
@@ -424,7 +428,7 @@ class PauseMenu(RefPanel):
         put(text_label(g.clock_text().split()[-1]), (L + 40, y2, 70, 34), 20)
         put(Icon("coords"), (L + 114, y2 + 6, 22, 22))
         put(text_label("X: %d, Y: %d" % (int(p.x // 32), -int(p.y // 32))), (L + 140, y2, 130, 34), 20)
-        put(Icon("heart"), (L + 274, y2 + 6, 22, 22))
+        put(Icon("heart", stat="health"), (L + 274, y2 + 6, 22, 22))
         cond = put(text_label(st or "Sağlıklı"), (L + 300, y2, 100, 34), 20)
         cond.shorten = True
         if creative:                     # Yaratıcı mod anahtarları (önceden onaylı)

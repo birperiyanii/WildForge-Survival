@@ -84,8 +84,12 @@ class GameScreen(Screen):
         root.add_widget(self.stats)
         self.cond_btn = IconButton("", "", kind="wood", size_hint=(None, None))
         self.cond_btn.lbl.markup = True
-        self.cond_btn.bind(on_release=lambda *a: self.open_panel(HealthPanel(self)))
+        self.cond_btn.bind(on_release=lambda *a: self._cond_tap())
         root.add_widget(self.cond_btn)
+        # v1.0.0.3.7 (kullanıcı): sağlık durumu düğmesi taşınır, boyutlanır ve simge durumuna küçültülür
+        self.cond_min_btn = IconButton("", "–", kind="wood", size_hint=(None, None))
+        self.cond_min_btn.bind(on_release=lambda *a: self._cond_minimize(True))
+        root.add_widget(self.cond_min_btn)
         self.msg_lbl = Label(text="", font_size=sp(15), size_hint=(None, None), halign="center",
                              valign="top", outline_width=2, outline_color=(0, 0, 0, 1), markup=True)
         root.add_widget(self.msg_lbl)
@@ -185,7 +189,8 @@ class GameScreen(Screen):
                          "msg": self.msg_lbl, "journal": self.btn_journal,
                          "pause": self.btn_pause, "minimap": self.minimap, "coords": self.coord_plate,
                          "mp": self.mp_plate, "clock": self.clock_plate, "chat": self.btn_chat,
-                         "pets": self.btn_pets, "creative": self.btn_creative, "buildbar": self.build_ghost}
+                         "pets": self.btn_pets, "creative": self.btn_creative, "buildbar": self.build_ghost,
+                         "cond": self.cond_btn}
         for k in ("act", "use", "block", "dodge", "hotbar"):
             root.add_widget(self.controls[k])
         self.hint = Label(text="", font_size=sp(12), size_hint=(None, None), size=(dp(460), dp(20)),
@@ -252,8 +257,6 @@ class GameScreen(Screen):
         st_h = 0.306 * H * STAT_K
         self.stats.size = (0.52 * H * STAT_K, st_h)
         self.stats.pos = (m, H - m - st_h)
-        self.cond_btn.size = (0.4 * H * STAT_K, 0.075 * H * STAT_K)
-        self.cond_btn.pos = (m, self.stats.y - 0.08 * H * STAT_K)
         self.boss_bar.size = (W * 0.4, dp(40))
         self.boss_bar.pos = (W * 0.3, H * 0.74)
         self.fps_lbl.pos = (W / 2 - dp(40), H - dp(20))
@@ -320,16 +323,31 @@ class GameScreen(Screen):
                 w.size = (0.52 * H * f_, st_h)
                 w.center = (cx * W, cy * H)
                 self._clamp(w, W, H)
-                self.cond_btn.size = (0.4 * H * f_, 0.075 * H * f_)
-                self.cond_btn.pos = (w.x, w.y - 0.08 * H * f_)
                 vis = k not in hidden
-                for ww in (w, self.cond_btn):
-                    ww.opacity = 1 if vis else 0
-                    ww.disabled = not vis
-                    if not vis:
-                        ww.x = -10 * W
+                w.opacity = 1 if vis else 0
+                w.disabled = not vis
+                if not vis:
+                    w.x = -10 * W
                 w.mode = self.app.settings.get("stat_mode", "icons")
                 w._draw()
+                continue
+            if k == "cond":                                 # v1.0.0.3.7: ayrı, taşınır, simge durumuna küçülür
+                bw, bh = BOX_SIZE[k]
+                mini = bool(self.app.settings.get("cond_min", False)) and self.edit is None
+                hh = bh * H * sc * ui
+                w.size = (hh * 1.25, hh * 1.25) if mini else (bw * H * sc * ui, hh)
+                w.center = (cx * W, cy * H)
+                self._clamp(w, W, H)
+                show(k, w)
+                mb = self.cond_min_btn
+                mb.size = (hh * 0.9, hh * 0.9)
+                mb.pos = (w.right + dp(3), w.center_y - mb.height / 2)
+                mvis = w.opacity > 0 and not mini and self.edit is None
+                mb.opacity = 1 if mvis else 0
+                mb.disabled = not mvis
+                if not mvis:
+                    mb.x = -10 * W
+                self._cond_style()
                 continue
             if k in BOX_SIZE:
                 bw, bh = BOX_SIZE[k]
@@ -634,8 +652,36 @@ class GameScreen(Screen):
             p.dir = "up" if dy > 0 else "down"
             p.facing = (0.0, 1.0 if dy > 0 else -1.0)
 
+    def _cond_tap(self):
+        if self.app.settings.get("cond_min", False):
+            self._cond_minimize(False)                  # simgeye dokununca yeniden açılır
+        else:
+            self.open_panel(HealthPanel(self))
+
+    def _cond_minimize(self, on):
+        self.app.set_setting("cond_min", bool(on))
+        self.apply_layout(self.layout)
+
+    def _cond_style(self):
+        """Simge durumunda yalnız kalp simgesi (durum rengiyle), açıkken durum yazısı."""
+        b = self.cond_btn
+        if self.app.settings.get("cond_min", False) and self.edit is None:
+            if b.icon != "heart":
+                b.icon = "heart"
+                from ui.v1037_bars import stat_texture
+                tex = stat_texture("health")
+                if tex is not None:
+                    b._ic.texture = tex                 # sol üst göstergelerle aynı kalp
+            if b.text:
+                b.text = ""
+        else:
+            if b.icon:
+                b.icon = ""
+            if getattr(self, "_cond_txt", None) and b.text != self._cond_txt:
+                b.text = self._cond_txt
+
     def _over_hud(self, pos):
-        for w in list(self.controls.values()) + [self.cond_btn]:
+        for w in list(self.controls.values()) + [self.cond_btn, self.cond_min_btn]:
             if w.opacity > 0 and not w.disabled and w.collide_point(*pos) and w is not self.joy:
                 return True
         return False
@@ -1052,7 +1098,8 @@ class GameScreen(Screen):
             "[color=a8f0a0]Sağlıklı[/color]"
         if g.dead:
             pass
-        if self.cond_btn.text != txt:
+        self._cond_txt = txt
+        if not self.app.settings.get("cond_min", False) and self.cond_btn.text != txt:
             self.cond_btn.text = txt
         tags = []
         if g.shelter["sheltered"]:
@@ -1309,7 +1356,7 @@ class GameScreen(Screen):
 
 
 # ====================================================================== UYGULAMA
-DEFAULT_SETTINGS = {"texture_pack": "fantezi", "ui_theme37": "klasik", "ui_mode37": "klasik", "bar_style": 3, "ui_sounds": True, "look_v1036": False, "volume": 0.6, "sound_on": True, "sfx_combat": True, "quality": "medium", "brightness": 1.0,
+DEFAULT_SETTINGS = {"texture_pack": "fantezi", "ui_theme37": "klasik", "ui_mode37": "klasik", "bar_style": 3, "cond_min": False, "ui_sounds": True, "look_v1036": False, "volume": 0.6, "sound_on": True, "sfx_combat": True, "quality": "medium", "brightness": 1.0,
                     "fov": 1.0, "show_fps": False, "show_coords": True, "left_handed": False, "button_scale": 1.0,
                     "layout": None, "player_name": "", "big_buttons": False, "hud_hidden": [],
                     "ui_scale": 1.0, "text_scale": 1.0,

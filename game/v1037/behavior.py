@@ -113,6 +113,7 @@ class BehaviorMixin:
         if early:
             self.msg("Erken uyandın.", 2.5)
             return
+        self.time = s["target"]
         if s["cold"]:
             self.health.body_temp = min(self.health.body_temp, 35.4)
             self.health.cold_exposure += 45

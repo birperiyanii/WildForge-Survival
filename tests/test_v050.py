@@ -290,8 +290,10 @@ class TestFishing(Base):
             self.assertIsNone(g.fishing)
         caught = sum(s[1] for s in g.inventory.slots if s and s[0].startswith("fish_"))
         self.assertGreater(caught, 10)
-        # erken çekilirse kaçar
+        # erken çekilirse kaçar (v1.0.0.3.7: oltayı atan basış sayılmaz; tuş bırakılıp yeniden basılınca)
         g.start_fishing()
+        g.interact_held = False
+        g._fish_v1037_tick(0.05)
         g.reel()
         self.assertIsNone(g.fishing)
 

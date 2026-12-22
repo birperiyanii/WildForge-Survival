@@ -287,12 +287,21 @@ def _rng(*parts):
     return random.Random(zlib.crc32(repr(parts).encode("utf-8")) & 0x7FFFFFFF)
 
 
+WORK_SOUND = {"tailor": "sfx_work_loom", "tanner": "sfx_work_saw", "alchemist": "sfx_work_mortar",
+              "librarian": "open", "archaeologist": "dig", "jeweler": "crystal", "mason": "mine"}
+
+
 def register():
     from .. import npcs as N
     for k, v in NEW_PROFS.items():
         N.PROFS.setdefault(k, v)
         N.STORIES.setdefault(k, NEW_STORIES[k])
         N.WORK_LINES.setdefault(k, NEW_WORK_LINES[k])
+    try:                                     # v1.0.0.3.6 köy iş sesleri: yeni mesleklerin de kendi sesi var
+        from .. import v1036 as V6
+        V6.WORK_SOUNDS.update({k: v for k, v in WORK_SOUND.items() if k not in V6.WORK_SOUNDS})
+    except ImportError:
+        pass
     for iid, spec in (("settlement_banner", {"name": "Yerleşim Sancağı", "cat": "tool", "stack": 1, "use": "settle",
                                              "price": 30,
                                              "desc": "Uygun bir yerde kullanınca yeni bir yerleşim kurar. Arazi, su, "

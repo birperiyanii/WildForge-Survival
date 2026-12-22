@@ -971,7 +971,11 @@ class TestV004(unittest.TestCase):
         day = g.day
         g.player.action_cd = 0
         g.interact()
-        self.assertAlmostEqual(g.time, 0.13)          # v0.0.5: barınaksız uyku 03:00'te biter
+        n = 0
+        while g.sleeping and n < 5000:                  # v1.0.0.3.7: uyku gün döngüsüyle adım adım ilerler
+            g.update(1 / 30)
+            n += 1
+        self.assertAlmostEqual(g.time, 0.13, places=3)          # v0.0.5: barınaksız uyku 03:00'te biter
         self.assertEqual(g.day, day + 1)
         g.player.health = 0
         g.update(0.01)
@@ -1258,7 +1262,11 @@ class TestV005(unittest.TestCase):
         h.add("trauma")
         g.time = 0.9
         g.sleep(bed)
-        self.assertAlmostEqual(g.time, 0.27)
+        n = 0
+        while g.sleeping and n < 5000:                  # v1.0.0.3.7: uyku gün döngüsüyle adım adım ilerler
+            g.update(1 / 30)
+            n += 1
+        self.assertAlmostEqual(g.time, 0.27, places=3)
         self.assertFalse(h.has("trauma"))
         self.assertEqual(h.stamina, 100)
         self.assertGreater(g.player.hunger, 10 - 0.001)

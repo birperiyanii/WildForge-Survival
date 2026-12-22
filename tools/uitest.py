@@ -1472,6 +1472,9 @@ class Tester(main.WildForgeApp):
         ob_ = g.world.obj_at(tx, ty)
         if ob_ is not None:                       # öndeki ağaç kalmasın: eylem düğmesi eldeki yemeği yesin
             g.world.remove_object(ob_)
+        for a_ in list(g.animals.animals):
+            if not a_.pet and abs(a_.x - p.x) < 200 and abs(a_.y - p.y) < 200:
+                a_.x += 3000                      # öndeki hayvan varsa düğme saldırır; yemek denemesi için uzaklaştır
         p.action_cd = 0
         yield 0.4
         yield from self.T(gs.btn_act)

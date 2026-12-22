@@ -903,6 +903,16 @@ class OptionsPanel(SidePanel):
         super().__init__(**kw)
         self.show("general")
 
+    def _combat_setup(self):
+        """v1.0.0.3.5: v1.1.0 savaş düğmelerini özelleştirme (oyun içindeyse değişiklik hemen ekrana yansır)."""
+        from ui.combat_controls import CombatControlsSetup
+        gs = None
+        try:
+            gs = self.app.sm.get_screen("game")
+        except Exception:
+            pass
+        CombatControlsSetup(getattr(gs, "combat_controls", None)).open()
+
     def build_tab(self, key, add):
         s = self.app.settings
         self.choice_btns = getattr(self, "choice_btns", {})
@@ -1064,6 +1074,10 @@ class OptionsPanel(SidePanel):
             row.add_widget(ed)
             row.add_widget(rs)
             add(setting_row("Yerleşim", row, "layout", height=54))
+            cb = IconButton("swords", "Savaş Düğmeleri", kind="green", size_hint_y=None, height=dp(52))
+            cb.search_text = "savaş düğmeleri büyü iksir hedef özel saldırı yuvarlan"      # v1.1.0 savaş kontrolleri
+            cb.bind(on_release=lambda *a: self._combat_setup())
+            add(cb)
             from ui.hud2 import HIDEABLE, EDIT_NAMES
             head = Label(text="Ekranda göster", color=GOLD, bold=True, size_hint_y=None, height=dp(24))
             add(head)

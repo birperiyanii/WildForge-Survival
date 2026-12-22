@@ -19,17 +19,19 @@ from ui.theme import IconButton
 from ui.sidepanel import SidePanel, note
 from ui.spellbook import _row, _btn
 
+# v1.0.0.3.5: Saldırı/Blok/Savuştur/Kaçın varsayılan kapalı; aynı işleri v1.0.0.3.4'ün Kullan ve Savun (çift
+# dokunuş = kaçın) düğmeleri yapar. Ayarlar > Dokunmatik > Savaş Düğmeleri'nden açılabilir.
 BUTTONS = {   # id: (ikon, ad, varsayılan konum (sağdan, alttan; ekran oranı), boyut dp, varsayılan görünür)
-    "attack": ("sword", "Saldırı", (0.10, 0.16), 92, True),
-    "block": ("shield", "Blok", (0.22, 0.10), 66, True),
-    "parry": ("swords", "Savuştur", (0.22, 0.24), 56, True),
-    "dodge": ("dodge", "Kaçın", (0.04, 0.33), 56, True),
-    "roll": ("dash", "Yuvarlan", (0.13, 0.36), 56, True),
-    "special": ("sparkle2", "Özel", (0.31, 0.17), 56, True),
-    "spell": ("sparkle", "Büyü", (0.05, 0.50), 66, True),
-    "potion": ("heart", "İksir", (0.31, 0.04), 50, True),
-    "target": ("target", "Hedef", (0.40, 0.04), 50, True),
-    "bash": ("shield", "Darbe", (0.40, 0.17), 50, False),
+    "attack": ("sword", "Saldırı", (0.10, 0.16), 92, False),
+    "block": ("shield", "Blok", (0.22, 0.10), 66, False),
+    "parry": ("swords", "Savuştur", (0.22, 0.24), 56, False),
+    "dodge": ("dodge", "Kaçın", (0.04, 0.33), 56, False),
+    "roll": ("dash", "Yuvarlan", (0.200, 0.17), 56, True),
+    "special": ("sparkle2", "Özel", (0.270, 0.17), 56, True),
+    "spell": ("sparkle", "Büyü", (0.370, 0.40), 66, True),
+    "potion": ("heart", "İksir", (0.340, 0.17), 50, True),
+    "target": ("target", "Hedef", (0.200, 0.28), 50, True),
+    "bash": ("shield", "Darbe", (0.410, 0.17), 50, False),
 }
 SCALES = {"small": 0.82, "normal": 1.0, "large": 1.2}
 
@@ -100,11 +102,11 @@ class CombatControls(FloatLayout):
             self.add_widget(b)
             self.btns[bid] = b
         if self.cfg["show"].get("spell"):
-            sx = 0.92 if not self.cfg["left"] else 0.08
+            sx = 0.665 if not self.cfg["left"] else 0.335   # v1.0.0.3.5: Büyü düğmesinin altında
             for i in range(SP.QUICK_SLOTS):
                 b = IconButton("", str(i + 1), kind="square", size_hint=(None, None), size=(dp(34 * k), dp(34 * k)))
                 b.pos_hint = {"center_x": (sx + 0.045 * (i - 1.5) * (1 if not self.cfg["left"] else -1)),
-                              "y": 0.61}
+                              "y": 0.30}
                 b.bind(on_release=lambda w, n=i: self._slot(n))
                 self.add_widget(b)
                 self.slot_btns.append(b)

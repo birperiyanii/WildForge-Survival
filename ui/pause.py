@@ -386,6 +386,13 @@ class PauseMenu(RefPanel):
             sk.bind(on_release=lambda *a: self._run(lambda: screen.open_panel(__import__(
                 "ui.skills", fromlist=["SkillPanel"]).SkillPanel(screen))))
             self.btn_skills = sk
+            # v1.0.0.3.5: v1.1.0 Büyü Kitabı, Savaş Uzmanlığı ve Ekipman Tezgâhı
+            for icon, mod, cls, rect in (("book", "ui.spellbook", "SpellBookPanel", (344, 194, 44, 36)),
+                                         ("swords", "ui.mastery_panel", "MasteryPanel", (46, 194, 44, 36)),
+                                         ("anvil", "ui.gear_bench", "GearBenchPanel", (94, 194, 44, 36))):
+                b = put(PButton("wood", icon, "", 10, 26, show_text=False), rect)
+                b.bind(on_release=lambda *a, m=mod, c=cls: self._run(lambda: screen.open_panel(
+                    getattr(__import__(m, fromlist=[c]), c)(screen))))
         put(Deco("hline"), (56, 233, 370, 2))
         p = g.player
         put(Icon("clock"), (58, 249, 22, 22))

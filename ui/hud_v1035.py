@@ -78,6 +78,19 @@ class HudExtras:
                             outline_width=2, outline_color=(0, 0, 0, 1), color=(1, 0.95, 0.85, 1))
         root.add_widget(self.target)
         self._t = 0
+        # v1.1.0 savaş göstergeleri ve dokunmatik savaş düğmeleri (ui/combat_hud.py, ui/combat_controls.py)
+        from ui.combat_hud import StatusStrip, TargetInfo, GuardBar
+        from ui.combat_controls import CombatControls
+        gref = lambda: screen.game
+        self.combat = CombatControls(gref)
+        root.add_widget(self.combat)
+        self.strip = StatusStrip(gref)
+        root.add_widget(self.strip)
+        self.tinfo = TargetInfo(gref)
+        root.add_widget(self.tinfo)
+        self.guard = GuardBar(gref)
+        root.add_widget(self.guard)
+        screen.combat_controls = self.combat
 
     def layout(self, W, H, ts=1.0):
         cb = self.screen.cond_btn
@@ -93,6 +106,17 @@ class HudExtras:
         self.target.font_size = 0.032 * H * ts
         self.target.center_x = W / 2.0
         self.target.y = H * 0.74
+        self.strip.pos = (cb.x, self.quest.y - self.strip.height - dp(4))
+        self.tinfo.size = (0.42 * H, 0.11 * H)
+        self.tinfo.center_x = W / 2.0
+        self.tinfo.y = H * 0.80 - self.tinfo.height * 0.5
+        self.guard.size = (0.17 * H, dp(7))
+        self.guard.center_x = W / 2.0
+        self.guard.y = H * 0.40
+        self.combat.size = (W, H)
+        self.combat.pos = (0, 0)
+        self.combat.opacity = 1 if visible else 0
+        self.combat.disabled = not visible
         for w in (self.status, self.quest, self.target):
             w.opacity = 1 if visible else 0
             w.disabled = not visible
@@ -109,7 +133,8 @@ class HudExtras:
         self.quest.text = q or ""
         self.quest.opacity = (1 if q else 0) if self.screen.cond_btn.opacity > 0 else 0
         self.quest.disabled = not q
-        self.target.text = target_line(g) or ""
+        locked = hasattr(g, "target_info") and g.target_info()
+        self.target.text = "" if locked else (target_line(g) or "")      # kilitli hedefi TargetInfo gösterir
 
 
 def _health_panel(screen):

@@ -134,6 +134,33 @@ class V1035Shots(autoshot.ShotApp):
             if worlds:
                 from ui.records import BackupPanel
                 BackupPanel(self, worlds[0]).open()
+        if want("combat"):
+            yield ("combat_game", new_world(), 2.5)
+
+            def pause():
+                close_all()
+                from ui.pause import PauseMenu
+                gs.open_panel(PauseMenu(gs))
+            yield ("combat_pause", pause, 1.0)
+            for nm, mod, cls in (("spellbook", "ui.spellbook", "SpellBookPanel"),
+                                 ("mastery", "ui.mastery_panel", "MasteryPanel"),
+                                 ("gearbench", "ui.gear_bench", "GearBenchPanel")):
+                def op(m=mod, c=cls):
+                    close_all()
+                    g = state["g"]
+                    if c == "GearBenchPanel":
+                        from game.equipment import new_meta
+                        import random
+                        g.inventory.add("steel_sword", 1, meta=new_meta("steel_sword", rng=random.Random(2)))
+                    gs.open_panel(getattr(__import__(m, fromlist=[c]), c)(gs))
+                yield ("combat_" + nm, op, 1.2)
+
+            def setup():
+                close_all()
+                from ui.combat_controls import CombatControlsSetup
+                CombatControlsSetup(gs.combat_controls).open()
+            yield ("combat_setup", setup, 1.0)
+            yield (None, close_all, 0.3)
         if want("perf"):
             def perf():
                 close_all()

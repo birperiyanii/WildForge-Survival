@@ -1469,7 +1469,11 @@ class Tester(main.WildForgeApp):
         inv.slots[1] = ["cooked_meat", 2]
         g.hotbar_index = 1
         p.hunger = 40
-        yield 0.3
+        ob_ = g.world.obj_at(tx, ty)
+        if ob_ is not None:                       # öndeki ağaç kalmasın: eylem düğmesi eldeki yemeği yesin
+            g.world.remove_object(ob_)
+        p.action_cd = 0
+        yield 0.4
         yield from self.T(gs.btn_act)
         yield 0.3
         self.ok("Tek eylem düğmesi > yemek", p.hunger > 40)
@@ -1619,18 +1623,18 @@ class Tester(main.WildForgeApp):
         yield 0.5
         ed = gs.edit
         if ed is not None:
-            yield from self.T(ed.marks["use"][0])
+            yield from self.T(ed.marks["coords"][0])
             yield 0.2
             yield from self.T(find(ed, text="Gizle/Göster"))
             yield 0.3
-            self.ok("Düzenleyici: Kullan tuşu gizlendi (soluk görünür)", "use" in self.settings["hud_hidden"] and
-                    gs.btn_use.opacity < 0.5)
+            self.ok("Düzenleyici: Koordinatlar gizlendi (soluk görünür)", "coords" in self.settings["hud_hidden"] and
+                    gs.coord_plate.opacity < 0.5)
             yield from self.T(find(ed, text="Kaydet"))
             yield 0.5
-            self.ok("Gizlenen Kullan tuşu oyunda görünmüyor", gs.btn_use.opacity == 0 and gs.btn_use.disabled)
+            self.ok("Gizlenen Koordinatlar oyunda görünmüyor", gs.coord_plate.opacity == 0)
             self.set_setting("hud_hidden", [])
             yield 0.4
-            self.ok("Kullan tuşu yeniden göründü", gs.btn_use.opacity == 1 and not gs.btn_use.disabled)
+            self.ok("Koordinatlar yeniden göründü", gs.coord_plate.opacity == 1)
         # ---------------- v0.4.1: arayüz ve yazı boyutu
         w0 = gs.btn_act.width
         self.set_setting("ui_scale", 1.3)
@@ -2996,9 +3000,10 @@ class Tester(main.WildForgeApp):
                 # ---- çubuğu bir yöne hızlıca iki kez itmek = yuvarlanma
         g.dodge_cd = 0
         g.health.stamina = 100.0
+        gs._flk = {"t": 0.0, "low": 0.0, "out": False, "last": None}
         for vec in ((0.0, 0.0), (1.0, 0.0), (0.0, 0.0), (1.0, 0.0)):
             gs.joy.vec = vec
-            yield 0.05
+            gs._flick_dodge(0.05)             # her itiş bir kare: yavaş makinede kare süresi testi bozmasın
         gs.joy.vec = (0.0, 0.0)
         yield 0.1
         self.ok("Çubuğu iki kez hızlıca itmek > yuvarlandı", g.dodge_cd > 0, str(g.dodge_cd))

@@ -12,7 +12,7 @@ from game.items import ITEMS  # noqa: E402
 
 class Equipment(unittest.TestCase):
     def test_9x2_with_sleeping_bag(self):
-        self.assertEqual(len(EQUIP_SLOTS), 18)
+        self.assertEqual(len(EQUIP_SLOTS), 25)          # v1.0.0.3.8: ayrı 5x5 Ekipman penceresi (18 + 7 yedek)
         self.assertIn("sleepbag", EQUIP_SLOTS)
         self.assertNotIn("spare2", EQUIP_SLOTS)
         self.assertNotIn("spare3", EQUIP_SLOTS)

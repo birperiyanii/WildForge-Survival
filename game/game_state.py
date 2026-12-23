@@ -648,7 +648,9 @@ class Game(ActorMixin, CombatV110, CombatMixin, BossMixin, UndergroundMixin, Pet
         if p.thirst <= 0:
             p.health -= C.DEHYDRATE_DAMAGE * dt
             p.last_damage = "Susuzluk"
-        if p.hunger > C.REGEN_THRESHOLD and p.thirst > C.REGEN_THRESHOLD:
+        h_ = getattr(self, "health", None)
+        stam = getattr(h_, "stamina", 100.0) if h_ is not None else 100.0
+        if p.hunger > C.REGEN_THRESHOLD and p.thirst > C.REGEN_THRESHOLD and stam > C.REGEN_THRESHOLD:
             rate = C.REGEN_RATE * e["regen"] * self.trait("regen")
             if self.sitting:
                 rate *= 3
@@ -666,8 +668,15 @@ class Game(ActorMixin, CombatV110, CombatMixin, BossMixin, UndergroundMixin, Pet
 
     def _process_damage(self):
         p = self.player
+        acc = self.__dict__.setdefault("_dmg_acc", {})
         for amount, cause in p.damage_log:
-            self.floater(p.x, p.y + 26, "-%d %s" % (amount, cause))
+            # v1.0.0.3.8 (cihaz notu): kanama gibi küçük tikler "-0" yazısını art arda basıyordu. Küçük hasarlar
+            # sebebe göre biriktirilir; yazı ancak en az 1 can edince çıkar. Hasarın kendisi aynen işlenir.
+            tot = acc.get(cause, 0.0) + amount
+            if tot >= 1.0:
+                self.floater(p.x, p.y + 26, "-%d %s" % (int(tot), cause))
+                tot -= int(tot)
+            acc[cause] = tot
             self.health.on_damage(amount, cause)
         p.damage_log.clear()
 

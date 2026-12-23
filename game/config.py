@@ -32,7 +32,7 @@ IDLE_NEEDS_MULT = 0.5
 STARVE_DAMAGE = 0.8            # can/sn, açlık 0 iken
 DEHYDRATE_DAMAGE = 1.1         # can/sn, susuzluk 0 iken
 REGEN_RATE = 0.35              # can/sn, tok ve susuz değilken
-REGEN_THRESHOLD = 55
+REGEN_THRESHOLD = 95             # v1.0.0.3.8 (kullanıcı): açlık, susuzluk ve enerji 95'in üstündeyse can dolar
 DRINK_AMOUNT = 25
 
 # Zaman

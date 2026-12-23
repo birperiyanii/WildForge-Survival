@@ -8,6 +8,12 @@ from .biomes import LAND_WALK, WATER, DEEP, MARSH, MUD, LAVA
 SWIM = {WATER, DEEP, MARSH}
 
 
+
+# v1.0.0.3.8: sürekli (tik tik) hasar veren etkiler; ekran kızarması ve oyuncu rengi bunlarda hafif kalır
+SOFT_FLASH_CAUSES = frozenset(("Kanama", "Yanma", "Zehir Etkisi", "Zehirlenme", "Enerji Emilimi",
+                               "Elektrik Çarpması", "Enfeksiyon", "Enfekte Yara", "Üşüme", "Hipotermi",
+                               "Açlık", "Susuzluk", "Kırmızı gaz", "Zehirli gaz"))
+
 class Player:
     def __init__(self, x, y):
         self.x = x
@@ -38,6 +44,9 @@ class Player:
             if amount <= 0.01:
                 return False
         self.health = max(0.0, self.health - amount)
+        # v1.0.0.3.8 (cihaz notu): kanama, yanma gibi sürekli etkilerde ekran kızarması ve titreme hafif
+        soft = cause in SOFT_FLASH_CAUSES
+        self.hurt_soft = soft and (self.hurt_flash <= 0 or getattr(self, "hurt_soft", False))
         self.hurt_flash = 0.3
         self.last_damage = cause
         self.damage_log.append((amount, cause))

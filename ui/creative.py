@@ -85,16 +85,6 @@ def block_image(icon, **kw):
                  **kw)
 
 
-TAB_ICONS = {"inv": "bag", "tools": "hammer", "time": "sun2", "life": "paw", "gen": "dove"}
-CAT_ICONS = {"blocks": "cube", "build": "house", "furniture": "bed", "tools": "pickaxe", "weapons": "sword",
-             "armor": "helmet", "resources": "leaf", "minerals": "relic", "plants": "sprout", "farm": "seeds",
-             "food": "apple", "potions": "urn", "vehicles": "wave", "special": "sparkle", "creatures": "rabbit",
-             "mounts": "saddle", "npcs": "person", "nature": "pine", "structures": "flag"}
-CREAM_T = (0xF6 / 255., 0xEB / 255., 0xD7 / 255., 1)
-INK_T = (0x2E / 255., 0x1C / 255., 0x0E / 255., 1)
-
-
-
 TABS = (("inv", "Envanter"), ("tools", "Araçlar"), ("time", "Zaman ve Hava"), ("life", "Canlılar ve NPC"),
         ("gen", "Uçuş ve Geçmiş"))
 

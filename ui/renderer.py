@@ -529,7 +529,10 @@ class WorldView(Widget):
 
         self._draw_darkness(g)
         self._draw_rain(g)
-        self.flash_color.a = p.hurt_flash * 0.8
+        # v1.0.0.3.8 (cihaz notu): sürekli etkilerde (kanama vb.) kızarma hafif ve yumuşak geçişli
+        tgt = p.hurt_flash * (0.22 if getattr(p, "hurt_soft", False) else 0.8)
+        cur = self.flash_color.a
+        self.flash_color.a = tgt if tgt >= cur and not getattr(p, "hurt_soft", False) else cur + (tgt - cur) * 0.25
 
     def _draw_gas_zones(self, op, zones, t):
         """Renkli gaz bulutu: çok tonlu yumuşak kenarlı parçalar; ortası yoğun, kenara doğru şeffaflaşır."""
@@ -1110,7 +1113,8 @@ class WorldView(Widget):
         f = (1 + int(p.anim) % 2) if p.moving else 0
         tex = self.sprites.tex["player_%s_%d" % (p.dir, f)]
         blink = p.invuln > 0 and int(p.invuln * 8) % 2 == 0
-        rgba = (1, 0.6, 0.6, 1) if p.hurt_flash > 0 else (1, 1, 1, 0.5 if blink else 1)
+        hurt_c = (1, 0.86, 0.86, 1) if getattr(p, "hurt_soft", False) else (1, 0.6, 0.6, 1)
+        rgba = hurt_c if p.hurt_flash > 0 else (1, 1, 1, 0.5 if blink else 1)
         g = p if remote else self.game          # uzak oyuncu: kendi eşyası/ekipmanı (RemoteAvatar)
         if not remote and getattr(self.game, "ghost", False):
             rgba = (0.78, 0.9, 1.0, 0.42)        # v1.0.0.3.4 Acımasız hayalet seyirci

@@ -984,8 +984,10 @@ class WorldView(Widget):
         else:
             from game.world import FLIP_ROTATABLE
             flip = k in FLIP_ROTATABLE and obj.get("rot", 0) == 1
-            self._put(pool, tex, cx, by + 2, rgba, lift=0, flip=flip)
             d_ = obj.get("data") or {}
+            # v1.0.0.3.8: büyük cevherin kendi çizimi olmayan pakette (Klasik vb.) küçük çizim büyütülür
+            sc_ = 1.6 if d_.get("big") and tex.width / self.sprites.hd.get(id(tex), 1) < 40 else 1.0
+            self._put(pool, tex, cx, by + 2, rgba, lift=0, flip=flip, scale=sc_)
             if d_.get("q") or d_.get("out"):              # v1.0.0.3.6 istasyonun kendi üretimi: durum işareti
                 self._draw_station_state(pool, obj, cx, by)
             if k in ("cave_entrance", "mine_entrance"):   # v1.0.0.3.4: giriş uzaktan anlaşılsın (salınan işaret)

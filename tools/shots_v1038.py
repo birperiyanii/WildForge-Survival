@@ -292,6 +292,47 @@ class V1038Shots(autoshot.ShotApp):
                    "winter_bush")
             yield ("bitkiler_1" + sfx, plant_show(PL_[:27]), 2.0)
             yield ("bitkiler_2" + sfx, plant_show(PL_[27:]), 2.0)
+        if want("yapilar"):
+            def build_show(kinds, house=False):
+                def f():
+                    g = state["g"]
+                    w = g.surface
+                    p = g.player
+                    tx0, ty0 = int(p.x // 32) - 9, int(p.y // 32) - 4
+                    clear_area(w, tx0 - 2, ty0 - 2, tx0 + 22, ty0 + 9)
+                    for i, k in enumerate(kinds):
+                        o_ = w.place(k, tx0 + (i % 9) * 2 + (1 if i // 9 % 2 else 0), ty0 + (i // 9) * 2)
+                        if o_ is not None and k == "campfire":
+                            o_["state"] = "lit"
+                    if house:
+                        hx, hy = tx0 + 13, ty0 + 3
+                        for dx in range(6):
+                            w.place("wood_wall", hx + dx, hy)
+                            w.place("wood_wall" if dx != 2 else "wood_door", hx + dx, hy + 4)
+                        for dy in range(1, 4):
+                            w.place("wood_wall", hx, hy + dy)
+                            w.place("wood_wall", hx + 5, hy + dy)
+                        for dx in range(1, 5):
+                            for dy in range(1, 4):
+                                w.place("wood_floor", hx + dx, hy + dy)
+                        w.place("bed", hx + 1, hy + 1)
+                        w.place("table", hx + 3, hy + 2)
+                        w.place("chest", hx + 4, hy + 1)
+                    g.messages.clear()
+                    p.dir = "down"
+                return f
+            yield ("yapilar_1" + sfx, build_show(("workbench", "stonecutter", "furnace", "anvil", "weapon_bench",
+                                                  "armor_bench", "loom", "leather_bench", "alchemy", "jewelry",
+                                                  "mechanic", "crystal_table", "oven", "cooking_pot", "staff_bench",
+                                                  "campfire", "stove", "ember_grill")), 2.0)
+            yield ("yapilar_2" + sfx, build_show(("tent", "camp_flag", "bedroll", "lamp", "aquarium", "display_case",
+                                                  "pedestal", "flower_pot", "painting", "feeder", "water_trough",
+                                                  "pet_bed", "tnt", "minecart", "ancient_pillar", "ruin_statue",
+                                                  "old_chest", "supply_crate"), house=True), 2.0)
+            yield ("yapilar_3" + sfx, build_show(("v_well", "v_tower", "v_barn", "v_stall", "v_board",
+                                                  "v_brazier", "v_totem", "v_banner", "v_fence", "fire_shrine",
+                                                  "golem_altar", "spider_nest", "fallen_log", "mine_support", "boat",
+                                                  "raft", "bear_trap", "spike_trap")), 2.0)
         if want("layout"):
             def edit_target():
                 gs.edit_layout()

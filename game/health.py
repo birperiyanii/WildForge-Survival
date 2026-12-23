@@ -8,6 +8,8 @@ from .biomes import BIOMES, MARSH, WATER
 
 
 # Durum tanımları. dur=None -> tedavi edilene kadar sürer.
+from . import v1038_causes as _CL  # noqa: E402  v1.0.0.3.8 Hileler: ölüm sebepleri ve durumlar
+
 CONDITIONS = {
     "cut":            {"name": "Kesik", "kind": "injury", "dur": 150, "drain": 0.12, "regen": 0.5,
                        "desc": "Kanıyor. Bandajla sar; 2 dakika sarılmazsa enfekte olur.", "cure": ["bandage"]},
@@ -74,6 +76,8 @@ class Health:
     # ------------------------------------------------------------ durum yönetimi
     def add(self, cid, announce=True):
         g = self.game
+        if _CL.factor(g, cid) <= 0:
+            return                                # v1.0.0.3.8 Hileler: bu durum kapalı
         if cid == "poison" and hasattr(g, "resist") and cid not in self.conditions:
             if g.rng.random() < g.resist("res_poison"):
                 return                    # zehir direnci: zehirlenmeyi önleyebilir
@@ -119,9 +123,18 @@ class Health:
     def _effects(self):
         e = {"drain": 0.0, "regen": 1.0, "hunger": 1.0, "thirst": 1.0, "stamina": 1.0,
              "speed": 1.0, "cd": 1.0, "max_health": 100.0}
+        g0 = getattr(self, "game", None)
         for cid, st in getattr(self, "conditions", {}).items():
             spec = CONDITIONS[cid]
-            drain = spec.get("drain", 0.0)
+            f_ = _CL.factor(g0, cid)                # v1.0.0.3.8 Hileler: 5 kademe
+            if f_ <= 0:
+                continue
+            if cid in _CL.NONLETHAL:
+                for key in ("regen", "hunger", "thirst", "stamina", "speed", "cd"):
+                    if key in spec:
+                        e[key] *= _CL.dev(spec[key], f_)
+                continue
+            drain = spec.get("drain", 0.0) * f_
             if cid == "cut" and st["treated"]:
                 drain = 0.0
             if spec["kind"] == "disease" and cid != "poison" and \
@@ -145,18 +158,19 @@ class Health:
         if stat is not None and getattr(g, "equipment", None) is not None:
             e["hunger"] *= 1.0 - min(0.8, stat("hunger_save"))      # Tokluk Kemeri
             e["thirst"] *= 1.0 - min(0.8, stat("thirst_save"))      # Çiy Kolyesi
-        if "malnutrition" in d:
-            e["max_health"] *= 0.8
-            e["regen"] *= 0.5
+        F = _CL.factor
+        if "malnutrition" in d and F(g, "malnutrition") > 0:
+            e["max_health"] *= _CL.dev(0.8, F(g, "malnutrition"))
+            e["regen"] *= _CL.dev(0.5, F(g, "malnutrition"))
         if "cold_body" in d:
             e["stamina"] *= 0.6
-            e["drain"] += 0.1
+            e["drain"] += 0.1 * F(g, "cold_body")
         if "hypothermia" in d:
             e["stamina"] *= 0.3
-            e["drain"] += 0.6
+            e["drain"] += 0.6 * F(g, "hypothermia")
             e["speed"] *= 0.85
         if "hot" in d:
-            e["thirst"] *= 1.5
+            e["thirst"] *= _CL.dev(1.5, F(g, "hot"))
         if "tired" in d:
             e["speed"] *= 0.85
             e["cd"] *= 1.5
@@ -344,7 +358,7 @@ class Health:
         e = self.effects
         # v0.3.2 dengesi: yürürken de dolar, dururken hızlı dolar (koşu ve eylemler harcar)
         regen = (2.5 if moving else 7.0) * (2.0 if sitting else 1.0) * e["stamina"]
-        cap = 70.0 if "malnutrition" in self.derived() else 100.0
+        cap = 100.0 - 30.0 * min(1.0, _CL.factor(g, "malnutrition")) if "malnutrition" in self.derived() else 100.0
         if not getattr(g, "running", False):
             self.stamina = min(cap, self.stamina + regen * dt)
         # Sağlık kaybı

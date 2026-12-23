@@ -643,10 +643,10 @@ class Game(ActorMixin, CombatV110, CombatMixin, BossMixin, UndergroundMixin, Pet
         p.thirst = max(0.0, p.thirst - C.THIRST_DECAY * dt * e["thirst"] * self.rules["thirst"] * run * be.get("thirst", 1.0)
                        * self.thirst_factor())
         if p.hunger <= 0:
-            p.health -= C.STARVE_DAMAGE * dt
+            p.health -= C.STARVE_DAMAGE * dt * _cause_f(self, "hunger")
             p.last_damage = "Açlık"
         if p.thirst <= 0:
-            p.health -= C.DEHYDRATE_DAMAGE * dt
+            p.health -= C.DEHYDRATE_DAMAGE * dt * _cause_f(self, "thirst")
             p.last_damage = "Susuzluk"
         h_ = getattr(self, "health", None)
         stam = getattr(h_, "stamina", 100.0) if h_ is not None else 100.0
@@ -2633,3 +2633,6 @@ _v1036_install(Game)
 # v1.0.0.3.7: hata düzeltmeleri, yerleşimler, ticaret yolları, loncalar (game/v1037)
 from .v1037 import install as _install_v1037  # noqa: E402
 _install_v1037(Game)
+# v1.0.0.3.8: Hileler > ölüm sebepleri ve durumlar için 5 kademe (game/v1038_causes.py)
+from .v1038_causes import install as _install_v1038_causes, factor as _cause_f  # noqa: E402
+_install_v1038_causes(Game)

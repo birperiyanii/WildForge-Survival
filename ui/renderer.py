@@ -984,10 +984,15 @@ class WorldView(Widget):
             if d_.get("q") or d_.get("out"):              # v1.0.0.3.6 istasyonun kendi üretimi: durum işareti
                 self._draw_station_state(pool, obj, cx, by)
             if k == "cave_entrance":                 # v1.0.0.3.4: maden girişi uzaktan anlaşılsın (salınan işaret)
+                fr = self.sprites.tex.get("cave_frame")  # v1.0.0.3.8 (cihaz notu): ahşap maden kapısı + fener
+                top = by + 40
+                if fr is not None:
+                    self._put(pool, fr, cx, by + 2, rgba)
+                    top = by + 2 + self.sprites.size(fr)[1]
                 ic = self.sprites.ui.get("ui_ic_cave")
                 if ic is not None:
                     bob = math.sin(g.play_time * 3.0 + obj["tx"]) * 3
-                    pool.draw(ic, cx - 9, by + 40 + bob, 18, 18, (1, 0.92, 0.6, 0.9))
+                    pool.draw(ic, cx - 11, top + 4 + bob, 22, 22, (1, 0.92, 0.6, 0.95))
 
     def _draw_body(self, pool, p, f, tex, rgba, by, remote=False):
         """v0.5.0 karakter görünümü: gri tonlu katmanlar seçilen renklerle boyanır. Uzak oyuncu eski görünümü

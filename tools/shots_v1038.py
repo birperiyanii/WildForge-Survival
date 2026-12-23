@@ -22,9 +22,10 @@ main = autoshot.main
 class V1038Shots(autoshot.ShotApp):
     def build(self):
         r = super().build()
-        th = os.environ.get("WF_THEME")
-        self.set_setting("ui_theme", th or "klasik")
-        self.set_setting("texture_pack", th or "dogal")
+        # v1.0.0.3.8: 1.0.0.3.7 tema sistemi (tema + mod) ve doku paketi ortamdan seçilir
+        self.set_setting("ui_theme37", os.environ.get("WF_THEME") or "klasik")
+        self.set_setting("ui_mode37", os.environ.get("WF_MODE") or "klasik")
+        self.set_setting("texture_pack", os.environ.get("WF_PACK") or "fantezi")
         return r
 
     def scenario(self):
@@ -137,6 +138,27 @@ class V1038Shots(autoshot.ShotApp):
                 p.zoom_step(1)
             yield ("map" + sfx, map_marks, 1.2)
             yield (None, close_all, 0.3)
+        if want("cave"):
+            def to_cave():
+                g = state["g"]
+                w = g.surface
+                sx, sy = w.spawn_tile
+                hit = None
+                for r in range(4, 400, 3):
+                    for x in range(sx - r, sx + r + 1):
+                        for y in (sy - r, sy + r):
+                            if w.gen_object_kind(x, y, w.gen_tile(x, y)) == "cave_entrance":
+                                hit = (x, y)
+                    if hit:
+                        break
+                ex, ey = hit
+                g.player.x, g.player.y = (ex + 1.5) * 32, (ey - 0.6) * 32
+                g.messages.clear()
+                g.tutorial.step = 99
+                w.ensure_chunks(g.player.x, g.player.y, 2, 3, budget=99)
+                g.time = 0.45
+                g.player.dir = "up"
+            yield ("cave_entrance" + sfx, to_cave, 2.0)
         if want("pause"):
             yield ("pause" + sfx, lambda: gs.open_panel(main.PauseMenu(gs)), 1.0)
             yield (None, close_all, 0.3)

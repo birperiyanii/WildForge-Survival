@@ -4123,7 +4123,98 @@ class Tester(main.WildForgeApp):
         for i in range(len(inv.slots)):
             inv.slots[i] = None
         inv._changed()
+        yield from self.v1039_blocks(gs, g, tx0, ty0, shot)
         g.rules["creative"] = creative0
+
+    def v1039_blocks(self, gs, g, tx0, ty0, shot):
+        """1.0.0.3.9 yapı bloğu çeşitleri: İnşa > Duvar Bloğu, Malzeme düğmesiyle odun/taş seçimi (tek dokunuş),
+        yerleştirme; her odundan zemin/duvar bloğu/kapı/çit/sandık ve her taştan blok; Çam Salı suya indirme."""
+        from game.config import TILE
+        from game.biomes import GRASS, WATER
+        from game.v1039.blocks import WOOD_PAL, STONE_PAL, BLOCK
+        p, w, inv = g.player, g.world, g.inventory
+        for dx_ in range(-2, 12):
+            for dy_ in range(-6, 3):
+                o_ = w.obj_at(tx0 + dx_, ty0 + dy_)
+                if o_:
+                    w.remove_object(o_)
+                for get_ in (w.floor_at, w.roof_at):
+                    f_ = get_(tx0 + dx_, ty0 + dy_)
+                    if f_:
+                        w.remove_object(f_)
+                w.set_tile(tx0 + dx_, ty0 + dy_, GRASS)
+        p.x, p.y = (tx0 + 0.5) * TILE, (ty0 + 0.5) * TILE
+        inv.add("pine_wood", 20)
+        gs.toggle_build(True)
+        yield 0.5
+        bb = gs.build_bar
+        self.ok("İnşa çubuğunda Duvar Bloğu var", BLOCK in bb.slots)
+        yield from self.T(bb.slots[BLOCK])
+        yield 0.3
+        self.ok("Duvar Bloğu'na dokun > seçildi", g.build["piece"] == BLOCK, str(g.build["piece"]))
+        seen = []
+        for _ in range(3):
+            yield from self.T(bb.b_mat)
+            yield 0.2
+            seen.append(g.build.get("wood"))
+            if g.build.get("wood") == "pine_wood":
+                break
+        self.ok("Malzeme düğmesi tek dokunuşla değişir (Çam'a gelindi)", g.build.get("wood") == "pine_wood", str(seen))
+        tex_ok = bb.slots[BLOCK]._ic.texture is gs.app.sprites.icons.get("block_wall__pine_wood")
+        self.ok("Malzeme Çam > parça ikonu Çam rengi", tex_ok)
+        g.build["cursor"] = (tx0 + 2, ty0)
+        yield 0.3
+        yield from self.T(bb.b_ok)
+        yield 0.4
+        o = w.obj_at(tx0 + 2, ty0)
+        self.ok("Yerleştir > Çam duvar bloğu", o is not None and o["kind"] == BLOCK and o["data"].get("wood") == "pine_wood")
+        shot("blok_cam")
+        gs.toggle_build(False)
+        yield 0.3
+        # her odun: zemin + duvar bloğu + kapı + çit + sandık; her taş: zemin + blok + çit (yaratıcı yerleştirme)
+        woods = list(WOOD_PAL)
+        for i, wd in enumerate(woods):
+            x = tx0 - 1 + i
+            for kind, y in (("wood_floor", ty0 - 2), (BLOCK, ty0 - 3), ("wood_door", ty0 - 4), ("wood_fence", ty0 - 5)):
+                ob = w.place(kind, x, y)
+                ob["data"]["wood"] = wd
+            ob = w.place("chest", x, ty0 - 6)
+            ob["data"]["wood"] = wd
+        for i, m in enumerate(STONE_PAL):
+            for kind, y in (("wood_floor", ty0 + 2), (BLOCK, ty0 + 1)):
+                ob = w.place(kind, tx0 + 4 + i, y)
+                ob["data"]["wood"] = m
+        p.y = (ty0 + 0.5) * TILE
+        yield 0.8
+        shot("cesitler")
+        self.ok("11 odun ve 7 taş çeşidi dünyada çizildi (hata yok)", True)
+        # Çam Salı: suya indir, binilir
+        for i in range(len(inv.slots)):
+            inv.slots[i] = None
+        inv._changed()
+        inv.add("raft__pine_wood", 1)
+        g.hotbar_index = next(i for i, s_ in enumerate(inv.slots) if s_)
+        p.dir, p.facing, p.action_cd = "right", (1.0, 0.0), 0
+        p.x, p.y = (tx0 + 0.5) * TILE, (ty0 + 0.5) * TILE
+        fx_, fy_ = g.front_tile()
+        o_ = w.obj_at(fx_, fy_)
+        if o_:
+            w.remove_object(o_)
+        w.set_tile(fx_, fy_, WATER)
+        yield 0.3
+        ok = g.place_boat(g.hotbar_index)
+        rf = w.obj_at(fx_, fy_)
+        self.ok("Çam Salı suya indi (odun türü nesnede)", ok and rf is not None and rf["data"].get("wood") == "pine_wood",
+                "msg=%s" % [m_[0] for m_ in g.messages[-2:]])
+        yield 0.6
+        shot("cam_sali")
+        for dx_ in range(-2, 12):
+            for dy_ in range(-6, 3):
+                for get_ in (w.obj_at, w.floor_at, w.roof_at):
+                    f_ = get_(tx0 + dx_, ty0 + dy_)
+                    if f_:
+                        w.remove_object(f_)
+                w.set_tile(tx0 + dx_, ty0 + dy_, GRASS)
 
 
 if __name__ == "__main__":

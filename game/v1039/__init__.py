@@ -29,3 +29,5 @@ def install(Game):
     physics.install(Game)
     from . import zones
     zones.install(Game)
+    from . import blocks
+    blocks.install(Game)

@@ -1514,6 +1514,8 @@ class WildForgeApp(App):
         _lq_ui()                                    # v1.0.0.3.7: karışım sıvıları, buhar, boyalar
         from ui.v1037_vehicles import install as _veh_ui
         _veh_ui()                                   # v1.0.0.3.7: binilen araçların çizimi
+        from ui.v1039_blocks import install as _blk_ui
+        _blk_ui()                                   # 1.0.0.3.9: yapı bloğu çeşitlerinin çizimi
         self.sprites = Sprites(self.settings.get("texture_pack", "dogal"))
         self.sprites.load_mod_icons(self.mod_store)
         self.sounds = {}

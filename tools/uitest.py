@@ -2007,6 +2007,8 @@ class Tester(main.WildForgeApp):
         rab = Animal("rabbit", p.x + 26, p.y, g.rng)
         g.animals.eco_new(rab)
         rab.temper = 0.4
+        if getattr(rab, "genes", None) is not None:      # v1.0.0.3.8 davranış genleri: deneme ürkek tavşana denk gelmesin
+            rab.genes["calm"] = rab.genes["brave"] = 1.0
         g.animals.animals.append(rab)
         inv.slots[0] = ["berry", 10]
         inv._changed()

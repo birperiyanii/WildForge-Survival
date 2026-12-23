@@ -219,7 +219,7 @@ PACK_RECIPES = [
     ("p36_thread", "thread", {"cotton": 1}, "loom", 2.0, 4),
     ("p36_herbs", "herbs_bundle", {"healing_herb": 3, "fiber": 1}, "workbench", 2.0, 1),
     ("p36_bone_meal", "bone_meal", {"bone": 1}, "stonecutter", 1.5, 3),
-    ("p36_compost", "compost", {"bone_meal": 2, "dry_leaves": 1}, "workbench", 2.0, 1),
+    ("p36_compost", "compost", {"bone_meal": 2, "dry_leaves": 1}, None, 2.0, 1),
     ("p36_cheese", "cheese", {"bowl_milk": 2}, "cooking_pot", 5.0, 1),
     ("p36_toast", "toast", {"bread": 1}, "campfire", 2.0, 1),
     ("p36_croissant", "croissant", {"flour": 2, "egg": 1, "bowl_milk": 1}, "oven", 5.0, 2),

@@ -186,13 +186,14 @@ def register():
                        ("ember_grill", {"obsidian": 4, "stone": 6}),
                        ("display_shelf", {"wood": 6}), ("display_case", {"wood": 6, "sand": 6}),
                        ("aquarium", {"wood": 4, "sand": 8, "bowl_water": 2}), ("pedestal", {"stone": 8}),
-                       ("rug", {"cloth": 2}), ("flower_pot", {"clay": 3, "flower": 2}),
+                       ("flower_pot", {"clay": 3, "flower": 2}),
                        ("painting", {"wood": 2, "cloth": 1, "berry": 2}),
                        ("camp_kit", {"wood": 10, "cloth": 3, "rope": 2, "stone": 4}),
                        ("tent", {"wood": 4, "cloth": 3, "rope": 1}), ("bedroll", {"fiber": 8, "cloth": 1}),
                        ("camp_flag", {"wood": 2, "cloth": 1}), ("raft", {"wood": 12, "rope": 4}),
                        ("boat", {"wood": 24, "rope": 4, "iron_ingot": 2})):
         R(rid, rid, needs, "workbench", 3.0)
+    R("rug", "rug", {"cloth": 2}, "loom", 3.0)       # v1.0.0.3.8: Çalışma Masası'ndan Dokuma'ya
     R("rug_wool", "rug", {"wool": 3}, "loom", 2.0)
     # yemekler
     C = {"roasted_corn": ({"corn": 1}, "campfire"), "baked_potato": ({"potato": 1}, "campfire"),

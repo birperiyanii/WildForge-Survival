@@ -39,7 +39,7 @@ def register():
     _reg_recipe("pet_treat", "pet_treat", {"raw_meat": 1, "berry": 2}, None, 1.5, n=3)
     _reg_recipe("pet_treat_fish", "pet_treat", {"raw_fish": 1, "berry": 2}, None, 1.5, n=3)
     _reg_recipe("saddle", "saddle", {"leather": 3, "rope": 2, "wood": 2}, "leather_bench", 5.0)
-    _reg_recipe("saddle_hide", "saddle", {"hide": 5, "rope": 3, "wood": 3}, "workbench", 6.0)
+    _reg_recipe("saddle_hide", "saddle", {"hide": 5, "rope": 3, "wood": 3}, "leather_bench", 6.0)
     _reg_recipe("wood_fence", "wood_fence", {"wood": 2}, "workbench", 1.0, n=2)
     _reg_recipe("feeder", "feeder", {"wood": 6, "rope": 1}, "workbench", 2.5)
     _reg_recipe("water_trough", "water_trough", {"wood": 4, "stone": 4}, "workbench", 2.5)

@@ -19,7 +19,8 @@ class CraftPanel(RefPanel):
     REF_W, REF_H = 1280.0, 800.0
     DW, DH = 1170.0, 707.0
     FORGE = ("anvil", "leather_bench", "crystal_table")
-    SIDE_TABS = False          # v1.0.0.3.8 örnek: kategoriler solda (kullanıcı seçimini bekliyor)
+    SIDE_TABS = False
+    HEADER_TABS = True         # v1.0.0.3.8 (onaylı): ad sol üstte, kategoriler yanında; ≤3 kategoride düğme yok
 
     def __init__(self, screen, station=None, **kw):
         super().__init__(screen, **kw)
@@ -38,7 +39,25 @@ class CraftPanel(RefPanel):
             have = {recipe_cat_full(r) for r in g.recipes if g.station_accepts(o, r)}
             cats = tuple(c for c in CATS_FULL if c[0] == "all" or c[0] in have)
         put(Box("ui_pause_frame", border=18, disp=16), (0, 0, 1170, 707))
-        if self.sobj is None:
+        HT = self.HEADER_TABS
+        if HT:
+            # v1.0.0.3.8 örnek: ad sol üstte, kategoriler aynı sırada adın yanından kapatma düğmesine kadar
+            # eşit yayılır; açıklama yok, durum yazısı adın altında; boşalan alanı tarif listesi doldurur
+            ico = self.sobj["kind"] if self.sobj is not None else (self.station or "workbench")
+            put(Image(texture=screen.sprites.icon(ico), fit_mode="contain"), (40, 15, 46, 46))
+            if self.sobj is not None:
+                nm_ = STATIONS[self.station]["name"]
+            elif self.station:
+                nm_ = STATIONS[self.station]["name"]
+            else:
+                nm_ = "Üretim"
+            ml_ = text_label(nm_, font_size=28)
+            ml_.texture_update()
+            self._hdr_w = min(300.0, ml_.texture_size[0] + 6)
+            self.title = put(text_label("", color=GOLD, halign="left", shorten=True, shorten_from="right"),
+                             (94, 6, self._hdr_w, 40), 28)
+            self.state_lbl = put(text_label("", color=CREAM, halign="left", bold=False), (94, 44, 200, 24), 14)
+        elif self.sobj is None:
             put(Deco("hline"), (285, 41, 175, 3))
             put(Deco("hline"), (710, 41, 175, 3))
             self.title = put(text_label("", color=GOLD, halign="center"), (440, 16, 290, 52), 34)
@@ -58,7 +77,21 @@ class CraftPanel(RefPanel):
                 w.parent.remove_widget(w)
             w.size_hint = (None, None)
         n = len(cats)
-        if self.SIDE_TABS:
+        self._tabsv = None
+        if HT and n - 1 <= 3:
+            # v1.0.0.3.8: 3 ya da daha az kategorisi olan istasyonda kategori düğmesi yok, tek liste
+            b._tabs.opacity, b._tabs.disabled = 0, True
+            b.set_cat("all")
+            put(b._lbox, (45, 80, 535, 600))
+            put(b._dbox, (600, 80, 262, 600))
+            put(b._tabs, (0, 0, 1, 1))
+        elif HT:
+            x0_ = 94 + self._hdr_w + 14
+            tw_ = min(62.0, (1090 - x0_ - 8) / max(1, n))      # standart düğme boyu; sığmazsa biraz daralır
+            put(b._tabs, (x0_, 6, n * tw_ + 8, 70))
+            put(b._lbox, (45, 80, 535, 600))
+            put(b._dbox, (600, 80, 262, 600))
+        elif self.SIDE_TABS:
             b._tabs.rows, b._tabs.cols = None, 1
             th_ = min(46.0, (600.0 - (n - 1) * 3) / max(1, n))
             for t_ in b.tabs.values():
@@ -71,13 +104,14 @@ class CraftPanel(RefPanel):
             put(b._tabs, (37 + (1096 - tw_) / 2.0, 80, tw_, 75))
             put(b._lbox, (45, 168, 535, 512))
             put(b._dbox, (600, 168, 262, 512))
-        put(b.search, (898, 168, 240, 46), 20)
+        up = 88 if HT else 0
+        put(b.search, (898, 168 - up, 240, 46), 20)
         if self.sobj is None:
-            self.q_head = put(PButton("wood", "", "Üretim kuyruğu", 22, 0), (898, 226, 240, 54))
-            self.q_box = put(BoxLayout(orientation="vertical", spacing=4), (898, 292, 240, 290))
+            self.q_head = put(PButton("wood", "", "Üretim kuyruğu", 22, 0), (898, 226 - up, 240, 54))
+            self.q_box = put(BoxLayout(orientation="vertical", spacing=4), (898, 292 - up, 240, 290 + up))
         else:
-            self.q_head = put(PButton("wood", "", "İstasyon kuyruğu", 20, 0), (898, 222, 240, 44))
-            self.q_box = put(BoxLayout(orientation="vertical", spacing=3), (898, 270, 240, 196))
+            self.q_head = put(PButton("wood", "", "İstasyon kuyruğu", 20, 0), (898, 222 - up, 240, 44))
+            self.q_box = put(BoxLayout(orientation="vertical", spacing=3), (898, 270 - up, 240, 196 + up))
             put(text_label("Çıktı", color=GOLD, halign="left"), (902, 470, 120, 30), 20)
             self.out_box = put(BoxLayout(orientation="vertical", spacing=4), (898, 502, 240, 92))
             self.btn_take = put(PButton("green", "", "Hepsini Al", 20, 0), (898, 598, 240, 44))
@@ -108,6 +142,21 @@ class CraftPanel(RefPanel):
 
     def _title(self):
         g = self.game
+        if self.HEADER_TABS:
+            self.title.markup = False
+            if self.sobj is not None:
+                q = g.station_queue(self.sobj)
+                self.title.text = STATIONS[self.station]["name"]
+                self.state_lbl.text = ("çalışıyor (%d iş)" % len(q)) if q else "boşta"
+                self.state_lbl.color = (0.53, 0.93, 0.53, 1) if q else (0.8, 0.8, 0.8, 1)
+            elif self.station:
+                here = g.near_station(self.station)
+                self.title.text = STATIONS[self.station]["name"]
+                self.state_lbl.text = "yakında" if here else "uzakta"
+            else:
+                self.title.text = "Üretim"
+                self.state_lbl.text = ""
+            return
         if self.sobj is not None:
             q = g.station_queue(self.sobj)
             self.title.text = "%s [size=%d][color=%s]%s[/color][/size]" % (
@@ -130,6 +179,9 @@ class CraftPanel(RefPanel):
             return
         k = min(d.width / self.DW, d.height / self.DH)
         b = self.browser
+        if getattr(self, "_tabsv", None):
+            b._tabs.size_hint = (None, None)
+            b._tabs.size = (self._tabsv[1] * k, 66 * k)
         for t in b.tabs.values():
             t.fs = (17 if self.SIDE_TABS else 13) * k
             t._lay()

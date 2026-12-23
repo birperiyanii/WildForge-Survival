@@ -159,8 +159,8 @@ NEW_ITEMS = {
 }
 NEW_RECIPES = (
     ("seashell_lime", "clay", {"seashell": 4}, "furnace", 3.0, 2),
-    ("antler_arrows", "arrow", {"antler": 1, "wood": 2, "fiber": 2}, "workbench", 2.0, 8),
-    ("antler_charm", "bone_charm", {"antler": 2, "rope": 1}, "workbench", 2.5, 1),
+    ("antler_arrows", "arrow", {"antler": 1, "wood": 2, "fiber": 2}, "weapon_bench", 2.0, 8),
+    ("antler_charm", "bone_charm", {"antler": 2, "rope": 1}, "jewelry", 2.5, 1),
     ("coral_brooch", "copper_brooch", {"coral": 2, "seashell": 2, "copper_ingot": 1}, "jewelry", 3.0, 1),
     ("bamboo_rope", "rope", {"bamboo": 2}, None, 1.0, 1),
 )

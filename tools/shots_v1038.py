@@ -312,6 +312,9 @@ class V1038Shots(autoshot.ShotApp):
                 yield (None, close_all, 0.4)
             yield ("win_pause" + sfx, lambda: gs.open_panel(main.PauseMenu(gs)), 1.0)
             yield (None, close_all, 0.4)
+        if os.environ.get("WF_HEADERTABS"):
+            from ui.craftpanel import CraftPanel as _CPh
+            _CPh.HEADER_TABS = True
         if want("craftside"):
             from ui.craftpanel import CraftPanel as _CP
             yield ("craft_ust" + sfx, lambda: gs.open_panel(_CP(gs)), 1.2)

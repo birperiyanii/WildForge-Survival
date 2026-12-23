@@ -256,6 +256,7 @@ class Tester(main.WildForgeApp):
         inv.slots[0] = ["cooked_meat", 3]
         inv._changed()
         g.hotbar_index = 0
+        g.player.hunger = 50                      # v1.0.0.3.8: tokken yemek düğmeyi Kullan'a kilitlemez
         for a_ in g.animals.animals:              # önde duran canlı (ör. başlangıç evcil atı) düğmeyi kendi adına çevirir
             if math.hypot(a_.x - g.player.x, a_.y - g.player.y) < 120:
                 a_.x += 400
@@ -1151,6 +1152,10 @@ class Tester(main.WildForgeApp):
             x1 = p.x
             yield 0.5
             log("DBG dx=%s" % (p.x - x1))
+            self.finish()
+            return
+        if os.environ.get("WF_ONLY") == "v060":           # yalnızca Yaratıcı bölümü (hızlı deneme)
+            yield from self.v060(gs, g)
             self.finish()
             return
         if os.environ.get("WF_ONLY") == "v1037":          # yalnızca v1.0.0.3.7 düğmeleri (hızlı deneme)
@@ -3790,6 +3795,11 @@ class Tester(main.WildForgeApp):
         # ---- paket araçları Kullan düğmesiyle
         inv.add("telescope", 1)
         g.hotbar_index = next(i for i, s_ in enumerate(inv.slots) if s_ and s_[0] == "telescope")
+        cx_, cy_ = int(p.x // TILE) >> 4, int(p.y // TILE) >> 4      # çevre zaten açıksa dürbün yeni alan açamaz
+        for x_ in range(cx_ - 3, cx_ + 4):
+            for y_ in range(cy_ - 3, cy_ + 4):
+                if abs(x_ - cx_) + abs(y_ - cy_) > 1:
+                    w.explored.discard((x_, y_))
         n0 = len(w.explored)
         yield from self.T(gs.btn_act)
         yield 0.3

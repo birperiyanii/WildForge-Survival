@@ -138,7 +138,7 @@ class PetMixin:
         if item == "pet_treat":
             gain += 0.5
         from .genetics import behavior as _bh
-        gain *= _bh(a, "calm")                                      # v1.0.0.3.8: sakin genli canlı daha çabuk alışır
+        gain *= max(1.0, _bh(a, "calm"))                            # v1.0.0.3.8: sakin genli canlı daha çabuk alışır (ürkek olan yavaşlamaz)
         a.tame += gain * self.rules.get("tame_mult", 1.0)          # v1.0.0 evcilleştirme hızı ayarı
         a.keep = True
         a.flee_timer = 0.0

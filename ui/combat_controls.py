@@ -82,6 +82,23 @@ class CombatControls(FloatLayout):
     def g(self):
         return self.game_ref()
 
+    # v1.0.0.3.8: tüm ekranı kaplayan katman gizliyken (disabled) dokunuşları yutmasın. Yaratıcı modda sağlık
+    # simgesi gizlenince bu katman da kapanıyor ve altındaki Yaratıcı düğmesine dokunulamıyordu.
+    def on_touch_down(self, t):
+        if self.disabled or not self.children:
+            return False
+        return super().on_touch_down(t)
+
+    def on_touch_move(self, t):
+        if self.disabled or not self.children:
+            return False
+        return super().on_touch_move(t)
+
+    def on_touch_up(self, t):
+        if self.disabled or not self.children:
+            return False
+        return super().on_touch_up(t)
+
     ENABLED = False      # v1.0.0.3.6 (kullanıcı): ekranda tek eylem düğmesi; savaş düğmeleri ve büyü yuvaları yok
 
     def _build(self):

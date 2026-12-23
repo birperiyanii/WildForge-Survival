@@ -360,6 +360,32 @@ class V1038Shots(autoshot.ShotApp):
                 p_.show_cat("cheats")
             yield ("world_cheats_tab" + sfx, world_opts, 1.2)
             yield (None, lambda: state["wo"].dismiss(), 0.3)
+        if want("dbgcr"):
+            def dbg():
+                from game.modes import rules_for
+                g = state["g"]
+                g.rules = rules_for("creative", g.options)
+                g.mode = "creative"
+                gs.relayout()
+            yield ("dbgcr_a" + sfx, dbg, 0.8)
+
+            def hit():
+                b = gs.btn_creative
+                cx, cy = b.to_window(*b.center)
+                print("DBG btn", b.pos, b.size, b.opacity, b.disabled, "win", cx, cy)
+                def walk(w, d=0):
+                    for c in w.children:
+                        try:
+                            x, y = c.to_widget(cx, cy)
+                            if c.collide_point(x, y) and c is not b:
+                                print("DBG over", d, c.__class__.__name__, getattr(c, "text", "")[:20], c.opacity)
+                        except Exception:
+                            pass
+                        walk(c, d + 1)
+                walk(Window)
+                b.dispatch("on_release")
+            yield ("dbgcr_b" + sfx, hit, 0.8)
+            yield (None, lambda: print("DBG modal", [w.__class__.__name__ for w in Window.children]), 0.3)
         if want("creative"):
             yield ("creative_game" + sfx, new_world(True), 2.5)
             yield ("creative_panel" + sfx, lambda: gs.open_creative(), 1.2)

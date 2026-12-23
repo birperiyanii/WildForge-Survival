@@ -6,6 +6,11 @@ on:
       - fix/world-generation-v1.0.0.3
     tags: ["v*"]
   workflow_dispatch:
+    inputs:
+      yayinla:
+        description: "Release'e yükle (hayir: yalnız derle ve emülatörde dene)"
+        required: false
+        default: "evet"
 
 permissions:
   contents: write
@@ -162,7 +167,7 @@ jobs:
 
   release:
     needs: [apk, smoke]
-    if: success()
+    if: success() && github.event.inputs.yayinla != 'hayir'
     runs-on: ubuntu-22.04
     permissions:
       contents: write

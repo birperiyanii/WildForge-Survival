@@ -28,7 +28,8 @@ waitloop; shot 01_ana_menu; check "Açılış (ana menü)"
 tap 0.5 0.49; sleep 4; shot 02_giris; check "Giriş ekranı"
 # 'Dünyayı Oluştur': panelin altı (0.025H) + iç boşluk 18dp + satır yarısı 27dp
 Y=$(python3 -c "print(1 - (0.025*$SH + 45*$DP)/$SH)")
-tap 0.725 $Y; sleep 45; shot 03_oyun; check "Dünya oluşturma ve oyun ekranı"
+# v1.0.0.3.8: ilk dünyada "Öğretici gösterilsin mi?" sorusu çıkar; geri tuşu "Hayır" sayılır ve dünya oluşturulur
+tap 0.725 $Y; sleep 5; key 111; sleep 45; shot 03_oyun; check "Dünya oluşturma ve oyun ekranı"
 key 37; sleep 3; shot 04_envanter; check "Envanter (I tuşu)"; key 111; sleep 2
 key 31; sleep 3; shot 05_uretim; check "Üretim (C tuşu)"; key 111; sleep 2
 key 41; sleep 3; shot 06_harita; check "Harita (M tuşu)"; key 111; sleep 2

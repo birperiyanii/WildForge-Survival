@@ -810,7 +810,7 @@ class EnterScreen(Screen):
     def _ask_tutorial(self, go):
         from .panels6 import WoodModal
         from .theme import IconButton
-        m = WoodModal(size_hint=(0.5, 0.42))
+        m = WoodModal(size_hint=(0.6, 0.68))
         m.root_box.add_widget(Label(text="Öğretici gösterilsin mi?", bold=True, color=(0.95, 0.79, 0.36, 1),
                                     font_size=sp(24), size_hint_y=None, height=dp(46)))
         lb = Label(text="Öğretici açıkken ekranın üstünde sırayla kısa görevler gösterilir (hareket, odun toplama, "
@@ -820,11 +820,18 @@ class EnterScreen(Screen):
         m.root_box.add_widget(lb)
         row = BoxLayout(size_hint_y=None, height=dp(52), spacing=dp(10))
 
+        done = []
+
         def pick(on):
+            if done:
+                return
+            done.append(on)
             self.app.set_setting("tutorial", bool(on))
             self.app.set_setting("tut_asked", True)
             m.dismiss()
             Clock.schedule_once(lambda dt: go(), 0.05)
+        # Geri tuşu / pencere dışına dokunma: "Hayır" sayılır ve dünya yine oluşturulur (Dünyayı Oluştur'a basılmıştı)
+        m.bind(on_dismiss=lambda *a: pick(False) if not done else None)
         y = IconButton("check", "Evet", kind="green")
         y.bind(on_release=lambda *a: pick(True))
         n = IconButton("close", "Hayır", kind="wood")

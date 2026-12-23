@@ -23,9 +23,9 @@ CAT_HELP = {
     "hard": "Sıcaklık, çevresel tehlike ve boss zorluğu çarpanları.",
     "survival": "Yaratıcı modda can, açlık, susuzluk, enerji ve mana göstergeleri, etkileri ve ölüm.",
     "game": "Ateş, TNT, ganimet, can yenilenmesi, uyku, yeniden doğma ve çok oyunculuda dost ateşi.",
-    "cheats": "Hileler her dünyada kapalı başlar. Envanteri koru açıksa ölünce hiçbir şey kaybolmaz; kapalıysa "
-              "eşyalar ölüm yerine düşer. Cesetten geri alma açıksa ölüm yeri haritada Ceset olarak işaretlenir. "
-              "Acımasız modda hile yoktur.",
+    "cheats": "Hileler her dünyada kapalı başlar. [b]Hileler aktif[/b] açıksa aşağıdaki ayarlar uygulanır ve oyunda "
+              "Duraklat menüsündeki Gerçeklik ile Hileler çalışır; kapalıysa hiçbiri uygulanmaz. Her ölüm sebebi ve "
+              "durum için kademe: Kapalı, Hafif (yarı), Normal, Zor (1,5 kat), Ölümcül (2 kat). Acımasız modda hile yoktur.",
 }
 from game import market as M
 from .hud import PANEL_BORDER, panel_bg
@@ -52,7 +52,7 @@ def option_rows(values, keys=None, on_change=None):
     by_key = {o[0]: o for o in ALL_OPTIONS}
     order = [by_key[k] for k in keys if k in by_key] if keys is not None else list(ALL_OPTIONS)
     for key, name, opts, default in order:                 # verilen sırayla (özel dünya ayarları önce)
-        many = len(opts) > 4
+        many = len(opts) > 5                                 # v1.0.0.3.8: 5 kademeli satırlar tek sırada
         cols = 4 if many else len(opts)
         nrows = (len(opts) + cols - 1) // cols
         lines = 1 + len(name) // 15                          # v1.0.0.3.5: uzun ayar adı kırpılmasın

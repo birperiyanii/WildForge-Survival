@@ -12,8 +12,8 @@ LEVELS = (("off", "Kapalı", 0.0), ("light", "Hafif", 0.5), ("normal", "Normal",
 LEVEL_F = {k: f for k, _, f in LEVELS}
 
 GROUPS = (("needs", "İhtiyaçlar", "drop"), ("wounds", "Yaralar ve hastalıklar", "heart"),
-          ("combat", "Savaş", "sword"), ("env", "Çevre", "fire"), ("other", "Diğer", "rock"),
-          ("nonlethal", "Ölümcül olmayan durumlar", "bandage"))
+          ("combat", "Savaş", "sword"), ("env", "Çevre", "fire"), ("other", "Diğer", "pickaxe"),
+          ("nonlethal", "Ölümcül olmayan durumlar", "thermo"))
 
 # (kimlik, ad, grup)
 ROWS = (
@@ -95,9 +95,13 @@ def classify(game, cause):
 
 def levels(game):
     o = getattr(game, "options", None)
-    if o is None:
-        return {}
-    return o.get("cause_lv") or {}
+    if not o or o.get("cheats_on") not in ("on", True):
+        return {}                                        # Hileler kapalı: hepsi Normal
+    out = {}
+    for k, v in o.items():
+        if k.startswith("cause_") and v in LEVEL_F and v != "normal":
+            out[k[6:]] = v
+    return out
 
 
 def level(game, row):
@@ -111,12 +115,7 @@ def factor(game, row):
 def set_level(game, row, lv):
     if lv not in LEVEL_F or row not in ROW_NAMES:
         return
-    d = dict(levels(game))
-    if lv == "normal":
-        d.pop(row, None)
-    else:
-        d[row] = lv
-    game.options["cause_lv"] = d
+    game.options["cause_" + row] = lv
     h = getattr(game, "health", None)
     if h is not None:
         if lv == "off" and row in getattr(h, "conditions", {}):

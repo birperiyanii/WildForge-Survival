@@ -515,17 +515,24 @@ class PauseMenu(RefPanel):
         real = not client and g.reality_allowed()          # Gerçekliği Değiştir / Hileler: Yaratıcı ya da hile açık
         grid = [("Ayarlar", "gear2", "wood", lambda *a: self._run(lambda: screen.app.open_settings_panel(screen)),
                  "btn_settings")]
-        if real:
+        # v1.0.0.3.8 (kullanıcı): Gerçeklik ve Hileler yalnız dünya oluşturmada "Hileler aktif" seçildiyse çalışır;
+        # yoksa pasif görünür. Market işlev atanana kadar pasif.
+        passive = set()
+        if not client:
             grid.append(("Gerçeklik", "globegear", "blue", lambda *a: self._run(lambda: screen.open_panel(
                 __import__("ui.reality", fromlist=["RealityPanel"]).RealityPanel(screen))), "btn_reality"))
+            if not real:
+                passive.add("btn_reality")
         if not client:
             can_load = g.mode != "brutal" and sess is None
             grid.append(("Kaydet", "save2", "wood", lambda *a: self._run(screen.save_game), "btn_save"))
             if can_load:
                 grid.append(("Son Kaydı Yükle", "reload2", "wood", lambda *a: self._run(screen.load_game), "btn_load"))
-            grid.append(("Market", "store", "wood", lambda *a: self._run(later(screen.open_market)), "btn_market"))
-            if real:
-                grid.append(("Hileler", "sparkle", "wood", lambda *a: self._run(later(self._cheats)), "btn_cheats"))
+            grid.append(("Market", "store", "wood", lambda *a: None, "btn_market"))
+            passive.add("btn_market")
+            grid.append(("Hileler", "sparkle", "wood", lambda *a: self._run(later(self._cheats)), "btn_cheats"))
+            if not real:
+                passive.add("btn_cheats")
         # 2 sütunlu ızgara; tek kalan satırın düğmesi tam genişlik (boşluk kalmaz)
         rows_ = []
         i = 0
@@ -548,7 +555,11 @@ class PauseMenu(RefPanel):
                 w = hw if len(row) == 2 else RW
                 fs = 21 if len(text) < 12 else 17
                 b = put(PButton(kind, icon, text, fs, 28), (x, yy, w, rh_))
-                b.bind(on_release=fn)
+                if attr in passive:
+                    b.disabled = True                  # pasif: soluk görünür, dokunuş almaz
+                    b.opacity = 0.45
+                else:
+                    b.bind(on_release=fn)
                 setattr(self, attr, b)
         ex = put(PButton("red", "door", "Kaydet ve Ana Menü" if not client else "Dünyadan Ayrıl", 22, 30),
                  (R, 512 - rh_, RW, rh_))
@@ -557,17 +568,10 @@ class PauseMenu(RefPanel):
         self.start_fit()
 
     def _cheats(self):
-        """Hileler: Yaratıcı modda yaratıcı araçları; hile açık dünyada açık hilelerin listesi."""
-        g = self.game
-        scr = self.screen
-        if g.mode == "creative" or g.rules.get("creative"):
-            if hasattr(scr, "open_creative"):
-                scr.open_creative("tools")
-                return
-        from game.modes import CHEAT_KEYS
-        names = {"keep_inventory": "Envanteri koru", "corpse_recover": "Ceset kurtarma"}
-        on = [names.get(k, k) for k in CHEAT_KEYS if (getattr(g, "options", None) or {}).get(k)]
-        g.msg("Bu dünyada açık hileler: %s (dünya oluşturulurken seçildi)" % (", ".join(on) or "yok"), 4)
+        """v1.0.0.3.8 Hileler penceresi: solda bölümler (Genel ve ölüm sebebi grupları), sağda satırlar; her ölüm
+        sebebi ve durum için 5 kademe. Yaratıcı modda Genel'de Yaratıcı Araçlar düğmesi."""
+        from ui.cheats38 import CheatsPanel
+        self.screen.open_panel(CheatsPanel(self.screen))
 
     def _copy_seed(self):
         try:

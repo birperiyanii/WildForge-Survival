@@ -255,6 +255,38 @@ class V1038Shots(autoshot.ShotApp):
             yield (None, close_all, 0.3)
         for extra in getattr(self, "extra_steps", lambda s: ())(state):
             yield extra
+        if want("cheats38"):
+            def new_world_opts(opts):
+                def f():
+                    g = main.Game(seed=12345, name="Ekran Testi", options=opts)
+                    gs.start(g, None)
+                    self.sm.current = "game"
+                    state["g"] = g
+                return f
+            yield (None, new_world_opts({"cheats_on": "off"}), 2.0)
+            yield ("pause_no_cheats" + sfx, lambda: gs.open_panel(main.PauseMenu(gs)), 1.0)
+            yield (None, close_all, 0.3)
+            yield (None, new_world_opts({"cheats_on": "on", "cause_attack": "light"}), 2.0)
+            yield ("pause_cheats" + sfx, lambda: gs.open_panel(main.PauseMenu(gs)), 1.0)
+            yield (None, close_all, 0.3)
+
+            def open_cheats():
+                from ui.cheats38 import CheatsPanel
+                gs.open_panel(CheatsPanel(gs))
+            yield ("cheats_general" + sfx, open_cheats, 1.0)
+            yield ("cheats_combat" + sfx, lambda: gs.panel.show("combat"), 0.8)
+            yield ("cheats_nonlethal" + sfx, lambda: gs.panel.show("nonlethal"), 0.8)
+            yield (None, close_all, 0.3)
+
+            def world_opts():
+                from ui.panels6 import WorldOptionsPanel
+                from game.modes import CUSTOM_DEFAULTS
+                p_ = WorldOptionsPanel(dict(CUSTOM_DEFAULTS), lambda v: None, mode="infinite")
+                p_.open()
+                state["wo"] = p_
+                p_.show_cat("cheats")
+            yield ("world_cheats_tab" + sfx, world_opts, 1.2)
+            yield (None, lambda: state["wo"].dismiss(), 0.3)
         if want("creative"):
             yield ("creative_game" + sfx, new_world(True), 2.5)
             yield ("creative_panel" + sfx, lambda: gs.open_creative(), 1.2)

@@ -15,7 +15,7 @@ TORCH_LIGHT = 150.0
 
 def creative(g):
     r = getattr(g, "rules", None) or {}
-    return bool(r.get("creative"))
+    return bool(r.get("creative")) and not r.get("creative_survival")   # Hayatta kalma göstergeleri açıksa eskisi gibi
 
 
 def keep_full(g):

@@ -271,7 +271,8 @@ class GameScreen(Screen):
         ts = self.app.settings.get("text_scale", 1.0)
         hidden = self.hidden_keys() if self.edit is None else set()
         g_ = getattr(self, "game", None)
-        if self.edit is None and g_ is not None and (getattr(g_, "rules", None) or {}).get("creative"):
+        if self.edit is None and g_ is not None and (getattr(g_, "rules", None) or {}).get("creative") and \
+                not g_.rules.get("creative_survival"):
             hidden = set(hidden) | {"stats", "cond"}      # v1.0.0.3.8: Yaratıcı modda can/açlık/su/enerji/mana yok
         ui = self.app.settings.get("ui_scale", 1.0)
 

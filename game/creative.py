@@ -681,11 +681,13 @@ class CreativeMixin:
         açıldıysa görünür. Öteki dünyalarda duraklatma menüsünde gösterilmez."""
         if self.mode == "brutal" or getattr(self, "is_client", False) or getattr(self, "ghost", False):
             return False
-        if self.mode == "creative" or self.rules.get("creative"):
-            return True
-        from .modes import CHEAT_KEYS
         opts = getattr(self, "options", None) or {}
-        return any(bool(opts.get(k)) for k in CHEAT_KEYS)
+        if "cheats_on" in opts:                         # v1.0.0.3.8 (kullanıcı): yalnız dünya oluşturmada
+            return opts.get("cheats_on") in ("on", True)  # "Hileler aktif" seçildiyse; yoksa pasif
+        if self.mode == "creative" or self.rules.get("creative"):
+            return True                                 # eski kayıtlar: eskisi gibi
+        from .modes import CHEAT_KEYS
+        return any(opts.get(k) in ("on", True) for k in CHEAT_KEYS)
 
     def reality_set_spawn(self):
         """Dünya doğma noktası oyuncunun bulunduğu yere taşınır (yatak doğma noktası bırakılır)."""

@@ -210,7 +210,8 @@ CATEGORIES = (
     ("hard", "Zorluk", ("temp_effects", "hazards", "diseases", "boss_diff")),
     ("game", "Oyun Kuralları", ("fire_spread", "tnt", "mob_loot", "natural_regen", "sleep_skip",
                                 "instant_respawn", "friendly_fire")),
-    ("cheats", "Hileler", ("keep_inventory", "corpse_recover")),
+    ("cheats", "Hileler", ("cheats_on", "keep_inventory", "corpse_recover") + tuple(
+        "cause_" + r for r, _n, _g in __import__("game.v1038_causes", fromlist=["ROWS"]).ROWS)),
     ("survival", "Hayatta Kalma", ("creative_survival",)),
 )
 WORLDGEN_KEYS = ("start_biomes", "only_biome", "villages", "biome_size", "rare_biomes", "structures",
@@ -226,13 +227,17 @@ HIDE_IN = {
                  "nights", "temp_effects", "hazards", "diseases", "boss_diff", "hostile_opt", "needs_opt"},
     "peaceful": {"difficulty", "boss_diff", "hostile_opt", "needs_opt", "needs_rate", "hunger_rate", "thirst_rate",
                  "temp_effects"},
-    "brutal": {"hostile_opt", "needs_opt", "keep_inventory", "corpse_recover", "instant_respawn"},
+    "brutal": {"hostile_opt", "needs_opt", "keep_inventory", "corpse_recover", "instant_respawn", "cheats_on"},
     "apocalypse": {"hostile_opt", "needs_opt"},
     "infinite": {"creative_survival"},
     "custom": {"creative_survival"},
 }
 for _m in ("peaceful", "brutal", "apocalypse"):
     HIDE_IN[_m] = set(HIDE_IN[_m]) | {"creative_survival"}
+# v1.0.0.3.8: Acımasız'da hile yok; Yaratıcı'da ölüm olmadığı için ölüm sebebi kademeleri gizli
+_CK = {"cause_" + r for r, _n, _g in __import__("game.v1038_causes", fromlist=["ROWS"]).ROWS}
+HIDE_IN["brutal"] = set(HIDE_IN["brutal"]) | _CK
+HIDE_IN["creative"] = set(HIDE_IN["creative"]) | _CK
 CUSTOM_ONLY = set(WORLDGEN_KEYS)   # v1.0.0.3.4: kullanıcı kararı, köy ayarı yalnız Özelleştirilmiş Dünya'da (PDF'teki "her modda" yerine)                    # yalnız Özelleştirilmiş Dünya penceresinde   # yalnız Özelleştirilmiş Dünya modunda
 
 
@@ -266,10 +271,19 @@ def start_biome_pool(opts):
 
 # v1.0.0.3.7 (cihaz testi hatası): Yaratıcı modda can, açlık, susuzluk, enerji, mana göstergeleri, etkileri ve ölüm
 V1037 = (
-    ("creative_survival", "Hayatta kalma göstergeleri ve ölüm", ONOFF, "on"),
+    ("creative_survival", "Hayatta kalma göstergeleri ve ölüm", ONOFF, "off"),   # v1.0.0.3.8 (kullanıcı): varsayılan kapalı
 )
 
-ALL_OPTIONS = CUSTOM + WORLD_CUSTOM + V060 + V100 + V060_PDF + V1034 + V1036 + V1037
+# v1.0.0.3.8 (kullanıcı): Oynanış ayarlarında Hileler paneli: "Hileler aktif" düğmesi ve bütün hile ayarları orada.
+# Hileler kapalıyken öteki hile ayarları uygulanmaz ve duraklatma menüsündeki Gerçeklik ile Hileler pasif kalır.
+# Ölüm sebepleri ve durumlar için 5 kademe (Kapalı, Hafif, Normal, Zor, Ölümcül) her biri ayrı satır.
+from .v1038_causes import ROWS as _CAUSE_ROWS, LEVELS as _CAUSE_LEVELS      # noqa: E402
+CAUSE_OPTS = tuple((k, n) for k, n, _f in _CAUSE_LEVELS)
+CAUSE_KEYS = tuple("cause_" + r for r, _n, _g in _CAUSE_ROWS)
+V1038 = (("cheats_on", "Hileler aktif", ONOFF, "off"),) + tuple(
+    ("cause_" + r, n, CAUSE_OPTS, "normal") for r, n, _g in _CAUSE_ROWS)
+
+ALL_OPTIONS = CUSTOM + WORLD_CUSTOM + V060 + V100 + V060_PDF + V1034 + V1036 + V1037 + V1038
 CUSTOM_DEFAULTS = {k: d for k, _, _, d in ALL_OPTIONS}
 PRESET_KEYS = tuple(k for k, _, _, _ in CUSTOM)                 # "Dünyayı Özelleştir" (her mod)
 WORLD_KEYS = tuple(k for k, _, _, _ in WORLD_CUSTOM)            # Özelleştirilmiş Dünya modu
@@ -372,6 +386,9 @@ def rules_for(mode, overrides=None):
               "friendly_fire", "keep_inventory", "corpse_recover"):
         if o.get(k) in ("on", "off"):
             r[k] = o[k] == "on"
+    if o.get("cheats_on") == "off":                     # v1.0.0.3.8: Hileler kapalıyken hile ayarları uygulanmaz
+        r["keep_inventory"] = False
+        r["corpse_recover"] = False
     if mode == "brutal" or "brutal" in ((overrides or {}).get("extra_modes") or ()):
         r["permadeath"] = True                          # hiçbir ayar kalıcı ölümü kaldıramaz
         r["keep_inventory"] = False

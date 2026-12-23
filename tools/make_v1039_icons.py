@@ -16,7 +16,7 @@ from PIL import Image, ImageDraw, ImageFont
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 sys.path.insert(0, os.path.join(ROOT, "tools"))
-from make_v1037_items import pk, recolor, mark, mix, R   # noqa: E402
+from make_v1037_items import pk, recolor, mark, mix, R, G, outline   # noqa: E402
 
 SPR = os.path.join(ROOT, "assets", "sprites")
 BASE = "Book_13"
@@ -30,6 +30,65 @@ def written(sid):
     return mark(recolor(pk(BASE), pale, "all"), el, idx)
 
 
+def _spr(iid):
+    return Image.open(os.path.join(SPR, "icon_%s.png" % iid)).convert("RGBA")
+
+
+def ground_icons():
+    """Kazı eşyaları (1.0.0.3.9 karo yükseklik): onaylı tarzdaki mevcut ikonlardan boyanır ya da ızgarayla çizilir."""
+    W_ = R["wood"]
+    pal = {"a": W_[0], "b": W_[1], "c": W_[2], "d": W_[3], "o": (40, 25, 47)}
+    ladder = G(["....a......a....",
+                "...ab.....ab....",
+                "...ac.....ac....",
+                "...acddddddc....",
+                "...acbbbbbbc....",
+                "...ac.....ac....",
+                "...ac.....ac....",
+                "...acddddddc....",
+                "...acbbbbbbc....",
+                "...ac.....ac....",
+                "...ac.....ac....",
+                "...acddddddc....",
+                "...acbbbbbbc....",
+                "...ac.....ac....",
+                "...ab.....ab....",
+                "................"], pal)
+    beam = G(["................",
+              "..dddddddddddd..",
+              "..cccccccccccc..",
+              "..bbbbbbbbbbbb..",
+              "..a..cdc..a.....",
+              ".....cdc........",
+              ".....cdc........",
+              ".....cdb........",
+              ".....cdb........",
+              ".....cdb........",
+              ".....cdb........",
+              ".....cdb........",
+              ".....cdb........",
+              "....bcdbb.......",
+              "...aaaaaaa......",
+              "................"], pal)
+    grav = recolor(_spr("sand"), "stone", "all")
+    gp = grav.load()
+    for (x, y, c) in ((5, 7, 0), (8, 8, 0), (11, 7, 0), (7, 9, 3), (10, 9, 0), (6, 8, 3), (9, 7, 3)):
+        if gp[x, y][3] and gp[x, y][:3] != (40, 25, 47):
+            gp[x, y] = R["stone"][c] + (255,)
+    soil = recolor(_spr("clay"), "brown", "all")
+    sp_ = soil.load()
+    for (x, y) in ((6, 8), (10, 7), (8, 9)):
+        if sp_[x, y][3] and sp_[x, y][:3] != (40, 25, 47):
+            sp_[x, y] = R["brown"][0] + (255,)
+    return {
+        "dirt": (soil, "boya (Kil)"),
+        "gravel": (grav, "boya (Kum)"),
+        "root": (recolor(pk("Tree_Branch"), "rust", "all"), "paket+boya"),
+        "support_beam": (beam, "çizim"),
+        "ladder": (ladder, "çizim"),
+    }
+
+
 def build():
     from game.game_state import Game
     from game.items import ITEMS
@@ -38,6 +97,9 @@ def build():
     im = pk(BASE)
     im.save(os.path.join(SPR, "icon_blank_spellbook.png"), optimize=True)
     out.append(("blank_spellbook", ITEMS["blank_spellbook"]["name"], im, "paket"))
+    for iid, (im, how) in ground_icons().items():
+        im.save(os.path.join(SPR, "icon_%s.png" % iid), optimize=True)
+        out.append((iid, ITEMS[iid]["name"], im, how))
     for iid, d in ITEMS.items():
         if d.get("written_spell"):
             im = written(d["written_spell"])

@@ -3996,6 +3996,52 @@ class Tester(main.WildForgeApp):
         self.ok("Karanlığa uyum gece görüşü açar", g.view_darkness() <= g.darkness())
         for k in st:
             st[k]["v"] = 0.0
+        # ---- Kristal İşleme Masası: yıldırım elementi 1 Ametist ile (kullanıcı 2026-12-23 "Ametist olsun")
+        from ui.gear_bench import GearBenchPanel
+        for i in range(len(inv.slots)):
+            inv.slots[i] = None
+        inv._changed()
+        ctab = w.place("crystal_table", tx0 + 1, ty0 + 1)
+        inv.add("bronze_sword", 1)
+        inv.add("amethyst", 1)
+        inv.add("refined_crystal", 1)
+        si = next(i for i, s_ in enumerate(inv.slots) if s_ and s_[0] == "bronze_sword")
+        gb = GearBenchPanel(gs)
+        gs.open_panel(gb)
+        yield 0.6
+        gb.sel = ("inv", si)
+        gb.refresh()
+        yield 0.4
+        for _ in range(8):
+            if gb.elem_i % 8 == 2:
+                break
+            b_ = find(gb, contains="Değiştir")
+            if b_ is None:
+                break
+            yield from self.T(b_)
+            yield 0.3
+        lab = find(gb, contains="Element kazandır")
+        self.ok("Ekipman Tezgâhı > Element kazandır: Yıldırım, maliyet 1 Ametist + 1 Arıtılmış Kristal",
+                lab is not None and "Yıldırım" in lab.text and "1 Ametist" in lab.text and "Altın" not in lab.text,
+                getattr(lab, "text", None))
+        shot("yildirim_ametist")
+        b_ = find(gb, contains="Uygula")
+        ab = None
+        for w_ in walk(gb):
+            if getattr(w_, "text", "") == "Uygula" and w_.parent is not None and \
+                    any("Element kazandır" in str(getattr(c_, "text", "")) for c_ in w_.parent.parent.children
+                        if w_.parent.parent is not None):
+                ab = w_
+                break
+        yield from self.T(ab or b_)
+        yield 0.4
+        it_ = inv.slots[si]
+        self.ok("Uygula > kılıç Yıldırım oldu, Ametist harcandı",
+                it_ is not None and len(it_) > 3 and isinstance(it_[3], dict) and it_[3].get("el") == "lightning"
+                and inv.count("amethyst") == 0, str(it_))
+        gb.dismiss()
+        yield 0.3
+        w.remove_object(ctab)
         w.remove_object(desk)
         for i in range(len(inv.slots)):
             inv.slots[i] = None

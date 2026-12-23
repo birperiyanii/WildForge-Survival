@@ -936,5 +936,10 @@
 "wbook_crystal_shield": "paket+boya",
 "wbook_crystal_armor": "paket+boya",
 "wbook_energy_reflect": "paket+boya",
-"wbook_crystal_burst": "paket+boya"
+"wbook_crystal_burst": "paket+boya",
+"dirt": "boya (Kil)",
+"gravel": "boya (Kum)",
+"root": "paket+boya",
+"support_beam": "çizim",
+"ladder": "çizim"
 }

@@ -1390,7 +1390,7 @@ class WorldView(Widget):
                 rp.draw(white, x, y, 10 * sp_, 1.2, (0.95, 0.85, 0.6, 0.4))
 
     def _draw_darkness(self, g):
-        d = g.darkness()
+        d = g.view_darkness() if hasattr(g, "view_darkness") else g.darkness()   # 1.0.0.3.9 karanlığa uyum
         if d <= 0.01:
             self.dark_color.a = 0
             return

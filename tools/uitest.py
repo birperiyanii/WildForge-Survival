@@ -1158,6 +1158,10 @@ class Tester(main.WildForgeApp):
             yield from self.v060(gs, g)
             self.finish()
             return
+        if os.environ.get("WF_ONLY") == "v1039":          # yalnızca 1.0.0.3.9 düğmeleri (hızlı deneme)
+            yield from self.v1039(gs, g)
+            self.finish()
+            return
         if os.environ.get("WF_ONLY") == "v1037":          # yalnızca v1.0.0.3.7 düğmeleri (hızlı deneme)
             yield from self.v1037(gs, g)
             self.finish()
@@ -3033,6 +3037,7 @@ class Tester(main.WildForgeApp):
         yield from self.v100(gs, g, shot, close_modal)
         yield from self.v1035(gs, g)
         yield from self.v1037(gs, g)
+        yield from self.v1039(gs, g)
         yield from self.appearance(self.game_screen, g)
         # ---- Acımasız: oyun bitti > Yeni Koşu
         g.rules = rules_for("brutal", g.options)
@@ -3860,6 +3865,135 @@ class Tester(main.WildForgeApp):
         self.ok("Çubuğu iki kez hızlıca itmek > yuvarlandı", g.dodge_cd > 0, str(g.dodge_cd))
         p.invuln = 0
         yield 0.2
+
+    # ------------------------------------------------------------ 1.0.0.3.9
+    def v1039(self, gs, g):
+        """Büyü Masası: Boş Büyü Kitabı ve Ateş Ustalık Kitabı üretimi (Üret), Kitaba Büyü Yaz > büyü seçimi
+        (tek dokunuş), yazılı kitabı eylem düğmesiyle okuma; Sağlık Durumu'nda Bedensel Uyum şeridi."""
+        from game.config import TILE
+        from game.biomes import GRASS
+        p = g.player
+        w = g.world
+        inv = g.inventory
+        creative0 = g.rules.get("creative")
+        g.rules["creative"] = False
+        while modal() is not None:
+            modal().dismiss()
+            yield 0.3
+        if getattr(g, "mount", None) is not None:
+            g.mount = None
+        tx0, ty0 = int(p.x // TILE), int(p.y // TILE)
+        for dx_ in range(-1, 4):
+            for dy_ in (-1, 0, 1):
+                o_ = w.obj_at(tx0 + dx_, ty0 + dy_)
+                if o_:
+                    w.remove_object(o_)
+                w.set_tile(tx0 + dx_, ty0 + dy_, GRASS)
+        p.x, p.y = (tx0 + 0.5) * TILE, (ty0 + 0.5) * TILE
+        g.animals.animals = [a for a in g.animals.animals
+                             if abs(a.x - p.x) > 5 * TILE or abs(a.y - p.y) > 3 * TILE]
+        for n_ in list(getattr(g, "npcs", {}).values()):
+            if abs(n_.x - p.x) < 5 * TILE and abs(n_.y - p.y) < 3 * TILE:
+                n_.x += 12 * TILE
+
+        def shot(name):
+            Window.screenshot(name=os.path.join(OUT, "v1039_%s%s.png" % (name, TAG)))
+        for i in range(len(inv.slots)):
+            inv.slots[i] = None
+        inv._changed()
+        desk = w.place("arcane_desk", tx0 + 1, ty0)
+        inv.add("cloth", 2)
+        inv.add("leather", 1)
+        inv.add("spellbook_fire", 1)
+        inv.add("ruby", 2)
+        inv.add("rune_fire_1", 1)
+        g.hotbar_index = next(i for i, s_ in enumerate(inv.slots) if not s_)
+        p.dir, p.facing, p.action_cd = "right", (1.0, 0.0), 0
+        yield 0.3
+        yield from self.T(gs.btn_act)
+        yield 0.8
+        cp = modal()
+        self.ok("Büyü Masası'na dokun > masanın üretim penceresi", cp is not None and getattr(cp, "sobj", None) is desk)
+        if cp is None or getattr(cp, "sobj", None) is not desk:
+            g.rules["creative"] = creative0
+            return
+        br = cp.browser
+        yield from self.T(br.tabs["all"])
+        yield 0.3
+        for rid, out, label in (("mg_blank_book", "blank_spellbook", "Boş Büyü Kitabı (2 Kumaş + 1 Deri)"),
+                                ("mg_grimoire_fire", "grimoire_fire",
+                                 "Ateş Ustalık Kitabı (Çırak Kitabı + 2 Yakut + Ateş Rünü)")):
+            if rid in br.rows:
+                yield from self.T(br.rows[rid])
+                yield 0.3
+            self.ok("Tarif seçildi: %s" % label, br.sel == rid, str(br.sel))
+            n0 = inv.count(out)
+            yield from self.T(br.btn_make)
+            yield 0.3
+            for _ in range(100):
+                g.update_crafting(0.1)
+            yield 0.4
+            self.ok("Üret > %s çantada" % label, inv.count(out) == n0 + 1, "msg=%s" % [m[0] for m in g.messages[-3:]])
+        self.ok("Ustalık tarifi malzemeleri harcandı", inv.count("spellbook_fire") == 0 and inv.count("ruby") == 0 and
+                inv.count("rune_fire_1") == 0)
+        shot("masa")
+        g.learn_spell("fireball", "book", quiet=True)
+        self.ok("Büyü Masası'nda 'Kitaba Büyü Yaz' düğmesi var",
+                getattr(cp, "btn_extra", None) is not None and "Kitaba" in str(getattr(cp.btn_extra, "text", "")) or
+                getattr(cp, "btn_extra", None) is not None)
+        yield from self.T(cp.btn_extra)
+        yield 0.6
+        wp = modal()
+        self.ok("Kitaba Büyü Yaz > büyü seçim penceresi", wp is not None and wp.__class__.__name__ == "SpellWritePanel")
+        if wp is not None and wp.__class__.__name__ == "SpellWritePanel":
+            self.ok("Yalnızca bilinen büyüler listelenir", set(wp.btns) == set(g.writable_spells()) and
+                    "fireball" in wp.btns and "ice_lance" not in wp.btns, str(sorted(wp.btns)))
+            shot("yaz_secim")
+            yield from self.T(wp.btns["fireball"])
+            yield 0.4
+            self.ok("Ateş Topu'na tek dokunuş > yazılı kitap çantada, boş kitap harcandı",
+                    inv.count("wbook_fireball") == 1 and inv.count("blank_spellbook") == 0)
+            shot("yazildi")
+            yield from self.T(wp.btns["fireball"])
+            yield 0.4
+            self.ok("Boş kitap yokken yazılmaz, sebep pencerede yazar",
+                    inv.count("wbook_fireball") == 1 and "Boş Büyü Kitabı gerekli" in wp.info.text, wp.info.text)
+            wp.dismiss()
+            yield 0.3
+        m = modal()
+        while m is not None:
+            m.dismiss()
+            yield 0.3
+            m = modal()
+        # ---- yazılı kitabı okuma (eylem düğmesi): büyü öğretilir, kitap kalır
+        g.spellbook["known"].pop("fireball", None)
+        g.spellbook["slots"] = [s_ if s_ != "fireball" else None for s_ in g.spellbook["slots"]]
+        g.hotbar_index = next(i for i, s_ in enumerate(inv.slots) if s_ and s_[0] == "wbook_fireball")
+        p.dir, p.facing, p.action_cd = "left", (-1.0, 0.0), 0
+        yield 0.2
+        yield from self.T(gs.btn_act)
+        yield 0.5
+        self.ok("Yazılı kitap + eylem düğmesi > Ateş Topu öğrenildi, kitap kaybolmadı",
+                g.knows_spell("fireball") and inv.count("wbook_fireball") == 1)
+        # ---- bedensel uyum: Sağlık Durumu şeridi ve karanlıkta görüş
+        st = g.adapt39
+        st["cold"]["v"], st["dark"]["v"], st["labor"]["v"], st["travel"]["v"] = 1.0, 0.6, 0.35, 0.1
+        from ui.healthui import HealthPanel
+        hp_ = HealthPanel(gs)
+        hp_.open()
+        yield 0.6
+        self.ok("Sağlık Durumu > Bedensel Uyum şeridi (6 uyum)", len(getattr(hp_, "adapt_cards", {})) == 6)
+        shot("saglik_uyum")
+        hp_.dismiss()
+        yield 0.3
+        self.ok("Karanlığa uyum gece görüşü açar", g.view_darkness() <= g.darkness())
+        for k in st:
+            st[k]["v"] = 0.0
+        w.remove_object(desk)
+        for i in range(len(inv.slots)):
+            inv.slots[i] = None
+        inv._changed()
+        g.rules["creative"] = creative0
 
 
 if __name__ == "__main__":

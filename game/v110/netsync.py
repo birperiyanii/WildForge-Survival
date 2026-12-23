@@ -13,6 +13,7 @@ V110_RPC = {
     "v_ammo": (str,), "v_read": (int,), "v_slot": (str, int), "v_select": (int,), "v_tree": (str, int, int),
     "v_perk": (str, int, int), "v_rune_add": (list, int), "v_rune_del": (list, int), "v_rune_mix": (str, int),
     "v_gear": (list, str, str), "v_research": (str,), "v_reset_tree": (str,), "v_block": (int,),
+    "v_write39": (str,),                                  # 1.0.0.3.9: Büyü Masası'nda kitaba büyü yazma
 }
 SEQ_RPC = ("v_cast", "v_cast_id", "v_release", "v_special")
 
@@ -66,6 +67,8 @@ def host_rpc(g, sess, name, conv, where_fn):
         g.start_research(conv[0])
     elif name == "v_reset_tree":
         g.reset_school_tree(conv[0])
+    elif name == "v_write39":
+        g.write_spell_book(conv[0])
     elif name == "v_rune_mix":
         g.rune_combine(conv[0], conv[1])
     elif name in ("v_rune_add", "v_rune_del", "v_gear"):
@@ -114,6 +117,12 @@ def state_for(g, st, last):
             last["sb"] = key
             out["sb"] = {"known": sb["known"], "slots": sb["slots"], "active": sb["active"],
                          "school_xp": sb["school_xp"], "research": sb["research"], "collection": sb["collection"]}
+    a39 = st.get("adapt39")                                # 1.0.0.3.9 bedensel uyarlanma (değişince, %1 adımla)
+    if isinstance(a39, dict):
+        ak = tuple((k, int(e["v"] * 100)) for k, e in sorted(a39.items()))
+        if ak != last.get("a39"):
+            last["a39"] = ak
+            out["a39"] = {k: round(e["v"], 3) for k, e in a39.items()}
     ms = st.get("mastery")
     if ms is not None:
         mk = tuple(sorted((k, int(v)) for k, v in ms.items()))
@@ -177,6 +186,9 @@ class ClientV110Mixin:
 
     def read_magic_item(self, slot_idx):
         return self._rpc("v_read", int(slot_idx))
+
+    def write_spell_book(self, sid):
+        return self._rpc("v_write39", str(sid))
 
     def set_spell_slot(self, sid, slot):
         return self._rpc("v_slot", str(sid or ""), int(slot))
@@ -249,3 +261,8 @@ class ClientV110Mixin:
             self._init_magic(dict(sb, cds=self.spellbook["cds"]))
         if isinstance(v.get("ms"), dict):
             self._init_mastery(v["ms"])
+        if isinstance(v.get("a39"), dict) and hasattr(self, "_a39"):
+            st = self._a39()
+            for k, val in v["a39"].items():
+                if k in st and isinstance(val, (int, float)):
+                    st[k]["v"] = max(0.0, min(1.0, float(val)))

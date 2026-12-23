@@ -184,8 +184,26 @@ class HealthPanel(RefPanel):
             cures = [c[1] for c in conds if c[1]]
             put(text_label("  ·  ".join(cures) if cures else "Dinlen, ısın ve düzenli beslen.", color=SUB_N,
                            bold=False), (131, 553, 770, 24), 16)
+        if hasattr(g, "adapt_rows"):                      # 1.0.0.3.9 bedensel uyarlanma (boş alt şeritte)
+            self._adapt_section(section)
         self.btn_close = self.put_close()
         self.start_fit()
+
+    def _adapt_section(self, section):
+        from game.v1039.adapt import ICONS, SHORT
+        put = self.put
+        section("BEDENSEL UYUM", 590, 233)
+        self.adapt_cards = {}
+        for i, (k, name, v, eff) in enumerate(self.game.adapt_rows()):
+            x = 36 + i * 147.5
+            on = v >= 0.995
+            put(Card("2c3a1a" if on else "3e2412", "49B65A" if on else "8A582C"), (x, 626, 138, 54))
+            put(Icon(ICONS[k]), (x + 8, 633, 20, 20))
+            put(text_label(SHORT[k], bold=False), (x + 32, 630, 70, 24), 15)
+            put(text_label("%%%d" % int(v * 100 + 0.5), color=GREEN_T if on else SUB_N, halign="right"),
+                (x + 90, 630, 42, 24), 15)
+            put(Bar("49B65A" if on else "E0B038", v), (x + 8, 658, 122, 14))
+            self.adapt_cards[k] = eff
 
     def _chips(self, chips, x, y, fill, edge, col):
         for c in chips:

@@ -54,6 +54,22 @@ POND_MAX = 60
 PATH_STEPS = 30
 WATER_MAX = 4.0
 WATER_SHOW = 0.3
+FLOW_RATE = {"water": 1.0, "poison": 0.8, "mana": 0.8, "energy": 0.8, "satiety": 0.8, "shadow": 0.7, "marsh": 0.5,
+             "lava": 0.25}                      # 1.0.0.3.9: sıvı akış hızı (lav en yavaş)
+
+
+def GROUP_OF(tile):
+    from ..liquids import GROUP
+    return GROUP.get(tile)
+
+
+def _liquid_tile(grp):
+    from .. import biomes as B
+    base = {"water": B.WATER, "lava": B.LAVA, "poison": B.POISON, "marsh": B.MARSH}.get(grp)
+    if base is not None:
+        return base
+    from ..v1037.liquids37 import tile_of
+    return tile_of(grp)
 
 
 def _tiles():
@@ -578,12 +594,15 @@ class GroundMixin:
         if len(ex["wake"]) > 200:
             del ex["wake"][:100]
 
-    def _water_set(self, tx, ty, amount):
+    def _water_set(self, tx, ty, amount, grp=None):
+        """Karodaki sıvı miktarı (1.0.0.3.9: her sıvı; grp verilmezse karodaki ya da su)."""
         B = _tiles()
         ex = self._g39()
+        lq = ex.setdefault("lq", {})
         key = "%d,%d" % (tx, ty)
         w = self.world
         if amount < 0.001:
+            lq.pop(key, None)
             if ex["water"].pop(key, None) is not None:
                 o = ex["orig"].get(key)
                 t = self.terrain()
@@ -595,43 +614,86 @@ class GroundMixin:
                 elif o is not None:
                     w.set_tile(tx, ty, ex["orig"].pop(key))
             return
+        grp = grp or lq.get(key) or "water"
         had = key in ex["water"]
         ex["water"][key] = round(min(WATER_MAX, amount), 3)
-        want = B.DEEP if amount >= 2.0 else (B.WATER if amount >= WATER_SHOW else None)
+        if grp != "water":
+            lq[key] = grp
+        else:
+            lq.pop(key, None)
+        if grp == "water":
+            want = B.DEEP if amount >= 2.0 else (B.WATER if amount >= WATER_SHOW else None)
+        else:
+            want = _liquid_tile(grp) if amount >= WATER_SHOW else None
         cur = w.tile_at(tx, ty)
         if want is not None and cur != want:
             if key not in ex["orig"]:
                 ex["orig"][key] = cur
             w.set_tile(tx, ty, want)
-        elif want is None and had and cur in (B.WATER, B.DEEP):
+        elif want is None and had and GROUP_OF(cur) is not None:
             lvl = self.terrain().h(tx, ty)
             w.set_tile(tx, ty, B.CAVE_FLOOR if lvl <= -3 else B.DIRT_FLOOR)
 
+    def _natural_liquid(self, tx, ty):
+        """Doğal sıvı karosu (göl, nehir, lav gölü, renkli gölet, dökülen kova): sıvının grubu, değilse None.
+        Çukurdaki akan sıvı sayılmaz."""
+        key = "%d,%d" % (tx, ty)
+        if key in self._g39()["water"]:
+            return None
+        return GROUP_OF(self.world.tile_at(tx, ty))
+
     def _natural_water(self, tx, ty):
         """Doğal su karosu (göl, nehir, deniz): yüzeyi 0. Çukurun suyu değil."""
-        from ..liquids import GROUP
-        key = "%d,%d" % (tx, ty)
-        ex = self._g39()
-        if key in ex["water"]:
-            return False
-        return GROUP.get(self.world.tile_at(tx, ty)) == "water"
+        return self._natural_liquid(tx, ty) == "water"
 
     def _pond_of(self, tx, ty):
-        """Küçük gölet: bağlı doğal su karoları POND_MAX'tan az. Dönüş: (kimlik, karolar) ya da None (sonsuz kaynak)."""
+        """Küçük gölet: bağlı aynı sıvı karoları POND_MAX'tan az. Dönüş: (kimlik, karolar) ya da None (bitmez)."""
+        grp = self._natural_liquid(tx, ty)
         seen = {(tx, ty)}
         stack = [(tx, ty)]
         while stack:
             x, y = stack.pop()
             for n in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)):
-                if n not in seen and self._natural_water(*n):
+                if n not in seen and self._natural_liquid(*n) == grp:
                     seen.add(n)
                     if len(seen) >= POND_MAX:
                         return None
                     stack.append(n)
         return ("%d,%d" % min(seen)), seen
 
+    def _flow_ok(self, x, y):
+        """Sıvı bu karoya akabilir mi (duvar, kaya, katı nesne yok)."""
+        B = _tiles()
+        w = self.world
+        tile = w.tile_at(x, y)
+        info = B.TILE_INFO.get(tile)
+        if info is None or (info[1] and GROUP_OF(tile) is None):
+            return False
+        if tile in getattr(B, "CAVE_WALLS", ()):
+            return False
+        o = w.obj_at(x, y)
+        return o is None or not w.obj_blocks(o)
+
+    def _solidify(self, x, y):
+        """Lav başka bir sıvıyla buluşursa taşlaşır (buhar çıkar)."""
+        ex = self._g39()
+        k = "%d,%d" % (x, y)
+        ex["water"].pop(k, None)
+        ex.setdefault("lq", {}).pop(k, None)
+        t = self.terrain()
+        if t is not None and t.h(x, y) < t.natural(x, y):
+            t.set_h(x, y, t.natural(x, y), "lav", getattr(self, "play_time", 0.0))   # taş çukuru doldurur
+        if hasattr(self, "_lava_meets_water"):
+            self._lava_meets_water(x, y)
+        else:
+            self.world.set_tile(x, y, _tiles().BASALT)
+
     def _water_tick(self, t, ex):
+        """1.0.0.3.9 (kullanıcı 2026-12-23 "Böyle olsun"): bütün sıvılar yüksekten alçağa akar. Büyük göl, nehir,
+        lav gölü bitmez; küçük gölet ve dökülen kova akarak boşalır. Lav en yavaş akar; lav başka sıvıyla
+        buluşunca taş olur. Yağmur yalnız çukurlarda su biriktirir."""
         water = ex["water"]
+        lq = ex.setdefault("lq", {})
         B = _tiles()
         p = self.player
         px, py = int(p.x // TILE), int(p.y // TILE)
@@ -644,23 +706,44 @@ class GroundMixin:
             x, y = (int(s) for s in k.split(","))
             if abs(x - px) <= 30 and abs(y - py) <= 30:
                 cells.add((x, y))
-        if not cells:
-            return
+        poured = ex.setdefault("poured", [])            # dökülen kova: alçak komşu zemine de akar
+        for e in list(poured):
+            x, y = e
+            if self._natural_liquid(x, y) is None:
+                poured.remove(e)
+                continue
+            if abs(x - px) <= 30 and abs(y - py) <= 30:
+                for n in t.neighbors(x, y):
+                    if t.h(*n) < t.h(x, y) and self._natural_liquid(*n) is None and self._flow_ok(*n):
+                        cells.add(n)
         if rain > 0:                                    # yağmur çukurlarda birikir (çatı altında değil)
             for x, y in cells:
-                if t.h(x, y) < t.natural(x, y) and self.world.roof_at(x, y) is None:
-                    k = "%d,%d" % (x, y)
-                    self._water_set(x, y, water.get(k, 0.0) + 0.006 * rain)
+                k = "%d,%d" % (x, y)
+                if t.h(x, y) < t.natural(x, y) and self.world.roof_at(x, y) is None and lq.get(k, "water") == "water":
+                    self._water_set(x, y, water.get(k, 0.0) + 0.006 * rain, "water")
         flows = {}
+        fgrp = {}
+
+        def add(k, d, g):
+            flows[k] = flows.get(k, 0.0) + d
+            if d > 0:
+                fgrp[k] = g
         for x, y in cells:
             k = "%d,%d" % (x, y)
             a = water.get(k, 0.0)
+            g = lq.get(k, "water") if a > 0 else None
             h = t.h(x, y)
             for nx, ny in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)):
-                if self._natural_water(nx, ny):         # doğal sudan çukura akış (yüzey 0)
+                ng = self._natural_liquid(nx, ny)
+                if ng is not None:                      # doğal sıvıdan çukura akış
+                    src_h = t.h(nx, ny)
                     surf = h + a
-                    if surf < -0.02:
-                        amt = min(0.5, -surf)
+                    if surf < src_h - 0.02 and self._flow_ok(x, y):
+                        if g is not None and g != ng:
+                            if "lava" in (g, ng):
+                                self._solidify(x, y)
+                            continue
+                        amt = min(0.5, src_h - surf) * FLOW_RATE.get(ng, 0.8)
                         pond = self._pond_of(nx, ny)
                         if pond is not None:
                             pid, tiles_ = pond
@@ -670,36 +753,43 @@ class GroundMixin:
                                 continue
                             ex["ponds"][pid] = left - amt
                             if left - amt <= 0.0:
-                                self._drain_pond(tiles_, pid)
-                        flows[k] = flows.get(k, 0.0) + amt
-                    continue
-                nk = "%d,%d" % (nx, ny)
-                if (nx, ny) not in cells:
+                                self._drain_pond(tiles_, pid, ng)
+                        add(k, amt, ng)
                     continue
                 if a <= 0:
                     continue
-                diff = (h + a) - (t.h(nx, ny) + water.get(nk, 0.0))
+                nk = "%d,%d" % (nx, ny)
+                na = water.get(nk, 0.0)
+                ngp = lq.get(nk, "water") if na > 0 else None
+                if (nx, ny) not in cells and (t.h(nx, ny) >= h or not self._flow_ok(nx, ny)):
+                    continue                            # düz/yüksek doğal zemine yayılmaz, yalnız aşağı akar
+                diff = (h + a) - (t.h(nx, ny) + na)
                 if diff > 0.02:
-                    mv = min(a / 4.0, diff / 3.0)
-                    flows[k] = flows.get(k, 0.0) - mv
-                    flows[nk] = flows.get(nk, 0.0) + mv
+                    if ngp is not None and ngp != g:
+                        if "lava" in (g, ngp):
+                            self._solidify(nx, ny)
+                        continue
+                    mv = min(a / 4.0, diff / 3.0) * FLOW_RATE.get(g, 0.8)
+                    add(k, -mv, g)
+                    add(nk, mv, g)
         for k, d in flows.items():
             x, y = (int(s) for s in k.split(","))
-            self._water_set(x, y, water.get(k, 0.0) + d)
-        if rain <= 0:                                   # yavaş buharlaşma (yağmur yokken)
+            self._water_set(x, y, water.get(k, 0.0) + d, fgrp.get(k) or lq.get(k) or "water")
+        if rain <= 0:                                   # yavaş buharlaşma (yağmur yokken, yalnız su)
             for k in list(water):
                 x, y = (int(s) for s in k.split(","))
-                if (x, y) in cells and not any(self._natural_water(*n) for n in t.neighbors(x, y)):
+                if (x, y) in cells and lq.get(k, "water") == "water" and \
+                        not any(self._natural_water(*n) for n in t.neighbors(x, y)):
                     self._water_set(x, y, water[k] - 0.0008)
         if hasattr(self, "burning_ids") and water:      # kanalla gelen su yangını söndürür
             for k, a in list(water.items()):
-                if a >= WATER_SHOW:
+                if a >= WATER_SHOW and lq.get(k, "water") == "water":
                     x, y = (int(s) for s in k.split(","))
                     if (x, y) in cells and hasattr(self, "extinguish_at"):
                         self.extinguish_at(x, y, 1)
 
-    def _drain_pond(self, tiles_, pid):
-        """Gölet boşaldı: karolar çamura döner, dibinden kalıntılar çıkar."""
+    def _drain_pond(self, tiles_, pid, grp="water"):
+        """Gölet boşaldı: karolar çamura (lavda bazalta) döner, su göletinin dibinden kalıntılar çıkar."""
         B = _tiles()
         w = self.world
         ex = self._g39()
@@ -707,7 +797,9 @@ class GroundMixin:
         for x, y in tl:
             key = "%d,%d" % (x, y)
             ex["orig"].setdefault(key, w.tile_at(x, y))
-            w.set_tile(x, y, B.MUD)
+            w.set_tile(x, y, B.BASALT if grp == "lava" else B.MUD)
+        if grp != "water":
+            return
         n = max(1, len(tl) // 8)
         for i in range(n):
             x, y = tl[int(hash2(w.seed + 77, i, len(tl)) * len(tl)) % len(tl)]
@@ -735,6 +827,21 @@ def install(Game):
     for k, v in GroundMixin.__dict__.items():
         if not k.startswith("__"):
             setattr(Game, k, v)
+
+    orig_pour = getattr(Game, "bucket_pour", None)
+    if orig_pour is not None:
+        def bucket_pour(self, slot_idx):                 # 1.0.0.3.9: dökülen sıvı alçak komşuya akar
+            ok = orig_pour(self, slot_idx)
+            t = self.terrain() if ok else None
+            if t is not None and not t.disabled:
+                tx, ty = self._lq_front()
+                if self._natural_liquid(tx, ty) is not None:
+                    pl = self._g39().setdefault("poured", [])
+                    if [tx, ty] not in pl:
+                        pl.append([tx, ty])
+                        del pl[:-60]
+            return ok
+        Game.bucket_pour = bucket_pour
 
     orig_move = Game._move_player
 

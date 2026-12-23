@@ -243,6 +243,13 @@ def build():
     im = grid(BALLOON_FRONT)
     im.save(os.path.join(SPR, "veh_balloon_front.png"), optimize=True)
     out.append(("veh_balloon_front", im))
+    import json                                   # ikon listesi (eşya ikonu kuralı: her yeni eşya kayıtlı)
+    mp = os.path.join(ROOT, "assets", "source", "item_icons_v1037.json")
+    data = json.load(open(mp, encoding="utf-8"))
+    for k in ICONS:
+        data[k] = "çizim"
+    with open(mp, "w", encoding="utf-8") as f:
+        json.dump(data, f, ensure_ascii=False, indent=0)
     return out
 
 

@@ -881,5 +881,10 @@
 "baobab_wood": "paket+boya",
 "antler": "yeniden çizim",
 "baobab_fruit": "yeniden çizim",
-"crane": "yeniden çizim"
+"crane": "yeniden çizim",
+"veh_balloon": "çizim",
+"veh_sled": "çizim",
+"veh_canoe": "çizim",
+"veh_drill": "çizim",
+"veh_harvester": "çizim"
 }

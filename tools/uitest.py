@@ -3965,16 +3965,23 @@ class Tester(main.WildForgeApp):
             m.dismiss()
             yield 0.3
             m = modal()
-        # ---- yazılı kitabı okuma (eylem düğmesi): büyü öğretilir, kitap kalır
+        # ---- yazılı kitabı okuma (Çanta > Kullan, diğer büyü kitapları gibi): büyü öğretilir, kitap kalır
         g.spellbook["known"].pop("fireball", None)
         g.spellbook["slots"] = [s_ if s_ != "fireball" else None for s_ in g.spellbook["slots"]]
-        g.hotbar_index = next(i for i, s_ in enumerate(inv.slots) if s_ and s_[0] == "wbook_fireball")
-        p.dir, p.facing, p.action_cd = "left", (-1.0, 0.0), 0
-        yield 0.2
-        yield from self.T(gs.btn_act)
-        yield 0.5
-        self.ok("Yazılı kitap + eylem düğmesi > Ateş Topu öğrenildi, kitap kaybolmadı",
+        yield from self.T(gs.btn_bag)
+        yield 0.6
+        ip = modal()
+        if ip is not None and hasattr(ip, "btn_use"):
+            ip.sel = next(i for i, s_ in enumerate(inv.slots) if s_ and s_[0] == "wbook_fireball")
+            yield from self.T(ip.btn_use)
+            yield 0.4
+        self.ok("Yazılı kitap > Çanta > Kullan > Ateş Topu öğrenildi, kitap kaybolmadı",
                 g.knows_spell("fireball") and inv.count("wbook_fireball") == 1)
+        m = modal()
+        while m is not None:
+            m.dismiss()
+            yield 0.3
+            m = modal()
         # ---- bedensel uyum: Sağlık Durumu şeridi ve karanlıkta görüş
         st = g.adapt39
         st["cold"]["v"], st["dark"]["v"], st["labor"]["v"], st["travel"]["v"] = 1.0, 0.6, 0.35, 0.1

@@ -1313,11 +1313,12 @@ class TestV010(unittest.TestCase):
         """Oyuncuyu hedefe ışınlayarak adım adım taşır (chunk yükleme/boşaltma tetiklenir)."""
         p = g.player
         worst = 0.0
-        while math.hypot(x - p.x, y - p.y) > 1:
-            d = math.hypot(x - p.x, y - p.y)
-            k = min(1.0, step / d)
-            p.x += (x - p.x) * k
-            p.y += (y - p.y) * k
+        # v1.0.0.3.8: adım sayısı baştan belli; hedef nehre denk gelirse akıntı oyuncuyu itse de döngü biter
+        sx, sy = p.x, p.y
+        n = max(1, int(math.ceil(math.hypot(x - sx, y - sy) / step)))
+        for i in range(1, n + 1):
+            p.x = sx + (x - sx) * i / n
+            p.y = sy + (y - sy) * i / n
             for _ in range(3):
                 t0 = time.time()
                 g.update(0.05)

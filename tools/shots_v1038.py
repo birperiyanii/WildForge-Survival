@@ -240,6 +240,17 @@ class V1038Shots(autoshot.ShotApp):
                 return f
             yield ("caves_1" + sfx, cave_show(("desert", "snowy_forest", "volcanic", "mushroom_forest")), 2.0)
             yield ("caves_2" + sfx, cave_show(("tropical_forest", "swamp", "forgotten_ruins", "coral_shores")), 2.0)
+
+            def mine_show():
+                g = state["g"]
+                w = g.surface
+                p = g.player
+                tx0, ty0 = int(p.x // 32), int(p.y // 32) + 1
+                clear_area(w, tx0 - 4, ty0 - 2, tx0 + 4, ty0 + 3)
+                w.place("mine_entrance", tx0 + 1, ty0 + 1)
+                g.messages.clear()
+                p.dir = "down"
+            yield ("mine_2x2" + sfx, mine_show, 2.0)
         if want("layout"):
             def edit_target():
                 gs.edit_layout()

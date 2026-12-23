@@ -63,19 +63,19 @@ def chip(text, col, **kw):
 
 
 def icon_w(src, size=dp(30), tex=None, rgba=(1, 1, 1, 1)):
-    w = Widget(size_hint_x=None, width=size + dp(6))
-    with w.canvas:
-        Color(*rgba)
-        r = Rectangle(texture=tex) if tex is not None else Rectangle(source=ui_path("ui_ic_" + src))
-
-    def lay(wd, v, r=r):
-        if tex is not None:
-            k = min(size / tex.width, size / tex.height)
-            r.size = (tex.width * k, tex.height * k)
-        else:
-            r.size = (size, size)
-        r.pos = (wd.center_x - r.size[0] / 2, wd.center_y - r.size[1] / 2)
-    w.bind(pos=lay, size=lay)
+    """v1.0.0.3.7: simge kendi kutusunda ortalı bir Image (eski tuval dikdörtgeni bazen kutunun üstüne kayıyordu)."""
+    from kivy.uix.anchorlayout import AnchorLayout
+    from kivy.uix.image import Image
+    w = AnchorLayout(size_hint_x=None, width=size + dp(6), anchor_x="center", anchor_y="center")
+    if tex is not None:
+        k = min(size / max(1, tex.width), size / max(1, tex.height))
+        im = Image(texture=tex, size_hint=(None, None), size=(tex.width * k, tex.height * k), color=rgba,
+                   allow_stretch=True, keep_ratio=True)
+        tex.mag_filter = "nearest"
+    else:
+        im = Image(source=ui_path("ui_ic_" + src), size_hint=(None, None), size=(size, size), color=rgba,
+                   allow_stretch=True, keep_ratio=True)
+    w.add_widget(im)
     return w
 
 

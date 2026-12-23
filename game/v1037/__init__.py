@@ -29,6 +29,8 @@ def install(Game):
         pass
     from . import liquids37                     # kova, iksir, karışım, boya, gaz maskesi/bombası, rüzgâr, sızıntı, buhar
     liquids37.register()
+    from . import vehicles37                    # balon, kızak, kano, kazıcı, biçer (2026-12-23)
+    vehicles37.register()
     from . import ecology                       # 3.4 hatası 3: gerçek dünya ekosistemi (biyom revizyonu 13)
     ecology.register()
     mixins.append(ecology.EcologyMixin)
@@ -115,3 +117,4 @@ def install(Game):
     Game._to_save = _to_save
     Game.from_save = classmethod(from_save)
     liquids37.install(Game)
+    vehicles37.install(Game)

@@ -168,7 +168,7 @@ class GameScreen(Screen):
         self.btn_build = BagSlot(app.sprites, icon="build", text=_t("İnşa"), size_hint=(None, None))
         self.btn_build.bind(on_release=lambda *a: self.toggle_build())
         self.btn_bag = BagSlot(app.sprites, text=_t("Çanta"))   # v1.0.0.3.4: diğer yuvalarla aynı boyda (eskiden 100 px sabit)
-        self.btn_bag.bind(on_release=lambda *a: self.open_panel(InventoryPanel(self)))
+        self.btn_bag.bind(on_release=lambda *a: self._open_bag())
         bar = BoxLayout(size_hint=(None, None), padding=dp(6), spacing=dp(2))
         panel_bg(bar, "ui_panel_dark", border=(24, 24, 24, 24)).display_border = [dp(7)] * 4
         self.btn_build.size_hint = (1, 1)
@@ -396,9 +396,40 @@ class GameScreen(Screen):
         txt = g.tutorial.text() if on else ""
         self.tut_lbl.text = txt
         W, H = self.root.size
-        self.tut_lbl.size = (W * 0.5, dp(30))
-        self.tut_lbl.text_size = (W * 0.5, None)
-        self.tut_lbl.pos = (W * 0.25, H - dp(34) - H * 0.17)
+        # v1.0.0.3.7: yazı sol üst göstergelerle sağ üstteki saat/harita arasındaki boşluğa sığar;
+        # boşluk dar kalırsa (küçük ekran) üst sıranın altına iner. Birbirine binmez.
+        left, right = W * 0.25, W * 0.75
+        st, ck = getattr(self, "stats", None), getattr(self, "clock_plate", None)
+        if st is not None and st.opacity > 0 and st.x < W * 0.5:
+            left = max(left, st.right + dp(10))
+        if ck is not None and ck.opacity > 0 and ck.x > W * 0.4:
+            right = min(right, ck.x - dp(10))
+        top = H - dp(4) - H * 0.17
+        if right - left < W * 0.34:
+            left, right = W * 0.2, W * 0.8
+            mm = getattr(self, "minimap", None)
+            low = min([w.y for w in (ck, mm) if w is not None and w.opacity > 0 and w.x > W * 0.4] or [top])
+            top = min(top, low - dp(6))
+        # sağlık durumu düğmesi (taşınabilir) yazının altında kalmasın: yatayda kesişiyorsa yazı onun altına iner
+        cb = getattr(self, "cond_btn", None)
+        if cb is not None and cb.opacity > 0 and cb.right > left and cb.x < right and cb.top > top - dp(60) \
+                and cb.y < top:
+            top = min(top, cb.y - dp(4))
+        tw = max(dp(120), right - left)
+        key = (txt, int(tw), int(top), W, H)
+        if getattr(self, "_tut_key", None) != key:
+            self._tut_key = key
+            self.tut_lbl.text_size = (tw, None)
+            self.tut_lbl.font_size = sp(15) if tw > dp(300) else sp(13)
+            self.tut_lbl.texture_update()
+            th = max(dp(30), self.tut_lbl.texture_size[1])
+            self.tut_lbl.size = (tw, th)
+            self.tut_lbl.pos = (left, top - th)
+        # mesaj kutusu (biyom adı vb.) öğretici yazısının altına iner; ikisi üst üste binmez
+        ml = getattr(self, "msg_lbl", None)
+        if txt and ml is not None and ml.text and ml.opacity > 0 and ml.right > self.tut_lbl.x and \
+                ml.x < self.tut_lbl.right and ml.top > self.tut_lbl.y - dp(2):
+            ml.top = self.tut_lbl.y - dp(2)
 
     def _update_captions(self):
         now = time.time()
@@ -657,6 +688,13 @@ class GameScreen(Screen):
         else:
             p.dir = "up" if dy > 0 else "down"
             p.facing = (0.0, 1.0 if dy > 0 else -1.0)
+
+    def _open_bag(self):
+        """Çanta düğmesi; araçtayken (v1.0.0.3.7) aracın penceresi: depo, yedek yakıt, İn, Aracı Topla."""
+        from ui.v1037_vehicles import open_vehicle_panel
+        if self.game is not None and open_vehicle_panel(self):
+            return
+        self.open_panel(InventoryPanel(self))
 
     def _cond_tap(self):
         if self.app.settings.get("cond_min", False):
@@ -1246,7 +1284,7 @@ class GameScreen(Screen):
         if self.panel is None and self.game:
             from ui.inputmap import bindings
             kb = bindings(self.app.settings)
-            acts = {"use": lambda: self.game.use_selected(), "inventory": lambda: self.open_panel(InventoryPanel(self)),
+            acts = {"use": lambda: self.game.use_selected(), "inventory": lambda: self._open_bag(),
                     "craft": lambda: self.open_panel(CraftPanel(self)),
                     "health": lambda: self.open_panel(HealthPanel(self)),
                     "map": lambda: self.open_map(), "journal": lambda: self.open_panel(JournalPanel(self)),
@@ -1256,7 +1294,7 @@ class GameScreen(Screen):
             if len(name) == 1 and name in "123456789":
                 self.game.hotbar_index = int(name) - 1
             elif name == "0":
-                self.open_panel(InventoryPanel(self))         # 10. yuva = çanta
+                self._open_bag()         # 10. yuva = çanta
             elif name == "k":
                 self.open_panel(InventoryPanel(self))
             elif by_key.get(name) == "rotate" and self.game.build is not None:
@@ -1458,6 +1496,8 @@ class WildForgeApp(App):
                                            self.settings.get("ui_mode37", "klasik"))   # v1.0.0.3.7 tema + mod
         from ui.v1037_liquids import install as _lq_ui
         _lq_ui()                                    # v1.0.0.3.7: karışım sıvıları, buhar, boyalar
+        from ui.v1037_vehicles import install as _veh_ui
+        _veh_ui()                                   # v1.0.0.3.7: binilen araçların çizimi
         self.sprites = Sprites(self.settings.get("texture_pack", "dogal"))
         self.sprites.load_mod_icons(self.mod_store)
         self.sounds = {}
@@ -1785,12 +1825,17 @@ def normalize_density():
     yoğunluk ayarlanır. Büyük ama düşük yoğunluklu ekranlarda (tablet, emülatör) düğmeler küçük kalmaz."""
     from kivy.metrics import Metrics
     h = min(Window.height, Window.width)
+    w = max(Window.height, Window.width)
     if h <= 0:
         return
-    want = h / 430.0
+    # v1.0.0.3.7: dar ekranlarda (tablet 4:3) pencereler en az ~760 dp genişlikte tasarlandığı için
+    # genişlik de hesaba katılır; ekran hem ≥430 dp yükseklik hem ≥760 dp genişlik gösterir.
+    want = min(h / 430.0, w / 760.0)
     cur = Metrics.density
-    if cur < want * 0.85 or cur > want * 1.6:
-        Metrics.density = round(max(0.8, want), 3)
+    # v1.0.0.3.7: küçük telefonlarda (yatayda ~360 dp yükseklik) pencereler taşıyordu; ekran yüksekliği
+    # en az 410 dp olacak biçimde yoğunluk düşürülür, böylece her pencere tasarlandığı oranda sığar.
+    if cur < want * 0.85 or cur > want * 1.6 or h / cur < 410.0 or w / cur < 740.0:
+        Metrics.density = round(max(0.6, want), 3)
     _BASE["density"] = Metrics.density
     _BASE["fontscale"] = Metrics.fontscale
 

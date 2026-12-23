@@ -2817,6 +2817,145 @@ class Tester(main.WildForgeApp):
             shot("brutal_newrun")
 
     # ------------------------------------------------------------ v1.0.0.3.7 sıvılar, boya, gaz
+    def veh37(self, gs, g):
+        """v1.0.0.3.7 araçlar: Kullan ile koy, eylem düğmesiyle bin, joystick ile sür, Çanta = aracın penceresi
+        (Depoya Koy, Yakıta Koy, depodan al), Biçer ağaç keser, balon suyun üstünden uçar, İn, Aracı Topla."""
+        from game.config import TILE
+        from game import biomes as B_
+        from game.equipment import RECIPE_BY_ID
+        p = g.player
+        w = g.world
+        inv = g.inventory
+        while modal() is not None:
+            modal().dismiss()
+            yield 0.3
+        if getattr(g, "mount", None) is not None:
+            g.mount = None
+        if getattr(g, "veh", None) is not None:
+            g.veh = None
+        tx0, ty0 = int(p.x // TILE), int(p.y // TILE)
+        for dx_ in range(-2, 7):
+            for dy_ in range(-3, 4):
+                o_ = w.obj_at(tx0 + dx_, ty0 + dy_)
+                if o_:
+                    w.remove_object(o_)
+                w.set_tile(tx0 + dx_, ty0 + dy_, B_.GRASS)
+        p.x, p.y = (tx0 + 0.5) * TILE, (ty0 + 0.5) * TILE
+        g.animals.animals = [a for a in g.animals.animals
+                             if abs(a.x - p.x) > 8 * TILE or abs(a.y - p.y) > 5 * TILE]
+        for n_ in list(getattr(g, "npcs", {}).values()):
+            if abs(n_.x - p.x) < 8 * TILE and abs(n_.y - p.y) < 5 * TILE:
+                n_.x += 14 * TILE
+        self.ok("Araç tarifleri Çalışma Masası'nda (5 araç, hepsinde 2 ametist)",
+                all(RECIPE_BY_ID.get("veh_" + k, {}).get("station") == "workbench" and
+                    RECIPE_BY_ID["veh_" + k]["needs"].get("amethyst") == 2
+                    for k in ("balloon", "sled", "canoe", "drill", "harvester")))
+
+        def face():
+            p.dir, p.facing, p.action_cd = "right", (1.0, 0.0), 0
+
+        def hold(slot):
+            for i in range(len(inv.slots)):
+                inv.slots[i] = None
+            inv.slots[0] = slot
+            inv._changed()
+            g.hotbar_index = 0
+            face()
+
+        # --- Ağaç Biçer: koy, bin, yakıt, kes
+        hold(["veh_harvester", 1])
+        inv.slots[1] = ["coal", 4]
+        yield 0.3
+        yield from self.T(gs.btn_act)
+        yield 0.4
+        o_ = w.obj_at(tx0 + 1, ty0)
+        self.ok("Ağaç Biçer + eylem düğmesi > önündeki karoya kondu", o_ is not None and o_["kind"] == "veh_harvester")
+        face()
+        yield from self.T(gs.btn_act)
+        yield 0.4
+        self.ok("Araca eylem düğmesiyle binildi", g.veh is not None and g.veh["kind"] == "veh_harvester")
+        yield from self.T(gs.btn_bag)
+        yield 0.6
+        vp = modal()
+        self.ok("Araçtayken Çanta > aracın penceresi açıldı", vp is not None and vp.__class__.__name__ == "VehiclePanel")
+        if vp is not None and vp.__class__.__name__ == "VehiclePanel":
+            yield from self.T(vp.pslots[1])
+            yield 0.3
+            yield from self.T(vp.btn_fuel)
+            yield 0.4
+            self.ok("Kömür seçildi > Yakıta Koy > yedek yakıt yuvasına girdi",
+                    any(s_ and s_[0] == "coal" for s_ in g.veh["data"]["fuel"]) or g.veh["data"]["fuel_t"] > 0,
+                    str(g.veh["data"]["fuel"]))
+            inv.slots[2] = ["stone", 3]
+            inv._changed()
+            vp.refresh()
+            yield 0.2
+            yield from self.T(vp.pslots[2])
+            yield 0.3
+            yield from self.T(vp.btn_store)
+            yield 0.4
+            self.ok("Taş seçildi > Depoya Koy > aracın deposunda", g.veh_inv().count("stone") == 3)
+            yield from self.T(vp.sslots[0])
+            yield 0.4
+            self.ok("Depodaki yuvaya dokun > çantaya döndü", g.veh_inv().count("stone") == 0 and inv.count("stone") == 3)
+            vp.dismiss()
+            yield 0.4
+        tx1, ty1 = int(p.x // TILE), int(p.y // TILE)
+        for d_ in ((2, 0), (0, 2), (-2, 1)):
+            w.place("tree", tx1 + d_[0], ty1 + d_[1])
+        yield 2.0
+        got = g.veh_inv().count("wood") if g.veh else 0
+        self.ok("Ağaç Biçer 3 karo çevresindeki ağaçları kesti, odun deposunda", got >= 8, "odun %d" % got)
+        face()
+        yield from self.T(gs.btn_act)
+        yield 0.4
+        lo = [o for o in w.objects.values() if o["kind"] == "veh_harvester"]
+        self.ok("Eylem düğmesi > araçtan inildi, araç yerde", g.veh is None and len(lo) >= 1)
+        # --- Uçan Balon: suyun üstünden uçar, yakıt bitince iner
+        for o in lo:
+            w.remove_object(o)
+        hold(["veh_balloon", 1])
+        yield 0.2
+        yield from self.T(gs.btn_act)
+        yield 0.4
+        face()
+        yield from self.T(gs.btn_act)
+        yield 0.4
+        self.ok("Uçan Balon kondu ve binildi", g.veh is not None and g.veh["kind"] == "veh_balloon")
+        if g.veh is not None:
+            g.veh["data"]["fuel"][0] = ["wood", 1]
+            g.veh["data"]["fuel_t"] = 0.0
+            tx2, ty2 = int(p.x // TILE), int(p.y // TILE)
+            for dx_ in range(1, 4):
+                for dy_ in (-1, 0, 1):
+                    w.set_tile(tx2 + dx_, ty2 + dy_, B_.WATER)
+            x0 = p.x
+            for _ in range(10):
+                g.update(0.1, 1.0, 0.0)
+            self.ok("Balon suyun üstünden geçti (engele takılmadı)", p.x - x0 > 2.5 * TILE, "%.1f karo" % ((p.x - x0) / TILE))
+            for _ in range(90):
+                g.update(0.1, 0.0, 0.0)
+            self.ok("Yakıt bitince balon yavaşça indi (karaya)", g.veh is None and
+                    any(o["kind"] == "veh_balloon" for o in w.objects.values()))
+        bl = [o for o in w.objects.values() if o["kind"] == "veh_balloon"]
+        if bl:
+            p.x, p.y = (bl[0]["tx"] - 0.5) * TILE, (bl[0]["ty"] + 0.5) * TILE
+            face()
+            yield from self.T(gs.btn_act)
+            yield 0.4
+            yield from self.T(gs.btn_bag)
+            yield 0.6
+            vp = modal()
+            if vp is not None and vp.__class__.__name__ == "VehiclePanel":
+                bt = [c for c in vp.root_box.walk() if getattr(c, "text", "") == "Aracı Topla"]
+                if bt:
+                    yield from self.T(bt[0])
+                    yield 0.5
+            self.ok("Pencere > Aracı Topla > balon çantaya döndü", g.veh is None and inv.count("veh_balloon") == 1)
+        while modal() is not None:
+            modal().dismiss()
+            yield 0.3
+
     def liq37(self, gs, g):
         """Kova doldur / dök, boya (yapı + pencere), gaz şişesi doldur / fırlat, filtre, iksir: tek eylem düğmesi."""
         from game.config import TILE
@@ -3020,6 +3159,7 @@ class Tester(main.WildForgeApp):
         bir kez dokunulur ve sonucu denetlenir."""
         yield from self.staff37(gs, g)
         yield from self.liq37(gs, g)
+        yield from self.veh37(gs, g)
         import math as _m
         from game.config import TILE
 

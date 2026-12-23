@@ -96,8 +96,11 @@ class ItemDetailPanel(ModalView):
             bg = Rectangle()
             Color(1, 1, 1, 1)
             fg = Rectangle(texture=tex)
-        ic.bind(pos=lambda w, v: (setattr(bg, "pos", w.pos), setattr(fg, "pos", (w.x + dp(4), w.y + dp(4)))),
-                size=lambda w, v: (setattr(bg, "size", w.size), setattr(fg, "size", (w.width - dp(8), w.height - dp(8)))))
+        def _lay(w, v):                                  # v1.0.0.3.7: konum ve boy birlikte (ikon kaymaz)
+            bg.pos, bg.size = w.pos, w.size
+            fg.pos, fg.size = (w.x + dp(4), w.y + dp(4)), (w.width - dp(8), w.height - dp(8))
+        ic.bind(pos=_lay, size=_lay)
+        _lay(ic, None)
         head.add_widget(ic)
         col = "%02x%02x%02x" % tuple(int(c * 255) for c in rar["color"][:3])
         from ui.theme import adapt_markup

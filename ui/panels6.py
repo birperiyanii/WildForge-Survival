@@ -545,13 +545,9 @@ class MarketPanel(SidePanel):
             card = BoxLayout(size_hint_y=None, height=dp(64), spacing=dp(8), padding=(dp(8), dp(6)))
             card.search_text = name
             panel_bg(card, "ui_panel_dark")
-            ic = Widget(size_hint_x=None, width=dp(44))
             tex = sprites.icon(key) if kind == "item" else None
-            with ic.canvas:
-                Color(1, 1, 1, 1)
-                r = Rectangle(texture=tex) if tex is not None else Rectangle(source=ui_path("ui_ic_" + icon))
-            ic.bind(pos=lambda w, v, r=r: setattr(r, "pos", (w.x + dp(2), w.center_y - dp(19))),
-                    size=lambda w, v, r=r: setattr(r, "size", (dp(38), dp(38))))
+            from ui.journal import icon_w                     # v1.0.0.3.7: simge satırda ortalı, kaymaz
+            ic = icon_w(icon or "", dp(38), tex=tex)
             card.add_widget(ic)
             owned = kind == "cos" and key in self.wallet.cosmetics
             desc = (ITEMS.get(key, {}).get("desc", "") if kind == "item" else "Karakter görünümü")

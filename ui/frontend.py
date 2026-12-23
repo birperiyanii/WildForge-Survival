@@ -991,7 +991,7 @@ class OptionsPanel(SidePanel):
                 b = IconButton("", "Açık" if bid in on_ else "Kapalı", kind="green" if bid in on_ else "wood",
                                size_hint_x=None, width=dp(130))
                 b.bind(on_release=lambda btn, k=bid: self._toggle_beta(k, btn))
-                r = setting_row(name, Widget(), "sparkle")
+                r = setting_row(name, Widget(size_hint_x=0.02), "sparkle")
                 r.add_widget(b)
                 add(r)
                 add(note(desc))
@@ -1187,7 +1187,7 @@ class OptionsPanel(SidePanel):
             b.bind(on_release=lambda btn, vv=v: pick(vv))
             gl.add_widget(b)
             btns[v] = b
-        head = setting_row(label, Widget(), icon, height=34)
+        head = setting_row(label, Widget(size_hint_x=0.02), icon, height=34)
         box.add_widget(head)
         box.add_widget(gl)
         box.height = head.height + gl.height + dp(4)
@@ -1356,6 +1356,6 @@ class OptionsPanel(SidePanel):
             b.text = "Açık" if v else "Kapalı"
             b.restyle("green" if v else "wood")
         b.bind(on_release=tap)
-        r = setting_row(label, Widget(), icon)
+        r = setting_row(label, Widget(size_hint_x=0.02), icon)
         r.add_widget(b)
         return r

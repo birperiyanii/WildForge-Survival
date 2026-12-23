@@ -73,6 +73,19 @@ class BasePanel(ModalView):
             self._frame.add_widget(self._close_btn)
         return self._close_btn
 
+    def fit_to_content(self, max_frac=0.95):
+        """v1.0.0.3.7: pencere boyu içeriğe göre (sabit yükseklikli satırlar); ekranın max_frac'ını geçmez.
+        Küçük ekranda başlık pencerenin üstünden taşmaz, büyük ekranda boşluk kalmaz."""
+        from kivy.core.window import Window as _W
+        self.size_hint_y = None
+
+        def upd(*a):
+            self.height = min(_W.height * max_frac, self.root_box.minimum_height + dp(6))
+        self.root_box.bind(minimum_height=upd)
+        _W.bind(height=upd)
+        self.bind(on_dismiss=lambda *a: _W.unbind(height=upd))
+        upd()
+
     def close_row(self, extra=()):
         """Eski alt satır: ek düğmeler burada kalır, Kapat sağ üst köşeye taşındı."""
         self.corner_close()
@@ -691,6 +704,7 @@ class CampfirePanel(BasePanel):
         self.root_box.add_widget(self.close_row())
         self.bind(on_dismiss=lambda *a: setattr(self.game, "open_campfire", None))
         self.refresh()
+        self.fit_to_content()
 
     def _do(self, action):
         self.game.campfire_action(self.fire, action)

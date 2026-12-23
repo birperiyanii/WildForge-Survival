@@ -113,8 +113,16 @@ class MultiplayerScreen(Screen):
         right = BoxLayout(orientation="vertical", spacing=dp(6))
         panel_bg(right, "ui_panel_dark")
         right.padding = (dp(14), dp(10))
-        self.content = BoxLayout(orientation="vertical", spacing=dp(6))
-        right.add_widget(self.content)
+        # v1.0.0.3.7: bölüm içeriği alçak ekranda kendi içinde kaydırılır; başlık kutunun üstüne taşmaz
+        self.content = BoxLayout(orientation="vertical", spacing=dp(6), size_hint_y=None)
+        csv = ScrollView(do_scroll_x=False, bar_width=dp(4))
+        csv.add_widget(self.content)
+
+        def _ch(*a):
+            self.content.height = max(self.content.minimum_height, csv.height)
+        self.content.bind(minimum_height=_ch)
+        csv.bind(height=_ch)
+        right.add_widget(csv)
         body.add_widget(right)
         box.add_widget(body)
         back = IconButton("back", "Ana Menü", kind="red", size_hint_y=None, height=dp(48))
@@ -207,11 +215,10 @@ class MultiplayerScreen(Screen):
         c.add_widget(lb)
 
     def _scroll(self, c):
-        sv = ScrollView(do_scroll_x=False)
+        # v1.0.0.3.7: liste tam boyunda; bölümün tamamı dıştaki kaydırmayla kayar (iç içe kaydırma yok)
         grid = GridLayout(cols=1, spacing=dp(6), size_hint_y=None)
         grid.bind(minimum_height=grid.setter("height"))
-        sv.add_widget(grid)
-        c.add_widget(sv)
+        c.add_widget(grid)
         return grid
 
     # --- Host: dünya seç

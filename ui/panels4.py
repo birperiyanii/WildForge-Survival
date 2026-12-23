@@ -67,7 +67,7 @@ class DialoguePanel(BasePanel):
         g = self.game
         st = g.vstates[npc.d["vid"]]
         lay = g.lay_of(npc.d["vid"])
-        head = BoxLayout(size_hint_y=None, height=dp(120), spacing=dp(12))
+        head = BoxLayout(size_hint_y=None, height=dp(100), spacing=dp(12))
         tex = screen.sprites.tex.get("npc_%s_down_0" % npc.prof)
         n_por = sum(1 for k in screen.sprites.tex if k.startswith("portrait_"))     # v1.0.0.3.6 fantezi portre
         if n_por:
@@ -91,11 +91,17 @@ class DialoguePanel(BasePanel):
         info.add_widget(self.bars)
         head.add_widget(info)
         self.root_box.add_widget(head)
-        self.text = wrap_label("", 16)
+        # v1.0.0.3.7: konuşma metni kendi boyunda; seçenekler kalan yerde (sığmazsa kaydırılır), birbirine binmez
+        self.text = Label(text="", markup=True, font_size=sp(16), halign="left", valign="top", color=TEXT_LIGHT,
+                          size_hint_y=None)
+        self.text.bind(width=lambda l, w: setattr(l, "text_size", (w, None)),
+                       texture_size=lambda l, t: setattr(l, "height", t[1] + dp(4)))
         self.root_box.add_widget(self.text)
         self.opts = GridLayout(cols=2, spacing=dp(6), size_hint_y=None)
         self.opts.bind(minimum_height=self.opts.setter("height"))
-        self.root_box.add_widget(self.opts)
+        sv = ScrollView(do_scroll_x=False, bar_width=dp(4))
+        sv.add_widget(self.opts)
+        self.root_box.add_widget(sv)
         self._show("greet")
 
     def _refresh_head(self):
@@ -124,7 +130,7 @@ class DialoguePanel(BasePanel):
         self.opts.clear_widgets()
         for label, t in opts:
             style = "red" if t == "bye" else ("green" if t.startswith(("accept", "turnin", "trade")) else "wood")
-            b = flat_button(label, style=style, size_hint_y=None, height=dp(44), font_size=sp(14))
+            b = flat_button(label, style=style, size_hint_y=None, height=dp(40), font_size=sp(14))
             b.bind(on_release=lambda btn, tt=t: self._say(tt))
             self.opts.add_widget(b)
         self._refresh_head()
@@ -197,7 +203,8 @@ class TradePanel(BasePanel):
             col = BoxLayout(orientation="vertical", spacing=dp(6))
             col.add_widget(Label(text="[b]%s[/b]" % title, markup=True, size_hint_y=None, height=dp(22),
                                  color=GOLD_TXT))
-            holder = AnchorLayout(anchor_x="center", anchor_y="top", size_hint_y=None)
+            # dar ya da alçak ekranda ızgara kendi içinde kaydırılır (sütun sayısı ekrana göre azalır)
+            holder = ScrollView(size_hint=(None, None), do_scroll_x=False, bar_width=dp(4))
             holder.add_widget(grid)
             col.add_widget(holder)
             brow = AnchorLayout(anchor_x="center", anchor_y="top", size_hint_y=None, height=dp(44))
@@ -234,32 +241,45 @@ class TradePanel(BasePanel):
         self._fit()
 
     def _fit(self, *a):
-        """Yuva boyu: iki sütuna ve ekran yüksekliğine sığan en büyük ortak boy (en fazla 60 dp)."""
+        """Yuva boyu ve sütun sayısı ekrana göre: iki sütun yan yana sığar, yuvalar 30–60 dp arasında kalır.
+        Izgara sığmayan satırları kendi içinde kaydırır; pencere ekranın %95'ini geçmez."""
         from kivy.core.window import Window
         W, H = Window.size
         pw = W * self.size_hint_x
-        sp_ = dp(7)
+        sp_ = dp(6)
         rb = self.root_box
-        col_w = (pw - rb.padding[0] - rb.padding[2] - self.gap) / 2.0
-        by_w = (col_w - dp(8) - (self.COLS - 1) * sp_) / self.COLS
         limit = H * 0.95
-        # yükseklik = dolgu + başlık + bilgi + gövde (etiket + ızgara + düğme) + takas satırı + aralıklar
-        fixed = (rb.padding[1] + rb.padding[3] + dp(36) + dp(22) + dp(40) + 3 * rb.spacing
-                 + dp(22) + dp(44) + 2 * dp(6) + dp(16))
-        by_h = (limit - fixed - (self.ROWS - 1) * sp_) / self.ROWS
-        s = max(dp(26), min(dp(60), by_w, by_h))
-        gw = self.COLS * s + (self.COLS - 1) * sp_
-        holder = None
+        small = H < dp(470)
+        hh, ih, bh, th = (dp(30), dp(18), dp(36), dp(34)) if small else (dp(36), dp(22), dp(44), dp(40))
+        self.root_box.children[-1].height = hh          # başlık
+        self.info.height = ih
+        self.barter_row.height = th
+        self.buy_btn.height = bh
+        self.sell1.parent.height = bh
+        col_w = (pw - rb.padding[0] - rb.padding[2] - self.gap) / 2.0
+        fixed = (rb.padding[1] + rb.padding[3] + hh + ih + th + 3 * rb.spacing + dp(20) + bh + 2 * dp(6))
+        avail = max(dp(80), limit - fixed)
+        by_w = (col_w - (self.COLS - 1) * sp_) / self.COLS
+        by_h = (avail - (self.ROWS - 1) * sp_) / self.ROWS
+        s = max(dp(30), min(dp(60), by_w, by_h))
+        cols = max(3, min(self.COLS, int((col_w + sp_) // (s + sp_))))
+        vis = max(2, min(self.ROWS, int((avail + sp_) // (s + sp_))))
+        gw = cols * s + (cols - 1) * sp_
+        hold_h = vis * s + (vis - 1) * sp_
         for col, holder, grid, bottom in self.cols_:
             n = len(grid.children)
-            r = max(1, -(-n // self.COLS))
+            r = max(1, -(-n // cols))
+            grid.cols = cols
             grid.spacing = sp_
             grid.size = (gw, r * s + (r - 1) * sp_)
             for c in grid.children:
                 c.size_hint = (None, None)
                 c.size = (s, s)
-            holder.height = max(self.ROWS, r) * s + (max(self.ROWS, r) - 1) * sp_
+            holder.size = (gw, hold_h)
+            holder.do_scroll_y = r > vis
             bottom.width = gw
+            bottom.parent.height = bh
+            col.children[-1].height = dp(20)
         # iki ızgara: kenarlardan ve birbirinden eşit boşluk
         free = max(0.0, pw - rb.padding[0] - rb.padding[2] - 2 * gw)
         g3 = free / 3.0
@@ -268,8 +288,8 @@ class TradePanel(BasePanel):
         for col, _h, _g, _b in self.cols_:
             col.size_hint_x = None
             col.width = gw
-        self.body.height = dp(22) + dp(6) + holder.height + dp(6) + dp(44)
-        self.height = min(limit, fixed - dp(22) - dp(44) - 2 * dp(6) + self.body.height)
+        self.body.height = dp(20) + dp(6) + hold_h + dp(6) + bh
+        self.height = min(limit, fixed - dp(20) - bh - 2 * dp(6) + self.body.height)
 
     def _pick(self, slot):
         self.sel = slot.index

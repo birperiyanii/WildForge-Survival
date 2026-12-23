@@ -23,6 +23,27 @@ def gear_name(slot):
     return "[color=%s]%s%s[/color]" % (rar_color(slot), ITEMS[slot[0]]["name"], " +%d" % lvl if lvl else "")
 
 
+def fit_label(text, fs, height, min_fs=None, **kw):
+    """v1.0.0.3.7: tek satır yazı; kutuya sığmazsa yazı küçülür (en az 8 sp), komşu yazıya binmez."""
+    lb = Label(text=text, font_size=fs, size_hint_y=None, height=height, halign="center", valign="middle", **kw)
+    lo = min_fs or sp(8)
+
+    def fit(*a):
+        if lb.width <= 1:
+            return
+        f = fs
+        lb.font_size = f
+        lb.text_size = (None, None)
+        lb.texture_update()
+        while lb.texture_size[0] > lb.width - dp(2) and f > lo:
+            f = max(lo, f - sp(0.5))
+            lb.font_size = f
+            lb.texture_update()
+        lb.text_size = (lb.width, None)
+    lb.bind(width=fit)
+    return lb
+
+
 class EquipPanel(BasePanel):
     """Kuşanılan zırh, kalkan ve takılar; envanterden kuşanma; değer özeti."""
 
@@ -62,8 +83,7 @@ class EquipPanel(BasePanel):
             sv.set(g.equipment[s])
             sv.bind(on_release=lambda w, s=s: self._unequip(s))
             box.add_widget(sv)
-            box.add_widget(Label(text=SLOT_NAMES[s], font_size=sp(11), size_hint_y=None, height=dp(18),
-                                 color=TEXT_LIGHT))
+            box.add_widget(fit_label(SLOT_NAMES[s], sp(11), height=dp(18), color=TEXT_LIGHT))
             self.grid.add_widget(box)
         st = g.attack_stats()
         res = []

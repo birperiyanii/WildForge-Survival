@@ -137,6 +137,146 @@ class S(autoshot.ShotApp):
                 g.update(0.1)
         yield (None, nw, 2.0)
         yield (shot("Oyun ekranı"), lambda: None, 1.0)
+        if os.environ.get("WF_VEH"):                       # araçlar: park hâli, Biçer, balon, pencere
+            from game.config import TILE
+            from game import biomes as B_
+
+            def vscene():
+                g = gs.game
+                p = g.player
+                w = g.world
+                tx, ty = int(p.x // TILE), int(p.y // TILE)
+                for dx in range(-14, 15):
+                    for dy in range(-8, 9):
+                        o = w.obj_at(tx + dx, ty + dy)
+                        if o:
+                            w.remove_object(o)
+                        w.set_tile(tx + dx, ty + dy, B_.GRASS)
+                for dx in range(5, 15):
+                    for dy in range(-8, 9):
+                        w.set_tile(tx + dx, ty + dy, B_.WATER if dx < 12 else B_.SAND)
+                for dx in range(-14, -8):
+                    for dy in range(-8, 9):
+                        w.set_tile(tx + dx, ty + dy, B_.SNOW)
+                for i, k in enumerate(("veh_balloon", "veh_sled", "veh_canoe", "veh_drill", "veh_harvester")):
+                    o = w.place(k, tx - 4 + i * 2, ty - 2)
+                    g._veh_fix(o)
+                for d in ((-4, -3), (-2, -4), (-5, -5), (0, -4)):
+                    w.place("tree", tx + d[0], ty + d[1])
+                for d in ((2, -3), (3, -5), (1, -6)):
+                    w.place("rock", tx + d[0], ty + d[1])
+                g.animals.animals = []
+                for n_ in list(getattr(g, "npcs", {}).values()):
+                    n_.x += 30 * TILE
+                g.__dict__["_vtx"] = (tx, ty)
+                for _ in range(3):
+                    g.update(0.05)
+            yield (None, vscene, 1.0)
+            yield (shot("Araçlar - park hâli"), lambda: None, 1.0)
+
+            def ride(kind, fuel, dx=0, dy=0):
+                def f():
+                    g = gs.game
+                    if g.veh is not None:
+                        g.veh = None
+                    tx, ty = g.__dict__["_vtx"]
+                    p = g.player
+                    o = w_obj(g, kind)
+                    if o is None:
+                        o = g.world.place(kind, tx + dx, ty + dy)
+                        g._veh_fix(o)
+                    g.board_vehicle(o)
+                    if fuel:
+                        g.veh["data"]["fuel"][0] = list(fuel)
+                    for _ in range(6):
+                        g.update(0.05)
+                return f
+
+            def w_obj(g, kind):
+                for o in g.world.objects.values():
+                    if o["kind"] == kind:
+                        return o
+                return None
+
+            def drive(mx, my, n):
+                def f():
+                    g = gs.game
+                    for _ in range(n):
+                        g.update(0.05, mx, my)
+                return f
+            yield (None, ride("veh_harvester", ["coal", 5]), 0.6)
+            yield (None, drive(-0.3, 1.0, 22), 0.8)
+            yield (shot("Ağaç Biçer - ağaç keserken"), lambda: None, 1.0)
+            yield (shot("Araç penceresi - Ağaç Biçer"), lambda: gs._open_bag(), 1.2)
+            yield (None, close_all, 0.4)
+
+            def off():
+                g = gs.game
+                g.leave_vehicle(quiet=True)
+            yield (None, off, 0.4)
+            yield (None, ride("veh_balloon", ["coal", 3]), 0.6)
+            yield (None, drive(1.0, -0.2, 30), 0.8)
+            yield (shot("Uçan Balon - suyun üstünde"), lambda: None, 1.0)
+            yield (shot("Araç penceresi - Uçan Balon"), lambda: gs._open_bag(), 1.2)
+            yield (None, close_all, 0.4)
+            yield (None, off, 0.4)
+
+            def sled():
+                g = gs.game
+                tx, ty = g.__dict__["_vtx"]
+                p = g.player
+                p.x, p.y = (tx - 11.5) * TILE, (ty + 0.5) * TILE
+                o = g.world.place("veh_sled", tx - 10, ty)
+                g._veh_fix(o)
+                g.board_vehicle(o)
+                for _ in range(6):
+                    g.update(0.05, 0.0, 1.0)
+            yield (None, sled, 0.6)
+            yield (shot("Buz Kızağı - karda"), lambda: None, 1.0)
+            yield (shot("Araç penceresi - Buz Kızağı"), lambda: gs._open_bag(), 1.2)
+            yield (None, close_all, 0.4)
+            yield (None, off, 0.4)
+
+            def canoe():
+                g = gs.game
+                tx, ty = g.__dict__["_vtx"]
+                w = g.world
+                for dx in range(-3, 4):
+                    for dy in range(-9, -5):
+                        o_ = w.obj_at(tx + dx, ty + dy)
+                        if o_:
+                            w.remove_object(o_)
+                        w.set_tile(tx + dx, ty + dy, B_.MARSH)
+                p = g.player
+                p.x, p.y = (tx + 0.5) * TILE, (ty - 4.5) * TILE
+                o = g.world.place("veh_canoe", tx, ty - 6)
+                g._veh_fix(o)
+                g.board_vehicle(o)
+                for _ in range(8):
+                    g.update(0.05, 1.0, 0.0)
+            yield (None, canoe, 0.6)
+            yield (shot("Bataklık Kanosu - bataklıkta"), lambda: None, 1.0)
+            yield (None, off, 0.4)
+
+            def drill():
+                g = gs.game
+                tx, ty = g.__dict__["_vtx"]
+                p = g.player
+                p.x, p.y = (tx + 1.5) * TILE, (ty - 1.5) * TILE
+                for d in ((3, -1), (1, -3), (-1, 1)):
+                    if g.world.obj_at(tx + d[0], ty + d[1]) is None:
+                        g.world.place("rock", tx + d[0], ty + d[1])
+                o = g.world.place("veh_drill", tx + 1, ty)
+                g._veh_fix(o)
+                o["data"]["fuel"][0] = ["coal", 4]
+                g.board_vehicle(o)
+                for _ in range(3):
+                    g.update(0.05, 0.0, 0.0)
+            yield (None, drill, 0.6)
+            yield (shot("Matkaplı Kazıcı - kaya delerken"), lambda: None, 1.0)
+            yield (shot("Araç penceresi - Matkaplı Kazıcı"), lambda: gs._open_bag(), 1.2)
+            yield (None, close_all, 0.4)
+            return
         if os.environ.get("WF_LIQ"):                       # sıvılar, karışım, gölet bitkileri, boya, gaz, buhar
             from game.config import TILE
             from game import biomes as B_
@@ -293,6 +433,15 @@ class S(autoshot.ShotApp):
                     t.open()
                     if pick:
                         t._pick_buy(t.buy_slots[0])
+                    if os.environ.get("WF_DBG"):
+                        from kivy.clock import Clock as _C
+
+                        def _d(*a):
+                            for col, h, gr, b in t.cols_:
+                                c = gr.children[0]
+                                print("DBG", t.width, t.height, col.width, gr.spacing, gr.size, c.size, gr.cols,
+                                      len(gr.children), h.size, t.body.padding)
+                        _C.schedule_once(_d, 0.8)
                 return f
             yield (shot("Ticaret"), tr(False), 1.2)
             yield (shot("Ticaret - tüccar eşyası seçili"), tr(True), 1.2)

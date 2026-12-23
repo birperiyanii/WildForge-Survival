@@ -577,30 +577,25 @@ def pixel_text(text, font_path, px, fill_top, fill_bot, border=K, shadow=True):
 
 
 def logo():
-    head = pixel_text("WildForge", os.path.join(FONTS, "Bitter-ExtraBold.ttf"), 46, (255, 226, 120), (214, 122, 30))
-    sub = pixel_text("SURVIVAL", os.path.join(FONTS, "FiraSans-Bold.ttf"), 15, (240, 248, 230), (186, 214, 170))
-    W = head.width + 24
-    banner_w = sub.width + 34
-    H = head.height + sub.height + 10
-    im = Image.new("RGBA", (W, H + 4), T)
-    # şerit (banner)
-    bx0 = (W - banner_w) // 2
-    by0 = head.height - 6
+    """1.0.0.3.9 Wildera Survival (kullanıcı seçimi 2026-12-23 "Zümrüt Orman"): yeşil-turkuaz harfler, taş şerit,
+    küçük yapraklar."""
+    head = pixel_text("Wildera", os.path.join(FONTS, "Bitter-ExtraBold.ttf"), 46, (170, 240, 150), (40, 140, 90))
+    sub = pixel_text("SURVIVAL", os.path.join(FONTS, "FiraSans-Bold.ttf"), 15, (236, 236, 228), (180, 176, 170))
+    W = head.width + 30
+    H = head.height + sub.height + 14
+    im = Image.new("RGBA", (W, H), T)
     d = ImageDraw.Draw(im)
-    d.polygon([(bx0 - 8, by0 + 3), (bx0 + 2, by0 + 3), (bx0 + 2, by0 + sub.height + 3), (bx0 - 8, by0 + sub.height + 3),
-               (bx0 - 3, by0 + sub.height // 2 + 3)], fill=GR1, outline=K)
-    d.polygon([(bx0 + banner_w + 8, by0 + 3), (bx0 + banner_w - 2, by0 + 3), (bx0 + banner_w - 2, by0 + sub.height + 3),
-               (bx0 + banner_w + 8, by0 + sub.height + 3), (bx0 + banner_w + 3, by0 + sub.height // 2 + 3)],
-              fill=GR1, outline=K)
-    d.rectangle((bx0, by0, bx0 + banner_w, by0 + sub.height + 1), fill=K)
-    d.rectangle((bx0 + 1, by0 + 1, bx0 + banner_w - 1, by0 + sub.height), fill=GR2)
-    d.line((bx0 + 2, by0 + 2, bx0 + banner_w - 2, by0 + 2), fill=GR3)
-    d.rectangle((bx0 + 1, by0 + 1, bx0 + banner_w - 1, by0 + sub.height), outline=GOLD_D)
-    im.alpha_composite(sub, ((W - sub.width) // 2, by0 + 1))
+    bw = sub.width + 40
+    bx, by = (W - bw) // 2, head.height - 4
+    d.rectangle((bx, by, bx + bw, by + sub.height + 4), fill=K)
+    d.rectangle((bx + 1, by + 1, bx + bw - 1, by + sub.height + 3), fill=(120, 116, 112, 255))
+    for x in range(bx + 3, bx + bw - 2, 7):
+        d.line((x, by + 2, x, by + sub.height + 2), fill=(100, 96, 92, 255))
+    im.alpha_composite(sub, ((W - sub.width) // 2, by + 3))
     im.alpha_composite(head, ((W - head.width) // 2, 0))
-    # yapraklar ve kıvılcım
-    for x, y, c in ((12, 14, GR3), (14, 12, GR2), (W - 14, 14, GR3), (W - 16, 12, GR2), (W // 2 + 64, 6, GOLD_L)):
-        d.point((x, y), c)
+    for (x, y) in ((14, 18), (W - 16, 22), (W // 2 - 40, 6), (W // 2 + 30, 8)):
+        d.ellipse((x - 2, y - 1, x + 2, y + 1), fill=(90, 190, 80, 255))
+        d.point((x, y - 2), fill=(50, 120, 50, 255))
     big = up(im, 4)
     save(big, "logo", BR)
     return im
@@ -626,10 +621,10 @@ def app_icon(logo_small):
     t = Image.new("L", (N, 20), 0)
     td = ImageDraw.Draw(t)
     td.fontmode = "1"
-    td.text((N // 2, 2), "WF", font=f, fill=255, anchor="mt")
+    td.text((N // 2, 2), "W", font=f, fill=255, anchor="mt")
     ol = t.filter(ImageFilter.MaxFilter(3))
     im.paste(Image.new("RGBA", (N, 20), K), (0, 44), ol)
-    im.paste(Image.new("RGBA", (N, 20), GOLD), (0, 44), t)
+    im.paste(Image.new("RGBA", (N, 20), (130, 220, 130, 255)), (0, 44), t)
     save(up(im, 8), "icon", BR)
 
 

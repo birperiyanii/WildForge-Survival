@@ -42,8 +42,13 @@ TRAVEL_PX = 60.0       # sn başına bu kadar yürüyen/koşan: yolda
 ALT_C = -2.0           # altitude_temp() bu değerin altında: yüksek rakım
 
 
+AUTO_EAT_DEFAULT = 80   # 1.0.0.3.9 (kullanıcı 17:27): açlık/susuzluk %80 altında yuvadaki yemek/su kendiliğinden
+
+
 def new_state():
-    return {k: {"v": 0.0, "idle": 0.0, "note": 0} for k in KINDS}
+    st = {k: {"v": 0.0, "idle": 0.0, "note": 0} for k in KINDS}
+    st["_auto"] = AUTO_EAT_DEFAULT          # oyuncu Sağlık Durumu penceresinden ayarlar (oyuncu başına)
+    return st
 
 
 def load_state(d):
@@ -58,11 +63,18 @@ def load_state(d):
                     st[k]["note"] = int(e.get("note", 0)) if e.get("note") in (0, 1, 2) else 0
                 except (TypeError, ValueError):
                     continue
+        try:
+            st["_auto"] = max(10, min(95, int(d.get("_auto", AUTO_EAT_DEFAULT))))
+        except (TypeError, ValueError):
+            pass
     return st
 
 
 def dump_state(st):
-    return {k: {"v": round(e["v"], 4), "idle": round(e["idle"], 1), "note": e["note"]} for k, e in st.items()}
+    out = {k: {"v": round(e["v"], 4), "idle": round(e["idle"], 1), "note": e["note"]} for k, e in st.items()
+           if k in KINDS}
+    out["_auto"] = int(st.get("_auto", AUTO_EAT_DEFAULT))
+    return out
 
 
 def step(st, exposed, dt):
@@ -99,6 +111,13 @@ class AdaptMixin:
         if st is None:
             st = self.adapt39 = new_state()
         return st
+
+    def auto_eat_at(self):
+        return int(self._a39().get("_auto", AUTO_EAT_DEFAULT))
+
+    def set_auto_eat_at(self, v):
+        self._a39()["_auto"] = max(10, min(95, int(v)))
+        return self._a39()["_auto"]
 
     def adapt_level(self, kind):
         return self._a39()[kind]["v"]
@@ -306,3 +325,25 @@ def install(Game):
             return a
 
         Game.new_guest = new_guest
+
+
+def install_auto_eat(Game):
+    """1.0.0.3.9 (kullanıcı 17:27): Alet ve İhtiyaç'taki yemek/su, açlık/susuzluk oyuncunun seçtiği yüzdenin
+    (varsayılan %80) altına inince kendiliğinden tüketilir; %95 ve üstünde hiç tüketilmez."""
+    from .. import v1038_kit as K
+    if getattr(Game, "_v1039_auto_eat", False) or not hasattr(Game, "_kit_tick"):
+        return
+    Game._v1039_auto_eat = True
+    _tick = Game._kit_tick
+
+    def _kit_tick(self, dt):
+        old = K.AUTO_EAT_BELOW
+        try:
+            K.AUTO_EAT_BELOW = float(min(self.auto_eat_at(), 94))
+        except Exception:
+            K.AUTO_EAT_BELOW = float(AUTO_EAT_DEFAULT)
+        try:
+            return _tick(self, dt)
+        finally:
+            K.AUTO_EAT_BELOW = old
+    Game._kit_tick = _kit_tick

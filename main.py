@@ -1,4 +1,4 @@
-"""WildForge Survival — giriş noktası.  Masaüstü: python main.py
+"""Wildera Survival — giriş noktası.  Masaüstü: python main.py
 Kontroller (masaüstü test için): WASD/oklar hareket, Shift koş, E/Space etkileşim (basılı tut),
 F kullan, 1-6 hızlı erişim, I envanter, C üretim, B inşa, M harita, J günlük, H sağlık, Esc duraklat."""
 
@@ -1443,7 +1443,7 @@ DEFAULT_SETTINGS = {"texture_pack": "yenitarz", "ui_theme37": "klasik", "ui_mode
 
 
 class WildForgeApp(App):
-    title = "WildForge Survival"
+    title = "Wildera Survival"
     icon = "assets/branding/icon.png"
 
     def build(self):

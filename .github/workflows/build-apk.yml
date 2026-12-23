@@ -103,7 +103,7 @@ jobs:
             echo "=== Son Buildozer çıktısı ==="
             tail -n 100 /tmp/wildforge-build.log
             echo "=== Oluşan Gradle yapılandırması ==="
-            DIST=".buildozer/android/platform/build-arm64-v8a_x86_64/dists/wildforgesurvival"
+            DIST=".buildozer/android/platform/build-arm64-v8a_x86_64/dists/wilderasurvival"
             nl -ba "$DIST/build.gradle" | sed -n '24,38p' || true
             cat "$DIST/project.properties" 2>/dev/null || true
             echo "=== Gradle stack trace ==="
@@ -116,7 +116,7 @@ jobs:
             OUT_APK=$(ls "$DIST"/build/outputs/apk/debug/*.apk 2>/dev/null | head -n 1)
             if grep -q "BUILD SUCCESSFUL" /tmp/wildforge-gradle-stack.log && [ -n "$OUT_APK" ]; then
               mkdir -p bin
-              cp "$OUT_APK" "bin/wildforgesurvival-retry-debug.apk"
+              cp "$OUT_APK" "bin/wilderasurvival-retry-debug.apk"
               echo "Yeniden çalışmadaki APK kullanılıyor: $OUT_APK"
               result=0
             fi
@@ -128,7 +128,7 @@ jobs:
         run: echo "ver=$(python -c "import sys; sys.path.insert(0,'.'); from game.config import VERSION; print(VERSION)")" >> $GITHUB_OUTPUT
       - uses: actions/upload-artifact@v4
         with:
-          name: WildForge-APK
+          name: Wildera-APK
           path: bin/*.apk
 
   smoke:
@@ -140,7 +140,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
-          name: WildForge-APK
+          name: Wildera-APK
           path: apk
       - name: KVM
         run: |
@@ -179,14 +179,14 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
-          name: WildForge-APK
+          name: Wildera-APK
           path: apk
       - name: Doğrulanmış APK'yı yayımla
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           VERSION: ${{ needs.apk.outputs.ver }}
         run: |
-          NAME="WildForge-Survival-$VERSION.apk"
+          NAME="Wildera-Survival-$VERSION.apk"
           mkdir -p /tmp/out
           cp apk/*.apk "/tmp/out/$NAME"
           TAG="${GITHUB_REF_NAME}"

@@ -186,8 +186,28 @@ class HealthPanel(RefPanel):
                            bold=False), (131, 553, 770, 24), 16)
         if hasattr(g, "adapt_rows"):                      # 1.0.0.3.9 bedensel uyarlanma (boş alt şeritte)
             self._adapt_section(section)
+        if hasattr(g, "auto_eat_at"):                     # 1.0.0.3.9 otomatik yeme/içme yüzdesi (kullanıcı 17:27)
+            self._auto_eat_row()
         self.btn_close = self.put_close()
         self.start_fit()
+
+    def _auto_eat_row(self):
+        """DURUM başlık çizgisinin sağında: Alet ve İhtiyaç'taki yemek/su bu yüzdenin altında kendiliğinden yenir."""
+        from .pause import PButton
+        put = self.put
+        g = self.game
+        put(Card("3e2412", "8A582C"), (586, 424, 331, 44))
+        put(Icon("apple"), (596, 432, 26, 26))
+        put(text_label("Otomatik ye / iç", bold=False), (628, 430, 140, 32), 17)
+        self.btn_auto_minus = put(PButton("wood", "", "-", 22, 0), (772, 428, 40, 36))
+        self.lbl_auto = put(text_label("%%%d" % g.auto_eat_at(), halign="center"), (814, 430, 52, 32), 19)
+        self.btn_auto_plus = put(PButton("wood", "", "+", 22, 0), (868, 428, 40, 36))
+
+        def step(d):
+            v = g.set_auto_eat_at(g.auto_eat_at() + d)
+            self.lbl_auto.text = "%%%d" % v
+        self.btn_auto_minus.bind(on_release=lambda *_: step(-5))
+        self.btn_auto_plus.bind(on_release=lambda *_: step(5))
 
     def _adapt_section(self, section):
         from game.v1039.adapt import ICONS, SHORT

@@ -23,6 +23,7 @@ def install(Game):
     books.install(Game)
     from . import adapt
     adapt.install(Game)
+    adapt.install_auto_eat(Game)
     from . import ground
     ground.install(Game)
     from . import physics

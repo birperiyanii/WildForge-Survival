@@ -43,7 +43,7 @@ permissions:
 env:
   APP_TITLE: WildForge                      # toolchain create adı -> wildforge-ios/wildforge.xcodeproj
   PROJ: wildforge
-  BUNDLE_ID: org.wildforge.wildforgesurvival  # Android paket kimliğiyle aynı
+  BUNDLE_ID: org.wildera.wilderasurvival  # Android paket kimliğiyle aynı
   TC: ${{ github.workspace }}/.ios-toolchain  # kivy-ios çalışma klasörü (build/, dist/, wildforge-ios/)
   APPDIR: ${{ github.workspace }}/.ios-app    # Xcode'un YourApp/ içine eşitlediği oyun klasörü
   PYTHONIOENCODING: utf-8
@@ -138,7 +138,7 @@ jobs:
           P="$PROJ-ios/$PROJ-Info.plist"
           PB=/usr/libexec/PlistBuddy
           $PB -c "Set :CFBundleIdentifier $BUNDLE_ID" "$P"
-          $PB -c "Set :CFBundleDisplayName WildForge" "$P"
+          $PB -c "Set :CFBundleDisplayName Wildera" "$P"
           $PB -c "Set :CFBundleShortVersionString ${{ steps.ver.outputs.apple }}" "$P"
           $PB -c "Set :CFBundleVersion ${{ github.run_number }}" "$P"
           $PB -c "Add :WFFullVersion string ${{ steps.ver.outputs.ver }}" "$P"

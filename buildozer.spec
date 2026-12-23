@@ -1,7 +1,7 @@
 [app]
-title = WildForge Survival
-package.name = wildforgesurvival
-package.domain = org.wildforge
+title = Wildera Survival
+package.name = wilderasurvival
+package.domain = org.wildera
 source.dir = .
 source.include_exts = py,png,jpg,kv,atlas,json,wav,bin,ttf,otf,txt
 source.exclude_dirs = tests,bin,.buildozer,tools,.github,shots,assets/source

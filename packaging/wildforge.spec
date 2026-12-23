@@ -16,9 +16,9 @@ import os
 import sys
 
 ROOT = os.path.abspath(os.path.join(SPECPATH, ".."))          # noqa: F821  (SPECPATH PyInstaller'dan gelir)
-APP_NAME = "WildForgeSurvival"
-DISPLAY_NAME = "WildForge Survival"
-BUNDLE_ID = "org.wildforge.wildforgesurvival"                  # Android paket kimliğiyle aynı (buildozer.spec)
+APP_NAME = "WilderaSurvival"
+DISPLAY_NAME = "Wildera Survival"
+BUNDLE_ID = "org.wildera.wilderasurvival"                  # Android paket kimliğiyle aynı (buildozer.spec)
 
 
 sys.path.insert(0, os.path.join(ROOT, "packaging"))
@@ -148,6 +148,6 @@ if sys.platform == "darwin":
             "LSApplicationCategoryType": "public.app-category.adventure-games",
             # macOS 15+: aynı ağdaki oyunları bulmak (UDP yayın) ve LAN Host olmak için yerel ağ izni
             "NSLocalNetworkUsageDescription":
-                "WildForge Survival, aynı ağdaki oyuncularla çok oyunculu oynamak için yerel ağı kullanır.",
+                "Wildera Survival, aynı ağdaki oyuncularla çok oyunculu oynamak için yerel ağı kullanır.",
         },
     )

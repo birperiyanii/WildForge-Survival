@@ -900,7 +900,7 @@ class AboutScreen(Screen):
             except OSError:
                 pass
         self.txt.text = (
-            "[b][size=18sp]WildForge Survival[/size][/b]  ·  sürüm %s\n\n"
+            "[b][size=18sp]Wildera Survival[/size][/b]  ·  sürüm %s\n\n"
             "Sonsuz, rastgele oluşturulan bir dünyada hayatta kal: kaynak topla, üret, inşa et, mağaralara in, "
             "boss'larla savaş. Her dünya kendi seed'iyle oluşur ve otomatik kaydedilir.\n\n"
             "[b][color=f0c860]Oyun modları[/color][/b]\n%s\n\n"

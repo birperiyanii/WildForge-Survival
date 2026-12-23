@@ -332,6 +332,46 @@ class V1038Shots(autoshot.ShotApp):
             yield (None, lambda: (setattr(_CP, "SIDE_TABS", False), close_all()), 0.4)
             yield ("craft_istasyon_ust" + sfx, lambda: gs.open_panel(_CP(gs, station="workbench")), 1.2)
             yield (None, close_all, 0.4)
+        if want("sidewins"):
+            from ui.journal import JournalPanel as _JP
+            from ui.frontend import OptionsPanel as _OP
+            from ui.spellbook import SpellBookPanel as _SB
+            from ui.records import RecordsPanel as _RP
+            from ui.cheats38 import CheatsPanel as _CH
+            from ui.creative import CreativePanel as _CR
+            yield ("yan_ayarlar" + sfx, lambda: self.open_settings(gs), 1.2)
+            yield (None, close_all, 0.4)
+            yield ("yan_gunluk" + sfx, lambda: gs.open_panel(_JP(gs)), 1.2)
+            yield (None, close_all, 0.4)
+            yield ("yan_buyu" + sfx, lambda: gs.open_panel(_SB(gs)), 1.2)
+            yield (None, close_all, 0.4)
+            yield ("yan_basarim" + sfx, lambda: _RP(self).open(), 1.2)
+            yield (None, close_all, 0.4)
+        if want("stations"):
+            ST_ = ("workbench", "stonecutter", "furnace", "anvil", "weapon_bench", "armor_bench", "loom",
+                   "leather_bench", "alchemy", "jewelry", "mechanic", "crystal_table", "oven", "cooking_pot",
+                   "staff_bench", "golem_altar", "element_altar", "campfire")
+            for kind_ in ST_:
+                def put_st(k_=kind_):
+                    from game.config import TILE as _T
+                    g_ = state["g"]
+                    p_ = g_.player
+                    tx_, ty_ = int(p_.x // _T), int(p_.y // _T)
+                    for dx_ in range(-2, 3):
+                        for dy_ in range(-2, 3):
+                            o_ = g_.world.obj_at(tx_ + dx_, ty_ + dy_)
+                            if o_:
+                                g_.world.remove_object(o_)
+                    o_ = g_.world.place(k_, tx_ + 1, ty_)
+                    if k_ == "campfire" and o_:
+                        o_["state"] = "lit"
+                    p_.dir, p_.facing, p_.action_cd = "right", (1.0, 0.0), 0
+                    g_.hotbar_index = next((j for j in range(9) if not g_.inventory.slots[j]), 0)
+                    g_.interact()
+                    print("DBG station", k_, o_ is not None, g_.open_craft, g_.ui_request, g_.open_campfire is not None)
+                yield ("istasyon_" + kind_ + sfx, put_st, 1.5)
+                yield (None, lambda: print("DBG panel", [w.__class__.__name__ for w in Window.children]), 0.1)
+                yield (None, close_all, 0.5)
         if want("tutback"):
             def tb1():
                 self.settings["tut_asked"] = False

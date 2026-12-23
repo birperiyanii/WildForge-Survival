@@ -416,8 +416,19 @@ class CraftBrowser(BoxLayout):
             self.list.add_widget(row)
             self.rows[r["id"]] = row
         if not rs:
-            self.list.add_widget(Label(text="Sonuç yok. Aramayı ya da sekmeyi değiştir.", font_size=sp(13),
-                                       size_hint_y=None, height=dp(40), color=(0.8, 0.78, 0.7, 1)))
+            msg = "Sonuç yok. Aramayı ya da sekmeyi değiştir."
+            g = self.game
+            if self.station and not self.search.text.strip() and any(
+                    r["station"] == self.station for r in g.recipes) and all(
+                    self.status_of(r["id"]) == "locked" for r in g.recipes if r["station"] == self.station):
+                # v1.0.0.3.8: tariflerin hepsi kilitliyse liste boş görünmesin, nasıl açılacağı yazsın
+                msg = ("Bu tezgâhın tarifleri büyü öğrendikçe açılır. Bir büyüyü öğrenince onun asası burada "
+                       "yapılır; bir okulun usta asası için o okulun bütün büyülerini öğren."
+                       if self.station == "staff_bench" else "Bu istasyonun tarifleri henüz açılmadı.")
+            lb_ = Label(text=msg, font_size=sp(13), size_hint_y=None, height=dp(90), color=(0.8, 0.78, 0.7, 1),
+                        halign="center", valign="middle")
+            lb_.bind(width=lambda l_, w_: setattr(l_, "text_size", (w_ - dp(12), None)))
+            self.list.add_widget(lb_)
         if self.sel not in self.rows:
             self.sel = rs[0][2]["id"] if rs else None
         self._detail()
@@ -436,12 +447,14 @@ class CraftBrowser(BoxLayout):
             self.d_desc.text = ""
             self.d_text.text = ""
             self.d_icon.texture = None
+            self.d_icon.opacity = 0                        # v1.0.0.3.8: seçim yokken beyaz kare görünmesin
             self.btn_make.disabled = True
             return
         r = g.recipe_by_id[self.sel]
         info = ITEMS[r["out"]]
         st = self.status_of(r["id"])
         self.d_icon.texture = self.sprites.icon(r["out"])
+        self.d_icon.opacity = 1
         self.d_title.text = "[b]%s[/b]\n[color=d8ccb0]%dx[/color]" % (info["name"], r["n"])
         self.d_desc.text = info.get("desc", "")[:110]
         for it, n in r["needs"].items():

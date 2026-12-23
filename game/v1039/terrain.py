@@ -96,29 +96,35 @@ class Terrain:
                     best = min(best, max(ddx, ddy))
         return min(1.0, best / FLAT_RAMP)
 
-    def _village_factor(self, tx, ty):
-        w = self.w
-        fn = getattr(w, "_chunk_villages", None)
+    def _lays(self, cx, cy):
+        """Bu chunk ve 8 komşusundaki köy yerleşimleri (chunk başına bir kez)."""
+        fn = getattr(self.w, "_chunk_villages", None)
         if fn is None:
-            return 1.0
-        best = 99.0
-        cx, cy = tx >> 4, ty >> 4
+            return ()
         lays = []
         try:
             for dy in (-1, 0, 1):
                 for dx in (-1, 0, 1):
                     lays.extend(fn(cx + dx, cy + dy) or ())
         except Exception:
+            return ()
+        return [lay["bbox"] for lay in lays if isinstance(lay, dict) and "bbox" in lay]
+
+    def _village_factor(self, tx, ty, lays=None):
+        if lays is None:
+            lays = self._lays(tx >> 4, ty >> 4)
+        if not lays:
             return 1.0
-        for lay in lays:
-            bx0, by0, bx1, by1 = lay["bbox"]
+        best = 99.0
+        for bbox in lays:
+            bx0, by0, bx1, by1 = bbox
             d = max(bx0 - tx, 0, tx - bx1, by0 - ty, 0, ty - by1)
             best = min(best, d)
         if best >= 99.0:
             return 1.0
         return min(1.0, max(0.0, (best - 1) / VILLAGE_MARGIN))
 
-    def raw_height(self, tx, ty):
+    def raw_height(self, tx, ty, lays=None):
         """Sürekli doğal yükseklik (seviye birimi). Komşu karolar arası değişim < 1."""
         w = self.w
         # dünya yüksekliğinin yumuşak hâli (ince oktavlar olmadan): komşu farkı küçük kalır
@@ -141,7 +147,7 @@ class Terrain:
             d = math.hypot(tx - (ax + vx * t), ty - (ay + vy * t))
             if d < depth / 0.38:
                 hh -= (depth - 0.38 * d) * land
-        return hh * self._flat_factor(tx, ty) * self._village_factor(tx, ty)
+        return hh * self._flat_factor(tx, ty) * self._village_factor(tx, ty, lays)
 
     def natural(self, tx, ty):
         if self.disabled or getattr(self.w, "depth", 0):
@@ -152,7 +158,9 @@ class Terrain:
             if len(self._nat) > 160:
                 self._nat.clear()
             x0, y0 = key[0] * 16, key[1] * 16
-            arr = [_clamp(int(math.floor(self.raw_height(x0 + i % 16, y0 + i // 16) + 0.5))) for i in range(256)]
+            lays = self._lays(key[0], key[1])
+            arr = [_clamp(int(math.floor(self.raw_height(x0 + i % 16, y0 + i // 16, lays) + 0.5)))
+                   for i in range(256)]
             self._nat[key] = arr
         return arr[(ty & 15) * 16 + (tx & 15)]
 

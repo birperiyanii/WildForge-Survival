@@ -25,3 +25,7 @@ def install(Game):
     adapt.install(Game)
     from . import ground
     ground.install(Game)
+    from . import physics
+    physics.install(Game)
+    from . import zones
+    zones.install(Game)

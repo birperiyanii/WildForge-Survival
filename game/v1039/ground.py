@@ -402,7 +402,8 @@ class GroundMixin:
     def _terrain_move(self, orig, dt, mx, my):
         t = self.terrain()
         p = self.player
-        if t is None or t.disabled or getattr(self, "fly", False) or self.boat is not None or self.ride:
+        if t is None or t.disabled or getattr(self, "fly", False) or self.boat is not None or self.ride or \
+                getattr(self, "veh", None) is not None or getattr(self, "mount", None) is not None:
             return orig(self, dt, mx, my)
         tx0, ty0 = int(p.x // TILE), int(p.y // TILE)
         h0 = t.h(tx0, ty0)
@@ -444,7 +445,8 @@ class GroundMixin:
     # ------------------------------------------------------------ yerleştirme
     def placement_level_ok(self, kind, tx, ty):
         t = self.terrain()
-        if t is None or t.disabled or kind in SLOPE_KINDS:
+        if t is None or t.disabled or kind in SLOPE_KINDS or str(kind).startswith("veh_") or \
+                kind in ("boat", "raft", "canoe", "minecart"):
             return True
         return t.is_level(tx, ty)
 
@@ -778,17 +780,16 @@ def install(Game):
 
     AnimalManager._move = _move
 
-    orig_place = World.can_place
+    orig_pok = Game._placement_ok
 
-    def can_place(self, kind, tx, ty):
-        if not orig_place(self, kind, tx, ty):
+    def _placement_ok(self, kind, tx, ty):
+        """Oyuncunun koyduğu yapı ve eşyalar yalnız düz zemine (Merdiven, Kiriş, Halat, araçlar hariç).
+        Dünya üretimi (kaya, çadır, göktaşı) World.can_place kullanır ve etkilenmez."""
+        if not orig_pok(self, kind, tx, ty):
             return False
-        t = self.__dict__.get("terrain39")
-        if t is None or t.disabled or getattr(self, "depth", 0) or kind in SLOPE_KINDS:
-            return True
-        return t.is_level(tx, ty)
+        return self.placement_level_ok(kind, tx, ty)
 
-    World.can_place = can_place
+    Game._placement_ok = _placement_ok
 
     orig_interact = Game.interact
 
@@ -902,7 +903,8 @@ def _install_net():
             return orig_input(self, m)
         with g.acting(a):
             t = g.terrain()
-            if t is None or t.disabled or getattr(g, "depth", 0) or a.state.get("boat") is not None:
+            if t is None or t.disabled or getattr(g, "depth", 0) or a.state.get("boat") is not None or \
+                    getattr(g, "veh", None) is not None or getattr(g, "mount", None) is not None:
                 return orig_input(self, m)
             tx0, ty0 = int(p.x // TILE), int(p.y // TILE)
             h0, climb0 = t.h(tx0, ty0), g._climb_at(tx0, ty0)

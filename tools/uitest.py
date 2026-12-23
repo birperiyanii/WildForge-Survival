@@ -3883,6 +3883,10 @@ class Tester(main.WildForgeApp):
         if getattr(g, "mount", None) is not None:
             g.mount = None
         tx0, ty0 = int(p.x // TILE), int(p.y // TILE)
+        t39 = g.terrain()                         # 1.0.0.3.9: denemeler düz zeminde (doğal tepeler yerine)
+        if t39 is not None:
+            t39.flat |= {((tx0 >> 4) + i, (ty0 >> 4) + j) for i in (-1, 0, 1) for j in (-1, 0, 1)}
+            t39.invalidate()
         for dx_ in range(-1, 4):
             for dy_ in (-1, 0, 1):
                 o_ = w.obj_at(tx0 + dx_, ty0 + dy_)
@@ -3996,6 +4000,72 @@ class Tester(main.WildForgeApp):
         self.ok("Karanlığa uyum gece görüşü açar", g.view_darkness() <= g.darkness())
         for k in st:
             st[k]["v"] = 0.0
+        # ---- karo yükseklik: Kürek ile kaz, Toprak ile doldur (eylem düğmesi, tek dokunuş)
+        for i in range(len(inv.slots)):
+            inv.slots[i] = None
+        inv._changed()
+        w.remove_object(desk)
+        inv.add("shovel", 1)
+        g.hotbar_index = next(i for i, s_ in enumerate(inv.slots) if s_ and s_[0] == "shovel")
+        p.dir, p.facing = "right", (1.0, 0.0)
+        p.x, p.y = (tx0 + 0.5) * TILE, (ty0 + 0.5) * TILE
+        yield 0.4
+        for _ in range(2):
+            p.action_cd = 0
+            yield from self.T(gs.btn_act)
+            yield 0.5
+        self.ok("Kürek + eylem düğmesi (2 dokunuş) > önündeki zemin 1 seviye indi, Toprak çantada",
+                t39.h(tx0 + 1, ty0) == -1 and inv.count("dirt") >= 1,
+                "h=%s dirt=%s" % (t39.h(tx0 + 1, ty0), inv.count("dirt")))
+        shot("kazi")
+        g.hotbar_index = next(i for i, s_ in enumerate(inv.slots) if s_ and s_[0] == "dirt")
+        p.action_cd = 0
+        yield 0.3
+        yield from self.T(gs.btn_act)
+        yield 0.5
+        self.ok("Toprak + eylem düğmesi (tek dokunuş) > çukur doldu, zemin eski hâline döndü",
+                t39.h(tx0 + 1, ty0) == 0 and w.tile_at(tx0 + 1, ty0) == GRASS)
+        # ---- Meşale ile ahşap duvarı yakma (iki dokunuş: ilki sorar)
+        for i in range(len(inv.slots)):
+            inv.slots[i] = None
+        inv._changed()
+        wall = w.place("wood_wall", tx0 + 1, ty0)
+        inv.add("torch", 1)
+        g.hotbar_index = next(i for i, s_ in enumerate(inv.slots) if s_ and s_[0] == "torch")
+        g.health.rain = 0.0
+        p.action_cd = 0
+        yield 0.3
+        yield from self.T(gs.btn_act)
+        yield 0.4
+        self.ok("Meşale + ahşap duvar > ilk dokunuş sorar, yakmaz",
+                wall["id"] not in g._phy39()["sburn"] and "tekrar dokun" in g.messages[-1][0], g.messages[-1][0])
+        p.action_cd = 0
+        yield from self.T(gs.btn_act)
+        yield 0.5
+        self.ok("İkinci dokunuş > ahşap duvar tutuştu", wall["id"] in g._phy39()["sburn"])
+        shot("mesale")
+        for _ in range(12):
+            g._heat_second()
+        yield 0.3
+        self.ok("Yanan duvar kül oldu", wall["id"] not in w.objects)
+        # ---- yerel kural bölgesi: Mana Kaynağı mesajı
+        from game.v1039 import zones as Z39
+        c39 = Z39.zone_center(w, "mana", tx0, ty0)
+        if c39 is not None:
+            sx, sy = p.x, p.y
+            p.x, p.y = (c39[0] + 0.5) * TILE, (c39[1] + 0.5) * TILE
+            w.ensure_chunks(p.x, p.y, 2, 4, budget=99)
+            g.zone_second()
+            yield 0.6
+            self.ok("Mana Kaynağı'na girince bilgi mesajı", "Mana Kaynağı" in g.messages[-1][0], g.messages[-1][0])
+            shot("bolge")
+            p.x, p.y = sx, sy
+            g.zone_second()
+            yield 0.3
+        o_ = w.obj_at(tx0 + 1, ty0)
+        if o_:
+            w.remove_object(o_)
+        desk = w.place("arcane_desk", tx0 + 1, ty0)
         # ---- Kristal İşleme Masası: yıldırım elementi 1 Ametist ile (kullanıcı 2026-12-23 "Ametist olsun")
         from ui.gear_bench import GearBenchPanel
         for i in range(len(inv.slots)):

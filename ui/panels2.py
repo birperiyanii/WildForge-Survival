@@ -756,13 +756,13 @@ class MapPanel(RefPanel):
                     arrow(px, py, rp.facing[0], rp.facing[1], (0.4, 0.72, 1, 1), rp.name)
             if self.layer == g.depth:
                 px, py = self._to_screen(*self._px(g.player.x, g.player.y))
-                fx, fy = g.player.facing
+                fx, fy = g.compass_facing() if hasattr(g, "compass_facing") else g.player.facing   # 1.0.0.3.9
                 arrow(px, py, fx, fy, (1, 0.35, 0.3, 1), "Sen")
             StencilUnUse()
             Rectangle(pos=v.pos, size=v.size)
             StencilPop()
         p = g.player
-        fx, fy = p.facing
+        fx, fy = g.compass_facing() if hasattr(g, "compass_facing") else p.facing     # 1.0.0.3.9 manyetik bölge
         dirs = ["Kuzey", "Kuzeydoğu", "Doğu", "Güneydoğu", "Güney", "Güneybatı", "Batı", "Kuzeybatı"]
         ang = (math.degrees(math.atan2(fx, fy)) + 360 + 22.5) % 360
         rx, ry = self._rel(int(p.x // TILE), int(p.y // TILE))

@@ -169,10 +169,11 @@ class Movement(unittest.TestCase):
     def test_place_needs_level_ground(self):
         g, tx, ty = fresh()
         t = g.terrain()
-        self.assertTrue(g.world.can_place("campfire", tx + 2, ty))
+        self.assertTrue(g._placement_ok("campfire", tx + 2, ty))
         t.over[(tx + 3, ty)] = 1
-        self.assertFalse(g.world.can_place("campfire", tx + 2, ty))
-        self.assertTrue(g.world.can_place("ladder", tx + 2, ty))
+        self.assertFalse(g._placement_ok("campfire", tx + 2, ty))
+        self.assertTrue(g._placement_ok("ladder", tx + 2, ty))
+        self.assertTrue(g.world.can_place("campfire", tx + 2, ty))          # dünya üretimi etkilenmez
 
 
 class Memory(unittest.TestCase):
@@ -246,3 +247,165 @@ class Multiplayer(unittest.TestCase):
         hp0 = gp.health
         mp.until(lambda: gp.health < hp0, timeout=5, mx=1.0)           # misafir çukura düşer, Host hasar verir
         self.assertLess(gp.health, hp0)
+
+
+class Physics(unittest.TestCase):
+    def test_lava_ignites_only_within_two(self):
+        from game.biomes import LAVA
+        g, tx, ty = fresh()
+        g.health.rain = 0.0
+        g.rules["fire_spread"] = True
+        g.world.set_tile(tx + 4, ty, LAVA)
+        near = g.world.place("wood_wall", tx + 2, ty)       # 2 karo
+        far = g.world.place("wood_fence", tx + 1, ty - 4)   # 3+ karo
+        for _ in range(60):
+            g._heat_second()
+        self.assertTrue(near["id"] in g._phy39()["sburn"] or near["id"] not in g.world.objects)
+        self.assertIn(far["id"], g.world.objects)
+        self.assertNotIn(far["id"], g._phy39()["sburn"])
+
+    def test_campfire_does_not_ignite(self):
+        g, tx, ty = fresh()
+        g.health.rain = 0.0
+        cf = g.world.place("campfire", tx + 2, ty)
+        cf["state"] = "lit"
+        wall = g.world.place("wood_wall", tx + 3, ty)
+        for _ in range(40):
+            g._heat_second()
+        self.assertIn(wall["id"], g.world.objects)
+        self.assertNotIn(wall["id"], g._phy39()["sburn"])
+
+    def test_fire_rule_off(self):
+        g, tx, ty = fresh()
+        g.rules["fire_spread"] = False
+        wall = g.world.place("wood_wall", tx + 1, ty)
+        self.assertFalse(g.ignite_any(wall))
+
+    def test_torch_double_tap_burns_wall(self):
+        g, tx, ty = fresh()
+        g.health.rain = 0.0
+        wall = g.world.place("wood_wall", tx + 1, ty)
+        hold(g, "torch")
+        act(g)
+        self.assertNotIn(wall["id"], g._phy39()["sburn"])
+        self.assertIn("tekrar dokun", g.messages[-1][0])
+        act(g)
+        self.assertIn(wall["id"], g._phy39()["sburn"])
+        for _ in range(12):
+            g._heat_second()
+        self.assertNotIn(wall["id"], g.world.objects)
+
+    def test_ice_melts_near_lit_campfire(self):
+        from game.biomes import ICE
+        g, tx, ty = fresh()
+        cf = g.world.place("campfire", tx + 2, ty)
+        cf["state"] = "lit"
+        g.world.set_tile(tx + 4, ty, ICE)        # 2 karo
+        g.world.set_tile(tx + 2, ty + 3, ICE)    # 3 karo
+        for _ in range(10):
+            g._heat_second()
+        self.assertEqual(g.world.tile_at(tx + 4, ty), WATER)
+        self.assertEqual(g.world.tile_at(tx + 2, ty + 3), ICE)
+
+    def test_stone_holds_plate_doors_open(self):
+        g, tx, ty = fresh()
+        g.world.place("pressure_plate", tx + 2, ty)
+        door = g.world.place("mech_door", tx + 4, ty)
+        g.player.x += 0
+        g.world.spawn_drop(["stone", 1], (tx + 2.5) * TILE, (ty + 0.5) * TILE)
+        g._heat_second()
+        g._mech_t = 0
+        g._update_mechanics(0.1)
+        self.assertEqual(door["state"], "open")
+
+    def test_drop_drifts_with_current(self):
+        g = Game(seed=7)
+        w = g.world
+        spot = None
+        p = g.player
+        ptx, pty = int(p.x // TILE), int(p.y // TILE)
+        for r in range(0, 300, 2):
+            for x in range(ptx - r, ptx + r + 1, 2):
+                for y in (pty - r, pty + r):
+                    w.ensure_chunks(x * TILE, y * TILE, 1, 3, budget=9)
+                    if w.river_flow(x, y):
+                        spot = (x, y)
+                        break
+                if spot:
+                    break
+            if spot:
+                break
+        self.assertIsNotNone(spot)
+        d = w.spawn_drop(["stone", 1], (spot[0] + 0.5) * TILE, (spot[1] + 0.5) * TILE, delay=0)
+        d["pop"] = 0
+        x0, y0 = d["x"], d["y"]
+        p.x, p.y = d["x"] + 2000, d["y"]                      # oyuncu uzakta: mıknatıs çekmesin
+        for _ in range(20):
+            g.drift_drops(0.1)
+        fl = w.river_flow(spot[0], spot[1])
+        self.assertGreater((d["x"] - x0) * fl[0] + (d["y"] - y0) * fl[1], 10)
+
+
+class Zones(unittest.TestCase):
+    def _go(self, kind, seed=7):
+        from game.v1039 import zones as Z
+        g = Game(seed=seed)
+        g.rules["creative"] = False
+        p = g.player
+        c = Z.zone_center(g.world, kind, int(p.x // TILE), int(p.y // TILE))
+        self.assertIsNotNone(c, kind)
+        p.x, p.y = (c[0] + 0.5) * TILE, (c[1] + 0.5) * TILE
+        g.world.ensure_chunks(p.x, p.y, 2, 4, budget=99)
+        self.assertEqual(g.zone39(), kind)
+        return g
+
+    def test_deterministic(self):
+        from game.v1039 import zones as Z
+        a, b = Game(seed=11).world, Game(seed=11).world
+        for x in range(-400, 400, 13):
+            for y in range(-400, 400, 17):
+                self.assertEqual(Z.zone_at(a, x, y), Z.zone_at(b, x, y))
+
+    def test_magnetic_compass_and_iron(self):
+        g = self._go("magnetic")
+        g.use_compass()
+        self.assertIn("manyetik", g.messages[-1][0])
+        g.equipment["chest"] = ["iron_chest", 1, 200]
+        g.equipment["head"] = ["iron_helmet", 1, 180]
+        inside = g.move_bonus()
+        for k in range(1, 200):
+            g.player.x += 37 * TILE
+            if g.zone39() is None:
+                break
+        self.assertIsNone(g.zone39())
+        self.assertAlmostEqual(inside, g.move_bonus() - 0.06, places=3)
+
+    def test_fog_and_light(self):
+        g = self._go("fog")
+        g.time = 0.5
+        for i in range(len(g.inventory.slots)):
+            g.inventory.slots[i] = None
+        g.hotbar_index = 1
+        d_fog = g.view_darkness()
+        self.assertGreater(d_fog, 0.3)
+        g.inventory.slots[0] = ["torch", 1, 300]
+        g.hotbar_index = 0
+        self.assertLess(g.view_darkness(), d_fog)
+
+    def test_magic_zones(self):
+        from game.v110 import spells as SP
+        sid = "fireball" if "fireball" in SP.SPELLS else next(iter(SP.SPELLS))
+        g = Game(seed=7)
+        base = g.spell_stats(sid)
+        gm = self._go("mana")
+        m = gm.spell_stats(sid)
+        self.assertAlmostEqual(m["dmg"], base["dmg"] * 1.3, places=3)
+        self.assertAlmostEqual(m["cost"], base["cost"] * 0.7, places=3)
+        gn = self._go("null")
+        self.assertAlmostEqual(gn.spell_stats(sid)["dmg"], base["dmg"] * 0.5, places=3)
+
+    def test_entry_message_and_journal(self):
+        g = self._go("mana")
+        g.zone_second()
+        self.assertIn("Mana Kaynağı", g.messages[-1][0])
+        self.assertIn("mana", g.zones39_seen)

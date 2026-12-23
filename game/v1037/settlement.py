@@ -293,6 +293,9 @@ WORK_SOUND = {"tailor": "sfx_work_loom", "tanner": "sfx_work_saw", "alchemist": 
 
 def register():
     from .. import npcs as N
+    from ..items import ITEMS as _IT
+    _IT.setdefault("heirloom", {"name": "Aile Yadigârı", "cat": "other", "stack": 1, "quest_item": True,
+                                "desc": "Bir yerleşimin kayıp yadigârı. Sahibine geri götür."})
     for k, v in NEW_PROFS.items():
         N.PROFS.setdefault(k, v)
         N.STORIES.setdefault(k, NEW_STORIES[k])
@@ -1301,9 +1304,6 @@ class SettlementMixin:
             d = rng.uniform(14, 30)
             tx, ty = int(rec["cx"] + math.cos(a) * d), int(rec["cy"] + math.sin(a) * d)
             if not self.world.tile_blocked(tx, ty):
-                if "heirloom" not in ITEMS:
-                    ITEMS["heirloom"] = {"name": "Aile Yadigârı", "cat": "quest", "stack": 1, "quest_item": True,
-                                         "desc": "Bir yerleşimin kayıp yadigârı. Sahibine geri götür."}
                 self.world.spawn_drop(["heirloom", 1], (tx + 0.5) * TILE, (ty + 0.5) * TILE)
                 req["x"], req["y"] = tx, ty
                 return

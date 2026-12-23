@@ -29,7 +29,10 @@ class ThemeTests(unittest.TestCase):
             self.assertNotEqual(night["fr"], night["inner"])
 
     def test_bar_styles(self):
-        from ui.v1037_bars import BAR_STYLES
+        try:
+            from ui.v1037_bars import BAR_STYLES
+        except ImportError:                                   # CI testi kivy'siz çalışır
+            self.skipTest("kivy yok")
         self.assertEqual(len(BAR_STYLES), 6)
 
     def test_ui_icons_kept_for_peritick(self):

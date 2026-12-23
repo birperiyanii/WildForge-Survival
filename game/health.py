@@ -76,8 +76,8 @@ class Health:
     # ------------------------------------------------------------ durum yönetimi
     def add(self, cid, announce=True):
         g = self.game
-        if _CL.factor(g, cid) <= 0:
-            return                                # v1.0.0.3.8 Hileler: bu durum kapalı
+        if _CL.factor(g, cid) <= 0 or (getattr(g, "rules", None) or {}).get("creative"):
+            return                                # v1.0.0.3.8 Hileler: bu durum kapalı; Yaratıcı: hiçbir durum yok
         if cid == "poison" and hasattr(g, "resist") and cid not in self.conditions:
             if g.rng.random() < g.resist("res_poison"):
                 return                    # zehir direnci: zehirlenmeyi önleyebilir

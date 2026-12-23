@@ -549,7 +549,8 @@ class Game(ActorMixin, CombatV110, CombatMixin, BossMixin, UndergroundMixin, Pet
             coll = self._mount_collides if mounted and self.mount_swims() else (
                 self.world.collides if mounted else self.player_collides)     # v1.0.0.3.6: yaya sıvıya girer
         if getattr(self, "fly", False) and self.rules.get("creative"):     # v0.6.0 Yaratıcı: uçuş
-            speed = C.PLAYER_SPEED * 2.2
+            # v1.0.0.3.8 (kullanıcı): uçarken yürümekten (ve koşmaktan) belirgin biçimde hızlı
+            speed = max(C.PLAYER_SPEED * 2.6, speed * 1.8) * (1.3 if self.running else 1.0)
             coll = lambda *a: False                                       # noqa: E731
         nx = p.x + mx * speed * dt
         if not coll(nx, p.y, p.radius):
@@ -2637,3 +2638,8 @@ _install_v1037(Game)
 # v1.0.0.3.8: Hileler > ölüm sebepleri ve durumlar için 5 kademe (game/v1038_causes.py)
 from .v1038_causes import install as _install_v1038_causes, factor as _cause_f  # noqa: E402
 _install_v1038_causes(Game)
+# v1.0.0.3.8: Yaratıcı mod — ölümsüz, çubuklar yok, 2 vuruşta kırma, gece aydınlık, canlılar kaçmaz (game/v1038_creative.py)
+from .v1038_creative import install as _install_v1038_creative, install_animals as _install_v1038_cr_animals  # noqa: E402
+from .entities import AnimalManager as _AM38  # noqa: E402
+_install_v1038_creative(Game)
+_install_v1038_cr_animals(_AM38)

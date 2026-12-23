@@ -270,6 +270,9 @@ class GameScreen(Screen):
         bs = self.app.settings.get("button_scale", 1.0) * self.app.settings.get("ui_scale", 1.0)
         ts = self.app.settings.get("text_scale", 1.0)
         hidden = self.hidden_keys() if self.edit is None else set()
+        g_ = getattr(self, "game", None)
+        if self.edit is None and g_ is not None and (getattr(g_, "rules", None) or {}).get("creative"):
+            hidden = set(hidden) | {"stats", "cond"}      # v1.0.0.3.8: Yaratıcı modda can/açlık/su/enerji/mana yok
         ui = self.app.settings.get("ui_scale", 1.0)
 
         def show(k, w):
@@ -524,6 +527,8 @@ class GameScreen(Screen):
         self._inv_version = -1
         self.autosave_t = 0.0
         self.apply_profile_look()
+        if getattr(self, "layout", None) is not None and self.root.width > 1:
+            self.apply_layout(self.layout)             # v1.0.0.3.8: moda göre (Yaratıcı) göstergeler hemen güncellenir
 
     def on_enter(self, *a):
         Window.bind(on_key_down=self._kdown, on_key_up=self._kup, mouse_pos=self._mouse_motion)

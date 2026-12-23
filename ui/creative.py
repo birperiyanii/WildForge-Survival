@@ -366,6 +366,8 @@ class CreativePanel(ModalView):
         sv = ScrollView(bar_width=dp(4), do_scroll_x=False)
         gl = GridLayout(cols=6, size_hint_y=None, spacing=12 * k, padding=(6 * k, 4 * k))
         gl.bind(minimum_height=gl.setter("height"))
+        # v1.0.0.3.8 (kullanıcı): yuvalar sıkışmasın; sütun sayısı alanın genişliğine göre (yuva 84 + aralık 12)
+        gl.bind(width=lambda w_, v: setattr(w_, "cols", max(1, int((v - 12 * k + 12 * k) // (96 * k)))))
         for e in ents[:240]:
             t = EntryTile(sp_, e, k=k)
             t.bind(on_release=self._select)
@@ -438,6 +440,17 @@ class CreativePanel(ModalView):
             b = IB("build", "Yerleştir", kind="green", size_hint_y=None, height=46 * k)
             b.bind(on_release=lambda *a: (g.creative_take(key), self.dismiss()))
             p.add_widget(b)
+        # v1.0.0.3.8 (kullanıcı): Yaratıcı envanterde çantayı ve hızlı erişimi tek dokunuşla boşaltan düğme
+        clr = IB("trash", "Hepsini Sil", kind="red", size_hint_y=None, height=42 * k)
+        clr.bind(on_release=lambda *a: self._clear_all())
+        self.btn_clear_all = clr
+        p.add_widget(clr)
+
+    def _clear_all(self):
+        g = self.game
+        n = g.creative_clear_inventory()
+        g.msg("Envanter boşaltıldı (%d yuva)." % n if n else "Envanter zaten boş.", 2)
+        self._say()
 
     # ------------------------------------------------------------ araçlar
     def _tab_tools(self):

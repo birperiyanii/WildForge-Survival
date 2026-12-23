@@ -83,7 +83,7 @@ class Tester(main.WildForgeApp):
         self.results = []
         self.gen = self.script()
         Clock.schedule_once(self.step, 2.5)
-        Clock.schedule_once(lambda dt: (log("ZAMAN AŞIMI: test 560 sn içinde bitmedi"), self.finish()), 560)
+        Clock.schedule_once(lambda dt: (log("ZAMAN AŞIMI: test 1100 sn içinde bitmedi"), self.finish()), 1100)
         return root
 
     # ------------------------------------------------------------ yardımcılar

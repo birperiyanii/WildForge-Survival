@@ -63,7 +63,7 @@ def chunk_map_pixels(world, cx, cy, colors=None):
     return bytes(out)
 
 
-MARKER_COLORS = {"cave_entrance": (0.75, 0.55, 0.3, 1), "cave_hole": (0.55, 0.4, 0.8, 1), "cave_up": (0.6, 0.85, 0.5, 1),
+MARKER_COLORS = {"cave_entrance": (0.75, 0.55, 0.3, 1), "mine_entrance": (0.85, 0.62, 0.3, 1), "cave_hole": (0.55, 0.4, 0.8, 1), "cave_up": (0.6, 0.85, 0.5, 1),
                  "ore": (0.4, 0.9, 1, 1), "chest": (1, 0.85, 0.3, 1), "secret": (1, 0.5, 0.9, 1),
                  "custom": (1, 1, 1, 1)}
 CUSTOM_MARKER_COLORS = ((1.0, 1.0, 1.0, 1), (1.0, 0.3, 0.25, 1), (0.3, 0.75, 1.0, 1),
@@ -366,7 +366,7 @@ class MapPanel(RefPanel):
               ("cave", "Mağara", "cave_entrance"), ("warn", "Çukur", "cave_hole"), ("pickaxe", "Cevher", "ore"),
               ("chest", "Sandık", "chest"), ("house", "Yapı / Köy", "build"), ("pin", "Senin İşaretin", "custom"))
     # haritadaki otomatik işaretlerin simgeleri
-    KIND_ICONS = {"cave_entrance": "cave", "cave_hole": "warn", "cave_up": "sprout", "ore": "pickaxe",
+    KIND_ICONS = {"cave_entrance": "cave", "mine_entrance": "pickaxe", "cave_hole": "warn", "cave_up": "sprout", "ore": "pickaxe",
                   "chest": "chest", "secret": "key", "skull": "skull", "custom": "pin", "camp": "flag",
                   "village": "house", "quest": "quest", "pet": "paw", "npc": "person", "player": "person",
                   "boss": "skull", "boss_done": "skull", "wild_camp": "fire", "spawn": "pin", "bed": "bed",

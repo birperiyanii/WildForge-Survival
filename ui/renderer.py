@@ -37,6 +37,9 @@ def mat_tex(sp, name, obj):
     return sp.tex[name]
 
 
+from game.world import is_big as k_big  # noqa: E402  v1.0.0.3.8
+
+
 class _MatTex(object):
     def __init__(self, tex, mat):
         self.tex, self.mat = tex, mat
@@ -367,7 +370,7 @@ class WorldView(Widget):
                     if not w.floor_at(tx, ty - 1): fp.draw(sp.white, x0, y0, TILE, 2, edge)
                     if not w.floor_at(tx, ty + 1): fp.draw(sp.white, x0, y0 + TILE - 2, TILE, 2, edge)
                 obj = w.obj_at(tx, ty)
-                if obj:
+                if obj and (obj["tx"], obj["ty"]) == (tx, ty):     # v1.0.0.3.8: 2×2 nesne bir kez çizilir
                     drawables.append((ty * TILE, 0, obj))
         fp.end()
 
@@ -930,6 +933,8 @@ class WorldView(Widget):
             return
         cx = (obj["tx"] + 0.5) * TILE
         by = obj["ty"] * TILE
+        if k_big(obj):
+            cx -= TILE / 2.0                         # v1.0.0.3.8: 2×2 nesne kapladığı iki sütunun ortasında
         shake = g.hit_fx.get(obj["id"], 0)
         if shake:
             cx += math.sin(shake * 90) * 2
@@ -983,13 +988,9 @@ class WorldView(Widget):
             d_ = obj.get("data") or {}
             if d_.get("q") or d_.get("out"):              # v1.0.0.3.6 istasyonun kendi üretimi: durum işareti
                 self._draw_station_state(pool, obj, cx, by)
-            if k == "cave_entrance":                 # v1.0.0.3.4: maden girişi uzaktan anlaşılsın (salınan işaret)
-                fr = self.sprites.tex.get("cave_frame")  # v1.0.0.3.8 (cihaz notu): ahşap maden kapısı + fener
-                top = by + 40
-                if fr is not None:
-                    self._put(pool, fr, cx, by + 2, rgba)
-                    top = by + 2 + self.sprites.size(fr)[1]
-                ic = self.sprites.ui.get("ui_ic_cave")
+            if k in ("cave_entrance", "mine_entrance"):   # v1.0.0.3.4: giriş uzaktan anlaşılsın (salınan işaret)
+                top = by + 2 + self.sprites.size(tex)[1]
+                ic = self.sprites.ui.get("ui_ic_cave" if k == "cave_entrance" else "ui_ic_pickaxe")
                 if ic is not None:
                     bob = math.sin(g.play_time * 3.0 + obj["tx"]) * 3
                     pool.draw(ic, cx - 11, top + 4 + bob, 22, 22, (1, 0.92, 0.6, 0.95))

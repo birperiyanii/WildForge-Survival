@@ -80,6 +80,8 @@ NATURE = {
 NATURE.update({
     "cave_entrance": {"name": "Mağara Girişi", "type": "portal", "hp": 99, "block": True, "to": 1,
                       "info": "Karanlık bir mağara girişi."},
+    "mine_entrance": {"name": "Maden Girişi", "type": "portal", "hp": 99, "block": True, "to": 1,      # v1.0.0.3.8
+                      "info": "Dağa oyulmuş eski bir maden girişi; yeraltına iner."},
     "cave_hole": {"name": "Derin Çukur", "type": "portal", "hp": 99, "block": False, "to": "+1",
                   "info": "Aşağıya inen doğal bir çukur."},
     "cave_up": {"name": "Tırmanma İpi", "type": "portal", "hp": 99, "block": False, "to": "-1",

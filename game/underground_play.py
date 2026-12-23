@@ -16,7 +16,7 @@ from .recipes import RECIPES
 from .underground import CaveLayer, DEPTH_NAMES, MAX_DEPTH, loot_for
 SURFACE_ROCK = {MOUNTAIN: (ROCKY, 12), CLIFF: (ROCKY, 14), PEAK: (SNOW, 12)}   # karo -> (açılan zemin, can)
 
-PORTALS = ("cave_entrance", "cave_hole", "cave_up")
+PORTALS = ("cave_entrance", "mine_entrance", "cave_hole", "cave_up")
 RIDE_SPEED = 230.0
 DIRS4 = ((1, 0), (-1, 0), (0, 1), (0, -1))
 
@@ -86,7 +86,7 @@ class UndergroundMixin:
                 dst.carve_landing(tx, ty, 2)
             o = dst.obj_at(tx, ty)
             if not (o and o["kind"] == portal):
-                if o and o["kind"] not in ("cave_entrance", "cave_hole", "cave_up"):
+                if o and o["kind"] not in ("cave_entrance", "mine_entrance", "cave_hole", "cave_up"):
                     dst.remove_object(o)
                     o = None
                 if o is None:
@@ -177,7 +177,7 @@ class UndergroundMixin:
             return                        # basılı tutulan düğme katmanlar arasında gidip gelmesin
         if k == "cave_up":
             target = self.depth - 1
-        elif k == "cave_entrance":
+        elif k in ("cave_entrance", "mine_entrance"):
             target = 1
         else:
             target = self.depth + 1
@@ -204,6 +204,8 @@ class UndergroundMixin:
             if obj["hp"] <= 0:
                 self.pollute("mine", obj["tx"], obj["ty"])
                 lo, hi = o["drop"]
+                if obj["data"].get("big"):                 # v1.0.0.3.8: büyük cevher 3 kat verir
+                    lo, hi = lo * 3, hi * 3
                 from .v1037.fixes import gem_drop          # v1.0.0.3.7: değerli taşlar ham düşer
                 self.drop_items({gem_drop(ore): self.rng.randint(lo, hi)}, cx, cy)
                 if self.rng.random() < 0.5:
@@ -597,4 +599,4 @@ class UndergroundMixin:
             for x in range(ptx - 10, ptx + 11):
                 o = w.obj_at(x, y)
                 if o and o["kind"] in PORTALS:
-                    self.add_marker(NATURE[o["kind"]]["name"], o["kind"], x, y)
+                    self.add_marker(NATURE[o["kind"]]["name"], o["kind"], o["tx"], o["ty"])   # 2×2: sahibin karosu

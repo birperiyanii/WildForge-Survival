@@ -26,7 +26,8 @@ PACK_ROOT = os.path.join(ROOT, "assets", "packs")
 # v1.0.0.2 görünüm sistemi (kullanıcı kararları): oyun içi doku = tarz × çözünürlük (her biri ayrı paket:
 # <tarz> = 16×16, <tarz>_<n>); arayüz teması ayrı (assets/themes/<tema>); birleşik mod ikisini birden ayarlar.
 # Paketler tools/make_appearance.py ile üretilir (CI'da, depoya eklenmez).
-TEXTURE_STYLES = [("klasik", "Klasik"), ("dogal", "Doğal"), ("gercekci", "Gerçekçi"), ("retro", "Retro"),
+TEXTURE_STYLES = [("yenitarz", "Yeni Tarz"),       # v1.0.0.3.8 (kullanıcı): varsayılan, eşya simgeleri tarzında dünya
+                  ("klasik", "Klasik"), ("dogal", "Doğal"), ("gercekci", "Gerçekçi"), ("retro", "Retro"),
                   ("cizgi", "Çizgi Film"), ("kiyamet", "Kıyamet"), ("pastel", "Pastel"),
                   ("minimalist", "Minimalist"), ("vahsi", "Vahşi"), ("bit8", "8 Bit"),
                   ("gunduz", "Gündüz (açık)"), ("gece", "Gece (koyu)"),
@@ -62,7 +63,7 @@ def pack_dir():
             return d
         base = _PACK.rsplit("_", 1)[0]               # v1.0.0.3.6: Fantezi'nin tek çözünürlüğü var (16)
         d = os.path.join(PACK_ROOT, base)
-        if base == "fantezi" and os.path.isdir(d):
+        if base in ("fantezi", "yenitarz") and os.path.isdir(d):
             return d
     return None
 
@@ -574,4 +575,13 @@ class Sprites:
             return self.tex["bed_v" if obj.get("rot") else "bed"]
         if k == "cave_entrance" and obj["data"].get("v"):
             return self.tex.get("cave_entrance_" + obj["data"]["v"]) or self.tex["cave_entrance"]
+        ob = obj["data"].get("ob")                   # v1.0.0.3.8: cevher kayası bulunduğu biyomun tabanıyla
+        if ob and obj["data"].get("big"):
+            t_ = self.tex.get("big_%s_%s" % (k, ob)) or self.tex.get("big_%s_stone" % k)
+            if t_ is not None:
+                return t_
+        if ob:
+            t_ = self.tex.get("%s_%s" % (k, ob))
+            if t_ is not None:
+                return t_
         return self.tex.get(k) or self.tex["rock"]

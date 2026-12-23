@@ -34,6 +34,24 @@ ENTRANCE_STYLE = {"desert": "sand", "snowy_forest": "snow", "snowy_mountains": "
                   "ashlands": "volcanic", "blossom_valley": "forest", "red_canyon": "sand", "coral_shores": "sand",
                   "deep_mire": "swamp", "forgotten_ruins": "forest", "waterfall_valley": "forest",
                   "starfall_fields": "forest"}
+
+# v1.0.0.3.8 (kullanıcı): mağara/maden girişleri ve büyük cevherler 2×2 karo kaplar. Nesne sahibinin karosu sağ alttadır;
+# kapladığı öbür karolar solu, üstü ve sol üstüdür (çizim orada ortalanır). obj_at bu karolarda da sahibini döndürür.
+BIG_KINDS = frozenset(("cave_entrance", "mine_entrance"))
+MINE_BIOMES = ("rocky_mountains", "snowy_mountains")      # maden girişi doğal olarak bu dağlarda çıkar
+ORE_LIKE = frozenset(["coal_rock", "silver_rock"])        # cevher kayaları (yüzey)
+BIG_ORE_P = 1.0 / 6.0                                     # büyük cevher küçüklerden 5 kat seyrek
+
+
+def ore_base(biome):
+    """Cevher kayasının dibi: bulunduğu yüzey biyomuna en yakın taban (taş, orman, mantar, kum, kar, bataklık,
+    volkan)."""
+    st = ENTRANCE_STYLE.get(biome)
+    return st if st in ("forest", "mushroom", "sand", "snow", "swamp", "volcanic") else "stone"
+
+
+def is_big(o):
+    return o is not None and (o["kind"] in BIG_KINDS or bool(o.get("data", {}).get("big")))
 ENTRANCE_TILES = {GRASS, FOREST, ROCKY, MEADOW, LEAVES, MOSS, SNOW, DUNE, SAND, DRY, MUD, JUNGLE, ASH, BASALT, MYCEL}
 
 BUSH_KINDS = {"bush"} | {k for k, v in NATURE.items() if v["type"] == "bush"}
@@ -791,7 +809,16 @@ class World:
                 if ok:
                     if spaced and self.site_crowded(kind, tx, ty):
                         break
+                    if kind == "cave_entrance" and self.biome_at(tx, ty) in MINE_BIOMES and \
+                            hash2(self.s_cave + 21, tx, ty) < 0.5:
+                        return "mine_entrance"    # v1.0.0.3.8: dağlarda girişlerin yarısı maden girişi
                     return kind
+            if rev >= 8 and tile not in BLOCKING_TILES and self.biome_at(tx, ty) in MINE_BIOMES:
+                nt = self.tile_over.get((tx - 3, ty))       # v1.0.0.3.8: Terk Edilmiş Maden kazı alanının yanında
+                if nt is None:
+                    nt = self.gen_tile(tx - 3, ty)
+                if self.site_at(tx - 3, ty, nt) == "mine" and not (spaced and self.site_crowded("dig_site", tx - 3, ty)):
+                    return "mine_entrance"
             if rev >= 12:                 # v1.0.0.3.6 (rev 12): nadir bitkiler
                 rp = self.rare_plant_at(tx, ty, tile)
                 if rp:
@@ -1081,6 +1108,13 @@ class World:
             obj["data"]["toxic"] = True
         elif obj["kind"] == "cave_entrance" and getattr(self, "depth", 0) == 0:
             obj["data"]["v"] = ENTRANCE_STYLE.get(self.biome_at(obj["tx"], obj["ty"]), "rock")
+        elif obj["kind"].startswith("ore_") or obj["kind"] in ORE_LIKE:
+            # v1.0.0.3.8: cevher kayasının dibi biyoma göre; ~1/6'sı büyük (3 kat cevher, 3 kat vuruş)
+            d = obj["data"]
+            d["ob"] = ore_base(self.biome_at(obj["tx"], obj["ty"])) if getattr(self, "depth", 0) == 0 else "stone"
+            if obj["kind"].startswith("ore_") and hash2(self.s_obj + 31, obj["tx"], obj["ty"]) < BIG_ORE_P:
+                d["big"] = True
+                obj["hp"] = OBJ_SPECS[obj["kind"]]["hp"] * 3
 
     def _new_obj(self, oid, kind, tx, ty):
         return {"id": oid, "kind": kind, "tx": tx, "ty": ty,
@@ -1105,7 +1139,17 @@ class World:
 
     def obj_at(self, tx, ty):
         oid = self.tile_obj.get((tx, ty))
-        return self.objects.get(oid) if oid else None
+        o = self.objects.get(oid) if oid else None
+        if o is not None and is_big(o):
+            return o
+        tob, obs = self.tile_obj, self.objects          # v1.0.0.3.8: 2×2 nesnenin kapladığı karolar
+        for dx, dy in ((1, 0), (0, -1), (1, -1)):
+            oid2 = tob.get((tx + dx, ty + dy))
+            if oid2:
+                o2 = obs.get(oid2)
+                if o2 is not None and is_big(o2):
+                    return o2
+        return o
 
     def floor_at(self, tx, ty):
         oid = self.floors.get((tx, ty))

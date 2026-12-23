@@ -25,7 +25,7 @@ class V1038Shots(autoshot.ShotApp):
         # v1.0.0.3.8: 1.0.0.3.7 tema sistemi (tema + mod) ve doku paketi ortamdan seçilir
         self.set_setting("ui_theme37", os.environ.get("WF_THEME") or "klasik")
         self.set_setting("ui_mode37", os.environ.get("WF_MODE") or "klasik")
-        self.set_setting("texture_pack", os.environ.get("WF_PACK") or "fantezi")
+        self.set_setting("texture_pack", os.environ.get("WF_PACK") or "yenitarz")
         return r
 
     def scenario(self):
@@ -138,27 +138,64 @@ class V1038Shots(autoshot.ShotApp):
                 p.zoom_step(1)
             yield ("map" + sfx, map_marks, 1.2)
             yield (None, close_all, 0.3)
-        if want("cave"):
-            def to_cave():
+        def goto_kind(kinds, dy=-1.6, big=False):
+            def f():
                 g = state["g"]
                 w = g.surface
                 sx, sy = w.spawn_tile
                 hit = None
-                for r in range(4, 400, 3):
+                for r in range(4, 700, 2):
                     for x in range(sx - r, sx + r + 1):
                         for y in (sy - r, sy + r):
-                            if w.gen_object_kind(x, y, w.gen_tile(x, y)) == "cave_entrance":
+                            if w.gen_object_kind(x, y, w.gen_tile(x, y)) in kinds:
+                                if big:
+                                    w.ensure_chunks((x + 0.5) * 32, (y + 0.5) * 32, 1, 3, budget=99)
+                                    o = w.obj_at(x, y)
+                                    if not (o and o["data"].get("big")):
+                                        continue
                                 hit = (x, y)
+                                break
+                        if hit:
+                            break
                     if hit:
                         break
                 ex, ey = hit
-                g.player.x, g.player.y = (ex + 1.5) * 32, (ey - 0.6) * 32
-                g.messages.clear()
-                g.tutorial.step = 99
+                g.player.x, g.player.y = ex * 32, (ey + dy) * 32
                 w.ensure_chunks(g.player.x, g.player.y, 2, 3, budget=99)
                 g.time = 0.45
                 g.player.dir = "up"
-            yield ("cave_entrance" + sfx, to_cave, 2.0)
+                g.messages.clear()
+                g.tutorial.step = 99
+            return f
+        if want("cave"):
+            yield ("cave_entrance" + sfx, goto_kind(("cave_entrance",)), 2.0)
+        if want("mine"):
+            yield ("mine_entrance" + sfx, goto_kind(("mine_entrance",)), 2.0)
+        if want("ore"):
+            def ore_show():
+                """Vitrin: küçük ve büyük cevherler, farklı biyom tabanlarıyla (oyuncunun önüne yerleştirilir)."""
+                g = state["g"]
+                w = g.surface
+                p = g.player
+                tx0, ty0 = int(p.x // 32) - 8, int(p.y // 32) + 3
+                ores = ("coal", "iron_ore", "gold_ore", "ruby", "sapphire", "emerald", "amethyst", "crystal_ore")
+                bases = ("stone", "forest", "sand", "snow", "swamp", "mushroom", "volcanic", "stone")
+                for i, (o, b) in enumerate(zip(ores, bases)):
+                    for big in (False, True):
+                        x, y = tx0 + i * 2 + 1, ty0 - (6 if big else 0)
+                        for xx in range(x - 1, x + 1):
+                            for yy in range(y, y + 2):
+                                ex = w.obj_at(xx, yy)
+                                if ex is not None:
+                                    w.remove_object(ex)
+                        ob = w.place("ore_" + o, x, y)
+                        ob["data"]["ob"] = b
+                        if big:
+                            ob["data"]["big"] = True
+                g.messages.clear()
+                g.tutorial.step = 99
+                p.dir = "up"
+            yield ("ore_small_big" + sfx, ore_show, 2.0)
         if want("layout"):
             def edit_target():
                 gs.edit_layout()

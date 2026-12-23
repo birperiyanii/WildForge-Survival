@@ -33,3 +33,5 @@ def install(Game):
     blocks.install(Game)
     from . import mines
     mines.install(Game)
+    from . import creatures
+    creatures.install(Game)

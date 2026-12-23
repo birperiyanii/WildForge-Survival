@@ -17,6 +17,20 @@
   tundrada ren geyiği, kutup ayısı, İnuksuk; taygada Kanada geyiği ve vaşak; kıyıda yengeç, deniz kaplumbağası,
   martı, deniz kabuğu, mercan; çölde saguaro, kerpiç harabesi, kumtaşı kemer; bataklıkta kunduz ve barajı; bambu.
   Yeni bitki ve yapılar yalnızca ilk kez keşfedilen bölgelerde çıkar; eski bölgeler korunur.
+- Arayüz temaları: 7 tema (Klasik varsayılan, Taş, Ahşap, Parşömen, Koyu fantastik, Kristal buz, Orman), her
+  birinde Klasik / Gündüz / Gece modu; eski görünüm "Peritick" adıyla seçilebilir. 6 gösterge çubuğu stili (varsayılan
+  simge sırası), yeni kalın hatlı can/açlık/su/enerji/mana ve hava baloncuğu ikonları; sağlık durumu düğmesi taşınabilir,
+  boyutlanabilir, simge hâline getirilebilir. Tüm arayüz ikonları ve 756 eşya ikonu yenilendi.
+- Ana menü ortada pencere; sol altta Çıkış, Market, İstatistikler. Duraklatma menüsü orijinal düzeninde temalı.
+  Oynanış Ayarları ve Özelleştirilmiş Dünya ayrı özelliklere döndü (bölümler solda, içerik sağda); Seed satırı yalnız
+  Özelleştirilmiş Dünya'da. Eşya kartı içeriğe göre boyutlanır; ticaret penceresi yeniden düzenlendi.
+- Asa sistemi: 48 büyü asası ve 8 Usta Asa, Asa Tezgâhı; eski asalar Usta Asalara dönüştü.
+- Renkli sıvılar kovayla toplanır ve dökülür (gölet kurma), sıvı karışımı, iksirler, gölet bitkileri, boyama (eşya,
+  yapı, kıyafet), gaz maskesi, gaz bombası, rüzgârla sürüklenen ve sabit gazlar, madende gaz sızıntısı, lav + su = taş
+  ve buhar.
+- Araçlar (tezgâhta, ametistli): Uçan Balon (6x6 depo), Buz Kızağı ve Bataklık Kanosu (4x4), Matkaplı Kazıcı ve Ağaç
+  Biçer (5x5, 3 karo çevrede kırar). Yakıt: odun 5 sn, kömür 20 sn, sarı su 3 dk. Sade araç penceresi.
+- Ekran uyumu: küçük telefon ve tablette arayüz ölçeği ayarlanır, taşan 14 pencere düzeltildi.
 
 ## v1.0.0.3.6 — Sıvılar, biyom ayrıntıları, istasyonların kendi üretimi, PDF eksikleri
 

@@ -34,6 +34,7 @@ SPR = os.path.join(ROOT, "assets", "sprites")
 PACKS = os.path.join(ROOT, "assets", "packs")
 THEMES = os.path.join(ROOT, "assets", "themes")
 DOGAL = os.path.join(PACKS, "dogal")
+YENI = os.path.join(PACKS, "yenitarz")                 # v1.0.0.3.8: onaylı yeni tarz çizimler (kaya, maden, giriş)
 RESOLUTIONS = (8, 16, 32, 48, 64)
 
 NES = ["7c7c7c", "0000fc", "0000bc", "4428bc", "940084", "a80020", "a81000", "881400", "503000", "007800",
@@ -342,7 +343,8 @@ def render_sprite(a, name, style, res):
 def sources(style):
     src = STYLES[style][4]
     out = {}
-    dirs = (SPR,) if src == "base" else (SPR, DOGAL)
+    # v1.0.0.3.8 (kullanıcı): Klasik bugünkü görünümü korur; diğer paketler yeni tarz çizimler üzerine üretilir
+    dirs = (SPR,) if src == "base" else (SPR, DOGAL, YENI)
     for d in dirs:
         for fn in os.listdir(d):
             if fn.endswith(".png") and not fn.startswith(("ui_", "cube_")):

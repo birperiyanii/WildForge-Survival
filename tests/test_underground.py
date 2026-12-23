@@ -516,8 +516,12 @@ class TestGeneral(unittest.TestCase):
         g.use_selected()
         self.assertIn("miner_lantern", g.unlocked)
         g.world.place("workbench", int(g.player.x // TILE) - 1, int(g.player.y // TILE))
-        for rid in ("rail", "minecart", "miner_lantern"):
+        for rid in ("minecart", "miner_lantern"):
             self.assertEqual(g.craft_status(rid), "ok", rid)
+        # v1.0.0.3.8 (kullanıcı "Masadan kaldır"): ray artık Mekanik Atölye'de yapılır
+        self.assertEqual(g.craft_status("rail"), "station")
+        g.world.place("mechanic", int(g.player.x // TILE), int(g.player.y // TILE) - 1)
+        self.assertEqual(g.craft_status("rail"), "ok")
         self.assertTrue(g.craft("torch"))
         fire = g.world.place("campfire", int(g.player.x // TILE) + 1, int(g.player.y // TILE))
         c0 = g.inventory.count("coal")

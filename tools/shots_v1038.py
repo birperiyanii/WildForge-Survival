@@ -268,6 +268,30 @@ class V1038Shots(autoshot.ShotApp):
                                                  "swamp_tree", "jungle_tree")), 2.0)
             yield ("agaclar_2" + sfx, tree_show(("banana_tree", "birch_yellow", "maple_orange", "maple_red",
                                                  "pine_snow", "fir_snow", "small_pine", "giant_mushroom")), 2.0)
+        if want("plants"):
+            def plant_show(kinds):
+                def f():
+                    g = state["g"]
+                    w = g.surface
+                    p = g.player
+                    tx0, ty0 = int(p.x // 32) - 8, int(p.y // 32) - 4
+                    clear_area(w, tx0 - 2, ty0 - 2, tx0 + 20, ty0 + 9)
+                    for i, k in enumerate(kinds):
+                        o_ = w.place(k, tx0 + (i % 9) * 2, ty0 + (i // 9) * 2)
+                        if o_ is not None and k in ("bush", "fruit_bush", "winter_bush"):
+                            o_["state"] = ("berries", "bare", "picked")[i % 3]
+                    g.messages.clear()
+                    p.dir = "down"
+                return f
+            PL_ = ("flower_red", "flower_yellow", "flower_blue", "fern", "reeds", "tall_grass", "mushroom",
+                   "big_leaf", "vine", "lily", "lotus", "moss_patch", "leaf_pile", "golden_leaf_pile", "autumn_flower",
+                   "mountain_flower", "edelweiss", "mountain_grass", "mountain_shrub", "jungle_orchid", "tropical_flower",
+                   "tropical_mushroom", "glow_mushroom", "mushroom_purple", "toxic_shroom", "poison_plant", "swamp_shrub",
+                   "swamp_roots", "cave_roots", "lichen", "dead_bush", "desert_flower", "cactus", "heat_plant",
+                   "ash_plant", "ember_bloom", "volcanic_flower", "sky_bloom", "coconut", "stump", "bush", "fruit_bush",
+                   "winter_bush")
+            yield ("bitkiler_1" + sfx, plant_show(PL_[:27]), 2.0)
+            yield ("bitkiler_2" + sfx, plant_show(PL_[27:]), 2.0)
         if want("layout"):
             def edit_target():
                 gs.edit_layout()

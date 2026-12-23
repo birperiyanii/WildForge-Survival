@@ -101,11 +101,12 @@ class HudExtras:
         self.quest.size = (0.46 * H, 0.068 * H)
         self.quest.pos = (cb.x, self.status.y - self.quest.height - dp(4))
         self.quest.font_scale = ts
-        self.target.size = (0.9 * H, 0.05 * H)
-        self.target.text_size = self.target.size
-        self.target.font_size = 0.032 * H * ts
-        self.target.center_x = W / 2.0
-        self.target.y = H * 0.585                     # oyuncunun başının hemen üstü (mesajlarla çakışmaz)
+        if "target" not in getattr(self.screen, "controls", {}):       # v1.0.0.3.8: yeri tuş yerleşiminde
+            self.target.size = (0.9 * H, 0.05 * H)
+            self.target.text_size = self.target.size
+            self.target.font_size = 0.032 * H * ts
+            self.target.center_x = W / 2.0
+            self.target.y = H * 0.585                 # oyuncunun başının hemen üstü (mesajlarla çakışmaz)
         self.strip.pos = (cb.x, self.quest.y - self.strip.height - dp(4))
         self.tinfo.size = (0.42 * H, 0.11 * H)
         self.tinfo.center_x = W / 2.0
@@ -126,9 +127,11 @@ class HudExtras:
         self.combat.arrange(avoid, floor, top_y=min(getattr(sc, "coord_plate", sc.minimap).y, sc.minimap.y) - dp(6))
         self.combat.opacity = 1 if visible else 0
         self.combat.disabled = not visible
+        hid = sc.hidden_keys() if getattr(sc, "edit", None) is None and hasattr(sc, "hidden_keys") else set()
         for w in (self.status, self.quest, self.target):
-            w.opacity = 1 if visible else 0
-            w.disabled = not visible
+            on = visible and not (w is self.target and "target" in hid)
+            w.opacity = 1 if on else 0
+            w.disabled = not on
         self.update(self.screen.game, force=True)
 
     def update(self, g, force=False):

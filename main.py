@@ -199,6 +199,7 @@ class GameScreen(Screen):
         self.build_bar = BuildBar(self)
         from ui.hud_v1035 import HudExtras            # v1.0.0.3.5: durum simgeleri, görev takibi, hedef bilgisi
         self.hud1035 = HudExtras(self)
+        self.controls["target"] = self.hud1035.target  # v1.0.0.3.8: hedef yazısı tuş yerleşiminde düzenlenir
         root.bind(size=lambda *a: self.relayout())
         Clock.schedule_once(lambda dt: self.relayout(), 0)
 
@@ -357,9 +358,9 @@ class GameScreen(Screen):
                 else:
                     w.size = (bw * H * sc * ui, bh * H * sc * ui)
                 w.center = (cx * W, cy * H)
-                if k == "msg":
+                if k in ("msg", "target"):
                     w.text_size = w.size
-                    w.font_size = max(sp(11), 0.036 * H * sc * ts)
+                    w.font_size = max(sp(11), (0.036 if k == "msg" else 0.032) * H * sc * ts)
                 elif k in ("clock", "coords"):
                     w.font_size = (0.034 if k == "clock" else 0.03) * H * sc * ts * ui
                     if k == "clock":

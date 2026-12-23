@@ -25,15 +25,16 @@ EDIT_NAMES = {"joy": "Hareket", "act": "Vur / Topla", "use": "Kullan", "block": 
               "equip": "Ekipman", "journal": "Günlük", "pause": "Duraklat", "minimap": "Mini harita",
               "coords": "Koordinatlar", "mp": "Çok oyunculu", "clock": "Gün / saat / biyom", "chat": "Sohbet",
               "pets": "Evcil hayvanlar", "stats": "Göstergeler", "creative": "Yaratıcı menü",
-              "buildbar": "İnşa çubuğu", "cond": "Sağlık durumu"}
+              "buildbar": "İnşa çubuğu", "cond": "Sağlık durumu", "target": "Hedef bilgisi"}
 HIDEABLE = ("msg", "pause", "minimap", "coords", "mp", "clock", "chat", "pets", "creative",
-            "hotbar", "act", "stats", "cond")     # v0.4.1: yön çubuğu dışında hepsi
+            "hotbar", "act", "stats", "cond", "target")     # v0.4.1: yön çubuğu dışında hepsi
 BASE_SIZE = {"joy": 0.34, "act": 0.27, "use": 0.185, "block": 0.155, "dodge": 0.155,
              "build": 0.135, "bag": 0.135}       # ekran yüksekliğinin kesri (kare/yuvarlak)
 BOX_SIZE = {"msg": (0.95, 0.14), "equip": (0.25, 0.085), "journal": (0.25, 0.085), "pause": (0.085, 0.085),
             "minimap": (0.3, 0.3), "coords": (0.27, 0.058), "mp": (0.5, 0.075), "clock": (0.34, 0.105),
             "chat": (0.1, 0.1), "pets": (0.1, 0.1), "creative": (0.1, 0.1),
-            "cond": (0.26, 0.04875)}   # v1.0.0.3.7: sağlık durumu düğmesi göstergelerden ayrı   # (genişlik, yükseklik), yükseklik biriminde
+            "cond": (0.26, 0.04875),
+            "target": (0.9, 0.05)}     # v1.0.0.3.8 (cihaz notu): ortadaki hedef yazısı taşınır, boyutlanır, gizlenir   # v1.0.0.3.7: sağlık durumu düğmesi göstergelerden ayrı   # (genişlik, yükseklik), yükseklik biriminde
 HOTBAR_N = 9
 
 
@@ -82,6 +83,7 @@ def default_layout(W, H, left=False):
         put(k, x - w / 2, H - m - bh / 2)
         x -= w + 0.01 * h
     put("chat", x - 0.05 * h, H - m - 0.05 * h)
+    put("target", W / 2.0, H * 0.585 + BOX_SIZE["target"][1] * h / 2)    # oyuncunun başının hemen üstü
     cw, ch = BOX_SIZE["clock"][0] * h, BOX_SIZE["clock"][1] * h
     put("clock", W - m - mm - 0.012 * h - cw / 2, H - m - bh - 0.012 * h - ch / 2)
     put("mp", m + BOX_SIZE["mp"][0] * h / 2, H - 0.43 * h)

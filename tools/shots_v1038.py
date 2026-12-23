@@ -159,6 +159,13 @@ class V1038Shots(autoshot.ShotApp):
                 g.time = 0.45
                 g.player.dir = "up"
             yield ("cave_entrance" + sfx, to_cave, 2.0)
+        if want("layout"):
+            def edit_target():
+                gs.edit_layout()
+                gs.edit.sel = "target"
+                gs.edit._sync()
+            yield ("layout_target" + sfx, edit_target, 1.0)
+            yield (None, lambda: gs.edit._done(False) if gs.edit else None, 0.4)
         if want("pause"):
             yield ("pause" + sfx, lambda: gs.open_panel(main.PauseMenu(gs)), 1.0)
             yield (None, close_all, 0.3)

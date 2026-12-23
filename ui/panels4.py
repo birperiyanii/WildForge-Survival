@@ -607,6 +607,13 @@ class PetsPanel(BasePanel):
         b = flat_button("Yeniden Adlandır", style="wood", size_hint_y=None, height=dp(42), font_size=sp(13))
         b.bind(on_release=lambda *x: self._mode("rename"))
         grid.add_widget(b)
+        # v1.0.0.3.8 (kullanıcı): sahiplikten çıkarma; yanlışlıkla basılmasın diye ikinci dokunuşta onaylanır
+        conf = getattr(self, "_rel_confirm", None) is a
+        b = flat_button("Emin misin? Dokun: Bırak" if conf else "Sahiplikten Çık", style="red",
+                        size_hint_y=None, height=dp(42), font_size=sp(13))
+        b.bind(on_release=lambda *x, aa=a: self._release(aa))
+        grid.add_widget(b)
+        self.btn_release = b
         sv = ScrollView()
         sv.add_widget(grid)
         row.add_widget(sv)
@@ -614,6 +621,21 @@ class PetsPanel(BasePanel):
 
     def _mode(self, m):
         self.mode = m
+        self.refresh()
+
+    def _release(self, a):
+        if getattr(self, "_rel_confirm", None) is not a:
+            self._rel_confirm = a
+            self.refresh()
+            return
+        self._rel_confirm = None
+        if self.game.release_pet(a):
+            self.sel = None
+            pets = self.game.all_pets()
+            if not pets:
+                self.dismiss()
+                return
+            self.sel = pets[0]
         self.refresh()
 
     def _bars(self, bars=True):

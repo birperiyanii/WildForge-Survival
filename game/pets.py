@@ -237,6 +237,43 @@ class PetMixin:
         self.sound("pet")
         return a
 
+    def release_pet(self, a):
+        """v1.0.0.3.8 (kullanıcı): evcil hayvanı sahiplikten çıkar. Çantasındaki ve aksesuarlarındaki eşyalar sana
+        geri döner (sığmayan yere bırakılır); hayvan yabani hayatına döner, sana saldırmaz."""
+        if a is None or not a.pet:
+            return False
+        if self.mount == a.uid:
+            self.dismount()
+        p = self.player
+        back = {}
+        for sl in a.pet.get("pack") or []:
+            if sl:
+                back[sl[0]] = back.get(sl[0], 0) + sl[1]
+        for it in (a.pet.get("gear") or {}).values():
+            if it:
+                iid = it[0] if isinstance(it, (list, tuple)) else it
+                back[iid] = back.get(iid, 0) + 1
+        rest = {}
+        for iid, n in back.items():
+            left = self.inventory.add(iid, n)
+            if left:
+                rest[iid] = left
+        if rest:
+            self.drop_items(rest, p.x, p.y)
+        name = a.pet["name"]
+        if a in self.pet_store:
+            self.pet_store.remove(a)
+            a.x, a.y = p.x + 24, p.y
+            self.animals.animals.append(a)
+        a.pet = None
+        a.trust = True                      # eski dostun sana saldırmaz ve senden kaçmaz
+        a.keep = False
+        a.goal = None
+        a.state = "idle"
+        self.msg("%s artık özgür. Eşyaları sana geri verildi." % name, 3)
+        self.sound("pet")
+        return True
+
     def _feed_pet(self, a, slot_idx, item):
         e = eco(a.kind)
         if item not in pet_foods(a.kind) and item not in (e["breed"] or []):

@@ -25,16 +25,17 @@ EDIT_NAMES = {"joy": "Hareket", "act": "Vur / Topla", "use": "Kullan", "block": 
               "equip": "Ekipman", "journal": "Günlük", "pause": "Duraklat", "minimap": "Mini harita",
               "coords": "Koordinatlar", "mp": "Çok oyunculu", "clock": "Gün / saat / biyom", "chat": "Sohbet",
               "pets": "Evcil hayvanlar", "stats": "Göstergeler", "creative": "Yaratıcı menü",
-              "buildbar": "İnşa çubuğu", "cond": "Sağlık durumu", "target": "Hedef bilgisi"}
+              "buildbar": "İnşa çubuğu", "cond": "Sağlık durumu", "target": "Hedef bilgisi",
+              "quest": "Köy görevleri"}
 HIDEABLE = ("msg", "pause", "minimap", "coords", "mp", "clock", "chat", "pets", "creative",
-            "hotbar", "act", "stats", "cond", "target")     # v0.4.1: yön çubuğu dışında hepsi
+            "hotbar", "act", "stats", "cond", "target", "quest")     # v0.4.1: yön çubuğu dışında hepsi
 BASE_SIZE = {"joy": 0.34, "act": 0.27, "use": 0.185, "block": 0.155, "dodge": 0.155,
              "build": 0.135, "bag": 0.135}       # ekran yüksekliğinin kesri (kare/yuvarlak)
 BOX_SIZE = {"msg": (0.95, 0.14), "equip": (0.25, 0.085), "journal": (0.25, 0.085), "pause": (0.085, 0.085),
             "minimap": (0.3, 0.3), "coords": (0.27, 0.058), "mp": (0.5, 0.075), "clock": (0.34, 0.105),
             "chat": (0.1, 0.1), "pets": (0.1, 0.1), "creative": (0.1, 0.1),
             "cond": (0.26, 0.04875),
-            "target": (0.9, 0.05)}     # v1.0.0.3.8 (cihaz notu): ortadaki hedef yazısı taşınır, boyutlanır, gizlenir   # v1.0.0.3.7: sağlık durumu düğmesi göstergelerden ayrı   # (genişlik, yükseklik), yükseklik biriminde
+            "target": (0.9, 0.05), "quest": (0.46, 0.068)}     # v1.0.0.3.8 (cihaz notu): ortadaki hedef yazısı taşınır, boyutlanır, gizlenir   # v1.0.0.3.7: sağlık durumu düğmesi göstergelerden ayrı   # (genişlik, yükseklik), yükseklik biriminde
 HOTBAR_N = 9
 
 
@@ -94,6 +95,8 @@ def default_layout(W, H, left=False):
     put("buildbar", W / 2.0, 0.012 * h + bar_base(W, H)[1] / 2.0)
     put("stats", m + 0.26 * 0.65 * h, H - m - 0.1275 * 0.65 * h)
     put("cond", m + 0.13 * h, H - m - 0.306 * 0.65 * h - 0.052 * h + 0.024 * h)   # göstergelerin hemen altı
+    # v1.0.0.3.8 (kullanıcı): köy görevleri sağlık durumundan ayrı, kendi yeri ve boyutu var (varsayılan: altında)
+    put("quest", m + 0.23 * h, H - m - 0.306 * 0.65 * h - 0.052 * h - 0.07 * h - 0.06 * h)
     if left:                                   # sol el: yatay ayna (yalnızca alt kontroller)
         for k in ("act", "use", "block", "dodge", "joy"):
             L[k][0] = 1 - L[k][0]
@@ -570,11 +573,13 @@ class LayoutEditor(FloatLayout):
             c, ln = outline_rect(m, (1, 0.85, 0.3, 0.9))
             self.marks[k] = (m, c)
             self.add_widget(m)
-        bar = BoxLayout(size_hint=(None, None), size=(dp(620), dp(52)), spacing=dp(6),
-                        pos_hint={"center_x": 0.5, "center_y": 0.56})
-        self.info = Label(text="Bir tuşu sürükle", size_hint=(None, None), size=(dp(560), dp(30)), bold=True,
-                          pos_hint={"center_x": 0.5, "center_y": 0.66}, color=CREAM, outline_width=2,
-                          outline_color=(0, 0, 0, 1))
+        # v1.0.0.3.8 (kullanıcı): araç düğmeleri ekranı kaplamasın: küçük tek sıra, üstte ortada; seçili öğe
+        # sıranın altında kalırsa sıra ekranın alt yarısına geçer
+        bar = BoxLayout(size_hint=(None, None), size=(dp(468), dp(34)), spacing=dp(4),
+                        pos_hint={"center_x": 0.5, "top": 0.985})
+        self.info = Label(text="Bir tuşu sürükle", size_hint=(None, None), size=(dp(520), dp(22)), bold=True,
+                          font_size=sp(13), pos_hint={"center_x": 0.5, "top": 0.985 - 0.075}, color=CREAM,
+                          outline_width=2, outline_color=(0, 0, 0, 1))
         self.add_widget(self.info)
         for txt, fn, kind in (("Gizle/Göster", lambda *a: self._toggle_hidden(), "wood"),
                               ("Küçült", lambda *a: self._scale(0.9), "wood"),
@@ -583,10 +588,12 @@ class LayoutEditor(FloatLayout):
                               ("Kaydet", lambda *a: self._done(True), "green"),
                               ("Vazgeç", lambda *a: self._done(False), "wood")):
             b = IconButton("", txt, kind=kind)
+            b.font_scale = 0.75
             b.bind(on_release=fn)
             bar.add_widget(b)
         self.add_widget(bar)
         self.bar = bar
+        self._bar_top = True
         Clock.schedule_once(lambda dt: self._sync(), 0)
 
     def _sync(self):
@@ -601,10 +608,25 @@ class LayoutEditor(FloatLayout):
             hidden = k in self.screen.user_hidden()
             w.opacity = 0.3 if hidden else 1.0           # düzenleyicide gizli öğe soluk görünür
             c.rgba = (0.4, 1, 0.4, 1) if k == self.sel else ((1, 0.35, 0.3, 0.9) if hidden else (1, 0.85, 0.3, 0.9))
+        self._place_bar()
         self.info.text = ("Seçili: %s  ·  ölçek %%%d%s" % (EDIT_NAMES[self.sel], self.layout[self.sel][2] * 100,
                                                          "  ·  GİZLİ (oyunda görünmez)" if self.sel in
                                                          self.screen.user_hidden() else "")
                           if self.sel else "Bir öğeyi sürükle; seçip Büyüt/Küçült ya da Gizle/Göster")
+
+    def _place_bar(self):
+        """Seçili öğe üstteki araç sırasının altında kalıyorsa sıra ekranın alt yarısına geçer (ve tersi)."""
+        if self.sel is None or self._drag is not None:
+            return
+        m = self.marks[self.sel][0]
+        H = self.height or 1
+        top_zone = m.top > H * 0.80
+        want_top = not top_zone
+        if want_top != self._bar_top:
+            self._bar_top = want_top
+            t = 0.985 if want_top else 0.36
+            self.bar.pos_hint = {"center_x": 0.5, "top": t}
+            self.info.pos_hint = {"center_x": 0.5, "top": t - 0.075}
 
     def on_touch_down(self, t):
         if self.bar.collide_point(*t.pos):

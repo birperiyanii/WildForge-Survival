@@ -255,6 +255,32 @@ class V1038Shots(autoshot.ShotApp):
             yield (None, close_all, 0.3)
         for extra in getattr(self, "extra_steps", lambda s: ())(state):
             yield extra
+        if want("layout38"):
+            def edit_sel(k):
+                def f():
+                    if gs.edit is None:
+                        gs.edit_layout()
+                    gs.edit.sel = k
+                    gs.edit._sync()
+                return f
+            yield ("editor_quest" + sfx, edit_sel("quest"), 1.0)
+            yield ("editor_stats" + sfx, edit_sel("stats"), 1.0)
+            yield ("editor_cond" + sfx, edit_sel("cond"), 1.0)
+            yield (None, lambda: gs.edit._done(False) if gs.edit else None, 0.4)
+        if want("pets38"):
+            def pet_open():
+                g = state["g"]
+                a = next((x for x in g.animals.animals if x.spec.get("ai") not in ("predator",)), None)
+                if a is None:
+                    return
+                g.make_pet(a)
+                from ui.panels4 import PetsPanel
+                gs.open_panel(PetsPanel(gs))
+            yield ("pets_panel" + sfx, pet_open, 1.2)
+            yield ("pets_release_confirm" + sfx, lambda: gs.panel.btn_release.dispatch("on_release"), 0.8)
+            yield ("pets_released" + sfx, lambda: gs.panel.btn_release.dispatch("on_release")
+                   if gs.panel is not None and hasattr(gs.panel, "btn_release") else None, 0.8)
+            yield (None, close_all, 0.3)
         if want("cheats38"):
             def new_world_opts(opts):
                 def f():

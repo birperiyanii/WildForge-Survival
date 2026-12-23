@@ -200,6 +200,7 @@ class GameScreen(Screen):
         from ui.hud_v1035 import HudExtras            # v1.0.0.3.5: durum simgeleri, görev takibi, hedef bilgisi
         self.hud1035 = HudExtras(self)
         self.controls["target"] = self.hud1035.target  # v1.0.0.3.8: hedef yazısı tuş yerleşiminde düzenlenir
+        self.controls["quest"] = self.hud1035.quest    # v1.0.0.3.8: köy görevleri sağlık durumundan ayrı
         root.bind(size=lambda *a: self.relayout())
         Clock.schedule_once(lambda dt: self.relayout(), 0)
 
@@ -338,7 +339,7 @@ class GameScreen(Screen):
                 continue
             if k == "cond":                                 # v1.0.0.3.7: ayrı, taşınır, simge durumuna küçülür
                 bw, bh = BOX_SIZE[k]
-                mini = bool(self.app.settings.get("cond_min", False)) and self.edit is None
+                mini = bool(self.app.settings.get("cond_min", False))     # v1.0.0.3.8: düzenleyicide de simge
                 hh = bh * H * sc * ui
                 w.size = (hh * 1.25, hh * 1.25) if mini else (bw * H * sc * ui, hh)
                 w.center = (cx * W, cy * H)
@@ -362,6 +363,8 @@ class GameScreen(Screen):
                 else:
                     w.size = (bw * H * sc * ui, bh * H * sc * ui)
                 w.center = (cx * W, cy * H)
+                if k == "quest":
+                    w.font_scale = ts
                 if k in ("msg", "target"):
                     w.text_size = w.size
                     w.font_size = max(sp(11), (0.036 if k == "msg" else 0.032) * H * sc * ts)

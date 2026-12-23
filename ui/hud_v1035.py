@@ -98,16 +98,18 @@ class HudExtras:
         h = 0.07 * H
         self.status.size = (0.5 * H, h)
         self.status.pos = (cb.x, cb.y - h - dp(4))
-        self.quest.size = (0.46 * H, 0.068 * H)
-        self.quest.pos = (cb.x, self.status.y - self.quest.height - dp(4))
-        self.quest.font_scale = ts
+        own_q = "quest" in getattr(self.screen, "controls", {})        # v1.0.0.3.8: yeri tuş yerleşiminde
+        if not own_q:
+            self.quest.size = (0.46 * H, 0.068 * H)
+            self.quest.pos = (cb.x, self.status.y - self.quest.height - dp(4))
+            self.quest.font_scale = ts
         if "target" not in getattr(self.screen, "controls", {}):       # v1.0.0.3.8: yeri tuş yerleşiminde
             self.target.size = (0.9 * H, 0.05 * H)
             self.target.text_size = self.target.size
             self.target.font_size = 0.032 * H * ts
             self.target.center_x = W / 2.0
             self.target.y = H * 0.585                 # oyuncunun başının hemen üstü (mesajlarla çakışmaz)
-        self.strip.pos = (cb.x, self.quest.y - self.strip.height - dp(4))
+        self.strip.pos = (cb.x, (self.quest.y if not own_q else self.status.y) - self.strip.height - dp(4))
         self.tinfo.size = (0.42 * H, 0.11 * H)
         self.tinfo.center_x = W / 2.0
         self.tinfo.y = H * 0.80 - self.tinfo.height * 0.5
@@ -129,7 +131,7 @@ class HudExtras:
         self.combat.disabled = not visible
         hid = sc.hidden_keys() if getattr(sc, "edit", None) is None and hasattr(sc, "hidden_keys") else set()
         for w in (self.status, self.quest, self.target):
-            on = visible and not (w is self.target and "target" in hid)
+            on = visible and not (w is self.target and "target" in hid) and not (w is self.quest and "quest" in hid)
             w.opacity = 1 if on else 0
             w.disabled = not on
         self.update(self.screen.game, force=True)
@@ -142,9 +144,17 @@ class HudExtras:
             return
         self.status.set_items(status_items(g))
         q = quest_line(g)
+        sc = self.screen
+        editing = getattr(sc, "edit", None) is not None
+        hid = sc.hidden_keys() if not editing and hasattr(sc, "hidden_keys") else set()
+        if editing and not q:
+            q = "Köy görevleri"                       # düzenleyicide yeri görünsün
         self.quest.text = q or ""
-        self.quest.opacity = (1 if q else 0) if self.screen.cond_btn.opacity > 0 else 0
-        self.quest.disabled = not q
+        if not editing:
+            on = bool(q) and "quest" not in hid and sc.cond_btn.opacity > 0 or (bool(q) and "quest" not in hid and
+                                                                               "cond" in hid)
+            self.quest.opacity = 1 if on else 0
+            self.quest.disabled = not on
         locked = hasattr(g, "target_info") and g.target_info()
         self.target.text = "" if locked else (target_line(g) or "")      # kilitli hedefi TargetInfo gösterir
 

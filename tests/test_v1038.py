@@ -2,6 +2,8 @@
 import os
 import sys
 import unittest
+import importlib.util as _ilu
+HAS_KIVY = _ilu.find_spec("kivy") is not None     # CI'nin test işinde Kivy yok: arayüz yardımcı testleri orada atlanır
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 os.environ.setdefault("KIVY_NO_ARGS", "1")
@@ -54,6 +56,7 @@ class CustomColors(unittest.TestCase):
         self.assertEqual(p.look["hair_c_rgb"], "")
 
 
+@unittest.skipUnless(HAS_KIVY, "Kivy yok")
 class PickerHelpers(unittest.TestCase):
     def test_hex_roundtrip(self):
         from ui.colorpicker import to_hex, from_hex
@@ -73,6 +76,7 @@ class PickerHelpers(unittest.TestCase):
         self.assertGreater(len(cells), 250)
 
 
+@unittest.skipUnless(HAS_KIVY, "Kivy yok")
 class ThemeColors(unittest.TestCase):
     def test_solve(self):
         from ui.uicolors import _solve

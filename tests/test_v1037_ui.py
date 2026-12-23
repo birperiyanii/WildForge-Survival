@@ -2,6 +2,8 @@
 import json
 import os
 import unittest
+import importlib.util as _ilu
+HAS_KIVY = _ilu.find_spec("kivy") is not None     # CI'nin test işinde Kivy yok: arayüz yardımcı testleri orada atlanır
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -28,6 +30,7 @@ class ThemeTests(unittest.TestCase):
             self.assertNotEqual(day["fr"], day["inner"])       # katmanlar ayırt edilir
             self.assertNotEqual(night["fr"], night["inner"])
 
+    @unittest.skipUnless(HAS_KIVY, "Kivy yok")
     def test_bar_styles(self):
         from ui.v1037_bars import BAR_STYLES
         self.assertEqual(len(BAR_STYLES), 6)

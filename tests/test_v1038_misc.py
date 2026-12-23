@@ -3,6 +3,8 @@
 import os
 import sys
 import unittest
+import importlib.util as _ilu
+HAS_KIVY = _ilu.find_spec("kivy") is not None     # CI'nin test işinde Kivy yok: arayüz yardımcı testleri orada atlanır
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
@@ -26,6 +28,7 @@ class Misc38(unittest.TestCase):
         self.assertIsNone(a.pet)
         self.assertEqual(g.inventory.count("stone"), n0 + 3)
 
+    @unittest.skipUnless(HAS_KIVY, "Kivy yok")
     def test_quest_layout_key(self):
         from ui.hud2 import BOX_SIZE, HIDEABLE, EDIT_NAMES, default_layout
         self.assertIn("quest", BOX_SIZE)

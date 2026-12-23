@@ -31,3 +31,5 @@ def install(Game):
     zones.install(Game)
     from . import blocks
     blocks.install(Game)
+    from . import mines
+    mines.install(Game)

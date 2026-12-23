@@ -17,6 +17,11 @@ import random
 from ..config import TILE
 from ..items import ITEMS
 
+# v1.0.0.3.8: kayıp yadigâr görevi eşyası artık baştan kayıtlı (eskiden görev çıkınca "quest" gibi tanımsız bir
+# kategoriyle ekleniyordu; testler sıraya göre kırılıyordu). İkonu onaylı 16x16 tarzında: icon_heirloom.png.
+ITEMS.setdefault("heirloom", {"name": "Aile Yadigârı", "cat": "other", "stack": 1, "quest_item": True,
+                              "desc": "Bir yerleşimin kayıp yadigârı. Sahibine geri götür."})
+
 # --------------------------------------------------------------------------------------------- kademeler
 TIERS = {1: "Kamp", 2: "Küçük Yerleşim", 3: "Köy", 4: "Gelişmiş Köy", 5: "Kasaba", 6: "Büyük Yerleşim"}
 # kademe -> koşullar (konut kapasitesi, yerleşik, üretim yapısı, gerekli yapılar, güvenlik, depo eşyası, itibar)
@@ -1301,9 +1306,6 @@ class SettlementMixin:
             d = rng.uniform(14, 30)
             tx, ty = int(rec["cx"] + math.cos(a) * d), int(rec["cy"] + math.sin(a) * d)
             if not self.world.tile_blocked(tx, ty):
-                if "heirloom" not in ITEMS:
-                    ITEMS["heirloom"] = {"name": "Aile Yadigârı", "cat": "quest", "stack": 1, "quest_item": True,
-                                         "desc": "Bir yerleşimin kayıp yadigârı. Sahibine geri götür."}
                 self.world.spawn_drop(["heirloom", 1], (tx + 0.5) * TILE, (ty + 0.5) * TILE)
                 req["x"], req["y"] = tx, ty
                 return

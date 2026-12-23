@@ -51,7 +51,8 @@ def ore_base(biome):
 
 
 def is_big(o):
-    return o is not None and (o["kind"] in BIG_KINDS or bool(o.get("data", {}).get("big")))
+    """2×2 karo kaplayan nesne (mağara ve maden girişi). Büyük cevher Büyük kaya gibi tek karodur (kullanıcı)."""
+    return o is not None and o["kind"] in BIG_KINDS
 ENTRANCE_TILES = {GRASS, FOREST, ROCKY, MEADOW, LEAVES, MOSS, SNOW, DUNE, SAND, DRY, MUD, JUNGLE, ASH, BASALT, MYCEL}
 
 BUSH_KINDS = {"bush"} | {k for k, v in NATURE.items() if v["type"] == "bush"}
@@ -1107,7 +1108,9 @@ class World:
         if obj["kind"] == "mushroom" and hash2(self.s_obj + 5, obj["tx"], obj["ty"]) < 0.25:
             obj["data"]["toxic"] = True
         elif obj["kind"] == "cave_entrance" and getattr(self, "depth", 0) == 0:
-            obj["data"]["v"] = ENTRANCE_STYLE.get(self.biome_at(obj["tx"], obj["ty"]), "rock")
+            bm_ = self.biome_at(obj["tx"], obj["ty"])
+            obj["data"]["v"] = ENTRANCE_STYLE.get(bm_, "rock")
+            obj["data"]["b"] = bm_                   # v1.0.0.3.8: her biyomun kendi girişi (Yeni Tarz)
         elif obj["kind"].startswith("ore_") or obj["kind"] in ORE_LIKE:
             # v1.0.0.3.8: cevher kayasının dibi biyoma göre; ~1/6'sı büyük (3 kat cevher, 3 kat vuruş)
             d = obj["data"]

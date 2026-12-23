@@ -138,6 +138,13 @@ class V1038Shots(autoshot.ShotApp):
                 p.zoom_step(1)
             yield ("map" + sfx, map_marks, 1.2)
             yield (None, close_all, 0.3)
+        def clear_area(w, x0, y0, x1, y1):
+            for xx in range(x0, x1 + 1):
+                for yy in range(y0, y1 + 1):
+                    ex = w.obj_at(xx, yy)
+                    if ex is not None:
+                        w.remove_object(ex)
+
         def goto_kind(kinds, dy=-1.6, big=False):
             def f():
                 g = state["g"]
@@ -196,6 +203,43 @@ class V1038Shots(autoshot.ShotApp):
                 g.tutorial.step = 99
                 p.dir = "up"
             yield ("ore_small_big" + sfx, ore_show, 2.0)
+
+            def size_show():
+                """Boy karşılaştırması: Büyük kaya, büyük cevher, kaya, küçük cevher (yan yana)."""
+                g = state["g"]
+                w = g.surface
+                p = g.player
+                tx0, ty0 = int(p.x // 32) - 7, int(p.y // 32) + 2
+                clear_area(w, tx0 - 1, ty0 - 1, tx0 + 15, ty0 + 2)
+                row = (("boulder", None), ("ore_ruby", True), ("rock", None), ("ore_ruby", False),
+                       ("boulder", None), ("ore_iron_ore", True), ("rock", None), ("ore_iron_ore", False))
+                for i, (k, big) in enumerate(row):
+                    ob = w.place(k, tx0 + i * 2, ty0)
+                    if big is not None:
+                        ob["data"]["ob"] = "stone"
+                        ob["data"]["big"] = big
+                g.messages.clear()
+                g.tutorial.step = 99
+                p.dir = "up"
+            yield ("ore_size" + sfx, size_show, 2.0)
+        if want("biomecave"):
+            def cave_show(biomes):
+                def f():
+                    g = state["g"]
+                    w = g.surface
+                    p = g.player
+                    tx0, ty0 = int(p.x // 32) - 7, int(p.y // 32) + 1
+                    clear_area(w, tx0 - 3, ty0 - 2, tx0 + 22, ty0 + 3)
+                    for i, b in enumerate(biomes):
+                        ob = w.place("cave_entrance", tx0 + i * 4 + 1, ty0)
+                        ob["data"]["b"] = b
+                        ob["data"]["v"] = "forest"
+                    g.messages.clear()
+                    g.tutorial.step = 99
+                    p.dir = "down"
+                return f
+            yield ("caves_1" + sfx, cave_show(("desert", "snowy_forest", "volcanic", "mushroom_forest")), 2.0)
+            yield ("caves_2" + sfx, cave_show(("tropical_forest", "swamp", "forgotten_ruins", "coral_shores")), 2.0)
         if want("layout"):
             def edit_target():
                 gs.edit_layout()

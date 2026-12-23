@@ -986,7 +986,7 @@ class WorldView(Widget):
             flip = k in FLIP_ROTATABLE and obj.get("rot", 0) == 1
             d_ = obj.get("data") or {}
             # v1.0.0.3.8: büyük cevherin kendi çizimi olmayan pakette (Klasik vb.) küçük çizim büyütülür
-            sc_ = 1.6 if d_.get("big") and tex.width / self.sprites.hd.get(id(tex), 1) < 40 else 1.0
+            sc_ = 1.35 if d_.get("big") and self.sprites.tex.get("big_%s_stone" % k) is None else 1.0
             self._put(pool, tex, cx, by + 2, rgba, lift=0, flip=flip, scale=sc_)
             if d_.get("q") or d_.get("out"):              # v1.0.0.3.6 istasyonun kendi üretimi: durum işareti
                 self._draw_station_state(pool, obj, cx, by)

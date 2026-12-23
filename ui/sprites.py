@@ -574,7 +574,9 @@ class Sprites:
         if k == "bed":
             return self.tex["bed_v" if obj.get("rot") else "bed"]
         if k == "cave_entrance" and obj["data"].get("v"):
-            return self.tex.get("cave_entrance_" + obj["data"]["v"]) or self.tex["cave_entrance"]
+            d_ = obj["data"]
+            return (self.tex.get("cave_entrance_" + d_.get("b", "-")) or self.tex.get("cave_entrance_" + d_["v"])
+                    or self.tex["cave_entrance"])
         ob = obj["data"].get("ob")                   # v1.0.0.3.8: cevher kayası bulunduğu biyomun tabanıyla
         if ob and obj["data"].get("big"):
             t_ = self.tex.get("big_%s_%s" % (k, ob)) or self.tex.get("big_%s_stone" % k)

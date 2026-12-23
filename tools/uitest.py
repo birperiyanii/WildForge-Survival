@@ -3672,10 +3672,10 @@ class Tester(main.WildForgeApp):
                 g.update_crafting(0.1)
             yield 0.5
             self.ok("İş bitti, oyuncu masanın yanında > ürün doğrudan çantada", inv.count("bug_net") == 1)
-            yield from self.T(br.btn_make)
-            yield 0.4
             hx, hy = p.x, p.y
-            p.x += 12 * TILE                       # oyuncu uzakta: ürün masanın çıktısında bekler
+            yield from self.T(br.btn_make)
+            p.x += 12 * TILE                       # oyuncu uzakta: ürün masanın çıktısında bekler (dokunur dokunmaz
+            yield 0.4                              # uzaklaşır; yavaş makinede iş beklerken bitip çantaya düşmesin)
             for _ in range(40):
                 g.update_crafting(0.1)
             p.x, p.y = hx, hy

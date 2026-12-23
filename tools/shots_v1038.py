@@ -303,6 +303,35 @@ class V1038Shots(autoshot.ShotApp):
             yield ("pets_released" + sfx, lambda: gs.panel.btn_release.dispatch("on_release")
                    if gs.panel is not None and hasattr(gs.panel, "btn_release") else None, 0.8)
             yield (None, close_all, 0.3)
+        if want("win38"):
+            from ui.journal import JournalPanel
+            from ui.healthui import HealthPanel
+            from ui.craftpanel import CraftPanel
+            for nm_, cls_ in (("win_journal", JournalPanel), ("win_health", HealthPanel), ("win_craft", CraftPanel)):
+                yield (nm_ + sfx, lambda c_=cls_: gs.open_panel(c_(gs)), 1.2)
+                yield (None, close_all, 0.4)
+            yield ("win_pause" + sfx, lambda: gs.open_panel(main.PauseMenu(gs)), 1.0)
+            yield (None, close_all, 0.4)
+        if want("craftside"):
+            from ui.craftpanel import CraftPanel as _CP
+            yield ("craft_ust" + sfx, lambda: gs.open_panel(_CP(gs)), 1.2)
+            yield (None, close_all, 0.4)
+
+            def side():
+                _CP.SIDE_TABS = True
+                gs.open_panel(_CP(gs))
+            yield ("craft_sol" + sfx, side, 1.2)
+            yield (None, lambda: (setattr(_CP, "SIDE_TABS", False), close_all()), 0.4)
+
+            def st_side():
+                _CP.SIDE_TABS = True
+                g_ = state["g"]
+                o_ = g_.world.place("workbench", int(g_.player.x // 32) + 1, int(g_.player.y // 32))
+                gs.open_panel(_CP(gs, station="workbench"))
+            yield ("craft_istasyon_sol" + sfx, st_side, 1.2)
+            yield (None, lambda: (setattr(_CP, "SIDE_TABS", False), close_all()), 0.4)
+            yield ("craft_istasyon_ust" + sfx, lambda: gs.open_panel(_CP(gs, station="workbench")), 1.2)
+            yield (None, close_all, 0.4)
         if want("tutback"):
             def tb1():
                 self.settings["tut_asked"] = False

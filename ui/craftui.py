@@ -154,6 +154,17 @@ class IconTab(ButtonBehavior, Widget):
 
     def _lay(self, *a):
         self._bg.pos, self._bg.size = self.pos, self.size
+        if getattr(self, "side", False):                 # v1.0.0.3.8 sol sütun: simge solda, yazı sağında
+            s = min(self.height * 0.62, dp(30))
+            self._ic.size = (s, s)
+            self._ic.pos = (self.x + s * 0.35, self.center_y - s / 2)
+            self.lbl.pos = (self.x + s * 1.6, self.y)
+            self.lbl.size = (self.width - s * 1.8, self.height)
+            self.lbl.halign = "left"
+            self.lbl.text_size = self.lbl.size
+            fs = getattr(self, "fs", None)
+            self.lbl.font_size = fs if fs else sp(13)
+            return
         s = min(self.height * 0.42, self.width * 0.5, dp(26))
         self._ic.size = (s, s)
         self._ic.pos = (self.center_x - s / 2, self.top - s - dp(5))

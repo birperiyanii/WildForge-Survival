@@ -19,6 +19,7 @@ class CraftPanel(RefPanel):
     REF_W, REF_H = 1280.0, 800.0
     DW, DH = 1170.0, 707.0
     FORGE = ("anvil", "leather_bench", "crystal_table")
+    SIDE_TABS = False          # v1.0.0.3.8 örnek: kategoriler solda (kullanıcı seçimini bekliyor)
 
     def __init__(self, screen, station=None, **kw):
         super().__init__(screen, **kw)
@@ -57,10 +58,19 @@ class CraftPanel(RefPanel):
                 w.parent.remove_widget(w)
             w.size_hint = (None, None)
         n = len(cats)
-        tw_ = min(1096, n * 62 + 8)
-        put(b._tabs, (37 + (1096 - tw_) / 2.0, 80, tw_, 75))
-        put(b._lbox, (45, 168, 535, 512))
-        put(b._dbox, (600, 168, 262, 512))
+        if self.SIDE_TABS:
+            b._tabs.rows, b._tabs.cols = None, 1
+            th_ = min(46.0, (600.0 - (n - 1) * 3) / max(1, n))
+            for t_ in b.tabs.values():
+                t_.side = True
+            put(b._tabs, (45, 80, 168, n * th_ + (n - 1) * 3))
+            put(b._lbox, (226, 80, 380, 600))
+            put(b._dbox, (620, 80, 262, 600))
+        else:
+            tw_ = min(1096, n * 62 + 8)
+            put(b._tabs, (37 + (1096 - tw_) / 2.0, 80, tw_, 75))
+            put(b._lbox, (45, 168, 535, 512))
+            put(b._dbox, (600, 168, 262, 512))
         put(b.search, (898, 168, 240, 46), 20)
         if self.sobj is None:
             self.q_head = put(PButton("wood", "", "Üretim kuyruğu", 22, 0), (898, 226, 240, 54))
@@ -121,7 +131,7 @@ class CraftPanel(RefPanel):
         k = min(d.width / self.DW, d.height / self.DH)
         b = self.browser
         for t in b.tabs.values():
-            t.fs = 13 * k
+            t.fs = (17 if self.SIDE_TABS else 13) * k
             t._lay()
         b.search.font_size = 20 * k
         b.search.padding = (44 * k, (46 * k - 20 * k * 1.25) / 2, 10 * k, 0)

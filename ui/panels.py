@@ -130,8 +130,12 @@ class InventoryPanel(BasePanel):
             self.design.add_widget(w)
             self.items.append((w, rect, fs))
             return w
-        self.eq_lbl = put(Label(text="", markup=True, color=GOLD_TXT, halign="left", valign="middle", bold=True),
-                          (26, 14, 420, 40), 22)
+        # v1.0.0.3.8 (kullanıcı, onaylı taslak): sol üstte Ekipman düğmesi (ayrı 5x5 pencere), yanında başlık
+        self.btn_equip = flat_button("Ekipman", style="wood")
+        self.btn_equip.bind(on_release=lambda *a: self._open_equipment())
+        put(self.btn_equip, (24, 15, 150, 38), 19)
+        self.eq_lbl = put(Label(text="Alet ve İhtiyaç", markup=True, color=GOLD_TXT, halign="left",
+                                valign="middle", bold=True), (190, 14, 250, 40), 20)
         from ui.sidepanel import close_button
         # v1.0.0.3.4 (kullanıcının Ekipman & Üretim referansı): sağ üstte kırmızı "Kapat" yazılı düğme
         # v1.0.0.3.7 (kullanıcı): bütün pencerelerdeki gibi sağ üst köşede küçük kırmızı Kapat (X)
@@ -153,16 +157,17 @@ class InventoryPanel(BasePanel):
         self.status = Label(text="", markup=True)
         self.info = self.status
         self.eq_slots = {}
-        for i, k in enumerate(EQUIP_SLOTS):                # v1.0.0.3.4: 9×2 (18 yuva), çanta ızgarasıyla hizalı
+        from game.v1038_kit import KIT
+        for i, (k, nm) in enumerate(KIT):                  # v1.0.0.3.8: 9×2 Alet ve İhtiyaç (eski ekipman alanı)
             r, c = divmod(i, 9)
             sv = SlotView(screen.sprites)
-            sv.eq = k
+            sv.eq = "kit:" + k
             sv.bind(on_release=self._tap_eq)
             put(sv, (self.X0 + c * self.PITCH, self.EQ_Y[r], self.SLOT, self.SLOT))
-            put(Label(text=SLOT_NAMES[k], color=(0.92, 0.84, 0.66, 1), halign="center", valign="middle",
+            put(Label(text=nm, color=(0.92, 0.84, 0.66, 1), halign="center", valign="middle",
                       shorten=True, shorten_from="right"),
                 (self.X0 + c * self.PITCH - 4, self.EQ_LY[r] - 11, self.SLOT + 8, 22), 14)
-            self.eq_slots[k] = sv
+            self.eq_slots["kit:" + k] = sv
         self.slots = []
         inv_n = self.game.inventory.size
         for j, i in enumerate(range(HOTBAR, inv_n)):
@@ -285,11 +290,36 @@ class InventoryPanel(BasePanel):
     def _last(self):
         return self.game.messages[-1] if self.game.messages else None
 
+    def _open_equipment(self):
+        from ui.equip38 import EquipmentWindow
+        scr = self.screen
+        self.dismiss()
+        Clock.schedule_once(lambda dt: scr.open_panel(EquipmentWindow(scr)), 0.05)
+
+    def _tap_kit(self, key):
+        """Alet ve İhtiyaç yuvası: çantada seçili eşya varsa yuvaya koyar; yoksa yuvadakini çantaya alır."""
+        g = self.game
+        before = self._last()
+        if self.sel is not None and g.inventory.slots[self.sel]:
+            if g.kit_put(self.sel, key):
+                self.sel = None
+        elif g.kit_get(key):
+            g.kit_take(key)
+        else:
+            from game.v1038_kit import KIT_NAMES
+            self.status.text = "%s yuvası boş: çantadan uygun bir eşya seçip bu yuvaya dokun." % KIT_NAMES[key]
+            self.refresh()
+            return
+        self._note(before)
+        self.refresh()
+
     def _tap_eq(self, sv):
         if getattr(self, "_suppress", False):
             return
         g = self.game
         k = sv.eq
+        if k.startswith("kit:"):
+            return self._tap_kit(k[4:])
         if k == "bag" and self.sel is None and g.equipment.get("bag"):
             SatchelPanel(self.screen, g.equipment["bag"]).open()
             return
@@ -327,8 +357,9 @@ class InventoryPanel(BasePanel):
         sv = self._slot_at(*t.pos)
         self._drag = None
         if sv is not None:
-            has = (self.game.inventory.slots[sv.index] if getattr(sv, "eq", None) is None
-                   else self.game.equipment.get(sv.eq))
+            eq_ = getattr(sv, "eq", None)
+            has = (self.game.inventory.slots[sv.index] if eq_ is None
+                   else (self.game.kit_get(eq_[4:]) if eq_.startswith("kit:") else self.game.equipment.get(eq_)))
             if has:
                 self._drag = {"src": sv, "uid": t.uid, "x0": t.x, "y0": t.y, "on": False, "ghost": None}
         return super().on_touch_down(t)
@@ -380,6 +411,18 @@ class InventoryPanel(BasePanel):
             return False
         se, de = getattr(src, "eq", None), getattr(dst, "eq", None)
         before = self._last()
+        sk = se[4:] if se and se.startswith("kit:") else None          # v1.0.0.3.8 Alet ve İhtiyaç yuvaları
+        dk = de[4:] if de and de.startswith("kit:") else None
+        if sk or dk:
+            if sk and dk:
+                g.kit_swap(sk, dk)
+            elif dk:
+                g.kit_put(src.index, dk)
+            else:
+                g.kit_take(sk, dst.index)
+            self._note(before)
+            self.refresh()
+            return True
         if se is None and de is None:
             inv.swap(src.index, dst.index)
             self.screen.app.play("place")
@@ -522,13 +565,12 @@ class InventoryPanel(BasePanel):
                 self.status.text = "[b]%s[/b] x%d  [color=d8ccb0]%s[/color]" % (
                     d["name"], n, " · ".join(extra) or CATEGORY_NAMES.get(d["cat"], ""))
         elif not self.status.text:
-            self.status.text = "[color=d8ccb0]Eşyaya dokun: seç. Başka yuvaya dokun: taşı. Ekipman yuvasına: kuşan.[/color]"
+            self.status.text = "[color=d8ccb0]Eşyaya dokun: seç. Başka yuvaya dokun: taşı. Alet ve İhtiyaç yuvasına: koy.[/color]"
         # v0.4.1: düğmeler hiç kapanmaz (soluk görünüp 'çalışmıyor' sanılmasın); seçim yoksa açıklama verir
         g = self.game
-        target = g.equip_slot_for(inv.slots[self.sel][0]) if self.sel is not None and inv.slots[self.sel] else None
+        target = g.kit_slot_for(inv.slots[self.sel][0]) if self.sel is not None and inv.slots[self.sel] else None
         for k, sv in self.eq_slots.items():
-            sv.set(g.equipment.get(k), selected=(k == target))
-        self.eq_lbl.text = "Ekipman  ·  Savunma %.1f" % g.defense()
+            sv.set(g.kit_get(k[4:]), selected=(k[4:] == target))
         if hasattr(self, "craft") and getattr(self.craft, "_inv_v", None) != (inv.version, len(g.craft_queue)):
             self.craft._inv_v = (inv.version, len(g.craft_queue))      # yalnızca eşyalar değişince yeniden kur
             self.craft.refresh()

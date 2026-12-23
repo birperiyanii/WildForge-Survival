@@ -1,0 +1,198 @@
+"""v1.0.0.3.8 Ekipman penceresi (kullanıcının onayladığı taslak: ekipman-ornek-6.png).
+
+Orta boy pencere, envanterle aynı çerçeve, yuva ve yazı tipi. Solda 5x5 yuva (adları altta: 18 ekipman yuvası ve
+7 adsız yedek), sağda küçük karakter ile değerler (savunma, hasar, hız, dirençler, kritik, set) ve Çıkar / Kuşan.
+Sol üstte "Envantere dön", sağ üstte Kapat. Yuvaya dokun: seç. Kuşan: seçili yuvaya uyan çantadaki eşyalardan
+birini seçtirir. Çıkar: seçili yuvadakini çantaya alır."""
+
+from kivy.clock import Clock
+from kivy.metrics import dp, sp
+from kivy.uix.boxlayout import BoxLayout
+from kivy.uix.floatlayout import FloatLayout
+from kivy.uix.gridlayout import GridLayout
+from kivy.uix.image import Image
+from kivy.uix.label import Label
+from kivy.uix.modalview import ModalView
+from kivy.uix.scrollview import ScrollView
+
+from game.items import ITEMS
+from .hud import SlotView, flat_button
+from .panels import BasePanel
+
+GOLD_TXT = (0.42, 0.3, 0.12, 1)
+LABEL = (0.92, 0.84, 0.66, 1)
+
+
+class EquipmentWindow(BasePanel):
+    DW, DH = 660.0, 556.0
+    SLOT, PITCH, X0, Y0, ROWP = 62, 74, 24, 62, 96
+
+    def __init__(self, screen, **kw):
+        from kivy.core.window import Window as _W
+        from .theme import ui_k
+        h = min(_W.height * 0.86, _W.width * 0.62 * self.DH / self.DW) * ui_k()
+        kw.setdefault("size_hint", (None, None))
+        kw.setdefault("size", (h * self.DW / self.DH, h))
+        super().__init__(screen, **kw)
+        from game.equipment import EQUIP_SLOTS, SLOT_NAMES
+        self.remove_widget(self.root_box)
+        self.root_box = BoxLayout()
+        self.sel = None
+        self.design = FloatLayout()
+        self.add_widget(self.design)
+        self.items = []
+
+        def put(w, rect, fs=None):
+            self.design.add_widget(w)
+            self.items.append((w, rect, fs))
+            return w
+        self.put = put
+        self.btn_back = flat_button("Envantere dön", style="wood")
+        self.btn_back.bind(on_release=lambda *a: self._back())
+        put(self.btn_back, (20, 12, 170, 36), 16)
+        put(Label(text="[b]Ekipman[/b]", markup=True, color=GOLD_TXT, halign="center", valign="middle"),
+            (230, 8, 220, 44), 26)
+        from ui.sidepanel import close_button
+        self.btn_close = close_button(self.dismiss)
+        put(self.btn_close, (604, 8, 44, 44))
+        self.slots = {}
+        from game.equipment import EXTRA_SPARES
+        order = ("head", "chest", "hands", "legs", "feet", "offhand", "cape", "belt", "neck", "wrist",
+                 "ring1", "ring2", "charm", "brooch", "accessory", "bag", "sleepbag", "spare1") + EXTRA_SPARES
+        order = tuple(k for k in order if k in EQUIP_SLOTS)        # onaylı taslaktaki sıra
+        for i, k in enumerate(order[:25]):
+            r, c = divmod(i, 5)
+            sv = SlotView(screen.sprites)
+            sv.eq = k
+            sv.bind(on_release=lambda w: self._tap(w.eq))
+            y = self.Y0 + r * self.ROWP
+            put(sv, (self.X0 + c * self.PITCH, y, self.SLOT, self.SLOT))
+            put(Label(text=SLOT_NAMES.get(k, ""), color=LABEL, halign="center", valign="middle", shorten=True,
+                      shorten_from="right"), (self.X0 + c * self.PITCH - 6, y + self.SLOT + 2, self.SLOT + 12, 20), 13)
+            self.slots[k] = sv
+        self.preview = put(Image(texture=screen.sprites.tex.get("player_down_0"), fit_mode="contain"),
+                           (420, 62, 220, 168))
+        self.preview.texture and setattr(self.preview.texture, "mag_filter", "nearest")
+        self.stat_lbls = []
+        for j in range(8):
+            a = put(Label(text="", color=LABEL, halign="left", valign="middle", bold=True), (402, 238 + j * 29, 140, 26), 14)
+            b = put(Label(text="", color=(0.55, 0.85, 0.45, 1), halign="right", valign="middle", bold=True),
+                    (540, 238 + j * 29, 100, 26), 14)
+            self.stat_lbls.append((a, b))
+        self.btn_off = flat_button("Çıkar", style="wood")
+        self.btn_off.bind(on_release=lambda *a: self._unequip())
+        put(self.btn_off, (402, 486, 114, 42), 17)
+        self.btn_on = flat_button("Kuşan")
+        self.btn_on.bind(on_release=lambda *a: self._equip_menu())
+        put(self.btn_on, (526, 486, 114, 42), 17)
+        self.status = Label(text="", markup=True)
+        self.design.bind(pos=self._fit, size=self._fit)
+        Clock.schedule_once(self._fit, 0)
+        self.refresh()
+
+    def _fit(self, *a):
+        d = self.design
+        if d.width < 10:
+            return
+        k = min(d.width / self.DW, d.height / self.DH)
+        ox = d.x + (d.width - self.DW * k) / 2
+        oy = d.y + (d.height - self.DH * k) / 2
+        ts = 1.0
+        try:
+            ts = self.screen.app.settings.get("text_scale", 1.0)
+        except Exception:
+            pass
+        for w, (x, y, ww, hh), fs in self.items:
+            w.size_hint = (None, None)
+            w.size = (ww * k, hh * k)
+            w.pos = (ox + x * k, oy + (self.DH - y - hh) * k)
+            if fs and hasattr(w, "font_size"):
+                w.font_size = fs * k * ts
+            if isinstance(w, Label):
+                w.text_size = w.size
+                from kivy.uix.button import Button
+                if isinstance(w, Button):
+                    w.halign, w.valign = "center", "middle"
+
+    # ------------------------------------------------------------------ işlemler
+    def _back(self):
+        from .panels import InventoryPanel
+        scr = self.screen
+        self.dismiss()
+        Clock.schedule_once(lambda dt: scr.open_panel(InventoryPanel(scr)), 0.05)
+
+    def _tap(self, k):
+        self.sel = None if self.sel == k else k
+        self.refresh()
+
+    def _unequip(self):
+        g = self.game
+        if self.sel and g.equipment.get(self.sel):
+            g.unequip(self.sel)
+        elif self.sel:
+            g.msg("Bu yuva zaten boş.", 1.5)
+        else:
+            g.msg("Önce bir ekipman yuvasına dokun.", 1.8)
+        self.refresh()
+
+    def candidates(self, k):
+        g = self.game
+        out = []
+        for i, s in enumerate(g.inventory.slots):
+            if s and g.equip_slot_for(s[0], k) is not None:
+                out.append(i)
+        return out
+
+    def _equip_menu(self):
+        g = self.game
+        k = self.sel
+        if not k:
+            g.msg("Önce kuşanacağın yuvaya dokun.", 1.8)
+            return
+        cands = self.candidates(k)
+        if not cands:
+            g.msg("Çantada bu yuvaya uyan eşya yok.", 2)
+            return
+        if len(cands) == 1:
+            g.equip(cands[0], k)
+            self.refresh()
+            return
+        m = ModalView(size_hint=(0.42, 0.6), auto_dismiss=True)
+        box = BoxLayout(orientation="vertical", padding=dp(10), spacing=dp(6))
+        box.add_widget(Label(text="Ne kuşanılsın?", bold=True, font_size=sp(18), size_hint_y=None, height=dp(30)))
+        sv = ScrollView()
+        gl = GridLayout(cols=1, spacing=dp(4), size_hint_y=None)
+        gl.bind(minimum_height=gl.setter("height"))
+        for i in cands:
+            it = g.inventory.slots[i][0]
+            b = flat_button(ITEMS[it]["name"], style="wood", size_hint_y=None, height=dp(44))
+            b.bind(on_release=lambda w, ii=i: (g.equip(ii, k), m.dismiss(), self.refresh()))
+            gl.add_widget(b)
+        sv.add_widget(gl)
+        box.add_widget(sv)
+        m.add_widget(box)
+        self.chooser = m
+        m.open()
+
+    def refresh(self):
+        g = self.game
+        for k, sv in self.slots.items():
+            sv.set(g.equipment.get(k), selected=(k == self.sel))
+        st = g.attack_stats()
+        sets = ""
+        try:
+            sets = ", ".join(n for n, _ in g.active_sets()) if hasattr(g, "active_sets") else ""
+        except Exception:
+            sets = ""
+        spd = 100
+        try:
+            spd = int(round(g.health.effects.get("speed", 1.0) * (1 + g.move_bonus()) * 100))
+        except Exception:
+            pass
+        rows = (("Savunma", "%.1f" % g.defense()), ("Hasar", "%.0f" % st["damage"]), ("Hız", "%%%d" % spd),
+                ("Sıcak dir.", "%%%d" % (g.resist("res_heat") * 100)),
+                ("Soğuk dir.", "%%%d" % (g.resist("res_cold") * 100)),
+                ("Zehir dir.", "%%%d" % (g.resist("res_poison") * 100)),
+                ("Kritik", "%%%d" % (st["crit"] * 100)), ("Set", sets or "Yok"))
+        for (a, b), (n, v) in zip(self.stat_lbls, rows):
+            a.text, b.text = n, v

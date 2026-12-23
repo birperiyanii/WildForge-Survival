@@ -529,7 +529,7 @@ class Tester(main.WildForgeApp):
                     and w_.width > 10 and w_.opacity > 0)
         self.ok("Referans: 6 kategori sekmesi (Tümü, Aletler, Silah, Zırh, Yapı, Malzeme)",
                 list(ip.craft.tabs) == ["all", "tool", "weapon", "armor", "build", "material"])
-        self.ok("Referans: ekipman 9×2 = 18 yuva", len(ip.eq_slots) == 18)
+        self.ok("Referans: Alet ve İhtiyaç 9×2 = 18 yuva (v1.0.0.3.8)", len(ip.eq_slots) == 18)
         xs_ = [w_.to_window(w_.x, w_.y) for w_ in list(ip.eq_slots.values()) + list(ip.slots) + [ip.btn_close, ip.btn_use]]
         lx_, rx_ = min(p_[0] for p_ in xs_), max(p_[0] for p_ in xs_)
         self.ok("Referans: bütün içerik pencere çerçevesinin içinde", lx_ >= ip.x - 1 and rx_ <= ip.right + 1,
@@ -1228,9 +1228,9 @@ class Tester(main.WildForgeApp):
                         "%s -> %s" % (src_i, dst_i))
                 inv_.swap(src_i, dst_i)
                 pan.refresh()
-            self.ok("Envanter: 9×4 ızgara + 9 hızlı erişim + 9×2 ekipman yuvası (Uyku Tulumu dahil)",
+            self.ok("Envanter: 9×4 ızgara + 9 hızlı erişim + 9×2 Alet ve İhtiyaç yuvası (v1.0.0.3.8)",
                     len(pan.slots) == 45 and pan.grid.cols == 9 and len(pan.eq_slots) == 18 and
-                    "sleepbag" in pan.eq_slots and "spare2" not in pan.eq_slots)
+                    "kit:axe" in pan.eq_slots and "kit:ammo3" in pan.eq_slots)
             try:
                 Window.screenshot(name=os.path.join(OUT, "inventory%s.png" % TAG))
             except Exception:
@@ -1438,16 +1438,36 @@ class Tester(main.WildForgeApp):
             pan.sel = None
             pan.refresh()
             yield 0.2
-            yield from self.T(sl[20])
+            inv.slots[21] = ["axe", 1, 60]                     # v1.0.0.3.8: Alet ve İhtiyaç yuvası
+            inv._changed()
+            pan.refresh()
+            yield from self.T(sl[21])
             yield 0.2
-            yield from self.T(pan.eq_slots["head"])
+            yield from self.T(pan.eq_slots["kit:axe"])
             yield 0.3
-            self.ok("Çanta: eşyayı seç + Baş yuvasına dokun = kuşan",
-                    g.equipment["head"] and g.equipment["head"][0] == "steel_helmet" and inv.count("steel_helmet") == 0)
-            yield from self.T(pan.eq_slots["head"])
+            self.ok("Çanta: baltayı seç + Balta yuvasına dokun = yuvaya kondu", g.kit_get("axe") and
+                    g.kit_get("axe")[0] == "axe" and inv.slots[21] is None)
+            yield from self.T(pan.eq_slots["kit:axe"])
             yield 0.3
-            self.ok("Çanta: dolu ekipman yuvasına dokun = çıkar", g.equipment["head"] is None and
-                    inv.count("steel_helmet") == 1)
+            self.ok("Çanta: dolu Balta yuvasına dokun = çantaya döner", g.kit_get("axe") is None)
+            yield from self.T(pan.btn_equip)                      # Ekipman düğmesi: ayrı 5x5 pencere
+            yield 0.8
+            ew = modal()
+            self.ok("Envanter > Ekipman düğmesi: Ekipman penceresi (tek dokunuş)", ew is not None and
+                    ew.__class__.__name__ == "EquipmentWindow" and len(ew.slots) == 25)
+            if ew is not None and ew.__class__.__name__ == "EquipmentWindow":
+                yield from self.T(ew.slots["head"])
+                yield 0.2
+                yield from self.T(ew.btn_on)
+                yield 0.4
+                self.ok("Ekipman > Baş seç + Kuşan", g.equipment["head"] and g.equipment["head"][0] == "steel_helmet")
+                yield from self.T(ew.btn_off)
+                yield 0.3
+                self.ok("Ekipman > Çıkar", g.equipment["head"] is None and inv.count("steel_helmet") == 1)
+                yield from self.T(ew.btn_back)
+                yield 0.8
+                pan = modal()
+                self.ok("Ekipman > Envantere dön", pan is not None and pan.__class__.__name__ == "InventoryPanel")
             pan.sel = None
             pan.refresh()
             yield from self.T(pan.btn_use)

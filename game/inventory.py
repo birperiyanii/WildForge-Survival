@@ -20,8 +20,11 @@ class Inventory:
     def count(self, item_id):
         grp = _group(item_id)
         if grp:                                   # v0.5.0: "herhangi bir balık/meyve" grup malzemeleri
-            return sum(s[1] for s in self.slots if s and s[0] in grp)
-        return sum(s[1] for s in self.slots if s and s[0] == item_id)
+            n = sum(s[1] for s in self.slots if s and s[0] in grp)
+        else:
+            n = sum(s[1] for s in self.slots if s and s[0] == item_id)
+        kit = self.__dict__.get("kit")
+        return n + kit.count(item_id) if kit is not None else n    # v1.0.0.3.8: Alet ve İhtiyaç yuvaları da sayılır
 
     def has_all(self, needs):
         return all(self.count(i) >= n for i, n in needs.items())
@@ -91,6 +94,15 @@ class Inventory:
     def remove(self, item_id, n):
         if self.count(item_id) < n:
             return False
+        kit = self.__dict__.get("kit")
+        if kit is not None:                       # v1.0.0.3.8: önce çanta, eksik kalan Alet ve İhtiyaç yuvalarından
+            own = self.count(item_id) - kit.count(item_id)
+            if own < n:
+                kit.remove(item_id, n - own)
+                n = own
+                if n <= 0:
+                    self._changed()
+                    return True
         grp = _group(item_id) or (item_id,)
         order = [i for i in range(self.size - 1, -1, -1) if self.slots[i] and self.slots[i][0] == item_id] + \
             [i for i in range(self.size - 1, -1, -1) if self.slots[i] and self.slots[i][0] != item_id]

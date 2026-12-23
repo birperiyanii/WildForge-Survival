@@ -130,6 +130,12 @@ SLOT_NAMES = {"head": "Baş", "chest": "Gövde", "hands": "Eller", "legs": "Baca
               "spare1": "Yedek", "sleepbag": "Tulum"}
 # v0.5.1: Yedek yuvaları kuşanılabilir her eşyayı saklar ama etki vermez (hızlı değiştirme için)
 SPARE_SLOTS = ("spare1",)
+# v1.0.0.3.8 (kullanıcı, onaylı taslak): ekipman ayrı 5x5 pencerede; 18 yuvanın ardından 7 adsız yedek yuva
+EXTRA_SPARES = tuple("spare%d" % i for i in range(4, 11))
+EQUIP_SLOTS = EQUIP_SLOTS + EXTRA_SPARES
+SPARE_SLOTS = SPARE_SLOTS + EXTRA_SPARES
+for _k in EXTRA_SPARES:
+    SLOT_NAMES[_k] = ""
 
 # ------------------------------------------------------------------ takılar (yuva sınırlı)
 ACCESSORIES = {

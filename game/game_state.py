@@ -2643,3 +2643,6 @@ from .v1038_creative import install as _install_v1038_creative, install_animals 
 from .entities import AnimalManager as _AM38  # noqa: E402
 _install_v1038_creative(Game)
 _install_v1038_cr_animals(_AM38)
+# v1.0.0.3.8: envanterde Alet ve İhtiyaç yuvaları, kendiliğinden alet seçimi ve yeme/içme (game/v1038_kit.py)
+from .v1038_kit import install as _install_v1038_kit  # noqa: E402
+_install_v1038_kit(Game)

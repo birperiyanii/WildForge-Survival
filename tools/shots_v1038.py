@@ -255,6 +255,28 @@ class V1038Shots(autoshot.ShotApp):
             yield (None, close_all, 0.3)
         for extra in getattr(self, "extra_steps", lambda s: ())(state):
             yield extra
+        if want("inv38"):
+            def inv_open():
+                g = state["g"]
+                for iid, n in (("axe", 1), ("pickaxe", 1), ("coin", 120), ("bread", 4), ("bandage", 3),
+                               ("arrow", 20), ("leather_helmet", 1)):
+                    try:
+                        g.inventory.add(iid, n)
+                    except Exception:
+                        pass
+                for iid, key in (("axe", "axe"), ("pickaxe", "pickaxe"), ("coin", "coin"), ("bread", "food"),
+                                 ("bandage", "bandage1"), ("arrow", "ammo1")):
+                    i = next((j for j, s_ in enumerate(g.inventory.slots) if s_ and s_[0] == iid), None)
+                    if i is not None:
+                        g.kit_put(i, key)
+                gs.open_panel(main.InventoryPanel(gs))
+            yield ("inventory38" + sfx, inv_open, 1.2)
+            yield ("equipment38" + sfx, lambda: gs.panel._open_equipment(), 1.2)
+
+            def eq_sel():
+                gs.panel._tap("head")
+            yield ("equipment38_sel" + sfx, eq_sel, 0.8)
+            yield (None, close_all, 0.3)
         if want("layout38"):
             def edit_sel(k):
                 def f():

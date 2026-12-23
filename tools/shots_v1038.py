@@ -281,6 +281,31 @@ class V1038Shots(autoshot.ShotApp):
             yield ("pets_released" + sfx, lambda: gs.panel.btn_release.dispatch("on_release")
                    if gs.panel is not None and hasattr(gs.panel, "btn_release") else None, 0.8)
             yield (None, close_all, 0.3)
+        if want("menus38"):
+            def to_menu():
+                self.sm.current = "menu"
+            yield ("menu_main" + sfx, to_menu, 1.2)
+            yield ("menu_continue_saved" + sfx, lambda: self.sm.get_screen("menu")._continue(), 1.2)
+            yield ("menu_new_world" + sfx, lambda: self.sm.get_screen("menu")._new_world(), 1.2)
+
+            def ask_tut():
+                en = self.sm.get_screen("enter")
+                en._ask_tutorial(lambda: None)
+            yield ("menu_tutorial_question" + sfx, ask_tut, 1.0)
+            yield (None, lambda: self.sm.get_screen("enter").tut_modal.dismiss(), 0.3)
+
+            def settings_tab(tab):
+                def f():
+                    from ui.frontend import OptionsPanel
+                    if state.get("op") is None:
+                        state["op"] = OptionsPanel(self.sm.get_screen("menu").app)
+                        state["op"].open()
+                    state["op"].show(tab)
+                return f
+            for tb in ("general", "controls", "ui", "access"):
+                yield ("settings_" + tb + sfx, settings_tab(tb), 1.0)
+            yield (None, lambda: state["op"].dismiss(), 0.3)
+            yield (None, to_menu, 0.5)
         if want("cheats38"):
             def new_world_opts(opts):
                 def f():

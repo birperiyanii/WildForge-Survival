@@ -238,7 +238,8 @@ class MenuScreen(Screen):
         self.btn_continue = None
         for i, (text, icon, fn, plank, badge) in enumerate((
                 ("Devam Et", "play2", lambda *a: self._continue(), "green", ""),     # v1.0.0.3.5 (v1.0.1 §5)
-                ("Giriş", "play", lambda *a: app.goto("enter"), "green", ""),
+                # v1.0.0.3.8 (kullanıcı): Giriş yerine Yeni Dünya Oluştur; Devam Et yalnız kayıtlı dünyaları açar
+                ("Yeni Dünya Oluştur", "sparkle", lambda *a: self._new_world(), "green", ""),
                 ("Çok Oyunculu", "globe2", lambda *a: app.goto("mp"), "blue", "Beta"),
                 ("Modlar", "book", lambda *a: app.open_mod_manager(), "wood", ""),
                 ("Ayarlar", "gear2", lambda *a: app.open_settings(self), "wood", ""),
@@ -259,7 +260,11 @@ class MenuScreen(Screen):
                 continue                                  # iOS'ta uygulamalar kendini kapatmaz (Apple kuralı)
             b = MenuButton(icon, t(text), plank if plank != "red" or _has_plank("red") else "wood",
                            size_hint=(None, None))
-            b.bind(on_release=fn)
+            if text == "Market":                          # v1.0.0.3.8 (kullanıcı): işlev atanana kadar pasif
+                b.disabled = True
+                b.opacity = 0.5
+            else:
+                b.bind(on_release=fn)
             self._put(b, rect)
             b._corner = True                              # v1.0.0.3.7: ekranın tam sol alt köşesine üst üste
             self.corner_btns[text] = b
@@ -278,15 +283,24 @@ class MenuScreen(Screen):
         self._last = worlds[0] if worlds else None
         b = self.btn_continue
         if b is not None:
-            b.text = b.lbl.text = (t("Devam Et") + ": " + self._last["name"][:18]) if self._last else t("Devam Et")
+            b.text = b.lbl.text = t("Devam Et")
             b.disabled = self._last is None
             b.opacity = 1.0 if self._last else 0.55
 
     def _continue(self):
-        if getattr(self, "_last", None):
-            self.app.play_world(self._last["id"])
-        else:
-            self.app.goto("enter")
+        """v1.0.0.3.8 (kullanıcı): kayıtlı dünyaların bulunduğu arayüz açılır, başka bir şey görünmez."""
+        self._open_enter("saved")
+
+    def _new_world(self):
+        self._open_enter("new")
+
+    def _open_enter(self, tab):
+        self.app.goto("enter")
+        try:
+            en = self.app.sm.get_screen("enter")
+            en.set_only(tab)
+        except Exception:
+            pass
 
     def _records(self, tab):
         from ui.records import RecordsPanel
@@ -523,11 +537,11 @@ class EnterScreen(Screen):
         self.mode_desc = put(Label(text="", color=(0.92, 0.85, 0.75, 1), halign="left", valign="middle",
                                    markup=True), (140, 528, 1000, 48), 20, g)
         self.status = put(Label(text="", color=CREAM, halign="center", valign="middle"), (115, 590, 1050, 40), 18, g)
-        self.back = put(PButton("red", "back", "Geri", 34, 44), (115, 655, 337, 102), None, g)
-        self.back.bind(on_release=lambda *a: app.goto("menu"))
-        self.opt_btn = put(PButton("amber", "gears", "Oynanış Ayarları", 27, 44), (470, 655, 337, 102), None, g)
+        # v1.0.0.3.8 (kullanıcı): sol alttaki Geri düğmesi kalktı (sağ üstteki Kapat ana menüye döner)
+        self.back = None
+        self.opt_btn = put(PButton("amber", "gears", "Oynanış Ayarları", 27, 44), (292, 655, 337, 102), None, g)
         self.opt_btn.bind(on_release=lambda *a: self._options())
-        self.go = put(PButton("green", "sword", "Dünyayı Oluştur", 30, 44), (828, 655, 337, 102), None, g)
+        self.go = put(PButton("green", "sword", "Dünyayı Oluştur", 30, 44), (651, 655, 337, 102), None, g)
         self.go.bind(on_release=lambda *a: self._create())
         # ---- kayıtlı dünyalar
         self.saved = None
@@ -557,14 +571,8 @@ class EnterScreen(Screen):
         self.list = GridLayout(cols=1, size_hint_y=None, spacing=14 * self.k, padding=(0, 0, 8 * self.k, 0))
         self.list.bind(minimum_height=self.list.setter("height"))
         self.saved.add_widget(self.list)
-        self._put(self.saved, (100, 148, 1080, 500), None, self.groups["saved"])
-        if getattr(self, "saved_back", None) is None:          # v1.0.0.3.5: kayıtlı dünyalardan ana menüye dönüş
-            from .pause import PButton
-            self.saved_back = self._put(PButton("red", "back", "Ana Menü", 34, 44), (115, 665, 337, 102), None,
-                                        self.groups["saved"])
-            self.saved_back.bind(on_release=lambda *a: self.app.goto("menu"))
-        elif self.saved_back not in self.groups["saved"]:
-            self.groups["saved"].append(self.saved_back)
+        # v1.0.0.3.8 (kullanıcı): sol alttaki Ana Menü düğmesi kalktı; liste aşağıya kadar uzar (Kapat sağ üstte)
+        self._put(self.saved, (100, 148, 1080, 600), None, self.groups["saved"])
 
     def _put(self, w, rect, fs=None, group=None):
         self.root_fl.add_widget(w)
@@ -581,6 +589,8 @@ class EnterScreen(Screen):
         ox, oy = self.root_fl.x + (W - self.RW * k) / 2.0, self.root_fl.y + (H - self.RH * k) / 2.0
         ts = _ts()
         hidden = set(self.groups["saved"] if self.tab == "new" else self.groups["new"])
+        if getattr(self, "only", None):
+            hidden |= {self.tab_new, self.tab_saved}
         for w, (x, y, ww, hh), fs in self.items:
             w.size_hint = (None, None)
             w.size = (ww * k, hh * k)
@@ -610,6 +620,23 @@ class EnterScreen(Screen):
             self.k = k
             if self.tab == "saved":
                 self.refresh()
+
+    def on_leave(self, *a):
+        if getattr(self, "only", None):
+            self.only = None
+            for b in (self.tab_new, self.tab_saved):
+                b.opacity = 1
+                b.disabled = False
+
+    def set_only(self, tab):
+        """v1.0.0.3.8 (kullanıcı): ana menüden Devam Et ile gelince yalnız kayıtlı dünyalar görünür (sekme
+        düğmeleri gizli); Yeni Dünya Oluştur ile gelince yeni dünya formu açılır."""
+        self.only = tab if tab == "saved" else None
+        for b in (self.tab_new, self.tab_saved):
+            vis = self.only is None
+            b.opacity = 1 if vis else 0
+            b.disabled = not vis
+        self.set_tab(tab)
 
     def set_tab(self, tab):
         self.tab = tab
@@ -773,7 +800,40 @@ class EnterScreen(Screen):
             opts.pop("extra_modes", None)                 # çoklu mod yalnız Özelleştirilmiş Dünya'da
             opts.pop("base_mode", None)
         self.name_in.text = self.seed_in.text = ""
-        self.app.create_world(name, seed, mode, opts)
+        go = lambda: self.app.create_world(name, seed, mode, opts)      # noqa: E731
+        st = self.app.settings
+        if not st.get("tut_asked") and not self.app.store.list():
+            self._ask_tutorial(go)                     # v1.0.0.3.8 (kullanıcı): ilk dünyada öğretici sorulur
+            return
+        go()
+
+    def _ask_tutorial(self, go):
+        from .panels6 import WoodModal
+        from .theme import IconButton
+        m = WoodModal(size_hint=(0.5, 0.42))
+        m.root_box.add_widget(Label(text="Öğretici gösterilsin mi?", bold=True, color=(0.95, 0.79, 0.36, 1),
+                                    font_size=sp(24), size_hint_y=None, height=dp(46)))
+        lb = Label(text="Öğretici açıkken ekranın üstünde sırayla kısa görevler gösterilir (hareket, odun toplama, "
+                        "çanta, üretim, inşa, kamp ateşi). Sonradan Ayarlar > Genel'den değiştirebilirsin.",
+                   color=CREAM, font_size=sp(15), halign="center", valign="middle")
+        lb.bind(size=lambda l, s_: setattr(l, "text_size", s_))
+        m.root_box.add_widget(lb)
+        row = BoxLayout(size_hint_y=None, height=dp(52), spacing=dp(10))
+
+        def pick(on):
+            self.app.set_setting("tutorial", bool(on))
+            self.app.set_setting("tut_asked", True)
+            m.dismiss()
+            Clock.schedule_once(lambda dt: go(), 0.05)
+        y = IconButton("check", "Evet", kind="green")
+        y.bind(on_release=lambda *a: pick(True))
+        n = IconButton("close", "Hayır", kind="wood")
+        n.bind(on_release=lambda *a: pick(False))
+        row.add_widget(y)
+        row.add_widget(n)
+        m.root_box.add_widget(row)
+        self.tut_modal = m
+        m.open()
 
 
 class Icon_(Widget):
@@ -922,11 +982,14 @@ class OptionsPanel(SidePanel):
     """v1.0.0.3.4: Ayarlar, Çok Oyunculu ekranı gibi solda temel düğmeler, sağda içerik; sağ üstte arama ve
     küçük kırmızı Kapat."""
     TITLE = "Ayarlar"
-    TABS = (("general", "Genel", "gear2"), ("video", "Görüntü", "sun"), ("perf", "Performans", "chart"),
-            ("ui", "Arayüz", "layout"),
+    # v1.0.0.3.8 (kullanıcı: "ayarlardaki tüm seçenekler yeniden listelenecek"): hiçbir ayar kalkmadı, yerleri
+    # değişti. Ayrıntı: docs/AYARLAR_DUZENI.md. Genel: dil, öğretici, ekrandaki bilgiler; Kontroller: kontrol türü
+    # ve dokunmatik; Arayüz: göstergeler ve oyun içi çubuklar; Erişilebilirlik: boyutlar ve altyazılar.
+    TABS = (("general", "Genel", "gear2"), ("controls", "Kontroller", "hand"),
+            ("kbm", "Klavye / Fare", "keyboard"), ("pad", "Kumanda", "target"),
+            ("video", "Görüntü", "sun"), ("perf", "Performans", "chart"), ("ui", "Arayüz", "layout"),
             ("look", "Tema ve Doku", "palette"), ("sound", "Ses", "sound"), ("access", "Erişilebilirlik", "eye"),
-            ("controls", "Dokunmatik", "hand"), ("kbm", "Klavye / Fare", "keyboard"), ("pad", "Kumanda", "target"),
-            ("lang", "Dil", "globe"), ("beta", "Beta", "sparkle"), ("mods", "Modlar", "book"))
+            ("beta", "Beta", "sparkle"), ("mods", "Modlar", "book"))
     BETA = (("smooth_cam", "Yumuşak kamera", "Kamera karakteri hafif gecikmeyle, yumuşakça izler."),
             ("magnet", "Güçlü mıknatıs", "Yerdeki eşyalar iki kat uzaktan çekilir."))
 
@@ -950,13 +1013,17 @@ class OptionsPanel(SidePanel):
         s = self.app.settings
         self.choice_btns = getattr(self, "choice_btns", {})
         if key == "general":
-            add(self._choice("Kontrol türü", "input_mode", (("touch", "Dokunmatik"), ("kbm", "Klavye / Fare")),
-                             "keyboard", on_change=lambda v: self.refresh()))
+            from ui.i18n import LANGS
+            add(self._choice("Dil", "language", LANGS, "globe"))
+            add(note("Oyunun dili Türkçedir. İngilizce şimdilik ana menü, ayarlar ve oyun içi düğmelerde (beta); "
+                     "yeni diller için çeviri altyapısı hazır. Dil değişince ekranlar yeniden kurulur."))
             add(self._toggle("Öğretici mod", "tutorial", "book2"))
             add(note("Öğretici mod açıkken yeni oyunculara ekranın üstünde sırayla kısa görevler gösterilir "
                      "(hareket, odun toplama, çanta, üretim, inşa, kamp ateşi)."))
-            add(note("Klavye / Fare seçilince bütün dokunmatik düğmeler gizlenir; tuşlar Klavye / Fare "
-                     "bölümünden değiştirilir."))
+            add(self._toggle("Koordinatlar", "show_coords", "coords"))
+            add(self._toggle("Olay yazıları", "event_msgs", "chat"))
+            add(note("Olay yazıları kapalıyken mevsim, hava ve dünya etkinliği (ör. Nadir Balık Sezonu) duyuruları "
+                     "ekrana yazılmaz; etkinlikler yine olur ve Günlük'e kaydedilir."))
         elif key == "sound":
             from game.audio_map import CHANNELS
             add(self._toggle("Sesler", "sound_on", "sound"))
@@ -969,16 +1036,17 @@ class OptionsPanel(SidePanel):
             add(note("Ses efektleri; bloklar, düşman ve dost canlılar ile oyuncu seslerinin hepsini birlikte "
                      "kısar. Her kanal genel oyun sesiyle çarpılır."))
         elif key == "access":
+            add(self._slider("Arayüz boyutu", "ui_scale", 0.7, 1.4, "layout", fmt=lambda v: "%%%d" % (v * 100),
+                             live=False))
+            add(self._slider("Yazı boyutu", "text_scale", 0.7, 1.6, "info", fmt=lambda v: "%%%d" % (v * 100),
+                             live=False))
+            add(note("Arayüz ve yazı boyutu bütün ekranlara (menüler, dünya oluşturma, pencereler, oyun) aynı anda "
+                     "uygulanır."))
             add(self._toggle("Altyazılar", "subtitles", "chat"))
             add(note("Altyazılar açıkken oyundaki her ses (ayak, vuruş, yağmur, canlılar…) sağ altta kısa bir "
                      "açıklama olarak yazılır."))
         elif key == "pad":
             self._padbinds(add)
-        elif key == "lang":
-            from ui.i18n import LANGS
-            add(self._choice("Dil", "language", LANGS, "globe"))
-            add(note("Oyunun dili Türkçedir. İngilizce şimdilik ana menü, ayarlar ve oyun içi düğmelerde (beta); "
-                     "yeni diller için çeviri altyapısı hazır. Dil değişince ekranlar yeniden kurulur."))
         elif key == "beta":
             add(note("Beta özellikleri erken erişimdir; denemek için aç. Sorun çıkarsa kapatman yeterli."))
             on_ = set(s.get("beta") or [])
@@ -1058,18 +1126,10 @@ class OptionsPanel(SidePanel):
             add(note("Pil Dostu: düşük kalite, 30 FPS ve yakın chunk mesafesi; eski telefonlarda en akıcısı. "
                      "Dengeli çoğu cihaz için önerilir. En İyi Görüntü güçlü cihazlar içindir."))
         elif key == "ui":
-            add(self._slider("Arayüz boyutu", "ui_scale", 0.7, 1.4, "layout", fmt=lambda v: "%%%d" % (v * 100),
-                             live=False))
-            add(self._slider("Yazı boyutu", "text_scale", 0.7, 1.6, "info", fmt=lambda v: "%%%d" % (v * 100),
-                             live=False))
             add(self._slider("Güvenli alan (kenar boşluğu)", "safe_area", 0.0, 0.08, "layout",
                              fmt=lambda v: "%%%d" % round(v * 100), live=False))
-            add(note("Arayüz ve yazı boyutu bütün ekranlara (menüler, dünya oluşturma, pencereler, oyun) aynı anda "
-                     "uygulanır. Güvenli alan, çentikli ekranlarda düğmelerin kenara taşmasını önler."))
-            add(self._toggle("Koordinatlar", "show_coords", "coords"))     # v1.0.0.3.8: ekrandaki öğe, Arayüz'de
-            add(self._toggle("Olay yazıları", "event_msgs", "chat"))       # v1.0.0.3.8 (cihaz testi hatası)
-            add(note("Olay yazıları kapalıyken mevsim, hava ve dünya etkinliği (ör. Nadir Balık Sezonu) duyuruları "
-                     "ekrana yazılmaz; etkinlikler yine olur ve Günlük'e kaydedilir."))
+            add(note("Güvenli alan, çentikli ekranlarda düğmelerin kenara taşmasını önler. Arayüz ve yazı boyutu "
+                     "Erişilebilirlik bölümündedir."))
             add(self._choice("Göstergeler", "stat_mode", (("icons", "Bar"), ("numbers", "Rakam")), "info"))
             from ui.v1037_bars import BAR_STYLES          # v1.0.0.3.7 (kullanıcı): 6 bar stili, varsayılan 3
             add(self._grid_choice("Bar stili", "bar_style", BAR_STYLES, "heart", 3,
@@ -1082,6 +1142,7 @@ class OptionsPanel(SidePanel):
                                                                    ("xlarge", "%140")), "build"))
             add(self._choice("İnşa düğmeleri", "build_buttons", (("icon", "Simge"), ("both", "Simge + Yazı"),
                                                                   ("text", "Yazı")), "hammer"))
+            add(self._toggle("İnşa düğmesi", "show_build", "build"))      # v1.0.0.3.6: görünür ya da hiç yok
             add(self._choice("Yaratıcı araç çubuğu", "creative_bar", (("row", "Tek sıra"), ("grid", "2×3 ızgara")),
                              "grid4"))
         elif key == "look":
@@ -1089,6 +1150,10 @@ class OptionsPanel(SidePanel):
         elif key == "kbm":
             self._keybinds(add)
         else:
+            add(self._choice("Kontrol türü", "input_mode", (("touch", "Dokunmatik"), ("kbm", "Klavye / Fare")),
+                             "keyboard", on_change=lambda v: self.refresh()))
+            add(note("Klavye / Fare seçilince bütün dokunmatik düğmeler gizlenir; tuşlar Klavye / Fare "
+                     "bölümünden değiştirilir."))
             # v1.0.0.3.4: dokunmatik iki seçenek: Normal (dokunulan yerde beliren) ve Klasik (sabit, düğme gibi)
             add(self._choice("Dokunmatik çubuk", "touch_style", (("normal", "Normal"), ("classic", "Klasik (sabit)"),
                                                                 ("dpad", "Yön tuşları")),
@@ -1101,7 +1166,6 @@ class OptionsPanel(SidePanel):
                      "iki kez itmek o yöne yuvarlanır. Günlük, Duraklat menüsündedir."))
             add(self._slider("Tuş boyutu", "button_scale", 0.7, 1.5, "layout", fmt=lambda v: "%%%d" % (v * 100)))
             add(self._toggle("Sol el düzeni", "left_handed", "hand"))
-            add(self._toggle("İnşa düğmesi", "show_build", "build"))      # v1.0.0.3.6: görünür ya da hiç yok
             row = BoxLayout(spacing=dp(6))
             ed = IconButton("layout", "Tuş yerleşimini düzenle", kind="green")
             ed.bind(on_release=lambda *a: self._edit())
@@ -1125,7 +1189,7 @@ class OptionsPanel(SidePanel):
                 grid.add_widget(b)
             add(grid)
             msg = ("Düzenleme ekranında tuşları sürükle; seçtiğin tuşu Büyüt/Küçült ile ayarla."
-                   if self._in_game() else "Tuş yerleşimi oyun içinde düzenlenir (Duraklat > Ayarlar > Dokunmatik).")
+                   if self._in_game() else "Tuş yerleşimi oyun içinde düzenlenir (Duraklat > Ayarlar > Kontroller).")
             add(note(msg))
 
     def _toggle_beta(self, key, btn):

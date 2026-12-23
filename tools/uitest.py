@@ -293,18 +293,53 @@ class Tester(main.WildForgeApp):
         # ---- Gerçekliği Değiştir (v1.0.0.3.6: yalnız Yaratıcı ya da hileyle kurulan dünyada)
         ki0 = g.options.get("keep_inventory")
         cr0 = g.options.get("corpse_recover")
+        ch0 = g.options.get("cheats_on")
         g.options["keep_inventory"] = False
         g.options["corpse_recover"] = False
+        g.options["cheats_on"] = "off"
         yield from self.T(gs.btn_pause)
         yield 0.6
         pm = modal()
-        self.ok("Hilesiz dünyada Duraklat: Gerçekliği Değiştir yok", pm is not None and
-                getattr(pm, "btn_reality", None) is None, "mod=%s yaratıcı=%s pm=%s" % (
-                    g.mode, g.rules.get("creative"), type(pm).__name__))
+        rb_ = getattr(pm, "btn_reality", None)              # v1.0.0.3.8: hilesiz dünyada pasif (görünür, çalışmaz)
+        self.ok("Hilesiz dünyada Duraklat: Gerçeklik ve Hileler pasif", pm is not None and rb_ is not None and
+                rb_.disabled and getattr(pm, "btn_cheats", None) is not None and pm.btn_cheats.disabled,
+                "mod=%s yaratıcı=%s pm=%s" % (g.mode, g.rules.get("creative"), type(pm).__name__))
+        self.ok("Duraklat: Market pasif", pm is not None and getattr(pm, "btn_market", None) is not None and
+                pm.btn_market.disabled)
         if pm is not None:
             pm.dismiss()
         yield 0.4
+        g.options["cheats_on"] = "on"
         g.options["keep_inventory"] = True
+        yield from self.T(gs.btn_pause)
+        yield 0.6
+        pm = modal()
+        cb_ = getattr(pm, "btn_cheats", None)
+        self.ok("Hileli dünyada Duraklat: Hileler etkin", cb_ is not None and not cb_.disabled)
+        if cb_ is not None and not cb_.disabled:
+            yield from self.T(cb_)
+            yield 0.8
+            cp_ = modal()
+            self.ok("Hileler penceresi açıldı", cp_ is not None and cp_.__class__.__name__ == "CheatsPanel")
+            if cp_ is not None:
+                for key_ in [k for k, _, _ in cp_.TABS]:
+                    yield from self.T(cp_.tab_btns[key_])
+                    yield 0.2
+                yield from self.T(cp_.tab_btns["combat"])
+                yield 0.3
+                yield from self.T(cp_.lv_btns["attack"]["hard"])
+                yield 0.2
+                from game import v1038_causes as CL_
+                self.ok("Hileler > Savaş > Zor (tek dokunuş)", CL_.level(g, "attack") == "hard")
+                yield from self.T(cp_.lv_btns["attack"]["normal"])
+                yield 0.2
+                self.ok("Hileler > Savaş > Normal", CL_.level(g, "attack") == "normal")
+                cp_.dismiss()
+                yield 0.4
+        else:
+            if pm is not None:
+                pm.dismiss()
+            yield 0.4
         yield from self.T(gs.btn_pause)
         yield 0.6
         pm = modal()
@@ -359,6 +394,10 @@ class Tester(main.WildForgeApp):
                 self.ok("Gerçekliği Değiştir > Kapat", modal() is None)
         g.options["keep_inventory"] = ki0
         g.options["corpse_recover"] = cr0
+        if ch0 is None:
+            g.options.pop("cheats_on", None)
+        else:
+            g.options["cheats_on"] = ch0
         # ---- Yetenek ağacı
         g.add_xp(60)
         yield from self.T(gs.btn_pause)
@@ -775,17 +814,13 @@ class Tester(main.WildForgeApp):
             self.ok("İstatistikler > Başarımlar sekmesi", m.tab == "ach")
             m.dismiss()
             yield 0.4
-        yield from self.T(cb["Market"])
-        yield 0.7
-        self.ok("Ana menü > Market (kayıtlı dünyalar)", sm.current == "enter" and self.enter.tab == "saved")
-        self.enter.tab = "new"                         # sonraki adımlar Yeni Dünya sekmesinden başlar
-        self.goto("menu")
-        yield 0.5
+        self.ok("Ana menü > Market pasif (v1.0.0.3.8)", cb["Market"].disabled)
+        yield 0.3
         q = find(self.menu, contains="Çıkış")
         self.ok("Ana menü > Çıkış düğmesi görünür", q is not None and not q.disabled)
-        yield from self.T(find(self.menu, contains="Giriş"))
+        yield from self.T(find(self.menu, contains="Yeni Dünya Oluştur"))
         yield 0.4
-        self.ok("Ana menü > Giriş", sm.current == "enter")
+        self.ok("Ana menü > Yeni Dünya Oluştur", sm.current == "enter" and self.enter.tab == "new")
         en = self.enter
         yield from self.T(en.cards["peaceful"])
         yield 0.2
@@ -925,9 +960,10 @@ class Tester(main.WildForgeApp):
         en.seed_in.text = ""
         yield from self.T(en.cards["infinite"])
         yield 0.2
-        yield from self.T(find(en, contains="Geri"))
+        self.ok("Yeni Dünya: sol altta Geri düğmesi yok", find(en, text="Geri") is None)
+        yield from self.T(en.btn_close)
         yield 0.3
-        self.ok("Giriş > Geri", sm.current == "menu")
+        self.ok("Yeni Dünya > Kapat (ana menü)", sm.current == "menu")
         # ---------------- ayarlar (menü)
         yield from self.T(find(self.menu, contains="Ayarlar"))
         yield 0.5
@@ -976,12 +1012,12 @@ class Tester(main.WildForgeApp):
                     yield 0.6
                     self.ok("Ayarlar > Doku çözünürlüğü 16×16", self.sprites.pack == "dogal")
                 self.ok("Ayarlar > Birleşik mod ve Arayüz teması seçenekleri",
-                        len(p.choice_btns.get("combo", {})) == 13 and len(p.choice_btns.get("ui_theme37", {})) == 8
+                        len(p.choice_btns.get("combo", {})) == 14 and len(p.choice_btns.get("ui_theme37", {})) == 8
                         and len(p.choice_btns.get("ui_mode37", {})) == 3)   # v1.0.0.3.7: 7 tema + Peritick, 3 mod
                 if sv_ is not None:
                     sv_.scroll_y = 1
                     yield 0.3
-            yield from self.T(p.tab_btns["ui"])                # v1.0.0.3.8: Koordinatlar Arayüz bölümünde
+            yield from self.T(p.tab_btns["general"])           # v1.0.0.3.8: Koordinatlar, Olay yazıları Genel'de
             yield 0.4
             row_e = find(p, text="Olay yazıları")
             if row_e is not None:
@@ -989,11 +1025,11 @@ class Tester(main.WildForgeApp):
                 b_e = [c for c in row_e.parent.children if getattr(c, "text", "") in ("Açık", "Kapalı")][0]
                 yield from self.T(b_e)
                 yield 0.3
-                self.ok("Ayarlar > Arayüz > Olay yazıları aç/kapa", self.settings.get("event_msgs", True) != be_)
+                self.ok("Ayarlar > Genel > Olay yazıları aç/kapa", self.settings.get("event_msgs", True) != be_)
                 yield from self.T(b_e)
                 yield 0.2
             else:
-                self.ok("Ayarlar > Arayüz > Olay yazıları var", False)
+                self.ok("Ayarlar > Genel > Olay yazıları var", False)
             before = self.settings["show_coords"]
             row = find(p, text="Koordinatlar").parent
             btn = [c for c in row.children if getattr(c, "text", "") in ("Açık", "Kapalı")][0]
@@ -1023,17 +1059,21 @@ class Tester(main.WildForgeApp):
             self.ok("Ayarlar > Kontroller > Koordinatlar göster", "coords" not in (self.settings["hud_hidden"] or []))
             self.ok("Ayarlar > Kontroller: Günlük ve savaş düğmeleri listede yok",
                     find(p, contains="Günlük:") is None and find(p, contains="Savun:") is None)
+            yield from self.T(p.tab_btns["ui"])                # v1.0.0.3.8: İnşa düğmesi Arayüz bölümünde
+            yield 0.4
             rb_ = find(p, text="İnşa düğmesi")
             if rb_ is not None:
                 bb_ = [c for c in rb_.parent.children if getattr(c, "text", "") in ("Açık", "Kapalı")][0]
                 yield from self.T(bb_)
                 yield 0.3
-                self.ok("Ayarlar > Kontroller > İnşa düğmesi gizle", self.settings["show_build"] is False)
+                self.ok("Ayarlar > Arayüz > İnşa düğmesi gizle", self.settings["show_build"] is False)
                 yield from self.T(bb_)
                 yield 0.3
-                self.ok("Ayarlar > Kontroller > İnşa düğmesi göster", self.settings["show_build"] is True)
+                self.ok("Ayarlar > Arayüz > İnşa düğmesi göster", self.settings["show_build"] is True)
             else:
-                self.ok("Ayarlar > Kontroller > İnşa düğmesi satırı var", False)
+                self.ok("Ayarlar > Arayüz > İnşa düğmesi satırı var", False)
+            yield from self.T(p.tab_btns["controls"])
+            yield 0.4
             row = find(p, text="Sol el düzeni").parent
             btn = [c for c in row.children if getattr(c, "text", "") in ("Açık", "Kapalı")][0]
             yield from self.T(btn)
@@ -1069,9 +1109,16 @@ class Tester(main.WildForgeApp):
         yield 0.4
         self.ok("Çok Oyunculu > Ana Menü", sm.current == "menu")
         # ---------------- dünya oluştur
-        yield from self.T(find(self.menu, contains="Giriş"))
+        yield from self.T(find(self.menu, contains="Yeni Dünya Oluştur"))
         yield 0.4
         yield from self.T(find(self.enter, contains="Dünyayı Oluştur"))
+        yield 0.4
+        tm_ = getattr(self.enter, "tut_modal", None)       # v1.0.0.3.8: ilk dünyada öğretici sorusu
+        if tm_ is not None and tm_.parent is not None:
+            self.ok("İlk dünya: Öğretici gösterilsin mi? soruldu", True)
+            yield from self.T(find(tm_, text="Evet"))
+            yield 0.3
+            self.ok("Öğretici sorusu > Evet", self.settings.get("tutorial") is True and self.settings.get("tut_asked"))
         for _ in range(40):
             yield 0.25
             if sm.current == "game":
@@ -1992,6 +2039,22 @@ class Tester(main.WildForgeApp):
             yield from self.T(hb[0] if hb else None)
             yield 0.4
             self.ok("Evcil > listeden at seç", pp.sel is horse)
+            rel_ = getattr(pp, "btn_release", None)            # v1.0.0.3.8: Sahiplikten Çık (onaylı)
+            self.ok("Evcil > Sahiplikten Çık düğmesi var", rel_ is not None)
+            if rel_ is not None:
+                yield from self.T(rel_)
+                yield 0.3
+                self.ok("Evcil > Sahiplikten Çık: onay sorusu", "Emin" in pp.btn_release.text)
+                yield from self.T(pp.btn_release)
+                yield 0.4
+                self.ok("Evcil > Sahiplikten Çık: at artık evcil değil", horse.pet is None)
+                if horse.pet is None:                          # sonraki adımlar için at yeniden evcil
+                    g.make_pet(horse)
+                    if horse not in g.animals.animals and horse not in g.pet_store:
+                        g.animals.animals.append(horse)
+                    pp.sel = horse
+                    pp.refresh()
+                    yield 0.3
             yield from self.T(find(pp, text="Çanta (9)"))
             yield 0.4
             self.ok("Evcil > at çantası açıldı", pp.mode == "pack")
@@ -2852,6 +2915,15 @@ class Tester(main.WildForgeApp):
             self.ok("Yaratıcı envanter > arama", len(cp.tiles) > 0 and all(
                 "kılıç" in t.entry[1].lower() or "kılıç" in t.entry[0] for t in cp.tiles))
             shot("creative_search")
+            cl_ = getattr(cp, "btn_clear_all", None)          # v1.0.0.3.8: Hepsini Sil
+            self.ok("Yaratıcı envanter > Hepsini Sil düğmesi var", cl_ is not None)
+            if cl_ is not None:
+                keep_ = [list(x) if x else None for x in g.inventory.slots]
+                g.inventory.add("stone", 3)
+                yield from self.T(cl_)
+                yield 0.3
+                self.ok("Yaratıcı envanter > Hepsini Sil (tek dokunuş)", not any(g.inventory.slots))
+                g.inventory.slots[:] = keep_                    # sonraki adımlar için çanta geri
             n0 = g.inventory.count(cp.tiles[0].entry[0][5:]) if cp.tiles[0].entry[0].startswith("item:") else 0
             yield from self.T(cp.tiles[0])
             yield 0.3

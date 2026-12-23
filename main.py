@@ -1767,6 +1767,10 @@ class WildForgeApp(App):
 
     def log_crash(self, text):
         try:
+            print("WFCRASH " + str(text).replace("\n", "\nWFCRASH "))       # Android logcat'te görünsün
+        except Exception:
+            pass
+        try:
             with open(os.path.join(self.user_data_dir, "crash.log"), "a", encoding="utf-8") as f:
                 f.write("\n--- %s (sürüm %s)\n%s" % (time.strftime("%Y-%m-%d %H:%M:%S"), C.VERSION_LABEL, text))
         except OSError:

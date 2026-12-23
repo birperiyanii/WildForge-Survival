@@ -12,7 +12,16 @@ küçük sapmalarla; zor koşullarda (kuraklık, soğuk) yetişip hasat edilen b
 Karmaşık bilimsel genetik yoktur."""
 
 ANIMAL_TRAITS = (("size", "Boyut"), ("speed", "Hız"), ("hardy", "Dayanıklılık"), ("yield", "Ürün verimi"),
-                 ("cold", "Soğuğa uyum"), ("heat", "Sıcağa uyum"))
+                 ("cold", "Soğuğa uyum"), ("heat", "Sıcağa uyum"),
+                 # v1.0.0.3.8 (PDF v1.0.0 §6.2): davranış genleri. Cesaret: yaralanınca daha kısa kaçar, avcıysa
+                 # can azken daha geç kaçar. Sakinlik: oyuncuyu daha yakından fark edip ürker (düşükse uzaktan),
+                 # evcilleştirme daha hızlı ilerler.
+                 ("brave", "Cesaret"), ("calm", "Sakinlik"))
+
+
+def behavior(a, key):
+    """Canlının davranış geni (yoksa 1.0)."""
+    return (getattr(a, "genes", None) or {}).get(key, 1.0)
 PLANT_TRAITS = (("grow", "Büyüme hızı"), ("amount", "Ürün miktarı"), ("fruit", "Ürün boyutu"),
                 ("disease", "Hastalık dayanımı"), ("drought", "Kuraklık dayanımı"), ("cold", "Soğuk dayanımı"))
 LO, HI = 0.70, 1.35
@@ -23,8 +32,22 @@ def _clamp(v):
     return round(max(LO, min(HI, v)), 3)
 
 
+BEHAVIOR_KEYS = ("brave", "calm")
+PHYS_TRAITS = tuple(t for t in ANIMAL_TRAITS if t[0] not in BEHAVIOR_KEYS)
+
+
+def _side_rng(values):
+    """v1.0.0.3.8: davranış genleri ayrı bir zarla çekilir; dünyanın ana zar sırası (ve eski tohumlarla aynı
+    dünya) değişmez. Zarın tohumu fiziksel genlerden gelir, bu yüzden sonuç yine belirlenimlidir."""
+    import random as _r
+    return _r.Random(hash(tuple(sorted(values.items()))) & 0xFFFFFFFF)
+
+
 def wild_genes(rng, climate=None):
-    g = {k: _clamp(rng.gauss(1.0, 0.06)) for k, _ in ANIMAL_TRAITS}
+    g = {k: _clamp(rng.gauss(1.0, 0.06)) for k, _ in PHYS_TRAITS}
+    side = _side_rng(g)
+    for k in BEHAVIOR_KEYS:
+        g[k] = _clamp(side.gauss(1.0, 0.08))
     if climate == "cold":
         g["cold"] = _clamp(g["cold"] + 0.08)
     elif climate in ("hot", "dry"):
@@ -37,11 +60,16 @@ def inherit(a, b, rng, traits=ANIMAL_TRAITS, climate=None):
     a = a or {}
     b = b or a
     out = {}
-    for k, _ in traits:
+    phys = PHYS_TRAITS if traits is ANIMAL_TRAITS else traits
+    for k, _ in phys:
         out[k] = _clamp((a.get(k, 1.0) + b.get(k, 1.0)) / 2.0 + rng.gauss(0.0, 0.025))
+    if traits is ANIMAL_TRAITS:                     # davranış genleri ana zarı tüketmeden kalıtılır
+        side = _side_rng(out)
+        for k in BEHAVIOR_KEYS:
+            out[k] = _clamp((a.get(k, 1.0) + b.get(k, 1.0)) / 2.0 + side.gauss(0.0, 0.03))
     rare = False
     if rng.random() < MUTATION:
-        k = rng.choice([t for t, _ in traits])
+        k = rng.choice([t for t, _ in phys])
         out[k] = _clamp(out[k] + rng.choice((-1, 1)) * rng.uniform(0.12, 0.22))
         rare = True
     if climate == "cold" and "cold" in out:

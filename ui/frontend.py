@@ -953,7 +953,6 @@ class OptionsPanel(SidePanel):
             add(self._choice("Kontrol türü", "input_mode", (("touch", "Dokunmatik"), ("kbm", "Klavye / Fare")),
                              "keyboard", on_change=lambda v: self.refresh()))
             add(self._toggle("Öğretici mod", "tutorial", "book2"))
-            add(self._toggle("Koordinatlar", "show_coords", "coords"))
             add(note("Öğretici mod açıkken yeni oyunculara ekranın üstünde sırayla kısa görevler gösterilir "
                      "(hareket, odun toplama, çanta, üretim, inşa, kamp ateşi)."))
             add(note("Klavye / Fare seçilince bütün dokunmatik düğmeler gizlenir; tuşlar Klavye / Fare "
@@ -973,10 +972,6 @@ class OptionsPanel(SidePanel):
             add(self._toggle("Altyazılar", "subtitles", "chat"))
             add(note("Altyazılar açıkken oyundaki her ses (ayak, vuruş, yağmur, canlılar…) sağ altta kısa bir "
                      "açıklama olarak yazılır."))
-            add(self._toggle("Oyun içi efektler", "effects", "sparkle2"))
-            add(self._toggle("Hava durumunu göster", "show_weather", "cloud"))
-            add(note("Efektler kapalıyken parçacık ve kare efektleri çizilmez; hava durumu kapalıyken yağmur, kar, "
-                     "sis, kum ve kül perdesi gizlenir (oyun kuralları değişmez)."))
         elif key == "pad":
             self._padbinds(add)
         elif key == "lang":
@@ -1025,13 +1020,12 @@ class OptionsPanel(SidePanel):
             add(setting_row("Görüntü kalitesi", row, "quality"))
             add(self._slider("Parlaklık", "brightness", 0.6, 1.4, "sun", fmt=lambda v: "%%%d" % (v * 100)))
             add(self._slider("Görüş alanı (FOV)", "fov", 0.75, 1.5, "fov", fmt=lambda v: "%.2fx" % v))
-            add(self._choice("FPS sınırı", "fps_limit", ((30, "30"), (60, "60"), (90, "90"), (120, "120"),
-                                                          (0, "Sınırsız")), "quality"))
-            add(self._choice("Chunk mesafesi", "chunk_radius", ((1, "Yakın"), (2, "Normal"), (3, "Uzak"),
-                                                                (4, "Çok uzak")), "map"))
-            add(self._toggle("FPS göstergesi", "show_fps", "quality"))
-            add(note("Chunk mesafesi arttıkça daha uzağı yüklenir; telefonda Normal önerilir. Düşük kalite: daha "
-                     "az ışık ve parçacık, 30 FPS sınırı (pil dostu)."))
+            # v1.0.0.3.8 (cihaz testi hatası 9): FPS sınırı, chunk mesafesi ve FPS göstergesi yalnız Performans'ta
+            add(self._toggle("Oyun içi efektler", "effects", "sparkle2"))
+            add(self._toggle("Hava durumunu göster", "show_weather", "cloud"))
+            add(note("Düşük kalite: daha az ışık ve parçacık. Efektler kapalıyken parçacık ve kare efektleri "
+                     "çizilmez; hava durumu kapalıyken yağmur, kar, sis, kum ve kül perdesi gizlenir (oyun kuralları "
+                     "değişmez). FPS ve chunk mesafesi Performans bölümündedir."))
         elif key == "perf":                         # v1.0.0.3.5 (v1.0.1 §5): ayrı Performans sekmesi
             row = BoxLayout(spacing=dp(6))
             pbtns = {}
@@ -1072,6 +1066,10 @@ class OptionsPanel(SidePanel):
                              fmt=lambda v: "%%%d" % round(v * 100), live=False))
             add(note("Arayüz ve yazı boyutu bütün ekranlara (menüler, dünya oluşturma, pencereler, oyun) aynı anda "
                      "uygulanır. Güvenli alan, çentikli ekranlarda düğmelerin kenara taşmasını önler."))
+            add(self._toggle("Koordinatlar", "show_coords", "coords"))     # v1.0.0.3.8: ekrandaki öğe, Arayüz'de
+            add(self._toggle("Olay yazıları", "event_msgs", "chat"))       # v1.0.0.3.8 (cihaz testi hatası)
+            add(note("Olay yazıları kapalıyken mevsim, hava ve dünya etkinliği (ör. Nadir Balık Sezonu) duyuruları "
+                     "ekrana yazılmaz; etkinlikler yine olur ve Günlük'e kaydedilir."))
             add(self._choice("Göstergeler", "stat_mode", (("icons", "Bar"), ("numbers", "Rakam")), "info"))
             from ui.v1037_bars import BAR_STYLES          # v1.0.0.3.7 (kullanıcı): 6 bar stili, varsayılan 3
             add(self._grid_choice("Bar stili", "bar_style", BAR_STYLES, "heart", 3,

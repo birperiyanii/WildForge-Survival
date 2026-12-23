@@ -661,6 +661,8 @@ class AnimalManager(EcoMixin):
         if p.health <= 0 or a.trust:
             return False                   # güven kazanılmış canlı oyuncudan kaçmaz
         k = getattr(a, "temper", 1.0) * self.CALM.get(a.kind, 1.0)
+        from .genetics import behavior as _bh
+        r = r * (2.0 - _bh(a, "calm"))      # v1.0.0.3.8: sakin genli canlı daha yakında ürker, ürkek olan uzakta
         if a.tame > 0:
             k *= max(0.3, 1.0 - 0.22 * a.tame)     # beslendikçe sakinleşir
         if a.sleep or a.hidden > 0:
@@ -964,12 +966,14 @@ class AnimalManager(EcoMixin):
             m = self._by_uid(a.mother)
             if m is not None:
                 m.angry = max(m.angry, 8.0)
+        from .genetics import behavior as _bh
+        brave = _bh(a, "brave")             # v1.0.0.3.8: cesaret geni kaçma eşiğini ve süresini değiştirir
         if a.spec["ai"] in HOSTILE_AI:
             a.angry = 15.0
-            if a.hp < a.spec["hp"] * 0.3:
-                a.flee_timer = 4.0
+            if a.hp < a.spec["hp"] * 0.3 * (2.0 - brave):
+                a.flee_timer = 4.0 / brave
         else:
-            a.flee_timer = 3.0
+            a.flee_timer = 3.0 / brave
             self._flee_from(a, p.x, p.y)
         if a.hp <= 0:
             a.alive = False

@@ -981,8 +981,19 @@ class Tester(main.WildForgeApp):
                 if sv_ is not None:
                     sv_.scroll_y = 1
                     yield 0.3
-            yield from self.T(p.tab_btns["general"])
+            yield from self.T(p.tab_btns["ui"])                # v1.0.0.3.8: Koordinatlar Arayüz bölümünde
             yield 0.4
+            row_e = find(p, text="Olay yazıları")
+            if row_e is not None:
+                be_ = self.settings.get("event_msgs", True)
+                b_e = [c for c in row_e.parent.children if getattr(c, "text", "") in ("Açık", "Kapalı")][0]
+                yield from self.T(b_e)
+                yield 0.3
+                self.ok("Ayarlar > Arayüz > Olay yazıları aç/kapa", self.settings.get("event_msgs", True) != be_)
+                yield from self.T(b_e)
+                yield 0.2
+            else:
+                self.ok("Ayarlar > Arayüz > Olay yazıları var", False)
             before = self.settings["show_coords"]
             row = find(p, text="Koordinatlar").parent
             btn = [c for c in row.children if getattr(c, "text", "") in ("Açık", "Kapalı")][0]
@@ -1149,6 +1160,27 @@ class Tester(main.WildForgeApp):
                 pan.sel = None                 # oyuncunun "seçimi bırak" dokunuşu yerine
                 pan.refresh()
                 return self.T(sl[i])
+            # v1.0.0.3.8 (cihaz testi hatası 7): parmakla sürükle-bırak gerçek dokunuşla denenir
+            inv_ = gs.game.inventory
+            src_i = next((i_ for i_ in sl if inv_.slots[i_]), None)
+            dst_i = next((i_ for i_ in sl if i_ >= 9 and not inv_.slots[i_]), None)
+            if src_i is not None and dst_i is not None:
+                it_ = inv_.slots[src_i][0]
+                x0, y0 = sl[src_i].to_window(*sl[src_i].center)
+                x1, y1 = sl[dst_i].to_window(*sl[dst_i].center)
+                tt = UnitTestTouch(x0, y0)
+                tt.touch_down()
+                yield 0.1
+                for k_ in range(1, 9):
+                    tt.touch_move(x0 + (x1 - x0) * k_ / 8.0, y0 + (y1 - y0) * k_ / 8.0)
+                    yield 0.05
+                tt.touch_up()
+                yield 0.4
+                self.ok("Envanter: sürükle-bırak eşyayı taşır",
+                        not inv_.slots[src_i] and inv_.slots[dst_i] and inv_.slots[dst_i][0] == it_,
+                        "%s -> %s" % (src_i, dst_i))
+                inv_.swap(src_i, dst_i)
+                pan.refresh()
             self.ok("Envanter: 9×4 ızgara + 9 hızlı erişim + 9×2 ekipman yuvası (Uyku Tulumu dahil)",
                     len(pan.slots) == 45 and pan.grid.cols == 9 and len(pan.eq_slots) == 18 and
                     "sleepbag" in pan.eq_slots and "spare2" not in pan.eq_slots)

@@ -243,7 +243,8 @@ class SeasonMixin:
             first = self._season_seen is None
             self._season_seen = s
             if not first:
-                self.msg("Mevsim değişti: %s" % SEASON_NAMES[s], 4)
+                if getattr(self, "show_event_msgs", True):      # v1.0.0.3.8: Ayarlar > Arayüz > Olay yazıları
+                    self.msg("Mevsim değişti: %s" % SEASON_NAMES[s], 4)
                 self.journal_event("%s başladı" % SEASON_NAMES[s])
                 self.stat_add("seasons", 1)
         if self._wx_day != self.day:
@@ -252,11 +253,13 @@ class SeasonMixin:
             if e and self.day not in self.event_log:
                 self.event_log[self.day] = e
                 ev = EVENTS[e]
-                self.msg("Dünya etkinliği: %s — %s" % (ev["name"], ev["desc"]), 6)
+                if getattr(self, "show_event_msgs", True):
+                    self.msg("Dünya etkinliği: %s — %s" % (ev["name"], ev["desc"]), 6)
                 self._journal_mark("world_events", e, "Etkinlik: %s" % ev["name"])
             w = self.weather_id()
             if w:
-                self.msg("Hava: %s" % (WEATHER.get(w) or CREATIVE_WEATHER[w])["name"], 3)
+                if getattr(self, "show_event_msgs", True):
+                    self.msg("Hava: %s" % (WEATHER.get(w) or CREATIVE_WEATHER[w])["name"], 3)
                 self._journal_mark("weather", w)
 
     def event_mult(self, kind):

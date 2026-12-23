@@ -284,6 +284,26 @@ BIOME_TARGETS = {"wood": "meadow", "farm": "green_forest", "tree": "autumn_fores
                  "glow": "mushroom_forest"}
 
 
+def _quest_scroll(q, cat, rng):
+    """v1.0.0.3.8 (PDF v1.1.0 §3.3 Öğrenme: görev ödülleri): zor görevler her zaman, diğerleri bazen bir büyü
+    parşömeni de verir. Boss görevi 2. kademeye kadar, diğerleri 1. kademe büyü öğretir."""
+    try:
+        from .v110 import spells as SP
+        from .items import ITEMS as _IT
+    except Exception:
+        return
+    hard = cat in ("boss", "special", "explore")
+    if not hard and rng.random() >= 0.2:
+        return
+    top = 2 if cat == "boss" else 1
+    pool = sorted(s for s, d in SP.SPELLS.items() if "quest" in d.get("src", ()) and d["tier"] <= top
+                  and ("scroll_" + s) in _IT)
+    if not pool:
+        return
+    sid = pool[rng.randrange(len(pool))]
+    q["reward"].setdefault("items", {})["scroll_" + sid] = 1
+
+
 def make_quest(g, npc, lay, rng):
     """Mesleğe uygun bir görev üretir. Görev: başlangıç koşulu (konuşma), hedef, ilerleme, tamamlanma, ödül."""
     from .items import ITEMS
@@ -364,6 +384,7 @@ def make_quest(g, npc, lay, rng):
                 {"pet_treat": 4}
         elif cat == "hunt" and rng.random() < 0.4:
             q["reward"]["items"] = {"pet_treat": 3}
+        _quest_scroll(q, cat, rng)
         return q
     return None
 

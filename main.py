@@ -491,6 +491,8 @@ class GameScreen(Screen):
             self._inv_version = -1
         self.view.set_options(fov=s["fov"], brightness=s["brightness"], quality=s["quality"])
         self.view.show_weather = bool(s.get("show_weather", True))
+        if self.game is not None:
+            self.game.show_event_msgs = bool(s.get("event_msgs", True))   # v1.0.0.3.8: olay yazıları aç/kapat
         self.view.show_effects = bool(s.get("effects", True))
         beta = set(s.get("beta") or [])
         self.view.smooth_cam = "smooth_cam" in beta
@@ -1414,7 +1416,7 @@ class GameScreen(Screen):
 
 # ====================================================================== UYGULAMA
 DEFAULT_SETTINGS = {"texture_pack": "fantezi", "ui_theme37": "klasik", "ui_mode37": "klasik", "bar_style": 3, "cond_min": False, "ui_sounds": True, "look_v1036": False, "volume": 0.6, "sound_on": True, "sfx_combat": True, "quality": "medium", "brightness": 1.0,
-                    "fov": 1.0, "show_fps": False, "show_coords": True, "left_handed": False, "button_scale": 1.0,
+                    "fov": 1.0, "show_fps": False, "show_coords": True, "event_msgs": True, "left_handed": False, "button_scale": 1.0,
                     "layout": None, "player_name": "", "big_buttons": False, "hud_hidden": [],
                     "ui_scale": 1.0, "text_scale": 1.0,
                     # v0.5.1
@@ -1710,7 +1712,7 @@ class WildForgeApp(App):
         if key in ("left_handed", "button_scale", "layout", "fov", "brightness", "quality", "hud_hidden",
                    "show_coords", "ui_scale", "text_scale", "stat_mode", "bar_style", "fps_limit", "chunk_radius", "input_mode",
                    "build_size", "build_buttons", "texture_pack", "button_style", "creative_bar",
-                   "show_weather", "effects", "beta", "show_build"):
+                   "show_weather", "effects", "beta", "show_build", "event_msgs"):
             gs = self.game_screen
             if gs.panel is None and gs.game is not None:
                 gs.apply_settings()

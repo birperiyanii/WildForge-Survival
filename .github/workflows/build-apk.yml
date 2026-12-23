@@ -91,6 +91,10 @@ jobs:
         shell: bash
         run: |
           set +e
+          # v1.0.0.3.8: doku paketleri büyüdü; Gradle varsayılan bellekle compressDebugAssets'te çöküyordu
+          mkdir -p ~/.gradle
+          printf 'org.gradle.jvmargs=-Xmx6g -XX:MaxMetaspaceSize=1g\norg.gradle.daemon=false\n' > ~/.gradle/gradle.properties
+          export GRADLE_OPTS="-Xmx6g -Dorg.gradle.jvmargs=-Xmx6g"
           yes | buildozer android debug > /tmp/wildforge-build.log 2>&1
           result=${PIPESTATUS[1]}
           if [ "$result" -ne 0 ]; then

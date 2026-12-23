@@ -119,8 +119,14 @@ class VehiclePanel(BasePanel):
         kw.setdefault("size_hint", (None, None))
         super().__init__(screen, **kw)
         g = self.game
-        o = g.veh
-        self.v = VEH[o["kind"]]
+        o = g.veh if g.veh is not None else g.boat_store_obj()
+        self.o = o
+        self.boat = g.veh is None                 # v1.0.0.3.8: teknenin 3x3 deposu da bu pencereyle açılır
+        if self.boat:
+            from game.transport import BOATS, BOAT_STORE
+            self.v = {"name": BOATS[o["kind"]]["name"], "fuel": False, "store": BOAT_STORE[o["kind"]]}
+        else:
+            self.v = VEH[o["kind"]]
         self.cols = int(round(math.sqrt(self.v["store"])))
         rb = self.root_box
         rb.padding = (dp(16), dp(8), dp(16), dp(10))
@@ -165,8 +171,8 @@ class VehiclePanel(BasePanel):
         rb.add_widget(body)
         bot = BoxLayout(size_hint_y=None, height=dp(34), spacing=dp(10))
         bot.add_widget(Widget())
-        for text, style, fn in (("Çantayı Aç", "wood", self._open_bag), ("İn", "green", self._leave),
-                                ("Topla", "red", self._pick)):
+        btns = (("Çantayı Aç", "wood", self._open_bag), ("İn", "green", self._leave), ("Topla", "red", self._pick))
+        for text, style, fn in (btns[:1] if self.boat else btns):
             b = flat_button(text, style=style, font_size=sp(13), size_hint_x=None, width=dp(108))
             b.bind(on_release=lambda *a, f=fn: f())
             bot.add_widget(b)
@@ -240,21 +246,32 @@ class VehiclePanel(BasePanel):
         if not sl:
             return
         if self.v["fuel"] and fuel_value(sl[0]) > 0 and any(f is None or (f[0] == sl[0] and sl[0] != "bucket_energy")
-                                                            for f in g.veh["data"]["fuel"]):
+                                                            for f in self.o["data"]["fuel"]):
             g.veh_put_fuel(s.index)
         else:
-            inv = g.veh_inv()
+            inv = self._inv()
             if g.inventory.transfer_slot_to(s.index, inv) == 0 and g.inventory.slots[s.index]:
                 g.msg("Depo dolu.", 1.5)
-            g.veh_store(inv)
+            self._store(inv)
         self.refresh()
+
+    def _inv(self):
+        from game.inventory import Inventory
+        inv = Inventory(self.v["store"])
+        inv.load_list(self.o["data"].get("items", []))
+        return inv
+
+    def _store(self, inv):
+        self.o["data"]["items"] = inv.to_list()
+        if self.boat:
+            self.game.world.mark_changed(self.o)
 
     def _from_store(self, s):
         g = self.game
-        inv = g.veh_inv()
+        inv = self._inv()
         if inv.transfer_slot_to(s.index, g.inventory) == 0 and inv.slots[s.index]:
             g.msg("Envanter dolu.", 1.5)
-        g.veh_store(inv)
+        self._store(inv)
         self.refresh()
 
     def _from_fuel(self, s):
@@ -277,11 +294,11 @@ class VehiclePanel(BasePanel):
 
     def refresh(self):
         g = self.game
-        if g.veh is None:
+        if (g.veh is None and not self.boat) or (self.boat and g.boat_obj() is None):
             return
         for s in self.pslots:
             s.set(g.inventory.slots[s.index])
-        inv = g.veh_inv()
+        inv = self._inv()
         for s in self.sslots:
             s.set(inv.slots[s.index])
         if self.v["fuel"]:
@@ -295,7 +312,8 @@ class VehiclePanel(BasePanel):
 
 
 def open_vehicle_panel(screen):
-    if getattr(screen.game, "veh", None) is None:
+    g = screen.game
+    if getattr(g, "veh", None) is None and (getattr(g, "boat", None) is None or g.boat_store_obj() is None):
         return False
     screen.open_panel(VehiclePanel(screen))
     return True

@@ -1,4 +1,4 @@
-"""v1.0.0.3.7 araçlar: Uçan Balon, Buz Kızağı, Bataklık Kanosu, Matkaplı Kazıcı, Ağaç Biçer."""
+"""v1.0.0.3.7 araçlar: Uçan Balon, Buz Kızağı, Kano, Matkaplı Kazıcı, Ağaç Biçer."""
 
 import os
 import sys
@@ -62,7 +62,7 @@ class Vehicles(unittest.TestCase):
         self.assertEqual(V.VEH["veh_drill"]["store"], 25)
         self.assertEqual(V.VEH["veh_harvester"]["store"], 25)
         self.assertEqual(V.VEH["veh_sled"]["store"], 16)
-        self.assertEqual(V.VEH["veh_canoe"]["store"], 16)
+        self.assertEqual(V.VEH["veh_canoe"]["store"], 9)      # v1.0.0.3.8: 3x3
 
     def test_fuel_values(self):
         self.assertEqual(V.fuel_value("wood"), 5.0)

@@ -2,9 +2,11 @@
 
 - Uçan Balon: engellere takılmadan uçar (ağaç, dağ, su, lav dahil her şeyin üstünden geçer). Yakıtla uçar: her
   odun 5 sn, her kömür 20 sn, bir kova sarı sıvı tek seferde 3 dk. Yakıt bitince yavaşça yere iner. 6x6 depo.
-- Buz Kızağı: karda ve buzda hızlı kayar (başka zeminde yavaş). Yakıtsız. 4x4 depo.
-- Bataklık Kanosu: bataklıkta, sığ suda ve sazlıkta hızlı gider (karada çok yavaş). Yakıtsız. 4x4 depo.
-- Matkaplı Kazıcı: çevresinde 3 karoya kadar olan kayaları ve cevherleri deler; yalnız kaya ve maden toplar. 5x5 depo.
+- Buz Kızağı: karda, buzda ve karlı biyomlarda hızlı kayar (başka zeminde yavaş). Yakıtsız. 4x4 depo.
+- Kano (v1.0.0.3.8'e kadar Bataklık Kanosu): bataklıkta, çamurda ve sazlıkta hızlı gider; açık suda zorlanır, karada
+  çok yavaştır. Yakıtsız. 3x3 depo.
+- Matkaplı Kazıcı: çevresinde 3 karoya kadar olan kayaları, cevherleri, kaya duvarlarını ve uçurumları deler;
+  yalnız kaya ve maden toplar. 5x5 depo.
 - Ağaç Biçer: çevresinde 3 karoya kadar olan ağaçları keser; yalnız odun türlerini toplar. 5x5 depo.
   Kazıcı ve Biçer balonla aynı yakıtları kullanır. Kırdıkları şeyden elle kırmakla aynı ürünler çıkar; araç
   toplamadığı ürünleri (yaprak, fidan...) yere bırakır.
@@ -36,20 +38,26 @@ VEH = {
                             "Yakıt bitince yavaşça iner. 6x6 depo."},
     "veh_sled": {"name": "Buz Kızağı", "fuel": False, "store": 16,
                  "needs": {"wood": 6, "iron_ingot": 2, "leather": 2, "amethyst": 2},
-                 "desc": "Karda ve buzda hızla kayar; başka zeminde yavaştır. Yakıtsız. 4x4 depo."},
-    "veh_canoe": {"name": "Bataklık Kanosu", "fuel": False, "store": 16,
+                 "desc": "Karda, buzda ve karlı biyomlarda yürümekten çok daha hızlı kayar; başka zeminde yavaştır. "
+                         "Yakıtsız. 4x4 depo."},
+    "veh_canoe": {"name": "Kano", "fuel": False, "store": 9,
                   "needs": {"wood": 8, "rope": 4, "leather": 2, "amethyst": 2},
-                  "desc": "Bataklıkta, sığ suda ve sazlıkta hızlı gider; karada çok yavaştır. Yakıtsız. 4x4 depo."},
+                  "desc": "Bataklıkta, çamurda ve sazlıkta hızlı gider; açık suda zorlanır (orada Sal iyidir), "
+                          "karada çok yavaştır. Yakıtsız. 3x3 depo."},
     "veh_drill": {"name": "Matkaplı Kazıcı", "fuel": True, "store": 25, "breaks": "rock",
                   "needs": {"iron_ingot": 10, "wood": 6, "leather": 2, "amethyst": 2},
-                  "desc": "Çevresinde 3 karoya kadar olan kayaları ve cevherleri deler; yalnız kaya ve maden "
-                          "toplar. Balonla aynı yakıtlar. 5x5 depo."},
+                  "desc": "Çevresinde 3 karoya kadar olan kayaları, cevherleri, kaya duvarlarını ve uçurumları "
+                          "deler; yalnız kaya ve maden toplar. Balonla aynı yakıtlar. 5x5 depo."},
     "veh_harvester": {"name": "Ağaç Biçer", "fuel": True, "store": 25, "breaks": "tree",
                       "needs": {"iron_ingot": 8, "wood": 6, "leather": 2, "amethyst": 2},
                       "desc": "Çevresinde 3 karoya kadar olan ağaçları keser; yalnız odun türlerini toplar. "
                               "Balonla aynı yakıtlar. 5x5 depo."},
 }
-SNOWY = {B.SNOW, B.ICE}
+SNOWY = {B.SNOW, B.ICE, B.PEAK}
+SNOW_BIOMES = ("snowy_forest", "snowy_mountains", "tundra")
+CANOE_FAST = (B.MARSH, B.MUD)               # v1.0.0.3.8: kano bataklıkta rahat, açık suda zorlanır (sal tersi)
+ROCK_TILES = {B.CLIFF, B.MOUNTAIN, B.PEAK, B.CRATER_RIM} | set(B.CAVE_WALLS)   # Kazıcı bunları da deler
+ROCK_FLOOR = {B.CLIFF: B.ROCKY, B.MOUNTAIN: B.ROCKY, B.PEAK: B.SNOW, B.CRATER_RIM: B.BASALT}
 _DONE = []
 
 
@@ -90,6 +98,8 @@ def is_wood_item(it):
 class VehicleMixin:
     # ------------------------------------------------------------------ durum
     def _veh_init(self, data=None):
+        self._veh_drift = False
+        self._veh_spot = None
         self.veh = None                          # binilen aracın nesnesi (dünyadan alınır, inince geri konur)
         self._veh_land = 0.0
         self._veh_air = False                     # balon havada mı
@@ -108,7 +118,11 @@ class VehicleMixin:
         v = VEH[o["kind"]]
         d = o.setdefault("data", {})
         items = list(d.get("items") or [])
-        d["items"] = (items + [None] * v["store"])[:v["store"]]
+        over = [it for it in items[v["store"]:] if it]
+        items = (items + [None] * v["store"])[:v["store"]]
+        if over:                                       # v1.0.0.3.8: depo küçüldü (Kano 4x4 → 3x3); fazlası kaybolmaz
+            d["over"] = list(d.get("over") or []) + over
+        d["items"] = items
         if v["fuel"]:
             fl = list(d.get("fuel") or [])
             d["fuel"] = (fl + [None] * FUEL_SLOTS)[:FUEL_SLOTS]
@@ -170,6 +184,17 @@ class VehicleMixin:
         self.world.remove_object(obj)
         self._veh_land = 0.0
         self._veh_air = False
+        self._veh_drift = False
+        over = self.veh["data"].pop("over", None)          # v1.0.0.3.8: küçülen depodan taşan eşyalar çantaya
+        if over:
+            rest = {}
+            for sl in over:
+                left = self.inventory.add_slot(list(sl)) if len(sl) > 2 else self.inventory.add(sl[0], sl[1])
+                if left:
+                    rest[sl[0]] = rest.get(sl[0], 0) + (sl[1] if len(sl) > 2 else left)
+            if rest:
+                self.drop_items(rest, p.x, p.y)
+            self.msg("%s deposu 3x3 oldu; sığmayan eşyalar çantana alındı." % v["name"], 3)
         if v["fuel"] and self.veh["data"]["fuel_t"] <= 0 and not self._veh_refuel():
             self.msg("%s: yakıt yok. Çanta'dan aracın penceresini aç, yakıt yuvasına odun, kömür ya da sarı "
                      "sıvı koy." % v["name"], 4)
@@ -283,9 +308,13 @@ class VehicleMixin:
         if k == "veh_balloon":
             return 1.7
         if k == "veh_sled":
-            return 2.1 if tile in SNOWY else 0.75
+            p = self.player
+            snowy = tile in SNOWY or self.world.biome_at(int(p.x // TILE), int(p.y // TILE)) in SNOW_BIOMES
+            return 2.4 if snowy else 0.75
         if k == "veh_canoe":
-            return 1.9 if tile in (B.MARSH, B.WATER, B.MUD) else 0.5
+            if tile in CANOE_FAST:
+                return 1.9
+            return 0.6 if tile == B.WATER else 0.45
         return 1.05
 
     def _veh_collides(self, px, py, r):
@@ -316,7 +345,7 @@ class VehicleMixin:
                 self._veh_warn = 3.0
                 self.msg("Balon yerde: uçmak için Çanta'dan yakıt koy.", 2.5)
             return
-        if mag < 0.12 or self._veh_land > 0:
+        if mag < 0.12 or (self._veh_land > 0 and not self.__dict__.get("_veh_drift")):
             p.moving = False
             self.running = False
             return
@@ -350,6 +379,22 @@ class VehicleMixin:
     def veh_flying(self):
         return self.veh is not None and self.veh["kind"] == "veh_balloon" and self._veh_air
 
+    def _veh_drift_to_land(self, dt):
+        """Yakıtsız balon suyun üstündeyken en yakın uygun karaya doğru yavaşça süzülür."""
+        p = self.player
+        tx, ty = int(p.x // TILE), int(p.y // TILE)
+        spot = self.__dict__.get("_veh_spot")
+        if spot is None or not self._veh_ground_ok("veh_balloon", *spot):
+            spot = self._veh_free_tile("veh_balloon", tx, ty, r=40)
+            self._veh_spot = spot
+        if spot is None:
+            return
+        dx, dy = (spot[0] + 0.5) * TILE - p.x, (spot[1] + 0.5) * TILE - p.y
+        L = math.hypot(dx, dy) or 1.0
+        step = min(L, C.PLAYER_SPEED * 0.9 * dt)
+        p.x += dx / L * step
+        p.y += dy / L * step
+
     # ------------------------------------------------------------------ her kare
     def vehicles_tick(self, dt):
         o = self.veh
@@ -364,13 +409,26 @@ class VehicleMixin:
                     self.msg("Balon havalandı.", 1.5)
                 return
             if self._veh_land > 0:                         # yakıt bitti: yavaşça iner
+                if self._veh_drift and not self.player.moving:
+                    self._veh_drift_to_land(dt)
                 self._veh_land -= dt
                 if self._veh_land <= 0:
                     self._veh_land = 0.0
                     if not self.leave_vehicle(quiet=True):
-                        self._veh_land = 0.5             # uygun karo yok: biraz daha süzül
+                        # v1.0.0.3.8: suyun (derin su dahil) ya da lavın üstünde: inecek kara bulana kadar balon
+                        # sürülebilir; joystick yoksa en yakın karaya kendiliğinden süzülür
+                        self._veh_land = 0.5
+                        self._veh_drift = True
+                        if self._veh_warn <= 0:
+                            self._veh_warn = 4.0
+                            self.msg("Balonun yakıtı bitti; inecek kara arıyor. Karaya doğru sür ya da yakıt koy.", 3)
+                        if self._veh_refuel():
+                            self._veh_land = 0.0
+                            self._veh_drift = False
+                            self.msg("Balon yeniden yükseldi.", 1.5)
                     else:
                         self._veh_air = False
+                        self._veh_drift = False
                         self.msg("Balonun yakıtı bitti; balon yavaşça yere indi.", 3)
                 return
             if not self._veh_burn(dt):
@@ -384,7 +442,10 @@ class VehicleMixin:
                 tgt = self._veh_target(v["breaks"])
                 if tgt is not None:
                     if self._veh_burn(BREAK_EVERY * 0.5):
-                        self._veh_break(tgt, v["breaks"])
+                        if tgt["kind"] == "_tile":
+                            self._veh_break_tile(tgt["tx"], tgt["ty"])
+                        else:
+                            self._veh_break(tgt, v["breaks"])
                     elif self._veh_warn <= 0:
                         self._veh_warn = 3.0
                         self.msg("%s: yakıt bitti. Çanta'dan yakıt koy." % v["name"], 2.5)
@@ -426,7 +487,32 @@ class VehicleMixin:
                 ob = w.obj_at(tx0 + dx, ty0 + dy)
                 if ob is not None and self._veh_kind_of(ob) == what and (best is None or d2 < best[0]):
                     best = (d2, ob)
+                elif ob is None and what == "rock" and w.tile_at(tx0 + dx, ty0 + dy) in ROCK_TILES and \
+                        (best is None or d2 < best[0]):
+                    best = (d2, {"kind": "_tile", "tx": tx0 + dx, "ty": ty0 + dy})   # v1.0.0.3.8: kaya duvarı, uçurum
         return best[1] if best else None
+
+    def _veh_break_tile(self, tx, ty):
+        """Kazıcı kaya duvarını / uçurumu / dağı deler: karo yürünebilir kaya zemine döner, taş depoya gider."""
+        w = self.world
+        t = w.tile_at(tx, ty)
+        under = getattr(self, "depth", 0) > 0
+        w.set_tile(tx, ty, B.CAVE_FLOOR if (under or t in B.CAVE_WALLS) else ROCK_FLOOR.get(t, B.ROCKY))
+        got = {"stone": 3}
+        if self.rng.random() < 0.25:
+            got["flint"] = 1
+        inv = self.veh_inv()
+        rest = {}
+        for i, n in got.items():
+            left = inv.add(i, n)
+            if left:
+                rest[i] = left
+        self.veh_store(inv)
+        if rest:
+            self.drop_items(rest, (tx + 0.5) * TILE, (ty + 0.5) * TILE)
+        self.fx("dust", (tx + 0.5) * TILE, (ty + 0.5) * TILE, 0.4) if hasattr(self, "fx") else None
+        self.floater(self.player.x, self.player.y + 30, "+%d Taş" % got["stone"])
+        self.sound("mine") if hasattr(self, "sound") else None
 
     def _veh_break(self, obj, what):
         """Elle kırmakla aynı yol: nesnenin kendi etkileşimi çalışır, ama alet ve dayanıklılık aranmaz; düşen

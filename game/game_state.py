@@ -2405,6 +2405,7 @@ class Game(ActorMixin, CombatV110, CombatMixin, BossMixin, UndergroundMixin, Pet
             if self._demolish_tool():
                 self.world.remove_object(obj)
                 self.give({k: 1})
+                self.boat_items_drop(obj)                  # v1.0.0.3.8: teknenin deposundakiler çantaya/yere
                 self.msg("%s toplandı." % ITEMS[k]["name"], 1.8)
                 return True
             self.board(obj)

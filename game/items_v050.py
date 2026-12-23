@@ -131,8 +131,8 @@ def register():
         "painting": ("Tablo", "Dekorasyon (ev konforu)."),
         "tent": ("Çadır", "İçinde uyunur; doğma noktası olur."), "bedroll": ("Basit Yatak", "Hafif kamp yatağı."),
         "camp_flag": ("Kamp Bayrağı", "Haritada kampını gösterir."),
-        "raft": ("Sal", "Sığ suda yavaş ulaşım. Suya bakarken Kullan ile indir."),
-        "boat": ("Ahşap Tekne", "Derin suda da gider. Suya bakarken Kullan ile indir."),
+        "raft": ("Sal", "Açık sığ suda rahat gider, bataklıkta zorlanır (orada Kano iyidir). Suya bakarken Kullan ile indir."),
+        "boat": ("Ahşap Tekne", "Derin suda da gider. 3x3 deposu var (binince Çanta). Suya bakarken Kullan ile indir."),
     }
     for k, (nm, desc) in placeables.items():
         _reg_item(k, {"name": nm, "cat": "placeable", "stack": 5, "place": k, "desc": desc, "value": 10,

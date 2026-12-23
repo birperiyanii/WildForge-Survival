@@ -12,6 +12,7 @@ from .biomes import WATER, DEEP, MARSH
 BOATS = {"raft": {"name": "Sal", "speed": 1.05, "deep": False, "hp": 120},
          "boat": {"name": "Ahşap Tekne", "speed": 1.6, "deep": True, "hp": 260}}
 WATERS = (WATER, DEEP, MARSH)
+BOAT_STORE = {"boat": 9}                 # v1.0.0.3.8 (kullanıcı): teknenin 3x3 deposu (binince Çanta ile açılır)
 
 # ---------------------------------------------------------------- karakter görünümü
 HAIR_STYLES = ("short", "messy", "long", "braid", "tied", "spiky", "bald")     # v1.0.0.1: + Dağınık, Örgülü
@@ -106,8 +107,16 @@ class TransportMixin:
         return False
 
     def boat_speed(self):
+        """v1.0.0.3.8: Sal açık suda rahat, bataklıkta zorlanır (Kano bunun tersi). Tekne her suda iyi gider."""
         o = self.boat_obj()
-        return BOATS[o["kind"]]["speed"] if o else 1.0
+        if o is None:
+            return 1.0
+        sp = BOATS[o["kind"]]["speed"]
+        if o["kind"] == "raft":
+            p = self.player
+            t = self.world.tile_at(int(p.x // TILE), int(p.y // TILE))
+            return 1.35 if t == WATER else 0.45
+        return sp
 
     def boat_moved(self, dt):
         """Tekne nesnesi oyuncunun bulunduğu karoya taşınır; kullanım dayanıklılığı azaltır."""
@@ -131,6 +140,7 @@ class TransportMixin:
             self.world.remove_object(o)
             self.boat = None
             self._swim_ashore()
+            self.boat_items_drop(o)
 
     def _swim_ashore(self):
         p = self.player
@@ -160,6 +170,31 @@ class TransportMixin:
                 return True
         self.msg("İnmek için kıyıya dön.", 1.5)
         return False
+
+    # ---------------------------------------------------------- v1.0.0.3.8 tekne deposu (3x3)
+    def boat_store_obj(self):
+        o = self.boat_obj()
+        if o is None or o["kind"] not in BOAT_STORE:
+            return None
+        d = o.setdefault("data", {})
+        n = BOAT_STORE[o["kind"]]
+        d["items"] = (list(d.get("items") or []) + [None] * n)[:n]
+        return o
+
+    def boat_items_drop(self, o, x=None, y=None):
+        """Tekne toplanınca ya da parçalanınca deposundakiler yere bırakılır (kaybolmaz)."""
+        items = [s for s in ((o.get("data") or {}).get("items") or []) if s]
+        if not items:
+            return
+        p = self.player
+        rest = {}
+        for sl in items:
+            left = self.inventory.add_slot(list(sl)) if len(sl) > 2 else self.inventory.add(sl[0], sl[1])
+            if left:
+                rest[sl[0]] = rest.get(sl[0], 0) + (sl[1] if len(sl) > 2 else left)
+        if rest:
+            self.drop_items(rest, p.x if x is None else x, p.y if y is None else y)
+        o["data"]["items"] = []
 
     def repair_boat(self, obj, slot_idx):
         mx = BOATS[obj["kind"]]["hp"]

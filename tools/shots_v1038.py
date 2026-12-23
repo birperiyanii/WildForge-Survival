@@ -251,6 +251,23 @@ class V1038Shots(autoshot.ShotApp):
                 g.messages.clear()
                 p.dir = "down"
             yield ("mine_2x2" + sfx, mine_show, 2.0)
+        if want("trees"):
+            def tree_show(kinds):
+                def f():
+                    g = state["g"]
+                    w = g.surface
+                    p = g.player
+                    tx0, ty0 = int(p.x // 32) - 9, int(p.y // 32) - 2
+                    clear_area(w, tx0 - 2, ty0 - 3, tx0 + 20, ty0 + 6)
+                    for i, k in enumerate(kinds):
+                        w.place(k, tx0 + (i % 4) * 5 + 1, ty0 + (i // 4) * 4)
+                    g.messages.clear()
+                    p.dir = "down"
+                return f
+            yield ("agaclar_1" + sfx, tree_show(("tree", "oak", "giant_oak", "beech", "dead_tree", "palm",
+                                                 "swamp_tree", "jungle_tree")), 2.0)
+            yield ("agaclar_2" + sfx, tree_show(("banana_tree", "birch_yellow", "maple_orange", "maple_red",
+                                                 "pine_snow", "fir_snow", "small_pine", "giant_mushroom")), 2.0)
         if want("layout"):
             def edit_target():
                 gs.edit_layout()

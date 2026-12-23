@@ -1,0 +1,22 @@
+__pycache__/
+*.pyc
+bin/
+.buildozer/
+.venv/
+shots/
+# v1.0.0.2: üretilen doku paketleri ve arayüz temaları (tools/make_appearance.py, CI'da üretilir)
+assets/packs/*
+!assets/packs/dogal/
+# v1.0.0.3.6: Fantezi paketi ve teması kullanıcının paketlerinden üretilir (ham paketler depoda yok), bu yüzden depoda
+!assets/packs/fantezi/
+!assets/packs/yenitarz/
+assets/themes/*
+!assets/themes/t37_*/
+!assets/themes/fantezi/
+shots_v1034/
+uitest/
+shots_v1035/
+shots_v1036/
+shots_v1037/
+!assets/themes/_icons37/
+shots_v1038/

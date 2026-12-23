@@ -303,6 +303,21 @@ class V1038Shots(autoshot.ShotApp):
             yield ("pets_released" + sfx, lambda: gs.panel.btn_release.dispatch("on_release")
                    if gs.panel is not None and hasattr(gs.panel, "btn_release") else None, 0.8)
             yield (None, close_all, 0.3)
+        if want("tutback"):
+            def tb1():
+                self.settings["tut_asked"] = False
+                self.sm.current = "menu"
+                self.sm.get_screen("menu")._new_world()
+            yield ("tutback_a" + sfx, tb1, 1.0)
+
+            def tb2():
+                en = self.sm.get_screen("enter")
+                en._create() if hasattr(en, "_create") else None
+                print("DBG modal", [w.__class__.__name__ for w in Window.children])
+            yield ("tutback_b" + sfx, tb2, 1.0)
+            yield ("tutback_c" + sfx, lambda: self._back(Window, 27), 3.0)
+            yield (None, lambda: print("DBG cur", self.sm.current, [w.__class__.__name__ for w in Window.children]), 6.0)
+            yield (None, lambda: print("DBG cur2", self.sm.current), 0.5)
         if want("menus38"):
             def to_menu():
                 self.sm.current = "menu"

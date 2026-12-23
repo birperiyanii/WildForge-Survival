@@ -826,6 +826,7 @@ class EnterScreen(Screen):
             if done:
                 return
             done.append(on)
+            print("WFTUT secim=%s" % on)
             self.app.set_setting("tutorial", bool(on))
             self.app.set_setting("tut_asked", True)
             m.dismiss()
@@ -840,6 +841,7 @@ class EnterScreen(Screen):
         row.add_widget(n)
         m.root_box.add_widget(row)
         self.tut_modal = m
+        print("WFTUT soru acildi")
         m.open()
 
 

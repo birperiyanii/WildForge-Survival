@@ -29,7 +29,9 @@ tap 0.5 0.49; sleep 4; shot 02_giris; check "Giriş ekranı"
 # 'Dünyayı Oluştur': panelin altı (0.025H) + iç boşluk 18dp + satır yarısı 27dp
 Y=$(python3 -c "print(1 - (0.025*$SH + 45*$DP)/$SH)")
 # v1.0.0.3.8: ilk dünyada "Öğretici gösterilsin mi?" sorusu çıkar; geri tuşu "Hayır" sayılır ve dünya oluşturulur
-tap 0.725 $Y; sleep 5; key 111; sleep 45; shot 03_oyun; check "Dünya oluşturma ve oyun ekranı"
+# soru penceresi ekranın 0.6x0.68'i, ortada; "Hayır" sağ alttaki düğme (alt kenardan 14dp + 26dp yukarıda)
+YN=$(python3 -c "print(0.84 - 40*$DP/$SH)")
+tap 0.725 $Y; sleep 8; shot 02b_ogretici_sorusu; tap 0.65 $YN; sleep 45; shot 03_oyun; check "Dünya oluşturma ve oyun ekranı"
 key 37; sleep 3; shot 04_envanter; check "Envanter (I tuşu)"; key 111; sleep 2
 key 31; sleep 3; shot 05_uretim; check "Üretim (C tuşu)"; key 111; sleep 2
 key 41; sleep 3; shot 06_harita; check "Harita (M tuşu)"; key 111; sleep 2

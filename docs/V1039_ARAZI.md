@@ -13,8 +13,8 @@ Kullanıcı onayı: 2026-12-23 13:21 (yükseklik, kazma, doğal arazi, yerel kur
   misafirin düşmesini ve duvara tırmanmasını Host denetler.
 - `physics.py` — sudaki eşya akıntıyla sürüklenir; ağaç ve ahşap yapılar yalnız lav, yanan ağaç ya da yanan yapıya
   2 karo içinde tutuşur (kamp ateşi yakmaz, "yangın yayılır" kuralı kapalıysa hiç); Meşale ile ahşap duvar/çite iki
-  dokunuş; buz 2 karo içindeki ısıyla erir; basınç plakasındaki ağır taş yakın mekanik kapıları açık tutar; kanal
-  suyu yangını söndürür.
+  dokunuş; buz 2 karo içindeki ısıyla erir; kanal suyu yangını söndürür. Basınç plakasına bırakılan taş kapıları açık
+  tutmaz (kullanıcı 2026-12-23 16:16: "Hayır, tutmasın").
 - `zones.py` — manyetik bölge (pusula ve harita yönü şaşar, demir/çelik zırh yavaşlatır), yoğun sis (görüş, geç fark
   edilme; ışık ya da Görüş İksiri açar), yeraltı hava akımı (gizli duvar yönü), Mana Kaynağı (%30 güç, %30 ucuz) ve
   Büyüsüz bölge (yarı güç). Girişte mesaj ve Günlük kaydı.

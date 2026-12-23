@@ -27,6 +27,10 @@ def clear_game(mode="infinite", seed=21):
     g.animals.animals = []
     p = g.player
     tx, ty = int(p.x // TILE), int(p.y // TILE)
+    t39 = g.terrain() if hasattr(g, "terrain") else None
+    if t39 is not None:                      # 1.0.0.3.9: bu denemeler düz zeminde (yapılar yalnız düz zemine konur)
+        t39.flat |= {((tx >> 4) + i, (ty >> 4) + j) for i in range(-3, 4) for j in range(-3, 4)}
+        t39.invalidate()
     for y in range(ty - 6, ty + 7):
         for x in range(tx - 6, tx + 7):
             for lay in (g.world.tile_obj, g.world.floors):

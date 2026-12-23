@@ -6,9 +6,9 @@ Kullanıcının istediği kadarı, fazlası yok:
   ağaç ya da yanan yapıya 2 karo veya daha yakınsa tutuşur; kamp ateşi evi yakmaz. "Yangın yayılır" dünya kuralı
   kapalıysa hiçbir şey tutuşmaz. Yağmur ve kanalla gelen su söndürür.
 * Buz karo; ateş, yanan ağaç/yapı, yanan kamp ateşi, ocak ya da lava 2 karo veya daha yakınsa erir, suya döner.
-* Alternatif çözümler: elde Meşale ile ahşap duvar ya da çite iki kez dokun → yakılır (ilk dokunuş sorar); basınç
-  plakasının üstüne bırakılan ağır taş/cevher/külçe plakayı basılı tutar → yakındaki mekanik kapılar açık kalır;
-  buzu ateşle eritip yol açmak; suyu kanalla yangına akıtmak (ground.py su akışı).
+* Alternatif çözümler: elde Meşale ile ahşap duvar ya da çite iki kez dokun → yakılır (ilk dokunuş sorar); buzu ateşle
+  eritip yol açmak; suyu kanalla yangına akıtmak (ground.py su akışı). Basınç plakasına taş koymak yok (kullanıcı
+  2026-12-23 16:16: "Hayır, tutmasın").
 Malzeme sistemi, kırılma, çanta ağırlığı ve metal zırh ısınması yok (kullanıcı)."""
 
 from ..config import TILE
@@ -21,8 +21,6 @@ TORCH_TARGETS = ("wood_wall", "wood_fence")
 HEAT_OBJS = ("furnace", "stove", "oven", "ember_grill")
 MELT_TIME = 8.0
 SCAN_R = 16
-HEAVY = ("stone", "iron_ore", "copper_ore", "tin_ore", "gold_ore", "silver_ore", "coal", "iron_ingot",
-         "copper_ingot", "gold_ingot", "steel_ingot", "silver_ingot", "bronze_ingot", "gravel", "stone_brick")
 
 
 def _B():
@@ -34,7 +32,7 @@ class PhysicsMixin:
     def _phy39(self):
         st = self.world.__dict__.get("phy39")
         if st is None:
-            st = self.world.__dict__["phy39"] = {"sburn": {}, "melt": {}, "held": {}}
+            st = self.world.__dict__["phy39"] = {"sburn": {}, "melt": {}}
         return st
 
     # ------------------------------------------------------------ ısı kaynakları
@@ -82,7 +80,7 @@ class PhysicsMixin:
         return True
 
     def _heat_second(self):
-        """Saniyede bir: yanan yapılar, 2 karo içinde yayılma, lavın yanındaki ahşap, buz erimesi, plakalar."""
+        """Saniyede bir: yanan yapılar, 2 karo içinde yayılma, lavın yanındaki ahşap, buz erimesi."""
         w = self.world
         st = self._phy39()
         rain = (getattr(self.health, "rain", 0.0) or 0.0) > 0.2 and not getattr(self, "depth", 0)
@@ -122,7 +120,6 @@ class PhysicsMixin:
                             self.rng.random() < 0.15:
                         self.ignite_any(o, "Lavın yanındaki ahşap tutuştu!")
         self._melt_second()
-        self._plates_second()
 
     def _spread_from(self, o, structs_only=False):
         if not self.rules.get("fire_spread", True):
@@ -201,35 +198,6 @@ class PhysicsMixin:
                 if st[k] <= 0:
                     st.pop(k, None)
 
-    # ------------------------------------------------------------ basınç plakası + ağır taş
-    def _plates_second(self):
-        w = self.world
-        held = self._phy39()["held"]
-        on = {}
-        for d in w.drops:
-            if d.get("item") not in HEAVY or d.get("n", 0) <= 0:
-                continue
-            tx, ty = int(d["x"] // TILE), int(d["y"] // TILE)
-            o = w.obj_at(tx, ty)
-            if o is not None and o["kind"] == "pressure_plate":
-                on[o["id"]] = (tx, ty)
-        for oid, (tx, ty) in on.items():
-            if oid not in held:
-                self.msg("Basınç plakası taşın ağırlığıyla basılı: yakındaki mekanik kapılar açık kalır.", 3)
-                self.sound("trap")
-        held.clear()
-        held.update({k: list(v) for k, v in on.items()})
-
-    def _hold_doors(self):
-        w = self.world
-        for oid, (tx, ty) in self._phy39()["held"].items():
-            for y in range(ty - 3, ty + 4):
-                for x in range(tx - 3, tx + 4):
-                    d = w.obj_at(x, y)
-                    if d is not None and d["kind"] == "mech_door":
-                        d["data"]["lock"] = 0
-                        d["state"] = "open"
-
     # ------------------------------------------------------------ meşale ile ahşap engel yakma
     def torch_burn_action(self):
         it = self.selected_item()
@@ -298,16 +266,6 @@ def install(Game):
         return out + n
 
     Game.extinguish_at = extinguish_at
-
-    orig_mech = Game._update_mechanics
-
-    def _update_mechanics(self, dt):
-        orig_mech(self, dt)
-        st = self.world.__dict__.get("phy39")
-        if st and st["held"]:
-            self._hold_doors()
-
-    Game._update_mechanics = _update_mechanics
 
     orig_interact = Game.interact
 

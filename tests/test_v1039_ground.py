@@ -307,16 +307,17 @@ class Physics(unittest.TestCase):
         self.assertEqual(g.world.tile_at(tx + 4, ty), WATER)
         self.assertEqual(g.world.tile_at(tx + 2, ty + 3), ICE)
 
-    def test_stone_holds_plate_doors_open(self):
-        g, tx, ty = fresh()
+    def test_stone_on_plate_does_not_hold_doors(self):
+        g, tx, ty = fresh()                       # kullanıcı 2026-12-23 16:16: "Hayır, tutmasın"
         g.world.place("pressure_plate", tx + 2, ty)
-        door = g.world.place("mech_door", tx + 4, ty)
-        g.player.x += 0
+        door = g.world.place("mech_door", tx + 6, ty)
         g.world.spawn_drop(["stone", 1], (tx + 2.5) * TILE, (ty + 0.5) * TILE)
-        g._heat_second()
-        g._mech_t = 0
-        g._update_mechanics(0.1)
-        self.assertEqual(door["state"], "open")
+        for _ in range(3):
+            g._heat_second()
+            g._mech_t = 0
+            g._update_mechanics(0.1)
+        self.assertEqual(door["state"], "closed")
+        self.assertFalse(hasattr(g, "_hold_doors"))
 
     def test_drop_drifts_with_current(self):
         g = Game(seed=7)

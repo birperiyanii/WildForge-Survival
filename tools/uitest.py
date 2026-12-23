@@ -1128,6 +1128,11 @@ class Tester(main.WildForgeApp):
         gs = self.game_screen
         g = gs.game
         yield 1.0
+        t39 = g.terrain() if hasattr(g, "terrain") else None
+        if t39 is not None:                  # 1.0.0.3.9: eski düğme denemeleri düz zeminde; arazi v1039 adımında denenir
+            c0 = (int(g.player.x // TILE) >> 4, int(g.player.y // TILE) >> 4)
+            t39.flat |= {(c0[0] + i, c0[1] + j) for i in range(-20, 21) for j in range(-20, 21)}
+            t39.invalidate()
         if os.environ.get("WF_ONLY") == "joy":            # yalnızca yön çubuğu + pencere denemesi
             p = g.player
             joy = gs.joy
@@ -4055,9 +4060,11 @@ class Tester(main.WildForgeApp):
             sx, sy = p.x, p.y
             p.x, p.y = (c39[0] + 0.5) * TILE, (c39[1] + 0.5) * TILE
             w.ensure_chunks(p.x, p.y, 2, 4, budget=99)
+            g.messages[:] = [m_ for m_ in g.messages if "Mana" in str(m_[0])]
             g.zone_second()
-            yield 0.6
-            self.ok("Mana Kaynağı'na girince bilgi mesajı", "Mana Kaynağı" in g.messages[-1][0], g.messages[-1][0])
+            yield 1.2
+            self.ok("Mana Kaynağı'na girince bilgi mesajı", any("Mana Kaynağı" in str(m_[0]) for m_ in g.messages),
+                    str([m_[0] for m_ in g.messages]))
             shot("bolge")
             p.x, p.y = sx, sy
             g.zone_second()

@@ -101,6 +101,12 @@ class GroundMixin:
             return None
         return terrain_of(surf)
 
+    def busy39(self):
+        """Araçta, binekte, teknede, olta atarken ya da hayaletken arazi eylemi yok (düğme aracın/binin işini yapar)."""
+        return bool(getattr(self, "ghost", False) or self.boat is not None or self.ride or
+                    getattr(self, "veh", None) is not None or getattr(self, "mount", None) is not None or
+                    getattr(self, "fishing", None))
+
     def height_at(self, tx, ty):
         t = self.terrain()
         return t.h(tx, ty) if t is not None else 0
@@ -212,9 +218,7 @@ class GroundMixin:
     def terrain_action(self):
         """Eylem düğmesi (Vur/Topla ya da Kullan) önünde nesne ve canlı yokken: True = işlendi."""
         t = self.terrain()
-        if t is None or getattr(self, "ghost", False) or self.boat is not None or self.ride:
-            return False
-        if t.disabled:
+        if t is None or t.disabled or self.busy39():
             return False
         it = self.selected_item()
         if not it:
@@ -816,7 +820,8 @@ def install(Game):
     def context_action(self):
         c = orig_ctx(self)
         it = self.selected_item()
-        if c in ("attack", "use") and it and (it in RAISE_ITEMS or it in DIG_TOOLS_SHOVEL or it == "rope"):
+        if c in ("attack", "use") and it and (it in RAISE_ITEMS or it in DIG_TOOLS_SHOVEL or it == "rope") and \
+                not self.busy39():
             t = self.terrain()
             if t is not None and not t.disabled and self.find_target_object() is None:
                 tx, ty = self.front_tile()

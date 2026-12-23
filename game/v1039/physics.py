@@ -233,7 +233,7 @@ class PhysicsMixin:
     # ------------------------------------------------------------ meşale ile ahşap engel yakma
     def torch_burn_action(self):
         it = self.selected_item()
-        if it != "torch":
+        if it != "torch" or self.busy39():
             return False
         o = self.find_target_object()
         if o is None or o["kind"] not in TORCH_TARGETS:

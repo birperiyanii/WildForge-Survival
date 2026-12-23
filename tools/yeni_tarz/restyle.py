@@ -11,7 +11,7 @@ def hue_toward(h, target, amt):
     return (h + d * amt) % 1.0
 
 
-def restyle(im, outline=True, light=0.22, tile=False):
+def restyle(im, outline=True, light=0.22, tile=False, shift=1.0):
     im = im.convert("RGBA")
     W, H = im.size
     px = im.load()
@@ -49,9 +49,10 @@ def restyle(im, outline=True, light=0.22, tile=False):
                 nh = 0.72 if lv < 2 else h
             else:
                 nv = (0.30, 0.52, 0.76, 0.96)[lv]
-                ns = min(1.0, s * (1.25, 1.12, 1.0, 0.78)[lv] + (0.08 if lv == 0 else 0))
-                nh = hue_toward(h, 0.76, 0.18) if lv == 0 else hue_toward(h, 0.70, 0.06) if lv == 1 else \
-                    h if lv == 2 else hue_toward(h, 0.14, 0.14)
+                sm = (1.25, 1.12, 1.0, 0.78)[lv] if shift >= 1 else (1.05, 1.05, 1.0, 0.85)[lv]
+                ns = min(1.0, s * sm + (0.08 * shift if lv == 0 else 0))
+                nh = hue_toward(h, 0.76, 0.18 * shift) if lv == 0 else hue_toward(h, 0.70, 0.06 * shift) if lv == 1 \
+                    else h if lv == 2 else hue_toward(h, 0.14, 0.14 * shift)
             rr, gg, bb2 = colorsys.hsv_to_rgb(nh, ns, nv)
             op[x, y] = (int(rr * 255), int(gg * 255), int(bb2 * 255), 255)
     if outline:

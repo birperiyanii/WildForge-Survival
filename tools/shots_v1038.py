@@ -333,6 +333,26 @@ class V1038Shots(autoshot.ShotApp):
                                                   "v_brazier", "v_totem", "v_banner", "v_fence", "fire_shrine",
                                                   "golem_altar", "spider_nest", "fallen_log", "mine_support", "boat",
                                                   "raft", "bear_trap", "spike_trap")), 2.0)
+        if want("canlilar"):
+            def anim_show(kinds):
+                def f():
+                    from game.entities import Animal as _An
+                    g = state["g"]
+                    p = g.player
+                    clear_area(g.surface, int(p.x // 32) - 10, int(p.y // 32) - 5, int(p.x // 32) + 10, int(p.y // 32) + 6)
+                    g.animals.animals = [a for a in g.animals.animals if a.pet]
+                    for i, k in enumerate(kinds):
+                        a = _An(k, p.x - 330 + (i % 8) * 90, p.y - 120 + (i // 8) * 80, g.rng)
+                        a.speed_k = 0.0
+                        a.vx = a.vy = 0.0
+                        g.animals.animals.append(a)
+                    g.messages.clear()
+                    p.dir = "down"
+                return f
+            AN_ = ("deer", "horse", "cow", "sheep", "wolf", "bear", "boar", "fox", "rabbit", "chicken", "camel",
+                   "crocodile", "jaguar", "monkey", "parrot", "eagle", "owl", "frog", "snake", "scorpion", "lizard",
+                   "mountain_goat", "squirrel", "hedgehog")
+            yield ("canlilar_1" + sfx, anim_show(AN_), 1.0)
         if want("layout"):
             def edit_target():
                 gs.edit_layout()

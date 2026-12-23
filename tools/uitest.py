@@ -2192,6 +2192,10 @@ class Tester(main.WildForgeApp):
                         g.world.remove_object(g.world.objects[oid])
                 g.world.set_tile(xx, yy, GRASS)
         p.x, p.y = (tx0 + 0.5) * TILE, (ty0 + 0.5) * TILE
+        # v1.0.0.3.8: yakındaki köylü önüne gelirse eylem tuşu "Konuş" olur; deneme alanından uzaklaştır
+        for n_ in list(getattr(g, "npcs", {}).values()):
+            if abs(n_.x - p.x) < 40 * TILE and abs(n_.y - p.y) < 40 * TILE:
+                n_.x, n_.y = p.x + 200 * TILE, p.y + 200 * TILE
         g.day = 1                       # ilkbahar
         g.time = 0.42
         g.animals.animals = [a for a in g.animals.animals if a.pet]

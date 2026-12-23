@@ -358,6 +358,10 @@ class Plate(Label):
         self.text_size = (None, None)
         self.texture_update()
         avail = self.width - dp(14)
+        # v1.0.0.3.8: telefonda plaka ilk anda dp(14)'ten dar olabiliyor; 0'a bölme oyunun açılışını kesiyordu
+        if avail <= 0 or self.texture_size[0] <= 0:
+            self.text_size = (max(0, self.width - dp(10)), self.height)
+            return
         if self.texture_size[0] > avail:
             self.font_size = max(base * 0.6, base * avail / float(self.texture_size[0]))
         self.text_size = (self.width - dp(10), self.height)

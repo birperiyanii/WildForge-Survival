@@ -29,6 +29,17 @@ class Misc38(unittest.TestCase):
         self.assertEqual(g.inventory.count("stone"), n0 + 3)
 
     @unittest.skipUnless(HAS_KIVY, "Kivy yok")
+    def test_plate_fit_narrow_no_zero_division(self):
+        # v1.0.0.3.8: telefonda saat plakası açılışta çok dar kalınca 0'a bölme yeni dünyanın açılmasını kesiyordu
+        from ui.theme import Plate
+        for w in (10, 12, 20, 30):
+            pl = Plate(text="", size_hint=(None, None), size=(w, 30))
+            pl.base_fs = 20
+            pl.fit()
+            pl.text = "Gün 1 07:15 · İlkbahar"
+            pl.fit()
+
+    @unittest.skipUnless(HAS_KIVY, "Kivy yok")
     def test_quest_layout_key(self):
         from ui.hud2 import BOX_SIZE, HIDEABLE, EDIT_NAMES, default_layout
         self.assertIn("quest", BOX_SIZE)

@@ -2880,10 +2880,8 @@ class Tester(main.WildForgeApp):
         self.ok("Araçtayken Çanta > aracın penceresi açıldı", vp is not None and vp.__class__.__name__ == "VehiclePanel")
         if vp is not None and vp.__class__.__name__ == "VehiclePanel":
             yield from self.T(vp.pslots[1])
-            yield 0.3
-            yield from self.T(vp.btn_fuel)
             yield 0.4
-            self.ok("Kömür seçildi > Yakıta Koy > yedek yakıt yuvasına girdi",
+            self.ok("Pencerede kömüre dokun > yakıt yuvasına geçti",
                     any(s_ and s_[0] == "coal" for s_ in g.veh["data"]["fuel"]) or g.veh["data"]["fuel_t"] > 0,
                     str(g.veh["data"]["fuel"]))
             inv.slots[2] = ["stone", 3]
@@ -2891,14 +2889,25 @@ class Tester(main.WildForgeApp):
             vp.refresh()
             yield 0.2
             yield from self.T(vp.pslots[2])
-            yield 0.3
-            yield from self.T(vp.btn_store)
             yield 0.4
-            self.ok("Taş seçildi > Depoya Koy > aracın deposunda", g.veh_inv().count("stone") == 3)
+            self.ok("Pencerede taşa dokun > aracın deposuna geçti", g.veh_inv().count("stone") == 3)
             yield from self.T(vp.sslots[0])
             yield 0.4
             self.ok("Depodaki yuvaya dokun > çantaya döndü", g.veh_inv().count("stone") == 0 and inv.count("stone") == 3)
-            vp.dismiss()
+            fb = [c for c in vp.root_box.walk() if getattr(c, "text", "") == "Çantayı Aç"]
+            if fb:
+                yield from self.T(fb[0])
+                yield 0.5
+            self.ok("Çantayı Aç > çanta penceresi açıldı", modal() is not None and
+                    modal().__class__.__name__ == "InventoryPanel")
+            while modal() is not None:
+                modal().dismiss()
+                yield 0.3
+            yield from self.T(gs.btn_bag)
+            yield 0.5
+            vp = modal()
+            if vp is not None:
+                vp.dismiss()
             yield 0.4
         tx1, ty1 = int(p.x // TILE), int(p.y // TILE)
         for d_ in ((2, 0), (0, 2), (-2, 1)):
@@ -2947,11 +2956,11 @@ class Tester(main.WildForgeApp):
             yield 0.6
             vp = modal()
             if vp is not None and vp.__class__.__name__ == "VehiclePanel":
-                bt = [c for c in vp.root_box.walk() if getattr(c, "text", "") == "Aracı Topla"]
+                bt = [c for c in vp.root_box.walk() if getattr(c, "text", "") == "Topla"]
                 if bt:
                     yield from self.T(bt[0])
                     yield 0.5
-            self.ok("Pencere > Aracı Topla > balon çantaya döndü", g.veh is None and inv.count("veh_balloon") == 1)
+            self.ok("Pencere > Topla > balon çantaya döndü", g.veh is None and inv.count("veh_balloon") == 1)
         while modal() is not None:
             modal().dismiss()
             yield 0.3

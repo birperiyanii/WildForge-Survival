@@ -1,7 +1,7 @@
-"""v1.0.0.3.7 araçlar: binilen aracın çizimi ve aracın penceresi (depo, yedek yakıt, İn, Aracı Topla).
+"""v1.0.0.3.7 araçlar: binilen aracın çizimi ve aracın penceresi (depo, yedek yakıt, Çantayı Aç, İn, Topla).
 
-Pencere Çanta düğmesiyle açılır (araçtayken). Sol: çantan; bir eşyaya dokun, sonra "Depoya Koy" ya da "Yakıta Koy".
-Sağ: aracın deposu (dokununca çantana döner) ve yedek yakıt yuvaları. Tema sistemine uyar (BasePanel)."""
+Pencere Çanta düğmesiyle açılır (araçtayken). Sol: çanta, sağ: aracın deposu; eşyaya dokununca öbür tarafa geçer
+(yakıt eşyası yakıt yuvasına). Tema sistemine uyar (BasePanel)."""
 
 import math
 
@@ -69,140 +69,184 @@ def _fmt(t):
     return ("%d dk %02d sn" % (t // 60, t % 60)) if t >= 60 else ("%d sn" % t)
 
 
+class _Line(Widget):
+    """Çanta ile depo arasındaki ince dikey çizgi."""
+
+    def __init__(self, **kw):
+        super().__init__(size_hint_x=None, width=dp(9), **kw)
+        from kivy.graphics import Color, Rectangle
+        with self.canvas:
+            self._c = Color(0, 0, 0, 0.22)
+            self._r = Rectangle()
+        self.bind(pos=self._upd, size=self._upd)
+
+    def _upd(self, *a):
+        self._r.pos = (self.center_x - dp(0.75), self.y)
+        self._r.size = (dp(1.5), self.height)
+
+
+class _FuelBar(Widget):
+    def __init__(self, **kw):
+        super().__init__(size_hint_y=None, height=dp(10), **kw)
+        from kivy.graphics import Color, Rectangle
+        with self.canvas:
+            Color(0, 0, 0, 0.28)
+            self._bg = Rectangle()
+            Color(0.93, 0.66, 0.2, 1)
+            self._fg = Rectangle()
+        self.frac = 0.0
+        self.bind(pos=self._upd, size=self._upd)
+
+    def set(self, frac):
+        self.frac = max(0.0, min(1.0, frac))
+        self._upd()
+
+    def _upd(self, *a):
+        self._bg.pos, self._bg.size = self.pos, self.size
+        self._fg.pos, self._fg.size = self.pos, (self.width * self.frac, self.height)
+
+
 class VehiclePanel(BasePanel):
-    """Aracın penceresi: çanta | depo + yedek yakıt; alt satırda İn ve Aracı Topla."""
+    """v1.0.0.3.7 (kullanıcı, onaylı sade taslak): orta boy pencere. Solda Çanta, sağda Depo (araca göre 6x6 /
+    5x5 / 4x4), aynı yuva boyu, aralarında ince çizgi. Yakıtlı araçta deponun altında Yakıt + 4 yuva, çantanın
+    altında Kalan yakıt ve ince çubuk. Eşyaya dokununca öbür tarafa geçer (yakıt eşyası yakıt yuvasına).
+    Altta ortalı küçük düğmeler: Çantayı Aç, İn, Topla."""
+
+    BAG_COLS = 6
+    FUEL_FULL = 120.0                   # çubuk: 2 dk ve üstü dolu görünür
 
     def __init__(self, screen, **kw):
+        kw.setdefault("size_hint", (None, None))
         super().__init__(screen, **kw)
         g = self.game
         o = g.veh
         self.v = VEH[o["kind"]]
-        self.sel = None
-        self.root_box.padding = (dp(18), dp(10), dp(18), dp(12))
-        self.root_box.spacing = dp(6)
-        head = BoxLayout(size_hint_y=None, height=dp(34), padding=(0, 0, dp(46), 0))
+        self.cols = int(round(math.sqrt(self.v["store"])))
+        rb = self.root_box
+        rb.padding = (dp(16), dp(8), dp(16), dp(10))
+        rb.spacing = dp(4)
+        head = BoxLayout(size_hint_y=None, height=dp(34), padding=(dp(46), 0, dp(46), 0))
         head.add_widget(title_label(self.v["name"]))
-        self.root_box.add_widget(head)
-        self.info = Label(markup=True, font_size=sp(13), size_hint_y=None, height=dp(20), color=TEXT_LIGHT)
-        self.root_box.add_widget(self.info)
-        body = BoxLayout(spacing=dp(14))
-        left = BoxLayout(orientation="vertical", spacing=dp(4))
-        left.add_widget(Label(text="[b]Çantan[/b] (dokun: seç)", markup=True, size_hint_y=None, height=dp(20),
-                              font_size=sp(13), color=TEXT_LIGHT))
-        sv = ScrollView(do_scroll_x=False, bar_width=dp(4))
-        self.pgrid = GridLayout(cols=9, spacing=dp(4), size_hint_y=None)
-        self.pgrid.bind(minimum_height=self.pgrid.setter("height"))
-        sv.add_widget(self.pgrid)
-        left.add_widget(sv)
-        row = BoxLayout(size_hint_y=None, height=dp(40), spacing=dp(8))
-        self.btn_store = flat_button("Depoya Koy", style="green", font_size=sp(14))
-        self.btn_store.bind(on_release=lambda *a: self._to_store())
-        row.add_widget(self.btn_store)
+        rb.add_widget(head)
+        body = BoxLayout(spacing=dp(6))
+        left = BoxLayout(orientation="vertical", spacing=dp(3))
+        left.add_widget(self._cap("Çanta"))
+        self.psv = ScrollView(do_scroll_x=False, bar_width=dp(3), size_hint_y=None)
+        self.pgrid = GridLayout(cols=self.BAG_COLS, spacing=dp(4), size_hint=(None, None))
+        self.psv.add_widget(self.pgrid)
+        left.add_widget(self.psv)
+        left.add_widget(Widget())
         if self.v["fuel"]:
-            self.btn_fuel = flat_button("Yakıta Koy", style="wood", font_size=sp(14))
-            self.btn_fuel.bind(on_release=lambda *a: self._to_fuel())
-            row.add_widget(self.btn_fuel)
-        left.add_widget(row)
+            self.fuel_lbl = self._cap("")
+            left.add_widget(self.fuel_lbl)
+            self.fbar = _FuelBar()
+            left.add_widget(self.fbar)
+        self.lcol = left
         body.add_widget(left)
-        right = BoxLayout(orientation="vertical", spacing=dp(4), size_hint_x=None)
-        self.rcol = right
-        cols = int(round(math.sqrt(self.v["store"])))
-        self.cols = cols
-        right.add_widget(Label(text="[b]Depo[/b] (%dx%d, dokun: çantana)" % (cols, cols), markup=True,
-                               size_hint_y=None, height=dp(20), font_size=sp(13), color=TEXT_LIGHT))
-        self.sgrid = GridLayout(cols=cols, spacing=dp(4), size_hint=(None, None))
+        body.add_widget(_Line())
+        right = BoxLayout(orientation="vertical", spacing=dp(3))
+        right.add_widget(self._cap("Depo (%dx%d)" % (self.cols, self.cols)))
+        self.sgrid = GridLayout(cols=self.cols, spacing=dp(4), size_hint=(None, None))
         right.add_widget(self.sgrid)
-        if self.v["fuel"]:
-            right.add_widget(Label(text="[b]Yedek yakıt[/b] (dokun: çantana)", markup=True, size_hint_y=None,
-                                   height=dp(20), font_size=sp(13), color=TEXT_LIGHT))
-            self.fgrid = GridLayout(cols=FUEL_SLOTS, spacing=dp(4), size_hint=(None, None))
-            right.add_widget(self.fgrid)
         right.add_widget(Widget())
+        if self.v["fuel"]:
+            frow = BoxLayout(size_hint_y=None, spacing=dp(8))
+            self.frow = frow
+            lb = self._cap("Yakıt")
+            lb.size_hint = (None, 1)
+            lb.width = dp(42)
+            frow.add_widget(lb)
+            self.fgrid = GridLayout(cols=FUEL_SLOTS, spacing=dp(4), size_hint=(None, None))
+            frow.add_widget(self.fgrid)
+            frow.add_widget(Widget())
+            right.add_widget(frow)
+        self.rcol = right
         body.add_widget(right)
-        self.root_box.add_widget(body)
-        bot = BoxLayout(size_hint_y=None, height=dp(42), spacing=dp(8))
-        b_bag = flat_button("Çantayı Aç", style="wood", font_size=sp(14))
-        b_bag.bind(on_release=lambda *a: self._open_bag())
-        b_out = flat_button("İn", style="green", font_size=sp(14))
-        b_out.bind(on_release=lambda *a: self._leave())
-        b_pick = flat_button("Aracı Topla", style="red", font_size=sp(14))
-        b_pick.bind(on_release=lambda *a: self._pick())
-        for b in (b_bag, b_out, b_pick):
+        rb.add_widget(body)
+        bot = BoxLayout(size_hint_y=None, height=dp(34), spacing=dp(10))
+        bot.add_widget(Widget())
+        for text, style, fn in (("Çantayı Aç", "wood", self._open_bag), ("İn", "green", self._leave),
+                                ("Topla", "red", self._pick)):
+            b = flat_button(text, style=style, font_size=sp(13), size_hint_x=None, width=dp(108))
+            b.bind(on_release=lambda *a, f=fn: f())
             bot.add_widget(b)
-        self.root_box.add_widget(bot)
+        bot.add_widget(Widget())
+        self.bot = bot
+        rb.add_widget(bot)
         self.corner_close()
-        self.pslots = []
-        for i in range(g.inventory.size):
-            s = SlotView(screen.sprites, index=i, size_hint=(None, None))
-            s.bind(on_release=self._pick_slot)
+        self.pslots = [self._slot(i, self._from_bag) for i in range(g.inventory.size)]
+        for s in self.pslots:
             self.pgrid.add_widget(s)
-            self.pslots.append(s)
-        self.sslots = []
-        for i in range(self.v["store"]):
-            s = SlotView(screen.sprites, index=i, size_hint=(None, None))
-            s.bind(on_release=self._from_store)
+        self.sslots = [self._slot(i, self._from_store) for i in range(self.v["store"])]
+        for s in self.sslots:
             self.sgrid.add_widget(s)
-            self.sslots.append(s)
-        self.fslots = []
-        for i in range(FUEL_SLOTS if self.v["fuel"] else 0):
-            s = SlotView(screen.sprites, index=i, size_hint=(None, None))
-            s.bind(on_release=self._from_fuel)
+        self.fslots = [self._slot(i, self._from_fuel) for i in range(FUEL_SLOTS if self.v["fuel"] else 0)]
+        for s in self.fslots:
             self.fgrid.add_widget(s)
-            self.fslots.append(s)
         from kivy.core.window import Window
         Window.bind(size=self._fit)
         self.bind(on_dismiss=lambda *a: Window.unbind(size=self._fit))
         self._fit()
         self.refresh()
 
+    @staticmethod
+    def _cap(text):
+        lb = Label(text=text, font_size=sp(13), size_hint_y=None, height=dp(20), halign="left", valign="middle",
+                   color=TEXT_LIGHT)
+        lb.bind(size=lambda l, z: setattr(l, "text_size", z))
+        return lb
+
+    def _slot(self, i, fn):
+        s = SlotView(self.screen.sprites, index=i, size_hint=(None, None))
+        s.bind(on_release=fn)
+        return s
+
     def _fit(self, *a):
-        """Yuvalar ekrana göre (28–56 dp); depo sağda kendi boyunda, çanta kalan yerde kayar."""
+        """Yuva boyu (30–44 dp) depoya göre; çanta aynı boyda 6 sütun, sığmayan satırlar kayar. Pencere içeriğe
+        göre boyutlanır ve ekranı geçmez."""
         from kivy.core.window import Window
         W, H = Window.size
-        pw, ph = W * self.size_hint_x, H * self.size_hint_y
-        avail_h = ph - dp(10 + 12 + 34 + 20 + 42 + 24 + 20) - (dp(44) if self.v["fuel"] else 0)
-        rows = self.cols + (1 if self.v["fuel"] else 0)
-        s = max(dp(28), min(dp(56), (avail_h - rows * dp(4)) / rows, (pw * 0.42) / self.cols - dp(4)))
-        gw = self.cols * s + (self.cols - 1) * dp(4)
-        self.rcol.width = max(gw, dp(220) if self.v["fuel"] else gw)
-        self.sgrid.size = (gw, self.cols * s + (self.cols - 1) * dp(4))
-        for c in self.sslots:
+        sp_ = dp(4)
+        fuel = self.v["fuel"]
+        fixed_h = dp(8 + 10 + 34 + 4 + 20 + 3 + 3 + 4 + 34) + (dp(3 + 34) if fuel else 0)
+        rows = self.cols + (1 if fuel else 0)
+        by_h = (H * 0.9 - fixed_h - self.cols * sp_) / rows
+        by_w = (W * 0.86 - dp(32 + 6 + 9 + 6)) / (self.BAG_COLS + self.cols) - sp_
+        s = max(dp(30), min(dp(44), by_h, by_w))
+        gw = self.cols * s + (self.cols - 1) * sp_
+        gh = self.cols * s + (self.cols - 1) * sp_
+        bw = self.BAG_COLS * s + (self.BAG_COLS - 1) * sp_
+        nrows = -(-len(self.pslots) // self.BAG_COLS)
+        for c in self.pslots + self.sslots + self.fslots:
             c.size = (s, s)
-        if self.v["fuel"]:
-            self.fgrid.size = (FUEL_SLOTS * s + (FUEL_SLOTS - 1) * dp(4), s)
-            for c in self.fslots:
-                c.size = (s, s)
-        lw = pw - self.rcol.width - dp(14 + 36)
-        ps = max(dp(28), min(dp(52), (lw - 8 * dp(4)) / 9))
-        for c in self.pslots:
-            c.size = (ps, ps)
+        self.sgrid.size = (gw, gh)
+        self.pgrid.size = (bw, nrows * s + (nrows - 1) * sp_)
+        self.psv.size = (bw + dp(5), gh)
+        self.lcol.size_hint_x = None
+        self.lcol.width = bw + dp(5)
+        self.rcol.size_hint_x = None
+        self.rcol.width = max(gw, (dp(50) + FUEL_SLOTS * (s + sp_)) if fuel else gw)
+        if fuel:
+            self.fgrid.size = (FUEL_SLOTS * s + (FUEL_SLOTS - 1) * sp_, s)
+            self.frow.height = s
+        body_h = dp(20 + 3) + gh + ((dp(3) + s) if fuel else 0)
+        self.width = min(W * 0.96, self.lcol.width + self.rcol.width + dp(6 + 9 + 6 + 32))
+        self.height = min(H * 0.96, body_h + dp(8 + 10 + 34 + 4 + 4 + 34 + 6))
 
-    # --------------------------------------------------------------- işlemler
-    def _pick_slot(self, s):
-        self.sel = s.index if self.game.inventory.slots[s.index] else None
-        self.refresh()
-
-    def _to_store(self):
+    # --------------------------------------------------------------- işlemler: dokununca öbür tarafa
+    def _from_bag(self, s):
         g = self.game
-        if self.sel is None or not g.inventory.slots[self.sel]:
-            g.msg("Önce çantandan bir eşya seç.", 1.8)
+        sl = g.inventory.slots[s.index]
+        if not sl:
             return
-        inv = g.veh_inv()
-        if g.inventory.transfer_slot_to(self.sel, inv) == 0 and g.inventory.slots[self.sel]:
-            g.msg("Depo dolu.", 1.5)
-        g.veh_store(inv)
-        if not g.inventory.slots[self.sel]:
-            self.sel = None
-        self.refresh()
-
-    def _to_fuel(self):
-        g = self.game
-        if self.sel is None or not g.inventory.slots[self.sel]:
-            g.msg("Önce çantandan odun, kömür ya da sarı sıvı kovası seç.", 2)
-            return
-        g.veh_put_fuel(self.sel)
-        if not g.inventory.slots[self.sel]:
-            self.sel = None
+        if self.v["fuel"] and fuel_value(sl[0]) > 0 and any(f is None or (f[0] == sl[0] and sl[0] != "bucket_energy")
+                                                            for f in g.veh["data"]["fuel"]):
+            g.veh_put_fuel(s.index)
+        else:
+            inv = g.veh_inv()
+            if g.inventory.transfer_slot_to(s.index, inv) == 0 and g.inventory.slots[s.index]:
+                g.msg("Depo dolu.", 1.5)
+            g.veh_store(inv)
         self.refresh()
 
     def _from_store(self, s):
@@ -236,7 +280,7 @@ class VehiclePanel(BasePanel):
         if g.veh is None:
             return
         for s in self.pslots:
-            s.set(g.inventory.slots[s.index], selected=(s.index == self.sel))
+            s.set(g.inventory.slots[s.index])
         inv = g.veh_inv()
         for s in self.sslots:
             s.set(inv.slots[s.index])
@@ -244,17 +288,10 @@ class VehiclePanel(BasePanel):
             fl = g.veh_fuel_inv()
             for s in self.fslots:
                 s.set(fl.slots[s.index])
-            left = g.veh_fuel_left()
-            burn = g.veh["data"].get("fuel_t", 0.0)
-            self.info.text = ("Yakıt: [b]%s[/b] (yanan %s)  ·  odun 5 sn, kömür 20 sn, sarı sıvı kovası 3 dk" % (
-                _fmt(left), _fmt(burn))) if left else \
-                "[color=ff9a7a]Yakıt yok:[/color] çantandan odun, kömür ya da sarı sıvı kovası seç, Yakıta Koy."
-            sel = g.inventory.slots[self.sel] if self.sel is not None else None
-            self.btn_fuel.disabled = not (sel and fuel_value(sel[0]) > 0)
-        else:
-            used = sum(1 for x in inv.slots if x)
-            self.info.text = "Yakıtsız araç  ·  Depo: %d / %d yuva dolu" % (used, len(inv.slots))
-        self.btn_store.disabled = self.sel is None
+            left = g.veh_fuel_left() or 0.0
+            self.fuel_lbl.text = "Kalan yakıt  [b]%s[/b]" % _fmt(left) if left else "Yakıt yok"
+            self.fuel_lbl.markup = True
+            self.fbar.set(left / self.FUEL_FULL)
 
 
 def open_vehicle_panel(screen):

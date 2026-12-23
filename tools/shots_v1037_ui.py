@@ -256,6 +256,8 @@ class S(autoshot.ShotApp):
                     g.update(0.05, 1.0, 0.0)
             yield (None, canoe, 0.6)
             yield (shot("Bataklık Kanosu - bataklıkta"), lambda: None, 1.0)
+            yield (shot("Araç penceresi - Bataklık Kanosu"), lambda: gs._open_bag(), 1.2)
+            yield (None, close_all, 0.4)
             yield (None, off, 0.4)
 
             def drill():

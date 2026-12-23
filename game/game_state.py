@@ -1318,6 +1318,10 @@ class Game(ActorMixin, CombatV110, CombatMixin, BossMixin, UndergroundMixin, Pet
         info = ITEMS.get(it) if it else None
         usable = bool(info and (info.get("potion") or is_consumable(it) or info.get("scroll") or info.get("use")
                                 or info["cat"] == "placeable"))
+        # v1.0.0.3.8 (cihaz notu): tokken eldeki yemek, susuz değilken içecek, suyun yanında olmayan boş kase
+        # düğmeyi "Kullan"a kilitlemez; düğme önündeki işe (topla, vur, su iç) geçer.
+        if usable and info and not info.get("potion") and not info.get("scroll") and not self.would_use_now(it, info):
+            usable = False
         if self.npc_in_front() is not None or self.fishing or self.boat is not None or self.mount is not None:
             return "interact"                     # konuş / olta / tekne / binek: eylem tuşunun kendi görevi
         fx, fy = self.front_point(20)
@@ -1364,6 +1368,26 @@ class Game(ActorMixin, CombatV110, CombatMixin, BossMixin, UndergroundMixin, Pet
             return "interact"
         return "attack"
 
+    def would_use_now(self, it, info=None):
+        """v1.0.0.3.8: eldeki tüketilebilir / doldurulabilir eşya şu an gerçekten kullanılır mı?"""
+        info = info or ITEMS.get(it) or {}
+        p = self.player
+        if info.get("use") == "fill_water":
+            return bool(self.world.water_near(p.x, p.y, C.INTERACT_RANGE * 0.8))
+        if not is_consumable(it):
+            return True
+        if info.get("treat"):
+            from .health import CONDITIONS as _CONDS
+            conds = getattr(self.health, "conditions", {})
+            return any(it in _CONDS.get(c, {}).get("cure", ()) for c in conds) or p.health < p.max_health - 1
+        hungry = p.hunger < C.FULL_LEVEL
+        thirsty = p.thirst < C.FULL_LEVEL
+        if info["cat"] == "drink" or (info.get("water", 0) and not info.get("food", 0)):
+            return thirsty
+        if info.get("food", 0):
+            return hungry or bool(info.get("water", 0) and thirsty)
+        return True
+
     def use_selected(self):
         """'Kullan' butonu: yiyecek ye, yapı yerleştir, araçla vur."""
         if getattr(self, "ghost", False):
@@ -1402,11 +1426,17 @@ class Game(ActorMixin, CombatV110, CombatMixin, BossMixin, UndergroundMixin, Pet
         if info.get("potion"):
             self.drink_potion(self.hotbar_index)
         elif is_consumable(it):
-            self.eat(self.hotbar_index)
+            if not self.would_use_now(it, info):          # v1.0.0.3.8: tokken yemek yerine önündeki iş
+                self.interact()
+            else:
+                self.eat(self.hotbar_index)
         elif info.get("scroll"):
             self.use_scroll(self.hotbar_index)
         elif info.get("use") == "fill_water":
-            self.fill_bowl(self.hotbar_index)
+            if self.would_use_now(it, info):
+                self.fill_bowl(self.hotbar_index)
+            else:
+                self.interact()                           # v1.0.0.3.8: su yoksa kase elde işlevsiz, düğme önündeki işe
         elif info["cat"] == "placeable":
             self.place_selected()
         else:

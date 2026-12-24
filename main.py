@@ -1172,6 +1172,8 @@ class GameScreen(Screen):
                     label = PORTAL_LABEL[k_]
                     if self.btn_act.icon != "hand":
                         self.btn_act.icon = "hand"
+                elif k_ in ("broken_rail", "weak_support", "broken_cart", "old_lantern"):
+                    label = "Onar"
                 elif ob is None:
                     dt_ = dig_target(g)
                     if dt_ is not None and dt_[2] != "no":

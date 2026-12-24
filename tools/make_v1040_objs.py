@@ -80,7 +80,69 @@ def rim(name, add):
     out.save(p)
 
 
+def _load(yeni, n):
+    p = os.path.join(YT if yeni else SPR, n + ".png")
+    return Image.open(p if os.path.exists(p) else os.path.join(SPR, n + ".png")).convert("RGBA")
+
+
+def _mul(im, k, add=(0, 0, 0)):
+    out = im.copy()
+    for y in range(im.height):
+        for x in range(im.width):
+            r, g, b, a = im.getpixel((x, y))
+            if a:
+                out.putpixel((x, y), tuple(max(0, min(255, int(c * f + d))) for c, f, d in zip((r, g, b), k, add)) + (a,))
+    return out
+
+
+def mine_parts(yeni):
+    """Eski maden: kırık ray, çatlak destek, devrilmiş araba, sönük / yanan fener (oyundaki çizimlerden)."""
+    out = {}
+    rail = _load(yeni, "rail_h")
+    b = Image.new("RGBA", (16, 16), (0, 0, 0, 0))
+    for y in range(16):                                      # ortası kopuk, sağ yarısı kaymış, paslı
+        for x in range(16):
+            c = rail.getpixel((x, y))
+            if not c[3] or x in (7, 8) or (x == 6 and y % 3) or (x == 9 and y % 2):
+                continue
+            q = (x, y) if x < 7 else (x, y + 2 if y + 2 < 16 else y)
+            r, g, bb, a = c
+            if abs(r - g) < 26 and abs(g - bb) < 30:          # metal: pas rengi
+                l = (r + g + bb) // 3
+                c = (min(255, int(l * 1.05 + 20)), int(l * 0.62 + 8), int(l * 0.42), a)
+            b.putpixel(q, c)
+    for x, y in ((7, 13), (9, 4), (8, 12), (10, 3)):          # kopan kıymıklar
+        b.putpixel((x, y), (120, 78, 48, 255))
+    out["broken_rail"] = b
+    sup = _load(yeni, "mine_support")
+    w = _mul(sup, (0.86, 0.82, 0.8))
+    crack = [(sup.width // 2 - 1, 4), (sup.width // 2, 5), (sup.width // 2, 6), (sup.width // 2 - 1, 7), (3, 10), (4, 11),
+             (4, 12), (3, 13), (sup.width - 4, 8), (sup.width - 5, 9), (sup.width - 4, 10), (sup.width - 5, 12)]
+    for x, y in crack:
+        if 0 <= x < w.width and 0 <= y < w.height and w.getpixel((x, y))[3]:
+            w.putpixel((x, y), (30, 20, 22, 255))
+            if x + 1 < w.width and w.getpixel((x + 1, y))[3]:
+                w.putpixel((x + 1, y), (226, 178, 120, 255))
+    out["weak_support"] = w
+    cart = _load(yeni, "minecart").rotate(-28, resample=Image.NEAREST, expand=True)
+    cart = cart.crop(cart.getbbox())
+    out["broken_cart"] = _mul(cart, (0.95, 0.8, 0.72), (12, 0, 0))
+    lamp = _load(yeni, "lamp")
+    out["mine_lantern"] = lamp
+    off = lamp.copy()
+    for y in range(lamp.height):                              # sönük: ışıklı pikseller is rengi
+        for x in range(lamp.width):
+            r, g, bb, a = lamp.getpixel((x, y))
+            if a and r > 170 and g > 110:
+                off.putpixel((x, y), (74, 68, 78, a) if r < 235 else (104, 98, 108, a))
+    out["old_lantern"] = off
+    return out
+
+
 def main():
+    for yeni in (False, True):
+        for n, im in mine_parts(yeni).items():
+            im.save(os.path.join(YT if yeni else SPR, n + ".png"))
     rim("obsidian_rock", (74, 58, 96))
     for n in range(3):
         pile(n, False).save(os.path.join(SPR, "rubble_pile_%d.png" % n))

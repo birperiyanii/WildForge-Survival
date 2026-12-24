@@ -232,6 +232,10 @@ def target_line(g):
         from game.v1040.feedback import PORTAL_LABEL         # 1.0.0.4: ip / çukur / giriş: can değil ne yaptığı yazar
         if nm and k in PORTAL_LABEL:
             return "%s  ·  [color=ffd27a]%s[/color]" % (nm, PORTAL_LABEL[k])
+        if spec.get("type") == "repair" and hasattr(g, "repair_cost"):       # 1.0.0.4 eski maden onarımı
+            c_, ok_ = g.repair_cost(k)
+            return "%s  ·  [color=%s]%s[/color]" % (nm, "a8f0a0" if ok_ or g.rules.get("creative") else "ff9a88",
+                                                    " + ".join("%d %s" % (n_, ITEMS[i_]["name"]) for i_, n_ in c_.items()))
         if nm:
             hp = ob.get("hp")
             tool = tool_hint(k, spec)

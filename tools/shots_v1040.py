@@ -318,5 +318,37 @@ def _map(s):
     yield ("harita_sonra", c, 8.0)
 
 
+@scene("maden")
+def _mine(s):
+    from game.v1040 import oldmines as M
+    st = {}
+
+    def a(role, depth=2, dark=False):
+        def f():
+            g = st["g"] = s.world("creative")
+            g.change_depth(depth, 0, 0)
+            w = g.world
+            best = None
+            for cy in range(-3, 4):
+                for cx in range(-3, 4):
+                    m = M.plan(w, cx, cy)
+                    if role == "hall" and m:
+                        best = best or M.center(w, cx, cy)
+                    for (x, y), r in m.items():
+                        if best is None and r == role:
+                            best = (x, y)
+            x, y = best
+            if role != "hall":
+                y -= 1
+            go(s, g, (x, y))
+            g.reality_teleport(x, y)
+            if not dark:
+                g.darkness = lambda: 0.0
+        return f
+    yield ("maden_salon", a("hall"), 14.0)
+    yield ("maden_cokuk", a("rubble_rail"), 12.0)
+    yield ("maden_karanlik", a("weak", 3, True), 12.0)
+
+
 if __name__ == "__main__":
     Shots().run()

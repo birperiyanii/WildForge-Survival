@@ -25,7 +25,7 @@ NEW_NATURE = {
     "fossil_rock": {"name": "Fosilli Taş", "type": "rock", "hp": 5, "block": True, "drops": {"stone": 2}},
     "bone_pile": {"name": "Kemik Yığını", "type": "rock", "hp": 3, "drops": {"stone": 1}},
     "petrified_tree": {"name": "Taşlaşmış Ağaç", "type": "rock", "hp": 8, "block": True, "drops": {"stone": 3}},
-    "salt_crystal": {"name": "Tuz Kristali", "type": "rock", "hp": 3, "block": True, "drops": {"stone": 1}},
+    "salt_crystal": {"name": "Tuz Kristali", "type": "rock", "hp": 3, "block": True, "drops": {"salt": 1}},
     "star_shard_rock": {"name": "Yıldız Parçası", "type": "rock", "hp": 6, "block": True,
                         "drops": {"crystal_shard": 1}, "light": 40.0},
     "rust_scrap": {"name": "Paslı Hurda", "type": "rock", "hp": 4, "drops": {"iron_ore": 1}},

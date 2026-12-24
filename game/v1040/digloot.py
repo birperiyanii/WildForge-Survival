@@ -28,6 +28,10 @@ def register():
             EQ._reg_item(k, {"name": n, "cat": "resource", "stack": 50, "value": 1,
                              "desc": d + " Elde tutup önündeki zemine eylem düğmesi: zemini bir seviye yükseltir."})
         RAISE_ITEMS[k] = k
+    if "dried_meat" not in ITEMS:                         # kullanıcı 2026-12-24 23:30: Tuz ile et kurutma
+        EQ._reg_item("dried_meat", {"name": "Kurutulmuş Et", "cat": "food", "stack": 20, "value": 5, "food": 22,
+                                    "water": -4, "nutr": 8, "desc": "Tuzlanıp kurutulmuş et. Hafiftir, ateş istemez."})
+        EQ._reg_recipe("dried_meat", "dried_meat", {"raw_meat": 2, "salt": 1}, "workbench", 5.0, n=2)
 
 
 def raise_tiles():

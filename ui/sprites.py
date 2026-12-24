@@ -306,7 +306,7 @@ def _liquid_gradient(world, x0, y0, n, tpx, buf, tiles, name_at):
         for tx in range(x0 - 1, x0 + n + 1):
             g_ = grp_of.get(world.tile_at(tx, ty))
             gx[(tx, ty)] = g_
-            dep[(tx, ty)] = L.depth_at(world, tx, ty) if g_ in LIQ_TONES else 0
+            dep[(tx, ty)] = L.depth_f(world, tx, ty) if g_ in LIQ_TONES else 0     # 1.0.0.3.9: yuvarlak geçiş
             if g_ in LIQ_TONES:
                 any_liq = True
     if not any_liq:

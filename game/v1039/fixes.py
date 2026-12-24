@@ -26,6 +26,7 @@ def install(Game):
         return True
     Game.player_collides = player_collides
     install_light(Game)
+    install_creative(Game)
 
 
 def install_light(Game):
@@ -81,3 +82,22 @@ def install_light(Game):
             self.sound("break")
         self.kit._changed()
     Game._burn_light = _burn_light
+
+
+def install_creative(Game):
+    """Göl fotoğrafı (kullanıcı 18:50 "Bu da düzeltilecek"): Yaratıcı'da Doldur / Boya ile su ya da başka sıvı
+    konunca o karodaki ağaç, çalı ve ot suyun içinde kalıyordu (Su Ekle aracı siliyordu, Doldur silmiyordu).
+    Artık sıvı konan karodaki nesne de kaldırılır (geri al ile geri gelir)."""
+    from .. import liquids as L
+    if getattr(Game, "_v1039_crfill", False) or not hasattr(Game, "_set_tile"):
+        return
+    Game._v1039_crfill = True
+    _st = Game._set_tile
+
+    def _set_tile(self, rec, tx, ty, t):
+        if t in L.GROUP:
+            o = self.world.obj_at(tx, ty)
+            if o is not None:
+                self._remove_obj(rec, o)
+        return _st(self, rec, tx, ty, t)
+    Game._set_tile = _set_tile

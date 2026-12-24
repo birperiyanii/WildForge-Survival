@@ -77,6 +77,23 @@ class Shots(S.V1038Shots):
             yield ("nefes_yok_" + os.environ["WF_BREATH"], breath(100.0), 2.0)
             yield ("nefes_var_" + os.environ["WF_BREATH"], breath(55.0), 2.0)
             return
+        if os.environ.get("WF_POND"):
+            def pond():
+                from game.biomes import WATER, GRASS
+                g = st["g"]
+                w = g.world
+                cx, cy = int(g.player.x // 32) + 7, int(g.player.y // 32)
+                for y in range(cy - 4, cy + 5):
+                    for x in range(cx - 4, cx + 5):
+                        o = w.obj_at(x, y)
+                        if o:
+                            w.remove_object(o)
+                        w.set_tile(x, y, WATER)
+                g.messages.clear()
+                g.tutorial.step = 99
+                g.time = 0.45
+            yield ("pond_" + os.environ["WF_POND"], pond, 3.0)
+            return
         if os.environ.get("WF_LAKE"):
             def to_lake():
                 from game.biomes import WATER

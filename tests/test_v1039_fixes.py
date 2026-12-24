@@ -73,6 +73,26 @@ class Fixes(unittest.TestCase):
         import ui.hud_v1035 as H
         self.assertEqual(H.tool_hint("bush", {}), "Elle toplanır")
 
+    def test_creative_fill_water_removes_tree(self):
+        g = Game(seed=3, mode="creative")
+        w = g.world
+        p = g.player
+        tx, ty = int(p.x // TILE) + 4, int(p.y // TILE)
+        o = w.obj_at(tx, ty)
+        if o:
+            w.remove_object(o)
+        w.set_tile(tx, ty, B.GRASS)
+        w.place("tree", tx, ty)
+        self.assertIsNotNone(w.obj_at(tx, ty))
+        st = g._cr()
+        st.update({"tool": "fill", "paint": B.WATER, "radius": 0})
+        g.creative_apply(tx, ty)
+        self.assertEqual(w.tile_at(tx, ty), B.WATER)
+        self.assertIsNone(w.obj_at(tx, ty))
+        g.creative_undo()
+        self.assertNotEqual(w.tile_at(tx, ty), B.WATER)
+        self.assertIsNotNone(w.obj_at(tx, ty))
+
 
 if __name__ == "__main__":
     unittest.main()

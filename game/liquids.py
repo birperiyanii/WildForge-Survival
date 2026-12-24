@@ -97,6 +97,41 @@ def depth_at(world, tx, ty):
     return d
 
 
+def depth_f(world, tx, ty):
+    """1.0.0.3.9 (kullanıcı: göller köşeli/kare görünüyor): çizim için yumuşak derinlik (1..3). Kıyıya olan
+    gerçek (Öklid) uzaklıktan; kare halkalar yerine yuvarlak geçiş. Oyun kuralları depth_at'i kullanır."""
+    t = world.tile_at(tx, ty)
+    grp = GROUP.get(t)
+    if grp is None:
+        return 0
+    cache = world.__dict__.get("_liq_depthf")
+    stamp = len(world.tile_over)
+    if cache is None or world.__dict__.get("_liq_stampf") != stamp or len(cache) > 20000:
+        cache = world.__dict__["_liq_depthf"] = {}
+        world.__dict__["_liq_stampf"] = stamp
+    key = (tx, ty)
+    d = cache.get(key)
+    if d is not None:
+        return d
+    if grp == "marsh":
+        d = 1.0
+    else:
+        best = 9.0
+        for dy in range(-3, 4):
+            for dx in range(-3, 4):
+                dd = dx * dx + dy * dy
+                if dd and dd < best and GROUP.get(world.tile_at(tx + dx, ty + dy)) != grp:
+                    best = dd
+        dist = best ** 0.5
+        d = 1.0 + min(2.0, max(0.0, (dist - 1.0) / 1.3))
+        if grp == "water" and t != DEEP:
+            d = min(2.0, d)
+        if t == DEEP:
+            d = max(2.6, d)
+    cache[key] = d
+    return d
+
+
 def info(world, tx, ty):
     """(grup, derinlik, LIQUIDS kaydı) ya da None."""
     grp = GROUP.get(world.tile_at(tx, ty))

@@ -22,3 +22,5 @@ def install(Game):
     meteor.install(Game)
     from . import teleport
     teleport.install(Game)
+    from . import storms
+    storms.install(Game)

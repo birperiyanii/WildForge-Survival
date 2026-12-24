@@ -378,6 +378,8 @@ def build_chunk_texture(world, cx, cy):
         buf = _liquid_gradient(world, x0, y0, CHUNK, TPX, buf, tiles, name_at)
     except Exception:                       # görsel iyileştirme: hata zemin çizimini durdurmasın
         pass
+    from .v1040_powder import paint         # 1.0.0.4: Tozlu Kar ve Kum Birikintisi tümsekleri
+    buf = paint(world, x0, y0, CHUNK, TPX, buf)
     size = CHUNK * TPX
     tex = Texture.create(size=(size, size), colorfmt="rgba")
     tex.blit_buffer(bytes(buf), colorfmt="rgba", bufferfmt="ubyte")

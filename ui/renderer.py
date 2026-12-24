@@ -347,6 +347,8 @@ class WorldView(Widget):
         from game.biomes import GAS_FLOOR as _GAS, RUBBLE as _RUB
         gas_tiles = []
         self._air_tiles = []
+        from .v1040_powder import draw_trail as _dtr
+        _dtr(self, fp)                                   # 1.0.0.4: birikintide açılan oluk
         lt = g.play_time
         for ty in range(ty0, ty1):
             for tx in range(tx0, tx1):
@@ -1357,7 +1359,7 @@ class WorldView(Widget):
         if wid:
             tgt["fog"] = max(tgt["fog"], g.fog_level() * 2.5)
             if wid == "sandstorm":
-                tgt["sand"] = 2.5
+                tgt["sand"] = 0.0                             # 1.0.0.4: fırtınayı draw_storm çizer
             elif wid == "ashfall":
                 tgt["ash"] = 1.6
             elif wid == "spores":
@@ -1382,6 +1384,8 @@ class WorldView(Widget):
                 rp.draw(white, 0, 0, W, H, (0.45, 0.7, 0.15, pulse))
         if not self.show_weather:
             return
+        from .v1040_powder import draw_storm as _dst                # 1.0.0.4: tipi ve kum fırtınası
+        _dst(self, rp, W, H, t, self.__dict__.get("_fx_last_dt", 1 / 60.0))
         if fx["fog"] > 1.0:                                           # v0.5.0 sis olayı: görüş azalır
             rp.draw(white, 0, 0, W, H, (0.82, 0.86, 0.86, min(0.45, 0.2 * (fx["fog"] - 1.0))))
         if fx["fog"] > 0.01:

@@ -60,7 +60,10 @@ def install():
                 for dx in (-1, 0, 1):
                     out.extend(lay["bbox"] for lay in (fn(k[0] + dx, k[1] + dy) or ()) if "bbox" in lay) if fn else None
             lays = c[k] = tuple(out)
-        return any(x0 - 2 <= tx <= x1 + 2 and y0 - 2 <= ty <= y1 + 2 for x0, y0, x1, y1 in lays)
+        if not lays:
+            return False
+        m = 2 + int(fbm(7717, tx, ty, 4.0, 1) * 7)         # kenar düz çizgi olmasın: pay 2-8 karo dalgalanır
+        return any(x0 - m <= tx <= x1 + m and y0 - m <= ty <= y1 + m for x0, y0, x1, y1 in lays)
 
     def gen_tile(self, tx, ty):
         t = _gen(self, tx, ty)
@@ -75,9 +78,9 @@ def install():
 
     def gen_object_kind(self, tx, ty, tile):
         return _obj(self, tx, ty, B.SNOW if tile == POWDER else tile)
-    World.gen_tile, World.gen_object_kind = gen_tile, gen_object_kind
+    World.gen_tile, World.gen_object_kind, World.near_village40 = gen_tile, gen_object_kind, near_village
 
 
 def sink_of(world, x, y):
     """Bu noktada gövdenin batan oranı (0 = batmaz)."""
-    return KNEE if world.tile_at(int(x // 32), int(y // 32)) == POWDER else 0.0
+    return KNEE if world.tile_at(int(x // 32), int(y // 32)) in (POWDER, 58) else 0.0

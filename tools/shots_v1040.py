@@ -490,6 +490,79 @@ def _powder(s):
     yield (None, go, 3.0)
     yield ("tozlu", lambda: g.messages.clear(), 0.3)
 
+    def walk():
+        g.player.moving = True
+        from kivy.app import App
+        App.get_running_app().game_screen.view._trail40 = [(g.player.x - 8 * i - 8, g.player.y - 14 * (i / 12.0) ** 2, g.player.x - 8 * i,
+                                       g.player.y - 14 * ((i - 1) / 12.0) ** 2 if i else g.player.y, g.play_time, 0)
+                                      for i in range(24, -1, -1)]
+    yield ("tozlu_iz", walk, 0.2)
+
+
+@scene("firtina")
+def _storms(s):
+    """Tipi, kum fırtınası ve kum birikintisi."""
+    s.goto("menu")
+    g = s.world(seed=5)
+    from game.world import CHUNK
+    from game.v1040.storms import DRIFT
+
+    def level(kind, v):
+        d = g.st40()
+        d["snow"], d["sand"], d["t"] = (v, d["sand"], None) if kind == "snow" else (d["snow"], v, None)
+        d["load"] = True
+        g.apply_drifts(budget=99)
+
+    def at(x, y):
+        g.player.x, g.player.y = (x + 0.5) * 32, (y + 0.5) * 32
+        g.world.ensure_chunks(g.player.x, g.player.y, 2, 3, budget=99)
+        g.animals.animals = []
+        g.messages.clear()
+
+    def wx(w, season):
+        g.weather_override = w
+        g.rules["season_offset"] = (("spring", "summer", "autumn", "winter").index(season)) * 5
+
+    def snow():
+        wx("blizzard", "winter")
+        at(-1126, -1608)
+        level("snow", 1.0)
+        for i in range(-1, 2):
+            for j in range(-2, 2):
+                o = g.world.obj_at(-1126 + i, -1608 + j)
+                if o:
+                    g.world.remove_object(o)
+
+    def desert():
+        w = g.world
+        for r in range(40, 4000, 24):
+            for a in range(0, 24):
+                import math
+                x, y = int(r * math.cos(a * 0.262)), int(r * math.sin(a * 0.262))
+                if w.biome_at(x, y) == "desert" and w.biome_at(x + 14, y) == "desert" and w.biome_at(x - 14, y) == "desert":
+                    return x, y
+
+    def sand(on=True):
+        wx("sandstorm" if on else "", "summer")
+        x, y = desert()
+        at(x, y)
+        level("sand", 1.0)
+        best = None
+        for dy in range(-14, 15):
+            for dx in range(-14, 15):
+                n = sum(g.world.tile_at(x + dx + i, y + dy + j) == DRIFT for i in (-1, 0, 1, 2) for j in (-1, 0, 1))
+                if best is None or n > best[0]:
+                    best = (n, x + dx, y + dy)
+        at(best[1], best[2])
+        g.apply_drifts(budget=99)
+        print("drift", best)
+    yield (None, snow, 5.0)
+    yield ("tipi", lambda: g.messages.clear(), 1.0)
+    yield (None, lambda: sand(True), 5.0)
+    yield ("kum_firtinasi", lambda: g.messages.clear(), 1.0)
+    yield (None, lambda: sand(False), 6.0)
+    yield ("kum_birikintisi", lambda: g.messages.clear(), 0.5)
+
 
 if __name__ == "__main__":
     Shots().run()

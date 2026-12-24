@@ -144,10 +144,10 @@ TOOLS = (  # (id, ad, ikon, alan aracı mı)
     ("move", "Taşı", "hand", False), ("copy", "Kopyala", "copy", False),
 )
 TOOL_AREA = {t[0]: t[3] for t in TOOLS}
-PAINT_TILES = ((GRASS, "Çimen"), (FOREST, "Orman"), (MEADOW, "Çayır"), (SAND, "Kum"), (SNOW, "Kar"), (57, "Tozlu Kar"),
+PAINT_TILES = ((GRASS, "Çimen"), (FOREST, "Orman"), (MEADOW, "Çayır"), (SAND, "Kum"), (SNOW, "Kar"), (57, "Tozlu Kar"), (58, "Kum Birikintisi"),
                (ROCKY, "Kayalık"), (DIRT_FLOOR, "Toprak"))
 WEATHER_PRESETS = (("", "Açık"), ("cloudy", "Bulutlu"), ("rain", "Yağmur"), ("storm", "Fırtına"), ("fog", "Sis"),
-                   ("snow", "Kar"), ("sandstorm", "Kum Fırtınası"), ("ashfall", "Kül Yağmuru"), ("spores", "Spor Bulutu"),
+                   ("snow", "Kar"), ("blizzard", "Tipi"), ("sandstorm", "Kum Fırtınası"), ("ashfall", "Kül Yağmuru"), ("spores", "Spor Bulutu"),
                    (None, "Doğal Akış"))
 def _block_tiles():
     from . import biomes as B

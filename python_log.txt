@@ -1,0 +1,300 @@
+12-24 05:38:49.829  3774  3814 V python  : extracting _python_bundle/site-packages/setuptools/_distutils/ccompiler.pyc
+12-24 05:38:49.830  3774  3814 V python  : extracting _python_bundle/site-packages/setuptools/_distutils/cmd.pyc
+12-24 05:38:49.830  3774  3814 V python  : extracting _python_bundle/site-packages/setuptools/_distutils/command/
+12-24 05:38:49.830  3774  3814 V python  : extracting _python_bundle/site-packages/setuptools/_distutils/command/__init__.pyc
+12-24 05:38:49.830  3774  3814 V python  : extracting _python_bundle/site-packages/setuptools/_distutils/command/bdist.pyc
+12-24 05:38:49.830  3774  3814 V python  : extracting _python_bundle/site-packages/setuptools/_distutils/command/bdist_dumb.pyc
+12-24 05:38:49.831  3774  3814 V python  : extracting _python_bundle/site-packages/setuptools/_distutils/command/bdist_msi.pyc
+12-24 05:38:49.831  3774  3814 V python  : extracting _python_bundle/site-packages/setuptools/_distutils/command/bdist_rpm.pyc
+12-24 05:38:49.832  3774  3814 V python  : extracting _python_bundle/site-packages/setuptools/_distutils/command/bdist_wininst.pyc
+12-24 05:38:49.832  3774  3814 V python  : extracting _python_bundle/site-packages/setuptools/_distutils/command/build.pyc
+12-24 05:38:49.832  3774  3814 V python  : extracting _python_bundle/site-packages/setuptools/_distutils/command/build_clib.pyc
+12-24 05:38:49.833  3774  3814 V python  : extracting _python_bundle/site-packages/setuptools/_distutils/command/build_ext.pyc
+12-24 05:38:49.833  3774  3814 V python  : extracting _python_bundle/site-packages/setuptools/_distutils/command/build_py.pyc
+12-24 05:38:49.834  3774  3814 V python  : extracting _python_bundle/site-packages/setuptools/_distutils/command/build_scripts.pyc
+12-24 05:38:49.834  3774  3814 V python  : extracting _python_bundle/site-packages/setuptools/_distutils/command/check.pyc
+12-24 05:38:49.834  3774  3814 V python  : extracting _python_bundle/site-packages/setuptools/_distutils/command/clean.pyc
+12-24 05:38:49.835  3774  3814 V python  : extracting _python_bundle/site-packages/setuptools/_distutils/command/config.pyc
+12-24 05:38:49.835  3774  3814 V python  : extracting _python_bundle/site-packages/setuptools/_distutils/command/install.pyc
+12-24 05:38:49.835  3774  3814 V python  : extracting _python_bundle/site-packages/setuptools/_distutils/command/install_data.pyc
+12-24 05:38:49.835  3774  3814 V python  : extracting _python_bundle/site-packages/setuptools/_distutils/command/install_egg_info.pyc
+12-24 05:38:49.836  3774  3814 V python  : extracting _python_bundle/site-packages/setuptools/_distutils/command/install_headers.pyc
+12-24 05:38:49.836  3774  3814 V python  : extracting _python_bundle/site-packages/setuptools/_distutils/command/install_lib.pyc
+12-24 05:38:49.836  3774  3814 V python  : extracting _python_bundle/site-packages/setuptools/_distutils/command/install_scripts.pyc
+12-24 05:38:49.836  3774  3814 V python  : extracting _python_bundle/site-packages/setuptools/_distutils/command/py37compat.pyc
+12-24 05:38:49.837  3774  3814 V python  : extracting _python_bundle/site-packages/setuptools/_distutils/command/register.pyc
+12-24 05:38:49.837  3774  3814 V python  : extracting _python_bundle/site-packages/setuptools/_distutils/command/sdist.pyc
+12-24 05:38:49.837  3774  3814 V python  : extracting _python_bundle/site-packages/setuptools/_distutils/command/upload.pyc
+12-24 05:38:49.838  3774  3814 V python  : extracting _python_bundle/site-packages/setuptools/_distutils/config.pyc
+12-24 05:38:49.838  3774  3814 V python  : extracting _python_bundle/site-packages/setuptools/_distutils/core.pyc
+12-24 05:38:49.838  3774  3814 V python  : extracting _python_bundle/site-packages/setuptools/_distutils/cygwinccompiler.pyc
+12-24 05:38:49.839  3774  3814 V python  : extracting _python_bundle/site-packages/setuptools/_distutils/debug.pyc
+12-24 05:38:49.839  3774  3814 V python  : extracting _python_bundle/site-packages/setuptools/_distutils/dep_util.pyc
+12-24 05:38:49.839  3774  3814 V python  : extracting _python_bundle/site-packages/setuptools/_distutils/dir_util.pyc
+12-24 05:38:49.839  3774  3814 V python  : extracting _python_bundle/site-packages/setuptools/_distutils/dist.pyc
+12-24 05:38:49.840  3774  3814 V python  : extracting _python_bundle/site-packages/setuptools/_distutils/errors.pyc
+12-24 05:38:49.840  3774  3814 V python  : extracting _python_bundle/site-packages/setuptools/_distutils/extension.pyc
+12-24 05:38:49.840  3774  3814 V python  : extracting _python_bundle/site-packages/setuptools/_distutils/fancy_getopt.pyc
+12-24 05:38:49.841  3774  3814 V python  : extracting _python_bundle/site-packages/setuptools/_distutils/file_util.pyc
+12-24 05:38:49.841  3774  3814 V python  : extracting _python_bundle/site-packages/setuptools/_distutils/filelist.pyc
+12-24 05:38:49.841  3774  3814 V python  : extracting _python_bundle/site-packages/setuptools/_distutils/log.pyc
+12-24 05:38:49.841  3774  3814 V python  : extracting _python_bundle/site-packages/setuptools/_distutils/msvc9compiler.pyc
+12-24 05:38:49.842  3774  3814 V python  : extracting _python_bundle/site-packages/setuptools/_distutils/msvccompiler.pyc
+12-24 05:38:49.842  3774  3814 V python  : extracting _python_bundle/site-packages/setuptools/_distutils/py35compat.pyc
+12-24 05:38:49.843  3774  3814 V python  : extracting _python_bundle/site-packages/setuptools/_distutils/py38compat.pyc
+12-24 05:38:49.843  3774  3814 V python  : extracting _python_bundle/site-packages/setuptools/_distutils/spawn.pyc
+12-24 05:38:49.843  3774  3814 V python  : extracting _python_bundle/site-packages/setuptools/_distutils/sysconfig.pyc
+12-24 05:38:49.843  3774  3814 V python  : extracting _python_bundle/site-packages/setuptools/_distutils/text_file.pyc
+12-24 05:38:49.844  3774  3814 V python  : extracting _python_bundle/site-packages/setuptools/_distutils/unixccompiler.pyc
+12-24 05:38:49.844  3774  3814 V python  : extracting _python_bundle/site-packages/setuptools/_distutils/util.pyc
+12-24 05:38:49.845  3774  3814 V python  : extracting _python_bundle/site-packages/setuptools/_distutils/version.pyc
+12-24 05:38:49.845  3774  3814 V python  : extracting _python_bundle/site-packages/setuptools/_distutils/versionpredicate.pyc
+12-24 05:38:49.845  3774  3814 V python  : extracting _python_bundle/site-packages/setuptools/_imp.pyc
+12-24 05:38:49.845  3774  3814 V python  : extracting _python_bundle/site-packages/setuptools/_vendor/
+12-24 05:38:49.845  3774  3814 V python  : extracting _python_bundle/site-packages/setuptools/_vendor/__init__.pyc
+12-24 05:38:49.846  3774  3814 V python  : extracting _python_bundle/site-packages/setuptools/_vendor/ordered_set.pyc
+12-24 05:38:49.846  3774  3814 V python  : extracting _python_bundle/site-packages/setuptools/_vendor/packaging/
+12-24 05:38:49.846  3774  3814 V python  : extracting _python_bundle/site-packages/setuptools/_vendor/packaging/__about__.pyc
+12-24 05:38:49.846  3774  3814 V python  : extracting _python_bundle/site-packages/setuptools/_vendor/packaging/__init__.pyc
+12-24 05:38:49.846  3774  3814 V python  : extracting _python_bundle/site-packages/setuptools/_vendor/packaging/_compat.pyc
+12-24 05:38:49.847  3774  3814 V python  : extracting _python_bundle/site-packages/setuptools/_vendor/packaging/_structures.pyc
+12-24 05:38:49.847  3774  3814 V python  : extracting _python_bundle/site-packages/setuptools/_vendor/packaging/_typing.pyc
+12-24 05:38:49.847  3774  3814 V python  : extracting _python_bundle/site-packages/setuptools/_vendor/packaging/markers.pyc
+12-24 05:38:49.847  3774  3814 V python  : extracting _python_bundle/site-packages/setuptools/_vendor/packaging/requirements.pyc
+12-24 05:38:49.848  3774  3814 V python  : extracting _python_bundle/site-packages/setuptools/_vendor/packaging/specifiers.pyc
+12-24 05:38:49.848  3774  3814 V python  : extracting _python_bundle/site-packages/setuptools/_vendor/packaging/tags.pyc
+12-24 05:38:49.849  3774  3814 V python  : extracting _python_bundle/site-packages/setuptools/_vendor/packaging/utils.pyc
+12-24 05:38:49.849  3774  3814 V python  : extracting _python_bundle/site-packages/setuptools/_vendor/packaging/version.pyc
+12-24 05:38:49.849  3774  3814 V python  : extracting _python_bundle/site-packages/setuptools/_vendor/pyparsing.pyc
+12-24 05:38:49.852  3774  3814 V python  : extracting _python_bundle/site-packages/setuptools/archive_util.pyc
+12-24 05:38:49.852  3774  3814 V python  : extracting _python_bundle/site-packages/setuptools/build_meta.pyc
+12-24 05:38:49.852  3774  3814 V python  : extracting _python_bundle/site-packages/setuptools/cli-32.exe
+12-24 05:38:49.853  3774  3814 V python  : extracting _python_bundle/site-packages/setuptools/cli-64.exe
+12-24 05:38:49.854  3774  3814 V python  : extracting _python_bundle/site-packages/setuptools/cli.exe
+12-24 05:38:49.855  3774  3814 V python  : extracting _python_bundle/site-packages/setuptools/command/
+12-24 05:38:49.855  3774  3814 V python  : extracting _python_bundle/site-packages/setuptools/command/__init__.pyc
+12-24 05:38:49.856  3774  3814 V python  : extracting _python_bundle/site-packages/setuptools/command/alias.pyc
+12-24 05:38:49.856  3774  3814 V python  : extracting _python_bundle/site-packages/setuptools/command/bdist_egg.pyc
+12-24 05:38:49.856  3774  3814 V python  : extracting _python_bundle/site-packages/setuptools/command/bdist_rpm.pyc
+12-24 05:38:49.856  3774  3814 V python  : extracting _python_bundle/site-packages/setuptools/command/bdist_wininst.pyc
+12-24 05:38:49.856  3774  3814 V python  : extracting _python_bundle/site-packages/setuptools/command/build_clib.pyc
+12-24 05:38:49.857  3774  3814 V python  : extracting _python_bundle/site-packages/setuptools/command/build_ext.pyc
+12-24 05:38:49.857  3774  3814 V python  : extracting _python_bundle/site-packages/setuptools/command/build_py.pyc
+12-24 05:38:49.857  3774  3814 V python  : extracting _python_bundle/site-packages/setuptools/command/develop.pyc
+12-24 05:38:49.857  3774  3814 V python  : extracting _python_bundle/site-packages/setuptools/command/dist_info.pyc
+12-24 05:38:49.858  3774  3814 V python  : extracting _python_bundle/site-packages/setuptools/command/easy_install.pyc
+12-24 05:38:49.859  3774  3814 V python  : extracting _python_bundle/site-packages/setuptools/command/egg_info.pyc
+12-24 05:38:49.860  3774  3814 V python  : extracting _python_bundle/site-packages/setuptools/command/install.pyc
+12-24 05:38:49.860  3774  3814 V python  : extracting _python_bundle/site-packages/setuptools/command/install_egg_info.pyc
+12-24 05:38:49.860  3774  3814 V python  : extracting _python_bundle/site-packages/setuptools/command/install_lib.pyc
+12-24 05:38:49.860  3774  3814 V python  : extracting _python_bundle/site-packages/setuptools/command/install_scripts.pyc
+12-24 05:38:49.860  3774  3814 V python  : extracting _python_bundle/site-packages/setuptools/command/launcher manifest.xml
+12-24 05:38:49.861  3774  3814 V python  : extracting _python_bundle/site-packages/setuptools/command/py36compat.pyc
+12-24 05:38:49.861  3774  3814 V python  : extracting _python_bundle/site-packages/setuptools/command/register.pyc
+12-24 05:38:49.861  3774  3814 V python  : extracting _python_bundle/site-packages/setuptools/command/rotate.pyc
+12-24 05:38:49.861  3774  3814 V python  : extracting _python_bundle/site-packages/setuptools/command/saveopts.pyc
+12-24 05:38:49.861  3774  3814 V python  : extracting _python_bundle/site-packages/setuptools/command/sdist.pyc
+12-24 05:38:49.871  3774  3814 V python  : extracting _python_bundle/site-packages/setuptools/command/setopt.pyc
+12-24 05:38:49.871  3774  3814 V python  : extracting _python_bundle/site-packages/setuptools/command/test.pyc
+12-24 05:38:49.871  3774  3814 V python  : extracting _python_bundle/site-packages/setuptools/command/upload.pyc
+12-24 05:38:49.872  3774  3814 V python  : extracting _python_bundle/site-packages/setuptools/command/upload_docs.pyc
+12-24 05:38:49.872  3774  3814 V python  : extracting _python_bundle/site-packages/setuptools/config.pyc
+12-24 05:38:49.872  3774  3814 V python  : extracting _python_bundle/site-packages/setuptools/dep_util.pyc
+12-24 05:38:49.873  3774  3814 V python  : extracting _python_bundle/site-packages/setuptools/depends.pyc
+12-24 05:38:49.873  3774  3814 V python  : extracting _python_bundle/site-packages/setuptools/dist.pyc
+12-24 05:38:49.874  3774  3814 V python  : extracting _python_bundle/site-packages/setuptools/errors.pyc
+12-24 05:38:49.874  3774  3814 V python  : extracting _python_bundle/site-packages/setuptools/extension.pyc
+12-24 05:38:49.874  3774  3814 V python  : extracting _python_bundle/site-packages/setuptools/extern/
+12-24 05:38:49.874  3774  3814 V python  : extracting _python_bundle/site-packages/setuptools/extern/__init__.pyc
+12-24 05:38:49.874  3774  3814 V python  : extracting _python_bundle/site-packages/setuptools/glob.pyc
+12-24 05:38:49.879  3774  3814 V python  : extracting _python_bundle/site-packages/setuptools/gui-32.exe
+12-24 05:38:49.884  3774  3814 V python  : extracting _python_bundle/site-packages/setuptools/gui-64.exe
+12-24 05:38:49.885  3774  3814 V python  : extracting _python_bundle/site-packages/setuptools/gui.exe
+12-24 05:38:49.889  3774  3814 V python  : extracting _python_bundle/site-packages/setuptools/installer.pyc
+12-24 05:38:49.889  3774  3814 V python  : extracting _python_bundle/site-packages/setuptools/launch.pyc
+12-24 05:38:49.890  3774  3814 V python  : extracting _python_bundle/site-packages/setuptools/lib2to3_ex.pyc
+12-24 05:38:49.890  3774  3814 V python  : extracting _python_bundle/site-packages/setuptools/monkey.pyc
+12-24 05:38:49.890  3774  3814 V python  : extracting _python_bundle/site-packages/setuptools/msvc.pyc
+12-24 05:38:49.892  3774  3814 V python  : extracting _python_bundle/site-packages/setuptools/namespaces.pyc
+12-24 05:38:49.893  3774  3814 V python  : extracting _python_bundle/site-packages/setuptools/package_index.pyc
+12-24 05:38:49.894  3774  3814 V python  : extracting _python_bundle/site-packages/setuptools/py34compat.pyc
+12-24 05:38:49.895  3774  3814 V python  : extracting _python_bundle/site-packages/setuptools/sandbox.pyc
+12-24 05:38:49.898  3774  3814 V python  : extracting _python_bundle/site-packages/setuptools/script (dev).tmpl
+12-24 05:38:49.898  3774  3814 V python  : extracting _python_bundle/site-packages/setuptools/script.tmpl
+12-24 05:38:49.898  3774  3814 V python  : extracting _python_bundle/site-packages/setuptools/ssl_support.pyc
+12-24 05:38:49.898  3774  3814 V python  : extracting _python_bundle/site-packages/setuptools/unicode_utils.pyc
+12-24 05:38:49.899  3774  3814 V python  : extracting _python_bundle/site-packages/setuptools/version.pyc
+12-24 05:38:49.900  3774  3814 V python  : extracting _python_bundle/site-packages/setuptools/wheel.pyc
+12-24 05:38:49.901  3774  3814 V python  : extracting _python_bundle/site-packages/setuptools/windows_support.pyc
+12-24 05:38:49.901  3774  3814 V python  : extracting _python_bundle/site-packages/six.pyc
+12-24 05:38:49.902  3774  3814 V python  : extracting _python_bundle/site-packages/urllib3-2.8.1.dist-info/
+12-24 05:38:49.902  3774  3814 V python  : extracting _python_bundle/site-packages/urllib3-2.8.1.dist-info/INSTALLER
+12-24 05:38:49.903  3774  3814 V python  : extracting _python_bundle/site-packages/urllib3-2.8.1.dist-info/METADATA
+12-24 05:38:49.903  3774  3814 V python  : extracting _python_bundle/site-packages/urllib3-2.8.1.dist-info/RECORD
+12-24 05:38:49.903  3774  3814 V python  : extracting _python_bundle/site-packages/urllib3-2.8.1.dist-info/REQUESTED
+12-24 05:38:49.903  3774  3814 V python  : extracting _python_bundle/site-packages/urllib3-2.8.1.dist-info/WHEEL
+12-24 05:38:49.903  3774  3814 V python  : extracting _python_bundle/site-packages/urllib3-2.8.1.dist-info/licenses/
+12-24 05:38:49.903  3774  3814 V python  : extracting _python_bundle/site-packages/urllib3-2.8.1.dist-info/licenses/LICENSE.txt
+12-24 05:38:49.904  3774  3814 V python  : extracting _python_bundle/site-packages/urllib3/
+12-24 05:38:49.904  3774  3814 V python  : extracting _python_bundle/site-packages/urllib3/__init__.pyc
+12-24 05:38:49.904  3774  3814 V python  : extracting _python_bundle/site-packages/urllib3/_base_connection.pyc
+12-24 05:38:49.905  3774  3814 V python  : extracting _python_bundle/site-packages/urllib3/_collections.pyc
+12-24 05:38:49.907  3774  3814 V python  : extracting _python_bundle/site-packages/urllib3/_request_methods.pyc
+12-24 05:38:49.909  3774  3814 V python  : extracting _python_bundle/site-packages/urllib3/_version.pyc
+12-24 05:38:49.909  3774  3814 V python  : extracting _python_bundle/site-packages/urllib3/connection.pyc
+12-24 05:38:49.910  3774  3814 V python  : extracting _python_bundle/site-packages/urllib3/connectionpool.pyc
+12-24 05:38:49.910  3774  3814 V python  : extracting _python_bundle/site-packages/urllib3/contrib/
+12-24 05:38:49.910  3774  3814 V python  : extracting _python_bundle/site-packages/urllib3/contrib/__init__.pyc
+12-24 05:38:49.912  3774  3814 V python  : extracting _python_bundle/site-packages/urllib3/contrib/emscripten/
+12-24 05:38:49.912  3774  3814 V python  : extracting _python_bundle/site-packages/urllib3/contrib/emscripten/__init__.pyc
+12-24 05:38:49.912  3774  3814 V python  : extracting _python_bundle/site-packages/urllib3/contrib/emscripten/connection.pyc
+12-24 05:38:49.913  3774  3814 V python  : extracting _python_bundle/site-packages/urllib3/contrib/emscripten/emscripten_fetch_worker.js
+12-24 05:38:49.913  3774  3814 V python  : extracting _python_bundle/site-packages/urllib3/contrib/emscripten/fetch.pyc
+12-24 05:38:49.913  3774  3814 V python  : extracting _python_bundle/site-packages/urllib3/contrib/emscripten/request.pyc
+12-24 05:38:49.913  3774  3814 V python  : extracting _python_bundle/site-packages/urllib3/contrib/emscripten/response.pyc
+12-24 05:38:49.914  3774  3814 V python  : extracting _python_bundle/site-packages/urllib3/contrib/pyopenssl.pyc
+12-24 05:38:49.914  3774  3814 V python  : extracting _python_bundle/site-packages/urllib3/contrib/socks.pyc
+12-24 05:38:49.914  3774  3814 V python  : extracting _python_bundle/site-packages/urllib3/exceptions.pyc
+12-24 05:38:49.916  3774  3814 V python  : extracting _python_bundle/site-packages/urllib3/fields.pyc
+12-24 05:38:49.916  3774  3814 V python  : extracting _python_bundle/site-packages/urllib3/filepost.pyc
+12-24 05:38:49.916  3774  3814 V python  : extracting _python_bundle/site-packages/urllib3/http2/
+12-24 05:38:49.917  3774  3814 V python  : extracting _python_bundle/site-packages/urllib3/http2/__init__.pyc
+12-24 05:38:49.917  3774  3814 V python  : extracting _python_bundle/site-packages/urllib3/http2/connection.pyc
+12-24 05:38:49.917  3774  3814 V python  : extracting _python_bundle/site-packages/urllib3/http2/probe.pyc
+12-24 05:38:49.917  3774  3814 V python  : extracting _python_bundle/site-packages/urllib3/poolmanager.pyc
+12-24 05:38:49.919  3774  3814 V python  : extracting _python_bundle/site-packages/urllib3/py.typed
+12-24 05:38:49.920  3774  3814 V python  : extracting _python_bundle/site-packages/urllib3/response.pyc
+12-24 05:38:49.925  3774  3814 V python  : extracting _python_bundle/site-packages/urllib3/util/
+12-24 05:38:49.926  3774  3814 V python  : extracting _python_bundle/site-packages/urllib3/util/__init__.pyc
+12-24 05:38:49.926  3774  3814 V python  : extracting _python_bundle/site-packages/urllib3/util/connection.pyc
+12-24 05:38:49.926  3774  3814 V python  : extracting _python_bundle/site-packages/urllib3/util/proxy.pyc
+12-24 05:38:49.926  3774  3814 V python  : extracting _python_bundle/site-packages/urllib3/util/request.pyc
+12-24 05:38:49.926  3774  3814 V python  : extracting _python_bundle/site-packages/urllib3/util/response.pyc
+12-24 05:38:49.926  3774  3814 V python  : extracting _python_bundle/site-packages/urllib3/util/retry.pyc
+12-24 05:38:49.927  3774  3814 V python  : extracting _python_bundle/site-packages/urllib3/util/ssl_.pyc
+12-24 05:38:49.927  3774  3814 V python  : extracting _python_bundle/site-packages/urllib3/util/ssl_match_hostname.pyc
+12-24 05:38:49.927  3774  3814 V python  : extracting _python_bundle/site-packages/urllib3/util/ssltransport.pyc
+12-24 05:38:49.928  3774  3814 V python  : extracting _python_bundle/site-packages/urllib3/util/timeout.pyc
+12-24 05:38:49.928  3774  3814 V python  : extracting _python_bundle/site-packages/urllib3/util/url.pyc
+12-24 05:38:49.929  3774  3814 V python  : extracting _python_bundle/site-packages/urllib3/util/util.pyc
+12-24 05:38:49.930  3774  3814 V python  : extracting _python_bundle/site-packages/urllib3/util/wait.pyc
+12-24 05:38:49.930  3774  3814 V python  : extracting _python_bundle/site-packages/usr/local/
+12-24 05:38:49.930  3774  3814 V python  : extracting _python_bundle/site-packages/usr/local/bin/
+12-24 05:38:49.930  3774  3814 V python  : extracting _python_bundle/site-packages/usr/local/bin/easy_install
+12-24 05:38:49.931  3774  3814 V python  : extracting _python_bundle/site-packages/usr/local/bin/easy_install-3.11
+12-24 05:38:49.931  3774  3814 V python  : extracting _python_bundle/stdlib.zip
+12-24 05:38:50.168  3774  5567 I python  : Initializing Python for Android
+12-24 05:38:50.168  3774  5567 I python  : Setting additional env vars from p4a_env_vars.txt
+12-24 05:38:50.168  3774  5567 I python  : Changing directory to the one provided by ANDROID_ARGUMENT
+12-24 05:38:50.168  3774  5567 I python  : /data/user/0/org.wildera.wilderasurvival/files/app
+12-24 05:38:50.172  3774  5567 I python  : Preparing to initialize python
+12-24 05:38:50.172  3774  5567 I python  : _python_bundle dir exists
+12-24 05:38:50.172  3774  5567 I python  : calculated paths to be...
+12-24 05:38:50.172  3774  5567 I python  : /data/user/0/org.wildera.wilderasurvival/files/app/_python_bundle/stdlib.zip:/data/user/0/org.wildera.wilderasurvival/files/app/_python_bundle/modules
+12-24 05:38:50.176  3774  5567 I python  : set wchar paths...
+12-24 05:38:50.298  3774  5567 I python  : Initialized python
+12-24 05:38:50.298  3774  5567 I python  : AND: Init threads
+12-24 05:38:50.299  3774  5567 I python  : testing python print redirection
+12-24 05:38:50.300  3774  5567 I python  : Android path ['.', '/data/user/0/org.wildera.wilderasurvival/files/app/_python_bundle/stdlib.zip', '/data/user/0/org.wildera.wilderasurvival/files/app/_python_bundle/modules', '/data/user/0/org.wildera.wilderasurvival/files/app/_python_bundle/site-packages']
+12-24 05:38:50.300  3774  5567 I python  : os.environ is environ({'PATH': '/product/bin:/apex/com.android.runtime/bin:/apex/com.android.art/bin:/system_ext/bin:/system/bin:/system/xbin:/odm/bin:/vendor/bin:/vendor/xbin', 'ANDROID_BOOTLOGO': '1', 'ANDROID_ROOT': '/system', 'ANDROID_ASSETS': '/system/app', 'ANDROID_DATA': '/data', 'ANDROID_STORAGE': '/storage', 'ANDROID_ART_ROOT': '/apex/com.android.art', 'ANDROID_I18N_ROOT': '/apex/com.android.i18n', 'ANDROID_TZDATA_ROOT': '/apex/com.android.tzdata', 'EXTERNAL_STORAGE': '/sdcard', 'ASEC_MOUNTPOINT': '/mnt/asec', 'BOOTCLASSPATH': '/apex/com.android.art/javalib/core-oj.jar:/apex/com.android.art/javalib/core-libart.jar:/apex/com.android.art/javalib/core-icu4j.jar:/apex/com.android.art/javalib/okhttp.jar:/apex/com.android.art/javalib/bouncycastle.jar:/apex/com.android.art/javalib/apache-xml.jar:/system/framework/framework.jar:/system/framework/ext.jar:/system/framework/telephony-common.jar:/system/framework/voip-common.jar:/system/framework/ims-common.jar:/system/framework/framework-atb-backward-compatibility.jar:/apex/com.android.conscrypt/javalib/conscrypt.jar:/apex/com.android.media/javalib/updatable-media.jar:/apex/com.android.mediaprovider/javalib/framework-mediaprovider.jar:/apex/com.android.os.statsd/javalib/framework-statsd.jar:/apex/com.android.permission/javalib/framework-permission.jar:/apex/com.android.sdkext/javalib/framework-sdkextensions.jar:/apex/com.android.wifi/javalib/framework-wifi.jar:/apex/com.android.tethering/javalib/framework-tethering.jar', 'DEX2OATBOOTCLASSPATH': '/apex/com.android.art/javalib/core-oj.jar:/apex/com.android.art/javalib/core-libart.jar:/apex/com.android.art/javalib/core-icu4j.jar:/apex/com.android.art/javalib/okhttp.jar:/apex/com.android.art/javalib/bouncycastle.jar:/apex/com.android.art/javalib/apache-xml.jar:/system/framework/framework.jar:/system/framework/ext.jar:/system/framework/telephony-common.jar:/system/framework/voip-common.jar:/system/framework/ims-common.jar:/system/framework/framework-atb-backward-compatibility.jar', 'SYSTEMSERVERCLASSPATH': '/system/framework/com.android.location.provider.jar:/system/framework/services.jar:/system/framework/ethernet-service.jar:/apex/com.android.permission/javalib/service-permission.jar:/apex/com.android.wifi/javalib/service-wifi.jar:/apex/com.android.ipsec/javalib/android.net.ipsec.ike.jar', 'DOWNLOAD_CACHE': '/data/cache', 'ANDROID_SOCKET_zygote': '21', 'ANDROID_SOCKET_usap_pool_primary': '22', 'ANDROID_ENTRYPOINT': 'main.pyc', 'ANDROID_ARGUMENT': '/data/user/0/org.wildera.wilderasurvival/files/app', 'ANDROID_APP_PATH': '/data/user/0/org.wildera.wilderasurvival/files/app', 'ANDROID_PRIVATE': '/data/user/0/org.wildera.wilderasurvival/files', 'ANDROID_UNPACK': '/data/user/0/org.wildera.wilderasurvival/files/app', 'PYTHONHOME': '/data/user/0/org.wildera.wilderasurvival/files/app', 'PYTHONPATH': '/data/user/0/org.wildera.wilderasurvival/files/app:/data/user/0/org.wildera.wilderasurvival/files/app/lib', 'PYTHONOPTIMIZE': '2', 'P4A_BOOTSTRAP': 'SDL2', 'PYTHON_NAME': 'python', 'P4A_IS_WINDOWED': 'False', 'KIVY_ORIENTATION': 'LandscapeLeft', 'P4A_NUMERIC_VERSION': '10000307', 'P4A_MINSDK': '24', 'LC_CTYPE': 'C.UTF-8'})
+12-24 05:38:50.300  3774  5567 I python  : Android kivy bootstrap done. __name__ is __main__
+12-24 05:38:50.300  3774  5567 I python  : AND: Ran string
+12-24 05:38:50.300  3774  5567 I python  : Run user program, change dir and execute entrypoint
+12-24 05:38:50.460  3774  5567 I python  : [ERROR  ] Error when copying logo directory
+12-24 05:38:50.460  3774  5567 I python  : Traceback (most recent call last):
+12-24 05:38:50.460  3774  5567 I python  :   File "/home/runner/work/WildForge-Survival/WildForge-Survival/.buildozer/android/platform/build-arm64-v8a_x86_64/build/python-installs/wilderasurvival/x86_64/kivy/__init__.py", line 372, in <module>
+12-24 05:38:50.460  3774  5567 I python  :   File "/home/runner/work/WildForge-Survival/WildForge-Survival/.buildozer/android/platform/build-arm64-v8a_x86_64/build/other_builds/python3/x86_64__ndk_target_24/python3/Lib/shutil.py", line 561, in copytree
+12-24 05:38:50.460  3774  5567 I python  :   File "/home/runner/work/WildForge-Survival/WildForge-Survival/.buildozer/android/platform/build-arm64-v8a_x86_64/build/other_builds/python3/x86_64__ndk_target_24/python3/Lib/shutil.py", line 515, in _copytree
+12-24 05:38:50.460  3774  5567 I python  : shutil.Error: [('/data/user/0/org.wildera.wilderasurvival/files/app/_python_bundle/site-packages/kivy/data/logo/kivy-icon-128.png', '/data/user/0/org.wildera.wilderasurvival/files/app/.kivy/icon/kivy-icon-128.png', "[Errno 13] Permission denied: '/data/user/0/org.wildera.wilderasurvival/files/app/.kivy/icon/kivy-icon-128.png'"), ('/data/user/0/org.wildera.wilderasurvival/files/app/_python_bundle/site-packages/kivy/data/logo/kivy-icon-16.png', '/data/user/0/org.wildera.wilderasurvival/files/app/.kivy/icon/kivy-icon-16.png', "[Errno 13] Permission denied: '/data/user/0/org.wildera.wilderasurvival/files/app/.kivy/icon/kivy-icon-16.png'"), ('/data/user/0/org.wildera.wilderasurvival/files/app/_python_bundle/site-packages/kivy/data/logo/kivy-icon-24.png', '/data/user/0/org.wildera.wilderasurvival/files/app/.kivy/icon/kivy-icon-24.png', "[Errno 13] Permission denied: '/data/user/0/org.wildera.wilderasurvival/files/app/.kivy/icon/kivy-icon-24.png'"), ('/data/user/0/org.wildera.wilderasurvival/files/app/_python_bundle/site-packages/kivy/data/logo/kivy-icon-256.png', '/data/user/0/org.wildera.wilderasurvival/files/app/.kivy/icon/kivy-icon-256.png', "[Errno 13] Permission denied: '/data/user/0/org.wildera.wilderasurvival/files/app/.kivy/icon/kivy-icon-256.png'"), ('/data/user/0/org.wildera.wilderasurvival/files/app/_python_bundle/site-packages/kivy/data/logo/kivy-icon-32.png', '/data/user/0/org.wildera.wilderasurvival/files/app/.kivy/icon/kivy-icon-32.png', "[Errno 13] Permission denied: '/data/user/0/org.wildera.wilderasurvival/files/app/.kivy/icon/kivy-icon-32.png'"), ('/data/user/0/org.wildera.wilderasurvival/files/app/_python_bundle/site-packages/kivy/data/logo/kivy-icon-48.png', '/data/user/0/org.wildera.wilderasurvival/files/app/.kivy/icon/kivy-icon-48.png', "[Errno 13] Permission denied: '/data/user/0/org.wildera.wilderasurvival/files/app/.kivy/icon/kivy-icon-48.png'"), ('/data/user/0/org.wildera.wilderasurvival/files/app/_python_bundle/site-packages/kivy/data/logo/kivy-icon-512.png', '/data/user/0/org.wildera.wilderasurvival/files/app/.kivy/icon/kivy-icon-512.png', "[Errno 13] Permission denied: '/data/user/0/org.wildera.wilderasurvival/files/app/.kivy/icon/kivy-icon-512.png'"), ('/data/user/0/org.wildera.wilderasurvival/files/app/_python_bundle/site-packages/kivy/data/logo/kivy-icon-64.ico', '/data/user/0/org.wildera.wilderasurvival/files/app/.kivy/icon/kivy-icon-64.ico', "[Errno 13] Permission denied: '/data/user/0/org.wildera.wilderasurvival/files/app/.kivy/icon/kivy-icon-64.ico'"), ('/data/user/0/org.wildera.wilderasurvival/files/app/_python_bundle/site-packages/kivy/data/logo/kivy-icon-64.png', '/data/user/0/org.wildera.wilderasurvival/files/app/.kivy/icon/kivy-icon-64.png', "[Errno 13] Permission denied: '/data/user/0/org.wildera.wilderasurvival/files/app/.kivy/icon/kivy-icon-64.png'"), ('/data/user/0/org.wildera.wilderasurvival/files/app/_python_bundle/site-packages/kivy/data/logo', '/data/user/0/org.wildera.wilderasurvival/files/app/.kivy/icon', "[Errno 13] Permission denied: '/data/user/0/org.wildera.wilderasurvival/files/app/.kivy/icon'")]
+12-24 05:38:50.466  3774  5567 I python  : [WARNING] [Config      ] Older configuration version detected (0 instead of 27)
+12-24 05:38:50.466  3774  5567 I python  : [WARNING] [Config      ] Upgrading configuration in progress.
+12-24 05:38:50.467  3774  5567 I python  : [DEBUG  ] [Config      ] Upgrading from 0 to 1
+12-24 05:38:50.520  3774  5567 I python  : [INFO   ] [Logger      ] Record log in /data/user/0/org.wildera.wilderasurvival/files/app/.kivy/logs/kivy_26-12-24_0.txt
+12-24 05:38:50.521  3774  5567 I python  : [INFO   ] [Kivy        ] v2.3.0
+12-24 05:38:50.521  3774  5567 I python  : [INFO   ] [Kivy        ] Installed at "/data/user/0/org.wildera.wilderasurvival/files/app/_python_bundle/site-packages/kivy/__init__.pyc"
+12-24 05:38:50.521  3774  5567 I python  : [INFO   ] [Python      ] v3.11.5 (main, Dec 24 2026, 05:22:26) [Clang 14.0.6 (https://android.googlesource.com/toolchain/llvm-project 4c603efb0
+12-24 05:38:50.522  3774  5567 I python  : [INFO   ] [Python      ] Interpreter at ""
+12-24 05:38:50.522  3774  5567 I python  : [INFO   ] [Logger      ] Purge log fired. Processing...
+12-24 05:38:50.522  3774  5567 I python  : [INFO   ] [Logger      ] Purge finished!
+12-24 05:38:50.967  3774  5567 I python  : [INFO   ] [Factory     ] 195 symbols loaded
+12-24 05:38:51.070  3774  5567 I python  : [INFO   ] [Image       ] Providers: img_tex, img_dds, img_sdl2 (img_pil, img_ffpyplayer ignored)
+12-24 05:38:51.079  3774  5567 I python  : [INFO   ] [Audio       ] Providers: audio_sdl2 (audio_android, audio_ffpyplayer ignored)
+12-24 05:38:51.088  3774  5567 I python  : [INFO   ] [Window      ] Provider: sdl2
+12-24 05:38:51.163  3774  5567 I python  : [INFO   ] [GL          ] Using the "OpenGL ES 2" graphics system
+12-24 05:38:51.164  3774  5567 I python  : [INFO   ] [GL          ] Backend used <sdl2>
+12-24 05:38:51.214  3774  5567 I python  : [INFO   ] [GL          ] OpenGL version <b'OpenGL ES 3.0 (OpenGL ES 3.0 SwiftShader 4.0.0.1)'>
+12-24 05:38:51.214  3774  5567 I python  : [INFO   ] [GL          ] OpenGL vendor <b'Google (Google Inc.)'>
+12-24 05:38:51.214  3774  5567 I python  : [INFO   ] [GL          ] OpenGL renderer <b'Android Emulator OpenGL ES Translator (Google SwiftShader)'>
+12-24 05:38:51.219  3774  5567 I python  : [INFO   ] [GL          ] OpenGL parsed version: 3, 0
+12-24 05:38:51.251  3774  5567 I python  : [INFO   ] [GL          ] Texture max size <8192>
+12-24 05:38:51.257  3774  5567 I python  : [INFO   ] [GL          ] Texture max units <16>
+12-24 05:38:51.304  3774  5567 I python  : [INFO   ] [Window      ] auto add sdl2 input provider
+12-24 05:38:51.308  3774  5567 I python  : [INFO   ] [Window      ] virtual keyboard not allowed, single mode, not docked
+12-24 05:38:51.311  3774  5567 I python  : [INFO   ] [Text        ] Provider: sdl2
+12-24 05:38:51.555  3774  5567 I python  : [INFO   ] [GL          ] NPOT texture support is available
+12-24 05:38:56.871  3774  5567 I python  : [WARNING] Deprecated property "<BooleanProperty name=allow_stretch>" of object "<kivy.uix.image.Image object at 0x75228714def0>" has been set, it will be removed in a future version
+12-24 05:38:56.871  3774  5567 I python  : [WARNING] Deprecated property "<BooleanProperty name=keep_ratio>" of object "<kivy.uix.image.Image object at 0x75228714def0>" was accessed, it will be removed in a future version
+12-24 05:38:57.279  3774  5567 I python  : [WARNING] [Base        ] Unknown <android> provider
+12-24 05:38:57.279  3774  5567 I python  : [INFO   ] [Base        ] Start application main loop
+12-24 05:39:06.575  3774  5567 I python  : WFTOUCH #1 dev=sdl pos=959,550
+12-24 05:39:06.643  3774  5567 I python  : WFTOUCH ikinci dokunus yok sayildi dev=mouse (ilk: sdl) toplam=1
+12-24 05:39:11.476  3774  5567 I python  : WFTOUCH #3 dev=sdl pos=1391,140
+12-24 05:39:11.490  3774  5567 I python  : WFTUT soru acildi
+12-24 05:39:11.490  3774  5567 I python  : WFTOUCH ikinci dokunus yok sayildi dev=mouse (ilk: sdl) toplam=2
+12-24 05:39:20.309  3774  5567 I python  : WFTOUCH #5 dev=sdl pos=1247,273
+12-24 05:39:20.313  3774  5567 I python  : WFTUT secim=False
+12-24 05:39:20.314  3774  5567 I python  : WFTOUCH ikinci dokunus yok sayildi dev=mouse (ilk: sdl) toplam=3
+12-24 05:40:33.677  3774  5567 I python  : WFTOUCH #7 dev=sdl pos=1735,356
+12-24 05:40:33.680  3774  5567 I python  : WFTOUCH ikinci dokunus yok sayildi dev=mouse (ilk: sdl) toplam=4
+12-24 05:40:35.433  3774  5567 I python  : WFTOUCH #9 dev=sdl pos=1454,296
+12-24 05:40:35.433  3774  5567 I python  : WFTOUCH ikinci dokunus yok sayildi dev=mouse (ilk: sdl) toplam=5
+12-24 05:40:37.245  3774  5567 I python  : WFTOUCH #11 dev=sdl pos=1741,902
+12-24 05:40:37.279  3774  5567 I python  : WFTOUCH ikinci dokunus yok sayildi dev=mouse (ilk: sdl) toplam=6
+12-24 05:40:54.388  6023  6054 I python  : Initializing Python for Android
+12-24 05:40:54.388  6023  6054 I python  : Setting additional env vars from p4a_env_vars.txt
+12-24 05:40:54.389  6023  6054 I python  : Changing directory to the one provided by ANDROID_ARGUMENT
+12-24 05:40:54.389  6023  6054 I python  : /data/user/0/org.wildera.wilderasurvival/files/app
+12-24 05:40:54.389  6023  6054 I python  : Preparing to initialize python
+12-24 05:40:54.389  6023  6054 I python  : _python_bundle dir exists
+12-24 05:40:54.389  6023  6054 I python  : calculated paths to be...
+12-24 05:40:54.389  6023  6054 I python  : /data/user/0/org.wildera.wilderasurvival/files/app/_python_bundle/stdlib.zip:/data/user/0/org.wildera.wilderasurvival/files/app/_python_bundle/modules
+12-24 05:40:54.389  6023  6054 I python  : set wchar paths...
+12-24 05:40:54.464  6023  6054 I python  : Initialized python
+12-24 05:40:54.464  6023  6054 I python  : AND: Init threads
+12-24 05:40:54.464  6023  6054 I python  : testing python print redirection
+12-24 05:40:54.465  6023  6054 I python  : Android path ['.', '/data/user/0/org.wildera.wilderasurvival/files/app/_python_bundle/stdlib.zip', '/data/user/0/org.wildera.wilderasurvival/files/app/_python_bundle/modules', '/data/user/0/org.wildera.wilderasurvival/files/app/_python_bundle/site-packages']
+12-24 05:40:54.465  6023  6054 I python  : os.environ is environ({'PATH': '/product/bin:/apex/com.android.runtime/bin:/apex/com.android.art/bin:/system_ext/bin:/system/bin:/system/xbin:/odm/bin:/vendor/bin:/vendor/xbin', 'ANDROID_BOOTLOGO': '1', 'ANDROID_ROOT': '/system', 'ANDROID_ASSETS': '/system/app', 'ANDROID_DATA': '/data', 'ANDROID_STORAGE': '/storage', 'ANDROID_ART_ROOT': '/apex/com.android.art', 'ANDROID_I18N_ROOT': '/apex/com.android.i18n', 'ANDROID_TZDATA_ROOT': '/apex/com.android.tzdata', 'EXTERNAL_STORAGE': '/sdcard', 'ASEC_MOUNTPOINT': '/mnt/asec', 'BOOTCLASSPATH': '/apex/com.android.art/javalib/core-oj.jar:/apex/com.android.art/javalib/core-libart.jar:/apex/com.android.art/javalib/core-icu4j.jar:/apex/com.android.art/javalib/okhttp.jar:/apex/com.android.art/javalib/bouncycastle.jar:/apex/com.android.art/javalib/apache-xml.jar:/system/framework/framework.jar:/system/framework/ext.jar:/system/framework/telephony-common.jar:/system/framework/voip-common.jar:/system/framework/ims-common.jar:/system/framework/framework-atb-backward-compatibility.jar:/apex/com.android.conscrypt/javalib/conscrypt.jar:/apex/com.android.media/javalib/updatable-media.jar:/apex/com.android.mediaprovider/javalib/framework-mediaprovider.jar:/apex/com.android.os.statsd/javalib/framework-statsd.jar:/apex/com.android.permission/javalib/framework-permission.jar:/apex/com.android.sdkext/javalib/framework-sdkextensions.jar:/apex/com.android.wifi/javalib/framework-wifi.jar:/apex/com.android.tethering/javalib/framework-tethering.jar', 'DEX2OATBOOTCLASSPATH': '/apex/com.android.art/javalib/core-oj.jar:/apex/com.android.art/javalib/core-libart.jar:/apex/com.android.art/javalib/core-icu4j.jar:/apex/com.android.art/javalib/okhttp.jar:/apex/com.android.art/javalib/bouncycastle.jar:/apex/com.android.art/javalib/apache-xml.jar:/system/framework/framework.jar:/system/framework/ext.jar:/system/framework/telephony-common.jar:/system/framework/voip-common.jar:/system/framework/ims-common.jar:/system/framework/framework-atb-backward-compatibility.jar', 'SYSTEMSERVERCLASSPATH': '/system/framework/com.android.location.provider.jar:/system/framework/services.jar:/system/framework/ethernet-service.jar:/apex/com.android.permission/javalib/service-permission.jar:/apex/com.android.wifi/javalib/service-wifi.jar:/apex/com.android.ipsec/javalib/android.net.ipsec.ike.jar', 'DOWNLOAD_CACHE': '/data/cache', 'ANDROID_SOCKET_zygote': '21', 'ANDROID_SOCKET_usap_pool_primary': '22', 'ANDROID_ENTRYPOINT': 'main.pyc', 'ANDROID_ARGUMENT': '/data/user/0/org.wildera.wilderasurvival/files/app', 'ANDROID_APP_PATH': '/data/user/0/org.wildera.wilderasurvival/files/app', 'ANDROID_PRIVATE': '/data/user/0/org.wildera.wilderasurvival/files', 'ANDROID_UNPACK': '/data/user/0/org.wildera.wilderasurvival/files/app', 'PYTHONHOME': '/data/user/0/org.wildera.wilderasurvival/files/app', 'PYTHONPATH': '/data/user/0/org.wildera.wilderasurvival/files/app:/data/user/0/org.wildera.wilderasurvival/files/app/lib', 'PYTHONOPTIMIZE': '2', 'P4A_BOOTSTRAP': 'SDL2', 'PYTHON_NAME': 'python', 'P4A_IS_WINDOWED': 'False', 'KIVY_ORIENTATION': 'LandscapeLeft', 'P4A_NUMERIC_VERSION': '10000307', 'P4A_MINSDK': '24', 'LC_CTYPE': 'C.UTF-8'})
+12-24 05:40:54.465  6023  6054 I python  : Android kivy bootstrap done. __name__ is __main__
+12-24 05:40:54.465  6023  6054 I python  : AND: Ran string
+12-24 05:40:54.465  6023  6054 I python  : Run user program, change dir and execute entrypoint
+12-24 05:40:54.714  6023  6054 I python  : [INFO   ] [Logger      ] Record log in /data/user/0/org.wildera.wilderasurvival/files/app/.kivy/logs/kivy_26-12-24_1.txt
+12-24 05:40:54.714  6023  6054 I python  : [INFO   ] [Kivy        ] v2.3.0
+12-24 05:40:54.714  6023  6054 I python  : [INFO   ] [Kivy        ] Installed at "/data/user/0/org.wildera.wilderasurvival/files/app/_python_bundle/site-packages/kivy/__init__.pyc"
+12-24 05:40:54.714  6023  6054 I python  : [INFO   ] [Python      ] v3.11.5 (main, Dec 24 2026, 05:22:26) [Clang 14.0.6 (https://android.googlesource.com/toolchain/llvm-project 4c603efb0
+12-24 05:40:54.714  6023  6054 I python  : [INFO   ] [Python      ] Interpreter at ""
+12-24 05:40:54.714  6023  6054 I python  : [INFO   ] [Logger      ] Purge log fired. Processing...
+12-24 05:40:54.716  6023  6054 I python  : [INFO   ] [Logger      ] Purge finished!
+12-24 05:40:55.233  6023  6054 I python  : [INFO   ] [Factory     ] 195 symbols loaded
+12-24 05:40:55.337  6023  6054 I python  : [INFO   ] [Image       ] Providers: img_tex, img_dds, img_sdl2 (img_pil, img_ffpyplayer ignored)
+12-24 05:40:55.348  6023  6054 I python  : [INFO   ] [Audio       ] Providers: audio_sdl2 (audio_android, audio_ffpyplayer ignored)
+12-24 05:40:55.365  6023  6054 I python  : [INFO   ] [Window      ] Provider: sdl2
+12-24 05:40:55.430  6023  6054 I python  : [INFO   ] [GL          ] Using the "OpenGL ES 2" graphics system
+12-24 05:40:55.432  6023  6054 I python  : [INFO   ] [GL          ] Backend used <sdl2>
+12-24 05:40:55.466  6023  6054 I python  : [INFO   ] [GL          ] OpenGL version <b'OpenGL ES 3.0 (OpenGL ES 3.0 SwiftShader 4.0.0.1)'>
+12-24 05:40:55.466  6023  6054 I python  : [INFO   ] [GL          ] OpenGL vendor <b'Google (Google Inc.)'>
+12-24 05:40:55.466  6023  6054 I python  : [INFO   ] [GL          ] OpenGL renderer <b'Android Emulator OpenGL ES Translator (Google SwiftShader)'>
+12-24 05:40:55.468  6023  6054 I python  : [INFO   ] [GL          ] OpenGL parsed version: 3, 0
+12-24 05:40:55.477  6023  6054 I python  : [INFO   ] [GL          ] Texture max size <8192>
+12-24 05:40:55.483  6023  6054 I python  : [INFO   ] [GL          ] Texture max units <16>
+12-24 05:40:55.544  6023  6054 I python  : [INFO   ] [Window      ] auto add sdl2 input provider
+12-24 05:40:55.545  6023  6054 I python  : [INFO   ] [Window      ] virtual keyboard not allowed, single mode, not docked
+12-24 05:40:55.564  6023  6054 I python  : [INFO   ] [Text        ] Provider: sdl2
+12-24 05:40:55.871  6023  6054 I python  : [INFO   ] [GL          ] NPOT texture support is available
+12-24 05:40:59.954  6023  6054 I python  : [WARNING] Deprecated property "<BooleanProperty name=allow_stretch>" of object "<kivy.uix.image.Image object at 0x752286cd5e10>" has been set, it will be removed in a future version
+12-24 05:40:59.954  6023  6054 I python  : [WARNING] Deprecated property "<BooleanProperty name=keep_ratio>" of object "<kivy.uix.image.Image object at 0x752286cd5e10>" was accessed, it will be removed in a future version
+12-24 05:41:00.393  6023  6054 I python  : [WARNING] [Base        ] Unknown <android> provider
+12-24 05:41:00.393  6023  6054 I python  : [INFO   ] [Base        ] Start application main loop
+12-24 05:41:07.984  6023  6054 I python  : WFTOUCH #1 dev=sdl pos=959,550
+12-24 05:41:08.025  6023  6054 I python  : WFTOUCH ikinci dokunus yok sayildi dev=mouse (ilk: sdl) toplam=1
+12-24 05:41:11.575  6023  6054 I python  : WFTOUCH #3 dev=sdl pos=1189,993
+12-24 05:41:11.575  6023  6054 I python  : WFTOUCH ikinci dokunus yok sayildi dev=mouse (ilk: sdl) toplam=2

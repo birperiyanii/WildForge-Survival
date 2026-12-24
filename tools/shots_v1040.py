@@ -395,13 +395,23 @@ def _sky(s):
         sp = g.meteor_spot(g.player.x, g.player.y, 5, 8) or g.meteor_spot(g.player.x, g.player.y)
         s._sp = sp
         g.player.x, g.player.y = (sp[0] + 0.5) * 32, (sp[1] - 2.7) * 32
-        g.meteor_start(sp[0], sp[1], 3.0)
-    yield (None, start, 0.6)
+        g.meteor_start(sp[0], sp[1], 5.0)
+
+    def far():
+        s._f = g.met40()["fall"][0]
+        s._back = list(s._f)
+        s._f[0] += 26
+        s._f[1] += 9
+        s._f[2] = 4.4
+        g.messages.clear()
+    yield (None, start, 0.5)
+    yield ("gok_uzak", far, 0.2)
+    yield (None, lambda: s._f.__setitem__(slice(0, 2), s._back[:2]), 0.1)
 
     def near(t):
         for f in g.met40()["fall"]:
             f[2] = t
-    yield ("gok_dusus", lambda: near(0.62), 0.12)
+    yield ("gok_dusus", lambda: near(0.36), 0.08)
     yield (None, lambda: near(0.05), 1.0)
 
     def back():

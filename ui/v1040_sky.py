@@ -47,8 +47,13 @@ def draw_ground(r, op, tx0, tx1, ty0, ty1):
             q = i * math.tau / n + t * 0.4
             op.draw(w, x + math.cos(q) * rad - 3, y + math.sin(q) * rad * 0.8 - 3, 6, 6, (1.0, 0.3, 0.2, a))
         s = 20 + 60 * k
-        for f in (1.0, 0.7):
-            op.draw(w, x - s * f, y - s * f * 0.45, 2 * s * f, s * f * 0.9, (0, 0, 0, 0.16 + 0.12 * k))
+        hh = s * 0.5                                     # piksel basamaklı elips gölge
+        yy = -hh
+        while yy < hh:
+            ww = s * math.sqrt(max(0.0, 1 - ((yy + 2) / hh) ** 2))
+            ww = round(ww / 4) * 4
+            op.draw(w, x - ww, y + yy, 2 * ww, 4, (0, 0, 0, 0.2 + 0.16 * k))
+            yy += 4
 
 
 def draw_sky(r, op):
@@ -76,12 +81,30 @@ def draw_sky(r, op):
         x = (tx + 0.5) * TILE + far * 0.72
         y = (ty + 0.5) * TILE + far * 0.95
         s = 44 + 26 * max(0.0, 1 - left / 6.0)
-        for i in range(16, 0, -1):                        # iz: arkaya doğru incelen, kızıldan dumana dönen
-            q = i / 16.0
-            jx = math.sin(t * 19 + i * 2.4) * 5 * q
-            sz = s * (0.72 - 0.5 * q)
-            c = (1.0, 0.72 - 0.5 * q, 0.24 - 0.1 * q) if q < 0.6 else (0.4, 0.34, 0.36)
-            op.draw(w, x + i * 13 + jx - sz / 2, y + i * 17 - sz / 2, sz, sz, c + (0.75 * (1 - q) + 0.08,))
+        k = max(0.0, 1.0 - left / 6.0)
+        dx, dy = (tx + 0.5) * TILE - g.player.x, (ty + 0.5) * TILE - g.player.y
+        D = math.hypot(dx, dy)
+        vx, vy = 0.6, 0.8                                 # kuyruğun yönü (geldiği yer)
+        if D > 380:                                       # uzağa düşüyor: gökyüzünden geçişi ekranda görünür
+            ux, uy = dx / D, dy / D
+            q = -330 + 1000 * k
+            x, y = g.player.x + ux * q, g.player.y + uy * q * 0.62 + 96 * (1 - k)
+            s, vx, vy = 34, -ux, -uy * 0.8 + 0.25
+        for i in range(26, 0, -1):                        # iz: arkaya doğru incelen alev, sonra duman ve kıvılcım
+            q = i / 26.0
+            L = i * s * 0.17
+            jx, jy = math.sin(t * 17 + i * 2.4) * 5 * q, math.cos(t * 13 + i * 1.9) * 5 * q
+            bx, by = x + L * vx + jx, y + L * vy + jy
+            if q < 0.55:
+                tx_ = sp.tex.get("met_ball_%d" % ((i + int(t * 12)) % 3))
+                sz = s * (0.82 - 1.0 * q)
+                if tx_ is not None:
+                    op.draw(tx_, bx - sz / 2, by - sz / 2, sz, sz, (1, 0.9 - 0.5 * q, 0.8 - q, 0.8 * (1 - q)))
+            else:
+                sz = 5 + 7 * (i * 7 % 5) / 5.0
+                op.draw(w, bx - sz / 2 + jy, by - sz / 2 + jx, sz, sz, (0.36, 0.32, 0.35, 0.55 * (1.15 - q)))
+            if i % 4 == 0:
+                op.draw(w, round((bx + jy * 3) / 2) * 2, round((by - jx * 3) / 2) * 2, 4, 4, (1.0, 0.8, 0.3, 0.9 * (1 - q)))
         tex = sp.tex.get("met_ball_%d" % (int(t * 12) % 3))
         if tex is not None:
             op.draw(tex, x - s / 2, y - s / 2, s, s, (1, 1, 1, 1))

@@ -513,30 +513,35 @@ class EnterScreen(Screen):
         self.sw_r = put(Icon_("swords"), (782, 68, 36, 36))
         # ---- yeni dünya formu
         g = self.groups["new"]
-        self.name_in = put(self._input("Dünyanın adı"), (115, 152, 510, 90), 26, g)
+        # 1.0.0.3.9 (kullanıcı: "üstteki butonlar olmayacak, soldan sağa"; seçim "Bilgiler solda"): solda ad, seed,
+        # karakter ve modun açıklaması; sağda 6 oyun modu 3x2. Üstteki Yeni Dünya / Kayıtlı Dünyalar düğmeleri yok.
+        self.name_in = put(self._input("Dünyanın adı"), (115, 150, 500, 86), 26, g)
         icon_in(self.name_in, "globe")
-        self.seed_in = put(self._input("Seed (boşsa rastgele)"), (655, 152, 370, 90), 26, g)
+        self.seed_in = put(self._input("Seed (boşsa rastgele)"), (115, 252, 360, 86), 24, g)
         icon_in(self.seed_in, "mushrooms")
         # v1.0.0.3.4: karakter özelleştirme yalnızca giriş ekranında (oyuncu profili, her dünyaya uygulanır)
-        self.char_btn = put(PButton("wood", "person", "Karakter", 20, 40, lay="stack"), (1040, 152, 125, 90), None, g)
+        self.char_btn = put(PButton("wood", "person", "Karakter", 20, 40, lay="stack"), (490, 252, 125, 86), None, g)
         self.char_btn.bind(on_release=lambda *a: self._character())
         # v1.0.0 (kullanıcı kararı): eski görünüm; rastgele seed ve paylaşım kodu araçları Özelleştir penceresinde
-        put(Deco("hline"), (330, 271, 128, 3), None, g)
-        put(Deco("hline"), (822, 271, 128, 3), None, g)
+        put(Deco("hline"), (650, 167, 90, 3), None, g)
+        put(Deco("hline"), (1075, 167, 90, 3), None, g)
         put(Label(text="Oyun modunu seç", bold=True, color=(0.95, 0.79, 0.36, 1), halign="center", valign="middle",
-                  outline_width=1, outline_color=(0.2, 0.1, 0.03, 1)), (460, 254, 360, 36), 25, g)
+                  outline_width=1, outline_color=(0.2, 0.1, 0.03, 1)), (745, 150, 325, 36), 25, g)
         self.cards = {}
-        for x, m in zip(self.XS, MODE_ORDER):
-            c = put(ModeCard(MODE_ICON.get(m, "sparkle"), MODES[m]["name"]), (x, 305, 162, 150), None, g)
+        for i, m in enumerate(MODE_ORDER):
+            r_, c_ = divmod(i, 3)
+            c = put(ModeCard(MODE_ICON.get(m, "sparkle"), MODES[m]["name"]), (650 + c_ * 174, 200 + r_ * 192, 162, 180),
+                    None, g)
             c.bind(on_release=lambda btn, mm=m: self._pick(mm, ask=True))
             self.cards[m] = c
-        put(Box("ui_enter_desc", border=9, disp=9), (115, 470, 1050, 110), None, g)
+        put(Box("ui_enter_desc", border=9, disp=9), (115, 356, 500, 216), None, g)
         self.desc_title = put(Label(text="", bold=True, color=(0.95, 0.79, 0.36, 1), halign="left", valign="middle",
-                                    markup=True), (140, 480, 1000, 40), 26, g)
-        put(Deco("hline"), (135, 523, 1010, 2), None, g)
-        self.mode_desc = put(Label(text="", color=(0.92, 0.85, 0.75, 1), halign="left", valign="middle",
-                                   markup=True), (140, 528, 1000, 48), 20, g)
-        self.status = put(Label(text="", color=CREAM, halign="center", valign="middle"), (115, 590, 1050, 40), 18, g)
+                                    markup=True), (138, 364, 455, 40), 24, g)
+        put(Deco("hline"), (133, 407, 465, 2), None, g)
+        self.mode_desc = put(Label(text="", color=(0.92, 0.85, 0.75, 1), halign="left", valign="top",
+                                   markup=True), (138, 416, 455, 150), 19, g)
+        self.mode_desc._wrap = True                    # dar sütunda satır kaydırır (küçülmez)
+        self.status = put(Label(text="", color=CREAM, halign="center", valign="middle"), (115, 592, 1050, 40), 18, g)
         # v1.0.0.3.8 (kullanıcı): sol alttaki Geri düğmesi kalktı (sağ üstteki Kapat ana menüye döner)
         self.back = None
         self.opt_btn = put(PButton("amber", "gears", "Oynanış Ayarları", 27, 44), (292, 655, 337, 102), None, g)
@@ -589,8 +594,7 @@ class EnterScreen(Screen):
         ox, oy = self.root_fl.x + (W - self.RW * k) / 2.0, self.root_fl.y + (H - self.RH * k) / 2.0
         ts = _ts()
         hidden = set(self.groups["saved"] if self.tab == "new" else self.groups["new"])
-        if getattr(self, "only", None):
-            hidden |= {self.tab_new, self.tab_saved}
+        hidden |= {self.tab_new, self.tab_saved}          # 1.0.0.3.9: üstte sekme düğmeleri yok
         for w, (x, y, ww, hh), fs in self.items:
             w.size_hint = (None, None)
             w.size = (ww * k, hh * k)
@@ -609,6 +613,9 @@ class EnterScreen(Screen):
                 w.padding = (22 * k, (hh * k - fs * k * ts * 1.25) / 2.0, 60 * k, 0)
                 from .craftui import refresh_input
                 refresh_input(w)
+            elif isinstance(w, Label) and fs and getattr(w, "_wrap", False):
+                w.font_size = fs * k * ts
+                w.text_size = w.size
             elif isinstance(w, Label) and fs:
                 w.font_size = fs * k * ts
                 w.text_size = (None, None)

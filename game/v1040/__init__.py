@@ -6,6 +6,8 @@ def install(Game):
     caveheight.install(Game)
     from . import speeds
     speeds.install(Game)
+    from . import temper
+    temper.install(Game)
     from . import oldmines
     oldmines.install(Game)
     from . import digloot
@@ -14,3 +16,7 @@ def install(Game):
     kitparity.install(Game)
     from . import feedback
     feedback.install(Game)
+    from . import meteor
+    meteor.install(Game)
+    from . import teleport
+    teleport.install(Game)

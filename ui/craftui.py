@@ -26,7 +26,7 @@ CATS = (("all", "Tümü", "list"), ("tool", "Aletler", "pick"), ("weapon", "Sila
 
 # v0.5.1 ayrıntılı Üretim penceresi (referans görsel): daha çok sekme
 STRUCT = {"wood_floor", "wood_wall", "wood_door", "wood_roof", "wood_fence", "stone_floor", "stone_wall",
-          "mech_door", "rail", "rail_stop", "pressure_plate", "spike_trap", "bear_trap", "elevator", "farmland",
+          "mech_door", "rail", "rail_stop", "pressure_plate", "spike_trap", "bear_trap", "elevator", "tp_station", "farmland",
           "crane", "moss_filter", "reed_filter", "charcoal_filter"}
 CATS_FULL = (("all", "Tümü", "list"), ("tool", "Aletler", "pickaxe"), ("weapon", "Silah", "sword"),
              ("armor", "Zırh", "helmet"), ("accessory", "Aksesuar", "medal"), ("build", "Yapı", "house"),

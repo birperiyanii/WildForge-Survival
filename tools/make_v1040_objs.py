@@ -139,7 +139,123 @@ def mine_parts(yeni):
     return out
 
 
+def meteor_core(yeni):
+    """Göktaşı çekirdeği: 24x22 yuvarlak koyu taş, içinden parlayan turuncu çatlaklar."""
+    import math
+    W, H = 24, 22
+    im = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    cx, cy = 11.5, 10.5
+    dark = [(44, 36, 46), (66, 54, 64), (92, 76, 84), (124, 106, 108)]
+    for y in range(H):
+        for x in range(W):
+            a = math.atan2(y - cy, x - cx)
+            rr = 9.6 + 0.8 * math.sin(a * 5 + 1) + 0.5 * math.sin(a * 9)
+            d = math.hypot((x - cx) / 1.05, (y - cy))
+            if d > rr:
+                continue
+            lit = (-(x - cx) * 0.6 - (y - cy) * 0.8) / rr
+            i = 3 if lit > 0.62 else 2 if lit > 0.2 else 1 if lit > -0.45 else 0
+            im.putpixel((x, y), dark[i] + (255,))
+    for px, py in ((7, 6), (15, 5), (16, 13)):                       # krater çukurları
+        for x, y, c in ((0, 0, 0), (1, 0, 0), (0, 1, 1), (1, 1, 3), (2, 1, 3)):
+            im.putpixel((px + x, py + y), dark[c] + (255,))
+    hot = [(255, 236, 150), (255, 170, 60), (222, 86, 34)]
+    for path in (((11, 3), (12, 4), (11, 5), (11, 6), (12, 7), (13, 8), (12, 9), (11, 10), (10, 11), (10, 12), (11, 13), (12, 14),
+                  (12, 15), (11, 16), (11, 17)), ((13, 8), (14, 9), (15, 9), (16, 10), (17, 10), (18, 10)),
+                 ((10, 11), (9, 11), (8, 12), (7, 13), (6, 13), (5, 12), (4, 12)), ((12, 14), (13, 15), (14, 16), (15, 16))):
+        for n, (x, y) in enumerate(path):
+            im.putpixel((x, y), hot[0 if 3 < n < 11 else 1] + (255,))
+            for dx in (-1, 1):
+                q = (x + dx, y)
+                if im.getpixel(q)[3] and im.getpixel(q)[:3] in dark:
+                    im.putpixel(q, hot[2] + (255,))
+    out = outline(im)
+    return out if yeni else _mul(out, (0.94, 0.94, 0.96), (6, 4, 6))
+
+
+def tp_station(yeni, frame):
+    """Işınlanma istasyonu: taş kaide, iki yanda kristal başlıklı direk, ortada dönen mor ışık (4 kare)."""
+    import math
+    W, H = 26, 32
+    im = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    st = [(70, 66, 82), (102, 98, 116), (142, 138, 154), (188, 184, 196)]
+    gold = [(150, 98, 34), (214, 156, 58), (250, 214, 112)]
+    cr = [(92, 44, 160), (150, 84, 224), (204, 150, 255), (246, 226, 255)]
+    px = im.putpixel
+    for y in range(23, 31):                                         # kaide: iki basamak
+        x0, x1 = (3, 22) if y < 26 else (1, 24)
+        for x in range(x0, x1 + 1):
+            c = st[3] if y in (23, 26) else st[2] if x < 9 else st[1]
+            if y in (25, 30):
+                c = st[0]
+            px((x, y), c + (255,))
+    for x in (6, 12, 13, 19):
+        px((x, 28), gold[1] + (255,))
+        px((x, 27), gold[2] + (255,))
+    for s in (3, 19):                                               # direkler ve altın halkalar
+        for y in range(9, 23):
+            for i in range(4):
+                c = st[3 - i] if i < 3 else st[0]
+                if y in (11, 21):
+                    c = gold[2 - min(2, i)]
+                px((s + i, y), c + (255,))
+        for y, w in ((3, 1), (4, 1), (5, 2), (6, 2), (7, 2), (8, 1)):  # kristal
+            for i in range(-w + 1, w + 1):
+                px((s + 1 + i, y), (cr[3] if i == -w + 1 else cr[2] if i <= 0 else cr[1]) + (255,))
+    out = outline(im)
+    ph = frame * math.pi / 2                                         # ışık: dönen halka
+    cx, cy = 12.5, 15.0
+    for y in range(8, 23):
+        for x in range(7, 19):
+            dx, dy = (x - cx) / 5.4, (y - cy) / 7.2
+            d = math.hypot(dx, dy)
+            if d > 1 or out.getpixel((x, y))[3]:
+                continue
+            v = math.sin(math.atan2(dy, dx) * 2 + d * 5.0 - ph)
+            i = 3 if d < 0.22 else (2 if v > 0.35 else 1 if v > -0.4 else 0)
+            out.putpixel((x, y), cr[i] + (235 if d < 0.8 else 170,))
+    return out if yeni else _mul(out, (0.93, 0.93, 0.93), (8, 6, 4))
+
+
+def tp_icon():
+    """Eşya simgesi 16x16: küçük istasyon."""
+    P = {"s": (102, 98, 116), "S": (160, 156, 172), "d": (70, 66, 82), "g": (214, 156, 58), "c": (150, 84, 224),
+         "C": (222, 186, 255), "v": (92, 44, 160), "w": (246, 226, 255)}
+    rows = ["................", "..C.........C...", ".Cc........Cc...", ".cc..CCc...cc...", ".Ss.CcvcC..Ss...", ".Ss.cvCvc..Ss...",
+            ".gg.cCwCv..gg...", ".Ss.CvCcc..Ss...", ".Ss.CcvcC..Ss...", ".Ss..cCC...Ss...", ".gg........gg...", ".SSSSSSSSSSss...",
+            "SSSSggSSggssss..", "ssssssssssdddd..", "................", "................"]
+    im = Image.new("RGBA", (16, 16), (0, 0, 0, 0))
+    for y, r in enumerate(rows):
+        for x, c in enumerate(r):
+            if c in P and x + 1 < 16:
+                im.putpixel((x + 1, y + 1), P[c] + (255,))
+    return outline(im)
+
+
+def met_ball(n):
+    """Ateş topu: 3 kare, 20x20."""
+    import math
+    im = Image.new("RGBA", (20, 20), (0, 0, 0, 0))
+    ramp = [(255, 250, 214), (255, 222, 120), (255, 160, 50), (226, 84, 32), (130, 40, 34)]
+    for y in range(20):
+        for x in range(20):
+            a = math.atan2(y - 9.5, x - 9.5)
+            d = math.hypot(x - 9.5, y - 9.5) / (8.2 + 1.1 * math.sin(a * 6 + n * 2.1))
+            if d <= 1:
+                i = 0 if d < 0.32 else 1 if d < 0.55 else 2 if d < 0.76 else 3 if d < 0.92 else 4
+                im.putpixel((x, y), ramp[i] + (255,))
+    return im
+
+
 def main():
+    tp_icon().save(os.path.join(SPR, "icon_tp_station.png"))
+    for n in range(3):
+        met_ball(n).save(os.path.join(SPR, "met_ball_%d.png" % n))
+    for yeni in (False, True):
+        d_ = YT if yeni else SPR
+        meteor_core(yeni).save(os.path.join(d_, "meteor_core.png"))
+        for f in range(4):
+            tp_station(yeni, f).save(os.path.join(d_, "tp_station_%d.png" % f if f else "tp_station.png"))
     for yeni in (False, True):
         for n, im in mine_parts(yeni).items():
             im.save(os.path.join(YT if yeni else SPR, n + ".png"))

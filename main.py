@@ -952,6 +952,9 @@ class GameScreen(Screen):
         elif kind == "crane" and arg in g.world.objects:          # v1.0.0.3.5 vinç
             from ui.pause import CranePanel
             self.open_panel(CranePanel(self, g.world.objects[arg]))
+        elif kind == "teleport" and arg in g.world.objects:       # 1.0.0.4 ışınlanma ağı
+            from ui.v1040_teleport import TeleportPanel
+            self.open_panel(TeleportPanel(self, g.world.objects[arg]))
         elif kind == "elevator" and arg in g.world.objects:       # v0.5.1 asansör
             from ui.pause import ElevatorPanel
             self.open_panel(ElevatorPanel(self, g.world.objects[arg]))

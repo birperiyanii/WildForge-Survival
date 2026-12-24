@@ -271,6 +271,7 @@ EVENTS = {
     "season_fest": ("Mevsim Şenliği", "Mevsim şenliği yapılıyor; mutluluk arttı.", None),
     "biome_fest": ("Biyom Şenliği", "Bu topraklara özgü bir gelenek kutlanıyor.", None),
 }
+RAID_KIND = "wolf"                       # 1.0.0.4: gölge avcısı (v1040/temper.py)
 THREATS = {
     "raid": ("Yaratık Saldırısı", "Yerleşimin etrafında saldırgan yaratıklar toplanıyor."),
     "fire": ("Yangın Tehlikesi", "Kuru hava ve rüzgâr: yangın riski yüksek."),
@@ -1432,7 +1433,7 @@ class SettlementMixin:
                 a = rng.uniform(0, math.tau)
                 r = RADIUS[rec["tier"]] + 4
                 try:
-                    self.animals.spawn_at("wolf", int(rec["cx"] + math.cos(a) * r), int(rec["cy"] + math.sin(a) * r),
+                    self.animals.spawn_at(RAID_KIND, int(rec["cx"] + math.cos(a) * r), int(rec["cy"] + math.sin(a) * r),
                                           0)
                 except Exception:
                     pass

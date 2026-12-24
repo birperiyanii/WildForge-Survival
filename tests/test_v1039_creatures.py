@@ -6,12 +6,12 @@ from game import entities as E
 from game.v1039.creatures import NO_AGGRO
 
 
-def setup_wolf(g, night):
+def setup_wolf(g, night, kind="wolf"):
     g.time = 0.9 if night else 0.5
     p = g.player
     am = g.animals
     import random
-    a = E.Animal("wolf", p.x + 60, p.y, random.Random(1))
+    a = E.Animal(kind, p.x + 60, p.y, random.Random(1))
     a.age = "adult"
     am.animals.append(a)
     p.invuln = 0
@@ -27,9 +27,9 @@ class Creatures(unittest.TestCase):
         g.animals._ai_predator(a, 0.1)
         self.assertNotEqual(a.state, "chase")
 
-    def test_night_wolf_attacks(self):
+    def test_night_creature_attacks(self):              # 1.0.0.4: kurt gece de vurulmadan saldırmaz (test_v1040_temper)
         g = Game(seed=5)
-        a = setup_wolf(g, night=True)
+        a = setup_wolf(g, night=True, kind="magma_hound")
         a.hunger = 50
         a.sleep = False
         g.animals._ai_predator(a, 0.1)
@@ -40,7 +40,8 @@ class Creatures(unittest.TestCase):
         a = setup_wolf(g, night=False)
         a.hunger = 50
         a.sleep = False
-        a.angry = 10.0
+        a.hp = 500
+        g.animals.hit(a, 1)
         g.animals._ai_predator(a, 0.1)
         self.assertEqual(a.state, "chase")
         self.assertIs(a.spec, E.SPECS["wolf"])

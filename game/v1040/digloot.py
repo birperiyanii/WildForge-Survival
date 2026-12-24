@@ -12,24 +12,51 @@ from ..config import TILE
 from ..items import ITEMS
 
 POP_T = 1.6
+# kullanıcı 2026-12-24 23:11 "Evet, eklensin": kendi eşyası olmayan beş zemin
+NEW = {"snow": ("Kar", "Karlı zemini kazınca çıkar."), "salt": ("Tuz", "Tuz zeminini kazınca çıkar."),
+       "rust_dirt": ("Paslı Toprak", "Paslı zemini kazınca çıkar."),
+       "shadow_dirt": ("Gölge Toprağı", "Gölge zeminini kazınca çıkar."),
+       "stardust": ("Yıldız Tozu", "Yıldız tozu zeminini kazınca çıkar.")}
+
+
+def register():
+    """Yeni zemin eşyaları: elde tutup kullanınca zemini doldurur ya da yükseltir, yerine aynı zemini koyar."""
+    from .. import equipment as EQ
+    from ..v1039.ground import RAISE_ITEMS
+    for k, (n, d) in NEW.items():
+        if k not in ITEMS:
+            EQ._reg_item(k, {"name": n, "cat": "resource", "stack": 50, "value": 1,
+                             "desc": d + " Elde tutup önündeki zemine eylem düğmesi: zemini bir seviye yükseltir."})
+        RAISE_ITEMS[k] = k
+
+
+def raise_tiles():
+    from .. import biomes as B
+    from ..v1039 import cavebiomes as CB
+    return {"snow": B.SNOW, "salt": CB.SALT_FLOOR, "rust_dirt": CB.RUST_FLOOR, "shadow_dirt": CB.SHADOW_FLOOR,
+            "stardust": CB.STAR_FLOOR}
 
 
 def ground_items():
-    """karo -> (kazı türü, eşya). Kar, Tuz, Paslı, Gölge ve Yıldız Tozu zemininin kendi eşyası yok."""
+    """karo -> (kazı türü, eşya)."""
     from .. import biomes as B
     from ..v1039 import cavebiomes as CB
     d = {B.SAND: ("sand", "sand"), B.DUNE: ("sand", "sand"), B.MUD: ("clay", "clay"), CB.CLAY_FLOOR: ("clay", "clay"),
          B.ASH: ("sand", "ash"), B.MOSS: ("soil", "moss"), B.ROCKY: ("stone", "gravel"),
          B.CRYSTAL_FLOOR: ("stone", "crystal_shard"), CB.BONE_FLOOR: ("sand", "bone"), CB.ROOT_FLOOR: ("soil", "root"),
-         CB.COAL_FLOOR: ("stone", "coal"), CB.OBSIDIAN_FLOOR: ("stone", "obsidian")}
+         CB.COAL_FLOOR: ("stone", "coal"), CB.OBSIDIAN_FLOOR: ("stone", "obsidian"),
+         B.SNOW: ("sand", "snow"), CB.SALT_FLOOR: ("sand", "salt"), CB.RUST_FLOOR: ("soil", "rust_dirt"),
+         CB.SHADOW_FLOOR: ("soil", "shadow_dirt"), CB.STAR_FLOOR: ("sand", "stardust")}
     for t in (B.BASALT, B.BASALT_PATH, B.CAVE_FLOOR, B.DEEP_FLOOR, B.GAS_FLOOR, B.CRACKED, B.ANCIENT_FLOOR,
-              CB.MIST_FLOOR, CB.SALT_FLOOR, CB.RUST_FLOOR, CB.SHADOW_FLOOR, CB.STAR_FLOOR):
+              CB.MIST_FLOOR):
         d[t] = ("stone", "stone")
     return d
 
 
 def install(Game):
+    register()
     G = ground_items()
+    RT = raise_tiles()
     _mat = Game._layer_mat
 
     def _layer_mat(self, tx, ty, level):
@@ -38,7 +65,8 @@ def install(Game):
         fill = ex.setdefault("fill", {}).get(key)
         if fill and level > self.terrain().natural(tx, ty) and fill[-1] in ITEMS:
             it = fill[-1]
-            return {"sand": "sand", "clay": "clay", "stone": "stone", "gravel": "clay"}.get(it, "soil"), it
+            return {"sand": "sand", "clay": "clay", "stone": "stone", "gravel": "clay", "snow": "sand", "salt": "sand",
+                    "stardust": "sand"}.get(it, "soil"), it
         if level >= 0:
             orig = ex["orig"].get(key)
             t = orig if orig is not None else self.world.tile_at(tx, ty)
@@ -56,6 +84,8 @@ def install(Game):
             fl = self._g39().setdefault("fill", {})
             if t.h(tx, ty) > t.natural(tx, ty):
                 fl.setdefault("%d,%d" % (tx, ty), []).append(it)
+                if it in RT and "%d,%d" % (tx, ty) not in self._g39()["water"]:
+                    self.world.set_tile(tx, ty, RT[it])
         return r
     Game._raise = raise_
     _dig = Game._dig

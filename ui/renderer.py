@@ -302,6 +302,9 @@ class WorldView(Widget):
             fx_, fy_ = self._cam_f                     # v1.0.0.3.4 beta: yumuşak kamera
             tx_, ty_ = fx_ + (tx_ - fx_) * 0.16, fy_ + (ty_ - fy_) * 0.16
         self._cam_f = (tx_, ty_)
+        from .v1040_sky import quake as _qk               # 1.0.0.4: göktaşı sarsıntısı
+        qx_, qy_ = _qk(g)
+        tx_, ty_ = tx_ + qx_, ty_ + qy_
         self.cam_x = round(tx_ * z) / z
         self.cam_y = round(ty_ * z) / z
         self.scale.x = self.scale.y = z
@@ -475,6 +478,8 @@ class WorldView(Widget):
             op.draw(sp.white, x0, y0, n, n, (0.4, 0.9, 1, 0.16))
             for (ax, ay, aw, ah) in ((x0, y0, n, 2), (x0, y0 + n - 2, n, 2), (x0, y0, 2, n), (x0 + n - 2, y0, 2, n)):
                 op.draw(sp.white, ax, ay, aw, ah, (0.4, 0.9, 1, 0.9))
+        from .v1040_sky import draw_ground as _dgr
+        _dgr(self, op, tx0, tx1, ty0, ty1)                   # 1.0.0.4: kızgın krater ve düşecek yer
         if not g.dead:
             from .v1040_feel import draw_target as _dtg
             _dtg(self, op)                               # 1.0.0.4: kazılacak / yükseltilecek karo işareti
@@ -549,6 +554,8 @@ class WorldView(Widget):
                     a_ *= min(1.0, t / 0.6, (dur - t) / 0.8)
                 xp.draw(tex, x - sz / 2, y - sz * 0.35, sz, sz, (1, 1, 1, max(0.0, a_)))
         from .v1040_feel import draw_portal_arrows as _dpa, draw_pickups as _dpk
+        from .v1040_sky import draw_sky as _dsk
+        _dsk(self, xp)                                    # 1.0.0.4: ateş topu, krater kıvılcımı
         _dpk(self, xp)                                    # 1.0.0.4: çantaya giren kazı malzemesi
         _dpa(self, xp, tx0, tx1, ty0, ty1)                # 1.0.0.4: ip ve çukurun üstünde yön oku
         for x, y, text, ttl in g.floaters:
@@ -1446,7 +1453,8 @@ class WorldView(Widget):
         if getattr(g, "shadow_blind", 0.0) > 0:          # siyah gaz: yalnız oyuncunun çevresi görünür
             pl = g.player
             lights.append(((pl.x - self.cam_x) * z / sx, (pl.y + 14 - self.cam_y) * z / sy, 70 * z / sx, 70 * z / sy))
-        for lx, ly, lr in g.world.light_sources():
+        from .v1040_sky import lights as _mlt
+        for lx, ly, lr in list(g.world.light_sources()) + _mlt(g):
             px, py = (lx - self.cam_x) * z / sx, (ly - self.cam_y) * z / sy
             rx, ry = lr * z / sx, lr * z / sy
             if -rx < px < DARK_W + rx and -ry < py < DARK_H + ry:

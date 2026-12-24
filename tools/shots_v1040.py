@@ -385,5 +385,73 @@ def _mine(s):
     yield ("maden_karanlik", a("weak", 3, True), 12.0)
 
 
+@scene("gok")
+def _sky(s):
+    s.goto("menu")
+    g = s.world(seed=777)
+    g.animals.animals = []
+
+    def start():
+        sp = g.meteor_spot(g.player.x, g.player.y, 5, 8) or g.meteor_spot(g.player.x, g.player.y)
+        s._sp = sp
+        g.player.x, g.player.y = (sp[0] + 0.5) * 32, (sp[1] - 2.7) * 32
+        g.meteor_start(sp[0], sp[1], 3.0)
+    yield (None, start, 0.6)
+
+    def near(t):
+        for f in g.met40()["fall"]:
+            f[2] = t
+    yield ("gok_dusus", lambda: near(0.62), 0.12)
+    yield (None, lambda: near(0.05), 1.0)
+
+    def back():
+        g.messages.clear()
+        g.player.x, g.player.y = (s._sp[0] + 0.5) * 32, (s._sp[1] - 2.2) * 32
+        g.player.health = 100
+    yield ("gok_krater", back, 0.5)
+
+    def night():
+        g.time = 0.95
+    yield ("gok_gece", night, 1.0)
+
+
+@scene("isin")
+def _tp(s):
+    s.goto("menu")
+    g = s.world(seed=777)
+    g.animals.animals = []
+    tx, ty = g.front_tile()
+    w = g.world
+
+    def setup():
+        from game.v1040.teleport import KIND
+        for i in range(-3, 4):
+            for j in range(-3, 4):
+                o = w.obj_at(tx + i, ty + j)
+                if o:
+                    w.remove_object(o)
+        a = w.place(KIND, tx, ty)
+        for i, (x, y) in enumerate(((60, 20), (-90, 14), (10, -140), (200, 200), (-300, 40), (4, 9))):
+            w.place(KIND, tx + x, ty + y)
+        g.get_layer(2).place(KIND, tx + 5, ty)
+        for it, n in (("crystal_shard", 6), ("amethyst", 3), ("coal", 12), ("tp_station", 2)):
+            g.give({it: n})
+        g.tp_setup(a)["e"] = 40
+        s._a = a
+        g._scan_markers()
+    yield (None, setup, 0.6)
+    yield ("isin_dunya", lambda: None, 0.6)
+
+    def pan():
+        g.ui_request = ("teleport", s._a["id"])
+    yield ("isin_pencere", pan, 1.0)
+    yield (None, s.close_all, 0.3)
+
+    def go():
+        r = g.tp_rows(s._a)
+        print("ISINLAN", g.tp_go(s._a, r[0][0]), s._a["data"])
+    yield ("isin_varis", go, 0.25)
+
+
 if __name__ == "__main__":
     Shots().run()

@@ -582,11 +582,11 @@ class JournalPanel(RefPanel):
         self.sv.add_widget(grid)
 
     def _t_creatures(self, keep):
-        from game.ecosystem import eco, CAT_NAMES
+        from game.ecosystem import eco
         j = self.game.journal
         sp_ = self.screen.sprites
         n = len(j["creatures"])
-        filt = Filter((("all", "Tümü"), ("passive", "Pasif"), ("neutral", "Nötr"), ("hostile", "Agresif")),
+        filt = Filter((("all", "Tümü"), ("passive", "Pasif"), ("neutral", "Nötr"), ("aggressive", "Agresif")),
                       self.filt, self._pickf)
         self._bar("paw", "Görülen canlılar: [b]%d / %d[/b] tür  (%%%d)" % (n, len(SPECS), 100 * n // len(SPECS)),
                   frac=n / float(len(SPECS)), extra=(filt,))
@@ -596,7 +596,8 @@ class JournalPanel(RefPanel):
             if self.filt != "all" and e_["cat"] != self.filt:
                 continue
             found = kind in j["creatures"]
-            sub = "%s · %s" % (CAT_NAMES[e_["cat"]], {"full": "Evcil", "trust": "Güven", None: "Yabani"}[e_["tame"]])
+            from game.v1040.temper import WORDS, mode              # 1.0.0.4: kim ne zaman saldırır
+            sub = "%s · %s" % (WORDS[mode(kind)], {"full": "Evcil", "trust": "Güven", None: "Yabani"}[e_["tame"]])
             grid.add_widget(Card(sp_.tex.get("%s_0" % kind), spec["name"], sub, found, thumb_col=(70, 110, 60),
                                  gold=True, height=dp(140)))
         self.sv.add_widget(grid)

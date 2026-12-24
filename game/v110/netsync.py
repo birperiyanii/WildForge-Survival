@@ -119,10 +119,11 @@ def state_for(g, st, last):
                          "school_xp": sb["school_xp"], "research": sb["research"], "collection": sb["collection"]}
     a39 = st.get("adapt39")                                # 1.0.0.3.9 bedensel uyarlanma (değişince, %1 adımla)
     if isinstance(a39, dict):
-        ak = tuple((k, int(e["v"] * 100)) for k, e in sorted(a39.items()))
+        ent = {k: e for k, e in a39.items() if isinstance(e, dict) and "v" in e}   # "_auto" gibi sayı alanları atlanır
+        ak = tuple((k, int(e["v"] * 100)) for k, e in sorted(ent.items()))
         if ak != last.get("a39"):
             last["a39"] = ak
-            out["a39"] = {k: round(e["v"], 3) for k, e in a39.items()}
+            out["a39"] = {k: round(e["v"], 3) for k, e in ent.items()}
     ms = st.get("mastery")
     if ms is not None:
         mk = tuple(sorted((k, int(v)) for k, v in ms.items()))
@@ -264,5 +265,5 @@ class ClientV110Mixin:
         if isinstance(v.get("a39"), dict) and hasattr(self, "_a39"):
             st = self._a39()
             for k, val in v["a39"].items():
-                if k in st and isinstance(val, (int, float)):
+                if k in st and isinstance(st[k], dict) and isinstance(val, (int, float)):
                     st[k]["v"] = max(0.0, min(1.0, float(val)))

@@ -94,6 +94,7 @@ class TestEcosystem(unittest.TestCase):
     # 2
     def test_02_behaviour_categories(self):
         g = fresh()
+        g.time = 0.9  # v1.0.0.3.9 gece avcıları: yırtıcılar gündüz ancak vurulunca saldırır, deneme gece
         rabbit = spawn(g, "rabbit", 60)
         wolf = spawn(g, "wolf", -90)
         boar = spawn(g, "boar", 0, 300)

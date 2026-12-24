@@ -1,6 +1,8 @@
 """1.0.0.3.9 saldırgansız biyomların oyun içi görünüşü (Mantar Ormanı, Şelale Vadisi, Mantar Mağaraları).
 Kullanım: xvfb-run -s "-screen 0 1280x720x24" python tools/shots_v1039_biomes.py   (WF_PACK=klasik ile Klasik)
-Görüntüler shots_v1039/ klasörüne."""
+Görüntüler shots_v1039/ klasörüne.
+WF_HEIGHT=1: 1.0.0.3.9 yükseklik çizimi (doğal tepe, çukur, kuyu, duvar, su dolu çukur; yukseklik-oyun-<paket>.png).
+  WF_HX/WF_HY ile yer verilir (yoksa uygun doğal tepe aranır); WF_HCHK=1 değişikliğin hemen göründüğünü de çeker."""
 import os
 import sys
 
@@ -63,6 +65,132 @@ class Shots(S.V1038Shots):
             g.time = 0.45
             g.messages.clear()
         yield (None, new_world, 3.0)
+        if os.environ.get("WF_HEIGHT"):
+            # 1.0.0.3.9 yükseklik çizimi: doğal tepe, kürekle kazılmış çukur, kazmayla taşa inen kuyu, toprakla
+            # yükseltilmiş duvar ve suyla dolmuş çukur oyuncunun yanında (onaylı örnek: yukseklik-ornek.png)
+            def height_scene():
+                g = st["g"]
+                w = g.world
+                t = g.terrain()
+                from game.biomes import BLOCKING, GRASS, MEADOW, FOREST, DIRT_FLOOR
+                from game.liquids import LIQUID_TILES
+                green = (GRASS, MEADOW, FOREST)
+                # oyuncuya göre yerler (karo): örnekteki 1-5; doğal tepe kuzeyde (ön yüzü ve gölgesi görünsün)
+                PIT = [(i, j) for i in range(-7, -4) for j in range(-4, -1)]
+                WELL = [(i, j) for i in range(-3, 1) for j in range(-5, -1)]
+                WALL = [(i, -1) for i in range(2, 7)]
+                POOL = [(i, j) for i in range(3, 6) for j in range(-4, -2)]
+                flat_need = set(PIT + WELL + WALL + POOL + [(0, 0), (0, -1), (1, 0)])
+
+                def score(cx, cy):
+                    """Kazı yerleri düz (0) çimenlik, kuzeyde ekranda görünen doğal +1/+2 tepe; su, duvar, köy yok."""
+                    if t.h(cx, cy + 5) < 1:
+                        return -1
+                    for (i, j) in flat_need:
+                        if t.h(cx + i, cy + j) != 0:
+                            return -1
+                    one = two = gr = 0
+                    for j in range(-6, 8):
+                        for i in range(-13, 12):
+                            x, y = cx + i, cy + j
+                            tt = w.tile_at(x, y)
+                            if tt in BLOCKING or tt in LIQUID_TILES or t._village_factor(x, y) < 1.0:
+                                return -1
+                            h = t.h(x, y)
+                            if h < 0 or h > 3:
+                                return -1
+                            gr += tt in green
+                            if -9 <= i <= 7 and 2 <= j <= 7:
+                                one += h == 1
+                                two += h >= 2
+                    if one < 15 or two < 8 or gr < 200:
+                        return -1
+                    return gr + 2 * two
+                if os.environ.get("WF_HX"):
+                    px, py = int(os.environ["WF_HX"]), int(os.environ["WF_HY"])
+                else:
+                    sx, sy = int(g.player.x // 32), int(g.player.y // 32)
+                    best = (-1, sx, sy)
+                    for cy in range(sy - 400, sy + 400, 3):
+                        for cx in range(sx - 400, sx + 400, 3):
+                            sc = score(cx, cy)
+                            if sc > best[0]:
+                                best = (sc, cx, cy)
+                    px, py = best[1], best[2]
+                g.player.x, g.player.y = (px + 0.5) * 32, (py + 0.5) * 32
+                w.ensure_chunks(g.player.x, g.player.y, 3, 5, budget=999)
+                for i in range(-15, 15):
+                    for j in range(-9, 10):
+                        o = w.obj_at(px + i, py + j)
+                        if o:
+                            w.remove_object(o)
+                gs.view.set_options(fov=1.25, brightness=1.0, quality=gs.view.quality)   # 3 ekran pikseli/sanat pikseli
+                g.rules["creative"] = False
+                for nm_ in ("_collapse_tick", "_water_tick"):       # çekim için: çökme/su akışı beklenmesin
+                    setattr(g, nm_, lambda *a: None)
+                from game.items import ITEMS
+                g.inventory.add("iron_pickaxe" if "iron_pickaxe" in ITEMS else "stone_pickaxe", 1)
+
+                def dig(x, y, lvl):                         # oyundaki kazı (kürek, taş katmanda kazma)
+                    for _ in range(60):
+                        if t.h(x, y) <= lvl:
+                            return
+                        g.player.action_cd = 0
+                        g._dig(x, y, "shovel" if t.h(x, y) > -2 else "pickaxe")
+                    while t.h(x, y) > lvl:                  # sıkışık damar vb.: kalan seviye doğrudan
+                        t.set_h(x, y, t.h(x, y) - 1)
+                        g._set_surface_tile(x, y, t.h(x, y))
+
+                def raise_(x, y, lvl):                      # oyundaki yükseltme (elde Toprak)
+                    for _ in range(10):
+                        if t.h(x, y) >= lvl:
+                            return
+                        g.inventory.add("dirt", 2)
+                        g.hotbar_index = next(i for i, s in enumerate(g.inventory.slots) if s and s[0] == "dirt")
+                        g.player.action_cd = 0
+                        g._raise(x, y, "dirt")
+                    while t.h(x, y) < lvl:                  # zeminde döşeme vb. varsa doğrudan
+                        t.set_h(x, y, t.h(x, y) + 1)
+                        w.set_tile(x, y, DIRT_FLOOR)
+                for (i, j) in PIT:                          # kürekle kazılmış çukur: -1 halka, -2 orta
+                    dig(px + i, py + j, -2 if (i, j) == (-6, -3) else -1)
+                for (i, j) in WELL:                         # kazmayla taşa inen kuyu: -2 halka, -4 orta
+                    dig(px + i, py + j, -4 if i in (-2, -1) and j in (-4, -3) else -2)
+                for (i, j) in WALL:                         # toprakla yükseltilmiş duvar (+2)
+                    raise_(px + i, py + j, 2)
+                for (i, j) in POOL:                         # yağmur suyuyla dolmuş çukur
+                    dig(px + i, py + j, -2 if (i, j) == (4, -3) else -1)
+                for (i, j) in POOL:
+                    g._water_set(px + i, py + j, 0.8)
+                for i, s in enumerate(g.inventory.slots):
+                    if s and s[0] in ("dirt", "clay", "gravel", "stone", "iron_pickaxe", "stone_pickaxe", "coal"):
+                        g.inventory.slots[i] = None
+                if os.environ.get("WF_HDEBUG"):
+                    for y in range(py + 7, py - 8, -1):
+                        print("HG %4d " % y + "".join("%3d" % t.h(x, y) for x in range(px - 13, px + 12)))
+                    print("HG at", px, py, w.biome_at(px, py))
+                g.rules["creative"] = True
+                g.player.dir = "down"
+                g.messages.clear()
+                g.tutorial.step = 99
+                g.time = 0.45
+            def quiet():
+                g = st["g"]
+                g.messages.clear()
+                g.tutorial.step = 99
+            yield (None, height_scene, 4.0)
+            yield (None, quiet, 5.0)                        # yeni bölge bildirimleri geçsin
+            yield ("yukseklik-oyun-%s" % pk, quiet, 1.0)
+            if os.environ.get("WF_HCHK"):                  # değişiklik hemen görünür mü: oyuncunun yanına 2 kat
+                def later():
+                    g = st["g"]
+                    t = g.terrain()
+                    x, y = int(g.player.x // 32), int(g.player.y // 32)
+                    for i in (1, 2):
+                        t.set_h(x + i, y + 1, 2)
+                    g.messages.clear()
+                yield ("yukseklik-oyun-%s-sonra" % pk, later, 1.0)
+            return
         if os.environ.get("WF_BTN"):
             def btn(mode):
                 def f():

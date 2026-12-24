@@ -461,6 +461,7 @@ class TestV012Biomes(unittest.TestCase):
 
     def test_12_venom(self):
         g = game_at(1, "desert")
+        g.time = 0.9  # v1.0.0.3.9 gece avcıları: yırtıcılar gündüz ancak vurulunca saldırır, deneme gece
         p = g.player
         poisoned = False
         for _ in range(12):
@@ -644,6 +645,7 @@ class TestV013Biomes(unittest.TestCase):
 
     def test_07_crocodile_habitat_and_attack(self):
         g = game_at(1, "swamp")
+        g.time = 0.9  # v1.0.0.3.9 gece avcıları: yırtıcılar gündüz ancak vurulunca saldırır, deneme gece
         w = g.world
         for _ in range(200):
             g.animals.spawn_at("crocodile", 0, 0, 0) if False else None
@@ -758,6 +760,7 @@ class TestV013Biomes(unittest.TestCase):
 
     def test_14_jaguar_and_monkeys(self):
         g = game_at(1, "tropical_forest")
+        g.time = 0.9  # v1.0.0.3.9 gece avcıları: yırtıcılar gündüz ancak vurulunca saldırır, deneme gece
         p = g.player
         g.animals.animals = [Animal("jaguar", p.x + 60, p.y, g.rng)]
         h0 = p.health

@@ -195,6 +195,7 @@ class Terrain:
         self.log.append([round(now, 1), tx, ty, old, v, who])
         if len(self.log) > LOG_MAX:
             del self.log[:len(self.log) - LOG_MAX]
+        self._redraw(((tx, ty),))       # 1.0.0.3.9 yükseklik çizimi: değişen karo ve komşularının chunk'ları
         self.seq += 1
         self.net.append([self.seq, tx, ty, v])
         if len(self.net) > 4000:
@@ -212,7 +213,9 @@ class Terrain:
     def apply_remote(self, rows):
         """Çok oyunculu: Host'tan gelen değişiklikler (istemcide). Sonu [0, 0, None] ise tam anlık görüntü."""
         rows = list(rows or ())
+        touched = []
         if rows and isinstance(rows[-1], list) and len(rows[-1]) == 3 and rows[-1][2] is None:
+            touched.extend(self.over)
             self.over = {}
             rows = rows[:-1]
         for r in rows:
@@ -224,6 +227,20 @@ class Terrain:
                 self.over.pop((tx, ty), None)
             else:
                 self.over[(tx, ty)] = v
+            touched.append((tx, ty))
+        self._redraw(touched)
+
+    def _redraw(self, cells):
+        """1.0.0.3.9 yükseklik çizimi: karonun yüzü/gölgesi komşularına da düştüğü için 3×3 komşuluğun chunk'ları
+        yeniden çizilsin (renderer dirty_chunks'ı okur, dokuyu yerinde yeniler)."""
+        try:
+            d = self.w.__dict__.setdefault("dirty_chunks", set())
+        except AttributeError:
+            return
+        for tx, ty in cells:
+            for dy in (-1, 0, 1):
+                for dx in (-1, 0, 1):
+                    d.add(((tx + dx) >> 4, (ty + dy) >> 4))
 
     def snapshot(self):
         return {"over": [[x, y, v] for (x, y), v in self.over.items()], "flat": sorted(list(c) for c in self.flat)}

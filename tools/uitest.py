@@ -841,14 +841,17 @@ class Tester(main.WildForgeApp):
             pass
         yield from self.T(en.cards["infinite"])
         yield 0.2
-        yield from self.T(en.tab_saved)
+        # 1.0.0.3.9 (kullanıcı: Yeni Dünya panelinde üstteki düğmeler yok): Kayıtlı Dünyalar ana ekrandaki Devam Et ile açılır
+        self.ok("Giriş: üstte Yeni Dünya / Kayıtlı Dünyalar düğmeleri yok",
+                en.tab_new.x < -1000 and en.tab_saved.x < -1000)
+        en.set_tab("saved")
         yield 0.6
         self.ok("Giriş > Kayıtlı Dünyalar sekmesi", en.tab == "saved")
         try:
             Window.screenshot(name=os.path.join(OUT, "enter_saved%s.png" % TAG))
         except Exception:
             pass
-        yield from self.T(en.tab_new)
+        en.set_tab("new")
         yield 0.3
         self.ok("Giriş > Yeni Dünya sekmesi", en.tab == "new")
         yield from self.tap_fields(en, "Yeni Dünya")
@@ -1161,6 +1164,10 @@ class Tester(main.WildForgeApp):
             return
         if os.environ.get("WF_ONLY") == "v060":           # yalnızca Yaratıcı bölümü (hızlı deneme)
             yield from self.v060(gs, g)
+            self.finish()
+            return
+        if os.environ.get("WF_ONLY") in ("v050", "v1036"):     # tek bölüm (hızlı deneme)
+            yield from getattr(self, os.environ["WF_ONLY"])(gs, g)
             self.finish()
             return
         if os.environ.get("WF_ONLY") == "v1039":          # yalnızca 1.0.0.3.9 düğmeleri (hızlı deneme)
@@ -2421,7 +2428,9 @@ class Tester(main.WildForgeApp):
                 yield from self.T(br.rows[rid])
                 yield 0.3
                 btn = br.btn_make if br.sel == rid else None
-            self.ok("Ocakta 'Sebze Çorbası' tarifi var ve üretilebilir", btn is not None and not btn.disabled)
+            self.ok("Ocakta 'Sebze Çorbası' tarifi var ve üretilebilir", btn is not None and not btn.disabled,
+                    "rid=%s satır=%s seçili=%s envanter=%s" % (rid, rid in br.rows if rid else None, br.sel,
+                                                             [s_ for s_ in inv.slots[:6]]))
             if btn is not None:
                 yield from self.T(btn)
                 yield 0.4
@@ -3673,7 +3682,7 @@ class Tester(main.WildForgeApp):
             yield from self.T(br.btn_make)
             yield 0.1                              # iş 2 sn sürer: uzun beklemede bitip kuyruktan çıkabilir
             self.ok("Üret > masanın KENDİ kuyruğuna girdi", len(g.station_queue(wb)) == 1 and not g.craft_queue,
-                    "cr=%s q=%s cq=%s st=%s n=%s sobj=%s msg=%s" % (g.rules.get("creative"), g.station_queue(wb), g.craft_queue,
+                    "uyku=%s mod=%s cr=%s q=%s cq=%s st=%s n=%s sobj=%s msg=%s" % (bool(getattr(g, "sleeping", None)), g.mode, g.rules.get("creative"), g.station_queue(wb), g.craft_queue,
                                                        g.station_status(wb, rid), br.craft_count,
                                                        cp.sobj is wb, [m[0] for m in g.messages]))
             shot("station_queue")
@@ -4008,7 +4017,8 @@ class Tester(main.WildForgeApp):
         yield 0.3
         self.ok("Karanlığa uyum gece görüşü açar", g.view_darkness() <= g.darkness())
         for k in st:
-            st[k]["v"] = 0.0
+            if isinstance(st[k], dict):          # v1.0.0.3.9 4x4 inşa işçisi: kayıtta sayı alanı da var
+                st[k]["v"] = 0.0
         # ---- karo yükseklik: Kürek ile kaz, Toprak ile doldur (eylem düğmesi, tek dokunuş)
         for i in range(len(inv.slots)):
             inv.slots[i] = None
@@ -4127,7 +4137,191 @@ class Tester(main.WildForgeApp):
         for i in range(len(inv.slots)):
             inv.slots[i] = None
         inv._changed()
+        # v1.0.0.3.9 tuş paneli ------------------------------------------------------------------
+        # Tuş yerleşimi düzenleyicisinin bütün düğmeleri tek, taşınabilir, boyutlanabilir panelde (kullanıcı isteği,
+        # onaylı örnek tus-paneli-ornek.png 3. sütun): her düğmeye tek dokunuş, başlıktan sürükleme, boyut çubuğu,
+        # panelin yeri/boyutu saklanır.
+        while modal() is not None:
+            modal().dismiss()
+            yield 0.3
+        lay_saved0 = self.settings.get("layout")
+        hidden0 = list(self.settings.get("hud_hidden") or [])
+        self.set_setting("layout_panel", None)
+        gs.edit_layout()
+        yield 0.6
+        ed = gs.edit
+        lp = getattr(ed, "panel", None) if ed is not None else None
+        self.ok("Tuş Düzenleyici paneli açıldı", lp is not None and lp.get_root_window() is not None)
+        if lp is not None:
+            from ui.v1039_layout_panel import TITLE as LP_TITLE, SIZE_LABEL as LP_SIZE
+
+            def _inside(w_):
+                p_ = w_
+                while p_ is not None and p_ is not ed:
+                    if p_ is lp:
+                        return True
+                    p_ = p_.parent
+                return False
+            names_ = ("Gizle/Göster", "Küçült", "Büyüt", "Sıfırla", "Vazgeç", "Kaydet")
+            loose_ = [n_ for n_ in names_ if find(ed, text=n_) is None or not _inside(find(ed, text=n_))]
+            self.ok("Tuş paneli: 6 düğme + Seçili yazısı + boyut çubuğu panelin içinde",
+                    not loose_ and _inside(ed.info) and _inside(lp.slider) and
+                    find(lp, text=LP_TITLE) is not None and find(lp, text=LP_SIZE) is not None, str(loose_))
+            for n_ in names_:
+                b_ = find(lp, text=n_)
+                x0_, y0_ = b_.to_window(b_.x, b_.y)
+                self.ok("Tuş paneli: %s düğmesi panelin içinde ve ekranda" % n_,
+                        lp.x - 1 <= x0_ and x0_ + b_.width <= lp.right + 1 and lp.y - 1 <= y0_ and
+                        y0_ + b_.height <= lp.top + 1 and b_.width > 40 and b_.height > 20)
+            W_, H_ = ed.width, ed.height
+            self.ok("Tuş paneli varsayılan yerde (ortada, pencerenin içinde)",
+                    abs(lp.center_x - W_ / 2.0) < 2 and lp.x >= 0 and lp.right <= W_ and lp.y >= 0 and lp.top <= H_,
+                    "%s %s" % (tuple(lp.pos), tuple(lp.size)))
+            shot("tus_paneli_1")
+            # ---- seç + Büyüt / Küçült / Gizle/Göster / Sıfırla (her biri tek dokunuş)
+            yield from self.T(ed.marks["coords"][0])
+            yield 0.3
+            self.ok("Tuş paneli: Koordinatlar seçildi, panel yazısı 'Seçili'", ed.sel == "coords" and
+                    ed.info.text.startswith("Seçili: Koordinatlar"), ed.info.text)
+            s0_ = ed.layout["coords"][2]
+            yield from self.T(find(lp, text="Büyüt"))
+            yield 0.3
+            self.ok("Tuş paneli > Büyüt (tek dokunuş): seçili tuş büyüdü", ed.layout["coords"][2] > s0_,
+                    "%s -> %s" % (s0_, ed.layout["coords"][2]))
+            self.ok("Tuş paneli: Seçili yazısı yeni ölçeği gösteriyor", ("%%%d" % (ed.layout["coords"][2] * 100))
+                    in ed.info.text, ed.info.text)
+            s1_ = ed.layout["coords"][2]
+            yield from self.T(find(lp, text="Küçült"))
+            yield 0.3
+            self.ok("Tuş paneli > Küçült (tek dokunuş): seçili tuş küçüldü", ed.layout["coords"][2] < s1_)
+            yield from self.T(find(lp, text="Gizle/Göster"))
+            yield 0.3
+            self.ok("Tuş paneli > Gizle/Göster (tek dokunuş): gizlendi", "coords" in self.settings["hud_hidden"])
+            yield from self.T(find(lp, text="Gizle/Göster"))
+            yield 0.3
+            self.ok("Tuş paneli > Gizle/Göster (tek dokunuş): yeniden göründü",
+                    "coords" not in self.settings["hud_hidden"])
+            ed.layout["coords"][0] = 0.5
+            gs.apply_layout(ed.layout)
+            yield 0.2
+            yield from self.T(find(lp, text="Sıfırla"))
+            yield 0.3
+            dl_ = gs.default_layout()
+            self.ok("Tuş paneli > Sıfırla (tek dokunuş): varsayılan yerleşim",
+                    abs(ed.layout["coords"][0] - dl_["coords"][0]) < 1e-6 and
+                    abs(ed.layout["coords"][2] - dl_["coords"][2]) < 1e-6)
+            # ---- Panelin boyutu çubuğu: %140'a sürükle (panel büyür, yazı %140)
+            sel_ = ed.sel
+            lay_ = {k_: list(v_) for k_, v_ in ed.layout.items() if isinstance(v_, list)}
+            w0_ = lp.width
+            sl_ = lp.slider
+            sx_, sy_ = sl_.to_window(sl_.x + sl_.padding + (sl_.width - 2 * sl_.padding) * 0.5, sl_.center_y)
+            ex_ = sl_.to_window(sl_.right - sl_.padding + 2, sl_.center_y)[0]
+            t_ = UnitTestTouch(sx_, sy_)
+            t_.touch_down()
+            yield 0.1
+            for i_ in range(1, 6):
+                t_.touch_move(sx_ + (ex_ - sx_) * i_ / 5.0, sy_)
+                yield 0.05
+            t_.touch_up()
+            yield 0.4
+            self.ok("Tuş paneli > Panelin boyutu çubuğu %140: panel büyüdü", lp.scale >= 1.39 and
+                    lp.width > w0_ * 1.3 and lp.pct.text == "%140", "%s %s->%s %s" % (lp.scale, w0_, lp.width,
+                                                                                     lp.pct.text))
+            self.ok("Tuş paneli: boyut ayarlarda saklandı",
+                    abs((self.settings.get("layout_panel") or {}).get("scale", 0) - lp.scale) < 1e-6)
+            # tek dokunuş çubukta: %80
+            tx_ = sl_.to_window(sl_.x + sl_.padding + (sl_.width - 2 * sl_.padding) * 0.25, sl_.center_y)
+            self.tap_xy(*tx_)
+            yield 0.4
+            self.ok("Tuş paneli > çubuğa tek dokunuş %80: panel küçüldü", abs(lp.scale - 0.8) < 0.03 and
+                    lp.width < w0_, "%s %s" % (lp.scale, lp.width))
+            # ---- başlıktan sürükle: panel taşınır, alttaki HUD tuşu seçilmez/taşınmaz
+            tx0_, ty0_, tw_, th_ = lp.title_rect()
+            gx_, gy_ = tx0_ + tw_ * 0.5, ty0_ + th_ * 0.5
+            p0_ = tuple(lp.pos)
+            t_ = UnitTestTouch(gx_, gy_)
+            t_.touch_down()
+            yield 0.1
+            for i_ in range(1, 7):
+                t_.touch_move(gx_ - W_ * 0.25 * i_ / 6.0, gy_ + H_ * 0.3 * i_ / 6.0)
+                yield 0.05
+            t_.touch_up()
+            yield 0.4
+            lay2_ = {k_: list(v_) for k_, v_ in ed.layout.items() if isinstance(v_, list)}
+            self.ok("Tuş paneli: başlıktan sürüklenince taşındı", lp.x < p0_[0] - W_ * 0.2 and lp.y > p0_[1] + H_ * 0.2,
+                    "%s -> %s" % (p0_, tuple(lp.pos)))
+            self.ok("Tuş paneli: sürükleme alttaki tuşları seçmedi/taşımadı", ed.sel == sel_ and lay2_ == lay_)
+            pr_ = self.settings.get("layout_panel") or {}
+            self.ok("Tuş paneli: yeri ayarlarda saklandı (settings['layout_panel'])",
+                    abs(pr_.get("x", -1) * W_ - lp.x) < 2 and abs(pr_.get("y", -1) * H_ - lp.y) < 2, str(pr_))
+            # pencerenin dışına sürüklenemez
+            tx0_, ty0_, tw_, th_ = lp.title_rect()
+            gx_, gy_ = tx0_ + tw_ * 0.5, ty0_ + th_ * 0.5
+            t_ = UnitTestTouch(gx_, gy_)
+            t_.touch_down()
+            t_.touch_move(gx_ - W_, gy_ + H_)
+            yield 0.1
+            t_.touch_up()
+            yield 0.3
+            self.ok("Tuş paneli: pencerenin dışına taşınamaz", lp.x >= 0 and lp.top <= H_ + 1,
+                    "%s %s" % (tuple(lp.pos), lp.top))
+            # panelin üstüne dokunuş alttaki tuşa geçmez: paneli Hareket çubuğunun üstüne koy, panel yazısına dokun
+            jm_ = ed.marks["joy"][0]
+            lp.move_to(jm_.center_x - lp.width * 0.5, jm_.center_y - lp.height * 0.5)
+            yield 0.3
+            ix_, iy_ = ed.info.to_window(*ed.info.center)
+            under_ = [k_ for k_, (m_, c_) in ed.marks.items() if m_.collide_point(ix_, iy_)]
+            self.tap_xy(ix_, iy_)
+            yield 0.3
+            lay3_ = {k_: list(v_) for k_, v_ in ed.layout.items() if isinstance(v_, list)}
+            self.ok("Tuş paneli: panele dokunuş alttaki tuşa geçmedi", ed.sel == sel_ and lay3_ == lay_,
+                    "altta=%s sel=%s" % (under_, ed.sel))
+            # ekran görüntüsü: taşınmış ve büyütülmüş panel
+            lp.set_scale(1.2)
+            lp.move_to(W_ * 0.04, H_ * 0.42)
+            yield 0.4
+            shot("tus_paneli_2")
+            pr_ = dict(self.settings.get("layout_panel") or {})
+            # ---- Vazgeç (tek dokunuş): düzenleyici kapanır, yerleşim kaydedilmez
+            yield from self.T(find(lp, text="Vazgeç"))
+            yield 0.5
+            self.ok("Tuş paneli > Vazgeç (tek dokunuş): düzenleyici kapandı, yerleşim kaydedilmedi",
+                    gs.edit is None and self.settings.get("layout") == lay_saved0)
+            # ---- yeniden aç: panel aynı yerde, aynı boyutta
+            gs.edit_layout()
+            yield 0.6
+            ed = gs.edit
+            lp = getattr(ed, "panel", None) if ed is not None else None
+            self.ok("Tuş paneli: yeniden açılınca saklanan yer ve boyutta",
+                    lp is not None and abs(lp.scale - pr_.get("scale", 0)) < 1e-6 and
+                    abs(lp.x - pr_.get("x", -1) * W_) < 2 and abs(lp.y - pr_.get("y", -1) * H_) < 2 and
+                    abs(lp.slider.value - pr_.get("scale", 0) * 100) < 1,
+                    "%s %s" % (pr_, (tuple(lp.pos), lp.scale) if lp else None))
+            # ---- Kaydet (tek dokunuş)
+            if lp is not None:
+                yield from self.T(ed.marks["coords"][0])
+                yield 0.3
+                yield from self.T(find(lp, text="Büyüt"))
+                yield 0.3
+                sc_ = ed.layout["coords"][2]
+                yield from self.T(find(lp, text="Kaydet"))
+                yield 0.5
+                self.ok("Tuş paneli > Kaydet (tek dokunuş): düzenleyici kapandı, yerleşim kaydedildi",
+                        gs.edit is None and abs((self.settings.get("layout") or {}).get("coords", [0, 0, 0])[2] - sc_)
+                        < 1e-6)
+            if gs.edit is not None:
+                gs._edit_done(None)
+            self.set_setting("layout", lay_saved0)
+            self.set_setting("hud_hidden", hidden0)
+            self.set_setting("layout_panel", None)
+            gs.relayout()
+            yield 0.3
+        # v1.0.0.3.9 tuş paneli sonu ---------------------------------------------------------------
         yield from self.v1039_blocks(gs, g, tx0, ty0, shot)
+        # v1.0.0.3.9 4x4 inşa
+        yield from self.v1039_build_area(gs, g, tx0, ty0)
+        # v1.0.0.3.9 4x4 inşa (son)
         g.rules["creative"] = creative0
 
     def v1039_blocks(self, gs, g, tx0, ty0, shot):
@@ -4219,6 +4413,131 @@ class Tester(main.WildForgeApp):
                     if f_:
                         w.remove_object(f_)
                 w.set_tile(tx0 + dx_, ty0 + dy_, GRASS)
+
+
+    # v1.0.0.3.9 4x4 inşa
+    def v1039_build_area(self, gs, g, tx0, ty0):
+        """1.0.0.3.9 inşa modunda parmakla 4x4 alan seçme (kullanıcı seçimi "Parmakla alan seç"): sürükleme
+        sırasında ızgara ve "4x4 alan (16 karo)" yazısı, bırakınca 16 Ahşap Zemin; kısa dokunuş tek karo seçer ve
+        Yerleştir tek parça koyar; HUD düğmesinde başlayan sürükleme alan seçmez; Kaldır modunda aynı sürükleme
+        kaldırır. Ekran görüntüleri: v1.0.0.3.9/insa-4x4/insa-4x4-oyun-1.png (sürüklerken), -2.png (bırakınca)."""
+        import shutil
+        from game.biomes import GRASS
+        p, w, inv = g.player, g.world, g.inventory
+        dest = "/mnt/project-files/wildforge/v1.0.0.3.9/insa-4x4"
+
+        def clear():
+            for dx_ in range(-3, 7):
+                for dy_ in range(-4, 5):
+                    for get_ in (w.obj_at, w.floor_at, w.roof_at):
+                        f_ = get_(tx0 + dx_, ty0 + dy_)
+                        if f_:
+                            w.remove_object(f_)
+                    w.set_tile(tx0 + dx_, ty0 + dy_, GRASS)
+
+        def snap(name):
+            try:
+                pth = Window.screenshot(name=os.path.join(OUT, "v1039_%s%s.png" % (name, TAG)))
+                if pth and os.path.isdir(dest):
+                    shutil.copyfile(pth, os.path.join(dest, name + ".png"))
+            except Exception as e_:
+                log("ekran görüntüsü alınamadı:", e_)
+
+        clear()
+        p.x, p.y = (tx0 + 0.5) * TILE, (ty0 + 0.5) * TILE
+        p.dir, p.facing = "down", (0.0, -1.0)
+        for i in range(len(inv.slots)):
+            inv.slots[i] = None
+        inv._changed()
+        inv.add("wood_floor", 20)
+        gs.toggle_build(True)
+        yield 0.5
+        bb = gs.build_bar
+        if "wood_floor" in bb.slots:
+            yield from self.T(bb.slots["wood_floor"])
+            yield 0.3
+        self.ok("4x4 inşa: Ahşap Zemin seçildi", g.build is not None and g.build["piece"] == "wood_floor",
+                str(g.build and g.build["piece"]))
+        v = gs.view
+
+        def scr(tx, ty):
+            return ((tx + 0.5) * TILE - v.cam_x) * v.zoom, ((ty + 0.5) * TILE - v.cam_y) * v.zoom
+
+        def floors():
+            return sum(1 for dx_ in range(-3, 7) for dy_ in range(-4, 5)
+                       if (w.floor_at(tx0 + dx_, ty0 + dy_) or {}).get("kind") == "wood_floor")
+        s0, s1 = (tx0 + 1, ty0 - 1), (tx0 + 4, ty0 + 2)
+        t_ = UnitTestTouch(*scr(*s0))
+        t_.touch_down()
+        yield 0.2
+        t_.touch_move(*scr(tx0 + 2, ty0))
+        yield 0.2
+        ex, ey = scr(*s1)
+        t_.touch_move(ex + 6, ey - 5)
+        yield 0.5
+        st = v.__dict__.get("_ba") or {}
+        from game.v1039.build_area import area_preview, area_label
+        cells = area_preview(g, s0, s1)
+        self.ok("4x4 inşa: sürüklerken 4x4 alan seçili, ızgara çizildi",
+                st.get("moved") and st.get("cur") == s1 and len(v._ba_world.children) > 16 and
+                len(v._ba_screen.children) > 0, "%s / %s" % (st.get("cur"), s1))
+        self.ok("4x4 inşa: yazı '4x4 alan (16 karo)', karoların hepsi uygun (yeşil)",
+                area_label(g, s0, s1, cells) == "4x4 alan (16 karo)" and all(c_[2] for c_ in cells),
+                area_label(g, s0, s1, cells))
+        self.ok("4x4 inşa: sürüklerken henüz parça konmadı", floors() == 0, str(floors()))
+        snap("insa-4x4-oyun-1")
+        t_.touch_up()
+        yield 0.5
+        self.ok("4x4 inşa: bırakınca 16 Ahşap Zemin yerleşti, 16 parça harcandı",
+                floors() == 16 and inv.count("wood_floor") == 4, "zemin=%d el=%d" % (floors(), inv.count("wood_floor")))
+        self.ok("4x4 inşa: ileti '16 parça yerleştirildi.'",
+                any(m_[0] == "16 parça yerleştirildi." for m_ in g.messages), str([m_[0] for m_ in g.messages]))
+        self.ok("4x4 inşa: bırakınca ızgara kalktı", v.__dict__.get("_ba") is None and len(v._ba_world.children) == 0)
+        yield 0.3
+        snap("insa-4x4-oyun-2")
+        # kısa dokunuş: bugünkü gibi yalnız hedef karo seçilir, Yerleştir tek parça koyar
+        one = (tx0 - 1, ty0 - 2)
+        self.tap_xy(*scr(*one))
+        yield 0.3
+        self.ok("4x4 inşa: kısa dokunuş tek karoyu seçer, parça koymaz",
+                g.build["cursor"] == one and floors() == 16, "%s %d" % (g.build["cursor"], floors()))
+        yield from self.T(bb.b_ok)
+        yield 0.4
+        self.ok("4x4 inşa: kısa dokunuş + Yerleştir = tek parça",
+                floors() == 17 and (w.floor_at(*one) or {}).get("kind") == "wood_floor" and inv.count("wood_floor") == 3,
+                "zemin=%d el=%d" % (floors(), inv.count("wood_floor")))
+        # HUD düğmesinde başlayan sürükleme alan seçmez
+        hx, hy = gs.btn_act.to_window(*gs.btn_act.center)
+        t_ = UnitTestTouch(hx, hy)
+        t_.touch_down()
+        yield 0.1
+        t_.touch_move(*scr(tx0 - 1, ty0 + 2))
+        yield 0.2
+        started = v.__dict__.get("_ba") is not None
+        t_.touch_up()
+        yield 0.3
+        self.ok("4x4 inşa: HUD düğmesinde başlayan sürükleme alan seçmez", not started and floors() == 17,
+                "seçim=%s zemin=%d" % (started, floors()))
+        # Kaldır modunda aynı sürükleme kaldırır
+        g.build_set_remove(True)
+        yield 0.2
+        t_ = UnitTestTouch(*scr(*s0))
+        t_.touch_down()
+        yield 0.1
+        t_.touch_move(*scr(*s1))
+        yield 0.3
+        t_.touch_up()
+        yield 0.5
+        self.ok("4x4 inşa: Kaldır modunda sürükleme 16 parçayı kaldırır",
+                floors() == 1 and inv.count("wood_floor") == 19, "zemin=%d el=%d" % (floors(), inv.count("wood_floor")))
+        g.build_set_remove(False)
+        gs.toggle_build(False)
+        yield 0.3
+        clear()
+        for i in range(len(inv.slots)):
+            inv.slots[i] = None
+        inv._changed()
+    # v1.0.0.3.9 4x4 inşa (son)
 
 
 if __name__ == "__main__":

@@ -26,7 +26,7 @@ NEW_NATURE = {
     "bone_pile": {"name": "Kemik Yığını", "type": "rock", "hp": 3, "drops": {"stone": 1}},
     "petrified_tree": {"name": "Taşlaşmış Ağaç", "type": "rock", "hp": 8, "block": True, "drops": {"stone": 3}},
     "salt_crystal": {"name": "Tuz Kristali", "type": "rock", "hp": 3, "block": True, "drops": {"stone": 1}},
-    "star_shard_rock": {"name": "Yıldız Parçası", "type": "crystal", "hp": 6, "block": True,
+    "star_shard_rock": {"name": "Yıldız Parçası", "type": "rock", "hp": 6, "block": True,
                         "drops": {"crystal_shard": 1}, "light": 40.0},
     "rust_scrap": {"name": "Paslı Hurda", "type": "rock", "hp": 4, "drops": {"iron_ore": 1}},
     "bug_mound": {"name": "Böcek Yuvası", "type": "rock", "hp": 4, "block": True, "drops": {"clay": 1}},
@@ -236,7 +236,7 @@ def install(Layer):
         return b
     Layer.biome_at = biome_at
 
-    floors = {B.CAVE_FLOOR, B.DIRT_FLOOR, B.DEEP_FLOOR, B.ANCIENT_FLOOR}
+    floors = {B.CAVE_FLOOR, B.DIRT_FLOOR, B.DEEP_FLOOR}       # ANCIENT_FLOOR: gizli oda ve eski yapılar olduğu gibi kalır
 
     def gen_tile(self, tx, ty):
         t = _gt(self, tx, ty)

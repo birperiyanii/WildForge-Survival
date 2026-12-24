@@ -580,26 +580,10 @@ class LayoutEditor(FloatLayout):
             c, ln = outline_rect(m, (1, 0.85, 0.3, 0.9))
             self.marks[k] = (m, c)
             self.add_widget(m)
-        # v1.0.0.3.8 (kullanıcı): araç düğmeleri ekranı kaplamasın: küçük tek sıra, üstte ortada; seçili öğe
-        # sıranın altında kalırsa sıra ekranın alt yarısına geçer
-        bar = BoxLayout(size_hint=(None, None), size=(dp(468), dp(34)), spacing=dp(4),
-                        pos_hint={"center_x": 0.5, "top": 0.985})
-        self.info = Label(text="Bir tuşu sürükle", size_hint=(None, None), size=(dp(520), dp(22)), bold=True,
-                          font_size=sp(13), pos_hint={"center_x": 0.5, "top": 0.985 - 0.075}, color=CREAM,
-                          outline_width=2, outline_color=(0, 0, 0, 1))
-        self.add_widget(self.info)
-        for txt, fn, kind in (("Gizle/Göster", lambda *a: self._toggle_hidden(), "wood"),
-                              ("Küçült", lambda *a: self._scale(0.9), "wood"),
-                              ("Büyüt", lambda *a: self._scale(1.1), "wood"),
-                              ("Sıfırla", lambda *a: self._reset(), "wood"),
-                              ("Kaydet", lambda *a: self._done(True), "green"),
-                              ("Vazgeç", lambda *a: self._done(False), "wood")):
-            b = IconButton("", txt, kind=kind)
-            b.font_scale = 0.75
-            b.bind(on_release=fn)
-            bar.add_widget(b)
-        self.add_widget(bar)
-        self.bar = bar
+        # v1.0.0.3.9 tuş paneli: bütün düzenleme düğmeleri ve "Seçili" yazısı tek, taşınabilir, boyutlanabilir
+        # panelde (ui/v1039_layout_panel.py); self.bar = panel, self.info = panelin yazısı
+        from ui.v1039_layout_panel import attach as _attach_panel
+        _attach_panel(self)
         self._bar_top = True
         Clock.schedule_once(lambda dt: self._sync(), 0)
 
@@ -623,6 +607,8 @@ class LayoutEditor(FloatLayout):
 
     def _place_bar(self):
         """Seçili öğe üstteki araç sırasının altında kalıyorsa sıra ekranın alt yarısına geçer (ve tersi)."""
+        if getattr(self, "panel", None) is not None:     # v1.0.0.3.9: panel kullanıcının koyduğu yerde kalır
+            return
         if self.sel is None or self._drag is not None:
             return
         m = self.marks[self.sel][0]

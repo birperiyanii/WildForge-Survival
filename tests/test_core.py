@@ -306,6 +306,7 @@ class TestGameplay(unittest.TestCase):
 
     def test_death_and_respawn(self):
         g = self.g
+        g.time = 0.9  # v1.0.0.3.9 gece avcıları: yırtıcılar gündüz ancak vurulunca saldırır, deneme gece
         g.inventory.add("wood", 10)
         wolf = Animal("wolf", g.player.x + 15, g.player.y, g.rng)
         g.animals.animals = [wolf]
@@ -356,6 +357,7 @@ class TestAnimals(unittest.TestCase):
         self.assertTrue(self.g.animals._player_threat(a, a.spec["flee_r"]))
 
     def test_wolf_attacks(self):
+        self.g.time = 0.9  # v1.0.0.3.9 gece avcıları: yırtıcılar gündüz ancak vurulunca saldırır, deneme gece
         self._animal("wolf", 80)
         h0 = self.g.player.health
         for _ in range(40):
@@ -1477,7 +1479,8 @@ class TestV010(unittest.TestCase):
         surface = [b for b in BIOMES.values() if not b.get("underground")]
         self.assertEqual(sum(1 for b in surface if not b["special"]), 12)
         # 12 yüzey özel biyomu + 3 yeraltı (Kristal, Donmuş, v1.0.0 Mantar Mağaraları)
-        self.assertEqual(sum(1 for b in BIOMES.values() if b["special"]), 15)
+        # + v1.0.0.3.9: 25 maden katı biyomu (her katta 5)
+        self.assertEqual(sum(1 for b in BIOMES.values() if b["special"]), 40)
         w = World(55)
         counts = {}
         for x in range(-6000, 6000, 61):

@@ -141,14 +141,15 @@ class TestWorldAndCaves(unittest.TestCase):
 
     def test_03_depth_layers(self):
         g = game_in_cave(1)
-        self.assertEqual(g.biome, "cave_1")
+        from game.v1039.cavebiomes import LAYER_BIOMES      # v1.0.0.3.9: her katın 5 biyomu da olabilir
+        self.assertIn(g.biome, {"cave_1"} | set(LAYER_BIOMES[1]))
         for d in range(2, MAX_DEPTH + 1):
             tx, ty = int(g.player.x // TILE), int(g.player.y // TILE)
             self.assertTrue(g.change_depth(d, tx, ty))
             self.assertEqual(g.depth, d)
             self.assertEqual(g.world.obj_at(tx, ty)["kind"], "cave_up")
-        names = {CaveLayer(SEED, d).biome_at(1000, 1000) for d in (1, 2)}
-        self.assertEqual(names, {"cave_1", "cave_2"})
+        for d in (1, 2):
+            self.assertIn(CaveLayer(SEED, d).biome_at(1000, 1000), {"cave_%d" % d} | set(LAYER_BIOMES[d]))
         L5 = CaveLayer(SEED, 5)
         seen = {L5.biome_at(x, y) for x in range(-2000, 2000, 50) for y in range(-2000, 2000, 50)}
         self.assertTrue({"crystal_caverns", "frozen_caverns"} <= seen)

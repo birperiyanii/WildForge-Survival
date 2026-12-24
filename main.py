@@ -1545,6 +1545,11 @@ class WildForgeApp(App):
         _cave_ui()                                  # 1.0.0.3.9: maden katı biyomlarının zeminleri
         from ui.v1039_ground import install as _gd_ui
         _gd_ui()                                    # 1.0.0.3.9: zeminde doğal detay (onaylı 3. örnek)
+        from ui.v1039_height import install as _hg_ui
+        _hg_ui()                                    # 1.0.0.3.9: karo yüksekliği (yamaç, duvar, gölge), detaydan sonra
+        # v1.0.0.3.9 4x4 inşa: parmakla alan seçerek yerleştirme (ui/v1039_build_area.py)
+        from ui.v1039_build_area import install as _ba_ui
+        _ba_ui()
         self.sprites = Sprites(self.settings.get("texture_pack", "dogal"))
         self.sprites.load_mod_icons(self.mod_store)
         self.sounds = {}

@@ -1194,7 +1194,9 @@ class OptionsPanel(SidePanel):
             row.add_widget(ed)
             row.add_widget(rs)
             add(setting_row("Yerleşim", row, "layout", height=54))
-            from ui.hud2 import HIDEABLE, EDIT_NAMES
+            from ui.hud2 import HIDEABLE as _HID, EDIT_NAMES
+            # v1.0.0.3.9: Kullan / Savun / Kaçın yalnız "Ayrı düğmeler" seçiliyken ekranda; listede de o zaman çıkar
+            HIDEABLE = tuple(k for k in _HID if s.get("button_mode") == "split" or k not in ("use", "block", "dodge"))
             head = Label(text="Ekranda göster", color=GOLD, bold=True, size_hint_y=None, height=dp(24))
             add(head)
             rows_ = (len(HIDEABLE) + 2) // 3

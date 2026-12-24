@@ -54,6 +54,16 @@ STATUS = {
     "wet": {"name": "Islaklık", "kind": "debuff", "dur": 6.0, "power": 1.0, "stack": "refresh", "res": "res_water",
             "cleanse": ("fire",), "icon": "drop", "neg": True, "color": "4a90e0",
             "desc": "Yıldırım iletir, buz dondurur, yanmayı söndürür."},
+    # 1.0.0.4
+    "acid": {"name": "Asit", "kind": "dot", "dtype": "toxin", "dur": 5.0, "power": 1.2, "stack": "stack:3",
+             "res": "res_toxin", "cleanse": ("water", "cleanser", "purify"), "icon": "drop", "neg": True,
+             "color": "b8e02a", "desc": "Zırhı eritir: savunma işe yaramaz, küçük hasar verir (en çok 3 kat)."},
+    "sleep": {"name": "Uyku", "kind": "cc", "dur": 2.5, "power": 1.0, "stack": "cc", "dr": 6.0, "res": "res_stun",
+              "cleanse": ("cleanser", "purify"), "icon": "clock", "neg": True, "color": "b9a8f0",
+              "desc": "Hareketsiz uyur; hasar alınca uyanır."},
+    "soulweak": {"name": "Ruhsal Zayıflama", "kind": "debuff", "dur": 6.0, "power": 0.18, "stack": "refresh",
+                 "res": "res_spirit", "cleanse": ("purify", "bless"), "icon": "skull", "neg": True,
+                 "color": "8fe3ea", "desc": "Verilen hasar ve bütün element dirençleri düşer."},
 }
 NEGATIVE = tuple(k for k, v in STATUS.items() if v["neg"])
 MAX_ACTIVE = 8                  # bir varlıkta aynı anda en fazla 8 etki (performans + okunabilirlik)
@@ -199,7 +209,7 @@ class StatusSet:
 
     # -------------------------------------------------------------- etkiler
     def can_act(self):
-        return not ("freeze" in self.s or "stun" in self.s)
+        return not ("freeze" in self.s or "stun" in self.s or "sleep" in self.s)
 
     def can_move(self):
         return self.can_act() and "root" not in self.s
@@ -218,6 +228,8 @@ class StatusSet:
         m = 1.0
         if "weaken" in self.s:
             m *= 1.0 - self.s["weaken"][1]
+        if "soulweak" in self.s:
+            m *= 1.0 - self.s["soulweak"][1]
         return m
 
     def dmg_taken_bonus(self):
@@ -227,6 +239,8 @@ class StatusSet:
             b += self.s["curse"][1]
         if "bless" in self.s:
             b -= self.s["bless"][1]
+        if "soulweak" in self.s:
+            b += 0.10
         return b
 
     def miss_chance(self):

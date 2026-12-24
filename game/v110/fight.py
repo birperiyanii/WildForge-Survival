@@ -149,7 +149,7 @@ class CombatV110Mixin:
                         add(k, -v * 0.4)                  # gereksinim karşılanmadan özellik %60
         for k, v in rune_tot.items():
             cap = R.RUNE_TOTAL_CAP.get(k)
-            add(k, min(cap, v) if cap is not None else v)
+            add(k, v if cap is None else (max(cap, v) if cap < 0 else min(cap, v)))
         for k, v in A.set_stats(self.equipment).items():
             add(k, v)
         it, s = self.weapon()
@@ -380,7 +380,7 @@ class CombatV110Mixin:
         for t, v in dmg.items():
             if v > 0:
                 name = {"fire": "Yanma", "nature": "Zehir Etkisi", "physical": "Kanama", "dark": "Enerji Emilimi",
-                        "lightning": "Elektrik Çarpması"}.get(t, "Yanma")
+                        "lightning": "Elektrik Çarpması", "toxin": "Asit"}.get(t, "Yanma")
                 p.damage(v, name)
         if heal > 0:
             p.health = min(p.max_health, p.health + heal * st.heal_mult())
@@ -1191,7 +1191,7 @@ class CombatV110Mixin:
         c = getattr(tgt, "c110", None)
         tst = S.of(tgt)
         is_spell = st.get("spell")
-        sundered = st.get("sunder") or (c is not None and c.get("sunder_t", 0) > 0)
+        sundered = st.get("sunder") or (c is not None and c.get("sunder_t", 0) > 0) or tst.has("acid")
         # --- düşman kaçınma ve blok
         if c is not None and tst.can_act() and not st.get("counter") and not st.get("aoe_hit"):
             if prof.get("dodge") and c.get("dodge_cd", 0) <= 0 and self.rng.random() < prof["dodge"]:

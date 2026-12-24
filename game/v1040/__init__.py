@@ -24,3 +24,5 @@ def install(Game):
     teleport.install(Game)
     from . import storms
     storms.install(Game)
+    from . import gear_fx
+    gear_fx.install(Game)

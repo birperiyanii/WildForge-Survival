@@ -16,7 +16,7 @@ from ui.theme import CREAM
 
 STATE = {"ok": "", "station": "İstasyon gerekli", "materials": "Malzeme eksik", "max": "En yüksek",
          "invalid": "Uygun değil", "locked": "Sv3 + Nadir gerekli", "done": "Açıldı"}
-ELEM_CYCLE = E.ELEMS
+ELEM_CYCLE = tuple(e for e in E.ELEMS if e in G.INFUSE_COST)
 
 
 def _cost(c):

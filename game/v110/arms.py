@@ -522,7 +522,7 @@ def set_progress(equipment):
             ok = info.get("aclass") in sb["match"] if sb["kind"] == "class" else info.get("set_key") in sb["match"]
             if ok:
                 slots_have.add(info.get("slot"))
-        missing = [s for s in ("head", "chest", "hands", "legs", "feet") if s not in slots_have]
+        missing = [s for s in sb.get("slots", ("head", "chest", "hands", "legs", "feet")) if s not in slots_have]
         out.append((sid, sb["name"], n, active, sorted(sb["tiers"]), missing))
     return out
 

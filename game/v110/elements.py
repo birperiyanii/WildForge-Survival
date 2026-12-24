@@ -10,30 +10,38 @@ Direnç kuralları (tek yerden):
   * Fiziksel hasar önce düz zırh puanıyla (armor), sonra yüzde dirençle azalır; element hasarı yalnızca dirençle."""
 
 PHYS = ("physical", "slash", "pierce", "blunt")
-ELEMS = ("fire", "ice", "lightning", "water", "nature", "light", "dark", "crystal")
+ELEMS = ("fire", "ice", "lightning", "water", "nature", "light", "dark", "crystal",
+         "earth", "wind", "spirit", "toxin", "arcane")      # 1.0.0.4: Toprak, Rüzgâr, Ruh, Zehir, Enerji
+# 1.0.0.4 öncesi canlıların yeni elementlere direnci yazılı değildir: en yakın eski elementinki sayılır
+FALLBACK = {"toxin": "nature", "arcane": "crystal", "spirit": "dark"}
 ALL_TYPES = PHYS + ELEMS
 LEGACY = {"energy": "crystal", "poison": "nature", "heat": "fire", "cold": "ice"}
 
 TYPE_NAMES = {
     "physical": "Fiziksel", "slash": "Kesici", "pierce": "Delici", "blunt": "Ezici", "fire": "Ateş", "ice": "Buz",
     "lightning": "Yıldırım", "water": "Su", "nature": "Doğa", "light": "Işık", "dark": "Karanlık",
-    "crystal": "Kristal", "energy": "Enerji",
+    "crystal": "Kristal", "energy": "Enerji", "earth": "Toprak", "wind": "Rüzgâr", "spirit": "Ruh", "toxin": "Zehir",
+    "arcane": "Enerji",
 }
 RES_NAMES = {
     "res_phys": "Fiziksel direnç", "res_fire": "Ateş direnci", "res_ice": "Buz direnci",
     "res_lightning": "Yıldırım direnci", "res_water": "Su direnci", "res_nature": "Doğa direnci",
     "res_light": "Işık direnci", "res_dark": "Karanlık direnci", "res_crystal": "Kristal direnci",
+    "res_earth": "Toprak direnci", "res_wind": "Rüzgâr direnci", "res_spirit": "Ruh direnci",
+    "res_toxin": "Zehir direnci", "res_arcane": "Enerji direnci",
 }
 RES_KEYS = tuple(RES_NAMES)
 COLORS = {
     "physical": (0.85, 0.85, 0.85), "slash": (0.9, 0.9, 0.9), "pierce": (0.8, 0.85, 0.9), "blunt": (0.8, 0.7, 0.6),
     "fire": (1.0, 0.45, 0.15), "ice": (0.55, 0.85, 1.0), "lightning": (1.0, 0.95, 0.35), "water": (0.25, 0.55, 1.0),
     "nature": (0.4, 0.85, 0.3), "light": (1.0, 0.95, 0.75), "dark": (0.55, 0.3, 0.75), "crystal": (0.75, 0.55, 1.0),
-    "energy": (0.6, 0.8, 1.0),
+    "energy": (0.6, 0.8, 1.0), "earth": (0.80, 0.60, 0.36), "wind": (0.72, 0.95, 0.82), "spirit": (0.62, 0.92, 0.95),
+    "toxin": (0.62, 0.85, 0.15), "arcane": (0.98, 0.62, 0.95),
 }
 HEX = {k: "%02x%02x%02x" % tuple(int(c * 255) for c in v) for k, v in COLORS.items()}
 OPPOSITE = {"fire": "ice", "ice": "fire", "light": "dark", "dark": "light", "water": "fire", "nature": "fire",
-            "lightning": "water", "crystal": "blunt"}
+            "lightning": "water", "crystal": "blunt",
+            "earth": "wind", "wind": "earth", "spirit": "light", "toxin": "fire", "arcane": "dark"}
 
 RES_CAP = 0.75
 RES_FLOOR = -0.5
@@ -75,6 +83,8 @@ def player_res(stat, dtype):
         v += 0.5 * stat("res_cold")
     elif d == "nature":
         v += 0.3 * stat("res_poison")
+    elif d == "toxin":
+        v += stat("res_poison")
     return min(RES_GEAR_CAP, v)
 
 
@@ -98,7 +108,7 @@ def target_res(target, dtype):
     prof = getattr(target, "res110", None)
     r = 0.0
     if prof:
-        r += prof.get(d, 0.0)
+        r += prof[d] if d in prof else prof.get(FALLBACK.get(d), 0.0)
         if d in PHYS and d != "physical":
             r += prof.get("physical", 0.0) * 0.5
     spec = getattr(target, "spec", None) or {}

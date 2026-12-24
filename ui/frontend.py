@@ -29,7 +29,8 @@ from ui.theme import ui_k
 from ui.i18n import t
 
 MODE_ICON = {"infinite": "mode2_infinite", "brutal": "mode2_brutal", "peaceful": "mode2_peaceful",
-             "apocalypse": "mode2_apocalypse", "creative": "mode2_creative", "custom": "mode2_custom"}
+             "apocalypse": "mode2_apocalypse", "creative": "mode2_creative", "custom": "mode2_custom",
+             "normal": "mode2_normal"}
 TIPS = ("İpucu: Ateşin yanında ısınırsın; gece soğuğuna dikkat et.",
         "İpucu: Haritayı açmak için sağ üstteki mini haritaya dokun.",
         "İpucu: Tuşların yerini Ayarlar > Kontroller'den değiştirebilirsin.",
@@ -268,6 +269,10 @@ class MenuScreen(Screen):
             self._put(b, rect)
             b._corner = True                              # v1.0.0.3.7: ekranın tam sol alt köşesine üst üste
             self.corner_btns[text] = b
+        # 1.0.0.4 (kullanıcı): ekranın sağ alt köşesinde Sürüm Geçmişi
+        self.btn_history = MenuButton("scroll", t("Sürüm Geçmişi"), "wood", size_hint=(None, None))
+        self.btn_history.bind(on_release=lambda *a: self._history())
+        self._put(self.btn_history, (1016, 722, 240, 62))
         self.ver = Label(text="Sürüm %s" % C.VERSION_LABEL, color=(0.85, 0.87, 0.78, 0.9), bold=True,
                          halign="right", valign="middle", size_hint=(None, None), outline_width=1,
                          outline_color=(0.1, 0.1, 0.05, 0.6))
@@ -306,6 +311,10 @@ class MenuScreen(Screen):
         from ui.records import RecordsPanel
         RecordsPanel(self.app, tab).open()
 
+    def _history(self):
+        from ui.v1040_history import HistoryPanel
+        HistoryPanel(self.app).open()
+
     def _quit(self):
         self.app.stop()
 
@@ -328,6 +337,8 @@ class MenuScreen(Screen):
                 i = len(corner) - 1 - [c[0] for c in corner].index(w)
                 m = 12 * k
                 w.pos = (self.root_fl.x + m, self.root_fl.y + m + i * (hh + 10) * k)
+            if w is self.btn_history:                  # 1.0.0.4: sağ alt köşe
+                w.pos = (self.root_fl.right - w.width - 12 * k, self.root_fl.y + 12 * k)
             if hasattr(w, "set_k"):
                 w.set_k(k)
             if isinstance(w, MenuButton):
@@ -384,13 +395,14 @@ class ModeCard(ButtonBehavior, Widget):
         k = self.k
         self._bg.pos, self._bg.size = self.pos, self.size
         self._bg.display_border = [12 * k] * 4
-        s = 56 * k
+        s = min(56 * k, self.height * 0.36)            # 1.0.0.4: 3 satırda kart alçaldı; oranlar korunur
+        gap = 18 * k if self.height > 150 * k else 10 * k
         self._ic.size = (s, s)
-        self._ic.pos = (self.center_x - s / 2.0, self.top - s - 18 * k)
-        self.lbl.size = (self.width - 16 * k, self.height - s - 30 * k)
-        self.lbl.pos = (self.x + 8 * k, self.y + 10 * k)
+        self._ic.pos = (self.center_x - s / 2.0, self.top - s - gap)
+        self.lbl.size = (self.width - 16 * k, self.height - s - gap - 10 * k)
+        self.lbl.pos = (self.x + 8 * k, self.y + 8 * k)
         self.lbl.text_size = self.lbl.size
-        self.lbl.font_size = 19 * k * _ts()
+        self.lbl.font_size = (19 if self.height > 150 * k else 17.5) * k * _ts()
 
 
 def _ts():
@@ -529,9 +541,10 @@ class EnterScreen(Screen):
                   outline_width=1, outline_color=(0.2, 0.1, 0.03, 1)), (745, 150, 325, 36), 25, g)
         self.cards = {}
         for i, m in enumerate(MODE_ORDER):
+            # 1.0.0.4: Normal ile 7 mod: 3 sütun, 3 satır; Özelleştirilmiş Dünya son satırda tam genişlikte
             r_, c_ = divmod(i, 3)
-            c = put(ModeCard(MODE_ICON.get(m, "sparkle"), MODES[m]["name"]), (650 + c_ * 174, 200 + r_ * 192, 162, 180),
-                    None, g)
+            c = put(ModeCard(MODE_ICON.get(m, "sparkle"), MODES[m]["name"]),
+                    (650 + c_ * 174, 200 + r_ * 126, 510 if m == "custom" else 162, 120), None, g)
             c.bind(on_release=lambda btn, mm=m: self._pick(mm, ask=True))
             self.cards[m] = c
         put(Box("ui_enter_desc", border=9, disp=9), (115, 356, 500, 216), None, g)
@@ -695,7 +708,7 @@ class EnterScreen(Screen):
         from ui.panels6 import WorldOptionsPanel
         WorldOptionsPanel(self.options, lambda: self._pick(self.mode), mode="custom", seed_tools=self,
                           heading="Özelleştirilmiş Dünya",
-                          note="Önce 5 moddan birini seç: kurallar o moddan gelir. Bu ayarlar dünyanın üretimini "
+                          note="Önce 6 moddan birini seç: kurallar o moddan gelir. Bu ayarlar dünyanın üretimini "
                                "belirler ve dünya oluştuktan sonra değişmez. Oynanış ayarları ayrı: Oynanış Ayarları düğmesi.").open()
 
     def on_pre_enter(self, *a):
@@ -795,7 +808,7 @@ class EnterScreen(Screen):
         if mode == "custom":                              # v1.0.0: taban mod zorunlu
             base = opts.get("base_mode")
             if base not in MODES or base == "custom":
-                self.status.text = "Özelleştirilmiş dünya için önce 5 moddan birini seç."
+                self.status.text = "Özelleştirilmiş dünya için önce 6 moddan birini seç."
                 self._custom()
                 return
             mode = base

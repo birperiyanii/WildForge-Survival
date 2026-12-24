@@ -284,7 +284,7 @@ class WorldOptionsPanel(WoodModal):
     # ------------------------------------------------------------------ eylemler
     def _ok(self):
         if self.mode == "custom" and self.values.get("base_mode") not in self.base_btns:
-            self.cat_help.text = "[color=ff9a88]Özelleştirilmiş dünya için önce 5 moddan birini seç.[/color]"
+            self.cat_help.text = "[color=ff9a88]Özelleştirilmiş dünya için önce 6 moddan birini seç.[/color]"
             return
         self.dismiss()
         self.on_done()
@@ -384,7 +384,7 @@ class WorldEditPanel(WoodModal):
         top.add_widget(col)
         right.add_widget(top)
         self.mode = self.orig_mode
-        MODE_IC = {"infinite": "globe", "peaceful": "heart", "apocalypse": "skull", "creative": "sparkle",
+        MODE_IC = {"infinite": "globe", "normal": "heart", "peaceful": "heart", "apocalypse": "skull", "creative": "sparkle",
                    "brutal": "skull"}
         side = side_tabs([(m, MODES[m]["name"].replace(" Hayatta Kalma", ""), MODE_IC.get(m, "globe"))
                           for m in EDIT_MODES], self._pick_mode)

@@ -95,12 +95,15 @@ def classify(game, cause):
 
 def levels(game):
     o = getattr(game, "options", None)
+    off = (getattr(game, "rules", None) or {}).get("off_causes") or ()      # 1.0.0.4 Normal modu: hep kapalı
     if not o or o.get("cheats_on") not in ("on", True):
-        return {}                                        # Hileler kapalı: hepsi Normal
+        return {r: "off" for r in off}                   # Hileler kapalı: ötekiler Normal
     out = {}
     for k, v in o.items():
         if k.startswith("cause_") and v in LEVEL_F and v != "normal":
             out[k[6:]] = v
+    for r in off:
+        out[r] = "off"
     return out
 
 
@@ -113,7 +116,7 @@ def factor(game, row):
 
 
 def set_level(game, row, lv):
-    if lv not in LEVEL_F or row not in ROW_NAMES:
+    if lv not in LEVEL_F or row not in ROW_NAMES or row in (game.rules.get("off_causes") or ()):
         return
     game.options["cause_" + row] = lv
     h = getattr(game, "health", None)

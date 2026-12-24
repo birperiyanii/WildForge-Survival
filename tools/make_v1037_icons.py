@@ -50,6 +50,8 @@ D["anvil"] = ["", "", "", "...gLLLLLLLLLg..", ".gGLLLLLLLLLLLg.", "gGGGGGGGGGGGG
 D["apple"] = ["", ".......d.ff.....", ".......dfEf.....", "....rrrdrrr.....", "...rRRrrrrrr....", "..rRRrrrrrrrr...",
               "..rRrrrrrrrrr...", "..rrrrrrrrrrr...", "..rrrrrrrrrrr...", "..rrrrrrrrrrk...", "...rrrrrrrrk....",
               "....rrkkrrk.....", ""]
+D["run"] = ["", "", "", "..bbbb..........", ".bBBBb..........", ".bBcBbb.........", ".bBcBBbbb.......", ".bBBBxBxBbbb....",
+            ".bBBBBxBxBBBbb..", ".bbBBBBBBBBBBBb.", ".nbbbbbbbbbbbbb.", ".xxxxxxxxxxxxxx.", ".GGGGGGGGGGGGGG.", ""]
 D["heart"] = ["", "", "..rrr...rrr.....", ".rRRrr.rrrrr....", ".rRrrrrrrrrr....", ".rrrrrrrrrrr....",
               ".rrrrrrrrrrk....", "..rrrrrrrrk.....", "...rrrrrrk......", "....rrrrk.......", ".....rrk........",
               "......k.........", ""]
@@ -196,7 +198,7 @@ MAP = {
     "store": "Coin2", "compass": "#compass", "coords": "#coords", "fov": "Eye", "eye": "Eye", "target": "#target",
     "copy": "Document", "quest": "Document", "scroll": "Document", "scroll2": "Document", "cube": "#cube",
     "dash": "#dash", "dodge": "#dash", "ffwd": "#ffwd", "dog": "CatHead", "pet": "CatHead", "paw": "CatHead",
-    "rabbit": "CatHead", "door": "Exit", "exit": "Exit", "dove": "#dove", "drop": "#drop", "edit": "Pencil",
+    "run": "#run", "rabbit": "CatHead", "door": "Exit", "exit": "Exit", "dove": "#dove", "drop": "#drop", "edit": "Pencil",
     "pencil": "Pencil", "eraser": "PaintBrush", "palette": "PaintBrush", "fire": "#fire", "flame": "#fire",
     "fish": "#fish", "fish2": "#fish", "fish_orange": "#fish", "flag": "#flag", "food": "Cutlery",
     "meat": "#meat", "stomach": "CookingPot", "gear": "Gear", "gear2": "Gear", "settings": "Gear",
@@ -218,7 +220,7 @@ MAP = {
     "mode_apocalypse": "#fire", "mode2_apocalypse": "#fire", "mode_brutal": "Skull", "mode2_brutal": "Skull",
     "mode_creative": "#sparkle", "mode2_creative": "#sparkle", "mode2_custom": "Wrench3",
     "mode_infinite": "#infinity", "mode2_infinite": "#infinity", "mode_peaceful": "#dove",
-    "mode2_peaceful": "#dove",
+    "mode2_peaceful": "#dove", "mode_normal": "#heart", "mode2_normal": "#heart",      # 1.0.0.4
 }
 
 

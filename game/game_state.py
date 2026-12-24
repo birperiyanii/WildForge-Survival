@@ -2649,3 +2649,6 @@ _install_v1038_kit(Game)
 # 1.0.0.3.9: kitaba büyü yazma, Ustalık Kitabı tarifleri, bedensel uyarlanma (game/v1039)
 from .v1039 import install as _install_v1039  # noqa: E402
 _install_v1039(Game)
+# 1.0.0.4: Yirmi Dört Diyar (game/v1040)
+from .v1040 import install as _install_v1040  # noqa: E402
+_install_v1040(Game)

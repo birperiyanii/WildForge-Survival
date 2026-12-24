@@ -33,7 +33,7 @@ def new_game(seed=1234):
 
 class VersionTests(unittest.TestCase):
     def test_version(self):
-        self.assertEqual(C.VERSION, "1.0.0.3.9")   # her sürüm bir öncekinin üstünde
+        self.assertEqual(C.VERSION, "1.0.0.4")   # her sürüm bir öncekinin üstünde
 
     def test_apple_version(self):
         sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "packaging"))

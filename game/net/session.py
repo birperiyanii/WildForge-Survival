@@ -20,7 +20,7 @@ from .protocol import PROTO_VERSION, valid, clean_name
 from ..v110.netsync import V110_RPC, host_rpc as _v110_rpc, state_for as _v110_state
 from .transport import Server, Beacon, Conn, connect, relay_open, relay_wait_pair, local_ips
 
-MP_MODES = ("infinite", "peaceful", "creative", "custom")
+MP_MODES = ("infinite", "normal", "peaceful", "creative", "custom")
 MP_BLOCKED = {"brutal": "Acımasız Hayatta Kalma'da ölüm kalıcıdır ve dünya silinir; iki oyuncuda bu kural "
                         "adil uygulanamadığı için çok oyunculu kapalı.",
               "apocalypse": "Kıyamet modu tek oyuncu dengesiyle tasarlandı; çok oyunculu bu sürümde kapalı."}

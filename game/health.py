@@ -109,9 +109,10 @@ class Health:
         out = []
         if self.nutrition < 20:
             out.append("malnutrition")
-        if self.body_temp < 34.6:
+        g = getattr(self, "game", None)
+        if self.body_temp < 34.6 and _CL.factor(g, "hypothermia") > 0:      # 1.0.0.4: kapalıysa hiç etkisi yok
             out.append("hypothermia")
-        elif self.body_temp < 35.6:
+        elif self.body_temp < 35.6 and _CL.factor(g, "cold_body") > 0:
             out.append("cold_body")
         if self.body_temp > 38.3:
             out.append("hot")
@@ -202,6 +203,9 @@ class Health:
         return (getattr(self.game, "rules", None) or {}).get("diseases", "mild")
 
     def add_contamination(self, amount):
+        if _CL.factor(self.game, "stomach") <= 0:           # 1.0.0.4 Normal modu: mide rahatsızlığı yok
+            self.contamination = 0.0
+            return
         self.contamination += amount
         lim = CONTAMINATION_LIMIT * (1.6 if self.disease_mode() == "mild" else 1.0)
         if self.contamination >= lim and not self.has("stomach"):

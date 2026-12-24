@@ -26,11 +26,11 @@ EDIT_NAMES = {"joy": "Hareket", "act": "Vur / Topla", "use": "Kullan", "block": 
               "coords": "Koordinatlar", "mp": "Çok oyunculu", "clock": "Gün / saat / biyom", "chat": "Sohbet",
               "pets": "Evcil hayvanlar", "stats": "Göstergeler", "creative": "Yaratıcı menü",
               "buildbar": "İnşa çubuğu", "cond": "Sağlık durumu", "target": "Hedef bilgisi",
-              "quest": "Köy görevleri"}
+              "quest": "Köy görevleri", "run": "Koş"}
 HIDEABLE = ("msg", "pause", "minimap", "coords", "mp", "clock", "chat", "pets", "creative",
             "hotbar", "act", "stats", "cond", "target", "quest",
-            "use", "block", "dodge")     # v0.4.1: yön çubuğu dışında hepsi
-BASE_SIZE = {"joy": 0.34, "act": 0.27, "use": 0.185, "block": 0.155, "dodge": 0.155,
+            "use", "block", "dodge", "run")     # v0.4.1: yön çubuğu dışında hepsi
+BASE_SIZE = {"joy": 0.34, "act": 0.27, "use": 0.185, "block": 0.155, "dodge": 0.155, "run": 0.135,
              "build": 0.135, "bag": 0.135}       # ekran yüksekliğinin kesri (kare/yuvarlak)
 BOX_SIZE = {"msg": (0.95, 0.14), "equip": (0.25, 0.085), "journal": (0.25, 0.085), "pause": (0.085, 0.085),
             "minimap": (0.3, 0.3), "coords": (0.27, 0.058), "mp": (0.5, 0.075), "clock": (0.34, 0.105),
@@ -72,6 +72,7 @@ def default_layout(W, H, left=False):
     put("block", W - 0.395 * h, 0.335 * h + lift)
     put("dodge", W - 0.40 * h, 0.53 * h + lift)
     put("joy", 0.21 * h, 0.21 * h + lift)
+    put("run", 0.42 * h, 0.44 * h + lift)       # 1.0.0.4: Koş düğmesi, yön çubuğunun sağ üstünde
     L["_slot"] = slot / h
     # üst öğeler
     m = 0.014 * h
@@ -99,7 +100,7 @@ def default_layout(W, H, left=False):
     # v1.0.0.3.8 (kullanıcı): köy görevleri sağlık durumundan ayrı, kendi yeri ve boyutu var (varsayılan: altında)
     put("quest", m + 0.23 * h, H - m - 0.306 * 0.65 * h - 0.052 * h - 0.07 * h - 0.06 * h)
     if left:                                   # sol el: yatay ayna (yalnızca alt kontroller)
-        for k in ("act", "use", "block", "dodge", "joy"):
+        for k in ("act", "use", "block", "dodge", "joy", "run"):
             L[k][0] = 1 - L[k][0]
     return L
 
@@ -426,6 +427,7 @@ class DpadJoystick(Joystick):
     fixed = False            # v1.0.0.3.4 "Klasik (sabit)": çubuk yerinde durur, yalnız çubuğa dokununca çalışır
     dpad = False             # v1.0.0.3.5 "Yön tuşları": sabit 4 ok + çapraz; basılan oka göre tam hızla yürür
     run_lock = False         # ortaya basılı tutunca koşu açılır/kapanır
+    walk_only = False        # 1.0.0.4: Koş düğmesi görünürken True (çubukla koşu açılmaz)
     on_run_toggle = None
 
     @property
@@ -460,7 +462,7 @@ class DpadJoystick(Joystick):
 
     def _hold_run(self, uid):
         """Ortaya basılı tutma: koşu modu aç/kapa (parmak kımıldamadıysa)."""
-        if self._touch != uid:
+        if self._touch != uid or self.walk_only:       # 1.0.0.4: Koş düğmesi ekrandayken çubuk yalnız yürütür
             return
         self.run_lock = not self.run_lock
         self._c_base.rgba = (1, 0.85, 0.35, 0.95) if self.run_lock else (1, 1, 1, 0.95)

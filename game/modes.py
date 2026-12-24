@@ -37,6 +37,7 @@ BASE = {
     # v1.0.0.3.5 (kullanıcı: hileler her dünyada açık olmamalı): hileler varsayılan KAPALI; yalnız dünya
     # oluştururken Özelleştir > Hileler'den açılır. Kapalıyken ölünce eşyalar ölüm yerine düşer (toplanabilir).
     "keep_inventory": False,  # ölünce envanter korunur (hile)
+    "off_causes": (),         # 1.0.0.4: bu modda hiç olmayan durumlar (Normal modu)
     "corpse_recover": False,  # eşyalar cesette kalır, haritada Ceset işareti (hile)
 }
 
@@ -71,18 +72,28 @@ MODES = {
         "toggles": ("needs", "hostile"),
     },
 }
+# 1.0.0.4 (kullanıcı): "Normal" modu: sağlık ekipmanı gerektiren durumlar kapalı; açlık, susuzluk, enerji ve öteki
+# tehlikeler (saldırı, lav, boğulma) açık. "off_causes" game/v1038_causes.py'deki satır kimlikleri.
+NORMAL_OFF = ("cold_body", "hypothermia", "cold", "cut", "bruise", "infected_wound", "infection", "stomach", "poison")
+MODES["normal"] = {
+    "name": "Normal",
+    "desc": "Üşüme, kesik, enfeksiyon, mide rahatsızlığı ve zehirlenme yok; ilaç ve bandaj derdi olmadan hayatta kal.",
+    "rules": {"off_causes": NORMAL_OFF},
+}
 MODES["custom"] = {
     "name": "Özelleştirilmiş Dünya",
-    "desc": "5 moddan en az birini seç (birden çoğunu birleştirebilirsin); biyomları, köyleri ve yapıları sen "
+    "desc": "6 moddan en az birini seç (birden çoğunu birleştirebilirsin); biyomları, köyleri ve yapıları sen "
             "belirle.",
     "rules": {},
 }
-MODE_ORDER = ["infinite", "brutal", "peaceful", "apocalypse", "creative", "custom"]
+MODE_ORDER = ["infinite", "normal", "brutal", "peaceful", "apocalypse", "creative", "custom"]
 
 # v0.6.0 mod seçim ekranı bilgileri: temel özellikler, zorluk, ölüm kuralı, (varsa) uyarı
 MODE_INFO = {
     "infinite": {"features": "İhtiyaçlar, üretim, inşa, tarım, balık, köyler, bosslar",
                  "difficulty": "Orta", "death": "Aynı dünyada yeniden doğarsın; envanter ve dünya korunur."},
+    "normal": {"features": "İhtiyaçlar, üretim, inşa, tarım, balık, köyler, bosslar; yaralanma ve hastalık yok",
+               "difficulty": "Kolay - Orta", "death": "Aynı dünyada yeniden doğarsın; envanter ve dünya korunur."},
     "brutal": {"features": "Daha sert ihtiyaçlar, tehlikeli düşmanlar, ağır sonuçlar",
                "difficulty": "Çok zor", "death": "KALICI ÖLÜM: koşu biter, dünya silinir, hiçbir şey aktarılmaz.",
                "warn": "Dikkat: Bu modda ölüm geri alınamaz ve mod sonradan değiştirilemez."},
@@ -220,7 +231,7 @@ WORLDGEN_CATEGORIES = (
     ("start", "Başlangıç ve Biyomlar", ("start_biomes", "only_biome", "biome_size", "rare_biomes")),
     ("gen", "Yapılar ve Kaynaklar", ("villages", "structures", "special_sites", "ore_amount", "tree_density")),
 )
-BASE_MODES = ("infinite", "brutal", "peaceful", "apocalypse", "creative")
+BASE_MODES = ("infinite", "normal", "brutal", "peaceful", "apocalypse", "creative")
 # bir ayar o modda anlamsızsa gizlenir (mod kimliği korunur)
 HIDE_IN = {
     "creative": {"keep_inventory", "corpse_recover", "difficulty", "needs_rate", "hunger_rate", "thirst_rate", "resources", "start_kit", "start_coins",
@@ -231,6 +242,7 @@ HIDE_IN = {
     "apocalypse": {"hostile_opt", "needs_opt"},
     "infinite": {"creative_survival"},
     "custom": {"creative_survival"},
+    "normal": {"creative_survival", "diseases"} | {"cause_" + r for r in NORMAL_OFF},      # 1.0.0.4
 }
 for _m in ("peaceful", "brutal", "apocalypse"):
     HIDE_IN[_m] = set(HIDE_IN[_m]) | {"creative_survival"}
@@ -330,7 +342,9 @@ def merge_mode_rules(r, extra):
         if m not in MODES or m == "custom":
             continue
         for k, v in MODES[m]["rules"].items():
-            if k in ("hostile", "needs"):
+            if k == "off_causes":                    # 1.0.0.4 Normal: kapalı durumlar birleşimde de kapalı
+                r[k] = tuple(sorted(set(r.get(k) or ()) | set(v)))
+            elif k in ("hostile", "needs"):
                 r[k] = r[k] and v
             elif isinstance(v, bool):
                 r[k] = r.get(k, False) or v
@@ -419,7 +433,7 @@ def mode_change_allowed(old, new):
     return True, ""
 
 
-EDIT_MODES = ("infinite", "peaceful", "apocalypse", "creative")   # v1.0.0: Düzenle'deki mod satırı
+EDIT_MODES = ("infinite", "normal", "peaceful", "apocalypse", "creative")   # v1.0.0: Düzenle'deki mod satırı
 
 
 def mode_change_policy(old, new):

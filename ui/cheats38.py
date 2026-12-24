@@ -46,7 +46,7 @@ class CheatsPanel(SidePanel):
             add(b2)
             return
         for rid, name, grp in CL.ROWS:
-            if grp == key:
+            if grp == key and rid not in (g.rules.get("off_causes") or ()):
                 add(self._row(rid, name))
 
     def _row(self, rid, name):

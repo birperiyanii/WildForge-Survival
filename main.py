@@ -158,6 +158,10 @@ class GameScreen(Screen):
         self.btn_block = IconButton("shield", _t("Savun"), kind="round", size_hint=(None, None))
         self.btn_dodge = IconButton("dash", _t("Kaçın"), kind="round", size_hint=(None, None))
         self.btn_dodge.bind(on_release=lambda *a: self.game and self.game.dodge(*self.joy.vec))
+        # 1.0.0.4 (kullanıcı): Koş düğmesi. Bir basınca kilitlenir, yön verince karakter koşar; tekrar basınca kapanır.
+        self.btn_run = IconButton("run", _t("Koş"), kind="round", size_hint=(None, None))
+        self.btn_run.bind(on_release=lambda *a: self.toggle_run())
+        self.run_on = False
         self._block_taps = []
         self.btn_block.bind(on_press=lambda *a: self._block_press())
         self._ctx = "attack"
@@ -185,13 +189,13 @@ class GameScreen(Screen):
         self.build_ghost = BuildBarGhost(size_hint=(None, None))
         root.add_widget(self.build_ghost)
         self.controls = {"joy": self.joy, "act": self.btn_act, "use": self.btn_use, "block": self.btn_block,
-                         "dodge": self.btn_dodge, "hotbar": bar, "stats": self.stats,
+                         "dodge": self.btn_dodge, "run": self.btn_run, "hotbar": bar, "stats": self.stats,
                          "msg": self.msg_lbl, "journal": self.btn_journal,
                          "pause": self.btn_pause, "minimap": self.minimap, "coords": self.coord_plate,
                          "mp": self.mp_plate, "clock": self.clock_plate, "chat": self.btn_chat,
                          "pets": self.btn_pets, "creative": self.btn_creative, "buildbar": self.build_ghost,
                          "cond": self.cond_btn}
-        for k in ("act", "use", "block", "dodge", "hotbar"):
+        for k in ("act", "use", "block", "dodge", "run", "hotbar"):
             root.add_widget(self.controls[k])
         self.hint = Label(text="", font_size=sp(12), size_hint=(None, None), size=(dp(460), dp(20)),
                           outline_width=2, outline_color=(0, 0, 0, 1))
@@ -221,7 +225,7 @@ class GameScreen(Screen):
     def hidden_keys(self):
         h = set(self.app.settings.get("hud_hidden") or [])
         if self.app.settings.get("input_mode") == "kbm":
-            h |= {"joy", "act", "use", "block", "dodge"}     # v0.5.1 klavye/fare: dokunmatik tuşlar gizli
+            h |= {"joy", "act", "use", "block", "dodge", "run"}     # v0.5.1 klavye/fare: dokunmatik tuşlar gizli
         # v1.0.0.3.6 (kullanıcı): ekranda tek eylem düğmesi. Kullan, Savun ve Kaçın düğmeleri hiç görünmez (kaçış
         # çubuğu iki kez itmekle, savunma kalkanla kendiliğinden); Günlük duraklatma menüsünde.
         h.add("journal")
@@ -300,6 +304,15 @@ class GameScreen(Screen):
                 not g_.rules.get("creative_survival"):
             hidden = set(hidden) | {"stats", "cond"}      # v1.0.0.3.8: Yaratıcı modda can/açlık/su/enerji/mana yok
         ui = self.app.settings.get("ui_scale", 1.0)
+        # 1.0.0.4: Koş düğmesi ekrandayken hareket kolu yalnız yürütür; gizliyken koşu eskisi gibi (tam itiş, basılı tutma)
+        run_btn = "run" not in hidden and self.edit is None
+        if run_btn != self.joy.walk_only and self.edit is None:
+            self.joy.walk_only = run_btn
+            if run_btn:
+                self.joy.run_lock = False
+                self.joy.reset()
+            else:
+                self.toggle_run(False)
 
         def show(k, w):
             vis = k not in hidden
@@ -554,6 +567,7 @@ class GameScreen(Screen):
             game.world.ensure_chunks(game.player.x, game.player.y, CHUNK_LOAD_R, CHUNK_KEEP_R, budget=99)
         self._inv_version = -1
         self.autosave_t = 0.0
+        self.toggle_run(False)                         # 1.0.0.4: her dünya yürüyerek başlar
         self.apply_profile_look()
         if getattr(self, "layout", None) is not None and self.root.width > 1:
             self.apply_layout(self.layout)             # v1.0.0.3.8: moda göre (Yaratıcı) göstergeler hemen güncellenir
@@ -613,6 +627,12 @@ class GameScreen(Screen):
             for w in (self.hotbar_box, self.hint):
                 w.opacity, w.disabled = 1, False
             self.relayout()
+
+    def toggle_run(self, on=None):
+        """1.0.0.4 Koş düğmesi: kilitli koşu aç/kapa; açıkken düğme yeşil görünür."""
+        self.run_on = (not self.run_on) if on is None else bool(on)
+        self.btn_run.kind = "act" if self.run_on else "round"
+        self.btn_run._state(self.btn_run, self.btn_run.state)
 
     def _select_hotbar(self, slot):
         self.game.hotbar_index = slot.index
@@ -677,8 +697,12 @@ class GameScreen(Screen):
         pmx, pmy = self.pad.move()
         mx += pmx
         my += pmy
-        run = (mx * mx + my * my) > 0.95 ** 2 and self.joy._touch is not None and not self.joy.dpad or pressed(ks, kb["run"]) or \
-            self.pad.held("run") or (self.joy.run_lock and bool(mx or my))
+        if self.joy.walk_only:                       # 1.0.0.4: Koş düğmesi ekranda: çubuk yürütür, düğme koşturur
+            run = self.run_on and bool(mx or my)
+        else:
+            run = (mx * mx + my * my) > 0.95 ** 2 and self.joy._touch is not None and not self.joy.dpad or \
+                (self.joy.run_lock and bool(mx or my))
+        run = run or pressed(ks, kb["run"]) or self.pad.held("run")
         btn = self.btn_act.held or self._act_tap
         if btn and not getattr(self, "_act_prev", False) and self.game is not None and self.game.build is None \
                 and not (self.app.settings.get("button_mode") == "split"):

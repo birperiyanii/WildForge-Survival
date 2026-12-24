@@ -58,6 +58,8 @@ def creative_clear_inventory(self):
         if sl:
             inv.slots[i] = None
             n += 1
+    if n:
+        inv._changed()          # v1.0.0.3.9 (kullanıcı: "Hepsini sil butonu çalışmıyor"): çanta ve hızlı erişim yeniden çizilsin
     return n
 
 

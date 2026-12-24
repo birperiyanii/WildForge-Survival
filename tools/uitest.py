@@ -2963,6 +2963,10 @@ class Tester(main.WildForgeApp):
                 yield from self.T(cl_)
                 yield 0.3
                 self.ok("Yaratıcı envanter > Hepsini Sil (tek dokunuş)", not any(g.inventory.slots))
+                yield 0.3
+                self.ok("Yaratıcı envanter > Hepsini Sil: hızlı erişim yenilendi",   # v1.0.0.3.9
+                        gs._inv_version == g.inventory.version)
+                shot("creative_clear_all")
                 g.inventory.slots[:] = keep_                    # sonraki adımlar için çanta geri
             n0 = g.inventory.count(cp.tiles[0].entry[0][5:]) if cp.tiles[0].entry[0].startswith("item:") else 0
             yield from self.T(cp.tiles[0])

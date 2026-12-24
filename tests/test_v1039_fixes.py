@@ -96,3 +96,15 @@ class Fixes(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def test_creative_clear_all_refreshes_inventory():
+    from game.game_state import Game
+    g = Game(seed=3)
+    g.rules["creative"] = True
+    g.inventory.add("stone", 5)
+    g.inventory.add("wood", 3)
+    v = g.inventory.version
+    assert g.creative_clear_inventory() == 2
+    assert not any(g.inventory.slots)
+    assert g.inventory.version > v

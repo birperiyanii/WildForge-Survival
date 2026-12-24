@@ -656,7 +656,7 @@ class GameScreen(Screen):
         koyar (Konuş, Hasat, Bin gibi özel görevler önce gelir)."""
         g = self.game
         self._ctx_timer = getattr(self, "_ctx_timer", 0.0) - dt
-        if g is None or self._ctx_timer > 0 or self.app.settings.get("split_use", False):
+        if g is None or self._ctx_timer > 0 or (self.app.settings.get("button_mode") == "split"):
             return
         self._ctx_timer = 0.12
         self._ctx = "build" if g.build is not None else g.context_action()
@@ -681,12 +681,12 @@ class GameScreen(Screen):
             self.pad.held("run") or (self.joy.run_lock and bool(mx or my))
         btn = self.btn_act.held or self._act_tap
         if btn and not getattr(self, "_act_prev", False) and self.game is not None and self.game.build is None \
-                and not self.app.settings.get("split_use", False):
+                and not (self.app.settings.get("button_mode") == "split"):
             self._ctx = self.game.context_action()   # v1.0.0.3.6: dokunuş anındaki eşya ve hedefe göre (eski kayıt değil)
         self._act_prev = bool(btn)
         g_ = self.game
         tool_on = g_ is not None and g_.rules.get("creative") and g_.__dict__.get("_creative", {}).get("tool")
-        if btn and self._ctx == "use" and not self.app.settings.get("split_use", False) and not tool_on:
+        if btn and self._ctx == "use" and not (self.app.settings.get("button_mode") == "split") and not tool_on:
             if not self._ctx_used and self.game is not None and self.game.build is None:
                 self._ctx_used = True                # tek eylem düğmesi Kullan görevinde: bir dokunuş = bir kullanım
                 self.game.use_selected()
@@ -1143,7 +1143,7 @@ class GameScreen(Screen):
                       "aquarium": "Al", "pedestal": "Al"}.get(k_)
                 if lb and not (lb == "Al" and not ob["data"].get("item")):
                     label = lb
-            if label == "Vur / Topla" and not self.app.settings.get("split_use", False):
+            if label == "Vur / Topla" and not (self.app.settings.get("button_mode") == "split"):
                 ctx = getattr(self, "_ctx", "attack")         # v1.0.0.3.4 tek eylem düğmesi
                 label = g.CTX_LABELS.get(ctx, "Vur")
                 ic = g.CTX_ICONS.get(ctx, "sword")

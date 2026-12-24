@@ -340,7 +340,7 @@ class WorldView(Widget):
         drawables = []   # (sıralama y'si, çizim fonksiyonu argümanları)
         liquid_fx = self.quality != "low"
         from game.liquids import LIQUID_TILES as _LQ
-        from game.biomes import GAS_FLOOR as _GAS
+        from game.biomes import GAS_FLOOR as _GAS, RUBBLE as _RUB
         gas_tiles = []
         self._air_tiles = []
         lt = g.play_time
@@ -351,6 +351,8 @@ class WorldView(Widget):
                     self._draw_liquid_tile(fp, w, tx, ty, lq, lt, liquid_fx)
                 elif lq == _GAS:
                     gas_tiles.append((tx, ty))
+                elif lq == _RUB:                     # 1.0.0.4: moloz zemin gibi değil, kaya yığını gibi görünür
+                    drawables.append((ty * TILE, 8, (tx, ty)))
                 fl = w.floor_at(tx, ty)
                 if fl and fl["kind"] == "rail":
                     l, r_, d, u = w.rail_mask(tx, ty)
@@ -429,6 +431,9 @@ class WorldView(Widget):
                 self._draw_npc(op, ent)
             elif kind == 7:
                 self._draw_crop(op, ent)
+            elif kind == 8:
+                from .v1040_walls import pile_tex
+                self._put(op, pile_tex(sp, *ent), (ent[0] + 0.5) * TILE, ent[1] * TILE)
             elif kind == 6:
                 ct = sp.tex.get("carcass")
                 if ct is not None:
@@ -471,6 +476,8 @@ class WorldView(Widget):
             for (ax, ay, aw, ah) in ((x0, y0, n, 2), (x0, y0 + n - 2, n, 2), (x0, y0, 2, n), (x0 + n - 2, y0, 2, n)):
                 op.draw(sp.white, ax, ay, aw, ah, (0.4, 0.9, 1, 0.9))
         if not g.dead:
+            from .v1040_feel import draw_target as _dtg
+            _dtg(self, op)                               # 1.0.0.4: kazılacak / yükseltilecek karo işareti
             if g.build is not None:
                 if g.build["remove"]:
                     tx, ty = g.build_target()
@@ -541,6 +548,8 @@ class WorldView(Widget):
                 if kind == "fog":                                  # sis yavaşça belirip söner
                     a_ *= min(1.0, t / 0.6, (dur - t) / 0.8)
                 xp.draw(tex, x - sz / 2, y - sz * 0.35, sz, sz, (1, 1, 1, max(0.0, a_)))
+        from .v1040_feel import draw_portal_arrows as _dpa
+        _dpa(self, xp, tx0, tx1, ty0, ty1)                # 1.0.0.4: ip ve çukurun üstünde yön oku
         for x, y, text, ttl in g.floaters:
             tex = self._text_tex(text)
             tw, th = tex.width / 2 / self._dk(tex), tex.height / 2 / self._dk(tex)
@@ -1132,6 +1141,23 @@ class WorldView(Widget):
             pool.draw(bt, n.x - bt.width / 4, n.y + 51, bt.width / 2, bt.height / 2)
 
     def _draw_player(self, pool, p, remote=False):
+        """1.0.0.4: bir seviyelik basamakta gövde alçalır / yükselir ve sendeler (ui/v1040_feel.py)."""
+        from .v1040_feel import step_pose, track_remote
+        if remote:
+            from game.v1039.ground import terrain_of
+            track_remote(p, terrain_of(self.game.world), 1 / 30.0)
+        dy, lean = step_pose(p)
+        if not dy and not lean:
+            return self._draw_player0(pool, p, remote)
+        x, y = p.x, p.y
+        fx, fy = p.facing
+        p.x, p.y = x + fx * lean, y + dy + fy * lean * 0.5
+        try:
+            return self._draw_player0(pool, p, remote)
+        finally:
+            p.x, p.y = x, y
+
+    def _draw_player0(self, pool, p, remote=False):
         f = (1 + int(p.anim) % 2) if p.moving else 0
         tex = self.sprites.tex["player_%s_%d" % (p.dir, f)]
         blink = p.invuln > 0 and int(p.invuln * 8) % 2 == 0

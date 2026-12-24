@@ -1167,6 +1167,18 @@ class GameScreen(Screen):
                       "aquarium": "Al", "pedestal": "Al"}.get(k_)
                 if lb and not (lb == "Al" and not ob["data"].get("item")):
                     label = lb
+                from game.v1040.feedback import PORTAL_LABEL, dig_target
+                if k_ in PORTAL_LABEL:                     # 1.0.0.4: Yukarı Çık / Aşağı İn / İçeri Gir
+                    label = PORTAL_LABEL[k_]
+                    if self.btn_act.icon != "hand":
+                        self.btn_act.icon = "hand"
+                elif ob is None:
+                    dt_ = dig_target(g)
+                    if dt_ is not None and dt_[2] != "no":
+                        label = "Kaz" if dt_[2] == "dig" else "Doldur" if dt_[3] < 0 else "Yükselt"
+                        ic_ = "pickaxe" if dt_[2] == "dig" else "hand"
+                        if self.btn_act.icon != ic_:
+                            self.btn_act.icon = ic_
             if label == "Vur / Topla" and not (self.app.settings.get("button_mode") == "split"):
                 ctx = getattr(self, "_ctx", "attack")         # v1.0.0.3.4 tek eylem düğmesi
                 label = g.CTX_LABELS.get(ctx, "Vur")
@@ -1576,6 +1588,8 @@ class WildForgeApp(App):
         _ba_ui()
         from ui.v1040_biome_area import install as _bio_ui
         _bio_ui()                                   # 1.0.0.4: Yaratıcı'da biyomu parmakla alan seçerek yerleştirme
+        from ui.v1040_walls import install as _wl_ui
+        _wl_ui()                                    # 1.0.0.4: mağara duvarı ve moloz her zeminde belli olur
         from ui.v1040_waves import install as _wv_ui
         _wv_ui()                                    # 1.0.0.4: suyun kıyıda turkuaz, açıkta koyu mavi tonları
         self.sprites = Sprites(self.settings.get("texture_pack", "dogal"))

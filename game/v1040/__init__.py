@@ -4,3 +4,5 @@
 def install(Game):
     from . import caveheight
     caveheight.install(Game)
+    from . import feedback
+    feedback.install(Game)

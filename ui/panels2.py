@@ -374,6 +374,8 @@ class MapPanel(RefPanel):
 
     def _layers(self):
         g = self.game
+        if g.rules.get("creative") and not getattr(g, "is_client", False):
+            return list(range(0, 6))              # 1.0.0.4: Yaratıcı'da her kata bakılır ve ışınlanılır
         return [d for d in range(0, 6) if d == 0 or d in g.layers or d in g._layer_saves]
 
     def _next_layer(self):
@@ -430,6 +432,9 @@ class MapPanel(RefPanel):
         from . import sprites as _S
         cache = self.screen.app.map_cache.setdefault("v3:%s%d:%d:%s" % (g.world_name, g.seed, layer,
                                                                          getattr(_S, "_PACK", "")), {})
+        if layer != g.depth and not world.explored and g.rules.get("creative") and not getattr(g, "is_client", False):
+            p = g.player                               # 1.0.0.4: Yaratıcı'da hiç gidilmemiş kat boş görünmesin
+            world.ensure_chunks(p.x, p.y, 2, 3, budget=99)
         if around is not None:
             pc = around
         elif layer == g.depth:
@@ -437,7 +442,10 @@ class MapPanel(RefPanel):
             pc = (int(p.x // TILE) >> 4, int(p.y // TILE) >> 4)
         else:
             ex = list(world.explored)
-            pc = ex[0] if ex else (0, 0)
+            p = g.player
+            pc = (int(p.x // TILE) >> 4, int(p.y // TILE) >> 4)
+            if ex and pc not in world.explored:        # keşfedilmiş en yakın parça
+                pc = min(ex, key=lambda c: (c[0] - pc[0]) ** 2 + (c[1] - pc[1]) ** 2)
         R = self.RANGE
         explored = [c for c in world.explored if abs(c[0] - pc[0]) <= R and abs(c[1] - pc[1]) <= R]
         self.origin = pc
@@ -541,7 +549,8 @@ class MapPanel(RefPanel):
         if hasattr(self, "btn_tp"):
             self._style(self.btn_tp, "green" if self.mode == "tp" else "blue")
             if self.mode == "tp":
-                self.status.text = "Işınlanmak istediğin yere dokun."
+                self.status.text = "Işınlanmak istediğin yere dokun: %s." % (
+                    "Yüzey" if self.layer == 0 else "%d. Kat" % self.layer)
         self._draw()
 
     def _mark_button(self):
@@ -586,10 +595,10 @@ class MapPanel(RefPanel):
         elif self.mode == "tp":                      # v1.0.0.3.4 Yaratıcı: haritadan ışınlan
             self.mode = None
             self._refresh_mode()
-            if self.layer == getattr(g, "depth", 0) and g.reality_teleport(tx, ty):
+            if g.reality_teleport(tx, ty, layer=self.layer):      # 1.0.0.4: haritada açık olan kata ışınlanır
                 self.dismiss()
                 return
-            self.status.text = "Yalnızca bulunduğun katmanda ışınlanabilirsin."
+            self.status.text = "Orada duracak boş yer yok."
         elif self.mode == "erase":
             best, bd = None, None
             for m in g.map_markers:

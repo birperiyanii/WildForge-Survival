@@ -194,5 +194,129 @@ def _cave(s):
     yield ("mag5", a(5), 12.0)
 
 
+@scene("dusus")
+def _fall(s):
+    st = {}
+
+    def a(mode):
+        def f():
+            g = st["g"] = s.world(mode)
+            p = g.player
+            for i in range(len(g.inventory.slots)):
+                g.inventory.slots[i] = None
+            g.inventory.slots[0] = ["pickaxe", 1, 100]
+            g.hotbar_index = 0
+            p.facing, p.dir = (1, 0), "right"
+            fx, fy = g.front_tile()
+            o = g.world.obj_at(fx, fy)
+            if o:
+                g.world.remove_object(o)
+            g.terrain().over[(fx, fy)] = -4
+            g.interact()
+        return f
+
+    def up():
+        g = st["g"]
+        g.player.facing = (0, 1)
+        for _ in range(3):
+            g.player.action_cd = 0
+            g.interact()
+    yield ("dusus_alt", a("infinite"), 12.0)
+    yield ("dusus_ust", up, 6.0)
+
+
+@scene("duvar")
+def _wall(s):
+    """Her engel karosu ve mağara nesnesi, mağara karanlığında."""
+    from game import biomes as B
+    from game.world import BLOCKING_TILES
+    from game.liquids import LIQUID_TILES
+    st = {}
+
+    def a(floor, dark):
+        def f():
+            g = st["g"] = s.world("creative")
+            g.change_depth(3, 0, 0)
+            w = g.world
+            for i in range(-14, 15):
+                for j in range(-8, 9):
+                    o = w.obj_at(i, j)
+                    if o:
+                        w.remove_object(o)
+                    w.set_tile(i, j, floor)
+            ts = sorted(t for t in BLOCKING_TILES if t not in LIQUID_TILES)
+            print("TILES", [(t, B.TILE_INFO[t][0]) for t in ts])
+            for n, t in enumerate(ts):
+                w.set_tile(-7 + (n % 7) * 2, 3 - (n // 7) * 2, t)
+            go(s, g, (0, 0))
+            if not dark:
+                g.darkness = lambda: 0.0
+        return f
+    yield ("duvar_ac", a(B.DEEP_FLOOR, False), 10.0)
+    yield ("duvar_kr", a(B.DEEP_FLOOR, True), 6.0)
+
+
+@scene("kazi")
+def _dig(s):
+    st = {}
+
+    def a(kind):
+        def f():
+            g = st["g"] = s.world("infinite")
+            p = g.player
+            for i in range(len(g.inventory.slots)):
+                g.inventory.slots[i] = None
+            g.inventory.slots[0] = [kind, 5, 100] if kind != "dirt" else ["dirt", 5]
+            g.hotbar_index = 0
+            p.facing, p.dir = (1, 0), "right"
+            x, y = int(p.x // 32), int(p.y // 32)
+            for i in range(-3, 5):
+                for j in range(-2, 3):
+                    o = g.world.obj_at(x + i, y + j)
+                    if o:
+                        g.world.remove_object(o)
+                    g.terrain().over[(x + i, y + j)] = 0
+            g.terrain().over[(x - 2, y)] = -1
+            g.terrain().over[(x - 1, y)] = -1
+        return f
+
+    def step(d, k):
+        def f():
+            from game.v1040.feedback import STEP_T
+            g = st["g"]
+            g.player.dir, g.player.facing = "left", (-1, 0)
+            g.player.step40 = [d, STEP_T * k]
+        return f
+    yield ("kazi_kurek", a("shovel"), 5.0)
+    yield ("kazi_toprak", a("dirt"), 3.0)
+    yield ("basamak_in", step(-1, 0.75), 0.02)
+    yield ("basamak_cik", step(1, 0.75), 0.02)
+
+
+@scene("harita")
+def _map(s):
+    from ui.panels2 import MapPanel
+    st = {}
+
+    def a():
+        s.world("creative")
+
+    def b():
+        st["m"] = m = MapPanel(s.game_screen)
+        s.game_screen.open_panel(m)
+        m._next_layer()
+        m._next_layer()
+        m.set_mode("tp")
+
+    def c():
+        m = st["m"]
+        m.tap(m.view.center_x, m.view.center_y)
+        g = s.game_screen.game
+        print("ISINLANMA kat", g.depth, "engel", g.world.collides(g.player.x, g.player.y, g.player.radius))
+    yield ("harita_ac", a, 3.0)
+    yield ("harita_kat2", b, 3.0)
+    yield ("harita_sonra", c, 8.0)
+
+
 if __name__ == "__main__":
     Shots().run()

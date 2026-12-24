@@ -229,6 +229,9 @@ def target_line(g):
         spec = NATURE.get(k) or {}
         nm = spec.get("name") or (ITEMS.get(k) or {}).get("name") or \
             {"rock": "Kaya", "boulder": "Büyük Kaya", "tree": "Ağaç", "bush": "Çalı", "pebble": "Çakıl"}.get(k, "")
+        from game.v1040.feedback import PORTAL_LABEL         # 1.0.0.4: ip / çukur / giriş: can değil ne yaptığı yazar
+        if nm and k in PORTAL_LABEL:
+            return "%s  ·  [color=ffd27a]%s[/color]" % (nm, PORTAL_LABEL[k])
         if nm:
             hp = ob.get("hp")
             tool = tool_hint(k, spec)
@@ -238,6 +241,23 @@ def target_line(g):
                 tool = "Yeniden meyve vermesini bekle"
             return nm + (("  ·  %d" % hp) if isinstance(hp, (int, float)) and hp > 0 and k in NATURE else "") + \
                 (("  ·  [color=ffd27a]%s[/color]" % tool) if tool else "")
+    try:                                         # 1.0.0.4: kazılacak / yükseltilecek karo ne olacak
+        from game.v1040.feedback import dig_target
+        q = dig_target(g)
+        if q is not None:
+            lv = q[3]
+            if q[2] == "dig":
+                return "Kazılacak yer  ·  [color=ffd27a]%s[/color]" % (
+                    "derinlik %d → %d" % (lv, lv - 1) if lv > -4 else "alttaki mağaraya iner")
+            if q[2] == "raise":
+                return "Yükseltilecek yer  ·  [color=a8f0a0]seviye %d → %d[/color]" % (lv, lv + 1)
+            it_ = g.selected_item()
+            why = ("Taş katman: Kazma gerekir" if it_ == "shovel" and lv <= -2 and g._front_free(q[0], q[1]) else
+                   "Ağaç kökü var: önce baltayla kes" if it_ == "shovel" and g._front_free(q[0], q[1]) else
+                   "Burası kazılamaz" if it_ == "shovel" else "Burası yükseltilemez")
+            return "[color=ff9a88]%s[/color]" % why
+    except Exception:
+        pass
     # v1.0.0.3.5: önündeki karo blok gibi duran kaya ise adı ve neyle kırıldığı görünür
     try:
         from game.biomes import TILE_INFO, CAVE_WALLS

@@ -138,6 +138,75 @@ class Fixes(unittest.TestCase):
             for i in range(3):
                 self.assertIn("rubble_pile_%d.png" % i, names)
 
+    def _dig_once(self, g, tile, mode_full=False):
+        x, y = flat(g)
+        for i in range(len(g.inventory.slots)):
+            g.inventory.slots[i] = ["berry", 99] if mode_full else None
+        hold(g, "shovel")
+        g.world.set_tile(x + 1, y, tile)
+        n = len(g.world.drops)
+        for _ in range(8):
+            g.player.action_cd = 0
+            g.interact()
+            if g.terrain().h(x + 1, y) == -1:
+                break
+        return [d["item"] for d in g.world.drops[n:]]
+
+    def test_dug_material_goes_to_bag(self):
+        from game import biomes as B
+        for mode in ("infinite", "normal", "creative"):
+            for t, it in ((B.GRASS, "dirt"), (B.SAND, "sand"), (B.MUD, "clay"), (B.ASH, "ash"), (B.MOSS, "moss"),
+                          (B.ROCKY, "gravel")):
+                g = Game(seed=5, mode=mode)
+                self.assertEqual(self._dig_once(g, t), [])
+                self.assertEqual(g.inventory.count(it), 1, (mode, it))
+                self.assertEqual(g.pickup40[-1][0], it)
+
+    def test_full_bag_drops_with_warning(self):
+        from game import biomes as B
+        g = Game(seed=5)
+        self.assertEqual(self._dig_once(g, B.SAND, True), ["sand"])
+        self.assertTrue(any("Çanta dolu" in m[0] for m in g.messages))
+
+    def test_placed_material_comes_back(self):
+        g = Game(seed=5)
+        x, y = flat(g)
+        for i in range(len(g.inventory.slots)):
+            g.inventory.slots[i] = None
+        hold(g, "sand", 1)
+        g.interact()
+        self.assertEqual(g.terrain().h(x + 1, y), 1)
+        hold(g, "shovel")
+        for _ in range(8):
+            g.player.action_cd = 0
+            g.interact()
+            if g.terrain().h(x + 1, y) == 0:
+                break
+        self.assertEqual(g.inventory.count("sand"), 1)
+        self.assertEqual(g.inventory.count("dirt"), 0)
+
+    def test_wall_and_floor_stone_go_to_bag(self):
+        g = Game(seed=5)
+        x, y = flat(g)
+        g.terrain().over[(x + 1, y)] = -4
+        for i in range(len(g.inventory.slots)):
+            g.inventory.slots[i] = None
+        hold(g, "pickaxe")
+        g.interact()
+        self.assertEqual((g.depth, g.inventory.count("stone")), (1, 2))
+        from game.biomes import CAVE_WALL
+        tx, ty = g.front_tile()
+        o = g.world.obj_at(tx, ty)
+        if o:
+            g.world.remove_object(o)
+        g.world.set_tile(tx, ty, CAVE_WALL)
+        for _ in range(12):
+            g.dig_wall(tx, ty)
+            if g.world.tile_at(tx, ty) != CAVE_WALL:
+                break
+        self.assertEqual(g.inventory.count("stone"), 3)
+        self.assertEqual(g.world.drops, [])
+
 
 if __name__ == "__main__":
     unittest.main()

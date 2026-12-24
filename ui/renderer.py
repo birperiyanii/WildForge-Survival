@@ -548,7 +548,8 @@ class WorldView(Widget):
                 if kind == "fog":                                  # sis yavaşça belirip söner
                     a_ *= min(1.0, t / 0.6, (dur - t) / 0.8)
                 xp.draw(tex, x - sz / 2, y - sz * 0.35, sz, sz, (1, 1, 1, max(0.0, a_)))
-        from .v1040_feel import draw_portal_arrows as _dpa
+        from .v1040_feel import draw_portal_arrows as _dpa, draw_pickups as _dpk
+        _dpk(self, xp)                                    # 1.0.0.4: çantaya giren kazı malzemesi
         _dpa(self, xp, tx0, tx1, ty0, ty1)                # 1.0.0.4: ip ve çukurun üstünde yön oku
         for x, y, text, ttl in g.floaters:
             tex = self._text_tex(text)

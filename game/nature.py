@@ -54,7 +54,7 @@ NATURE = {
     "swamp_tree": {"name": "Bataklık Ağacı", "type": "tree", "hp": 6, "block": True, "regrow": 700.0,
                    "drops": {"wood": 4, "fiber": 2}},
     "clay_deposit": {"name": "Kil Yatağı", "type": "pick", "hp": 1, "regrow": 600.0, "drops": {"clay": 2}},
-    "mineral_rock": {"name": "Cevherli Kaya", "type": "rock", "hp": 12, "block": True,
+    "mineral_rock": {"name": "Bakırlı Kaya", "type": "rock", "hp": 12, "block": True,
                      "drops": {"stone": 3, "copper_ore": 1}},
     "jungle_tree": {"name": "Tropikal Ağaç", "type": "tree", "hp": 9, "block": True, "regrow": 800.0,
                     "drops": {"wood": 6, "fiber": 2}},

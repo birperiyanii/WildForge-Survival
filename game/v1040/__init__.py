@@ -8,5 +8,7 @@ def install(Game):
     speeds.install(Game)
     from . import oldmines
     oldmines.install(Game)
+    from . import digloot
+    digloot.install(Game)
     from . import feedback
     feedback.install(Game)

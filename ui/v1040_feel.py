@@ -45,6 +45,29 @@ def arrow(op, w, cx, cy, d, c, a=1.0):
             op.draw(w, cx - hw * 2 - off, cy + d * yy - 1 - off, hw * 4 + 2 * off, 2 + 2 * off, col)
 
 
+def draw_pickups(r, op):
+    """Çantaya giren kazı malzemesi: simge ve sayı karodan yükselip karaktere doğru süzülür."""
+    from game.v1040.digloot import POP_T
+    from game.game_state import item_name
+    g, sp = r.game, r.sprites
+    lst = g.__dict__.get("pickup40")
+    if not lst:
+        return
+    p = g.player
+    for i, (it, n, x, y, t) in enumerate(lst):
+        k = min(1.0, t / 0.45)
+        a = 1.0 if t < POP_T - 0.4 else max(0.0, (POP_T - t) / 0.4)
+        ex, ey = p.x, p.y + 44 + 20 * (len(lst) - 1 - i)
+        px, py = x + (ex - x) * k, y + (ey - y) * k + 14 * math.sin(k * math.pi)
+        tex = r._text_tex("+%d %s" % (n, item_name(it)), 15, (1.0, 0.95, 0.72, 1))
+        d = r._dk(tex)
+        w, h = tex.width / 2 / d, tex.height / 2 / d
+        L = 20 + 3 + w
+        op.draw(sp.white, round(px - L / 2 - 4), round(py - 2), round(L + 8), 23, (0.08, 0.06, 0.09, 0.62 * a))
+        op.draw(sp.icon(it), round(px - L / 2), round(py), 20, 20, (1, 1, 1, a))
+        op.draw(tex, round(px - L / 2 + 23), round(py + 10 - h / 2), w, h, (1, 1, 1, a))
+
+
 def draw_portal_arrows(r, op, tx0, tx1, ty0, ty1):
     """İp ve çukurun üstünde yön oku: yakındayken belirgin."""
     g, w = r.game, r.sprites.white

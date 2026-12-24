@@ -293,6 +293,41 @@ def _dig(s):
     yield ("basamak_cik", step(1, 0.75), 0.02)
 
 
+@scene("kum")
+def _loot(s):
+    st = {}
+
+    def a():
+        from game import biomes as B
+        g = st["g"] = s.world("infinite")
+        p = g.player
+        for i in range(len(g.inventory.slots)):
+            g.inventory.slots[i] = None
+        g.inventory.slots[0] = ["shovel", 1, 100]
+        g.hotbar_index = 0
+        p.facing, p.dir = (1, 0), "right"
+        x, y = int(p.x // 32), int(p.y // 32)
+        for i in range(-2, 5):
+            for j in range(-2, 3):
+                o = g.world.obj_at(x + i, y + j)
+                if o:
+                    g.world.remove_object(o)
+                g.terrain().over[(x + i, y + j)] = 0
+                g.world.set_tile(x + i, y + j, B.SAND)
+        g.world.place("mineral_rock", x - 2, y + 1)
+        g.world.place("mineral_rock", x + 3, y + 1)
+
+    def b():
+        g = st["g"]
+        for _ in range(8):
+            g.player.action_cd = 0
+            g.interact()
+            if g.__dict__.get("pickup40"):
+                break
+    yield (None, a, 4.0)
+    yield ("kum_cantada", b, 0.3)
+
+
 @scene("harita")
 def _map(s):
     from ui.panels2 import MapPanel

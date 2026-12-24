@@ -32,6 +32,10 @@ def install(Game):
     zones.install(Game)
     from . import blocks
     blocks.install(Game)
+    from . import cavebiomes
+    from .. import underground as U
+    cavebiomes.install(U.CaveLayer)
+    cavebiomes.install_game(Game)
     from . import mines
     mines.install(Game)
     from . import creatures

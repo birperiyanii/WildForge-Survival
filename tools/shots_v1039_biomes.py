@@ -77,6 +77,61 @@ class Shots(S.V1038Shots):
             yield ("nefes_yok_" + os.environ["WF_BREATH"], breath(100.0), 2.0)
             yield ("nefes_var_" + os.environ["WF_BREATH"], breath(55.0), 2.0)
             return
+        if os.environ.get("WF_CAVE"):
+            from game.v1039 import cavebiomes as CB
+
+            def to_cave(bid, d):
+                def f():
+                    g = st["g"]
+                    lay = g.get_layer(d)
+                    p = g.player
+                    sx, sy = int(p.x // 32), int(p.y // 32)
+                    from game.biomes import BLOCKING
+                    found, best = None, -1
+                    tries = 0
+
+                    from game.biomes import BIOMES as _BI
+                    okt = set(_BI[bid]["ground"])
+                    from game import biomes as _B
+                    if _BI[bid]["v1039"].get("liquid"):
+                        okt |= {_B.WATER, _B.DEEP, _B.LAVA, _B.POISON, _B.SHADOW_POOL}
+
+                    def score(x, y):
+                        n = 0
+                        for yy in range(y - 6, y + 7, 2):
+                            for xx in range(x - 11, x + 12, 2):
+                                if lay.biome_at(xx, yy) == bid and lay.gen_tile(xx, yy) in okt:
+                                    n += 1
+                        return n
+                    for r in range(0, 2400, 12):
+                        for dx in range(-r, r + 1, 12):
+                            for dy in (-r, r):
+                                for a, b in ((dx, dy), (dy, dx)):
+                                    x, y = sx + a, sy + b
+                                    if lay.biome_at(x, y) != bid or lay.gen_tile(x, y) not in okt:
+                                        continue
+                                    tries += 1
+                                    sc = score(x, y)
+                                    if sc > best:
+                                        best, found = sc, (x, y)
+                        if best >= 66 or tries > 260:
+                            break
+                    if found and g.depth != d:
+                        g.change_depth(d, found[0], found[1])
+                    elif found:
+                        p.x, p.y = (found[0] + 0.5) * 32, (found[1] + 0.5) * 32
+                        g.world.ensure_chunks(p.x, p.y, 3, 5, budget=999)
+                        g.world.carve_landing(found[0], found[1])
+                    from game.v1038_kit import KIT_INDEX
+                    g.kit.slots[KIT_INDEX["light"]] = ["miner_lantern", 1, 900]
+                    g.time = 0.45
+                    g.messages.clear()
+                    g.tutorial.step = 99
+                return f
+            for d in sorted(CB.LAYER_BIOMES):
+                for bid in CB.LAYER_BIOMES[d]:
+                    yield ("kat%d_%s_%s" % (d, bid, pk), to_cave(bid, d), 7.0)
+            return
         if os.environ.get("WF_POND"):
             def pond():
                 from game.biomes import WATER, GRASS

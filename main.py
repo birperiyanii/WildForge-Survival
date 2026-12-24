@@ -1536,6 +1536,8 @@ class WildForgeApp(App):
         _veh_ui()                                   # v1.0.0.3.7: binilen araçların çizimi
         from ui.v1039_blocks import install as _blk_ui
         _blk_ui()                                   # 1.0.0.3.9: yapı bloğu çeşitlerinin çizimi
+        from ui.v1039_cave import install as _cave_ui
+        _cave_ui()                                  # 1.0.0.3.9: maden katı biyomlarının zeminleri
         self.sprites = Sprites(self.settings.get("texture_pack", "dogal"))
         self.sprites.load_mod_icons(self.mod_store)
         self.sounds = {}

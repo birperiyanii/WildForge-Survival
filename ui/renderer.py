@@ -128,8 +128,10 @@ class WorldView(Widget):
         self.terrain_pool = SpritePool(self.terrain_group)
         from .v1040_waves import WaveLayer
         self.waves = WaveLayer(self)                 # 1.0.0.4: kıyı dalgası (zeminin üstü, nesnelerin altı)
-        if self.waves.rc is not None:
-            cv.add(self.waves.rc)
+        self.shades = WaveLayer(self, "shadow")      # 1.0.0.4: siyah sıvıdan kıyıya uzanan gölgeler
+        for ly in (self.waves, self.shades):
+            if ly.rc is not None:
+                cv.add(ly.rc)
         self.chunk_tex = {}
         self.floor_group = InstructionGroup()
         self.obj_group = InstructionGroup()
@@ -225,8 +227,10 @@ class WorldView(Widget):
                 else:
                     tp.draw(self.sprites.white, hx * TILE, hy * TILE, TILE, TILE, rgba)
         tp.end()
-        self.waves.stale.update(self.__dict__.pop("_wave_stale", ()))
-        self.waves.draw(w, cx0, cx1, cy0, cy1, trgba, g.play_time, self.quality == "low", self.chunk_tex)
+        ws = self.__dict__.pop("_wave_stale", ())
+        for ly in (self.waves, self.shades):
+            ly.stale.update(ws)
+            ly.draw(w, cx0, cx1, cy0, cy1, trgba, g.play_time, self.quality == "low", self.chunk_tex)
         if len(self.chunk_tex) > 80:      # bellek: uzaktaki dokuları bırak
             pcx, pcy = (cx0 + cx1) // 2, (cy0 + cy1) // 2
             for k in [k for k in self.chunk_tex if max(abs(k[0] - pcx), abs(k[1] - pcy)) > 4]:
@@ -338,6 +342,7 @@ class WorldView(Widget):
         from game.liquids import LIQUID_TILES as _LQ
         from game.biomes import GAS_FLOOR as _GAS
         gas_tiles = []
+        self._air_tiles = []
         lt = g.play_time
         for ty in range(ty0, ty1):
             for tx in range(tx0, tx1):
@@ -440,6 +445,9 @@ class WorldView(Widget):
                 if rf:
                     near = under_roof and abs(tx - ptx) <= 8 and abs(ty - pty) <= 8
                     op.draw(mat_tex(sp, "wood_roof", rf), tx * TILE, ty * TILE + 8, TILE, TILE, (1, 1, 1, 0.22 if near else 1))
+        if self._air_tiles and self.show_effects:      # 1.0.0.4: zehirli / pembe buhar, mor ışık zerreleri
+            from .v1040_liquids import air as _air
+            _air(op, sp, self._air_tiles, lt, not liquid_fx)
         if gas_tiles:                                  # v1.0.0.3.6: zehirli gaz yerde değil havada, yeşil bulut
             self._draw_gas(op, gas_tiles, lt)
         try:                                           # v1.0.0.3.6: renkli gaz bulutları (mor, mavi, kırmızı...)
@@ -549,12 +557,15 @@ class WorldView(Widget):
     def _draw_gas_zones(self, op, zones, t):
         """Renkli gaz bulutu: çok tonlu yumuşak kenarlı parçalar; ortası yoğun, kenara doğru şeffaflaşır."""
         from game.v1036_fluids import GASES
-        puff = getattr(self.sprites, "puff_steps", None) or self.sprites.puff
+        from .v1040_liquids import gas_puff, drift             # 1.0.0.4: bulut ağır ağır süzülür
+        puff = gas_puff(self.sprites)
+        dx_, dy_ = drift(t)
         n = 4 if self.quality == "low" else 7
         for zx, zy, r, kind in zones:
             col = GASES[kind]["color"]
             dark = kind == "shadow_gas"
             h = int(zx * 7 + zy * 13) & 1023
+            zx, zy = zx + dx_, zy + dy_
             for i in range(n):
                 ph = h * 0.017 + i * 1.9
                 ang = i * 2.39996
@@ -570,7 +581,9 @@ class WorldView(Widget):
     def _draw_gas(self, op, tiles, t):
         """Zehirli gaz: her karoda ağır ağır dönen, kenarları yumuşak yeşil bulut parçaları. Bulutlar karo
         sınırını aşar, birbirine karışır; yoğun kısımda koyulaşır, kenarda incelir."""
-        puff = getattr(self.sprites, "puff_steps", None) or self.sprites.puff     # çok tonlu geçiş
+        from .v1040_liquids import gas_puff, drift             # 1.0.0.4: bulut ağır ağır süzülür
+        puff = gas_puff(self.sprites)                          # çok tonlu geçiş
+        dx_, dy_ = drift(t)
         low = self.quality == "low"
         for tx, ty in tiles:
             h = (tx * 73856093 ^ ty * 19349663) & 1023
@@ -582,12 +595,12 @@ class WorldView(Widget):
                 oy = math.cos(t * sp_ * 0.8 + ph * 1.3) * 6 + 6 + i * 6
                 r = 50 + ((h >> (3 + i)) % 5) * 5 + math.sin(t * 0.9 + ph) * 4
                 a = 0.34 + 0.08 * math.sin(t * 0.7 + ph * 2)
-                cx, cy = tx * TILE + TILE / 2 + ox, ty * TILE + TILE / 2 + oy
+                cx, cy = tx * TILE + TILE / 2 + ox + dx_, ty * TILE + TILE / 2 + oy + dy_
                 op.draw(puff, cx - r / 2, cy - r / 2, r, r, (0.5, 0.95, 0.25, a))
             if not low and h % 3 == 0:                   # koyu öz: gazın yoğun yerleri
                 r = 30
-                cx = tx * TILE + TILE / 2 + math.sin(t * 0.5 + h) * 5
-                cy = ty * TILE + TILE / 2 + 10 + math.cos(t * 0.6 + h) * 4
+                cx = tx * TILE + TILE / 2 + math.sin(t * 0.5 + h) * 5 + dx_
+                cy = ty * TILE + TILE / 2 + 10 + math.cos(t * 0.6 + h) * 4 + dy_
                 op.draw(puff, cx - r / 2, cy - r / 2, r, r, (0.3, 0.62, 0.12, 0.4))
 
     def _draw_liquid_tile(self, fp, w, tx, ty, lq, lt, fx):
@@ -598,11 +611,10 @@ class WorldView(Widget):
         wh = sp.white
         d = L.depth_at(w, tx, ty)
         grp = L.GROUP[lq]
+        from . import v1040_liquids as LQ
         x0, y0 = tx * TILE, ty * TILE
         hh = int(L.bubble_phase(tx, ty, 0.0) * 97)
         pf = sp.puff
-        big = TILE * 2.1                                 # yumuşak kenarlı leke: komşu karolarla karışır, kare görünmez
-        bx, by_ = x0 + TILE / 2 - big / 2, y0 + TILE / 2 - big / 2
         # v1.0.0.3.6: derinlik tonları zemin dokusunda çok tonlu geçişle (sprites._liquid_gradient) çizilir;
         # burada yalnız dipteki küçük taşlar, kıyı köpüğü ve hareket kalır.
         waves = grp == "water" and self.waves.active((tx // CHUNK, ty // CHUNK))   # 1.0.0.4: kıyı dalgası çiziyor
@@ -620,20 +632,27 @@ class WorldView(Widget):
                     fxx = x0 + TILE / 2 + dx_ * TILE * 0.42 - fw / 2
                     fyy = y0 + TILE / 2 + dy_ * TILE * 0.42 - fh / 2
                     fp.draw(pf, fxx, fyy, fw, fh, (0.95, 0.98, 1.0, 0.18 + 0.12 * k))
-        elif grp == "marsh":
-            fp.draw(pf, bx, by_, big, big, (0.24, 0.22, 0.08, 0.24))
-        elif grp == "lava":                              # 1.0.0.4: yalnız kabarcıklar (v1040_lava)
-            from .v1040_lava import draw as _lava
-            _lava(fp, sp, tx, ty, d, lt, fx)
+        elif grp == "marsh":                             # 1.0.0.4: çamur kabarcıkları (v1040_liquids)
+            LQ.marsh(fp, sp, tx, ty, d, lt, fx)
+            return
+        elif grp == "energy":                            # 1.0.0.4: ışık halkaları
+            if fx:
+                LQ.energy(fp, sp, tx, ty, d, lt, fx)
+            return
+        elif grp == "lava":                              # 1.0.0.4: yalnız kabarcıklar
+            LQ.lava(fp, sp, tx, ty, d, lt, fx)
             return
         elif grp == "poison":
             if d == 1 and hh % 3 == 0:                   # sığ zehir: bulanık dip
                 fp.draw(pf, x0 + 5 + hh % 11, y0 + 7 + hh % 9, 6, 5, (0.2, 0.28, 0.1, 0.4))
+        if grp in LQ.AIR:                                # 1.0.0.4: havaya yükselen buhar / ışık zerreleri (render sonunda)
+            self._air_tiles.append((tx, ty, d, grp))
+            return
         if not fx:
             return
-        if grp in ("water", "marsh"):                    # dalga parıltısı
+        if grp == "water":                               # dalga parıltısı
             ph = lt * 1.6 + tx * 0.9 + ty * 1.7
-            a_ = (0.10 + 0.08 * math.sin(ph)) * (0.6 if grp == "marsh" else 1.0)
+            a_ = 0.10 + 0.08 * math.sin(ph)
             off = (math.sin(ph * 0.5) * 0.5 + 0.5) * (TILE - 14)
             if not waves:
                 fp.draw(sp.puff, x0 + off - 2, y0 + 7 + (tx % 3) * 6, 16, 4, (0.85, 0.95, 1.0, a_ * 1.6))
@@ -646,17 +665,6 @@ class WorldView(Widget):
                     al = 0.45 * math.sin(u * math.pi)
                     fp.draw(wh, cx - 2, cy - 1, 4, 2, (0.92, 0.97, 1.0, al))
                     fp.draw(wh, cx - 2 - fl[0] * 4, cy - 1 - fl[1] * 4, 3, 2, (0.92, 0.97, 1.0, al * 0.6))
-        if grp == "poison":                              # yüzeyde süzülen sarımsı köpük
-            ph = lt * 1.1 + tx * 0.7 + ty * 1.3
-            off = (math.sin(ph * 0.5) * 0.5 + 0.5) * (TILE - 12)
-            fp.draw(wh, x0 + off, y0 + 10 + (ty % 3) * 5, 10, 2, (0.95, 1.0, 0.45, 0.22 + 0.1 * math.sin(ph)))
-        if grp == "poison":                              # kabarcıklar: büyüyüp patlar
-            u = (lt * 0.8 + hh / 97.0) % 1.0
-            sz = 2 + u * 4
-            fp.draw(wh, x0 + 6 + hh % 18 - sz / 2, y0 + 8 + hh % 15 - sz / 2, sz, sz, (0.75, 1.0, 0.35, 0.65 * (1 - u)))
-            if d >= 2:               # zehirli buhar
-                u2 = (u + 0.5) % 1.0
-                fp.draw(wh, x0 + 16 + hh % 9, y0 + 14 + u2 * 14, 3, 3, (0.6, 0.95, 0.3, 0.25 * (1 - u2)))
 
     def _draw_station_state(self, pool, obj, cx, by):
         """İstasyon çalışıyorsa ilerleme çubuğu; çıktıda ürün varsa üstünde salınan ürün simgesi."""

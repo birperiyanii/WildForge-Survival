@@ -101,23 +101,48 @@ def _waves(s):
     yield ("gol_kiyisi", lambda: go(s, st["g"], find(st["g"], (WATER, DEEP), (GRASS,), 12)), 4.0)
 
 
+def pond(g, tile, cx, cy, rx=5, ry=3):
+    w = g.world
+    for i in range(-rx, rx + 1):
+        for j in range(-ry, ry + 1):
+            ob = w.obj_at(cx + i, cy + j)
+            if ob:
+                w.remove_object(ob)
+            if (i / (rx + 0.3)) ** 2 + (j / (ry + 0.3)) ** 2 < 1:
+                w.set_tile(cx + i, cy + j, tile)
+
+
 @scene("lav")
 def _lava(s):
     from game.biomes import LAVA
-    st = {}
 
     def a():
-        g = st["g"] = s.world("creative")
+        g = s.world("creative")
+        pond(g, LAVA, int(g.player.x // 32) - 7, int(g.player.y // 32), 5, 4)
+    yield ("lav_1", a, 5.0)
+
+
+@scene("sivi")
+def _liq(s):
+    from game import biomes as B
+
+    def a():
+        g = s.world("creative")
         x, y = int(g.player.x // 32), int(g.player.y // 32)
-        for i in range(-9, 10):
-            for j in range(-5, 6):
-                if abs(i) > 1 and (i / 9.0) ** 2 + (j / 5.5) ** 2 < 1:
-                    ob = g.world.obj_at(x + i, y + j)
-                    if ob:
-                        g.world.remove_object(ob)
-                    g.world.set_tile(x + i, y + j, LAVA)
-    yield ("lav_1", a, 6.0)
-    yield ("lav_2", lambda: None, 1.0)
+        for i, t in enumerate((B.MARSH, B.POISON, B.MANA_POOL)):
+            pond(g, t, x - 9 + i * 7, y + 4, 2, 2)
+        for i, t in enumerate((B.ENERGY_POOL, B.SATIETY_POOL, B.SHADOW_POOL)):
+            pond(g, t, x - 9 + i * 7, y - 2, 2, 2)
+        s.game_screen.view.quality = "high"
+
+    def b():
+        g = s.world("creative")
+        x, y = int(g.player.x // 32), int(g.player.y // 32)
+        pond(g, B.SHADOW_POOL, x - 5, y + 1, 3, 3)
+        pond(g, B.GAS_FLOOR, x + 5, y + 1, 3, 2)
+    yield ("sivi_1", a, 5.0)
+    yield ("sivi_2", lambda: None, 1.7)
+    yield ("golge_gaz", b, 5.0)
 
 
 @scene("biyom")

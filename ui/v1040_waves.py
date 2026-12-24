@@ -18,7 +18,6 @@ from . import sprites as S
 from . import tileblend as TB
 
 NEW_TONES = ((132, 222, 212), (58, 176, 198), (30, 112, 176), (16, 56, 118))   # kıyıda turkuaz, açıkta koyu mavi
-PERIOD = 4.0
 BUDGET = 0.004              # kare başına uzaklık hesabına ayrılan süre (sn)
 M = CHUNK + 2               # bir karo pay: komşu chunk'taki kıyı da hesaba girer
 G = M * 8                   # yarım çözünürlük ızgarası (1 hücre = 2 sanat pikseli)
@@ -98,6 +97,27 @@ void main(void) {
 }
 """
 
+# siyah sıvı: kıyıdan dışarı uzanıp geri çekilen koyu gölgeler, ucunda ince mor çizgi
+FRAG_SHADE = FRAG[:FRAG.index("    float land =")] + """    float d = -s + 0.5;
+    if (s > 0.0 || fac < 0.01) discard;
+    float a = px.x * 0.075 - px.y * 0.06 + n.r * 7.0;
+    float w1 = 0.5 + 0.5 * sin(a + 6.2832 * u_t);
+    float w2 = 0.5 + 0.5 * sin(a * 1.7 - 12.5664 * u_t + 1.3);
+    float R = 13.0 * (w1 * w1 * w1 * 0.8 + w2 * w2 * w2 * w2 * 0.5) + 1.5 + n.b * 2.0;
+    C = vec3(0.0);
+    T = 1.0;
+    if (d < R) {
+        float k = 0.35 + 0.55 * clamp(1.0 - d / max(R, 0.1), 0.0, 1.0);
+        if (u_kl > 0.5) k = floor(k * 2.0 + 0.5) / 2.0;
+        over(vec3(0.047, 0.031, 0.078), k);
+    }
+    if (R > 3.0 && d < R + 1.0 && abs(d - R) < 1.0 + u_kl * 0.5) over(vec3(0.376, 0.235, 0.588), 0.5);
+    float A = 1.0 - T;
+    if (A < 0.004) discard;
+    gl_FragColor = vec4(C / A, A) * frag_color;
+}
+"""
+KINDS = {"water": (("water", "deep"), FRAG, 4.0), "shadow": (("shadow_pool",), FRAG_SHADE, 6.0)}
 _ROWS = {}
 
 
@@ -108,11 +128,7 @@ def _marks(tpx):
     return r
 
 
-def _is_water(n):
-    return n in ("water", "deep")
-
-
-def _tile_mask(names, tx, ty):
+def _tile_mask(names, tx, ty, _is_water):
     """Karonun 8×8 yarım çözünürlüklü su maskesi: True/False (tek parça) ya da 8 satır bytes."""
     n = names[(tx, ty)]
     me = _is_water(n)
@@ -136,11 +152,12 @@ def _tile_mask(names, tx, ty):
     return [bytes(rows[r][x * 4] and 1 for x in range(0, 16, 2)) for r in range(0, 16, 2)]
 
 
-def field(world, cx, cy, name_at):
+def field(world, cx, cy, name_at, liq=("water", "deep")):
     """Adım adım hesap (üretici): son değer (uzaklık baytları, karo dokusu baytları) ya da su yoksa None."""
     x0, y0 = cx * CHUNK - 1, cy * CHUNK - 1
     names = {}
     water = land = False
+    _is_water = liq.__contains__
     for ty in range(y0 - 1, y0 + M + 1):
         for tx in range(x0 - 1, x0 + M + 1):
             n = names[(tx, ty)] = name_at(tx, ty)
@@ -158,7 +175,7 @@ def field(world, cx, cy, name_at):
         return
     grid = []
     for ly in range(M):
-        cells = [_tile_mask(names, x0 + lx, y0 + ly) for lx in range(M)]
+        cells = [_tile_mask(names, x0 + lx, y0 + ly, _is_water) for lx in range(M)]
         for r in range(8):
             row = bytearray()
             for c in cells:
@@ -250,7 +267,7 @@ def field(world, cx, cy, name_at):
     for (tx, ty), n in names.items():
         if _is_water(n):
             continue
-        f = 0.0 if n not in TB.BLEND_PRIO else (OTHER_REACH if under else SAND_LIKE.get(n, OTHER_REACH))
+        f = 0.0 if n not in TB.BLEND_PRIO else (1.0 if liq[0] != "water" else OTHER_REACH if under else SAND_LIKE.get(n, OTHER_REACH))
         if f and ter is not None:
             try:
                 if ter.h(tx, ty):
@@ -290,8 +307,9 @@ def _fx_tex(name):
 class WaveLayer:
     """Bir WorldView'in dalga katmanı."""
 
-    def __init__(self, view):
+    def __init__(self, view, kind="water"):
         self.view = view
+        self.liq, fs, self.period = KINDS[kind]
         self.data = {}              # chunk -> (uzaklık dokusu, karo dokusu) | False (su yok)
         self.jobs = {}
         self.stale = set()
@@ -302,7 +320,7 @@ class WaveLayer:
         self._open = None
         try:
             self.rc = RenderContext(use_parent_projection=True, use_parent_modelview=True)
-            self.rc.shader.fs = FRAG
+            self.rc.shader.fs = fs
             if not self.rc.shader.success:
                 raise ValueError("shader")
             self.noise, self.grain = _fx_tex("wave_noise"), _fx_tex("wave_grain")
@@ -344,7 +362,7 @@ class WaveLayer:
                 self.stale.discard(key)
                 w = world
                 job = self.jobs[key] = field(w, key[0], key[1],
-                                             lambda a, b: S._tile_name(w, a, b, w.tile_at(a, b)))
+                                             lambda a, b: S._tile_name(w, a, b, w.tile_at(a, b)), self.liq)
             for r in job:
                 if r is not None:
                     del self.jobs[key]
@@ -373,7 +391,7 @@ class WaveLayer:
         if not low:
             keys = [(cx, cy) for cy in range(cy0, cy1 + 1) for cx in range(cx0, cx1 + 1)]
             self.work(world, [k for k in keys if k in chunk_tex])
-            self.rc["u_t"] = float((t / PERIOD) % 1.0)
+            self.rc["u_t"] = float((t / self.period) % 1.0)
             self.rc["u_kl"] = 1.0 if pk == "klasik" else 0.0
             self.color.rgba = tint
             cs = CHUNK * TILE

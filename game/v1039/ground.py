@@ -101,8 +101,11 @@ def register():
 
 
 def terrain_of(world):
-    if world is None or getattr(world, "depth", 0):
+    if world is None:
         return None
+    if getattr(world, "depth", 0):                  # 1.0.0.4: mağaralarda da doğal yükseklik
+        from ..v1040.caveheight import of_layer
+        return of_layer(world)
     t = world.__dict__.get("terrain39")
     if t is None:
         t = world.__dict__["terrain39"] = Terrain(world)
@@ -112,10 +115,9 @@ def terrain_of(world):
 class GroundMixin:
     # ------------------------------------------------------------ yardımcılar
     def terrain(self):
-        surf = getattr(self, "surface", None) or self.world
         if getattr(self, "depth", 0):
-            return None
-        return terrain_of(surf)
+            return terrain_of(self.world)           # 1.0.0.4: bulunduğun yeraltı katmanı
+        return terrain_of(getattr(self, "surface", None) or self.world)
 
     def busy39(self):
         """Araçta, binekte, teknede, olta atarken ya da hayaletken arazi eylemi yok (düğme aracın/binin işini yapar)."""
@@ -228,7 +230,7 @@ class GroundMixin:
         if level <= -3:
             w.set_tile(tx, ty, B.CAVE_FLOOR)
         elif level < t.natural(tx, ty):
-            w.set_tile(tx, ty, B.DIRT_FLOOR)
+            w.set_tile(tx, ty, B.CAVE_FLOOR if getattr(self, "depth", 0) >= 2 else B.DIRT_FLOOR)
 
     # ------------------------------------------------------------ eylem: kaz / yükselt / kök / halat
     def terrain_action(self):
@@ -343,12 +345,18 @@ class GroundMixin:
         if not hasattr(self, "change_depth"):
             return False
         w = self.world
+        here = int(getattr(self, "depth", 0) or 0)
+        from ..underground import MAX_DEPTH
+        if here >= MAX_DEPTH:
+            self.msg("Daha derine inilemiyor.", 2)
+            self.player.action_cd = 0.6
+            return True
         if w.obj_at(tx, ty) is None:
             w.place("cave_hole", tx, ty)
         self.msg("Kaya delindi: alttaki mağaraya iniyorsun.", 3)
         self.sound("crumble")
         self.player.action_cd = 0.6
-        self.change_depth(1, tx, ty)
+        self.change_depth(here + 1, tx, ty)
         return True
 
     def _raise(self, tx, ty, it):
@@ -697,7 +705,7 @@ class GroundMixin:
         B = _tiles()
         p = self.player
         px, py = int(p.x // TILE), int(p.y // TILE)
-        rain = getattr(self.health, "rain", 0.0) or 0.0
+        rain = 0.0 if getattr(self, "depth", 0) else (getattr(self.health, "rain", 0.0) or 0.0)
         cells = set()
         for (x, y) in self._near_over(t, 24):
             if t.h(x, y) < t.natural(x, y) or "%d,%d" % (x, y) in water:
@@ -880,7 +888,7 @@ def install(Game):
 
     def _move(self, a, dt):
         w = self.game.world
-        t = w.__dict__.get("terrain39") if not getattr(w, "depth", 0) else None
+        t = w.__dict__.get("terrain39")
         if t is None or t.disabled:
             return orig_amove(self, a, dt)
         w._h39 = (t.h(int(a.x // TILE), int(a.y // TILE)), False, True)
@@ -997,12 +1005,19 @@ def _install_net():
     def _send_world_active_actor(self):
         orig_send(self)
         g = self.g
-        if getattr(g, "depth", 0) or not hasattr(g, "terrain_rows_since"):
+        if not hasattr(g, "terrain_rows_since"):
             return
-        rows, seq = g.terrain_rows_since(getattr(self, "_h39_seq", 0))
-        self._h39_seq = seq
-        if rows and self.conn:
-            self.conn.send({"t": "world", "chunks": {}, "tiles": [], "depth": 0, "removed": [], "h39": rows})
+        d = int(getattr(g, "depth", 0) or 0)            # 1.0.0.4: her katmanın kendi sırası
+        seqs = self.__dict__.setdefault("_h39_seqs", {})
+        rows, seq = g.terrain_rows_since(seqs.get(d, 0))
+        t = g.terrain()
+        flat = sorted(list(c) for c in t.flat) if t is not None and d not in seqs and t.flat else None
+        seqs[d] = seq
+        if (rows or flat) and self.conn:
+            m = {"t": "world", "chunks": {}, "tiles": [], "depth": d, "removed": [], "h39": rows}
+            if flat:
+                m["h39f"] = flat
+            self.conn.send(m)
 
     Host._send_world_active_actor = _send_world_active_actor
     orig_input = Host._input
@@ -1015,7 +1030,7 @@ def _install_net():
             return orig_input(self, m)
         with g.acting(a):
             t = g.terrain()
-            if t is None or t.disabled or getattr(g, "depth", 0) or a.state.get("boat") is not None or \
+            if t is None or t.disabled or a.state.get("boat") is not None or \
                     getattr(g, "veh", None) is not None or getattr(g, "mount", None) is not None:
                 return orig_input(self, m)
             tx0, ty0 = int(p.x // TILE), int(p.y // TILE)
@@ -1047,10 +1062,18 @@ def _install_net():
     def apply_world(self, m):
         orig_apply(self, m)
         rows = m.get("h39") if isinstance(m, dict) else None
-        if rows:
-            surf = getattr(self, "surface", None) or self.world
-            t = terrain_of(surf)
-            if t is not None:
+        flat = m.get("h39f") if isinstance(m, dict) else None
+        if rows or flat:
+            d = int(m.get("depth", 0) or 0)
+            if d != int(getattr(self, "depth", 0) or 0):
+                return
+            t = terrain_of(self.world if d else (getattr(self, "surface", None) or self.world))
+            if t is not None and flat:                  # eski kayıtta düz kalan bölümler
+                t.flat = {(int(c[0]), int(c[1])) for c in flat if isinstance(c, list) and len(c) == 2}
+                t.invalidate()
+                w = t.w
+                w.__dict__.setdefault("dirty_chunks", set()).update(w.chunks)
+            if t is not None and rows:
                 t.apply_remote(rows)
 
     ClientGame.apply_world = apply_world

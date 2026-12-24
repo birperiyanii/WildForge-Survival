@@ -167,5 +167,32 @@ def _biome(s):
     yield ("biyom_sonuc", b, 1.5)
 
 
+@scene("magara")
+def _cave(s):
+    st = {}
+
+    def a(d):
+        def f():
+            g = st["g"] = s.world("creative")
+            g.change_depth(d, 0, 0)
+            from game.v1039.ground import terrain_of
+            from game.world import BLOCKING_TILES
+            t, w, best = terrain_of(g.world), g.world, (0, 0, 0)
+            for x in range(-60, 61, 4):
+                for y in range(-60, 61, 4):
+                    if w.tile_at(x, y) in BLOCKING_TILES:
+                        continue
+                    c = [(i, j) for i in range(-8, 9, 2) for j in range(-5, 6, 2)
+                         if w.tile_at(x + i, y + j) not in BLOCKING_TILES]
+                    n = len(c) * 0.3 + len({t.h(x + i, y + j) for i, j in c}) * 12
+                    if n > best[0]:
+                        best = (n, x, y)
+            go(s, g, best[1:])
+            g.darkness = lambda: 0.0
+        return f
+    yield ("mag1", a(1), 12.0)
+    yield ("mag5", a(5), 12.0)
+
+
 if __name__ == "__main__":
     Shots().run()

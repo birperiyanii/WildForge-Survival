@@ -2,4 +2,5 @@
 
 
 def install(Game):
-    pass
+    from . import caveheight
+    caveheight.install(Game)

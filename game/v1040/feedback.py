@@ -28,6 +28,13 @@ def dig_target(g):
     if g.dead or g.build is not None or getattr(g, "ghost", False):
         return None
     it = g.selected_item()
+    if (not it or ITEMS.get(it, {}).get("tool") != "pickaxe") and hasattr(g, "kit_tile_need") and \
+            g.find_target_object() is None and not (it in RAISE_ITEMS):
+        t_ = g.terrain()
+        q = g.front_tile()
+        if t_ is not None and not t_.disabled and t_.h(*q) <= -2 and g.kit_tile_need() == "pickaxe" and \
+                g._kit_pick("pickaxe") is not None:           # ekipmandaki kazma taş katmanı kazar
+            return q[0], q[1], "dig", t_.h(*q)
     if not it:
         return None
     shovel = it in DIG_TOOLS_SHOVEL

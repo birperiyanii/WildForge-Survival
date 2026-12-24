@@ -10,5 +10,7 @@ def install(Game):
     oldmines.install(Game)
     from . import digloot
     digloot.install(Game)
+    from . import kitparity
+    kitparity.install(Game)
     from . import feedback
     feedback.install(Game)

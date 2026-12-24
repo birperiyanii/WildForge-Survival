@@ -207,6 +207,73 @@ class Fixes(unittest.TestCase):
         self.assertEqual(g.inventory.count("stone"), 3)
         self.assertEqual(g.world.drops, [])
 
+    # ---- ekipmandaki alet = eldeki alet
+    def _hits(self, g, x, y, tool, how, put, done, n=30):
+        from game.v1038_kit import KIT_INDEX
+        for i in (-1, 0, 1, 2):
+            for j in (-1, 0, 1):
+                o = g.world.obj_at(x + i, y + j)
+                if o:
+                    g.world.remove_object(o)
+        g.world.set_tile(x + 1, y, 23 if g.depth else 3)
+        g.terrain().over[(x + 1, y)] = 0
+        g._wall_hp.clear()
+        for i in range(len(g.inventory.slots)):
+            g.inventory.slots[i] = None
+        for i in range(len(g.kit.slots)):
+            g.kit.slots[i] = None
+        it = [{"pickaxe": "steel_pickaxe"}.get(tool, tool), 1, 9999]
+        if how == "hand":
+            g.inventory.slots[0] = it
+        else:
+            g.kit.slots[KIT_INDEX[tool]] = it
+        g.hotbar_index = 0
+        put(x + 1, y)
+        for k in range(n):
+            g.player.action_cd = 0
+            g.health.stamina = 100
+            g.player.health = 100
+            g.interact()
+            if done(x + 1, y):
+                return k + 1
+        return 0
+
+    def test_equipped_tool_breaks_everything_a_held_one_does(self):
+        from game import biomes as B
+        from game.nature import NATURE
+        from game.underground_play import SURFACE_ROCK
+        for depth in (0, 2):
+            g = Game(seed=5)
+            if depth:
+                g._enter_layer(depth, g.player.x, g.player.y)
+            g.animals.animals = []
+            x, y = flat(g)
+            w = g.world
+            for t in (B.CAVE_WALLS if depth else SURFACE_ROCK):
+                r = [self._hits(g, x, y, "pickaxe", h, lambda a, b: w.set_tile(a, b, t),
+                                lambda a, b: w.tile_at(a, b) != t) for h in ("hand", "kit")]
+                self.assertTrue(r[0] and r[0] == r[1], (depth, t, r))
+
+            def pit(a, b):
+                g.terrain().over[(a, b)] = -2
+            r = [self._hits(g, x, y, "pickaxe", h, pit, lambda a, b: g.terrain().h(a, b) == -3) for h in ("hand", "kit")]
+            self.assertTrue(r[0] and r[0] == r[1], ("taş katman", depth, r))
+            if depth:
+                continue
+            kinds = [k for k, v in NATURE.items() if v["type"] in ("tree", "log", "cactus", "rock", "ore")] + ["stump"]
+            for k in kinds:
+                tool = "axe" if k == "stump" or NATURE[k]["type"] in ("tree", "log", "cactus") else "pickaxe"
+                r = [self._hits(g, x, y, tool, h, lambda a, b: w.place(k, a, b),
+                                lambda a, b: (w.obj_at(a, b) or {}).get("kind") != k) for h in ("hand", "kit")]
+                self.assertTrue(r[0] and r[0] == r[1], (k, tool, r))
+
+    def test_equipped_shovel_does_not_dig_plain_ground(self):
+        g = Game(seed=5)
+        x, y = flat(g)
+        g.animals.animals = []
+        self.assertEqual(self._hits(g, x, y, "shovel", "kit", lambda a, b: None,
+                                    lambda a, b: g.terrain().h(a, b) != 0, 6), 0)
+
 
 if __name__ == "__main__":
     unittest.main()

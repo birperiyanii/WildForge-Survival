@@ -236,6 +236,11 @@ def target_line(g):
             c_, ok_ = g.repair_cost(k)
             return "%s  ·  [color=%s]%s[/color]" % (nm, "a8f0a0" if ok_ or g.rules.get("creative") else "ff9a88",
                                                     " + ".join("%d %s" % (n_, ITEMS[i_]["name"]) for i_, n_ in c_.items()))
+        if nm and k.startswith("ore_") and hasattr(g, "best_pickaxe_tier"):       # 1.0.0.4: yetmeyen kazma açıkça yazar
+            from game.ores import ORES, KIND_ORE, TIER_NAMES
+            nd = ORES.get(KIND_ORE.get(k), {}).get("tier", 1)
+            if g.best_pickaxe_tier() < nd and not g.rules.get("creative"):
+                return "%s  ·  [color=ff9a88]En az %s gerekli[/color]" % (nm, TIER_NAMES[nd])
         if nm:
             hp = ob.get("hp")
             tool = tool_hint(k, spec)

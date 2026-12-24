@@ -145,6 +145,8 @@ TILE_NAMES.update({MANA_POOL: "mana_pool", ENERGY_POOL: "energy_pool", SATIETY_P
                    SHADOW_POOL: "shadow_pool"})
 MAP_COLORS.update({MANA_POOL: (150, 90, 220), ENERGY_POOL: (236, 200, 60), SATIETY_POOL: (236, 130, 180),
                    SHADOW_POOL: (30, 30, 40)})
+TILE_NAMES[57] = "powder_snow"                      # 1.0.0.4 Tozlu Kar (game/v1040/powder.py)
+MAP_COLORS[57] = (246, 250, 255)
 
 
 def _recolor(rows, fn):

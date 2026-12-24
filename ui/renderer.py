@@ -212,6 +212,7 @@ class WorldView(Widget):
                     stale.discard(key)
                     built += 1
                 if tex is not None:
+                    self._trgba40 = trgba
                     tp.draw(tex, cx * cs, cy * cs, cs, cs, trgba)
                 else:
                     tp.draw(self.sprites.white, cx * cs, cy * cs, cs, cs, (0.3, 0.45, 0.25, 1))
@@ -1096,6 +1097,12 @@ class WorldView(Widget):
         lift = 0
         if a.state in ("sleep", "rest", "sit", "ko") and not moving:
             lift = 2                                       # yatıyor: biraz alçak
+        from .v1040_powder import sink_px, cover            # 1.0.0.4 Tozlu Kar: canlı boyuna göre batar
+        snk = sink_px(self.game.world, a.x, a.y, tex.height * PS * sc / self._dk(tex))
+        if snk:
+            self._put(pool, tex, a.x, a.y - a.radius * sc - 3 - snk, rgba, flip=a.face_left, scale=sc)
+            cover(self, pool, a.x, a.y - a.radius * sc - 3, tex.width * PS * sc / self._dk(tex) / 2 + 4, snk)
+            rgba = (1, 1, 1, 0)
         self._put(pool, tex, a.x, a.y - a.radius * sc - 3 - lift, rgba, flip=a.face_left, scale=sc)
         top = a.y - a.radius * sc - 3 + tex.height * PS * sc / self._dk(tex)
         if a.state == "sleep" or (pet and pet.get("ko")):
@@ -1155,15 +1162,21 @@ class WorldView(Widget):
             from game.v1039.ground import terrain_of
             track_remote(p, terrain_of(self.game.world), 1 / 30.0)
         dy, lean = step_pose(p)
-        if not dy and not lean:
+        from .v1040_powder import sink_px, cover            # 1.0.0.4 Tozlu Kar: dizine kadar batar
+        ride = not remote and (self.game.boat is not None or getattr(self.game, "veh", None) is not None or
+                               self.game.mount is not None or getattr(self.game, "fly", False))
+        s = 0 if ride else sink_px(self.game.world, p.x, p.y, 48)
+        if not dy and not lean and not s:
             return self._draw_player0(pool, p, remote)
         x, y = p.x, p.y
         fx, fy = p.facing
-        p.x, p.y = x + fx * lean, y + dy + fy * lean * 0.5
+        p.x, p.y = x + fx * lean, y + dy + fy * lean * 0.5 - s
         try:
             return self._draw_player0(pool, p, remote)
         finally:
             p.x, p.y = x, y
+            if s:
+                cover(self, pool, x, y - p.radius - 2, 22, s)
 
     def _draw_player0(self, pool, p, remote=False):
         f = (1 + int(p.anim) % 2) if p.moving else 0

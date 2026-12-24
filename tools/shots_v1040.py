@@ -463,5 +463,33 @@ def _tp(s):
     yield ("isin_varis", go, 0.25)
 
 
+@scene("tozlu")
+def _powder(s):
+    s.goto("menu")
+    g = s.world(seed=5)
+    from game.entities import Animal
+    X, Y = -1126, -1608
+
+    def go():
+        g.player.x, g.player.y = (X + 0.5) * 32, (Y + 0.5) * 32
+        g.world.ensure_chunks(g.player.x, g.player.y, 2, 3, budget=99)
+        g.animals.animals = []
+        for i, (k, dx, dy) in enumerate((("reindeer", 3, 1), ("snow_hare", 1.6, -1.4), ("wolf", -3, 1), ("bear", 4, -1.6),
+                                         ("arctic_fox", -2, -1.6))):
+            for j in (-1, 0, 1):
+                for q in (-1, 0, 1):
+                    o = g.world.obj_at(X + int(dx) + j, Y + int(dy) + q)
+                    if o:
+                        g.world.remove_object(o)
+            a = Animal(k, g.player.x + dx * 32, g.player.y + dy * 32, g.rng)
+            a.keep = a.trust = True
+            a.age = "adult"
+            a.sleep = False
+            g.animals.animals.append(a)
+        g.messages.clear()
+    yield (None, go, 3.0)
+    yield ("tozlu", lambda: g.messages.clear(), 0.3)
+
+
 if __name__ == "__main__":
     Shots().run()

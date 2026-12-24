@@ -33,7 +33,7 @@ def register():
 def raise_tiles():
     from .. import biomes as B
     from ..v1039 import cavebiomes as CB
-    return {"snow": B.SNOW, "salt": CB.SALT_FLOOR, "rust_dirt": CB.RUST_FLOOR, "shadow_dirt": CB.SHADOW_FLOOR,
+    return {"powder_snow": 57, "snow": B.SNOW, "salt": CB.SALT_FLOOR, "rust_dirt": CB.RUST_FLOOR, "shadow_dirt": CB.SHADOW_FLOOR,
             "stardust": CB.STAR_FLOOR}
 
 
@@ -45,7 +45,7 @@ def ground_items():
          B.ASH: ("sand", "ash"), B.MOSS: ("soil", "moss"), B.ROCKY: ("stone", "gravel"),
          B.CRYSTAL_FLOOR: ("stone", "crystal_shard"), CB.BONE_FLOOR: ("sand", "bone"), CB.ROOT_FLOOR: ("soil", "root"),
          CB.COAL_FLOOR: ("stone", "coal"), CB.OBSIDIAN_FLOOR: ("stone", "obsidian"),
-         B.SNOW: ("sand", "snow"), CB.SALT_FLOOR: ("sand", "salt"), CB.RUST_FLOOR: ("soil", "rust_dirt"),
+         B.SNOW: ("sand", "snow"), 57: ("sand", "powder_snow"), CB.SALT_FLOOR: ("sand", "salt"), CB.RUST_FLOOR: ("soil", "rust_dirt"),
          CB.SHADOW_FLOOR: ("soil", "shadow_dirt"), CB.STAR_FLOOR: ("sand", "stardust")}
     for t in (B.BASALT, B.BASALT_PATH, B.CAVE_FLOOR, B.DEEP_FLOOR, B.GAS_FLOOR, B.CRACKED, B.ANCIENT_FLOOR,
               CB.MIST_FLOOR):
@@ -65,7 +65,7 @@ def install(Game):
         fill = ex.setdefault("fill", {}).get(key)
         if fill and level > self.terrain().natural(tx, ty) and fill[-1] in ITEMS:
             it = fill[-1]
-            return {"sand": "sand", "clay": "clay", "stone": "stone", "gravel": "clay", "snow": "sand", "salt": "sand",
+            return {"sand": "sand", "clay": "clay", "stone": "stone", "gravel": "clay", "snow": "sand", "powder_snow": "sand", "salt": "sand",
                     "stardust": "sand"}.get(it, "soil"), it
         if level >= 0:
             orig = ex["orig"].get(key)

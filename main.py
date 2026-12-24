@@ -1595,6 +1595,8 @@ class WildForgeApp(App):
         _bio_ui()                                   # 1.0.0.4: Yaratıcı'da biyomu parmakla alan seçerek yerleştirme
         from ui.v1040_walls import install as _wl_ui
         _wl_ui()                                    # 1.0.0.4: mağara duvarı ve moloz her zeminde belli olur
+        from ui.v1040_powder import install as _pw_ui
+        _pw_ui()
         from ui.v1040_waves import install as _wv_ui
         _wv_ui()                                    # 1.0.0.4: suyun kıyıda turkuaz, açıkta koyu mavi tonları
         self.sprites = Sprites(self.settings.get("texture_pack", "dogal"))

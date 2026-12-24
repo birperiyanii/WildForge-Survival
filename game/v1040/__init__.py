@@ -2,6 +2,8 @@
 
 
 def install(Game):
+    from . import powder
+    powder.install()
     from . import caveheight
     caveheight.install(Game)
     from . import speeds

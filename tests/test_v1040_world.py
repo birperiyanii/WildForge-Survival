@@ -133,7 +133,7 @@ class GroundItems(unittest.TestCase):
                 g.player.action_cd = 0
                 g.interact()
                 self.assertEqual((g.terrain().h(x, y), g.world.tile_at(x, y)), (want, tile), item)
-            self.assertEqual(ITEMS[item]["name"], NEW[item][0])
+            self.assertEqual(ITEMS[item]["name"], NEW.get(item, ("Tozlu Kar",))[0])
             g.inventory.slots[0] = ["shovel", 1, 999]
             for _ in range(12):
                 g.player.action_cd = 0

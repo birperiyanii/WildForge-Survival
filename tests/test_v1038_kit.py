@@ -26,7 +26,7 @@ class Kit38(unittest.TestCase):
         self.assertEqual([n for _, n in K.KIT[:9]], ["Balta", "Kazma", "Kürek", "Olta", "Kılıç", "Yay", "Mızrak",
                                                      "Orak", "Çekiç"])
         self.assertEqual([n for _, n in K.KIT[9:]], ["Yemek", "Su", "Bandaj", "Bandaj", "Sikke", "Asa", "Cephane",
-                                                     "Cephane", "Cephane"])
+                                                     "Cephane", "Işık"])     # v1.0.0.3.9: son yuva Işık
 
     def test_accepts(self):
         self.assertTrue(K.accepts("axe", "axe"))

@@ -36,3 +36,5 @@ def install(Game):
     mines.install(Game)
     from . import creatures
     creatures.install(Game)
+    from . import fixes
+    fixes.install(Game)

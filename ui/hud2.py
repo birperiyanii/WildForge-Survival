@@ -238,21 +238,27 @@ class StatIcons(Widget):
         with self.canvas.before:
             air = q.get("air")
             rows_ = list(self.ROWS) + (["air"] if air is not None else [])
+            # v1.0.0.3.9 (kullanıcı: "nefes balonu gelince arayüz boyutlandırma kötü görünüyor"): hava satırı
+            # gelince öteki göstergeler küçülmez; boyut hep hava satırı yokmuş gibi hesaplanır, satır alta eklenir.
+            base = len(self.ROWS) + 1
+            self.extra_h = 0.0
             if style in (4, 6):
                 keys = rows_ + ["temp"]
                 vals = {k: q[k] / 20.0 for k in rows_}
                 vals["temp"] = tv
-                gh = min(self.height * 0.8, self.width / len(keys) * (2.4 if style == 4 else 1.0))
+                gh = min(self.height * 0.8, self.width / base * (2.4 if style == 4 else 1.0))
                 gy = self.top - gh
-                draw_group(keys, style, vals, {"temp": tcol}, self.x, gy, self.width, gh)
+                gw = self.width * len(keys) / float(base)
+                draw_group(keys, style, vals, {"temp": tcol}, self.x, gy, gw, gh)
                 lx, ly, ls = self.x, gy - self.height * 0.16, self.height * 0.14
             else:
-                rows = len(rows_) + 1
-                rh = self.height / rows
+                rh = self.height / base
                 s = min(rh * 0.92, self.width / 10.6)
                 for r, key in enumerate(rows_):            # hava satırı göstergelerin altına eklenir
                     y = self.top - (r + 1) * rh + (rh - s) / 2
                     draw_row(key, style, q[key] / 20.0, self.x, y, s * 10.6, s)
+                if air is not None:
+                    self.extra_h = rh
                 y = self.top - (len(rows_) + 1) * rh + (rh - s) / 2
                 end = draw_row("temp", 1 if style == 3 else style, tv, self.x, y, s * 7.8, s, col=tcol)
                 lx, ly, ls = end + dp(6), y - s * 0.1, s

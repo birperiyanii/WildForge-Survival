@@ -20,7 +20,7 @@ class Shots(S.V1038Shots):
         pk = os.environ.get("WF_PACK") or "yenitarz"
 
         def new_world():
-            g = main.Game(seed=12345, name="Biyom", mode="creative")
+            g = main.Game(seed=12345, name="Biyom", mode=("survival" if os.environ.get("WF_BREATH") else "creative"))
             gs.start(g, None)
             self.sm.current = "game"
             st["g"] = g
@@ -63,6 +63,52 @@ class Shots(S.V1038Shots):
             g.time = 0.45
             g.messages.clear()
         yield (None, new_world, 3.0)
+        if os.environ.get("WF_BREATH"):
+            def breath(v):
+                def f():
+                    g = st["g"]
+                    g.rules["creative"] = False
+                    g.tutorial.step = 99
+                    g.messages.clear()
+                    g.time = 0.45
+                    g.player.breath = v
+                    g._breath_tick = lambda *a: None
+                return f
+            yield ("nefes_yok_" + os.environ["WF_BREATH"], breath(100.0), 2.0)
+            yield ("nefes_var_" + os.environ["WF_BREATH"], breath(55.0), 2.0)
+            return
+        if os.environ.get("WF_LAKE"):
+            def to_lake():
+                from game.biomes import WATER
+                g = st["g"]
+                w = g.surface
+                sx, sy = w.spawn_tile
+                best = None
+                for r in range(4, 260, 2):
+                    for dx in range(-r, r + 1, 2):
+                        for dy in (-r, r):
+                            for a, b in ((dx, dy), (dy, dx)):
+                                x, y = sx + a, sy + b
+                                if w.gen_tile(x, y) == WATER and w.biome_at(x, y) in ("green_forest", "dense_forest"):
+                                    n = sum(1 for i in range(-4, 5) for j in range(-4, 5) if w.gen_tile(x + i, y + j) == WATER)
+                                    if 12 <= n <= 45:
+                                        best = (x, y)
+                                        break
+                            if best:
+                                break
+                        if best:
+                            break
+                    if best:
+                        break
+                best = (int(os.environ.get("WF_LX", best[0] if best else 0)), int(os.environ.get("WF_LY", best[1] if best else 0)))
+                if best:
+                    g.player.x, g.player.y = (best[0] + 3.5) * 32, (best[1] + 0.5) * 32
+                    w.ensure_chunks(g.player.x, g.player.y, 3, 5, budget=999)
+                g.time = 0.45
+                g.messages.clear()
+                g.tutorial.step = 99
+            yield ("lake_%s%s" % (pk, os.environ.get("WF_LAKE")), to_lake, 3.0)
+            return
         for bid in ("mushroom_forest", "waterfall_valley"):
             yield ("%s_%s" % (bid, pk), to_biome(bid), 3.0)
         yield ("mushroom_caverns_%s" % pk, to_mush_caves, 3.0)

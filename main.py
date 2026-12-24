@@ -264,7 +264,26 @@ class GameScreen(Screen):
         self.fps_lbl.pos = (W / 2 - dp(40), H - dp(20))
         self.apply_layout(self.layout)
 
+    def _cond_air_shift(self):
+        """v1.0.0.3.9: hava satırı göstergelerin altına eklenince hemen altındaki sağlık durumu düğmesi bir satır
+        aşağı kayar, hava bitince yerine döner (göstergeler küçülmez)."""
+        st, cb = self.stats, self.cond_btn
+        want = 0.0
+        ex = getattr(st, "extra_h", 0.0)
+        cur = getattr(self, "_cond_air_dy", 0.0)
+        if ex > 0 and cb.opacity > 0 and cb.x < st.right and cb.right > st.x:
+            top = cb.top + cur
+            if st.y - ex - dp(2) < top <= st.y + dp(40):
+                want = ex
+        if abs(want - cur) > 0.5:
+            d = want - cur
+            cb.y -= d
+            if self.cond_min_btn.opacity > 0:
+                self.cond_min_btn.y -= d
+            self._cond_air_dy = want
+
     def apply_layout(self, lay):
+        self._cond_air_dy = 0.0
         W, H = self.root.size
         if W < 10:
             return
@@ -1090,6 +1109,7 @@ class GameScreen(Screen):
     def _update_hud(self):
         g = self.game
         self.stats.set(g.player, g.health)
+        self._cond_air_shift()
         self.hud1035.update(g)
         has_pets = bool(g.all_pets()) if hasattr(g, "all_pets") else False
         if has_pets != getattr(self, "_pets_vis", None):

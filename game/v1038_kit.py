@@ -16,8 +16,9 @@ KIT = (
     ("axe", "Balta"), ("pickaxe", "Kazma"), ("shovel", "Kürek"), ("rod", "Olta"), ("sword", "Kılıç"),
     ("bow", "Yay"), ("spear", "Mızrak"), ("sickle", "Orak"), ("hammer", "Çekiç"),
     ("food", "Yemek"), ("water", "Su"), ("bandage1", "Bandaj"), ("bandage2", "Bandaj"), ("coin", "Sikke"),
-    ("staff", "Asa"), ("ammo1", "Cephane"), ("ammo2", "Cephane"), ("ammo3", "Cephane"),
+    ("staff", "Asa"), ("ammo1", "Cephane"), ("ammo2", "Cephane"), ("light", "Işık"),
 )
+# v1.0.0.3.9 (kullanıcı: "3 tane cephane var bir tanesi meşale veya fener konumlandırılabilecek"): son yuva Işık
 KIT_KEYS = tuple(k for k, _ in KIT)
 KIT_NAMES = dict(KIT)
 KIT_INDEX = {k: i for i, k in enumerate(KIT_KEYS)}
@@ -35,6 +36,8 @@ def kind_of(it):
     if not d:
         return None
     cat, sub, tool, use = d.get("cat"), d.get("sub"), d.get("tool"), d.get("use")
+    if tool == "light":
+        return "light"                                   # v1.0.0.3.9 meşale / fener
     if tool == "axe":
         return "axe"
     if tool == "pickaxe":
@@ -80,13 +83,39 @@ class KitMixin:
         self.kit = Inventory(len(KIT_KEYS))
         if data:
             self.kit.load_list(list(data) + [None] * (len(KIT_KEYS) - len(data)))
+            self._kit_fix_old()
         self._kit_link()
         self._kit_t = 0.0
+
+    def _kit_fix_old(self):
+        """v1.0.0.3.9: eski kayıtta 3. cephane yuvasındaki eşya (artık Işık yuvası) boş cephane yuvasına ya da çantaya."""
+        i = KIT_INDEX["light"]
+        s = self.kit.slots[i]
+        if not s or accepts("light", s[0]):
+            return
+        self.kit.slots[i] = None
+        for k in ("ammo1", "ammo2"):
+            j = KIT_INDEX[k]
+            t = self.kit.slots[j]
+            if t is None and accepts(k, s[0]):
+                self.kit.slots[j] = s
+                return
+            if t and t[0] == s[0] and len(t) < 3 and len(s) < 3:
+                t[1] += s[1]
+                return
+        self._kit_spill = getattr(self, "_kit_spill", []) + [s]
 
     def _kit_link(self):
         inv = getattr(self, "inventory", None)
         if inv is not None and getattr(inv, "kit", None) is not self.kit:
             inv.kit = self.kit
+        spill = getattr(self, "_kit_spill", None)
+        if inv is not None and spill:
+            self._kit_spill = []
+            for s in spill:
+                left = inv.add(s[0], s[1], s[2] if len(s) > 2 else None, s[3] if len(s) > 3 else None)
+                if left:
+                    self._kit_spill.append([s[0], left] + list(s[2:]))
 
     def kit_get(self, key):
         return self.kit.slots[KIT_INDEX[key]]

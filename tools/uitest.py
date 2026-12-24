@@ -1244,7 +1244,7 @@ class Tester(main.WildForgeApp):
                 pan.refresh()
             self.ok("Envanter: 9×4 ızgara + 9 hızlı erişim + 9×2 Alet ve İhtiyaç yuvası (v1.0.0.3.8)",
                     len(pan.slots) == 45 and pan.grid.cols == 9 and len(pan.eq_slots) == 18 and
-                    "kit:axe" in pan.eq_slots and "kit:ammo3" in pan.eq_slots)
+                    "kit:axe" in pan.eq_slots and "kit:light" in pan.eq_slots)
             try:
                 Window.screenshot(name=os.path.join(OUT, "inventory%s.png" % TAG))
             except Exception:

@@ -232,6 +232,10 @@ def target_line(g):
         if nm:
             hp = ob.get("hp")
             tool = tool_hint(k, spec)
+            # v1.0.0.3.9 (kullanıcı: "elle toplanır uyarısı verip yapmıyor"): meyvesi alınmış çalı toplanamaz
+            if tool == "Elle toplanır" and ob.get("state") == "bare" and \
+                    (k in ("bush", "fruit_bush", "winter_bush") or spec.get("type") == "bush"):
+                tool = "Yeniden meyve vermesini bekle"
             return nm + (("  ·  %d" % hp) if isinstance(hp, (int, float)) and hp > 0 and k in NATURE else "") + \
                 (("  ·  [color=ffd27a]%s[/color]" % tool) if tool else "")
     # v1.0.0.3.5: önündeki karo blok gibi duran kaya ise adı ve neyle kırıldığı görünür

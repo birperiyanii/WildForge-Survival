@@ -255,8 +255,9 @@ class Fixes(unittest.TestCase):
                 self.assertTrue(r[0] and r[0] == r[1], (depth, t, r))
 
             def pit(a, b):
-                g.terrain().over[(a, b)] = -2
-            r = [self._hits(g, x, y, "pickaxe", h, pit, lambda a, b: g.terrain().h(a, b) == -3) for h in ("hand", "kit")]
+                g.terrain().over[(a, b)] = lv
+            lv = min(-2, g.terrain().natural(x + 1, y) - 1)
+            r = [self._hits(g, x, y, "pickaxe", h, pit, lambda a, b: g.terrain().h(a, b) == lv - 1) for h in ("hand", "kit")]
             self.assertTrue(r[0] and r[0] == r[1], ("taş katman", depth, r))
             if depth:
                 continue

@@ -1,6 +1,8 @@
 """1.0.0.3.9 yüksekliğin dünyada çizimi (onaylı örnek v1.0.0.3.9/yukseklik-ornek/, ui/v1039_height.py)."""
 import os
 import unittest
+import importlib.util as _ilu
+HAS_KIVY = _ilu.find_spec("kivy") is not None     # CI'nin test işinde Kivy yok: çizim testleri orada atlanır
 
 os.environ.setdefault("KIVY_NO_ARGS", "1")
 os.environ.setdefault("KIVY_NO_CONSOLELOG", "1")
@@ -61,12 +63,14 @@ def setup(seed=7):
 
 
 class HeightRender(unittest.TestCase):
+    @unittest.skipUnless(HAS_KIVY, "Kivy yok")
     def test_flat_chunk_unchanged(self):
         g, t, cx, cy = setup()
         for pack in ("yenitarz", "klasik"):
             base, out = build(g, cx, cy, pack)
             self.assertEqual(bytes(base), bytes(out))
 
+    @unittest.skipUnless(HAS_KIVY, "Kivy yok")
     def test_two_level_wall_face_on_south_side(self):
         from ui.v1039_height import _yeni_row, _klasik_row, OUTL, LEV
         g, t, cx, cy = setup()
@@ -100,6 +104,7 @@ class HeightRender(unittest.TestCase):
             e_out = tile_rows(out, cx, cy, tx + 1, ty)
             self.assertLess(sum(e_out[8][4:8]), sum(e_base[8][4:8]))
 
+    @unittest.skipUnless(HAS_KIVY, "Kivy yok")
     def test_dug_pit_face_inside_pit_top(self):
         from ui.v1039_height import _yeni_row, LEV, OUTL
         g, t, cx, cy = setup()
@@ -119,6 +124,7 @@ class HeightRender(unittest.TestCase):
         b = tile_rows(base, cx, cy, tx, ty)
         self.assertLess(sum(rows[2][8:12]), sum(b[2][8:12]))
 
+    @unittest.skipUnless(HAS_KIVY, "Kivy yok")
     def test_chunk_edge_neighbour(self):
         from ui.v1039_height import _yeni_row, LEV, OUTL
         g, t, cx, cy = setup()
@@ -142,6 +148,7 @@ class HeightRender(unittest.TestCase):
         above_b = tile_rows(base3, cx, cy, tx2, ty2 - 1)
         self.assertLess(sum(below[TPX - 1][16:24]), sum(above_b[TPX - 1][16:24]))
 
+    @unittest.skipUnless(HAS_KIVY, "Kivy yok")
     def test_one_level_natural_step_is_soft(self):
         from ui.v1039_height import OUTL
         g, t, cx, cy = setup()
@@ -153,6 +160,7 @@ class HeightRender(unittest.TestCase):
         self.assertNotIn(bytes(OUTL + (255,)) * 2, b"".join(rows))
         self.assertLess(sum(rows[1]), sum(b[1]))     # alt satırlar koyulaşmış zemin
 
+    @unittest.skipUnless(HAS_KIVY, "Kivy yok")
     def test_other_resolutions(self):
         from ui.v1039_height import stamp
         g, t, cx, cy = setup()

@@ -1,5 +1,7 @@
 """1.0.0.3.9 cihaz notu düzeltmeleri."""
 import unittest
+import importlib.util as _ilu
+HAS_KIVY = _ilu.find_spec("kivy") is not None     # CI'nin test işinde Kivy yok
 
 from game.game_state import Game
 from game import biomes as B
@@ -69,6 +71,7 @@ class Fixes(unittest.TestCase):
         self.assertIsNone(g.kit.slots[K.KIT_INDEX["light"]])
         self.assertEqual(g.kit.slots[K.KIT_INDEX["ammo1"]], ["arrow", 12])
 
+    @unittest.skipUnless(HAS_KIVY, "Kivy yok")
     def test_bare_bush_hint(self):
         import ui.hud_v1035 as H
         self.assertEqual(H.tool_hint("bush", {}), "Elle toplanır")

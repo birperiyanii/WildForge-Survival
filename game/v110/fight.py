@@ -1255,17 +1255,17 @@ class CombatV110Mixin:
                 tst.apply(sid, power, dur, cc_mult=0.5 if getattr(tgt, "is_boss", False) else 1.0)
             if "aoe" in info:
                 r_, amt, dt_ = info["aoe"]
-                for o in self._hostiles(tgt.x, tgt.y, r_):
+                for o in self.foes24(tgt.x, tgt.y, r_):
                     if o is not tgt:
                         self.deal_raw(o, amt * 0.5, dt_)
             if "cloud" in info:
                 r_, sid, dur = info["cloud"]
-                for o in self._hostiles(tgt.x, tgt.y, r_):
+                for o in self.foes24(tgt.x, tgt.y, r_):
                     S.of(o).apply(sid, None, dur)
             if "spread" in info:
                 need, el, amt = info["spread"]
                 n = 0
-                for o in self._hostiles(tgt.x, tgt.y, CB.SPREAD_R):
+                for o in self.foes24(tgt.x, tgt.y, CB.SPREAD_R):
                     if o is tgt or n >= CB.SPREAD_N:
                         continue
                     if S.of(o).has(need):

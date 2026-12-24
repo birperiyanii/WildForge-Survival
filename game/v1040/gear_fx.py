@@ -993,7 +993,8 @@ def install(Game):
         if e is None:
             return
         luck = 1 + 2 * self.stat("luck")
-        ch = {"sight": 0.55, "hurt": 0.4, "never": 0.16}[temper.mode(a)] * luck
+        m = temper.mode(a) if hasattr(a, "spec") else "hurt"
+        ch = {"sight": 0.55, "hurt": 0.4, "never": 0.16}[m] * luck
         if self.rng.random() < ch:
             self.drop_items({e: 2 if self.rng.random() < 0.2 * luck else 1}, a.x, a.y)
     Game._loot_animal = _loot_animal

@@ -387,6 +387,9 @@ class MiniMap(ButtonBehavior, Widget):
         for a in g.animals.animals:
             if a.alive and getattr(a, "spec", {}).get("ai") in ("hunter", "predator"):
                 dot(int(a.x // 32), int(a.y // 32), (220, 50, 40))
+        from ui.v1040_gear import map_dots
+        for tx, ty, c in map_dots(g):
+            dot(tx, ty, c)
         for b in getattr(g, "bosses", []):
             dot(int(b.x // 32), int(b.y // 32), (255, 30, 200))
         for rp in getattr(g, "remote_players", {}).values():

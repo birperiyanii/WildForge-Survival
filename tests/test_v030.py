@@ -527,6 +527,7 @@ class TestCombat(unittest.TestCase):
         g = clear_game()
         p = g.player
         bear = Animal("bear", p.x + 34, p.y, g.rng)
+        bear.grudge, bear.angry = 30.0, 30.0                          # 1.0.0.4: gerçek hayvan ancak vurulunca saldırır
         g.animals.animals = [bear]
         h0 = p.health
         g.update(0.05)
@@ -547,7 +548,7 @@ class TestCombat(unittest.TestCase):
         g3 = clear_game()
         p3 = g3.player
         boar = Animal("boar", p3.x + 100, p3.y, g3.rng)
-        boar.angry = 10
+        boar.angry = boar.grudge = 10
         g3.animals.animals = [boar]
         g3.update(0.05)
         self.assertGreater(boar.charge, 0)                            # hücum

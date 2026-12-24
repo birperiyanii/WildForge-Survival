@@ -564,5 +564,72 @@ def _storms(s):
     yield ("kum_birikintisi", lambda: g.messages.clear(), 0.5)
 
 
+@scene("ekipman")
+def _gear(s):
+    """24 set ve silah üstte, saldırı animasyonları, büyü alanları, yardımcılar, eşya kartı."""
+    from game.net.session import RemoteAvatar
+    from game.v1040 import gear24 as D
+    from game.items import ITEMS
+    s.goto("menu")
+    g = s.world(seed=5)
+    p = g.player
+    px, py = int(p.x // 32), int(p.y // 32)
+    for i in range(-16, 17):
+        for j in range(-9, 10):
+            o = g.world.obj_at(px + i, py + j)
+            if o:
+                g.world.remove_object(o)
+            g.world.set_tile(px + i, py + j, 3)
+            g.terrain().over[(px + i, py + j)] = 0
+    g.animals.animals = []
+    g.animals._spawn_t = 1e9
+    gs = list(D.GEAR.values())
+    g.remote_players = {}
+
+    def crowd(dirs, atk, wi):
+        g.remote_players = {}
+        for i, gg in enumerate(gs):
+            a = RemoteAvatar("")
+            a.x = p.x + (i % 8 - 3.5) * 74
+            a.y = p.y + 118 - (i // 8) * 100
+            a.dir = dirs[i % len(dirs)]
+            a.facing = {"down": (0.0, -1.0), "up": (0.0, 1.0), "left": (-1.0, 0.0), "right": (1.0, 0.0)}[a.dir]
+            sid = gg["armor"]["id"]
+            a.equipment = {k: ["%s_%s" % (sid, q), 1, 100] for k, q in (("head", "helmet"), ("chest", "chest"), ("legs", "pants"))}
+            a.held = gg["weapons"][wi]["id"]
+            a.attack_anim = atk
+            g.remote_players[str(i)] = a
+        g.messages.clear()
+
+    yield ("ekipman_setler", lambda: crowd(("down", "right", "down", "left"), 0.0, 0), 1.0)
+    yield ("ekipman_saldiri1", lambda: crowd(("right", "left"), 0.10, 0), 0.4)
+    yield ("ekipman_saldiri2", lambda: crowd(("right", "left"), 0.10, 1), 0.4)
+    yield ("ekipman_saldiri3", lambda: crowd(("right", "left"), 0.10, 2), 0.4)
+
+    def magic():
+        g.remote_players = {}
+        from game.v1040.spells24 import MINIONS
+        g.g24 = None
+        g.st24()
+        for i, (e, sw, h) in enumerate((("fire", 0, 0), ("ice", 0, 0), ("wind", 60, 0), ("nature", 0, 5), ("toxin", 0, 0),
+                                        ("dark", 0, 0), ("light", 0, 0), ("arcane", 0, 0))):
+            g.zone24(p.x + (i % 4 - 1.5) * 175, p.y + (95 if i < 4 else -95), 66, 60.0, 0, e, None, swirl=sw, heal=h)
+        for i, k in enumerate(MINIONS):
+            g.g24["minions"].append({"k": k, "x": p.x + (i - 5) * 52, "y": p.y - 4, "t": 60.0, "cd": 99.0, "el": MINIONS[k]["el"],
+                                     "a": i * 2.0, "f": False, "hit": 0.0})
+    yield ("ekipman_buyu", magic, 0.6)
+
+    def card(iid):
+        from ui.itemcard import ItemDetailPanel
+        for k, q in (("head", "helmet"), ("chest", "chest"), ("legs", "pants")):
+            g.equipment[k] = ["magma_%s" % q, 1, 100]
+        from kivy.app import App
+        s.pan = ItemDetailPanel(App.get_running_app().game_screen, [iid, 1, ITEMS[iid].get("durability", 1), {}])
+        s.pan.open()
+    yield ("ekipman_kart1", lambda: card("magma_chest"), 1.0)
+    yield (None, lambda: s.pan.dismiss(), 0.6)
+    yield ("ekipman_kart2", lambda: card("volcano_heart"), 1.0)
+
+
 if __name__ == "__main__":
     Shots().run()

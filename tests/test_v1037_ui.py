@@ -58,7 +58,7 @@ class ThemeTests(unittest.TestCase):
         Game(seed=1)
         p = os.path.join(ROOT, "assets", "source", "item_icons_v1037.json")
         data = json.load(open(p, encoding="utf-8"))
-        staffs = [i for i, d in ITEMS.items() if d.get("sub") == "spell_staff"]
+        staffs = [i for i, d in ITEMS.items() if d.get("sub") == "spell_staff" and not i.startswith("spell24_")]
         self.assertEqual(len(staffs), 56)                     # 48 büyü asası + 8 Usta Asa
         for i in staffs:
             self.assertEqual(data.get(i), "paket+boya", i)

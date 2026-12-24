@@ -210,10 +210,23 @@ class Gear(unittest.TestCase):
 
     def test_status_and_reactions(self):
         g = self.g
+        r0 = g.rng.random
+        self.addCleanup(lambda: setattr(g.rng, "random", r0))
+        g.rng.random = lambda: 0.0
         for s in ("acid", "sleep", "soulweak"):
             t = foe(g)
             g.enemy_status(t, s, 1.0)
             self.assertTrue(S.of(t).has(s))
+        from game.v110 import combos as CB
+        for need, inc, rid, _l, _n, ef in CB.REACTIONS24:
+            t = foe(g)
+            S.of(t).apply(need, None, 5.0)
+            parts, ev = CB.react(t, S.of(t), {inc[0]: 10.0}, 1.0)
+            self.assertIn(rid, [q[0] for q in ev])
+            self.assertAlmostEqual(parts[inc[0]], 10.0 * ef.get("mult", 1.0))
+            g.enemy_status(t, need, 1.0)
+            g.deal24(t, 5, inc[0])
+        self.assertGreater(len(CB.describe()), 15)
         for e in ("earth", "wind", "spirit", "toxin", "arcane"):
             self.assertIn(e, E.TYPE_NAMES)
 

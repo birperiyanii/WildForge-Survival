@@ -63,11 +63,25 @@ def stats_of(slot):
     for k, nm in (("food", "Açlık"), ("water", "Susuzluk")):
         if d.get(k):
             out.append((k, nm, d[k], "+%d" % d[k], True))
+    from game.v1040.gear24_reg import OWNER
+    from game.v1040.gear_fx import prop_text, card24, COUNTS
+    own = it in OWNER                                          # 1.0.0.4 diyar ekipmanı: açık adlar ve etkileri
     for k, v in (d.get("props") or {}).items():
+        if own:
+            tx = prop_text(k, v)
+            i = max(tx.rfind("+"), tx.rfind(" -")) if any(ch.isdigit() for ch in tx) else len(tx)
+            out.append(("p_" + k, tx[:i].strip(), v, tx[i:].strip() or "var", True))
+            continue
         out.append(("p_" + k, TRAITS.get(k, {}).get("name", k), v, ("%%%d" % int(v * 100)) if isinstance(v, float) and v < 1
                     else "%s" % v, True))
     for k, v in (meta.get("tr") or {}).items():
         out.append(("t_" + k, "Nitelik: " + TRAITS.get(k, {}).get("name", k), v, "+%%%d" % int(v * 100), True))
+    if own:
+        from kivy.app import App
+        scr = getattr(App.get_running_app(), "game_screen", None)
+        for nm, tx in card24(it, getattr(scr, "game", None)):
+            if not (nm == "Etki" and d.get("props")):
+                out.append(("c_" + nm, nm, None, tx, True))
     if meta.get("lvl"):
         out.append(("lvl", "Geliştirme", meta["lvl"], "+%d" % meta["lvl"], True))
     return out
@@ -168,6 +182,10 @@ class ItemDetailPanel(ModalView):
         lb = Label(text=b, markup=True, color=color, font_size=sp(15), halign="left", valign="middle")
         for lbl in (la, lb):
             lbl.bind(size=lambda l, s: setattr(l, "text_size", s))
+        if len(a) > 17 and "[" not in a:
+            row.height = dp(46)
+        if len(b) > 46 and "[" not in b:                   # 1.0.0.4: uzun etki yazısı birkaç satıra iner
+            row.height = max(row.height, dp(30) + dp(19) * (len(b) // 46))
         row.add_widget(la)
         row.add_widget(lb)
         return row

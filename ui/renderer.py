@@ -413,6 +413,8 @@ class WorldView(Widget):
             if b.alive:
                 drawables.append((b.y - b.radius, 3, b))
         drawables.append((p.y - p.radius, 2, p))
+        if hasattr(g, "minions_view"):                              # 1.0.0.4: yardımcı canlılar
+            drawables += [(q["y"], 9, q) for q in g.minions_view()]
         for rp in getattr(g, "remote_players", {}).values():        # çok oyunculu: diğer oyuncu
             if rp.layer == getattr(g, "depth", 0):
                 drawables.append((rp.y - rp.radius, 4, rp))
@@ -437,6 +439,9 @@ class WorldView(Widget):
                 self._draw_npc(op, ent)
             elif kind == 7:
                 self._draw_crop(op, ent)
+            elif kind == 9:
+                from .v1040_gear import draw_minion
+                draw_minion(self, op, ent)
             elif kind == 8:
                 from .v1040_walls import pile_tex
                 self._put(op, pile_tex(sp, *ent), (ent[0] + 0.5) * TILE, ent[1] * TILE)
@@ -540,11 +545,15 @@ class WorldView(Widget):
             if getattr(a, "windup", 0) > 0:
                 rr = (a.radius + 22) if a.spec.get("style") == "heavy" else 72
                 xp.draw(circ, a.x - rr, a.y - rr, rr * 2, rr * 2, (1, 0.2, 0.1, 0.5 - a.windup * 0.4))
+        from .v1040_gear import draw_shot as _shot24, draw_over as _over24
         for pr in getattr(g, "projectiles", []):
+            if _shot24(self, xp, pr):                         # 1.0.0.4: ok, büyü, alan ve diyar silahları
+                continue
             tex = sp.tex.get("proj_" + pr["kind"]) or sp.tex.get("proj_rock")
             if tex is not None:
                 w_, h_ = tex.width * PS / self._dk(tex), tex.height * PS / self._dk(tex)
                 xp.draw(tex, pr["x"] - w_ / 2, pr["y"] - h_ / 2, w_, h_, (1, 1, 1, 1), flip=pr["vx"] < 0)
+        _over24(self, xp)
         for x, y, _, _, life, col in (g.particles if self.show_effects else ()):
             xp.draw(sp.white, x - 1.5, y - 1.5, 3, 3, (col[0], col[1], col[2], min(1, life * 3)))
         for kind, x, y, t, sc in (getattr(g, "fx_anims", ()) if self.show_effects else ()):  # kare animasyonlu efektler
@@ -1196,7 +1205,13 @@ class WorldView(Widget):
         from game.items import ITEMS as _IT
         held = it and (it in ("axe", "pickaxe", "club", "spear", "torch", "miner_lantern") or
                        _IT[it]["cat"] in ("weapon", "tool"))
-        tool_tex = self.sprites.icons.get(it) if held else None
+        from .v1040_gear import anim_of, draw_attack, armor_layer
+        an24 = anim_of(g, remote)                       # 1.0.0.4: diyar silahının kendi saldırı animasyonu
+        tool_tex = self.sprites.icons.get(it) if held and an24 is None else None
+        if not remote and getattr(g, "g24", None) and g.g24["stealth"] > 0:
+            rgba = (rgba[0], rgba[1], rgba[2], 0.42)    # gizlenen oyuncu saydam
+        if an24 is not None and p.dir == "up":
+            draw_attack(self, pool, p, an24)
         fx, fy = p.facing
         swing = 1.0 if p.action_cd > 0.15 else 0.0
         def tool():
@@ -1206,6 +1221,7 @@ class WorldView(Widget):
                 pool.draw(tool_tex, round(tx - 12), round(ty), 24, 24, (1, 1, 1, 1), flip=(p.dir == "left"))
         if p.dir == "up":
             tool()
+        lift24 = 0.0                                    # zırh katmanı gövdeyle birlikte yükselir / batar
         mnt = None if remote else (g.mounted_pet() if hasattr(g, "mounted_pet") else None)
         bt = None if remote else (g.boat_obj() if getattr(g, "boat", None) else None)
         if bt is not None:                     # v0.5.0 sal/tekne: araç altta, oyuncu içinde
@@ -1213,12 +1229,14 @@ class WorldView(Widget):
             bob = round(math.sin(g.play_time * 2.4) * 1.0) * PS
             self._put(pool, btex, p.x, p.y - 14 + bob, (1, 1, 1, 1), flip=(p.dir == "left"))
             self._draw_body(pool, p, f, tex, rgba, p.y - p.radius + 2 + bob, remote)
+            lift24 = 4 + bob
         elif mnt is not None:                    # v0.4.0 binek: hayvan altta, oyuncu üstünde
             mf = int(mnt.anim * 2) % 2 if p.moving else 0
             mt = self._animal_tex(mnt, mf)
             self._put(pool, mt, p.x, p.y - mnt.radius - 3, (1, 1, 1, 1), flip=(p.dir == "left"))
             p_lift = mt.height * PS * 0.55 / self._dk(mt)
             self._draw_body(pool, p, f, tex, rgba, p.y - p.radius - 2 + p_lift, remote)
+            lift24 = p_lift
         else:
             sink = 0.0
             li = None if remote else (g.liquid_here() if hasattr(g, "liquid_here") else None)
@@ -1227,11 +1245,15 @@ class WorldView(Widget):
                 if li[1] >= li[2]["swim_from"]:
                     sink += round(math.sin(g.play_time * 3.2)) * PS * 0.5
             self._draw_body(pool, p, f, tex, rgba, p.y - p.radius - 2 - sink, remote)
+            lift24 = -sink
         # v0.3.0: kuşanılan zırh karakterde görünür (miğfer, göğüslük, kalkan)
         eq = getattr(g, "equipment", {})
         show_armor = remote or getattr(g, "look", {}).get("armor", True)
-        for slot, lift in (("chest", 0), ("head", 0)) if show_armor else ():
+        by24 = p.y - p.radius - 2 + lift24
+        for slot, lift in (("legs", 0), ("chest", 0), ("head", 0)) if show_armor else ():
             it2 = eq.get(slot)
+            if it2 and armor_layer(self, pool, slot, it2, p, f, rgba, p.x, by24):
+                continue
             if it2:
                 mat = _IT[it2[0]].get("material", "leather")
                 ov = self.sprites.tex.get("ov_%s_%s" % (slot, mat))
@@ -1251,7 +1273,10 @@ class WorldView(Widget):
                 pool.draw(stex, round(p.x + ox - 9), round(p.y - 4 + (6 if g.blocking else 0)), 18, 18, (1, 1, 1, a_))
         if p.dir != "up":
             tool()
-        if getattr(g, "attack_anim", 0) > 0:          # vuruş yayı
+        if an24 is not None:
+            if p.dir != "up":
+                draw_attack(self, pool, p, an24)
+        elif getattr(g, "attack_anim", 0) > 0:          # vuruş yayı
             fr = min(5, int((1.0 - g.attack_anim / 0.18) * 6))   # kullanıcının 6 karelik kılıç darbesi
             st = self.sprites.tex.get("fxa_slash_%d" % fr) or self.sprites.tex.get("fx_slash")
             if st is not None:

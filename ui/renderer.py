@@ -126,6 +126,10 @@ class WorldView(Widget):
         self.terrain_group = InstructionGroup()
         cv.add(self.terrain_group)
         self.terrain_pool = SpritePool(self.terrain_group)
+        from .v1040_waves import WaveLayer
+        self.waves = WaveLayer(self)                 # 1.0.0.4: kıyı dalgası (zeminin üstü, nesnelerin altı)
+        if self.waves.rc is not None:
+            cv.add(self.waves.rc)
         self.chunk_tex = {}
         self.floor_group = InstructionGroup()
         self.obj_group = InstructionGroup()
@@ -221,6 +225,8 @@ class WorldView(Widget):
                 else:
                     tp.draw(self.sprites.white, hx * TILE, hy * TILE, TILE, TILE, rgba)
         tp.end()
+        self.waves.stale.update(self.__dict__.pop("_wave_stale", ()))
+        self.waves.draw(w, cx0, cx1, cy0, cy1, trgba, g.play_time, self.quality == "low", self.chunk_tex)
         if len(self.chunk_tex) > 80:      # bellek: uzaktaki dokuları bırak
             pcx, pcy = (cx0 + cx1) // 2, (cy0 + cy1) // 2
             for k in [k for k in self.chunk_tex if max(abs(k[0] - pcx), abs(k[1] - pcy)) > 4]:
@@ -309,11 +315,14 @@ class WorldView(Widget):
         had_dirty = bool(dirty)
         if dirty:
             stale.update(k for k in dirty if k in self.chunk_tex)
+            self.__dict__.setdefault("_wave_stale", set()).update(
+                (k[0] + dx, k[1] + dy) for k in dirty for dx in (-1, 0, 1) for dy in (-1, 0, 1))
             dirty.clear()
         sp = self.sprites
         if w.tile_over and getattr(self, "_over_n", 0) != len(w.tile_over):
             self._over_n = len(w.tile_over)
             if not had_dirty:
+                self._wave_stale = set(self.chunk_tex)
                 stale.update(self.chunk_tex)       # set_tile dışından değişiklik: hepsi sırayla yenilenir
         self._draw_terrain(w, vw, vh)
         tx0, tx1 = int(self.cam_x // TILE) - 1, int((self.cam_x + vw) // TILE) + 2
@@ -596,7 +605,10 @@ class WorldView(Widget):
         bx, by_ = x0 + TILE / 2 - big / 2, y0 + TILE / 2 - big / 2
         # v1.0.0.3.6: derinlik tonları zemin dokusunda çok tonlu geçişle (sprites._liquid_gradient) çizilir;
         # burada yalnız dipteki küçük taşlar, kıyı köpüğü ve hareket kalır.
-        if grp == "water":
+        waves = grp == "water" and self.waves.active((tx // CHUNK, ty // CHUNK))   # 1.0.0.4: kıyı dalgası çiziyor
+        if waves:
+            pass
+        elif grp == "water":
             if d == 1 and hh % 3 == 0:                   # sığ: dipte çakıl görünür
                 fp.draw(pf, x0 + 6 + hh % 13, y0 + 6 + hh % 11, 6, 5, (0.5, 0.46, 0.36, 0.35))
             # kıyı: kare çizgi yerine yumuşak, dalgalanan köpük
@@ -610,12 +622,10 @@ class WorldView(Widget):
                     fp.draw(pf, fxx, fyy, fw, fh, (0.95, 0.98, 1.0, 0.18 + 0.12 * k))
         elif grp == "marsh":
             fp.draw(pf, bx, by_, big, big, (0.24, 0.22, 0.08, 0.24))
-        elif grp == "lava":
-            if d == 1 and hh % 2 == 0:                   # kenarda yer yer kabuk parçası
-                fp.draw(pf, x0 + 3 + hh % 15, y0 + 4 + hh % 13, 11, 8, (0.12, 0.05, 0.03, 0.5))
-            elif d == 3:                                 # derin lav: yavaşça nabız atan akkor
-                pul = 0.08 + 0.06 * math.sin(lt * 1.7 + tx * 0.6 + ty * 0.4)
-                fp.draw(pf, bx, by_, big, big, (1.0, 0.7, 0.3, pul))
+        elif grp == "lava":                              # 1.0.0.4: yalnız kabarcıklar (v1040_lava)
+            from .v1040_lava import draw as _lava
+            _lava(fp, sp, tx, ty, d, lt, fx)
+            return
         elif grp == "poison":
             if d == 1 and hh % 3 == 0:                   # sığ zehir: bulanık dip
                 fp.draw(pf, x0 + 5 + hh % 11, y0 + 7 + hh % 9, 6, 5, (0.2, 0.28, 0.1, 0.4))
@@ -625,7 +635,8 @@ class WorldView(Widget):
             ph = lt * 1.6 + tx * 0.9 + ty * 1.7
             a_ = (0.10 + 0.08 * math.sin(ph)) * (0.6 if grp == "marsh" else 1.0)
             off = (math.sin(ph * 0.5) * 0.5 + 0.5) * (TILE - 14)
-            fp.draw(sp.puff, x0 + off - 2, y0 + 7 + (tx % 3) * 6, 16, 4, (0.85, 0.95, 1.0, a_ * 1.6))
+            if not waves:
+                fp.draw(sp.puff, x0 + off - 2, y0 + 7 + (tx % 3) * 6, 16, 4, (0.85, 0.95, 1.0, a_ * 1.6))
             fl = w.river_flow(tx, ty) if grp == "water" and hasattr(w, "river_flow") else None
             if fl is not None:                           # nehir: akış yönünde kayan köpük izleri
                 for k in range(2):
@@ -635,20 +646,15 @@ class WorldView(Widget):
                     al = 0.45 * math.sin(u * math.pi)
                     fp.draw(wh, cx - 2, cy - 1, 4, 2, (0.92, 0.97, 1.0, al))
                     fp.draw(wh, cx - 2 - fl[0] * 4, cy - 1 - fl[1] * 4, 3, 2, (0.92, 0.97, 1.0, al * 0.6))
-        elif grp == "lava":
-            ph = lt * 0.7 + tx * 0.9 + ty * 1.7
-            off = (math.sin(ph * 0.5) * 0.5 + 0.5) * (TILE - 14)
-            fp.draw(wh, x0 + off, y0 + 8 + (tx % 3) * 6, 12, 2, (1.0, 0.75, 0.3, 0.16 + 0.08 * math.sin(ph)))
         if grp == "poison":                              # yüzeyde süzülen sarımsı köpük
             ph = lt * 1.1 + tx * 0.7 + ty * 1.3
             off = (math.sin(ph * 0.5) * 0.5 + 0.5) * (TILE - 12)
             fp.draw(wh, x0 + off, y0 + 10 + (ty % 3) * 5, 10, 2, (0.95, 1.0, 0.45, 0.22 + 0.1 * math.sin(ph)))
-        if grp in ("lava", "poison"):                    # kabarcıklar: büyüyüp patlar
-            u = (lt * (0.55 if grp == "lava" else 0.8) + hh / 97.0) % 1.0
-            sz = 2 + u * (5 if grp == "lava" else 4)
-            col = (1.0, 0.6, 0.15, 0.7 * (1 - u)) if grp == "lava" else (0.75, 1.0, 0.35, 0.65 * (1 - u))
-            fp.draw(wh, x0 + 6 + hh % 18 - sz / 2, y0 + 8 + hh % 15 - sz / 2, sz, sz, col)
-            if grp == "poison" and d >= 2:               # zehirli buhar
+        if grp == "poison":                              # kabarcıklar: büyüyüp patlar
+            u = (lt * 0.8 + hh / 97.0) % 1.0
+            sz = 2 + u * 4
+            fp.draw(wh, x0 + 6 + hh % 18 - sz / 2, y0 + 8 + hh % 15 - sz / 2, sz, sz, (0.75, 1.0, 0.35, 0.65 * (1 - u)))
+            if d >= 2:               # zehirli buhar
                 u2 = (u + 0.5) % 1.0
                 fp.draw(wh, x0 + 16 + hh % 9, y0 + 14 + u2 * 14, 3, 3, (0.6, 0.95, 0.3, 0.25 * (1 - u2)))
 

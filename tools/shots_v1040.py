@@ -63,5 +63,84 @@ def _hud(s):
     yield ("kosu_acik", lambda: s.game_screen.toggle_run(True), 0.6)
 
 
+def find(g, tiles, near, need=9, r=400):
+    """near türüne değen, çevresinde en çok `tiles` olan karo (kıyı aramak için)."""
+    w, best = g.world, None
+    px, py = int(g.player.x // 32), int(g.player.y // 32)
+    for rad in range(0, r, 3):
+        for a in range(-rad, rad + 1, 3):
+            for tx, ty in ((px + a, py + rad), (px + a, py - rad), (px + rad, py + a), (px - rad, py + a)):
+                if w.tile_at(tx, ty) in near:
+                    n = sum(w.tile_at(tx + i, ty + j) in tiles for i in range(-6, 7, 2) for j in range(-4, 5, 2))
+                    if n >= need:
+                        return tx, ty
+    return best
+
+
+def go(s, g, at):
+    g.player.x, g.player.y = at[0] * 32 + 16, at[1] * 32 + 16
+    s.game_screen.view._cam_f = None
+
+
+@scene("dalga")
+def _waves(s):
+    from game.biomes import DEEP, WATER, SAND, GRASS
+    st = {}
+
+    def a():
+        g = st["g"] = s.world("creative")
+        go(s, g, find(g, (WATER, DEEP), (SAND,), 14))
+
+    def freeze(v):
+        def f():
+            st["g"].play_time = v
+        return f
+    yield ("dalga_1", a, 5.0)
+    yield ("dalga_2", freeze(101.2), 0.1)
+    yield ("dalga_3", freeze(102.4), 0.1)
+    yield ("gol_kiyisi", lambda: go(s, st["g"], find(st["g"], (WATER, DEEP), (GRASS,), 12)), 4.0)
+
+
+@scene("lav")
+def _lava(s):
+    from game.biomes import LAVA
+    st = {}
+
+    def a():
+        g = st["g"] = s.world("creative")
+        x, y = int(g.player.x // 32), int(g.player.y // 32)
+        for i in range(-9, 10):
+            for j in range(-5, 6):
+                if abs(i) > 1 and (i / 9.0) ** 2 + (j / 5.5) ** 2 < 1:
+                    ob = g.world.obj_at(x + i, y + j)
+                    if ob:
+                        g.world.remove_object(ob)
+                    g.world.set_tile(x + i, y + j, LAVA)
+    yield ("lav_1", a, 6.0)
+    yield ("lav_2", lambda: None, 1.0)
+
+
+@scene("biyom")
+def _biome(s):
+    st = {}
+
+    def a():
+        g = st["g"] = s.world("creative")
+        g.creative_set_tool("biome", biome="tundra")
+        s.game_screen._creative_bar_sync()
+        x, y = int(g.player.x // 32), int(g.player.y // 32)
+        v = s.game_screen.view
+        v._bio = {"uid": -1, "start": (x - 6, y - 2), "cur": (x + 5, y + 3), "moved": True,
+                  "wpos": ((x + 5.5) * 32, (y + 3.5) * 32)}
+
+    def b():
+        from game.v1040 import biome_area as A
+        v = s.game_screen.view
+        q, v._bio = v._bio, None
+        A.apply(st["g"], q["start"], q["cur"])
+    yield ("biyom_secim", a, 3.0)
+    yield ("biyom_sonuc", b, 1.5)
+
+
 if __name__ == "__main__":
     Shots().run()

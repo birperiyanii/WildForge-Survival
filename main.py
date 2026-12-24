@@ -1574,6 +1574,10 @@ class WildForgeApp(App):
         # v1.0.0.3.9 4x4 inşa: parmakla alan seçerek yerleştirme (ui/v1039_build_area.py)
         from ui.v1039_build_area import install as _ba_ui
         _ba_ui()
+        from ui.v1040_biome_area import install as _bio_ui
+        _bio_ui()                                   # 1.0.0.4: Yaratıcı'da biyomu parmakla alan seçerek yerleştirme
+        from ui.v1040_waves import install as _wv_ui
+        _wv_ui()                                    # 1.0.0.4: suyun kıyıda turkuaz, açıkta koyu mavi tonları
         self.sprites = Sprites(self.settings.get("texture_pack", "dogal"))
         self.sprites.load_mod_icons(self.mod_store)
         self.sounds = {}

@@ -2,7 +2,7 @@
 # Android emülatöründe açılış ve temel akış testi (gerçek cihaz testi DEĞİLDİR).
 # Çıktılar: smoke/*.png, smoke/logcat.txt, smoke/python_log.txt, smoke/RESULT.txt
 set -x
-PKG=org.wildforge.wildforgesurvival
+PKG=org.wildera.wilderasurvival      # 1.0.0.3.9: yeni paket kimliği (Wildera Survival)
 OUT=smoke
 mkdir -p $OUT
 APK=$(ls apk/*.apk | head -1)

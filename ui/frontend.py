@@ -1180,6 +1180,10 @@ class OptionsPanel(SidePanel):
                      "Eylem düğmesi tektir: elindeki eşyaya ve öndeki hedefe göre vurur, toplar, yer, içer ya da "
                      "yerleştirir. Kalkan takılıyken saldırıları kendiliğinden karşılar. Çubuğu bir yöne hızlıca "
                      "iki kez itmek o yöne yuvarlanır. Günlük, Duraklat menüsündedir."))
+            add(self._choice("Eylem düğmeleri", "button_mode", (("single", "Tek düğme"), ("split", "Ayrı düğmeler")),
+                             "hand", on_change=lambda v: self.refresh()))         # 1.0.0.3.9
+            add(note("Ayrı düğmeler: Vur / Topla'nın yanında Kullan, Savun ve Kaçın düğmeleri de ekranda olur; "
+                     "istemediğini aşağıdaki Ekranda göster bölümünden gizleyebilirsin."))
             add(self._slider("Tuş boyutu", "button_scale", 0.7, 1.5, "layout", fmt=lambda v: "%%%d" % (v * 100)))
             add(self._toggle("Sol el düzeni", "left_handed", "hand"))
             row = BoxLayout(spacing=dp(6))

@@ -28,7 +28,8 @@ EDIT_NAMES = {"joy": "Hareket", "act": "Vur / Topla", "use": "Kullan", "block": 
               "buildbar": "İnşa çubuğu", "cond": "Sağlık durumu", "target": "Hedef bilgisi",
               "quest": "Köy görevleri"}
 HIDEABLE = ("msg", "pause", "minimap", "coords", "mp", "clock", "chat", "pets", "creative",
-            "hotbar", "act", "stats", "cond", "target", "quest")     # v0.4.1: yön çubuğu dışında hepsi
+            "hotbar", "act", "stats", "cond", "target", "quest",
+            "use", "block", "dodge")     # v0.4.1: yön çubuğu dışında hepsi
 BASE_SIZE = {"joy": 0.34, "act": 0.27, "use": 0.185, "block": 0.155, "dodge": 0.155,
              "build": 0.135, "bag": 0.135}       # ekran yüksekliğinin kesri (kare/yuvarlak)
 BOX_SIZE = {"msg": (0.95, 0.14), "equip": (0.25, 0.085), "journal": (0.25, 0.085), "pause": (0.085, 0.085),

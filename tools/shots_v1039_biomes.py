@@ -20,7 +20,7 @@ class Shots(S.V1038Shots):
         pk = os.environ.get("WF_PACK") or "yenitarz"
 
         def new_world():
-            g = main.Game(seed=12345, name="Biyom", mode=("survival" if os.environ.get("WF_BREATH") else "creative"))
+            g = main.Game(seed=12345, name="Biyom", mode=("survival" if os.environ.get("WF_BREATH") or os.environ.get("WF_BTN") else "creative"))
             gs.start(g, None)
             self.sm.current = "game"
             st["g"] = g
@@ -63,6 +63,20 @@ class Shots(S.V1038Shots):
             g.time = 0.45
             g.messages.clear()
         yield (None, new_world, 3.0)
+        if os.environ.get("WF_BTN"):
+            def btn(mode):
+                def f():
+                    g = st["g"]
+                    self.settings["button_mode"] = mode
+                    gs.apply_layout(gs.layout)
+                    g.tutorial.step = 99
+                    g.messages.clear()
+                    g.time = 0.45
+                return f
+            yield ("tus_tek", btn("single"), 2.0)
+            yield ("tus_ayri", btn("split"), 2.0)
+            self.settings["button_mode"] = "single"
+            return
         if os.environ.get("WF_BREATH"):
             def breath(v):
                 def f():

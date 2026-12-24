@@ -224,7 +224,12 @@ class GameScreen(Screen):
             h |= {"joy", "act", "use", "block", "dodge"}     # v0.5.1 klavye/fare: dokunmatik tuşlar gizli
         # v1.0.0.3.6 (kullanıcı): ekranda tek eylem düğmesi. Kullan, Savun ve Kaçın düğmeleri hiç görünmez (kaçış
         # çubuğu iki kez itmekle, savunma kalkanla kendiliğinden); Günlük duraklatma menüsünde.
-        h |= {"use", "dodge", "block", "journal"}
+        h.add("journal")
+        # 1.0.0.3.9 (kullanıcı: "isterse her tuşu ayrı kullanabilmeli"): Ayarlar > Kontroller > Eylem düğmeleri.
+        # Tek düğme (varsayılan): Kullan, Savun ve Kaçın görünmez. Ayrı düğmeler: üçü de ekranda, her biri ayrıca
+        # gizlenebilir.
+        if self.app.settings.get("button_mode", "single") != "split":
+            h |= {"use", "dodge", "block"}
         if getattr(self, "session", None) is None:
             h |= {"mp", "chat"}                      # tek oyunculu: çok oyunculu öğeleri yok
         if not self.app.settings.get("show_coords", True):

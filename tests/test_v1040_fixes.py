@@ -218,6 +218,7 @@ class Fixes(unittest.TestCase):
         g.world.set_tile(x + 1, y, 23 if g.depth else 3)
         g.terrain().over[(x + 1, y)] = 0
         g._wall_hp.clear()
+        g.__dict__.pop("_broke40", None)                     # her deneme yeni bir basış
         for i in range(len(g.inventory.slots)):
             g.inventory.slots[i] = None
         for i in range(len(g.kit.slots)):
@@ -274,6 +275,37 @@ class Fixes(unittest.TestCase):
         g.animals.animals = []
         self.assertEqual(self._hits(g, x, y, "shovel", "kit", lambda a, b: None,
                                     lambda a, b: g.terrain().h(a, b) != 0, 6), 0)
+
+    def test_holding_after_wall_breaks_does_not_dig_through(self):
+        """Basılı tutulan düğme duvarı kırınca altındaki doğal çukuru kazıp oyuncuyu alt kata düşürmez."""
+        from game.biomes import CAVE_WALL
+        g = Game(seed=5)
+        g.get_layer(1)
+        self.assertTrue(g.change_depth(1, int(g.player.x // TILE), int(g.player.y // TILE)))
+        x, y = flat(g)
+        g.animals.animals = []
+        hold(g, "pickaxe")
+        g.world.set_tile(x + 1, y, CAVE_WALL)
+        g.terrain().over[(x + 1, y)] = -3
+        for _ in range(40):
+            g.play_time += 0.25
+            g.player.action_cd = 0
+            g.interact()
+        self.assertNotEqual(g.world.tile_at(x + 1, y), CAVE_WALL)
+        self.assertEqual((g.depth, g.terrain().h(x + 1, y)), (1, -3))
+        g.play_time += 1.0                                   # bırakıp yeniden basınca kazılır
+        for _ in range(12):
+            g.play_time += 0.25
+            g.player.action_cd = 0
+            if g.depth == 1:
+                g.interact()
+        self.assertTrue(g.depth == 2 or g.terrain().h(x + 1, y) < -3)
+
+    def test_powder_and_villages_do_not_loop(self):
+        from game.world import World
+        w = World(1, only_biome="snowy_forest") if "only_biome" in World.__init__.__code__.co_varnames else World(1)
+        for i in range(0, 400, 16):
+            w.gen_tile(i, -i)
 
 
 if __name__ == "__main__":

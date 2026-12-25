@@ -100,6 +100,7 @@ class TestEcosystem(unittest.TestCase):
         boar = spawn(g, "boar", 0, 300)
         # Avoid random newborn-protection behavior in a test focused on AI categories.
         rabbit.age = wolf.age = boar.age = "adult"
+        wolf.grudge = 99.0  # 1.0.0.4: gerçek hayvan ancak vurulunca saldırır
         g.player.moving = True
         g.running = True
         for _ in range(10):
@@ -198,6 +199,8 @@ class TestEcosystem(unittest.TestCase):
         mom = spawn(g, "boar", 120)
         baby = spawn(g, "boar", 60, baby=True)
         baby.mother = mom.uid
+        self.assertFalse(g.animals.protect_young(mom))   # 1.0.0.4: yavruya yaklaşmak yetmez
+        mom.grudge = 15.0
         self.assertTrue(g.animals.protect_young(mom))
         self.assertGreater(mom.angry, 0)
 

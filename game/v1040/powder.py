@@ -56,9 +56,14 @@ def install():
             lays = c[k] = ()                              # köy planı zemini sorarsa sonsuz döngü olmasın
             fn = getattr(self, "_chunk_villages", None)
             out = []
-            for dy in (-1, 0, 1):
-                for dx in (-1, 0, 1):
-                    out.extend(lay["bbox"] for lay in (fn(k[0] + dx, k[1] + dy) or ()) if "bbox" in lay) if fn else None
+            busy, self._pw_busy = self.__dict__.get("_pw_busy", False), True      # plan yapılırken zemin ham kar kalır
+            try:
+                for dy in (-1, 0, 1):
+                    for dx in (-1, 0, 1):
+                        out.extend(lay["bbox"] for lay in (fn(k[0] + dx, k[1] + dy) or ())
+                                   if "bbox" in lay) if fn else None
+            finally:
+                self._pw_busy = busy
             lays = c[k] = tuple(out)
         if not lays:
             return False
@@ -67,7 +72,7 @@ def install():
 
     def gen_tile(self, tx, ty):
         t = _gen(self, tx, ty)
-        if t != B.SNOW or self.gen_version == 1 or getattr(self, "depth", 0) or abs(tx) + abs(ty) < 14:
+        if t != B.SNOW or self.__dict__.get("_pw_busy") or self.gen_version == 1 or getattr(self, "depth", 0) or abs(tx) + abs(ty) < 14:
             return t
         s = self.__dict__.get("_pw_s")
         if s is None:
@@ -78,6 +83,19 @@ def install():
 
     def gen_object_kind(self, tx, ty, tile):
         return _obj(self, tx, ty, B.SNOW if tile == POWDER else tile)
+
+    # köy yeri aranırken zemin sorulur; Tozlu Kar da köyü sorar. Yer araması ham karı görür (ikisi de yürünür zemin).
+    from .. import villages as VL
+    _ok = VL._land_ok
+
+    def _land_ok(world, tx, ty, wet=False):
+        d = world.__dict__
+        busy, d["_pw_busy"] = d.get("_pw_busy", False), True
+        try:
+            return _ok(world, tx, ty, wet)
+        finally:
+            d["_pw_busy"] = busy
+    VL._land_ok = _land_ok
     World.gen_tile, World.gen_object_kind, World.near_village40 = gen_tile, gen_object_kind, near_village
 
 

@@ -98,7 +98,7 @@ class TestV011Biomes(unittest.TestCase):
                 self.assertIn(kind, SPECS, kind)
         for k, n in NATURE.items():          # tüm doğal nesnelerin verisi tutarlı
             self.assertIn(n["type"], ("tree", "pick", "log", "rock", "bush", "cactus", "decor", "portal", "ore",
-                                      "container", "crate", "shrine"), k)
+                                      "container", "crate", "shrine", "repair"), k)
 
     def test_02_new_biomes_exist(self):
         for b in ("meadow", "dense_forest", "autumn_forest", "green_forest"):
@@ -252,7 +252,11 @@ class TestV011Biomes(unittest.TestCase):
         h0 = p.health
         for _ in range(80):
             g.update(0.05)
-        self.assertLess(p.health, h0)                 # yaklaşan oyuncuya saldırır
+        self.assertEqual(p.health, h0)                # 1.0.0.4: vurulmadan saldırmaz
+        boar.x, boar.y, boar.grudge = p.x + 40, p.y, 99.0
+        for _ in range(80):
+            g.update(0.05)
+        self.assertLess(p.health, h0)                 # vurulunca saldırır
         g2 = game_at(1, "dense_forest", mode="peaceful")
         p2 = g2.player
         g2.animals.animals = [Animal("boar", p2.x + 40, p2.y, g2.rng)]
@@ -372,7 +376,8 @@ class TestV012Biomes(unittest.TestCase):
 
     def test_06_snowy_forest_content(self):
         tiles, objs = self._region("snowy_forest", 20)
-        self.assertGreater(tiles.get(SNOW, 0), 600)
+        from game.v1040.powder import POWDER          # 1.0.0.4: karın bir kısmı Tozlu Kar öbeği
+        self.assertGreater(tiles.get(SNOW, 0) + tiles.get(POWDER, 0), 600)
         self.assertIn("pine_snow", objs)
         self.assertIn("fir_snow", objs)
         self.assertIn("winter_bush", objs)
@@ -469,6 +474,7 @@ class TestV012Biomes(unittest.TestCase):
             p.health = 100
             p.invuln = 0
             g.animals.animals = [Animal("snake", p.x + 14, p.y, g.rng)]
+            g.animals.animals[0].grudge = 99.0  # 1.0.0.4: gerçek hayvan ancak vurulunca saldırır
             for _ in range(30):
                 g.update(0.05)
             if g.health.has("poison"):
@@ -480,8 +486,9 @@ class TestV012Biomes(unittest.TestCase):
         g = game_at(1, "snowy_mountains")
         p = g.player
         g.animals.animals = [Animal("bear", p.x + 50, p.y, g.rng)]
+        g.animals.animals[0].grudge = 99.0  # 1.0.0.4: gerçek hayvan ancak vurulunca saldırır
         h0 = p.health
-        for _ in range(60):
+        for _ in range(120):                          # 1.0.0.4: canlı hızları değişti, ayı daha geç yetişir
             g.update(0.05)
         self.assertLess(p.health, h0 - 10)
         self.assertTrue(g.health.has("cut"))
@@ -659,6 +666,7 @@ class TestV013Biomes(unittest.TestCase):
                 w.tile_at(tx + dx, ty + dy) in (WATER, MARSH) for dx in range(-2, 3) for dy in range(-2, 3)))
         p = g.player
         g.animals.animals = [Animal("crocodile", p.x + 40, p.y, g.rng)]
+        g.animals.animals[0].grudge = 99.0  # 1.0.0.4: gerçek hayvan ancak vurulunca saldırır
         h0 = p.health
         for _ in range(80):
             g.update(0.05)
@@ -763,6 +771,7 @@ class TestV013Biomes(unittest.TestCase):
         g.time = 0.9  # v1.0.0.3.9 gece avcıları: yırtıcılar gündüz ancak vurulunca saldırır, deneme gece
         p = g.player
         g.animals.animals = [Animal("jaguar", p.x + 60, p.y, g.rng)]
+        g.animals.animals[0].grudge = 99.0  # 1.0.0.4: gerçek hayvan ancak vurulunca saldırır
         h0 = p.health
         for _ in range(60):
             g.update(0.05)

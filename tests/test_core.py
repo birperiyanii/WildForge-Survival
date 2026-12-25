@@ -309,6 +309,7 @@ class TestGameplay(unittest.TestCase):
         g.time = 0.9  # v1.0.0.3.9 gece avcıları: yırtıcılar gündüz ancak vurulunca saldırır, deneme gece
         g.inventory.add("wood", 10)
         wolf = Animal("wolf", g.player.x + 15, g.player.y, g.rng)
+        wolf.grudge = 99.0  # 1.0.0.4: gerçek hayvan ancak vurulunca saldırır
         g.animals.animals = [wolf]
         g.player.health = 5
         for _ in range(30):
@@ -358,8 +359,12 @@ class TestAnimals(unittest.TestCase):
 
     def test_wolf_attacks(self):
         self.g.time = 0.9  # v1.0.0.3.9 gece avcıları: yırtıcılar gündüz ancak vurulunca saldırır, deneme gece
-        self._animal("wolf", 80)
+        w = self._animal("wolf", 80)
         h0 = self.g.player.health
+        for _ in range(40):
+            self.g.update(0.05)
+        self.assertEqual(self.g.player.health, h0)      # 1.0.0.4: vurulmadan gece de saldırmaz
+        w.x, w.y, w.grudge = self.g.player.x + 80, self.g.player.y, 99.0
         for _ in range(40):
             self.g.update(0.05)
         self.assertLess(self.g.player.health, h0)
@@ -1526,7 +1531,7 @@ class TestV010(unittest.TestCase):
 class TestBeta006(unittest.TestCase):
     def test_mode_rules_isolated(self):
         from game.modes import MODES, rules_for
-        self.assertEqual(len(MODES), 6)                    # v0.5.1: + Özelleştirilmiş Dünya
+        self.assertEqual(len(MODES), 7)                    # v0.5.1: + Özelleştirilmiş Dünya, 1.0.0.4: + Normal
         self.assertTrue(rules_for("brutal")["permadeath"])
         self.assertFalse(rules_for("infinite")["permadeath"])
         self.assertFalse(rules_for("peaceful")["hostile"])
@@ -1582,6 +1587,7 @@ class TestBeta006(unittest.TestCase):
         apo.day = 11
         self.assertAlmostEqual(apo.animals.power(), 1.6)
         w = Animal("wolf", apo.player.x + 15, apo.player.y, apo.rng)
+        w.grudge = 99.0  # 1.0.0.4: gerçek hayvan ancak vurulunca saldırır
         apo.animals.animals = [w]
         hp = apo.player.health
         apo.player.invuln = 0

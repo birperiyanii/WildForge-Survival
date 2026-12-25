@@ -188,18 +188,24 @@ class HeightRender(unittest.TestCase):
                 self.assertNotEqual(out[q_face:q_face + 3], buf[q_face:q_face + 3], (tpx, yeni))
                 self.assertEqual(out[q_top:q_top + 3], bytes((90, 140, 70)), (tpx, yeni))
 
-    def test_underground_untouched(self):
+    def test_flat_underground_untouched_uneven_drawn(self):
+        """1.0.0.4: mağaralarda da yükseklik var; düz bölümde çizim yine hiç değişmez."""
+        from game.v1039.ground import terrain_of
         from ui.v1039_height import stamp
-        g, t, cx, cy = setup()
-        t.set_h(cx * CHUNK + 4, cy * CHUNK + 4, -2)
+        g, _t, cx, cy = setup()
+        cave = g.get_layer(1)
+        t = terrain_of(cave)
+        for y in range(cy * CHUNK - 2, (cy + 1) * CHUNK + 2):
+            for x in range(cx * CHUNK - 2, (cx + 1) * CHUNK + 2):
+                t.over[(x, y)] = 0
+                cave.tile_over[(x, y)] = DIRT_FLOOR
+        buf = bytes(b"\x50\x50\x50\xff" * (CHUNK * TPX * CHUNK * TPX))
 
-        class Under:
-            depth = 1
-
-            def tile_at(self, x, y):
-                return GRASS
-        buf = bytes(CHUNK * TPX * CHUNK * TPX * 4)
-        self.assertIs(stamp(Under(), buf, cx * CHUNK, cy * CHUNK, CHUNK, TPX, lambda x, y: "grass", True), buf)
+        def draw():
+            return stamp(cave, buf, cx * CHUNK, cy * CHUNK, CHUNK, TPX, lambda x, y: "dirt_floor", True)
+        self.assertIs(draw(), buf)
+        t.over[(cx * CHUNK + 4, cy * CHUNK + 4)] = -2
+        self.assertNotEqual(draw(), buf)
 
     def test_height_change_marks_chunks_dirty(self):
         g, t, cx, cy = setup()

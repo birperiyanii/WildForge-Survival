@@ -257,7 +257,7 @@ class ActorMixin:
         self.health.update(dt, p.moving, bool(self.sitting), self.shelter.get("sheltered", False), self.warm,
                            self._near_water)
         self.update_crafting(dt)
-        isolated_layer = getattr(a, "drives_layer", False) and not self._same_layer(a, self.host_actor)
+        isolated_layer = getattr(a, "drives_layer", True) and not self._same_layer(a, self.host_actor)
         if isolated_layer:
             self.animals.update(dt)
             self.world.update_campfires(dt)

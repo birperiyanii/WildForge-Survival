@@ -143,6 +143,7 @@ class Underground(unittest.TestCase):
         L = g.get_layer(2)
         d = L.to_save()
         d.pop("cave_rev")
+        d.pop("m40_old", None)                         # 1.0.0.4 maden ocağı alanı da eski kayıtta yoktu
         d["explored"] = [[x, y] for x in range(-20, 20) for y in range(-20, 20)]
         from game.underground import CaveLayer
         old = CaveLayer(7, 2, surface=g.world, saved=d)

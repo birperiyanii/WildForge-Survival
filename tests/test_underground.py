@@ -425,6 +425,7 @@ class TestDiscoveryAndSave(unittest.TestCase):
         self.assertEqual([list(s) if s else None for s in g.chest_inventory(chest).slots], before)   # bir kez
         tx, ty = clear_around(g)
         g.world.set_tile(tx, ty - 1, SECRET_WALL)
+        g.player.facing = (0, -1)                        # 1.0.0.4: mağaraya inince ipe dönük durulur
         equip(g, "pickaxe")
         for _ in range(6):
             g.player.action_cd = 0

@@ -14,6 +14,7 @@ from ..items import ITEMS
 
 AXE_TYPES = ("tree", "log", "cactus")
 PICK_TYPES = ("rock", "ore", "crystal")
+HOLD = 0.7                          # sn: kırılan duvarın yerinde kazı ancak düğme bu kadar bırakılınca başlar
 
 
 def tier(slot):
@@ -80,6 +81,30 @@ def install(Game):
                 return None
         return _int(self)
     Game.interact = interact
+
+    # Düğme basılı tutulurken duvar ya da kaya kırılınca aynı basış altındaki doğal çukuru kazıp oyuncuyu alt kata
+    # düşürmesin: o karoda kazı, düğme kısa süre bırakılınca başlar.
+    _int2, _dg = Game.interact, Game._dig
+
+    def interact2(self):
+        if self.player is not None and self.player.action_cd <= 0:
+            o = self.find_target_object()
+            c = (o["tx"], o["ty"]) if o is not None else self.front_tile()
+            t = self.world.tile_at(*c)
+            if o is not None or t in CAVE_WALLS or t in SURFACE_ROCK:
+                self._broke40 = (c, self.play_time)
+        return _int2(self)
+    Game.interact = interact2
+
+    def dig(self, tx, ty, tool):
+        b = self.__dict__.get("_broke40")
+        if tool == "pickaxe" and b is not None and b[0] == (tx, ty) and \
+                0 <= self.play_time - b[1] < HOLD and self._front_free(tx, ty):
+            self._broke40 = (b[0], self.play_time)
+            self.player.action_cd = max(self.player.action_cd, 0.2)
+            return True
+        return _dg(self, tx, ty, tool)
+    Game._dig = dig
 
     _tier = Game.pickaxe_tier
 

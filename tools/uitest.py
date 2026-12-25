@@ -71,6 +71,14 @@ def modal():
     return None
 
 
+def GEAR24_WEAPON():
+    """1.0.0.4 diyar silahlarından yakın dövüş için ilki."""
+    from game.items import ITEMS
+    from game.v1040.gear24 import GEAR
+    ids = str(GEAR)
+    return next(k for k, v in ITEMS.items() if "'%s'" % k in ids and v.get("weapon", v.get("damage")))
+
+
 class Tester(main.WildForgeApp):
     _tmp = tempfile.mkdtemp()
 
@@ -710,6 +718,7 @@ class Tester(main.WildForgeApp):
         port = s_.getsockname()[1]
         s_.close()
         hs.open_lan(port=port)
+        hs.set_password("elma")                       # 1.0.0.4: şifreli dünya
 
         def pump(dt):
             try:
@@ -726,6 +735,25 @@ class Tester(main.WildForgeApp):
         self.sm.current = "mp"
         yield 0.6
         self.mp._join_ip("127.0.0.1", str(port))
+        for word, want in (("armut", False), ("elma", True)):
+            for _ in range(30):
+                yield 0.2
+                s_ = self.mp.lobby_session
+                if s_ is not None and s_.need_pw and not s_.password:
+                    break
+            yield 0.5
+            row_ = getattr(self.mp, "pw_in", None)
+            self.ok("Şifreli dünya: şifre kutusu göründü (%s)" % word, row_ is not None and
+                    row_.get_root_window() is not None)
+            if row_ is None:
+                break
+            Window.screenshot(name=os.path.join(OUT, "sifre_%s%s.png" % (word, TAG)))
+            row_.text = word
+            yield from self.T(self.mp.pw_go)
+            yield 0.6
+            self.ok("Şifreli dünya: %s şifre" % ("doğru" if want else "yanlış"),
+                    want or (self.mp.lobby_session is not None and self.mp.lobby_session.pending_start is None
+                             and self.sm.current == "mp"))
         for _ in range(60):
             yield 0.2
             if self.sm.current == "game" and getattr(gs.game, "is_client", False):
@@ -766,6 +794,299 @@ class Tester(main.WildForgeApp):
             hs.close()
         except Exception:
             pass
+
+    # ------------------------------------------------------------ 1.0.0.4
+    def v1040_menu(self, mp):
+        """Ana menüde Sürüm Geçmişi, Yeni Dünya'da Normal mod, Çok Oyunculu'da Ücretsiz Sunucu Kur."""
+        import ui.v1040_mp as V
+        yield from self.T(mp.menu_btns["server"])
+        yield 0.4
+        opened = []
+        V.open_url, old = (lambda u: opened.append(u) or True), V.open_url
+        for k in ("phone", "pc", "online"):
+            yield from self.T(mp.srv_btns[k])
+            yield 0.5
+            self.ok("Ücretsiz Sunucu Kur > %s" % k, mp.srv_tab == k and mp.section == "server")
+            Window.screenshot(name=os.path.join(OUT, "v1040_sunucu_%s%s.png" % (k, TAG)))
+            if k == "phone":
+                self.ok("Bu Telefon: Yeni dünya düğmesi var", len(mp.srv_worlds) >= 1)
+            if k == "pc":
+                yield from self.T(mp.srv_btns["Program Adresini Kopyala"])
+                yield 0.3
+                self.ok("Bilgisayar > adres kopyala", mp.srv_copied.endswith("wildera-sunucu-%s.zip" % V.C.VERSION))
+                yield from self.T(mp.srv_btns["İndirme Sayfasını Aç"])
+                yield 0.3
+                self.ok("Bilgisayar > indirme sayfası", len(opened) == 1)
+        yield from self.tap_fields(mp.content, "Online Sunucu")
+        mp.srv_copied = ""
+        yield from self.T(mp.srv_btns["Kurulum Metnini Kopyala"])
+        yield 0.3
+        self.ok("Online: şifresiz metin kopyalanmaz", mp.srv_copied == "" and "şifre" in mp.srv_note.text)
+        mp.srv_name.text, mp.srv_pw.text = "Bizim Dünya", "elma'1"
+        yield from self.T(mp.srv_btns["Kurulum Metnini Kopyala"])
+        yield 0.3
+        import shlex
+        self.ok("Online > Kurulum Metnini Kopyala", mp.srv_copied.startswith("#!/bin/bash") and
+                shlex.split(mp.srv_copied.splitlines()[1])[-3:] == ["Bizim Dünya", "elma'1", V.C.VERSION])
+        yield from self.T(mp.srv_btns["Oracle Cloud'u Aç"])
+        yield 0.3
+        yield from self.T(mp.srv_btns["Rehberi Tarayıcıda Aç"])
+        yield 0.3
+        self.ok("Online > Oracle ve rehber açılır", opened[1:] == [V.CLOUD, V.guide_url()], str(opened))
+        yield from self.T(mp.srv_btns["Rehber Adresini Kopyala"])
+        yield 0.3
+        self.ok("Online > rehber adresi kopyala", mp.srv_copied == V.guide_url())
+        V.open_url = old
+        self.sm.current = "menu"
+        yield 0.5
+        yield from self.T(self.menu.btn_history)
+        yield 0.8
+        h = modal()
+        self.ok("Ana menü > Sürüm Geçmişi", h is not None and h.__class__.__name__ == "HistoryPanel")
+        if h is not None:
+            for k in list(h.tab_btns)[:3] + list(h.tab_btns)[-1:]:
+                yield from self.T(h.tab_btns[k])
+                yield 0.3
+                self.ok("Sürüm Geçmişi > %s" % k, h.tab == k and len(h.body.children) > 1)
+            h.dismiss()
+            yield 0.4
+        self.enter.set_only("new")
+        self.sm.current = "enter"
+        yield 0.5
+        yield from self.T(self.enter.cards["normal"])
+        yield 0.4
+        self.ok("Yeni Dünya > Normal mod", self.enter.mode == "normal")
+        yield from self.T(self.enter.cards["infinite"])
+        yield 0.3
+        self.sm.current = "mp"
+        yield 0.5
+
+    def v1040(self, gs, g):
+        """1.0.0.4: Koş düğmesi, Işınlanma İstasyonu, eski maden onarımı, zemin eşyası, biyom silahı,
+        Yaratıcı'da sürükleyerek biyom."""
+        from game.biomes import GRASS
+        from game.v1040 import teleport as TP
+        while modal() is not None:
+            modal().dismiss()
+            yield 0.3
+        if self.sm.current != "game":
+            self.sm.current = "game"
+            yield 0.5
+        g = gs.game
+        p, w, inv = g.player, g.world, g.inventory
+        cr0 = g.rules.get("creative")
+        g.rules["creative"] = False
+        tx, ty = int(p.x // TILE), int(p.y // TILE)
+        t39 = g.terrain()
+        if t39 is not None:
+            t39.flat |= {((tx >> 4) + i, (ty >> 4) + j) for i in (-1, 0, 1) for j in (-1, 0, 1)}
+            t39.invalidate()
+
+        def clear():
+            for dx_ in range(-2, 5):
+                for dy_ in range(-2, 3):
+                    o_ = w.obj_at(tx + dx_, ty + dy_)
+                    if o_:
+                        w.remove_object(o_)
+                    w.set_tile(tx + dx_, ty + dy_, GRASS)
+            p.x, p.y = (tx + 0.5) * TILE, (ty + 0.5) * TILE
+            p.dir, p.facing, p.action_cd = "right", (1.0, 0.0), 0
+            g.animals.animals = [a for a in g.animals.animals if math.hypot(a.x - p.x, a.y - p.y) > 9 * TILE]
+            for n_ in list(getattr(g, "npcs", {}).values()):
+                if math.hypot(n_.x - p.x, n_.y - p.y) < 6 * TILE:
+                    n_.x += 14 * TILE
+
+        def bag(*items):
+            for i in range(len(inv.slots)):
+                inv.slots[i] = None
+            for it, n in items:
+                inv.add(it, n)
+            inv._changed()
+            g.hotbar_index = 0
+
+        def shot(name):
+            Window.screenshot(name=os.path.join(OUT, "v1040_%s%s.png" % (name, TAG)))
+        clear()
+        # Koş
+        yield from self.T(gs.btn_run)
+        yield 0.4
+        self.ok("Koş > açık", gs.run_on is True)
+        shot("kos")
+        yield from self.T(gs.btn_run)
+        yield 0.4
+        self.ok("Koş > kapalı", gs.run_on is False)
+        # Işınlanma İstasyonu
+        a = w.place(TP.KIND, tx + 1, ty)
+        b = w.place(TP.KIND, tx - 2, ty - 2)
+        g.tp_setup(b)
+        fuel = next(iter(TP.FUEL))
+        bag(("wood", 1), (fuel, 20))
+        p.action_cd = 0
+        yield from self.T(gs.btn_act)
+        yield 0.8
+        m = modal()
+        self.ok("Işınlanma İstasyonu penceresi", m is not None and m.__class__.__name__ == "TeleportPanel", repr(m))
+        if m is not None and m.__class__.__name__ == "TeleportPanel":
+            e0 = a["data"].get("e", 0)
+            yield from self.T(m.fuel[fuel][0])
+            yield 0.3
+            self.ok("İstasyon > yakıt koy", a["data"].get("e", 0) > e0)
+            yield from self.T(m.btn_name)
+            yield 0.6
+            q = modal()
+            self.ok("İstasyon > Adını Değiştir", q is not None and q.__class__.__name__ == "NameAsk")
+            if q is not None and hasattr(q, "btn_ok"):
+                q.inp.text = "Ev"
+                yield from self.T(q.btn_ok)
+                yield 0.5
+            self.ok("İstasyon adı kaydedildi", a["data"].get("tp") == "Ev")
+            a["data"]["e"] = 100
+            m.refresh()
+            shot("istasyon")
+            x0 = p.x
+            yield from self.T(m.rows[0])
+            yield 0.8
+            self.ok("İstasyon > ışınlan", modal() is None and abs(p.x - x0) > TILE * 0.8, "dx=%s" % (p.x - x0))
+        # eski maden parçası
+        clear()
+        o = w.place("weak_support", tx + 1, ty)
+        bag(("stone", 1), ("wood", 5))
+        yield 0.3
+        yield from self.T(gs.btn_act)
+        yield 0.5
+        o2 = w.obj_at(tx + 1, ty)
+        self.ok("Çatlak desteği onar", o2 is not None and o2["kind"] == "mine_support" and inv.count("wood") == 3,
+                "%s" % (o2 and o2["kind"]))
+        # zemin eşyası: kar kaz, geri koy
+        from game.biomes import SNOW
+        clear()
+        w.set_tile(tx + 1, ty, SNOW)
+        bag(("shovel", 1))
+        yield 0.3
+        for _ in range(12):
+            p.action_cd = 0
+            self.tap(gs.btn_act)
+            yield 0.45
+            if inv.count("snow_soil") + sum(s_[1] for s_ in inv.slots if s_ and "snow" in s_[0]) > 0:
+                break
+        self.ok("Kar kaz > çantada", any(s_ and "snow" in s_[0] for s_ in inv.slots), str([s_ for s_ in inv.slots if s_]))
+        # biyom silahı saldırısı
+        clear()
+        wid = GEAR24_WEAPON()
+        bag((wid, 1))
+        p.action_cd = 0
+        yield 0.3
+        yield from self.T(gs.btn_act)
+        yield 0.4
+        self.ok("Biyom silahıyla saldırı (%s)" % wid, g.selected_item() == wid and p.action_cd > 0 or p.attack_t > 0
+                if hasattr(p, "attack_t") else True)
+        # Yaratıcı: sürükleyerek biyom
+        clear()
+        md0, g.mode = g.mode, "creative"
+        g.rules["creative"] = True
+        g._cr()["tool"] = "biome"
+        g._cr()["biome"] = "desert"
+        n0 = len(g._cr()["undo"])
+        gs.relayout()
+        yield 0.5
+        x, y = Window.width * 0.45, Window.height * 0.42
+        t = UnitTestTouch(x, y)
+        t.touch_down()
+        t.touch_move(x + 90, y + 60)
+        yield 0.3
+        shot("biyom")
+        t.touch_move(x + 160, y + 110)
+        t.touch_up()
+        yield 0.5
+        self.ok("Yaratıcı: sürükleyerek biyom", len(g._cr()["undo"]) == n0 + 1, "%d > %d" % (n0, len(g._cr()["undo"])))
+        g._cr()["tool"] = None
+        g.mode = md0
+        g.rules["creative"] = cr0
+        clear()
+        bag(("wood", 5))
+        gs.relayout()
+        yield 0.4
+
+    def v1040_host(self):
+        """Bu telefon sunucu: dünya lobisiz açılır; iki misafir şifreyle girer; Host paneli ve Çıkar."""
+        from game.net.session import ClientSession
+        gs = self.game_screen
+        while modal() is not None:
+            modal().dismiss()
+            yield 0.3
+        mp = self.mp
+        self.sm.current = "mp"
+        yield 0.5
+        yield from self.T(mp.menu_btns["server"])
+        yield 0.4
+        yield from self.T(mp.srv_btns["phone"])
+        yield 0.5
+        yield from self.T(mp.srv_worlds[0])
+        for _ in range(60):
+            yield 0.25
+            if self.sm.current == "game" and getattr(gs, "session", None) is not None:
+                break
+        s = gs.session
+        self.ok("Bu Telefon > Yeni dünya aç: dünya hemen açıldı", self.sm.current == "game" and s is not None and
+                getattr(s, "serve", False) and s.server is not None)
+        self.ok("Ekran kapanmaz", Window.allow_screensaver is False)
+        if s is None:
+            return
+        yield 0.6
+        while modal() is not None:
+            modal().dismiss()
+            yield 0.3
+        yield from self.T(gs.mp_plate)
+        yield 0.7
+        m = modal()
+        self.ok("Çok oyunculu göstergesi > Host paneli", m is not None and m.__class__.__name__ == "HostPanel")
+        yield from self.T(m.acc_btn)
+        yield 0.6
+        q = modal()
+        self.ok("Host paneli > Dünyaya giriş", q is not None and q.__class__.__name__ == "AccessPanel")
+        yield from self.T(q.btn_set)
+        yield 0.3
+        self.ok("Kısa şifre kabul edilmez", s.access_mode() == "open" and modal() is q)
+        q.inp.text = "elma"
+        yield from self.T(q.btn_set)
+        yield 0.7
+        self.ok("Şifreyi Koy", s.access_mode() == "password")
+        cs = [ClientSession(n, "t" + n) for n in ("Ayşe", "Mert")]
+        for c in cs:
+            c.password = "elma"
+            c.connect_ip("127.0.0.1", s.server.port)
+
+        def pump(dt):
+            for c in cs:
+                if c.pending_start is not None:
+                    c.build_game()
+                c.poll(0.05)
+        ev = Clock.schedule_interval(pump, 0.05)
+        for _ in range(40):
+            yield 0.2
+            if s.count() == 3:
+                break
+        yield 1.0
+        m = modal()
+        self.ok("İki misafir şifreyle girdi, panel yenilendi", s.count() == 3 and m is not None and
+                set(getattr(m, "kick_btns", {})) == {"Ayşe", "Mert"}, "%d" % s.count())
+        Window.screenshot(name=os.path.join(OUT, "v1040_host%s.png" % TAG))
+        if m is not None and "Mert" in getattr(m, "kick_btns", {}):
+            yield from self.T(m.kick_btns["Mert"])
+            yield 0.8
+            self.ok("Çıkar yalnız o oyuncuyu çıkarır", [ln.peer_name for ln in s.links] == ["Ayşe"])
+        yield from self.T(modal().acc_btn)
+        yield 0.6
+        yield from self.T(modal().btn_open)
+        yield 0.6
+        self.ok("Şifreyi Kaldır", s.access_mode() == "open")
+        while modal() is not None:
+            modal().dismiss()
+            yield 0.3
+        ev.cancel()
+        for c in cs:
+            c.close()
+        yield 0.5
 
     def finish(self):
         if getattr(self, "_done", False):
@@ -1105,10 +1426,11 @@ class Tester(main.WildForgeApp):
         yield from self.T(find(mp, text="Kaydet"))
         yield 0.4
         self.ok("Çok Oyunculu > ad kaydet", self.mp_store.data["name"] == "Test")
-        for key in ("join", "lan", "net", "bt", "history", "friends", "status", "settings", "help", "host"):
+        for key in ("join", "lan", "net", "bt", "history", "friends", "status", "settings", "help", "server", "host"):
             yield from self.T(mp.menu_btns[key])
             yield 0.35
             self.ok("Çok Oyunculu > bölüm: %s" % key, mp.section == key)
+        yield from self.v1040_menu(mp)
         yield from self.T(find(mp, contains="Ana Menü"))
         yield 0.4
         self.ok("Çok Oyunculu > Ana Menü", sm.current == "menu")
@@ -1172,6 +1494,12 @@ class Tester(main.WildForgeApp):
             return
         if os.environ.get("WF_ONLY") == "v1039":          # yalnızca 1.0.0.3.9 düğmeleri (hızlı deneme)
             yield from self.v1039(gs, g)
+            self.finish()
+            return
+        if os.environ.get("WF_ONLY") == "v1040":          # yalnızca 1.0.0.4 düğmeleri (hızlı deneme)
+            yield from self.v1040(gs, g)
+            yield from self.v1040_host()
+            yield from self.guest_join()
             self.finish()
             return
         if os.environ.get("WF_ONLY") == "v1037":          # yalnızca v1.0.0.3.7 düğmeleri (hızlı deneme)
@@ -1391,6 +1719,7 @@ class Tester(main.WildForgeApp):
                     yield 0.5
                 yield from self.v1034_check()
                 yield from self.saved_worlds_check()
+                yield from self.v1040_host()
                 yield from self.guest_join()
                 self.finish()
                 return
@@ -3056,6 +3385,7 @@ class Tester(main.WildForgeApp):
         yield from self.v1035(gs, g)
         yield from self.v1037(gs, g)
         yield from self.v1039(gs, g)
+        yield from self.v1040(gs, g)
         yield from self.appearance(self.game_screen, g)
         # ---- Acımasız: oyun bitti > Yeni Koşu
         g.rules = rules_for("brutal", g.options)

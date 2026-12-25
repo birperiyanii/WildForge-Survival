@@ -189,6 +189,8 @@ jobs:
           NAME="Wildera-Survival-$VERSION.apk"
           mkdir -p /tmp/out
           cp apk/*.apk "/tmp/out/$NAME"
+          python3 tools/make_server_zip.py /tmp/out          # 1.0.0.4: sunucu programı ve bulut kurulum betiği
+          cp server/sunucu-kur.sh /tmp/out/
           TAG="${GITHUB_REF_NAME}"
           case "$TAG" in v[0-9]*.[0-9]*) ;; *) TAG="v$VERSION" ;; esac
           git config user.name "github-actions"
@@ -211,9 +213,9 @@ jobs:
             exit 0
           fi
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" "/tmp/out/$NAME" --clobber
+            gh release upload "$TAG" /tmp/out/* --clobber
           else
-            gh release create "$TAG" "/tmp/out/$NAME" --target "$GITHUB_SHA" \
+            gh release create "$TAG" /tmp/out/* --target "$GITHUB_SHA" \
               --title "WildForge Survival $VERSION" \
               --notes "Android APK (arm64 ve x86_64). Test ve emülatör açılış kontrolü başarılıdır. Değişiklikler için CHANGELOG.md."
           fi

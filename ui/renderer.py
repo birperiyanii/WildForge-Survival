@@ -1147,6 +1147,15 @@ class WorldView(Widget):
                     pool.draw(ht, a.x - n_ * w_ / 2 + i * w_, top + 2, w_, ht.height * PS * 0.75 / self._dk(ht),
                               (1, 1, 1, 1 if a.trust else 0.85))
 
+    label_rects = ()         # ekrandaki hedef yazısı ve bildirim (HudExtras yazar)
+
+    def label_hits(self, x, y, w, h):
+        """Dünya koordinatındaki kutu ekrandaki yazılardan birine değiyor mu?"""
+        z = self.zoom
+        sx, sy = (x - self.cam_x) * z, (y - self.cam_y) * z
+        return any(sx < q[0] + q[2] and q[0] < sx + w * z and sy < q[1] + q[3] and q[1] < sy + h * z
+                   for q in self.label_rects)
+
     def _tag(self, pool, x, y, text, col):
         tex_ = self._text_tex(text, 10, col)
         w_, h_ = tex_.width / 2.0, tex_.height / 2.0
@@ -1306,10 +1315,12 @@ class WorldView(Widget):
             tex_ = self._text_tex(label, 11, (0.75, 0.9, 1, 1))
             w_, h_ = tex_.width / 2.0, tex_.height / 2.0
             top24 = p.y - p.radius + lift24 + (48 if eq.get("head") else 40)    # 1.0.0.4: başın ve miğferin üstünde
-            pool.draw(tex_, round(p.x - w_ / 2), round(top24 + 4), w_, h_)
             r = max(0.0, min(1.0, p.health / max(1.0, p.max_health)))
+            if self.label_hits(p.x - max(w_ / 2, 14), top24, max(w_, 28), h_ + 4):
+                top24 = p.y - p.radius - h_ - 8            # hedef yazısı oradaysa ad ve can çubuğu ayağın altında
             pool.draw(self.sprites.white, round(p.x - 14), round(top24), 28, 3, (0.1, 0.05, 0.05, 0.85))
             pool.draw(self.sprites.white, round(p.x - 14), round(top24), 28 * r, 3, (0.85, 0.2, 0.25, 1))
+            pool.draw(tex_, round(p.x - w_ / 2), round(top24 + 4), w_, h_)
 
     def _draw_boss(self, pool, b):
         f = int(b.anim * 3) % 2

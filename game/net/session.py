@@ -623,7 +623,7 @@ class HostSession:
         same = self.link_of(name) is not None
         if same or same_token(known, m["token"]):
             self._accept(c, m)              # yeniden bağlanma: önceki oturum kimliği doğrulandı
-        elif self.accept == "auto":
+        elif self.accept == "auto" or (getattr(self, "serve", False) and name in getattr(self, "known", ())):
             self._accept(c, m)
         else:
             self.requests.append([c, m])
@@ -1489,6 +1489,9 @@ class ClientSession:
             self.need_pw = m
             if self.password and not again:
                 self.send_password(self.password)
+            elif self.game is not None:                  # yeniden bağlanırken şifre değişmiş
+                self.ended = True
+                self.end_reason = "Dünyanın şifresi değişmiş. Yeni şifreyle yeniden katıl."
             else:
                 self.password = ""
                 self.status = "Şifre yanlış, yeniden dene (%d hak)" % m["left"] if again else "Bu dünya şifreli"

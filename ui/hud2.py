@@ -72,7 +72,8 @@ def default_layout(W, H, left=False):
     put("block", W - 0.395 * h, 0.335 * h + lift)
     put("dodge", W - 0.40 * h, 0.53 * h + lift)
     put("joy", 0.21 * h, 0.21 * h + lift)
-    put("run", 0.42 * h, 0.44 * h + lift)       # 1.0.0.4: Koş düğmesi, yön çubuğunun sağ üstünde
+    # 1.0.0.4: Koş düğmesi, yön çubuğunun sağ üstünde; çubuk yukarı kayınca çok oyunculu göstergesine değmez
+    put("run", (0.455 if lift else 0.42) * h, min(0.44 * h + lift, 0.455 * h) if lift else 0.44 * h)
     L["_slot"] = slot / h
     # üst öğeler
     m = 0.014 * h

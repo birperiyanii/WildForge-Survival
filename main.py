@@ -557,6 +557,8 @@ class GameScreen(Screen):
         if old is not None and old is not session:
             old.close()
         self.session = session
+        from ui.v1040_mp import keep_awake
+        keep_awake(bool(getattr(session, "serve", False)))     # 1.0.0.4 telefon sunucusu: ekran kapanmasın
         self.game = game
         self.world_id = world_id
         self.view.set_game(game)
@@ -1209,15 +1211,13 @@ class GameScreen(Screen):
             self._mp_vis = on
             self.apply_layout(self.layout)
         if on:
-            peers = list(g.remote_players.values())
-            rtt = sess.rtt
-            if peers:
-                rp = peers[0]
-                dist = math.hypot(rp.x - g.player.x, rp.y - g.player.y) / 32.0
-                col = "a8f0a0" if (rtt or 0) < 0.15 else ("ffd27a" if rtt < 0.4 else "ff9a88")
-                state = ("[color=ff9a88]bağlantı koptu[/color]" if not rp.connected else
-                         "[color=%s]%s[/color]" % (col, ("%d ms" % (rtt * 1000)) if rtt else "…"))
-                txt = "[b]%s[/b]  %d m  %s" % (rp.name, dist, state)
+            from ui.v1040_mp import plate_text
+            ptxt = plate_text(g, sess)
+            if ptxt:
+                txt = ptxt
+                n = len(getattr(sess, "requests", []))
+                if n:                                      # 1.0.0.4: içeride oyuncu varken gelen istek de görünür
+                    txt = "[color=ffd27a]%d katılma isteği[/color]" % n
             else:
                 n = len(getattr(sess, "requests", []))
                 txt = ("[color=ffd27a]%d katılma isteği[/color]" % n) if n else "[color=c8c0b0]Arkadaşın bekleniyor…[/color]"
@@ -1479,6 +1479,8 @@ class GameScreen(Screen):
         if sess is not None:
             sess.close()
             self.session = None
+            from ui.v1040_mp import keep_awake
+            keep_awake(False)
             if self.game is not None:
                 self.game.remote_players = {}
                 self.save_game(quiet=True)

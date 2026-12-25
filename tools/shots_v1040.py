@@ -675,5 +675,97 @@ def _mixes(s):
     yield ("karisim_3", lambda: g.messages.clear(), 1.3)
 
 
+@scene("cok")
+def _mp(s):
+    """6 kişilik çok oyunculu ekranları (gerçek soketler, aynı süreçte)."""
+    import time
+    from game.net.session import ClientSession
+    from game.net.transport import Server
+    names = ("Ayşe", "Mert", "Deniz", "Elif", "Can")
+    looks = ({"shirt_c": 2, "hair": "long", "hair_c": 4}, {"shirt_c": 1, "hair": "short", "hair_c": 1, "skin": 3},
+             {"shirt_c": 4, "hair": "braid", "hair_c": 3, "skin": 0}, {"shirt_c": 5, "hair": "messy", "hair_c": 5},
+             {"shirt_c": 3, "hair": "spiky", "skin": 4})
+    st = {"cs": [], "gs": {}}
+    mp = s.sm.get_screen("mp")
+    mp.store.data.update(name="Peri", relay="")
+    yield (None, lambda: s.goto("mp"), 0.6)
+    yield ("cok_liste", lambda: mp.show("host"), 0.5)
+    for t in ("online", "pc", "phone"):
+        yield ("cok_sunucu_" + t, lambda t=t: (setattr(mp, "srv_tab", t), mp.show("server")), 0.6)
+    yield ("cok_sunucu_online2", lambda: (setattr(mp, "srv_tab", "online"), mp.show("server"),
+                                          setattr(mp.content.parent, "scroll_y", 0.0)), 0.6)
+
+    def lobby():
+        g = main.Game(seed=4242, name="Bizim Dünya", mode="normal")
+        g.time = 0.45
+        g.tutorial.step = 99
+        g.animals.animals = []
+        from tests.test_multiplayer import clear_around
+        clear_around(g, g.player.x, g.player.y, 9)
+        mp._open_lobby(g, "deneme")
+        st["h"] = mp.lobby_session
+        st["h"].save_fn = None
+        st["h"].accept = "auto"
+        port = st["h"].server.port
+        for n, lk in zip(names, looks):
+            c = ClientSession(n, "t" + n)
+            c.look = lk
+            c.password = "elma"
+            c.connect_ip("127.0.0.1", port)
+            st["cs"].append(c)
+        main.Clock.schedule_interval(pump, 0.05)
+
+    def pump(dt):
+        for c in st["cs"]:
+            if c.pending_start is not None:
+                st["gs"][c.name] = c.build_game()
+            c.poll(0.05)
+    yield (None, lobby, 2.0)
+    yield ("cok_lobi", lambda: [c.set_ready(True) for c in st["cs"][:4]], 1.0)
+
+    def panel():
+        from ui.v1040_mp import AccessPanel
+        AccessPanel(st["h"], mp._refresh_lobby).open()
+    yield ("cok_sifre", panel, 0.8)
+    yield (None, s.close_all, 0.4)
+    yield (None, lambda: (st["cs"][4].set_ready(True), st["h"].set_ready(True)), 1.0)
+    yield (None, lambda: mp._host_start(), 3.5)
+
+    def place():
+        g = s.game_screen.game
+        p = g.player
+        eq = (("adamant_sword", "iron_helmet", "iron_chest"), ("bow", "leather_helmet", None), (None, None, None),
+              ("torch", None, "leather_chest"), ("axe", None, None))
+        for i, (n, e) in enumerate(zip(names, eq)):
+            q = g.guests[n].state["player"]
+            q.x, q.y = p.x + (-150, -70, 78, 150, 10)[i], p.y + (20, -60, -62, 24, 74)[i]
+            q.dir = ("right", "down", "left", "left", "down")[i]
+            c = st["gs"][n].player
+            c.x, c.y, c.dir = q.x, q.y, q.dir
+            inv = g.guests[n].state["inventory"]
+            from game.items import ITEMS
+            if e[0] in ITEMS:
+                inv.slots[0] = [e[0], 1, 90]
+            for slot, it in (("head", e[1]), ("chest", e[2])):
+                if it in ITEMS:
+                    g.guests[n].state["equipment"][slot] = [it, 1, 90]
+        g.guests["Deniz"].state["player"].health = 40
+        q = g.guests["Ayşe"].state["player"]
+        o = g.world.place("winter_bush", int(p.x // 32), int(p.y // 32) - 1)
+        g.world.mark_changed(o)
+        p.dir = "down"
+        p.face = (0, -1) if hasattr(p, "face") else None
+        for n, (x, y) in {"Mert": (-30, 26), "Elif": (120, 44)}.items():
+            q, c = g.guests[n].state["player"], st["gs"][n].player
+            q.x, q.y = c.x, c.y = p.x + x, p.y + y
+    yield (None, place, 1.0)
+    yield ("cok_oyun", lambda: s.game_screen.game.messages.clear(), 0.8)
+    yield ("cok_panel", lambda: s.game_screen.open_host_panel(), 1.0)
+    yield (None, s.close_all, 0.4)
+    yield ("cok_sohbet", lambda: ([c.say(t) for c, t in zip(st["cs"], ("Selam", "Odun lazım mı?", "Ben madene iniyorum"))],
+                                  s.game_screen.open_chat()), 1.0)
+    yield (None, lambda: (s.close_all(), st["h"].close(), [c.close() for c in st["cs"]]), 0.4)
+
+
 if __name__ == "__main__":
     Shots().run()

@@ -75,7 +75,7 @@ class MPStore:
 
 SECTIONS = (("host", "Dünyanı Aç / Davet Et", "sparkle"), ("join", "IP ile Katıl", "play"),
             ("lan", "Wi-Fi'de Dünya Ara", "globe"), ("net", "İnternetten Katıl", "globe"),
-            ("bt", "Bluetooth", "bluetooth"), ("history", "Bağlantı Geçmişi", "book"),
+            ("bt", "Bluetooth", "bluetooth"), ("server", "Ücretsiz Sunucu Kur", "globe2"), ("history", "Bağlantı Geçmişi", "book"),
             ("friends", "Arkadaşlar / Cihazlar", "hand"), ("status", "Bağlantı Durumu", "quality"),
             ("settings", "Ayarlar (ad, sunucu)", "gear"), ("help", "Sorun Giderme", "info"))
 
@@ -94,7 +94,7 @@ class MultiplayerScreen(Screen):
         box = wood_box(orientation="vertical", size_hint=(0.96, 0.96), pos_hint={"center_x": 0.5, "center_y": 0.5},
                        padding=(dp(20), dp(12), dp(20), dp(14)), spacing=dp(8))
         from ui.sidepanel import title_row                     # v1.0.0.3.7: Kapat sağ üstte
-        tr = title_row("Çok Oyunculu  [size=14sp](Beta — en fazla 2 oyuncu)[/size]", lambda: self.leave())
+        tr = title_row("Çok Oyunculu  [size=14sp](Beta — en fazla 6 oyuncu)[/size]", lambda: self.leave())
         tr.title_lbl.markup = True
         self.btn_close = tr.close_btn
         box.add_widget(tr)
@@ -224,8 +224,8 @@ class MultiplayerScreen(Screen):
     # --- Host: dünya seç
     def _sec_host(self, c):
         self._heading(c, "Bir dünyayı arkadaşına aç")
-        c.add_widget(wrap_label("Desteklenen modlar: Sonsuz Hayatta Kalma, Barışçıl Keşif, Yaratıcı. "
-                                "Acımasız ve Kıyamet'te çok oyunculu kapalı (kurallar iki oyunculu adil uygulanamıyor).",
+        c.add_widget(wrap_label("Desteklenen modlar: Sonsuz Hayatta Kalma, Normal, Barışçıl Keşif, Yaratıcı. "
+                                "Acımasız ve Kıyamet'te çok oyunculu kapalı (kurallar çok oyunculuda adil uygulanamıyor).",
                                 12, MUTED))
         grid = self._scroll(c)
         new = IconButton("sparkle", "Yeni dünya oluştur ve aç (Sonsuz)", kind="green", size_hint_y=None, height=dp(48))
@@ -255,7 +255,16 @@ class MultiplayerScreen(Screen):
                 b.bind(on_release=lambda btn, msg=note: self.show("host", note=msg))
             grid.add_widget(b)
 
-    def _host_new(self, mode):
+    def _sec_server(self, c):
+        from ui.v1040_mp import server_section
+        server_section(self, c)
+
+    def _new_client(self):
+        s = ClientSession(self.store.data["name"], self.store.data["token"])
+        s.look = self.app.settings.get("look")               # 1.0.0.4: öteki oyuncular kendi karakterini görür
+        return s
+
+    def _host_new(self, mode, serve=False):
         from game.game_state import Game
         if self.app.mod_store.enabled_manifests():
             self.show("host", note="Yeni dünyalarda mod seçili. Çok oyunculu için Modlar bölümünde modları kapat.")
@@ -267,9 +276,10 @@ class MultiplayerScreen(Screen):
             wid = self.app.store.new_id(g.world_name)
             self.app.store.save(wid, g.to_save())
             return (g, wid)
-        self.app.loading.run(gen(), lambda r: self._open_lobby(*r), lambda e: self.app.goto("mp"))
+        self.app.loading.run(gen(), lambda r: (self._serve if serve else self._open_lobby)(*r),
+                             lambda e: self.app.goto("mp"))
 
-    def _host_saved(self, wid):
+    def _host_saved(self, wid, serve=False):
         from game.game_state import Game
 
         def gen():
@@ -280,7 +290,27 @@ class MultiplayerScreen(Screen):
             if data.get("mods"):
                 raise ValueError("Modlu dünyalar çok oyunculuda desteklenmiyor")
             return (Game.from_save(data), wid)
-        self.app.loading.run(gen(), lambda r: self._open_lobby(*r), lambda e: self.app.goto("mp"))
+        self.app.loading.run(gen(), lambda r: (self._serve if serve else self._open_lobby)(*r),
+                             lambda e: self.app.goto("mp"))
+
+    def _serve(self, g, wid):
+        """1.0.0.4 telefon sunucusu: dünya lobisiz açılır, sahibi hemen oynar, ötekiler istedikleri an girer."""
+        app = self.app
+        s = HostSession(g, self.store.data["name"], accept="ask", lobby=False,
+                        save_fn=lambda: app.store.save(wid, g.to_save()))
+        try:
+            s.open_lan()
+        except OSError as e:
+            app.goto("mp")
+            self.show("server", note="[color=ff9a88]Dünya açılamadı: %s[/color]" % e)
+            return
+        s.known = {f[0] for f in self.store.data["friends"]} if self.store.data["auto_accept_friends"] else set()
+        s.serve = True
+        self.store.add_history("Sunucu", g.world_name, "Bu telefon")
+        app.game_screen.start(g, wid, session=s)
+        app.sm.current = "game"
+        g.msg("Dünyan açık. Adres: %s  ·  Şifre koymak için sağ üstteki göstergeye dokun." %
+              ("  ".join(s.addresses()) or "Wi-Fi kapalı"), 8)
 
     def _open_lobby(self, g, wid):
         app = self.app
@@ -337,12 +367,13 @@ class MultiplayerScreen(Screen):
             addrs = s.addresses()
             txt = ("[b]Dünya:[/b] %s   [b]Host:[/b] %s   [b]Mod:[/b] %s   [b]Seed:[/b] %s\n"
                    "[b]Oyuncular:[/b] %s  (%d/%d)   [b]Bağlantı:[/b] %s   [b]Durum:[/b] %s\n"
-                   "[b]Hazır:[/b] Sen %s · Arkadaşın %s   [b]Dünya:[/b] yüklendi\n"
+                   "[b]Hazır:[/b] %s   [b]Dünya:[/b] yüklendi\n"
                    "[color=f0c860]Aynı Wi-Fi:[/color] arkadaşın 'LAN Dünyalarını Tara' ile bulur ya da şu adresi girer: "
                    "[b]%s[/b]\n[color=f0c860]Oda kodu:[/color] [b]%s[/b]   %s") % (
                 info["world"], info["host"], MODES[info["mode"]]["name"], info["seed"], ", ".join(info["players"]),
                 len(info["players"]), info["max"], info["method"], info["status"],
-                "✓" if ready["host"] else "—", "✓" if ready["guest"] else "—",
+                " · ".join(["Sen %s" % ("✓" if ready["host"] else "—")] +
+                           ["%s %s" % (n, "✓" if on else "—") for n, on in info["readys"].items()]),
                 "  ".join(addrs) or "ağ bulunamadı (Wi-Fi açık mı?)", s.code,
                 ("· " + s.relay_status) if s.relay_status else "")
             self.lobby_info.text = txt.replace("✓", "Evet").replace("—", "Hayır")
@@ -351,7 +382,7 @@ class MultiplayerScreen(Screen):
             self.ready_btn.text = "Hazırım: Evet" if s.host_ready else "Hazırım"
             self.ready_btn.restyle("green" if s.host_ready else "wood")
             sig = (len(s.requests), bool(s.conn), tuple(sorted(s.perms.items())), s.accept,
-                   bool(s.server and s.server.accepting), bool(s.relay_status))
+                   bool(s.server and s.server.accepting), bool(s.relay_status), s.access_mode(), s.count())
             if sig != self._lobby_sig:
                 self._lobby_sig = sig
                 self._lobby_host_controls(s)
@@ -364,8 +395,19 @@ class MultiplayerScreen(Screen):
                 w.get("world", "?"), w.get("host", "?"), MODES.get(w.get("mode"), {"name": "?"})["name"],
                 w.get("seed", "?"), ", ".join(lb.get("players", [])), s.status,
                 "Evet" if lb.get("ready", {}).get("host") else "Hayır", "Evet" if s.ready else "Hayır")
+            others = [(n, on) for n, on in (lb.get("readys") or {}).items() if n != s.name]
+            if others:
+                self.lobby_info.text += "\n" + " · ".join("%s %s" % (n, "Evet" if on else "Hayır") for n, on in others)
             self.ready_btn.text = "Hazırım: Evet" if s.ready else "Hazırım"
             self.ready_btn.restyle("green" if s.ready else "wood")
+            m = s.need_pw                                  # 1.0.0.4 şifreli dünya
+            sig = (m["nonce"] if m and not s.password else None)
+            if sig != self._lobby_sig:
+                self._lobby_sig = sig
+                self.lobby_extra.clear_widgets()
+                if sig is not None:
+                    from ui.v1040_mp import password_row
+                    self.pw_in, self.pw_go = password_row(self.lobby_extra, s)
 
     def _lobby_host_controls(self, s):
         box = self.lobby_extra
@@ -394,6 +436,9 @@ class MultiplayerScreen(Screen):
         row.add_widget(b1)
         row.add_widget(b2)
         box.add_widget(row)
+        from ui.v1040_mp import access_button                 # 1.0.0.4: şifreli dünya
+        self.acc_btn = access_button(s, lambda: self._refresh_lobby(), size_hint_y=None, height=dp(44))
+        box.add_widget(self.acc_btn)
         relay = self.store.data["relay"]
         if relay and not s.relay_status:
             rb = IconButton("globe", "İnternetten de aç (aracı sunucu: %s)" % relay, kind="wood",
@@ -403,7 +448,7 @@ class MultiplayerScreen(Screen):
         elif not relay:
             box.add_widget(wrap_label("İnternet üzerinden oynamak için Multiplayer Ayarları'na bir aracı sunucu "
                                       "adresi gir (bkz. Bağlantı Sorunlarını Giderme).", 12, MUTED))
-        box.add_widget(Label(text="Arkadaşının izinleri", color=GOLD, bold=True, size_hint_y=None, height=dp(24)))
+        box.add_widget(Label(text="Arkadaşlarının izinleri", color=GOLD, bold=True, size_hint_y=None, height=dp(24)))
         grid = GridLayout(cols=3, spacing=dp(5), size_hint_y=None, height=dp(2 * 44 + 5))
         for k in PERM_KEYS:
             on = s.perms[k]
@@ -441,9 +486,10 @@ class MultiplayerScreen(Screen):
         if not isinstance(s, HostSession) or not s.start_game():
             return
         g, wid = self.app.lobby_game
-        self.store.add_history("Host", s.peer.name if s.peer else "?", s.method_name())
-        if s.peer:
-            self.store.add_friend(s.peer.name, s.method_name())
+        names = [ln.peer_name for ln in s.links]
+        self.store.add_history("Host", ", ".join(names) or "?", s.method_name())
+        for n in names:
+            self.store.add_friend(n, s.method_name())
         self.lobby_session = None
         self.app.lobby_game = None
         self.app.game_screen.start(g, wid, session=s)
@@ -492,7 +538,7 @@ class MultiplayerScreen(Screen):
         if not ip or not (0 < port < 65536):
             self.show("join", note="[color=ff9a88]Geçerli bir IP adresi ve port gir.[/color]")
             return
-        s = ClientSession(self.store.data["name"], self.store.data["token"])
+        s = self._new_client()
         s.connect_ip(ip, port)
         self.lobby_session = s
         self.show("lobby")
@@ -517,11 +563,11 @@ class MultiplayerScreen(Screen):
         if not found and not self.scanner.error:
             self.scan_status.text = "Taranıyor… henüz dünya bulunamadı. Arkadaşın lobide mi? Aynı Wi-Fi'de misiniz?"
         for info in found:
-            ok = info.get("open", True) and info.get("players", 1) < info.get("max", 2)
+            ok = info.get("open", True) and info.get("players", 1) < info.get("max", 6)
             b = IconButton(MODE_ICON.get(info.get("mode"), "globe"), "%s  ·  Host: %s  ·  %s  ·  %d/%d  ·  %s%s" % (
                 str(info.get("name", "?"))[:30], str(info.get("host", "?"))[:18],
-                MODES.get(info.get("mode"), {"name": "?"})["name"], info.get("players", 1), info.get("max", 2),
-                info.get("ver", "?"), "" if ok else "  (dolu/kapalı)"),
+                MODES.get(info.get("mode"), {"name": "?"})["name"], info.get("players", 1), info.get("max", 6),
+                info.get("ver", "?"), ("  ·  Şifreli" if info.get("lock") == "password" else "") + ("" if ok else "  (dolu/kapalı)")),
                 kind="wood", size_hint_y=None, height=dp(50))
             if ok:
                 b.bind(on_release=lambda btn, i=info: self._join_ip(i["ip"], str(i["port"])))
@@ -566,7 +612,7 @@ class MultiplayerScreen(Screen):
         self.store.data["relay"] = relay
         self.store.save()
         h, p = self._split_host(relay, RELAY_PORT)
-        s = ClientSession(self.store.data["name"], self.store.data["token"])
+        s = self._new_client()
         s.connect_relay(h, code, p)
         self.lobby_session = s
         self.show("lobby")
@@ -659,7 +705,7 @@ class MultiplayerScreen(Screen):
             if not granted:
                 self.show("bt", note="[color=ff9a88]Bluetooth izni verilmedi.[/color]")
                 return
-            s = ClientSession(self.store.data["name"], self.store.data["token"])
+            s = self._new_client()
             s.connect_bt(addr)
             self.lobby_session = s
             self.show("lobby")
@@ -754,12 +800,12 @@ class MultiplayerScreen(Screen):
         self._heading(c, "Bağlantı sorunlarını giderme")
         grid = self._scroll(c)
         grid.add_widget(wrap_label(
-            "[b]Dünya taramada görünmüyor[/b]\n• İki cihaz aynı Wi-Fi ağında mı? Misafir ağları ve bazı okul/iş "
+            "[b]Dünya taramada görünmüyor[/b]\n• Cihazlar aynı Wi-Fi ağında mı? Misafir ağları ve bazı okul/iş "
             "ağları cihazların birbirini görmesini engeller ('istemci yalıtımı').\n• Host lobide mi ve 'Bağlantı "
             "kabulü' açık mı?\n• IP adresini elle girmeyi dene (lobide yazar).\n\n"
             "[b]Bağlanılamadı / zaman aşımı[/b]\n• Telefonların pil tasarrufu uygulamayı arka planda durdurabilir; "
             "oyunu açık tutun.\n• Mobil veriyle doğrudan bağlantı çoğu operatörde mümkün değildir (CGNAT); aracı "
-            "sunucu gerekir.\n\n[b]Sürüm uyumsuz[/b]\n• İki cihaza da aynı APK sürümünü yükleyin.\n\n"
+            "sunucu gerekir.\n\n[b]Sürüm uyumsuz[/b]\n• Bütün cihazlara aynı APK sürümünü yükleyin.\n\n"
             "[b]Bağlantı koptu[/b]\n• Misafir 5 kez otomatik yeniden bağlanmayı dener. Envanteri ve konumu Host "
             "dünyasında saklanır; tekrar katılınca geri gelir.\n• Host oyunu kapatırsa oturum biter (Host devri "
             "yok: dünya Host'un cihazındadır).\n\n[b]Aracı sunucu kurmak[/b]\n• Herkese açık bir Linux "
@@ -853,20 +899,52 @@ class HostPanel(ModalView):
                          border=PANEL_BORDER, background_color=(1, 1, 1, 1), overlay_color=(0, 0, 0, 0.45), **kw)
         self.screen = screen
         self.s = screen.session
-        self.root_ = BoxLayout(orientation="vertical", padding=(dp(20), dp(12)), spacing=dp(6))
-        self.add_widget(self.root_)
+        box = BoxLayout(orientation="vertical", padding=(dp(20), dp(12)), spacing=dp(6))
+        box.add_widget(title("Çok Oyunculu (Host)", 20))
+        self.root_ = BoxLayout(orientation="vertical", spacing=dp(6), size_hint_y=None)
+        self.root_.bind(minimum_height=self.root_.setter("height"))
+        sv = ScrollView(do_scroll_x=False, bar_width=dp(4))       # 1.0.0.4: 5 oyuncu ve istekler sığmazsa kayar
+        sv.add_widget(self.root_)
+        box.add_widget(sv)
+        close = IconButton("back", "Kapat", kind="green", size_hint_y=None, height=dp(48))
+        close.bind(on_release=lambda *a: self.dismiss())
+        box.add_widget(close)
+        self.add_widget(box)
         self.build()
+        self._ev = Clock.schedule_interval(self._live, 0.5)
+        self.bind(on_dismiss=lambda *a: self._ev.cancel())
+
+    def _live(self, dt):
+        s = self.s
+        sig = (s.count(), len(s.requests), s.relay_status, s.access_mode())
+        if sig != getattr(self, "_sig", None):
+            self.build()
 
     def build(self):
         s = self.s
+        self._sig = (s.count(), len(s.requests), s.relay_status, s.access_mode())
         r = self.root_
         r.clear_widgets()
-        r.add_widget(title("Çok Oyunculu (Host)", 20))
-        rtt = ("%d ms" % (s.rtt * 1000)) if s.rtt else "?"
-        r.add_widget(wrap_label("[b]Oyuncu:[/b] %s   [b]Durum:[/b] %s   [b]Gecikme:[/b] %s\n[b]Adres:[/b] %s   "
-                                "[b]Oda kodu:[/b] %s %s" % (
-                                    s.peer.name if s.peer else "yok", s.status, rtt, "  ".join(s.addresses()),
-                                    s.code, ("· " + s.relay_status) if s.relay_status else ""), 13))
+        r.add_widget(wrap_label("[b]Oyuncular:[/b] %d/%d   [b]Durum:[/b] %s\n[b]Adres:[/b] %s   [b]Oda kodu:[/b] %s %s" % (
+            s.count(), s.lobby_info()["max"], s.status, "  ".join(s.addresses()), s.code,
+            ("· " + s.relay_status) if s.relay_status else ""), 13))
+        # 1.0.0.4: her misafir kendi satırında; Çıkar yalnız onu çıkarır
+        self.kick_btns = {}
+        if s.links:
+            pg = GridLayout(cols=2, spacing=dp(5), size_hint_y=None)
+            pg.bind(minimum_height=pg.setter("height"))
+            for ln in s.links:
+                row = BoxLayout(size_hint_y=None, height=dp(38), spacing=dp(4))
+                lb = Label(text="[b]%s[/b]  %s" % (ln.peer_name, ("%d ms" % (ln.rtt * 1000)) if ln.rtt else "…"),
+                           markup=True, color=CREAM, font_size=sp(14), halign="left", valign="middle", shorten=True)
+                lb.bind(size=lambda l, z: setattr(l, "text_size", z))
+                k = IconButton("", "Çıkar", kind="red", size_hint_x=None, width=dp(78))
+                k.bind(on_release=lambda btn, n=ln.peer_name: (s.kick(n), self.build()))
+                row.add_widget(lb)
+                row.add_widget(k)
+                pg.add_widget(row)
+                self.kick_btns[ln.peer_name] = k
+            r.add_widget(pg)
         for i, (conn, hello) in enumerate(s.requests):
             row = BoxLayout(size_hint_y=None, height=dp(44), spacing=dp(6))
             row.add_widget(Label(text="%s katılmak istiyor" % hello.get("name", "?"), color=CREAM))
@@ -892,10 +970,9 @@ class HostPanel(ModalView):
         b1 = IconButton("", "Yeni bağlantı: %s" % ("Açık" if acc else "Kapalı"), kind="green" if acc else "wood")
         b1.bind(on_release=lambda *a: (s.set_accepting(not acc), self.build()))
         row.add_widget(b1)
-        if s.conn:
-            k = IconButton("", "Oyuncuyu çıkar", kind="red")
-            k.bind(on_release=lambda *a: (s.kick(), self.build()))
-            row.add_widget(k)
+        from ui.v1040_mp import access_button
+        self.acc_btn = access_button(s, self.build)
+        row.add_widget(self.acc_btn)
         relay = getattr(self.screen.app, "mp_store", None)
         relay = relay.data["relay"] if relay else ""
         if relay and not s.relay_status:
@@ -904,10 +981,6 @@ class HostPanel(ModalView):
                                            self.build()))
             row.add_widget(ib)
         r.add_widget(row)
-        r.add_widget(Widget())
-        close = IconButton("back", "Kapat", kind="green", size_hint_y=None, height=dp(48))
-        close.bind(on_release=lambda *a: self.dismiss())
-        r.add_widget(close)
 
 
 class TakeoverPanel(ModalView):

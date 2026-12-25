@@ -157,6 +157,11 @@ class HudExtras:
             self.quest.disabled = not on
         locked = hasattr(g, "target_info") and g.target_info()
         self.target.text = "" if locked else (target_line(g) or "")      # kilitli hedefi TargetInfo gösterir
+        r = getattr(sc, "view", None)                # 1.0.0.4: öteki oyuncunun adı bu yazıların altında kalmasın
+        if r is not None:
+            r.label_rects = [(t.center_x - t.texture_size[0] / 2.0, t.center_y - t.texture_size[1] / 2.0) + tuple(t.texture_size)
+                             for t in (self.target, getattr(sc, "controls", {}).get("msg"))
+                             if t is not None and t.text and t.opacity > 0]
 
 
 def _health_panel(screen):

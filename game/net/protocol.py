@@ -38,7 +38,7 @@ SCHEMA = {
     "bye": ("*", {"why": str}),
     # --- Host → istemci
     "welcome": ("h", {"host": str, "world": str, "mode": str, "seed": int, "perms": dict, "lobby": bool}),
-    "need_pw": ("h", {"salt": str, "nonce": str, "left": int}),
+    "need_pw": ("h", {"salt": str, "nonce": str, "left": int, "kind": str}),
     "reject": ("h", {"why": str}),
     "lobby": ("h", {"info": dict}),
     "start": ("h", {"world": dict, "me": dict}),

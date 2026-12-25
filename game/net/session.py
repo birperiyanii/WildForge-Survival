@@ -499,13 +499,20 @@ class HostSession:
     def set_open(self):
         AC.set_open(self.g)
 
+    def set_invite(self):
+        AC.set_invite(self.g, {ln.peer_name: ln.token for ln in self.links})
+
+    def new_invite(self):
+        return AC.new_code(self.g)
+
     def _ip(self, c):
         return str(c.label).rsplit(":", 1)[0]
 
     def _ask_password(self, c, m, tries=0):
         nonce = secrets.token_hex(12)
         self.auth.append([c, m, nonce, tries, time.time()])
-        c.send({"t": "need_pw", "salt": AC.salt(self.g), "nonce": nonce, "left": AC.TRIES - tries})
+        c.send({"t": "need_pw", "salt": AC.salt(self.g), "nonce": nonce, "left": AC.TRIES - tries,
+                "kind": self.access_mode()})
 
     def _handle_auth(self, now):
         for item in list(self.auth):
@@ -526,16 +533,26 @@ class HostSession:
                     continue
                 self.auth.remove(item)
                 ip = self._ip(c)
-                if AC.check(self.g, nonce, m["proof"]):
+                good = AC.check(self.g, nonce, m["proof"])
+                if good:
                     self._pw_fail.pop(ip, None)
                     why = self._why_not(hello)
-                    self._reject(c, why) if why else self._accept(c, hello)
+                    if why:
+                        self._reject(c, why)                    # giremeyenin davet kodu harcanmaz
+                        break
+                    if self.access_mode() == "invite":
+                        AC.drop_code(self.g, good)
+                        AC.add_member(self.g, clean_name(hello["name"]), hello["token"])
+                        if self.save_fn:
+                            self.save_fn()
+                    self._accept(c, hello)
                     break
                 f = self._pw_fail.setdefault(ip, [0, now])
                 f[0] += 1
                 f[1] = now
                 if tries + 1 >= AC.TRIES:
-                    self._reject(c, "Şifre yanlış. Biraz sonra yeniden dene.")
+                    self._reject(c, "Davet kodu geçersiz. Dünya sahibinden yeni kod iste."
+                                 if self.access_mode() == "invite" else "Şifre yanlış. Biraz sonra yeniden dene.")
                 else:
                     self._ask_password(c, hello, tries + 1)
                 break
@@ -597,7 +614,7 @@ class HostSession:
                 return "Bu ad dünyada kullanılıyor; başka bir ad seç."
         elif self.full():
             return "Dünya dolu (en fazla %d oyuncu)." % MAX_PLAYERS
-        elif self.dedicated or self.access_mode() == "password":      # onaylayan kimse yok: ad sahibinindir
+        elif self.dedicated or self.access_mode() != "open":      # onaylayan kimse yok: ad sahibinindir
             known = self._known(name)
             if known and not same_token(known, m["token"]):
                 return "Bu ad bu dünyada başka bir oyuncunun; başka bir ad seç."
@@ -612,10 +629,14 @@ class HostSession:
         if why:
             self._reject(c, why)
             return
-        if self.access_mode() == "password":
+        mode = self.access_mode()
+        if mode == "invite" and AC.is_member(self.g, name, m["token"]):
+            self._accept(c, m)                          # daha önce davetle girmişti
+            return
+        if mode != "open":
             f = self._pw_fail.get(self._ip(c))
             if f and f[0] >= AC.TRIES * 2 and time.time() - f[1] < 60:
-                self._reject(c, "Çok fazla yanlış şifre denendi. Bir dakika sonra yeniden dene.")
+                self._reject(c, "Çok fazla yanlış deneme oldu. Bir dakika sonra yeniden dene.")
                 return
             self._ask_password(c, m)
             return
@@ -793,6 +814,7 @@ class HostSession:
         ln = self.link_of(name) if name else (self.links[0] if self.links else None)
         if ln is None:
             return
+        AC.drop_member(self.g, ln.peer_name)                 # davetli dünyaya dönmek için yeni kod gerekir
         self._with(ln, self._drop, "Host seni dünyadan çıkardı", kick=True)
         self._lost.pop(ln.peer_name, None)
         self.g.remote_players.pop(ln.peer_name, None)
@@ -1392,7 +1414,10 @@ class ClientSession:
         m = self.need_pw
         if m and self.conn:
             self.password = text
-            self.status = "Şifre denetleniyor…"
+            inv = m.get("kind") == "invite"
+            if inv:
+                text = AC.norm(text)
+            self.status = "Kod denetleniyor…" if inv else "Şifre denetleniyor…"
             self.conn.send({"t": "auth", "proof": AC.proof(AC.key(text, m["salt"]), m["nonce"])})
 
     def say(self, text):
@@ -1491,10 +1516,13 @@ class ClientSession:
                 self.send_password(self.password)
             elif self.game is not None:                  # yeniden bağlanırken şifre değişmiş
                 self.ended = True
-                self.end_reason = "Dünyanın şifresi değişmiş. Yeni şifreyle yeniden katıl."
+                self.end_reason = "Bu dünya artık davetli. Dünya sahibinden kod iste." if m["kind"] == "invite" else \
+                    "Dünyanın şifresi değişmiş. Yeni şifreyle yeniden katıl."
             else:
                 self.password = ""
-                self.status = "Şifre yanlış, yeniden dene (%d hak)" % m["left"] if again else "Bu dünya şifreli"
+                inv = m["kind"] == "invite"
+                self.status = "%s, yeniden dene (%d hak)" % ("Kod geçersiz" if inv else "Şifre yanlış", m["left"]) \
+                    if again else ("Bu dünya davetli" if inv else "Bu dünya şifreli")
         elif t == "welcome":
             self.need_pw = None
             self.welcome = m

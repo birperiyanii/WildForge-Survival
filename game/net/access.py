@@ -2,7 +2,8 @@
 
 open: bugünkü gibi (Host sorar ya da kendiliğinden kabul eder). password: sahibin koyduğu şifreyi bilen girer.
 Şifre hiçbir yerde düz yazı durmaz: dünyada tuz + PBKDF2 anahtarı saklanır, ağdan yalnızca tek kullanımlık
-soruya (nonce) verilen HMAC kanıtı geçer. Kayıt: dünyanın "mp_access" alanı; misafire gönderilmez."""
+soruya (nonce) verilen HMAC kanıtı geçer. invite: her kod bir kişiliktir; kullanılınca silinir, giren oyuncu üye olur
+ve sonra kodsuz döner (cihaz belirteciyle). Oyuncuyu çıkarmak üyeliğini de siler. Kayıt: dünyanın "mp_access" alanı; misafire gönderilmez."""
 
 import hashlib
 import hmac
@@ -10,6 +11,8 @@ import secrets
 
 ROUNDS = 20000
 TRIES = 5
+ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"       # karışan harf ve rakam yok (I, L, O, 0, 1)
+MAX_CODES = 10
 PRIVATE = ("guests", "mp_access")          # misafire giden dünya kopyasından çıkarılan alanlar
 
 
@@ -29,6 +32,8 @@ def _data(g):
 
 def mode(g):
     d = _data(g)
+    if d.get("mode") == "invite":
+        return "invite"
     return "password" if d.get("mode") == "password" and d.get("key") else "open"
 
 
@@ -48,5 +53,66 @@ def set_open(g):
     g.mp_access = {}
 
 
+def _same(key_, nonce, got):
+    return hmac.compare_digest(proof(key_, nonce).encode("ascii"), str(got).encode("utf-8", "replace"))
+
+
 def check(g, nonce, got):
-    return hmac.compare_digest(proof(_data(g).get("key", ""), nonce).encode("ascii"), str(got).encode("utf-8", "replace"))
+    """Kanıt doğru mu? Davetli dünyada eşleşen kodu, ötekilerde True döndürür."""
+    d = _data(g)
+    if mode(g) == "invite":
+        for c in d.get("codes", ()):
+            if _same(c["key"], nonce, got):
+                return c["code"]
+        return False
+    return bool(d.get("key")) and _same(d["key"], nonce, got)
+
+
+# ---------------------------------------------------------------------- davetli dünya
+def norm(code):
+    """Yazılan kod: küçük harf, boşluk ve tire fark etmez."""
+    up = str(code).replace("ı", "i").replace("İ", "I").upper()
+    return "".join(ch for ch in up if ch in ALPHABET)
+
+
+def set_invite(g, members=None):
+    """Davetli yap; içerideki oyuncular üye sayılır."""
+    if mode(g) != "invite":
+        g.mp_access = {"mode": "invite", "salt": secrets.token_hex(8), "codes": [], "members": dict(members or {})}
+
+
+def codes(g):
+    return [c["code"] for c in _data(g).get("codes", ())]
+
+
+def new_code(g):
+    """Bir kişilik yeni davet kodu (ABCD-EFGH); çok fazla kullanılmamış kod varsa None."""
+    if mode(g) != "invite" or len(codes(g)) >= MAX_CODES:
+        return None
+    raw = "".join(secrets.choice(ALPHABET) for _ in range(8))
+    code = raw[:4] + "-" + raw[4:]
+    d = _data(g)
+    d["codes"].append({"code": code, "key": key(raw, d["salt"])})
+    return code
+
+
+def drop_code(g, code):
+    d = _data(g)
+    if "codes" in d:
+        d["codes"] = [c for c in d["codes"] if c["code"] != code]
+
+
+def is_member(g, name, token=None):
+    """Daha önce davetle girmiş mi? token verilirse aynı cihaz olmalı."""
+    t = _data(g).get("members", {}).get(name)
+    return t is not None and (token is None or hmac.compare_digest(t.encode("utf-8", "replace"),
+                                                                   str(token).encode("utf-8", "replace")))
+
+
+def add_member(g, name, token):
+    if mode(g) == "invite":
+        _data(g)["members"][name] = str(token)
+
+
+def drop_member(g, name):
+    _data(g).get("members", {}).pop(name, None)

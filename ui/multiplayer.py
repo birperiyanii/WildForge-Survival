@@ -309,7 +309,7 @@ class MultiplayerScreen(Screen):
         self.store.add_history("Sunucu", g.world_name, "Bu telefon")
         app.game_screen.start(g, wid, session=s)
         app.sm.current = "game"
-        g.msg("Dünyan açık. Adres: %s  ·  Şifre koymak için sağ üstteki göstergeye dokun." %
+        g.msg("Dünyan açık. Adres: %s  ·  Şifre ya da davet için çok oyunculu göstergesine dokun." %
               ("  ".join(s.addresses()) or "Wi-Fi kapalı"), 8)
 
     def _open_lobby(self, g, wid):
@@ -567,7 +567,7 @@ class MultiplayerScreen(Screen):
             b = IconButton(MODE_ICON.get(info.get("mode"), "globe"), "%s  ·  Host: %s  ·  %s  ·  %d/%d  ·  %s%s" % (
                 str(info.get("name", "?"))[:30], str(info.get("host", "?"))[:18],
                 MODES.get(info.get("mode"), {"name": "?"})["name"], info.get("players", 1), info.get("max", 6),
-                info.get("ver", "?"), ("  ·  Şifreli" if info.get("lock") == "password" else "") + ("" if ok else "  (dolu/kapalı)")),
+                info.get("ver", "?"), {"password": "  ·  Şifreli", "invite": "  ·  Davetli"}.get(info.get("lock"), "") + ("" if ok else "  (dolu/kapalı)")),
                 kind="wood", size_hint_y=None, height=dp(50))
             if ok:
                 b.bind(on_release=lambda btn, i=info: self._join_ip(i["ip"], str(i["port"])))

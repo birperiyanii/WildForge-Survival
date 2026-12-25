@@ -384,6 +384,74 @@ class TestPassword(unittest.TestCase):
             pt.close()
 
 
+class TestInvite(unittest.TestCase):
+    """Davetli dünya: tek kullanımlık kod."""
+
+    def test_codes_are_single_use(self):
+        pt = Party(0)
+        AC.set_invite(pt.g)
+        try:
+            code = pt.host.new_invite()
+            other = pt.host.new_invite()
+            pt.join("Ayşe")
+            a = pt.cs["Ayşe"]
+            self.assertEqual(a.need_pw["kind"], "invite")
+            a.send_password("ABCD-EFGH")
+            self.assertTrue(pt.until(lambda: a.need_pw["left"] == AC.TRIES - 1))
+            a.send_password(" %s " % code.lower().replace("-", " "))      # yazım farkı önemsiz
+            self.assertTrue(pt.until(lambda: a.pending_start is not None))
+            self.assertNotIn("mp_access", a.pending_start["world"])
+            self.assertEqual(AC.codes(pt.g), [other])
+            # aynı kod ikinci kişide çalışmaz
+            m = pt.join("Mert")
+            m.send_password(code)
+            self.assertTrue(pt.until(lambda: m.need_pw["left"] == AC.TRIES - 1))
+            self.assertEqual(pt.host.count(), 2)
+            m.send_password(other)
+            self.assertTrue(pt.until(lambda: m.pending_start is not None))
+            # davetle giren kodsuz döner; başka cihaz aynı adla dönemez
+            a.close()
+            del pt.cs["Ayşe"]
+            self.assertTrue(pt.until(lambda: pt.host.link_of("Ayşe") is None))
+            bad = pt.join("Ayşe", token="başka")
+            self.assertTrue(pt.until(lambda: bad.ended))
+            del pt.cs["Ayşe"]
+            pt.join("Ayşe")
+            self.assertIn("Ayşe", pt.cg)
+            del pt.cg["Ayşe"]
+            # çıkarılan oyuncunun üyeliği biter
+            pt.host.kick("Ayşe")
+            pt.step(5)
+            del pt.cs["Ayşe"]
+            a = pt.join("Ayşe")
+            self.assertNotIn("Ayşe", pt.cg)
+            self.assertIsNotNone(a.need_pw)
+            # kayıt: kodlar ve üyeler korunur
+            new = pt.host.new_invite()
+            g = Game.from_save(pt.g.to_save())
+            self.assertEqual((AC.mode(g), AC.codes(g), AC.is_member(g, "Mert")), ("invite", [new], True))
+        finally:
+            pt.close()
+
+    def test_full_world_keeps_code(self):
+        pt = Party(5)
+        pt.host.set_invite()                                          # içeridekiler üye sayılır
+        try:
+            self.assertTrue(all(AC.is_member(pt.g, n) for n in NAMES[:5]))
+            code = pt.host.new_invite()
+            c = pt.join("Yedinci")
+            self.assertTrue(pt.until(lambda: c.ended))
+            self.assertIn("dolu", c.end_reason)
+            self.assertEqual(AC.codes(pt.g), [code])
+            for _ in range(20):
+                pt.host.new_invite()
+            self.assertEqual(len(AC.codes(pt.g)), AC.MAX_CODES)
+            AC.drop_code(pt.g, code)
+            self.assertNotIn(code, AC.codes(pt.g))
+        finally:
+            pt.close()
+
+
 class TestServer(unittest.TestCase):
     """Sunucu programı: sahipsiz dünya."""
 
@@ -406,6 +474,25 @@ class TestServer(unittest.TestCase):
                 time.sleep(0.003)
         pt.step = step
         return srv, pt
+
+    def test_invite_server(self):
+        import shutil
+        import tempfile
+        folder = tempfile.mkdtemp()
+        srv, pt = self._server(folder, davetli=True)
+        try:
+            srv.command("davet")
+            code = AC.codes(srv.g)[0]
+            c = pt.join("Ayşe", code)
+            self.assertIn("Ayşe", pt.cg)
+            c.close()
+            srv.close()
+            srv, pt = self._server(folder, davetli=True)               # yeniden başlatınca üyelik kalır
+            pt.join("Ayşe")
+            self.assertIn("Ayşe", pt.cg)
+        finally:
+            pt.close()
+            shutil.rmtree(folder, ignore_errors=True)
 
     def test_world_without_owner(self):
         import shutil

@@ -24,6 +24,9 @@ def scene(name):
 
 
 class Shots(S.V1038Shots):
+    def top(self):
+        return next(w for w in Window.children if isinstance(w, ModalView))
+
     def close_all(self):
         for w in list(Window.children):
             if isinstance(w, ModalView):
@@ -726,7 +729,10 @@ def _mp(s):
     def panel():
         from ui.v1040_mp import AccessPanel
         AccessPanel(st["h"], mp._refresh_lobby).open()
-    yield ("cok_sifre", panel, 0.8)
+    yield ("cok_giris", panel, 0.8)
+    yield ("cok_sifre", lambda: s.top().show("password"), 0.6)
+    yield ("cok_davet", lambda: (s.top()._set("invite"), s.top()._code(), s.top()._code()), 0.8)
+    yield (None, lambda: s.top()._set("open"), 0.4)
     yield (None, s.close_all, 0.4)
     yield (None, lambda: (st["cs"][4].set_ready(True), st["h"].set_ready(True)), 1.0)
     yield (None, lambda: mp._host_start(), 3.5)

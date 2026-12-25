@@ -5,22 +5,26 @@ ve şifre sorma satırı."""
 
 import shlex
 
+from kivy.clock import Clock
 from kivy.metrics import dp, sp
 from kivy.uix.boxlayout import BoxLayout
 from kivy.uix.gridlayout import GridLayout
 from kivy.uix.label import Label
 from kivy.uix.modalview import ModalView
+from kivy.uix.scrollview import ScrollView
 from kivy.uix.widget import Widget
 
 from game import config as C
 from game.modes import MODES
+from game.net import access as AC
 from ui.hud import PANEL_BORDER
 from ui.sprites import ui_path
 from ui.theme import IconButton, title, CREAM, GOLD, MUTED
 
 REPO = "https://github.com/birperiyanii/wildforge-survival"
 CLOUD = "https://www.oracle.com/cloud/free/"
-ACCESS_TXT = {"open": "Açık", "password": "Şifreli"}
+ACCESS_TXT = {"open": "Açık", "password": "Şifreli", "invite": "Davetli"}
+ACCESS_ICON = {"open": "door", "password": "lock", "invite": "key"}
 
 
 def release_url(name):
@@ -63,73 +67,140 @@ def wrap(text, size=14, color=CREAM):
 
 # ---------------------------------------------------------------------- şifreli dünya
 class AccessPanel(ModalView):
-    """Dünyaya giriş: Açık ya da Şifreli."""
+    """Dünyaya giriş: Açık, Şifreli ya da Davetli (tek kullanımlık kod)."""
 
     def __init__(self, sess, on_done=None, **kw):
-        from ui.frontend import wood_input
-        super().__init__(size_hint=(0.56, None), height=dp(296), auto_dismiss=True, background=ui_path("ui_panel_wood"),
+        super().__init__(size_hint=(0.6, 0.86), auto_dismiss=True, background=ui_path("ui_panel_wood"),
                          border=PANEL_BORDER, background_color=(1, 1, 1, 1), overlay_color=(0, 0, 0, 0.45), **kw)
         self.s, self.on_done = sess, on_done
+        self.tab = sess.access_mode()
         root = BoxLayout(orientation="vertical", padding=(dp(22), dp(14)), spacing=dp(8))
         root.add_widget(title("Dünyaya Giriş", 20))
-        now = sess.access_mode()
-        root.add_widget(wrap("Şu an: [b]%s[/b]. Şifreli dünyaya, senin koyduğun şifreyi yazan girer; ayrıca onay "
-                             "sorulmaz. Şifreyi değiştirince içeridekiler çıkmaz." % ACCESS_TXT[now], 14))
-        self.inp = wood_input("Yeni şifre", size_hint_y=None, height=dp(48))
-        root.add_widget(self.inp)
-        self.note = Label(text="", color=(1, 0.6, 0.53, 1), font_size=sp(13), size_hint_y=None, height=dp(20))
-        root.add_widget(self.note)
-        row = BoxLayout(size_hint_y=None, height=dp(48), spacing=dp(8))
-        self.btn_set = IconButton("lock", "Şifreyi Koy", kind="green")
-        self.btn_set.bind(on_release=lambda *a: self._set())
-        row.add_widget(self.btn_set)
-        self.btn_open = IconButton("door", "Şifreyi Kaldır", kind="wood")
-        self.btn_open.bind(on_release=lambda *a: self._open())
-        if now == "password":
-            row.add_widget(self.btn_open)
-        cl = IconButton("back", "Kapat", kind="red")
-        cl.bind(on_release=lambda *a: self.dismiss())
-        row.add_widget(cl)
+        row = GridLayout(cols=3, spacing=dp(6), size_hint_y=None, height=dp(46))
+        self.tabs = {}
+        for k, n in ACCESS_TXT.items():
+            b = IconButton(ACCESS_ICON[k], n, kind="wood")
+            b.bind(on_release=lambda btn, kk=k: self.show(kk))
+            row.add_widget(b)
+            self.tabs[k] = b
         root.add_widget(row)
-        root.add_widget(Widget())
+        sv = ScrollView(do_scroll_x=False, bar_width=dp(4))
+        self.body = GridLayout(cols=1, spacing=dp(8), size_hint_y=None)
+        self.body.bind(minimum_height=self.body.setter("height"))
+        sv.add_widget(self.body)
+        root.add_widget(sv)
+        self.btn_close = IconButton("back", "Kapat", kind="red", size_hint_y=None, height=dp(48))
+        self.btn_close.bind(on_release=lambda *a: self.dismiss())
+        root.add_widget(self.btn_close)
         self.add_widget(root)
+        self.show(self.tab)
+        self._ev = Clock.schedule_interval(self._live, 0.5)
+        self.bind(on_dismiss=lambda *a: (self._ev.cancel(), self.on_done and self.on_done()))
 
-    def _set(self):
-        t = self.inp.text.strip()
-        if len(t) < 3:
-            self.note.text = "En az 3 karakter yaz."
-            return
-        self.s.set_password(t)
-        self._end()
+    def _live(self, dt):
+        if self.tab == "invite" and self._sig != tuple(AC.codes(self.s.g)):       # biri kodu kullandı
+            self.show("invite")
 
-    def _open(self):
-        self.s.set_open()
-        self._end()
+    def _btn(self, icon, text, fn, kind="green"):
+        b = IconButton(icon, text, kind=kind, size_hint_y=None, height=dp(48))
+        b.bind(on_release=lambda *a: fn())
+        self.body.add_widget(b)
+        return b
 
-    def _end(self):
+    def show(self, tab):
+        from ui.frontend import wood_input
+        self.tab = tab
+        now = self.s.access_mode()
+        self._sig = tuple(AC.codes(self.s.g))
+        for k, b in self.tabs.items():
+            b.restyle("green" if k == tab else "wood")
+        c = self.body
+        c.clear_widgets()
+        state = "[color=ffd27a]Şu an: %s.[/color] " % ACCESS_TXT[now]
+        self.btn_open = self.btn_set = self.btn_inv = self.btn_code = None
+        self.code_btns = {}
+        self.note = Label(text="", color=(1, 0.6, 0.53, 1), font_size=sp(13), size_hint_y=None, height=0)
+        if tab == "open":
+            c.add_widget(wrap(state + "Açık dünyaya bugünkü gibi girilir: istek sana gelir ya da onay otomatikse "
+                              "hemen kabul edilir.", 14))
+            if now != "open":
+                self.btn_open = self._btn("door", "Dünyayı Aç", lambda: self._set("open"))
+        elif tab == "password":
+            c.add_widget(wrap(state + "Şifreli dünyaya, senin koyduğun şifreyi yazan girer; ayrıca onay sorulmaz. "
+                              "Şifreyi değiştirince içeridekiler çıkmaz.", 14))
+            self.inp = wood_input("Yeni şifre", size_hint_y=None, height=dp(48))
+            c.add_widget(self.inp)
+            c.add_widget(self.note)
+            self.btn_set = self._btn("lock", "Şifreyi Koy", self._password)
+        else:
+            c.add_widget(wrap(state + "Her kod bir kişiliktir ve bir kez çalışır. Giren arkadaşın sonra kodsuz "
+                              "döner, çıkardığın oyuncuya yeni kod gerekir.", 14))
+            if now != "invite":
+                self.btn_inv = self._btn("key", "Dünyayı Davetli Yap", lambda: self._set("invite"))
+                return
+            self.btn_code = self._btn("key", "Yeni Davet Kodu", self._code)
+            c.add_widget(self.note)
+            for code in reversed(self._sig):
+                row = BoxLayout(size_hint_y=None, height=dp(46), spacing=dp(6))
+                row.add_widget(Label(text="[b]%s[/b]" % code, markup=True, color=CREAM, font_size=sp(20)))
+                cp = IconButton("copy", "Kopyala", kind="wood", size_hint_x=0.7)
+                cp.bind(on_release=lambda b, k=code: self._say("Kopyalandı: %s" % k if copy(k) else "Kopyalanamadı."))
+                rm = IconButton("", "Sil", kind="red", size_hint_x=0.36)
+                rm.bind(on_release=lambda b, k=code: (AC.drop_code(self.s.g, k), self._saved(), self.show("invite")))
+                row.add_widget(cp)
+                row.add_widget(rm)
+                c.add_widget(row)
+                self.code_btns[code] = (cp, rm)
+
+    def _say(self, text):
+        self.note.text, self.note.height = text, dp(20)
+
+    def _saved(self):
         if self.s.save_fn:
             self.s.save_fn()
+
+    def _set(self, mode):
+        self.s.set_open() if mode == "open" else self.s.set_invite()
+        self._saved()
+        self.show(mode)
+
+    def _password(self):
+        t = self.inp.text.strip()
+        if len(t) < 3:
+            self._say("En az 3 karakter yaz.")
+            return
+        self.s.set_password(t)
+        self._saved()
         self.dismiss()
-        if self.on_done:
-            self.on_done()
+
+    def _code(self):
+        if self.s.new_invite() is None:
+            self._say("Önce bekleyen kodlar kullanılsın ya da birini sil.")
+            return
+        self._saved()
+        self.show("invite")
 
 
 def access_button(sess, on_done, **kw):
     m = sess.access_mode()
-    b = IconButton("lock" if m == "password" else "door", "Dünyaya giriş: %s" % ACCESS_TXT[m],
-                   kind="green" if m == "password" else "wood", **kw)
+    b = IconButton(ACCESS_ICON[m], "Dünyaya giriş: %s" % ACCESS_TXT[m], kind="wood" if m == "open" else "green", **kw)
     b.bind(on_release=lambda *a: AccessPanel(sess, on_done).open())
     return b
 
 
 def password_row(box, sess):
-    """Misafir: şifreli dünyanın şifresini yazar."""
+    """Misafir: şifreli dünyanın şifresini ya da davet kodunu yazar."""
     from ui.frontend import wood_input
     left = (sess.need_pw or {}).get("left", 5)
-    box.add_widget(wrap("[color=ffd27a]Bu dünya şifreli.[/color] Dünya sahibinden aldığın şifreyi yaz." if left >= 5 else
-                        "[color=ff9a88]Şifre yanlış.[/color] Yeniden dene (%d hak kaldı)." % left, 14))
+    inv = (sess.need_pw or {}).get("kind") == "invite"
+    if inv:
+        box.add_widget(wrap("[color=ffd27a]Bu dünya davetli.[/color] Dünya sahibinin sana verdiği kodu yaz." if left >= 5
+                            else "[color=ff9a88]Bu kod geçersiz ya da kullanılmış.[/color] Yeniden dene (%d hak kaldı)."
+                            % left, 14))
+    else:
+        _pw_note(box, left)
     row = BoxLayout(size_hint_y=None, height=dp(48), spacing=dp(8))
-    inp = wood_input("Şifre")
+    inp = wood_input("Davet kodu" if inv else "Şifre")
     go = IconButton("play", "Gir", kind="green", size_hint_x=0.3)
     send = lambda *a: inp.text.strip() and sess.send_password(inp.text)      # noqa: E731
     go.bind(on_release=send)
@@ -138,6 +209,11 @@ def password_row(box, sess):
     row.add_widget(go)
     box.add_widget(row)
     return inp, go
+
+
+def _pw_note(box, left):
+    box.add_widget(wrap("[color=ffd27a]Bu dünya şifreli.[/color] Dünya sahibinden aldığın şifreyi yaz." if left >= 5 else
+                        "[color=ff9a88]Şifre yanlış.[/color] Yeniden dene (%d hak kaldı)." % left, 14))
 
 
 # ---------------------------------------------------------------------- Ücretsiz Sunucu Kur

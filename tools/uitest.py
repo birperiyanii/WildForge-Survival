@@ -1044,6 +1044,8 @@ class Tester(main.WildForgeApp):
         yield 0.6
         q = modal()
         self.ok("Host paneli > Dünyaya giriş", q is not None and q.__class__.__name__ == "AccessPanel")
+        yield from self.T(q.tabs["password"])
+        yield 0.4
         yield from self.T(q.btn_set)
         yield 0.3
         self.ok("Kısa şifre kabul edilmez", s.access_mode() == "open" and modal() is q)
@@ -1077,9 +1079,42 @@ class Tester(main.WildForgeApp):
             self.ok("Çıkar yalnız o oyuncuyu çıkarır", [ln.peer_name for ln in s.links] == ["Ayşe"])
         yield from self.T(modal().acc_btn)
         yield 0.6
-        yield from self.T(modal().btn_open)
+        q = modal()
+        yield from self.T(q.tabs["invite"])
+        yield 0.4
+        yield from self.T(q.btn_inv)
+        yield 0.5
+        self.ok("Dünyayı Davetli Yap", s.access_mode() == "invite" and q.btn_code is not None)
+        for n_ in (1, 2):
+            yield from self.T(q.btn_code)
+            yield 0.5
+            self.ok("Yeni Davet Kodu %d" % n_, len(q.code_btns) == n_)
+        Window.screenshot(name=os.path.join(OUT, "v1040_davet%s.png" % TAG))
+        k0, k1 = list(q.code_btns)
+        yield from self.T(q.code_btns[k0][0])
+        yield 0.3
+        self.ok("Davet kodu > Kopyala", k0 in q.note.text or "Kopyala" in q.note.text)
+        yield from self.T(q.code_btns[k0][1])
+        yield 0.5
+        self.ok("Davet kodu > Sil", list(q.code_btns) == [k1])
+        c3 = ClientSession("Deniz", "tDeniz")
+        c3.password = k1
+        c3.connect_ip("127.0.0.1", s.server.port)
+        cs.append(c3)
+        for _ in range(30):
+            yield 0.2
+            if s.link_of("Deniz") is not None:
+                break
+        yield 0.8
+        self.ok("Kodla giriş: kod listeden silindi", s.link_of("Deniz") is not None and not q.code_btns)
+        yield from self.T(q.tabs["open"])
+        yield 0.4
+        yield from self.T(q.btn_open)
         yield 0.6
-        self.ok("Şifreyi Kaldır", s.access_mode() == "open")
+        self.ok("Dünyayı Aç", s.access_mode() == "open")
+        yield from self.T(q.btn_close)
+        yield 0.5
+        self.ok("Dünyaya Giriş > Kapat", modal() is not q)
         while modal() is not None:
             modal().dismiss()
             yield 0.3

@@ -825,9 +825,13 @@ class Tester(main.WildForgeApp):
         mp.srv_name.text, mp.srv_pw.text = "Bizim Dünya", "elma'1"
         yield from self.T(mp.srv_btns["Kurulum Metnini Kopyala"])
         yield 0.3
+        self.ok("Online: yönetici şifresi de istenir", mp.srv_copied == "" and "yönetici" in mp.srv_note.text)
+        mp.srv_adm.text = "patron 2"
+        yield from self.T(mp.srv_btns["Kurulum Metnini Kopyala"])
+        yield 0.3
         import shlex
         self.ok("Online > Kurulum Metnini Kopyala", mp.srv_copied.startswith("#!/bin/bash") and
-                shlex.split(mp.srv_copied.splitlines()[1])[-3:] == ["Bizim Dünya", "elma'1", V.C.VERSION])
+                shlex.split(mp.srv_copied.splitlines()[1])[-4:] == ["Bizim Dünya", "elma'1", V.C.VERSION, "patron 2"])
         yield from self.T(mp.srv_btns["Oracle Cloud'u Aç"])
         yield 0.3
         yield from self.T(mp.srv_btns["Rehberi Tarayıcıda Aç"])
@@ -915,6 +919,7 @@ class Tester(main.WildForgeApp):
         yield from self.T(gs.btn_run)
         yield 0.4
         self.ok("Koş > kapalı", gs.run_on is False)
+        yield from self.v1040_bag_keys(gs, g, bag)
         # Işınlanma İstasyonu
         a = w.place(TP.KIND, tx + 1, ty)
         b = w.place(TP.KIND, tx - 2, ty - 2)
@@ -1007,6 +1012,179 @@ class Tester(main.WildForgeApp):
         gs.relayout()
         yield 0.4
 
+    def key(self, name, mods=(), up=True, cp=None):
+        """Gerçek klavye olayı (Kivy penceresinden)."""
+        code = main.Keyboard.keycodes[name] if name in main.Keyboard.keycodes else 305
+        Window.dispatch("on_key_down", code, 0, cp or (name if len(name) == 1 else None), list(mods))
+        if up:
+            Window.dispatch("on_key_up", code, 0)
+
+    def v1040_bag_keys(self, gs, g, bag):
+        """Çanta düğmelerinin klavye tuşları."""
+        inv = g.inventory
+        bag(("wood", 10), ("stone", 6), ("cooked_meat", 2))
+        g.player.hunger = 50.0
+        self.key("i", up=False)
+        yield 0.6
+        m = modal()
+        self.ok("Klavye: I çantayı açar", m is not None and m.__class__.__name__ == "InventoryPanel")
+        self.key("i", up=False)                              # basılı tutma tekrarı
+        yield 0.5
+        self.ok("Klavye: basılı I çantayı kapatmaz", modal() is m)
+        Window.dispatch("on_key_up", main.Keyboard.keycodes["i"], 0)
+        find_ = lambda it: next((i for i, q in enumerate(inv.slots) if q and q[0] == it), None)      # noqa: E731
+        m.sel = find_("wood")
+        self.key("g")
+        yield 0.3
+        self.ok("Klavye: G 1 bırakır", inv.count("wood") == 9)
+        m.sel = find_("wood")
+        self.key("b")
+        yield 0.3
+        self.ok("Klavye: B böler", sum(1 for q in inv.slots if q and q[0] == "wood") == 2)
+        self.key("r")
+        yield 0.3
+        self.ok("Klavye: R sıralar", "sıralandı" in m.status.text)
+        m.sel = find_("cooked_meat")
+        self.key("f")
+        yield 0.3
+        self.ok("Klavye: F kullanır", inv.count("cooked_meat") == 1, str(inv.count("cooked_meat")))
+        m.sel = find_("stone")
+        m.refresh()
+        self.key("delete", up=False)
+        self.key("delete", up=False)
+        yield 0.3
+        self.ok("Klavye: basılı Delete silmez, sorar", inv.count("stone") == 6 and m.confirm_del)
+        Window.dispatch("on_key_up", main.Keyboard.keycodes["delete"], 0)
+        self.key("delete")
+        yield 0.3
+        self.ok("Klavye: ikinci Delete siler", inv.count("stone") == 0)
+        m.sel = find_("wood")
+        n0 = inv.slots[m.sel][1]
+        w0 = inv.count("wood")
+        self.key("g", mods=("shift",))
+        yield 0.3
+        self.ok("Klavye: Shift + G hepsini bırakır", inv.count("wood") == w0 - n0)
+        self.key("e")
+        yield 0.8
+        q = modal()
+        self.ok("Klavye: E Ekipman penceresi", q is not None and q.__class__.__name__ == "EquipmentWindow")
+        q.dismiss()
+        yield 0.5
+        self.key("i")
+        yield 0.6
+        self.key("ı", cp="ı")                                # Türkçe Q klavye
+        yield 0.6
+        self.ok("Klavye: I çantayı kapatır", modal() is None)
+        # ayarlardan değiştirme
+        self.open_settings_panel(gs)
+        yield 0.6
+        sp_ = modal()
+        yield 0.5
+        yield from self.T(sp_.tab_btns["kbm"])
+        yield 0.5
+        self.ok("Ayarlar > Klavye: çanta tuşları görünür", "bag_drop_all" in sp_.key_btns)
+        yield from self.T(sp_.key_btns["bag_drop_all"])
+        yield 0.3
+        self.key("lshift" if "lshift" in main.Keyboard.keycodes else "shift", up=False)
+        self.key("h", mods=("shift",))
+        yield 0.4
+        from ui.inputmap import bindings
+        self.ok("Ayarlar: Hepsini Bırak = Shift + H", bindings(self.settings)["bag_drop_all"] == "shift+h" and
+                "Shift + H" in sp_.key_btns["bag_drop_all"].text)
+        Window.screenshot(name=os.path.join(OUT, "v1040_tuslar%s.png" % TAG))
+        self.set_setting("keybinds", {})
+        sp_.dismiss()
+        yield 0.5
+
+    def v1040_server(self):
+        """Sahipsiz sunucuda yönetici: gösterge > yönetici şifresi > Sunucu Yönetimi."""
+        import socket as _so
+        import tempfile as _tf
+        import wildera_server as W
+        from game.net.session import ClientSession
+        gs = self.game_screen
+        while modal() is not None:
+            modal().dismiss()
+            yield 0.3
+        s_ = _so.socket()
+        s_.bind(("127.0.0.1", 0))
+        port = s_.getsockname()[1]
+        s_.close()
+        srv = W.Server(_tf.mkdtemp(), dict(W.DEFAULTS, port=port, tohum="4242", mod="infinite", yonetici="patron"))
+        c = ClientSession("Mert", "tm")
+        c.connect_ip("127.0.0.1", port)
+
+        def pump(dt):
+            srv.step(0.05)
+            if c.pending_start is not None:
+                c.build_game()
+            c.poll(0.05)
+        ev = Clock.schedule_interval(pump, 0.05)
+        self.sm.current = "mp"
+        yield 0.5
+        self.mp._join_ip("127.0.0.1", str(port))
+        for _ in range(60):
+            yield 0.2
+            if self.sm.current == "game" and getattr(gs.game, "is_client", False) and srv.s.count() == 2:
+                break
+        yield 0.8
+        while modal() is not None:
+            modal().dismiss()
+            yield 0.3
+        yield from self.T(gs.mp_plate)
+        yield 0.6
+        m = modal()
+        self.ok("Sunucu: gösterge > yönetici girişi", m is not None and m.__class__.__name__ == "AdminLogin", repr(m))
+        m.inp.text = "yanlis"
+        yield from self.T(m.btn_go)
+        yield 0.8
+        self.ok("Yanlış yönetici şifresi", modal() is m and "yanlış" in m.note.text, m.note.text)
+        m.inp.text = "patron"
+        yield from self.T(m.btn_go)
+        yield 1.2
+        m = modal()
+        self.ok("Yönetici Girişi > Sunucu Yönetimi", m is not None and m.__class__.__name__ == "HostPanel" and m.remote)
+        Window.screenshot(name=os.path.join(OUT, "v1040_yonetim%s.png" % TAG))
+        yield from self.T(m.sleep_btn)
+        yield 1.0
+        self.ok("Yönetici > Uyku: Yarısı", srv.g.rules["mp_sleep"] == "half" and "Yarısı" in m.sleep_btn.text)
+        yield from self.T(m.opt_btn)
+        yield 0.6
+        q = modal()
+        self.ok("Yönetici > Oynanış Ayarları", q is not None and q.__class__.__name__ == "ServerOptions")
+        Window.screenshot(name=os.path.join(OUT, "v1040_sunucu_ayar%s.png" % TAG))
+        yield from self.T(find(q, text="Herkes uyuyunca"))
+        yield 0.3
+        yield from self.T(q.btn_save)
+        yield 1.0
+        self.ok("Oynanış Ayarları > Kaydet", srv.g.rules["mp_sleep"] == "all" and modal() is m)
+        yield from self.T(m.kick_btns["Mert"])
+        yield 1.4
+        self.ok("Yönetici > Çıkar", srv.s.count() == 1 and "Mert" in m.back_btns)
+        yield from self.T(m.back_btns["Mert"])
+        yield 1.2
+        self.ok("Yönetici > Geri Al", srv.s.out_names() == [] and not m.back_btns)
+        yield from self.T(m.acc_btn)
+        yield 0.6
+        q = modal()
+        yield from self.T(q.tabs["invite"])
+        yield 0.4
+        yield from self.T(q.btn_inv)
+        yield 1.2
+        yield from self.T(q.btn_code)
+        yield 1.2
+        self.ok("Yönetici > davet kodu", srv.s.access_mode() == "invite" and list(q.code_btns) == srv.s.invite_codes())
+        while modal() is not None:
+            modal().dismiss()
+            yield 0.3
+        ev.cancel()
+        c.close()
+        gs.session.close()
+        srv.close()
+        yield 0.5
+        self.sm.current = "menu"
+        yield 0.5
+
     def v1040_host(self):
         """Bu telefon sunucu: dünya lobisiz açılır; iki misafir şifreyle girer; Host paneli ve Çıkar."""
         from game.net.session import ClientSession
@@ -1070,6 +1248,8 @@ class Tester(main.WildForgeApp):
                 break
         yield 1.0
         m = modal()
+        if m is None or m.__class__.__name__ != "HostPanel":
+            log("DBG açık pencere: %r" % m)
         self.ok("İki misafir şifreyle girdi, panel yenilendi", s.count() == 3 and m is not None and
                 set(getattr(m, "kick_btns", {})) == {"Ayşe", "Mert"}, "%d" % s.count())
         Window.screenshot(name=os.path.join(OUT, "v1040_host%s.png" % TAG))
@@ -1077,6 +1257,14 @@ class Tester(main.WildForgeApp):
             yield from self.T(m.kick_btns["Mert"])
             yield 0.8
             self.ok("Çıkar yalnız o oyuncuyu çıkarır", [ln.peer_name for ln in s.links] == ["Ayşe"])
+            yield from self.T(m.back_btns["Mert"])
+            yield 0.5
+            self.ok("Çıkarılanı Geri Al", s.out_names() == [])
+            yield from self.T(m.sleep_btn)
+            yield 0.5
+            self.ok("Host paneli > Uyku: Yarısı", s.g.rules["mp_sleep"] == "half" and "Yarısı" in m.sleep_btn.text)
+            yield from self.T(m.sleep_btn)
+            yield 0.4
         yield from self.T(modal().acc_btn)
         yield 0.6
         q = modal()
@@ -1535,6 +1723,7 @@ class Tester(main.WildForgeApp):
             yield from self.v1040(gs, g)
             yield from self.v1040_host()
             yield from self.guest_join()
+            yield from self.v1040_server()
             self.finish()
             return
         if os.environ.get("WF_ONLY") == "v1037":          # yalnızca v1.0.0.3.7 düğmeleri (hızlı deneme)
@@ -1756,6 +1945,7 @@ class Tester(main.WildForgeApp):
                 yield from self.saved_worlds_check()
                 yield from self.v1040_host()
                 yield from self.guest_join()
+                yield from self.v1040_server()
                 self.finish()
                 return
             # v0.5.1: sürükle-bırak (gerçek dokunuş: bas, sürükle, bırak)

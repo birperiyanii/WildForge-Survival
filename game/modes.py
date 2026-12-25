@@ -219,7 +219,7 @@ CATEGORIES = (
     ("rules", "Dünya Kuralları", ("creatures", "weather_freq", "seasons", "world_events", "day_cycle",
                                    "time_speed", "nights", "bosses", "hostile_opt", "needs_opt", "tame_speed")),
     ("hard", "Zorluk", ("temp_effects", "hazards", "diseases", "boss_diff")),
-    ("game", "Oyun Kuralları", ("fire_spread", "tnt", "mob_loot", "natural_regen", "sleep_skip",
+    ("game", "Oyun Kuralları", ("fire_spread", "tnt", "mob_loot", "natural_regen", "sleep_skip", "mp_sleep",
                                 "instant_respawn", "friendly_fire")),
     ("cheats", "Hileler", ("cheats_on", "keep_inventory", "corpse_recover") + tuple(
         "cause_" + r for r, _n, _g in __import__("game.v1038_causes", fromlist=["ROWS"]).ROWS)),
@@ -246,6 +246,8 @@ HIDE_IN = {
 }
 for _m in ("peaceful", "brutal", "apocalypse"):
     HIDE_IN[_m] = set(HIDE_IN[_m]) | {"creative_survival"}
+for _m in ("brutal", "apocalypse"):                       # 1.0.0.4: çok oyunculuya kapalı modlar
+    HIDE_IN[_m] = set(HIDE_IN[_m]) | {"mp_sleep"}
 # v1.0.0.3.8: Acımasız'da hile yok; Yaratıcı'da ölüm olmadığı için ölüm sebebi kademeleri gizli
 _CK = {"cause_" + r for r, _n, _g in __import__("game.v1038_causes", fromlist=["ROWS"]).ROWS}
 HIDE_IN["brutal"] = set(HIDE_IN["brutal"]) | _CK
@@ -295,14 +297,17 @@ CAUSE_KEYS = tuple("cause_" + r for r, _n, _g in _CAUSE_ROWS)
 V1038 = (("cheats_on", "Hileler aktif", ONOFF, "off"),) + tuple(
     ("cause_" + r, n, CAUSE_OPTS, "normal") for r, n, _g in _CAUSE_ROWS)
 
-ALL_OPTIONS = CUSTOM + WORLD_CUSTOM + V060 + V100 + V060_PDF + V1034 + V1036 + V1037 + V1038
+# 1.0.0.4 (kullanıcı): çok oyunculuda gece nasıl geçer; varsayılan herkes yatınca
+V1040 = (("mp_sleep", "Çok oyunculuda uyku", (("all", "Herkes uyuyunca"), ("half", "Yarısı uyuyunca")), "all"),)
+
+ALL_OPTIONS = CUSTOM + WORLD_CUSTOM + V060 + V100 + V060_PDF + V1034 + V1036 + V1037 + V1038 + V1040
 CUSTOM_DEFAULTS = {k: d for k, _, _, d in ALL_OPTIONS}
 PRESET_KEYS = tuple(k for k, _, _, _ in CUSTOM)                 # "Dünyayı Özelleştir" (her mod)
 WORLD_KEYS = tuple(k for k, _, _, _ in WORLD_CUSTOM)            # Özelleştirilmiş Dünya modu
 # Kayıtlı dünyada güvenle değiştirilebilen (dünyayı bozmayan) ayarlar
 EDIT_KEYS = ("difficulty", "needs_rate", "nights", "hostile_opt", "needs_opt",        # v1.0.0: + dünyayı bozmayan
              "creatures", "weather_freq", "seasons", "day_cycle", "time_speed", "bosses", "temp_effects",
-             "hazards", "boss_diff", "tame_speed", "fire_spread", "tnt", "mob_loot", "natural_regen", "sleep_skip",
+             "hazards", "boss_diff", "tame_speed", "fire_spread", "tnt", "mob_loot", "natural_regen", "sleep_skip", "mp_sleep",
              "instant_respawn", "friendly_fire",
              "hunger_rate", "thirst_rate", "world_events", "diseases", "creative_survival")
 # v1.0.0.3.6 (kullanıcı): hileler yalnız dünya oluşturulmadan önce seçilir; kayıtlı dünyada değiştirilemez ve
@@ -400,6 +405,7 @@ def rules_for(mode, overrides=None):
               "friendly_fire", "keep_inventory", "corpse_recover"):
         if o.get(k) in ("on", "off"):
             r[k] = o[k] == "on"
+    r["mp_sleep"] = "half" if o.get("mp_sleep") == "half" else "all"
     if o.get("cheats_on") == "off":                     # v1.0.0.3.8: Hileler kapalıyken hile ayarları uygulanmaz
         r["keep_inventory"] = False
         r["corpse_recover"] = False

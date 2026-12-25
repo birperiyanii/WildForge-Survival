@@ -241,6 +241,7 @@ def state_for(g, sess, link):
     put("boat", g.boat)
     put("skills", g.skills_save())
     put("fly", bool(g.fly))
+    put("slp", list(g.sleep_count()) if g.bedwait else 0)
     f = g.fishing
     put("fish", {"state": f.get("state")} if f else None)
     s = g.g24
@@ -428,6 +429,8 @@ class Client40Mixin:
             self.boat = x["boat"]
         if isinstance(x.get("skills"), dict):
             self.skills_load(x["skills"])
+        if "slp" in x:
+            self.bedwait = {"n": x["slp"]} if x["slp"] else None
         if "fly" in x:
             self.fly = bool(x["fly"])
         if isinstance(x.get("lks"), dict):
@@ -473,6 +476,12 @@ class Client40Mixin:
             self.tp40_rows = x["tp"]
         if isinstance(x.get("ui"), list) and len(x["ui"]) == 2:
             self.ui_request = tuple(x["ui"])
+
+    def apply_options(self, o):
+        """Host oynanış ayarını değiştirdi."""
+        from ..modes import rules_for
+        self.options.update(o)
+        self.rules = rules_for(self.mode, self.options)
 
     def minions_view(self):
         return self.__dict__.get("_minions40") or []

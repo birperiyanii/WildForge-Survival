@@ -148,6 +148,11 @@ class TestSix(unittest.TestCase):
             self.assertIn("Mert", pt.g.saved_guests)
             c = pt.cs.pop("Mert")
             self.assertTrue(c.ended)
+            c = pt.join("Mert")                                       # çıkarılan, geri alınana kadar giremez
+            self.assertTrue(pt.until(lambda: c.ended))
+            self.assertIn("çıkarıldın", c.end_reason)
+            self.assertEqual(pt.host.out_names(), ["Mert"])
+            pt.host.unblock("Mert")
             pt.join("Mert")
             self.assertEqual(pt.g.guests["Mert"].state["inventory"].count("wood"), 7)
         finally:
@@ -452,6 +457,80 @@ class TestInvite(unittest.TestCase):
             pt.close()
 
 
+class TestGroupSleep(unittest.TestCase):
+    """Çok oyunculuda uyku: varsayılan herkes yatınca, ayarla yarısı yatınca."""
+
+    def _bed(self, g, p):
+        x, y = int(p.x // 32) + 1, int(p.y // 32)
+        return g.surface.place("bed", x, y)
+
+    def _party(self, n):
+        pt = Party(n)
+        g = pt.g
+        g.animals.animals = []
+        g.time = 0.9
+        for a in g.all_actors():
+            g.actor_state(a, "health").conditions.clear()
+        return pt, g
+
+    def test_everyone_must_sleep(self):
+        pt, g = self._party(2)
+        try:
+            d0 = g.day
+            bed = self._bed(g, g.player)
+            self.assertEqual(g.rules["mp_sleep"], "all")
+            self.assertTrue(g.use_bed(bed))
+            self.assertEqual(g.sleep_count(), (1, 3))
+            pt.step(5)
+            self.assertGreater(g.time, 0.85)                          # tek kişi yatınca gece geçmez
+            self.assertTrue(pt.until(lambda: pt.cg["Ayşe"].remote_players["Kaan"].sleeping))
+            for n in ("Ayşe", "Mert"):
+                a = g.guests[n]
+                g.run_as(a, g.use_bed, bed)
+            self.assertAlmostEqual(g.time % 1.0, 0.13, delta=0.15)
+            self.assertEqual(g.day, d0 + 1)
+            self.assertFalse(any(g.actor_state(a, "bedwait") for a in g.all_actors()))
+        finally:
+            pt.close()
+
+    def test_half_and_waking(self):
+        pt, g = self._party(3)                                        # 4 oyuncu: 2 kişi yeter
+        try:
+            pt.host.set_options({"mp_sleep": "half", "keep_inventory": "on", "x": 1})
+            self.assertEqual(g.options.get("mp_sleep"), "half")
+            self.assertNotIn("x", g.options)
+            self.assertNotEqual(g.options.get("keep_inventory"), "on")          # hileler kayıtlı dünyada değişmez
+            self.assertTrue(pt.until(lambda: pt.cg["Mert"].rules["mp_sleep"] == "half"))
+            bed = self._bed(g, g.player)
+            a, m = g.guests["Ayşe"], g.guests["Mert"]
+            g.run_as(a, g.use_bed, bed)
+            self.assertEqual(g.sleep_count(), (1, 2))
+            self.assertTrue(pt.until(lambda: pt.cg["Ayşe"].bedwait))
+            a.state["player"].x += 20                                 # hareket eden kalkar
+            pt.cg["Ayşe"].player.x += 20
+            pt.until(lambda: not a.state["bedwait"])
+            self.assertEqual(g.sleep_count()[0], 0)
+            self.assertTrue(pt.until(lambda: not pt.cg["Ayşe"].bedwait))
+            t0, h0 = g.time, m.state["player"].hunger
+            g.run_as(a, g.use_bed, bed)
+            self.assertGreaterEqual(g.time, t0)
+            g.use_bed(bed)
+            self.assertLess(g.time, 0.3)
+            self.assertAlmostEqual(m.state["player"].hunger, h0, delta=0.5)     # uyumayanın açlığı sıçramaz
+            # ayrılan sayılmaz: 2 kişi kalınca ve ayar "all" iken yatan tek kişi, öteki çıkınca uyur
+            pt.host.set_options({"mp_sleep": "all"})
+            g.time = 0.9
+            for n in ("Mert", "Deniz"):
+                pt.host.kick(n)
+            g.use_bed(bed)
+            self.assertEqual(g.sleep_count(), (1, 2))
+            pt.host.kick("Ayşe")
+            g.sleep_tick()
+            self.assertLess(g.time, 0.3)
+        finally:
+            pt.close()
+
+
 class TestServer(unittest.TestCase):
     """Sunucu programı: sahipsiz dünya."""
 
@@ -474,6 +553,93 @@ class TestServer(unittest.TestCase):
                 time.sleep(0.003)
         pt.step = step
         return srv, pt
+
+    def test_admin_password(self):
+        import shutil
+        import tempfile
+        folder = tempfile.mkdtemp()
+        srv, pt = self._server(folder, sifre="gizli", yonetici="patron")
+        try:
+            for n in ("Ayşe", "Mert", "Deniz"):
+                pt.join(n, "gizli")
+            a, m = pt.cs["Ayşe"].admin, pt.cs["Mert"].admin
+            self.assertTrue(a.srv)
+            # yetkisi olmayan hiçbir şey yapamaz
+            m.kick("Ayşe")
+            m.set_options({"mp_sleep": "half"})
+            pt.step(6)
+            self.assertEqual(srv.s.count(), 3)
+            m.login("gizli")
+            self.assertTrue(pt.until(lambda: "yanlış" in m.note))
+            self.assertFalse(m.on)
+            # doğru şifre
+            a.login(" patron ")
+            self.assertTrue(pt.until(lambda: a.on))
+            self.assertEqual({r.peer_name for r in a.links}, {"Mert", "Deniz"})
+            a.kick("Mert")
+            self.assertTrue(pt.until(lambda: srv.s.count() == 2 and a.out_names() == ["Mert"]))
+            c = pt.join("Mert", "gizli")                              # giriş şifresini bilse de dönemez
+            self.assertTrue(pt.until(lambda: c.ended))
+            a.unblock("Mert")
+            self.assertTrue(pt.until(lambda: a.out_names() == []))
+            pt.cg.pop("Mert", None)
+            pt.join("Mert", "gizli")
+            self.assertIn("Mert", pt.cg)
+            a.set_options({"mp_sleep": "half", "time_speed": "slow", "start_kit": "basic"})
+            a.set_perm("chest", False)
+            self.assertTrue(pt.until(lambda: a.option("mp_sleep") == "half" and a.perms["chest"] is False))
+            self.assertEqual(srv.g.rules["time_speed"], 0.6)
+            self.assertNotEqual(srv.g.options.get("start_kit"), "basic")
+            a.set_password("yeni")
+            self.assertTrue(pt.until(lambda: AC._data(srv.g)["key"] == AC.key("yeni", AC.salt(srv.g))))
+            for x in list(pt.cs.values()):
+                x.close()
+            srv.close()
+            # yeniden başlayınca yöneticinin seçimleri kalır, ayar dosyası değişirse o geçerli olur
+            srv, pt = self._server(folder, sifre="gizli", yonetici="patron")
+            self.assertEqual(AC._data(srv.g)["key"], AC.key("yeni", AC.salt(srv.g)))
+            self.assertFalse(srv.s.perms["chest"])
+            self.assertEqual(srv.g.rules["mp_sleep"], "half")
+            pt.join("Ayşe", "yeni")
+            a = pt.cs["Ayşe"].admin
+            a.login("patron")
+            self.assertTrue(pt.until(lambda: a.on))
+            a.set_invite()
+            self.assertTrue(pt.until(lambda: a.access_mode() == "invite"))
+            a.new_invite()
+            self.assertTrue(pt.until(lambda: len(a.invite_codes()) == 1))
+            pt.join("Deniz", a.invite_codes()[0])
+            self.assertIn("Deniz", pt.cg)
+            srv.close()
+            srv, pt = self._server(folder, sifre="baska", yonetici="")
+            self.assertEqual(AC.mode(srv.g), "password")
+            self.assertEqual(AC._data(srv.g)["key"], AC.key("baska", AC.salt(srv.g)))
+            pt.join("Ayşe", "baska")
+            a = pt.cs["Ayşe"].admin
+            a.login("")
+            a.login("x")
+            self.assertTrue(pt.until(lambda: "konmamış" in a.note))
+        finally:
+            pt.close()
+            shutil.rmtree(folder, ignore_errors=True)
+
+    def test_admin_tries_limited(self):
+        import shutil
+        import tempfile
+        folder = tempfile.mkdtemp()
+        srv, pt = self._server(folder, yonetici="patron")
+        try:
+            pt.join("Ayşe")
+            a = pt.cs["Ayşe"].admin
+            for k in range(5):
+                a.login("yok%d" % k)
+                self.assertTrue(pt.until(lambda: "(%d hak" % (4 - k) in a.note))
+            a.login("patron")
+            self.assertTrue(pt.until(lambda: "Bir dakika" in a.note))
+            self.assertFalse(a.on)
+        finally:
+            pt.close()
+            shutil.rmtree(folder, ignore_errors=True)
 
     def test_invite_server(self):
         import shutil

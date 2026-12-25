@@ -18,7 +18,7 @@ Oyuncuların telefonundaki oyun da %(v)s olmalı.
 
 Windows
   1. python.org'dan Python kur (kurulumda "Add Python to PATH" kutusunu işaretle).
-  2. Baslat-Windows.bat dosyasına çift tıkla. İlk açılışta dünyanın adını, modunu ve şifresini sorar.
+  2. Baslat-Windows.bat dosyasına çift tıkla. İlk açılışta dünyanın adını, modunu, giriş ve yönetici şifresini sorar.
   3. Windows güvenlik duvarı sorarsa izin ver.
 
 Linux / macOS
@@ -28,7 +28,11 @@ Oyunda: Çok Oyunculu > IP ile Katıl. Pencerede yazan adresi ve portu (47810) g
 Aynı evdeyseniz Wi-Fi'de Dünya Ara da bulur. Farklı evler için modemde TCP 47810 portunu bu bilgisayara yönlendir
 ya da oyundaki "Ücretsiz Online Sunucu" rehberini izle.
 
-Çalışırken yazılabilenler: oyuncular, mesaj <yazı>, kaydet, kapat
+Yönetici: oyunda sol üstteki çok oyunculu göstergesine dokun ve yönetici şifresini yaz. Oyuncu çıkarma, izinler,
+giriş biçimi, davet kodları ve oynanış ayarları açılır. Şifreyi değiştirmek için sunucu-ayar.json'daki "yonetici"
+satırını değiştirip programı yeniden başlat.
+
+Çalışırken yazılabilenler: oyuncular, davet, mesaj <yazı>, kaydet, kapat
 Ayarlar: sunucu-ayar.json   Dünya: dunya/dunya.json (yedek almak için bu klasörü kopyala)
 Dünyada kimse yokken zaman durur; dünya her dakika ve kapanışta kaydedilir.
 """

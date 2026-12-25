@@ -32,6 +32,7 @@ SCHEMA = {
     "chest_set": ("c", {"id": str, "items": list, "slots": list}),
     "auth": ("c", {"proof": str}),                        # 1.0.0.4 şifreli dünya
     "veh_set": ("c", {"items": list, "slots": list}),     # 1.0.0.4 araç / tekne deposu
+    "adm": ("*", {"op": str}),                            # 1.0.0.4 sahipsiz sunucunun yönetimi (admin.py)
     "chat": ("*", {"text": str}),
     "ping": ("*", {"n": int}),
     "pong": ("*", {"n": int}),
@@ -47,6 +48,7 @@ SCHEMA = {
     "ui": ("h", {"kind": str}),
     "fix": ("h", {"x": NUM, "y": NUM}),
     "perms": ("h", {"perms": dict}),
+    "rules": ("h", {"options": dict}),                    # 1.0.0.4 oynanış ayarı değişti
     "layer": ("h", {"depth": int, "x": NUM, "y": NUM}),
 }
 BIG_TYPES = {"start", "world"}

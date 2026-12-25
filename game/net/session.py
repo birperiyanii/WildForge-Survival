@@ -21,6 +21,7 @@ from .protocol import PROTO_VERSION, valid, clean_name
 from ..v110.netsync import V110_RPC, host_rpc as _v110_rpc, state_for as _v110_state
 from .transport import Server, Beacon, Conn, connect, relay_open, relay_wait_pair, local_ips
 from . import access as AC
+from .admin import AdminHost, RemoteHost
 from . import sync40 as X40
 
 MAX_PLAYERS = 6                  # 1.0.0.4 (kullanıcı): 6 kişilik çok oyunculu
@@ -93,6 +94,7 @@ class RemoteAvatar:
         self.boat = None
         self.boat_kind = ""
         self.hidden = False
+        self.sleeping = False
 
     def selected_item(self):
         return self.held
@@ -131,6 +133,7 @@ class RemoteAvatar:
         b = d.get("boat")
         self.boat, self.boat_kind = (b[0], str(b[1])) if isinstance(b, list) else (None, "")
         self.hidden = bool(d.get("hid"))
+        self.sleeping = bool(d.get("slp"))
 
     def boat_obj(self):
         return {"kind": self.boat_kind} if self.boat else None
@@ -163,6 +166,8 @@ def avatar_state(g, actor):
             ex["boat"] = [bo["id"], bo["kind"]]
         if g.g24 and g.g24["stealth"] > 0:
             ex["hid"] = 1
+        if g.bedwait:
+            ex["slp"] = 1
         return {**ex, "x": round(p.x, 1), "y": round(p.y, 1), "dir": p.dir, "f": [round(p.facing[0], 2), round(p.facing[1], 2)],
                 "mv": bool(p.moving), "hp": round(p.health, 1), "mhp": p.max_health, "dead": bool(g.dead),
                 "held": it, "eq": eq, "blk": bool(g.blocking), "atk": round(getattr(g, "attack_anim", 0), 2),
@@ -217,7 +222,7 @@ class GuestLink:
               "_ping_sent": dict, "rtt": lambda: None, "bad": int, "sent_chunks": dict, "last_input": lambda: None,
               "_last_inv": lambda: None, "_last_eq": lambda: None, "_last_health_t": float, "_v110_last": dict,
               "_msg_seen": set, "_h39_seqs": dict, "_last_depth": lambda: None, "tiles": list, "_x40": dict,
-              "look": lambda: None}
+              "look": lambda: None, "admin": bool, "adm_nonce": str, "adm_last": str}
 
     def __init__(self):
         for k, f in self.FIELDS.items():
@@ -233,7 +238,7 @@ def _link_field(k):
     return property(get, put)
 
 
-class HostSession:
+class HostSession(AdminHost):
     def link(self):
         """O an işlenen misafir; hiçbiri işlenmiyorsa ilk misafir (yoksa boş bağlantı)."""
         return self._cur or (self.links[0] if self.links else self._none)
@@ -268,6 +273,7 @@ class HostSession:
         self.lost_tokens = {}          # bağlantısı kopan misafir: ad -> token (yeniden bağlanma)
         self.history = []
         self.closed = False
+        self._admin_init()
         game.world.tile_log = []
         game._ev40, game._ev40_n = [], 0
 
@@ -352,12 +358,15 @@ class HostSession:
         self._av = {}
         self._drain_tiles()
         for ln in list(self.links):
+            if ln not in self.links:                 # aynı turda yönetici çıkardı
+                continue
             self._cur = ln
             try:
                 self._poll_link(dt)
             finally:
                 self._cur = None
         now = time.time()
+        self.admin_tick(now)
         for name, t in list(self._lost.items()):     # kopan oyuncunun görüntüsü kısa süre sonra kalkar
             if now - t > 15.0:
                 del self._lost[name]
@@ -543,6 +552,7 @@ class HostSession:
                     if self.access_mode() == "invite":
                         AC.drop_code(self.g, good)
                         AC.add_member(self.g, clean_name(hello["name"]), hello["token"])
+                        AC.unblock(self.g, clean_name(hello["name"]))
                         if self.save_fn:
                             self.save_fn()
                     self._accept(c, hello)
@@ -614,11 +624,17 @@ class HostSession:
                 return "Bu ad dünyada kullanılıyor; başka bir ad seç."
         elif self.full():
             return "Dünya dolu (en fazla %d oyuncu)." % MAX_PLAYERS
+        elif self.access_mode() != "invite" and not self._asks() and AC.blocked(g, m["token"]):
+            return "Bu dünyadan çıkarıldın. Dönmek için dünyayı yönetenle konuş."
         elif self.dedicated or self.access_mode() != "open":      # onaylayan kimse yok: ad sahibinindir
             known = self._known(name)
             if known and not same_token(known, m["token"]):
                 return "Bu ad bu dünyada başka bir oyuncunun; başka bir ad seç."
         return None
+
+    def _asks(self):
+        """Girmek isteyeni Host tek tek onaylıyor mu?"""
+        return self.access_mode() == "open" and not self.dedicated and self.accept == "ask"
 
     def _known(self, name):
         return self.lost_tokens.get(name) or (self.g.saved_guests.get(name, {}).get("token"))
@@ -642,9 +658,9 @@ class HostSession:
             return
         known = self._known(name)
         same = self.link_of(name) is not None
-        if same or same_token(known, m["token"]):
+        if same or same_token(known, m["token"]) and not AC.blocked(self.g, m["token"]):
             self._accept(c, m)              # yeniden bağlanma: önceki oturum kimliği doğrulandı
-        elif self.accept == "auto" or (getattr(self, "serve", False) and name in getattr(self, "known", ())):
+        elif self.accept == "auto" or (getattr(self, "serve", False) and not AC.blocked(self.g, m["token"]) and name in getattr(self, "known", ())):
             self._accept(c, m)
         else:
             self.requests.append([c, m])
@@ -658,6 +674,7 @@ class HostSession:
         if why:
             self._reject(c, "Dünya dolu." if ok and why.startswith("Dünya dolu") else why)
         else:
+            AC.unblock(self.g, clean_name(m["name"]))
             self._accept(c, m)
 
     def _reject(self, c, why):
@@ -815,7 +832,8 @@ class HostSession:
         if ln is None:
             return
         AC.drop_member(self.g, ln.peer_name)                 # davetli dünyaya dönmek için yeni kod gerekir
-        self._with(ln, self._drop, "Host seni dünyadan çıkardı", kick=True)
+        AC.block(self.g, ln.peer_name, ln.token)             # ötekilerde geri alınana (ya da onaylanana) kadar giremez
+        self._with(ln, self._drop, "%s seni dünyadan çıkardı" % ("Yönetici" if self.dedicated else "Host"), kick=True)
         self._lost.pop(ln.peer_name, None)
         self.g.remote_players.pop(ln.peer_name, None)
 
@@ -842,6 +860,8 @@ class HostSession:
         if key == "creative" and self.g.mode != "creative":
             on = False                     # Sonsuz/Barışçıl'da Yaratıcı yetkisi yok
         self.perms[key] = bool(on)
+        if self.dedicated:                 # sunucu yeniden başlayınca izinler kalır
+            AC._put(self.g, "perms", dict(self.perms))
         self.send_all({"t": "perms", "perms": self.perms})
 
     def say(self, text):
@@ -876,6 +896,9 @@ class HostSession:
             return
         if t == "bye":
             self._drop(m["why"][:80] or "ayrıldı")
+            return
+        if t == "adm":
+            self._admin_msg(m)
             return
         if not self.started or self.guest is None:
             return
@@ -1345,6 +1368,7 @@ class ClientSession:
         self.host_peer = None
         self.look = None                # bu cihazdaki karakter görünümü
         self.looks = {}
+        self.admin = RemoteHost(self)   # sahipsiz sunucuda yönetici şifresiyle açılır
         self.peers = {}                 # 1.0.0.4: ad -> öteki oyuncu (Host dahil)
         self.password = ""              # şifreli dünya: bu oturumda yazılan şifre (yeniden bağlanırken kullanılır)
         self.need_pw = None             # Host şifre istedi: {"salt", "nonce", "left"}
@@ -1529,6 +1553,7 @@ class ClientSession:
             self.perms = m["perms"]
             self.status = "Bağlandı: %s (%s)" % (m["world"], m["host"])
             self.reconnecting = 0
+            self.admin.on_welcome(m)
         elif t == "lobby":
             self.lobby = m["info"]
         elif t == "start":
@@ -1540,6 +1565,11 @@ class ClientSession:
             if self.game:
                 self.game.perms = self.perms
                 self.game.msg("Host izinlerini değiştirdi.", 2)
+        elif t == "adm":
+            self.admin.on_msg(m)
+        elif t == "rules":
+            if self.game:
+                self.game.apply_options(m["options"])
         elif t == "chat":
             text = "".join(ch for ch in m["text"] if ch.isprintable())[:200]
             host = clean_name(m["from"]) if isinstance(m.get("from"), str) else \

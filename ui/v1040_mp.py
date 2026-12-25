@@ -16,7 +16,6 @@ from kivy.uix.widget import Widget
 
 from game import config as C
 from game.modes import MODES
-from game.net import access as AC
 from ui.hud import PANEL_BORDER
 from ui.sprites import ui_path
 from ui.theme import IconButton, title, CREAM, GOLD, MUTED
@@ -53,11 +52,11 @@ def copy(text):
         return False
 
 
-def setup_text(name, password):
+def setup_text(name, password, admin):
     """Bulut sunucusunun açılırken çalıştıracağı kurulum metni."""
-    return "#!/bin/bash\ncurl -fsSL %s | bash -s -- %s %s %s\n" % (
+    return "#!/bin/bash\ncurl -fsSL %s | bash -s -- %s %s %s %s\n" % (
         release_url("sunucu-kur.sh"), shlex.quote(name.strip()[:40] or "Wildera Sunucusu"),
-        shlex.quote(password.strip()[:60]), C.VERSION)
+        shlex.quote(password.strip()[:60]), C.VERSION, shlex.quote(admin.strip()[:60]))
 
 
 def wrap(text, size=14, color=CREAM):
@@ -95,11 +94,17 @@ class AccessPanel(ModalView):
         self.add_widget(root)
         self.show(self.tab)
         self._ev = Clock.schedule_interval(self._live, 0.5)
-        self.bind(on_dismiss=lambda *a: (self._ev.cancel(), self.on_done and self.on_done()))
+        self.bind(on_dismiss=self._closed)
+
+    def _closed(self, *a):
+        self._ev.cancel()
+        if self.on_done:
+            self.on_done()
 
     def _live(self, dt):
-        if self.tab == "invite" and self._sig != tuple(AC.codes(self.s.g)):       # biri kodu kullandı
-            self.show("invite")
+        now = (self.s.access_mode(),) + tuple(self.s.invite_codes())
+        if self._live_sig != now and (self.tab == "invite" or self._live_sig[0] != now[0]):   # biri kodu kullandı / değişti
+            self.show(self.tab)
 
     def _btn(self, icon, text, fn, kind="green"):
         b = IconButton(icon, text, kind=kind, size_hint_y=None, height=dp(48))
@@ -111,7 +116,8 @@ class AccessPanel(ModalView):
         from ui.frontend import wood_input
         self.tab = tab
         now = self.s.access_mode()
-        self._sig = tuple(AC.codes(self.s.g))
+        self._sig = tuple(self.s.invite_codes())
+        self._live_sig = (now,) + self._sig
         for k, b in self.tabs.items():
             b.restyle("green" if k == tab else "wood")
         c = self.body
@@ -146,7 +152,7 @@ class AccessPanel(ModalView):
                 cp = IconButton("copy", "Kopyala", kind="wood", size_hint_x=0.7)
                 cp.bind(on_release=lambda b, k=code: self._say("Kopyalandı: %s" % k if copy(k) else "Kopyalanamadı."))
                 rm = IconButton("", "Sil", kind="red", size_hint_x=0.36)
-                rm.bind(on_release=lambda b, k=code: (AC.drop_code(self.s.g, k), self._saved(), self.show("invite")))
+                rm.bind(on_release=lambda b, k=code: (self.s.drop_invite(k), self._saved(), self.show("invite")))
                 row.add_widget(cp)
                 row.add_widget(rm)
                 c.add_widget(row)
@@ -266,7 +272,7 @@ def _pc(mp, c, icons):
         "[b]1.[/b] Bilgisayarda aşağıdaki adresi aç, [b]wildera-sunucu-%s.zip[/b] dosyasını indirip klasöre çıkar.\n"
         "[b]2.[/b] Windows'ta python.org'dan Python kur, sonra [b]Baslat-Windows.bat[/b] dosyasına çift tıkla. "
         "Linux ve macOS'ta [b]baslat.sh[/b] dosyasını çalıştır.\n"
-        "[b]3.[/b] Dünyanın adını, modunu ve şifresini yaz. Pencerede adres ve port görünür.\n"
+        "[b]3.[/b] Dünyanın adını, modunu, giriş ve yönetici şifresini yaz. Pencerede adres ve port görünür.\n"
         "[b]4.[/b] Aynı evdekiler [b]Wi-Fi'de Dünya Ara[/b] ile girer. Başka evlerden girilecekse modemde TCP 47810 "
         "portunu bu bilgisayara yönlendir." % C.VERSION, 14))
     _links(mp, c, (("Program Adresini Kopyala", "copy", lambda: _copied(mp, release_url("wildera-sunucu-%s.zip" % C.VERSION))),
@@ -282,7 +288,7 @@ def _online(mp, c, icons):
         "[b]1. Hesap aç.[/b] Oracle Cloud'un sitesinde [b]Start for free[/b]'ye bas. Kimlik doğrulaması için banka ya da "
         "kredi kartı ister; Oracle'a göre ücretsiz sınırlar içinde ücret alınmaz. 18 yaşından küçüksen hesabı bir "
         "büyüğün açsın.\n\n"
-        "[b]2. Ad ve şifre belirle.[/b] Kurulum metni bunlarla hazırlanır:", 14))
+        "[b]2. Ad ve şifreleri belirle.[/b] Kurulum metni bunlarla hazırlanır:", 14))
     row = BoxLayout(size_hint_y=None, height=dp(46), spacing=dp(8))
     mp.srv_name = wood_input("Dünyanın adı")
     mp.srv_name.text = getattr(mp, "_srv_name", "Wildera Sunucusu")
@@ -293,6 +299,12 @@ def _online(mp, c, icons):
     row.add_widget(mp.srv_name)
     row.add_widget(mp.srv_pw)
     c.add_widget(row)
+    mp.srv_adm = wood_input("Yönetici şifresi", size_hint_y=None, height=dp(46))
+    mp.srv_adm.text = getattr(mp, "_srv_adm", "")
+    mp.srv_adm.bind(text=lambda w, t: setattr(mp, "_srv_adm", t))
+    c.add_widget(mp.srv_adm)
+    c.add_widget(wrap("Giriş şifresini arkadaşlarına verirsin. Yönetici şifresi sende kalır: oyunda onu yazan oyuncu "
+                      "çıkarır ve ayarları değiştirir.", 12, MUTED))
     _links(mp, c, (("Kurulum Metnini Kopyala", "copy", lambda: _copy_setup(mp)),))
     c.add_widget(wrap(
         "[b]3. Sunucuyu oluştur.[/b] [b]Create a VM instance[/b]'a bas ve şunları seç:\n"
@@ -338,8 +350,87 @@ def _copy_setup(mp):
     if len(mp.srv_pw.text.strip()) < 3:
         mp.srv_note.text = "[color=ff9a88]Önce en az 3 karakterlik bir şifre yaz: adresi bulan herkes girmesin.[/color]"
         return
-    _copied(mp, setup_text(mp.srv_name.text, mp.srv_pw.text))
+    if len(mp.srv_adm.text.strip()) < 3 or mp.srv_adm.text.strip() == mp.srv_pw.text.strip():
+        mp.srv_note.text = "[color=ff9a88]Giriş şifresinden farklı, en az 3 karakterlik bir yönetici şifresi yaz.[/color]"
+        return
+    _copied(mp, setup_text(mp.srv_name.text, mp.srv_pw.text, mp.srv_adm.text))
     mp.srv_note.text = "Kurulum metni kopyalandı. Bilgisayarda yapıyorsan metni kendine gönder."
+
+
+# ---------------------------------------------------------------------- sahipsiz sunucuda yönetici
+class AdminLogin(ModalView):
+    """Sunucudaki oyuncular ve yönetici girişi."""
+
+    def __init__(self, screen, **kw):
+        from ui.frontend import wood_input
+        super().__init__(size_hint=(0.56, None), height=dp(290), auto_dismiss=True, background=ui_path("ui_panel_wood"),
+                         border=PANEL_BORDER, background_color=(1, 1, 1, 1), overlay_color=(0, 0, 0, 0.45), **kw)
+        self.screen, self.a = screen, screen.session.admin
+        root = BoxLayout(orientation="vertical", padding=(dp(22), dp(14)), spacing=dp(8))
+        root.add_widget(title("Sunucu", 20))
+        names = [screen.session.name] + list(screen.session.peers)
+        root.add_widget(wrap("[b]Oyuncular:[/b] %s\nBu dünyanın sahibi yok. Oyuncu çıkarmak ve ayarları değiştirmek için "
+                             "yönetici şifresini yaz." % ", ".join(names), 14))
+        self.inp = wood_input("Yönetici şifresi", size_hint_y=None, height=dp(48))
+        self.inp.bind(on_text_validate=lambda *a: self._go())
+        root.add_widget(self.inp)
+        self.note = Label(text="", color=(1, 0.6, 0.53, 1), font_size=sp(13), size_hint_y=None, height=dp(20))
+        root.add_widget(self.note)
+        row = BoxLayout(size_hint_y=None, height=dp(48), spacing=dp(8))
+        self.btn_go = IconButton("key", "Yönetici Girişi", kind="green")
+        self.btn_go.bind(on_release=lambda *a: self._go())
+        self.btn_close = IconButton("back", "Kapat", kind="red")
+        self.btn_close.bind(on_release=lambda *a: self.dismiss())
+        row.add_widget(self.btn_go)
+        row.add_widget(self.btn_close)
+        root.add_widget(row)
+        root.add_widget(Widget())
+        self.add_widget(root)
+        self._ev = Clock.schedule_interval(self._live, 0.2)
+        self.bind(on_dismiss=lambda *a: self._ev.cancel())
+
+    def _go(self):
+        if self.inp.text.strip():
+            self.a.login(self.inp.text)
+
+    def _live(self, dt):
+        self.note.text = self.a.note
+        if self.a.on:
+            self.dismiss()
+            self.screen.open_host_panel()
+
+
+class ServerOptions(ModalView):
+    """Yönetici: kayıtlı dünyada değiştirilebilen oynanış ayarları."""
+
+    def __init__(self, host, **kw):
+        from ui.panels6 import option_rows
+        super().__init__(size_hint=(0.86, 0.94), auto_dismiss=True, background=ui_path("ui_panel_wood"),
+                         border=PANEL_BORDER, background_color=(1, 1, 1, 1), overlay_color=(0, 0, 0, 0.45), **kw)
+        self.host = host
+        self.values = host.options()
+        self.first = dict(self.values)
+        root = BoxLayout(orientation="vertical", padding=(dp(22), dp(14)), spacing=dp(8))
+        root.add_widget(title("Oynanış Ayarları", 20))
+        sv = ScrollView(do_scroll_x=False, bar_width=dp(4))
+        self.rows = option_rows(self.values, list(self.values))
+        sv.add_widget(self.rows)
+        root.add_widget(sv)
+        row = BoxLayout(size_hint_y=None, height=dp(48), spacing=dp(8))
+        self.btn_cancel = IconButton("back", "Vazgeç", kind="wood")
+        self.btn_cancel.bind(on_release=lambda *a: self.dismiss())
+        self.btn_save = IconButton("save", "Kaydet", kind="green")
+        self.btn_save.bind(on_release=lambda *a: self._save())
+        row.add_widget(self.btn_cancel)
+        row.add_widget(self.btn_save)
+        root.add_widget(row)
+        self.add_widget(root)
+
+    def _save(self):
+        d = {k: v for k, v in self.values.items() if v != self.first.get(k)}
+        if d:
+            self.host.set_options(d)
+        self.dismiss()
 
 
 # ---------------------------------------------------------------------- oyun içi gösterge

@@ -24,7 +24,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 MODES = (("normal", "Normal"), ("infinite", "Sonsuz Hayatta Kalma"), ("peaceful", "Barışçıl Keşif"),
          ("creative", "Yaratıcı"))
-DEFAULTS = {"ad": "Wildera Sunucusu", "mod": "normal", "tohum": "", "sifre": "", "davetli": False, "port": 47810}
+DEFAULTS = {"ad": "Wildera Sunucusu", "mod": "normal", "tohum": "", "sifre": "", "davetli": False, "yonetici": "", "port": 47810}
 SAVE_EVERY = 60.0
 TICK = 1 / 30.0
 
@@ -62,7 +62,8 @@ def settings(args):
         w = ask("Giriş: 1 açık, 2 şifreli, 3 davetli", "2")
         cfg["davetli"] = w == "3"
         cfg["sifre"] = ask("Giriş şifresi", "") if w == "2" else ""
-    for k in ("ad", "mod", "tohum", "sifre", "port"):
+        cfg["yonetici"] = ask("Yönetici şifresi (oyunda oyuncu çıkarmak ve ayar değiştirmek için)", "")
+    for k in ("ad", "mod", "tohum", "sifre", "yonetici", "port"):
         v = getattr(args, k)
         if v is not None:
             cfg[k] = v
@@ -96,20 +97,27 @@ class Server:
             self.g = ServerGame(seed=cfg["tohum"] or None, mode=cfg["mod"], name=cfg["ad"])
             log("Yeni dünya kuruldu: %s · seed %s" % (self.g.world_name, self.g.seed))
         self.ac = access
-        if cfg.get("davetli"):
-            access.set_invite(self.g)                    # kodlar ve üyeler dünyayla birlikte kayıtlı
-        elif cfg["sifre"]:
-            access.set_password(self.g, cfg["sifre"])
-        else:
-            access.set_open(self.g)
+        # giriş biçimi: ayar dosyası değişmediyse oyunda yöneticinin seçtiği biçim kalır
+        old = access._data(self.g).get("cfg") or {}
+        want = "davetli" if cfg.get("davetli") else "sifre:" + str(cfg["sifre"]) if cfg["sifre"] else "acik"
+        if not old or access.key(want, old.get("salt", "")) != old.get("key"):
+            if cfg.get("davetli"):
+                access.set_invite(self.g)                # kodlar ve üyeler dünyayla birlikte kayıtlı
+            elif cfg["sifre"]:
+                access.set_password(self.g, cfg["sifre"])
+            else:
+                access.set_open(self.g)
+            access._put(self.g, "cfg", access.make(want))
         self.s = HostSession(self.g, "Sunucu", accept="auto", lobby=False, save_fn=self.save, dedicated=True)
+        self.s.set_admin(cfg["yonetici"])
         port = self.s.open_lan(int(cfg["port"]))
         if port != int(cfg["port"]):
             log("DİKKAT: %s portu dolu, %d kullanılıyor." % (cfg["port"], port))
         log("Wildera Survival %s sunucusu açık. Port: %d (TCP)" % (C.VERSION, port))
         log("Aynı ağdaki adres: %s" % ("  ".join(self.s.addresses()) or "yok"))
         log("Giriş: %s · en fazla 6 oyuncu" % {"open": "açık", "password": "şifreli", "invite": "davetli"}[access.mode(self.g)])
-        if cfg.get("davetli"):
+        log("Yönetici şifresi: %s" % ("var" if cfg["yonetici"] else "yok (oyun içinden yönetilemez)"))
+        if access.mode(self.g) == "invite":
             log("Kullanılmamış davet kodları: %s · yeni kod için: davet" % (", ".join(access.codes(self.g)) or "yok"))
         self._saved = time.time()
         self.running = True
@@ -139,7 +147,7 @@ class Server:
             self.s.say(rest)
         elif cmd == "davet":
             if self.ac.mode(self.g) != "invite":
-                log("Dünya davetli değil. Programı --davetli ile başlat.")
+                log("Dünya davetli değil. Programı --davetli ile başlat ya da oyunda yönetici olarak davetli yap.")
             else:
                 code = self.s.new_invite()
                 self.save()
@@ -170,6 +178,7 @@ def main(argv=None):
     ap.add_argument("--mod", choices=[m for m, _ in MODES], help="oyun modu (yalnız yeni dünyada)")
     ap.add_argument("--tohum", help="dünya tohumu / seed (yalnız yeni dünyada)")
     ap.add_argument("--sifre", help="giriş şifresi; boş verilirse herkes girer")
+    ap.add_argument("--yonetici", help="yönetici şifresi: oyunda bunu yazan oyuncu çıkarır, ayarları değiştirir")
     ap.add_argument("--davetli", action="store_true", help="yalnız davet koduyla girilir (kod: davet komutu)")
     ap.add_argument("--port", type=int, help="TCP portu (47810)")
     ap.add_argument("--klasor", default=HERE, help="ayar ve dünya kaydının klasörü")

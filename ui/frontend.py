@@ -1360,7 +1360,7 @@ class OptionsPanel(SidePanel):
 
     def _keybinds(self, add):
         """Klavye/fare: her eylemin tuşu; dokun ve yeni tuşa bas."""
-        from ui.inputmap import ACTIONS, bindings, label as klabel
+        from ui.inputmap import ACTIONS, BAG_ACTIONS, bindings, label as klabel
         kb = bindings(self.app.settings)
         add(Label(text="Fare: sol tık = Vur/Topla, sağ tık = Kullan, tekerlek = hızlı erişim. 1-9 yuvalar, "
                        "0 çanta, Esc duraklat.", font_size=sp(13), color=MUTED, size_hint_y=None, height=dp(40),
@@ -1374,6 +1374,18 @@ class OptionsPanel(SidePanel):
             self.key_btns[act] = b
         grid.search_text = "klavye fare tuş " + " ".join(n for _, n in ACTIONS)
         add(grid)
+        hd = Label(text="Çanta açıkken (aynı tuşlar oyundakilerle karışmaz)", font_size=sp(13), color=MUTED,
+                   size_hint_y=None, height=dp(28), halign="center")
+        hd.search_text = "klavye tuş çanta " + " ".join(n for _, n in BAG_ACTIONS)
+        add(hd)
+        bag = GridLayout(cols=2, spacing=dp(5), size_hint_y=None, height=dp(((len(BAG_ACTIONS) + 1) // 2) * 46))
+        for act, name in BAG_ACTIONS:                    # 1.0.0.4 (kullanıcı): çanta düğmelerinin tuşları
+            b = IconButton("", "%s:  %s" % (name, klabel(kb[act])), kind="wood")
+            b.bind(on_release=lambda btn, a=act, n=name: self._rebind(a, n, btn))
+            bag.add_widget(b)
+            self.key_btns[act] = b
+        bag.search_text = hd.search_text
+        add(bag)
         rs = IconButton("back", "Tuşları varsayılana döndür", kind="wood", size_hint_y=None, height=dp(46))
         rs.bind(on_release=lambda *a: (self.app.set_setting("keybinds", {}), self.refresh()))
         add(rs)
@@ -1385,22 +1397,22 @@ class OptionsPanel(SidePanel):
         from kivy.core.window import Window as _W
 
         def done(key):
-            kb = dict(self.app.settings.get("keybinds") or {})
-            for a2, k2 in list(kb.items()):
-                if k2 == key:
-                    kb.pop(a2)                    # aynı tuş iki eyleme atanmasın
-            kb[act] = key
-            self.app.set_setting("keybinds", kb)
+            from ui.inputmap import rebind
+            self.app.set_setting("keybinds", rebind(self.app.settings.get("keybinds"), act, key))
             self.refresh()
 
         def grab(win, key, scancode, codepoint, mods):
             from kivy.core.window import Keyboard
+            from ui.inputmap import BAG_KEYS, SHIFTS
             names = {v: k for k, v in Keyboard.keycodes.items()}
+            nm = names.get(key, codepoint or "")
+            if act in BAG_KEYS and nm in SHIFTS:       # çanta tuşu: Shift + harf olabilir, harf beklenir
+                return True
             _W.unbind(on_key_down=grab)
             if key == 27:
                 self.refresh()
                 return True
-            done(names.get(key, codepoint or ""))
+            done("shift+" + nm if act in BAG_KEYS and "shift" in (mods or ()) and nm else nm)
             return True
         _W.bind(on_key_down=grab)
         gs._capture = None

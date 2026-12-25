@@ -26,5 +26,7 @@ def install(Game):
     storms.install(Game)
     from . import gear_fx
     gear_fx.install(Game)
+    from . import groupsleep
+    groupsleep.install(Game)
     from ..net import sync40
     sync40.install(Game)

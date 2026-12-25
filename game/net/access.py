@@ -30,6 +30,17 @@ def _data(g):
     return d if isinstance(d, dict) else {}
 
 
+def _keep(g):
+    """Giriş biçimi değişince de kalan alanlar: çıkarılanlar, sunucunun izinleri ve ilk ayarı."""
+    return {k: v for k, v in _data(g).items() if k in ("out", "perms", "cfg")}
+
+
+def _put(g, key_, v):
+    if not isinstance(getattr(g, "mp_access", None), dict):
+        g.mp_access = {}
+    g.mp_access[key_] = v
+
+
 def mode(g):
     d = _data(g)
     if d.get("mode") == "invite":
@@ -41,16 +52,25 @@ def salt(g):
     return _data(g).get("salt", "")
 
 
+def make(text):
+    """Şifreden saklanacak özet."""
+    s = secrets.token_hex(8)
+    return {"salt": s, "key": key(text, s)}
+
+
 def set_password(g, text):
     text = str(text).strip()
     if not text:
         return set_open(g)
-    s = secrets.token_hex(8)
-    g.mp_access = {"mode": "password", "salt": s, "key": key(text, s)}
+    set_digest(g, make(text))
+
+
+def set_digest(g, d):
+    g.mp_access = dict(_keep(g), mode="password", salt=str(d["salt"])[:64], key=str(d["key"])[:128])
 
 
 def set_open(g):
-    g.mp_access = {}
+    g.mp_access = _keep(g)
 
 
 def _same(key_, nonce, got):
@@ -78,7 +98,7 @@ def norm(code):
 def set_invite(g, members=None):
     """Davetli yap; içerideki oyuncular üye sayılır."""
     if mode(g) != "invite":
-        g.mp_access = {"mode": "invite", "salt": secrets.token_hex(8), "codes": [], "members": dict(members or {})}
+        g.mp_access = dict(_keep(g), mode="invite", salt=secrets.token_hex(8), codes=[], members=dict(members or {}))
 
 
 def codes(g):
@@ -116,3 +136,22 @@ def add_member(g, name, token):
 
 def drop_member(g, name):
     _data(g).get("members", {}).pop(name, None)
+
+
+# ---------------------------------------------------------------------- çıkarılanlar
+def out(g):
+    """Çıkarılan oyuncular: ad -> cihaz belirteci."""
+    return _data(g).get("out", {})
+
+
+def block(g, name, token):
+    _put(g, "out", dict(out(g), **{name: str(token)}))
+
+
+def unblock(g, name):
+    if name in out(g):
+        _put(g, "out", {k: v for k, v in out(g).items() if k != name})
+
+
+def blocked(g, token):
+    return str(token) in out(g).values()

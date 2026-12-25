@@ -899,8 +899,11 @@ class HostPanel(ModalView):
                          border=PANEL_BORDER, background_color=(1, 1, 1, 1), overlay_color=(0, 0, 0, 0.45), **kw)
         self.screen = screen
         self.s = screen.session
+        self.remote = isinstance(self.s, ClientSession)      # 1.0.0.4: sahipsiz sunucuda yönetici
+        if self.remote:
+            self.s = self.s.admin
         box = BoxLayout(orientation="vertical", padding=(dp(20), dp(12)), spacing=dp(6))
-        box.add_widget(title("Çok Oyunculu (Host)", 20))
+        box.add_widget(title("Sunucu Yönetimi" if self.remote else "Çok Oyunculu (Host)", 20))
         self.root_ = BoxLayout(orientation="vertical", spacing=dp(6), size_hint_y=None)
         self.root_.bind(minimum_height=self.root_.setter("height"))
         sv = ScrollView(do_scroll_x=False, bar_width=dp(4))       # 1.0.0.4: 5 oyuncu ve istekler sığmazsa kayar
@@ -914,19 +917,26 @@ class HostPanel(ModalView):
         self._ev = Clock.schedule_interval(self._live, 0.5)
         self.bind(on_dismiss=lambda *a: self._ev.cancel())
 
-    def _live(self, dt):
+    def _sig_now(self):
         s = self.s
-        sig = (s.count(), len(s.requests), s.relay_status, s.access_mode())
-        if sig != getattr(self, "_sig", None):
+        return (s.count(), len(s.requests), s.relay_status, s.access_mode(), tuple(s.out_names()),
+                s.option("mp_sleep"), tuple(sorted(s.perms.items())))
+
+    def _live(self, dt):
+        if self.remote and not self.s.on:                    # bağlantı koptu ya da yetki bitti
+            self.dismiss()
+            return
+        if self._sig_now() != getattr(self, "_sig", None):
             self.build()
 
     def build(self):
         s = self.s
-        self._sig = (s.count(), len(s.requests), s.relay_status, s.access_mode())
+        self._sig = self._sig_now()
         r = self.root_
         r.clear_widgets()
-        r.add_widget(wrap_label("[b]Oyuncular:[/b] %d/%d   [b]Durum:[/b] %s\n[b]Adres:[/b] %s   [b]Oda kodu:[/b] %s %s" % (
-            s.count(), s.lobby_info()["max"], s.status, "  ".join(s.addresses()), s.code,
+        r.add_widget(wrap_label("[b]Oyuncular:[/b] %d/%d   [b]Durum:[/b] %s\n[b]Adres:[/b] %s%s %s" % (
+            s.count(), s.lobby_info()["max"], s.status, "  ".join(s.addresses()),
+            "   [b]Oda kodu:[/b] %s" % s.code if s.code else "",
             ("· " + s.relay_status) if s.relay_status else ""), 13))
         # 1.0.0.4: her misafir kendi satırında; Çıkar yalnız onu çıkarır
         self.kick_btns = {}
@@ -945,6 +955,16 @@ class HostPanel(ModalView):
                 pg.add_widget(row)
                 self.kick_btns[ln.peer_name] = k
             r.add_widget(pg)
+        self.back_btns = {}
+        if s.access_mode() != "invite":                      # davetli dünyada dönüş yeni kodla olur
+            for n in s.out_names():
+                row = BoxLayout(size_hint_y=None, height=dp(38), spacing=dp(6))
+                row.add_widget(wrap_label("[b]%s[/b] çıkarıldı, yeniden giremez." % n, 13))
+                k = IconButton("", "Geri Al", kind="wood", size_hint_x=None, width=dp(110))
+                k.bind(on_release=lambda btn, nn=n: (s.unblock(nn), self.build()))
+                row.add_widget(k)
+                r.add_widget(row)
+                self.back_btns[n] = k
         for i, (conn, hello) in enumerate(s.requests):
             row = BoxLayout(size_hint_y=None, height=dp(44), spacing=dp(6))
             row.add_widget(Label(text="%s katılmak istiyor" % hello.get("name", "?"), color=CREAM))
@@ -966,13 +986,22 @@ class HostPanel(ModalView):
             grid.add_widget(b)
         r.add_widget(grid)
         row = BoxLayout(size_hint_y=None, height=dp(46), spacing=dp(6))
-        acc = s.server and s.server.accepting
-        b1 = IconButton("", "Yeni bağlantı: %s" % ("Açık" if acc else "Kapalı"), kind="green" if acc else "wood")
-        b1.bind(on_release=lambda *a: (s.set_accepting(not acc), self.build()))
-        row.add_widget(b1)
-        from ui.v1040_mp import access_button
+        if not self.remote:
+            acc = s.server and s.server.accepting
+            b1 = IconButton("", "Yeni bağlantı: %s" % ("Açık" if acc else "Kapalı"), kind="green" if acc else "wood")
+            b1.bind(on_release=lambda *a: (s.set_accepting(not acc), self.build()))
+            row.add_widget(b1)
+        from ui.v1040_mp import access_button, ServerOptions
         self.acc_btn = access_button(s, self.build)
         row.add_widget(self.acc_btn)
+        half = s.option("mp_sleep") == "half"                # 1.0.0.4 (kullanıcı): gece kaç kişi yatınca geçer
+        self.sleep_btn = IconButton("bed", "Uyku: %s" % ("Yarısı" if half else "Herkes"), kind="wood")
+        self.sleep_btn.bind(on_release=lambda *a: (s.set_options({"mp_sleep": "all" if half else "half"}), self.build()))
+        row.add_widget(self.sleep_btn)
+        if self.remote:
+            self.opt_btn = IconButton("gears", "Oynanış Ayarları", kind="wood")
+            self.opt_btn.bind(on_release=lambda *a: ServerOptions(s).open())
+            row.add_widget(self.opt_btn)
         relay = getattr(self.screen.app, "mp_store", None)
         relay = relay.data["relay"] if relay else ""
         if relay and not s.relay_status:

@@ -1802,28 +1802,34 @@ class Game(ActorMixin, CombatV110, CombatMixin, BossMixin, UndergroundMixin, Pet
             return False
         return self.sleep(bed)
 
-    def sleep(self, bed):
+    def sleep_danger(self):
         p = self.player
         for a in self.animals.animals:
             if a.kind == "wolf" and math.hypot(a.x - p.x, a.y - p.y) < 350:
                 self.msg("Yakında tehlike varken uyuyamazsın!", 2.5)
-                return False
-        self.update_status()
-        target = 0.27
-        cold_wake = not self.shelter["sheltered"] and bed.get("kind") not in ("tent",) and \
-            (self.time > 0.6 or self.time < 0.13)
-        if cold_wake:
-            target = 0.13                   # barınaksız uyku: gece 03:00'te soğuktan uyanılır
-        frac = (target - self.time) % 1.0
-        secs = frac * C.DAY_LENGTH
+                return True
+        return False
+
+    def sleep_cold(self, kind):
+        """Barınaksız uyku: gece 03:00'te soğuktan uyanılır (update_status'tan sonra çağrılır)."""
+        return not self.shelter["sheltered"] and kind not in ("tent",) and (self.time > 0.6 or self.time < 0.13)
+
+    def sleep_advance(self, cold_wake):
+        """Dünya saatini uyanma saatine götürür; geçen saniyeyi döndürür."""
+        target = 0.13 if cold_wake else 0.27
+        secs = ((target - self.time) % 1.0) * C.DAY_LENGTH
         if self.time > target and target > 0.2 or (target <= 0.2 and self.time > 0.5):
             self.day += 1
         self.time = target
         self.play_time += secs          # yenilenme zamanlayıcıları ilerler
+        return secs
+
+    def sleep_rest(self, secs, cold_wake):
+        """Uyuyan oyuncuya etkisi."""
+        p = self.player
         p.hunger = max(10.0, p.hunger - C.HUNGER_DECAY * secs * 0.4)
         p.thirst = max(10.0, p.thirst - C.THIRST_DECAY * secs * 0.4)
         p.health = min(p.max_health, p.health + (10 if cold_wake else 30 * self.comfort_effects()["rest"]))
-        self.world.update_campfires(secs)
         self.health.sleep_progress(secs)
         if cold_wake:
             self.health.body_temp = min(self.health.body_temp, 35.4)
@@ -1832,6 +1838,15 @@ class Game(ActorMixin, CombatV110, CombatMixin, BossMixin, UndergroundMixin, Pet
         else:
             self.msg("Uyudun. Gün %d sabahı." % self.day, 3)
         self.sound("open")
+
+    def sleep(self, bed):
+        if self.sleep_danger():
+            return False
+        self.update_status()
+        cold_wake = self.sleep_cold(bed.get("kind"))
+        secs = self.sleep_advance(cold_wake)
+        self.world.update_campfires(secs)
+        self.sleep_rest(secs, cold_wake)
         return True
 
     def sit(self, chair):

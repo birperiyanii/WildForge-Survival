@@ -1,11 +1,12 @@
 #!/bin/bash
 # Wildera Survival sunucusunu Ubuntu / Debian bir sunucuya kurar ve sürekli açık tutar.
-# Kullanım (root):  bash sunucu-kur.sh "Dünyanın adı" "şifre" [sürüm]
+# Kullanım (root):  bash sunucu-kur.sh "Dünyanın adı" "şifre" [sürüm] ["yönetici şifresi"]
 # Aynı komut yeni bir sürümle yeniden çalıştırılırsa program güncellenir, dünya yerinde kalır.
 set -e
 AD="${1:-Wildera Sunucusu}"
 SIFRE="${2:-}"
 SURUM="${3:-1.0.0.4}"
+YONETICI="${4:-}"
 PORT=47810
 ADRES="${WILDERA_ADRES:-https://github.com/birperiyanii/wildforge-survival/releases/download/v$SURUM/wildera-sunucu-$SURUM.zip}"
 KOK=/opt/wildera
@@ -23,9 +24,10 @@ cp -R "$TMP/ac/wildera-sunucu-$SURUM/." "$KOK/"
 
 id wildera >/dev/null 2>&1 || useradd --system --home "$VERI" --shell /usr/sbin/nologin wildera
 if [ ! -f "$VERI/sunucu-ayar.json" ]; then
-  AD="$AD" SIFRE="$SIFRE" PORT="$PORT" python3 -I - "$VERI/sunucu-ayar.json" <<'PY'
+  AD="$AD" SIFRE="$SIFRE" YONETICI="$YONETICI" PORT="$PORT" python3 -I - "$VERI/sunucu-ayar.json" <<'PY'
 import json, os, sys
 json.dump({"ad": os.environ["AD"][:40], "mod": "normal", "tohum": "", "sifre": os.environ["SIFRE"][:60],
+           "yonetici": os.environ["YONETICI"][:60],
            "port": int(os.environ["PORT"])}, open(sys.argv[1], "w", encoding="utf-8"), ensure_ascii=False, indent=2)
 PY
 fi

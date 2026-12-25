@@ -59,6 +59,7 @@ class GameScreen(Screen):
         self.world_id = None
         self.panel = None
         self.keys = set()
+        self._kd_t = {}
         from ui.gamepad import Gamepad
         self.pad = Gamepad(self)                     # v1.0.0.3.4 oyun kumandası
         self.autosave_t = 0.0
@@ -117,7 +118,7 @@ class GameScreen(Screen):
         self.mp_plate = IconButton("globe", "", kind="wood", size_hint=(None, None))
         self.mp_plate.lbl.markup = True
         self.mp_plate.bind(on_release=lambda *a: self.open_host_panel() if not getattr(self.game, "is_client", False)
-                           else self.open_chat())
+                           or self.session.admin.srv else self.open_chat())
         self.btn_chat = IconButton("chat", "", kind="square", size_hint=(None, None))
         self.btn_chat.bind(on_release=lambda *a: self.open_chat())
         self.btn_pets = IconButton("paw", "", kind="square", size_hint=(None, None))     # v0.4.0
@@ -1078,6 +1079,12 @@ class GameScreen(Screen):
 
     def open_host_panel(self):
         from game.net.session import HostSession
+        adm = getattr(getattr(self, "session", None), "admin", None)
+        if adm is not None and getattr(adm, "srv", False):     # 1.0.0.4 sahipsiz sunucu: yönetici girişi ya da yönetim
+            from ui.multiplayer import HostPanel
+            from ui.v1040_mp import AdminLogin
+            self.open_panel(HostPanel(self) if adm.on else AdminLogin(self))
+            return
         if isinstance(getattr(self, "session", None), HostSession):
             from ui.multiplayer import HostPanel
             self.open_panel(HostPanel(self))
@@ -1244,6 +1251,9 @@ class GameScreen(Screen):
             tags.append("Yağmur")
         if g.sitting:
             tags.append("Oturuyor")
+        if g.bedwait:                                  # 1.0.0.4: çok oyunculuda yatakta bekliyor
+            n_ = g.bedwait.get("n") or g.sleep_count()
+            tags.append("Yatıyor %d/%d" % tuple(n_))
         if g.running:
             tags.append("Koşuyor")
         if g.ride:
@@ -1335,6 +1345,9 @@ class GameScreen(Screen):
     # ------------------------------------------------------------ klavye
     def _kdown(self, win, key, scancode, codepoint, mods):
         name = KEYNAMES.get(key, codepoint or "")
+        if codepoint == "ı":                         # Türkçe Q klavyede I harfi (oyuncu "ı"yı kendisi atamadıysa)
+            from ui.inputmap import bindings as _kb
+            name = "ı" if "ı" in _kb(self.app.settings).values() else "i"
         if text_input_focused():
             if key == 27:
                 return False                # önce klavye kapanır; pencere açık kalır
@@ -1359,6 +1372,11 @@ class GameScreen(Screen):
             cb(name)
             return True
         self.keys.add(name)
+        now = time.time()                                  # 1.0.0.4: basılı tutulan tuşun tekrarı yeni basış sayılmaz
+        rep = now - self._kd_t.get(name, -9.0) < 1.0
+        self._kd_t[name] = now
+        if isinstance(self.panel, InventoryPanel):
+            return self._bag_key(name, rep, mods)
         if self.panel is None and self.game:
             from ui.inputmap import bindings
             kb = bindings(self.app.settings)
@@ -1377,11 +1395,29 @@ class GameScreen(Screen):
                 self.open_panel(InventoryPanel(self))
             elif by_key.get(name) == "rotate" and self.game.build is not None:
                 self.game.build_rotate()
+            elif by_key.get(name) == "inventory" and rep:
+                pass                                       # çantayı kapatan tuş hâlâ basılı: yeniden açılmasın
             elif by_key.get(name) in acts:
                 acts[by_key[name]]()
             elif name == "enter" and self.game.build is not None:
                 self.build_bar._confirm()
         return False
+
+    def _bag_key(self, name, rep, mods):
+        """1.0.0.4 (kullanıcı): çanta açıkken düğmelerin klavye tuşları (Ayarlar > Klavye / Fare'den değişir)."""
+        from kivy.uix.modalview import ModalView
+        from ui.inputmap import bindings, bag_action, SHIFTS
+        pn = self.panel
+        if rep or name in SHIFTS or any(isinstance(w, ModalView) and w is not pn for w in Window.children):
+            return False                                   # üstte başka pencere (ör. eşya kartı) var
+        act = bag_action(bindings(self.app.settings), name, "shift" in (mods or ()))
+        btn = {"bag_use": pn.btn_use, "bag_drop": pn.btn_drop, "bag_drop_all": pn.btn_drop_all, "bag_del": pn.btn_del,
+               "bag_split": pn.btn_split, "bag_sort": pn.btn_sort, "bag_equip": pn.btn_equip}.get(act)
+        if act == "inventory":
+            pn.dismiss()
+        elif btn is not None:
+            btn.dispatch("on_release")                     # düğmeye basmakla aynı yol
+        return btn is not None or act == "inventory"
 
     def pad_action(self, action):
         """Kumanda tuşuna basıldı (basılı tutulan eylemler _controls'ta okunur)."""
@@ -1418,6 +1454,7 @@ class GameScreen(Screen):
 
     def _kup(self, win, key, *a):
         self.keys.discard(KEYNAMES.get(key, ""))
+        self._kd_t.pop(KEYNAMES.get(key, ""), None)
         return False
 
     # ------------------------------------------------------------ kayıt

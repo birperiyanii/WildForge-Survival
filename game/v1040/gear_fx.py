@@ -282,7 +282,7 @@ def install(Game):
             nx = [a for a in foes24(self, x, y, 130) if a not in done and a.alive]
             if not nx:
                 break
-            line24(self, x, y, nx[0].x, nx[0].y, RG.el(el))
+            self.line24(x, y, nx[0].x, nx[0].y, RG.el(el))
             deal24(self, nx[0], c["base"] * mult, el, status or RAIN_ST.get(RG.el(el), (None,))[0], 0.3)
             done.append(nx[0])
             x, y = nx[0].x, nx[0].y
@@ -312,10 +312,15 @@ def install(Game):
             x, y = f[0].x, f[0].y
         meteor24(self, x, y, r, c["base"] * mult)
 
-    def meteor24(self, x, y, r, dmg):
+    def fall24(self, x, y):
+        """Gökten düşen yıldız (yalnız görünüm)."""
         lst = self.__dict__.setdefault("falls24", [])
         lst.append([x, y, self.play_time])
         del lst[:-16]
+    Game.fall24 = fall24
+
+    def meteor24(self, x, y, r, dmg):
+        self.fall24(x, y)
         later24(self, 0.45, lambda: nova24(self, x, y, r, dmg, "arcane", "burn"))
     Game.meteor24 = meteor24
 

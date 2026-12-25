@@ -13,9 +13,10 @@ from ..entities import Animal, SPECS
 from ..game_state import Game
 from ..items import ITEMS
 from ..v110.netsync import ClientV110Mixin
+from .sync40 import Client40Mixin
 
 
-class ClientGame(ClientV110Mixin, Game):
+class ClientGame(Client40Mixin, ClientV110Mixin, Game):
     is_client = True
 
     @classmethod
@@ -32,6 +33,7 @@ class ClientGame(ClientV110Mixin, Game):
         g.projectiles = []
         g.world.drops = []
         g._ui_block = 0.0
+        g._x40_init()
         g._chunk_t = 0.0
         g._status_t = 0.0
         g.player.mitigate = None
@@ -111,6 +113,7 @@ class ClientGame(ClientV110Mixin, Game):
             q["x"] += q["vx"] * dt
             q["y"] += q["vy"] * dt
         self._update_fx(dt)
+        self._x40_tick(dt)
         self._status_t -= dt
         if self._status_t <= 0:
             self._status_t = 1.0
@@ -166,6 +169,7 @@ class ClientGame(ClientV110Mixin, Game):
         for s in me.get("snd", []):
             self.sound(s)
         self._v110_apply(me)                            # v1.1.0 mana, durum etkileri, büyü kitabı
+        self._x40_apply(me.get("x40"))
         ui = me.get("ui")
         if isinstance(ui, dict) and self._ui_block <= 0:
             obj = self.world.objects.get(ui.get("id", ""))
@@ -260,8 +264,9 @@ class ClientGame(ClientV110Mixin, Game):
             b.alive = True
             bosses.append(b)
         self.bosses = bosses
-        self.projectiles = [{"kind": r[0], "x": r[1], "y": r[2], "vx": r[3], "vy": r[4], "owner": r[5], "left": 999}
-                            for r in m.get("pr", []) if isinstance(r, list) and len(r) == 6]
+        self.projectiles = [{"kind": r[0], "x": r[1], "y": r[2], "vx": r[3], "vy": r[4], "owner": r[5], "left": 999,
+                             **(r[6] if len(r) > 6 and isinstance(r[6], dict) else {})}
+                            for r in m.get("pr", []) if isinstance(r, list) and len(r) >= 6]
         fl = m.get("fl")
         if isinstance(fl, list):
             self.floaters = [list(f) for f in fl if isinstance(f, list) and len(f) == 4]

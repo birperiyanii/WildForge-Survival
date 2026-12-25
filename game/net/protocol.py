@@ -31,6 +31,7 @@ SCHEMA = {
     "inv_set": ("c", {"slots": list}),
     "chest_set": ("c", {"id": str, "items": list, "slots": list}),
     "auth": ("c", {"proof": str}),                        # 1.0.0.4 şifreli dünya
+    "veh_set": ("c", {"items": list, "slots": list}),     # 1.0.0.4 araç / tekne deposu
     "chat": ("*", {"text": str}),
     "ping": ("*", {"n": int}),
     "pong": ("*", {"n": int}),

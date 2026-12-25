@@ -186,6 +186,164 @@ class TestSix(unittest.TestCase):
             host.close()
 
 
+class TestSync40(unittest.TestCase):
+    def setUp(self):
+        self.pt = Party(2)
+        self.g = self.pt.g
+        self.a = self.g.guests["Ayşe"]
+        self.c = self.pt.cg["Ayşe"]
+
+    def tearDown(self):
+        self.pt.close()
+
+    def st(self, k):
+        return self.g.actor_state(self.a, k)
+
+    def test_kit_vehicle_skills_are_separate(self):
+        from game.v1038_kit import KIT_INDEX
+        pt, g, a, c = self.pt, self.g, self.a, self.c
+        g.kit.slots[KIT_INDEX["axe"]] = ["axe", 1, 50]
+        self.assertIsNone(self.st("kit").slots[KIT_INDEX["axe"]])            # Host'un baltası misafirde değil
+        self.st("inventory").slots[0] = ["pickaxe", 1, 80]
+        pt.until(lambda: c.inventory.slots[0] is not None)
+        c.kit_put(0, "pickaxe")
+        pt.until(lambda: c.kit_get("pickaxe") is not None)
+        self.assertEqual(self.st("kit").slots[KIT_INDEX["pickaxe"]][0], "pickaxe")
+        self.assertIsNone(self.st("inventory").slots[0])
+        self.assertIsNone(g.kit.slots[KIT_INDEX["pickaxe"]])
+        c.kit_take("pickaxe")
+        pt.until(lambda: c.kit_get("pickaxe") is None)
+        self.assertEqual(self.st("inventory").count("pickaxe"), 1)
+        # araç: yalnız binen araçta
+        p = self.st("player")
+        tx, ty = int(p.x // TILE) + 1, int(p.y // TILE)
+        o = g.world.place("veh_sled", tx, ty)
+        g._veh_fix(o)
+        with g.acting(a):
+            g.board_vehicle(o)
+        pt.until(lambda: c.veh is not None)
+        self.assertIsNone(g.veh)
+        self.assertEqual(c.veh["kind"], "veh_sled")
+        pt.until(lambda: g.remote_players["Ayşe"].veh is not None and pt.cg["Mert"].remote_players["Ayşe"].veh is not None)
+        self.assertEqual(pt.cg["Mert"].remote_players["Ayşe"].veh["kind"], "veh_sled")
+        self.st("inventory").add("wood", 5)
+        pt.until(lambda: c.inventory.count("wood") == 5)
+        inv = c.veh_inv()
+        i = next(k for k, s in enumerate(c.inventory.slots) if s and s[0] == "wood")
+        c.inventory.transfer_slot_to(i, inv)
+        c._depot_send(inv.to_list())
+        pt.until(lambda: self.st("inventory").count("wood") == 0)
+        with g.acting(a):
+            self.assertEqual(g.veh_inv().count("wood"), 5)
+        c._depot_send([["diamond", 5]] + [None] * (inv.size - 1))            # hile: eşya çoğaltılamaz
+        pt.step(8)
+        with g.acting(a):
+            self.assertEqual(g.veh_inv().count("diamond"), 0)
+        c.leave_vehicle()
+        pt.until(lambda: c.veh is None)
+        self.assertIsNone(c.veh)
+        # yetenek
+        self.st("skills_state")["xp"] = 500.0
+        pt.until(lambda: c.skill_points() > 0)
+        c.learn_skill("hardy")
+        pt.until(lambda: c.skill_rank("hardy") == 1)
+        self.assertEqual(self.st("skills_state")["ranks"]["hardy"], 1)
+        self.assertEqual(g.skill_rank("hardy"), 0)
+        d = g.guest_dump(a)
+        self.assertEqual(d["own40"]["skills"]["ranks"]["hardy"], 1)
+
+    def test_guest_teleports(self):
+        pt, g, a, c = self.pt, self.g, self.a, self.c
+        p = self.st("player")
+        tx, ty = int(p.x // TILE), int(p.y // TILE)
+        s1 = g.world.place("tp_station", tx + 1, ty)
+        far = None
+        for r in range(40, 90):
+            if g.world.can_place("tp_station", tx + r, ty) and not g.world.tile_blocked(tx + r, ty + 1):
+                far = (tx + r, ty)
+                break
+        self.assertIsNotNone(far)
+        s2 = g.world.place("tp_station", *far)
+        for o in (s1, s2):
+            g.world.mark_changed(o)
+            g.tp_setup(o)["e"] = 100
+        p.facing, p.dir = (1, 0), "right"
+        c.player.facing, c.player.dir = (1, 0), "right"
+        pt.until(lambda: c.world.objects.get(s1["id"]) is not None)
+        c.player.action_cd = 0
+        c.interact()
+        pt.until(lambda: c.ui_request is not None)
+        self.assertEqual(c.ui_request, ("teleport", s1["id"]))
+        self.assertIsNone(g.ui_request)
+        pt.until(lambda: c.tp_rows(s1))
+        rows = c.tp_rows(s1)
+        self.assertEqual(rows[0][0], "0:%d:%d" % far)
+        c.tp_go(c.world.objects[s1["id"]], rows[0][0])
+        pt.until(lambda: abs(c.player.x // TILE - far[0]) < 4)
+        self.assertLess(abs(c.player.x // TILE - far[0]), 4)
+        self.assertLess(s1["data"]["e"], 100)
+
+    def test_events_projectiles_meteor(self):
+        pt, g, a, c = self.pt, self.g, self.a, self.c
+        p = self.st("player")
+        with g.acting(a):
+            g.zone24(p.x + 40, p.y, 60, 6.0, 3, "ice")
+            g.ring24(p.x, p.y, 80, "fire")
+            g.fx("fire", p.x, p.y, 1.0)
+        pt.until(lambda: any(q.get("zone") for q in c.projectiles) and c.__dict__.get("rings24"))
+        z = next(q for q in c.projectiles if q.get("zone"))
+        self.assertEqual((z["el"], z["r"]), ("ice", 60))
+        self.assertEqual(c.rings24[-1][3], "fire")
+        g.meteor_start(int(p.x // TILE) + 12, int(p.y // TILE), 3.0)
+        pt.until(lambda: c.met40()["fall"])
+        self.assertTrue(c.met40()["fall"])
+        pt.until(lambda: c.met40()["craters"], timeout=12)
+        self.assertTrue(c.met40()["craters"])
+
+    def test_guest_heals_in_red_pool_and_wades(self):
+        from game.biomes import VITAL_POOL
+        pt, g, a, c = self.pt, self.g, self.a, self.c
+        p = self.st("player")
+        tx, ty = int(p.x // TILE), int(p.y // TILE)
+        for dy in range(-2, 3):
+            for dx in range(-2, 3):
+                g.world.set_tile(tx + dx, ty + dy, VITAL_POOL)
+        pt.until(lambda: c.world.tile_at(tx, ty) == VITAL_POOL)
+        h0 = p.health = 50.0
+        x0 = p.x
+        for _ in range(60):                                      # sıvının içinde yürür, Host geri çekmez
+            g.update(0.05)
+            pt.host.poll(0.05)
+            pt.cs["Ayşe"].poll(0.05, 0.5, 0.0)
+            pt.cs["Mert"].poll(0.05)
+            time.sleep(0.003)
+        self.assertGreater(p.health, h0 + 2)
+        self.assertGreater(p.x, x0 + 10)
+        self.assertLess(abs(c.player.x - p.x), 40)
+
+    def test_drifts_built_on_guest(self):
+        from game.v1040.storms import DRIFT
+        g, c = self.g, self.c
+        g.st40()["sand"] = 0.9
+        self.pt.until(lambda: abs(c.st40()["sand"] - 0.9) < 0.1, timeout=4)
+        self.assertGreater(c.st40()["sand"], 0.7)
+        self.assertTrue(DRIFT)
+
+    def test_looks_travel(self):
+        pt = self.pt
+        c = ClientSession("Elif", "tok-Elif")
+        c.look = {"shirt_c": 3, "hair": "braid", "bilinmeyen": 1}
+        c.connect_ip("127.0.0.1", pt.port)
+        pt.cs["Elif"] = c
+        pt.until(lambda: c.pending_start is not None)
+        pt.cg["Elif"] = c.build_game()
+        pt.until(lambda: (pt.cg["Mert"].remote_players.get("Elif") and pt.cg["Mert"].remote_players["Elif"].look))
+        lk = pt.cg["Mert"].remote_players["Elif"].look
+        self.assertEqual((lk["shirt_c"], lk["hair"]), (3, "braid"))
+        self.assertNotIn("bilinmeyen", lk)
+        self.assertNotEqual(self.g.look["shirt_c"], 3)
+
+
 class TestPassword(unittest.TestCase):
     def test_password_world(self):
         pt = Party(1, accept="ask", password="Elma 42")

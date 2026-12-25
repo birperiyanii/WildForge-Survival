@@ -425,9 +425,10 @@ class WorldView(Widget):
         op = self.obj_pool
         op.begin()
         riding = g.ride["oid"] if getattr(g, "ride", None) else None
+        boats = {q.boat for q in getattr(g, "remote_players", {}).values() if q.boat}
         for _, kind, ent in drawables:
             if kind == 0:
-                if ent["id"] == riding or ent["id"] == getattr(g, "boat", None):
+                if ent["id"] == riding or ent["id"] == getattr(g, "boat", None) or ent["id"] in boats:
                     continue                 # binilen araba/tekne oyuncuyla birlikte çizilir
                 self._draw_obj(op, ent)
             elif kind == 1:
@@ -1046,10 +1047,9 @@ class WorldView(Widget):
                     pool.draw(ic, cx - 11, top + 4 + bob, 22, 22, (1, 0.92, 0.6, 0.95))
 
     def _draw_body(self, pool, p, f, tex, rgba, by, remote=False):
-        """v0.5.0 karakter görünümü: gri tonlu katmanlar seçilen renklerle boyanır. Uzak oyuncu eski görünümü
-        kullanır (görünüm henüz ağ üzerinden gönderilmiyor)."""
+        """v0.5.0 karakter görünümü: gri tonlu katmanlar seçilen renklerle boyanır."""
         g = self.game
-        look = None if remote else getattr(g, "look", None)
+        look = getattr(p if remote else g, "look", None)      # 1.0.0.4: öteki oyuncunun kendi görünümü
         t = self.sprites.tex
         if not look or "pc_body_down_0" not in t:
             self._put(pool, tex, p.x, by, rgba)
@@ -1215,6 +1215,8 @@ class WorldView(Widget):
         tool_tex = self.sprites.icons.get(it) if held and an24 is None else None
         if not remote and getattr(g, "g24", None) and g.g24["stealth"] > 0:
             rgba = (rgba[0], rgba[1], rgba[2], 0.42)    # gizlenen oyuncu saydam
+        if remote and p.hidden:
+            rgba = (rgba[0], rgba[1], rgba[2], 0.42)
         if an24 is not None and p.dir == "up":
             draw_attack(self, pool, p, an24)
         fx, fy = p.facing
@@ -1228,7 +1230,7 @@ class WorldView(Widget):
             tool()
         lift24 = 0.0                                    # zırh katmanı gövdeyle birlikte yükselir / batar
         mnt = None if remote else (g.mounted_pet() if hasattr(g, "mounted_pet") else None)
-        bt = None if remote else (g.boat_obj() if getattr(g, "boat", None) else None)
+        bt = g.boat_obj() if getattr(g, "boat", None) else None
         if bt is not None:                     # v0.5.0 sal/tekne: araç altta, oyuncu içinde
             btex = self.sprites.tex[bt["kind"]]
             bob = round(math.sin(g.play_time * 2.4) * 1.0) * PS
@@ -1253,7 +1255,7 @@ class WorldView(Widget):
             lift24 = -sink
         # v0.3.0: kuşanılan zırh karakterde görünür (miğfer, göğüslük, kalkan)
         eq = getattr(g, "equipment", {})
-        show_armor = remote or getattr(g, "look", {}).get("armor", True)
+        show_armor = (getattr(g, "look", None) or {}).get("armor", True)
         by24 = p.y - p.radius - 2 + lift24
         for slot, lift in (("legs", 0), ("chest", 0), ("head", 0)) if show_armor else ():
             it2 = eq.get(slot)

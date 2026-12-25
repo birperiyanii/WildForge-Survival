@@ -20,13 +20,13 @@ SEQ_RPC = ("v_cast", "v_cast_id", "v_release", "v_special")
 
 def host_rpc(g, sess, name, conv, where_fn):
     """Host tarafı. g.acting(misafir) içinde çağrılır. where_fn: Host oturumunun ('inv'/'eq') doğrulayıcısı."""
-    st = sess.guest.state
+    seqs = sess.guest.__dict__.setdefault("v110_seq", {})      # aktörde: acting sırasında state yeniden kurulur
     if name in SEQ_RPC:
         seq = conv[-1]
-        last = st.setdefault("_v110_seq", {}).get(name, -1)
+        last = seqs.get(name, -1)
         if seq <= last:
             return                                      # tekrar gelen istek: ikinci kez uygulanmaz
-        st["_v110_seq"][name] = seq
+        seqs[name] = seq
     if name == "v_cast":
         g.cast_spell(slot=conv[0])
     elif name == "v_cast_id":

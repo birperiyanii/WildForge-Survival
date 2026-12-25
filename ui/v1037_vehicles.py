@@ -27,8 +27,8 @@ def install():
     _dp = WorldView._draw_player
 
     def _draw_player(self, pool, p, remote=False):
-        g = self.game
-        o = None if remote else getattr(g, "veh", None)
+        g = p if remote else self.game                 # 1.0.0.4: öteki oyuncu da aracında görünür
+        o = getattr(g, "veh", None)
         if o is None:
             return _dp(self, pool, p, remote)
         tex = self.sprites.tex.get(o["kind"])
@@ -263,7 +263,9 @@ class VehiclePanel(BasePanel):
 
     def _store(self, inv):
         self.o["data"]["items"] = inv.to_list()
-        if self.boat:
+        if self.game.is_client:                        # misafir: Host doğrular ve uygular
+            self.game._depot_send(inv.to_list())
+        elif self.boat:
             self.game.world.mark_changed(self.o)
 
     def _from_store(self, s):
@@ -296,6 +298,8 @@ class VehiclePanel(BasePanel):
         g = self.game
         if (g.veh is None and not self.boat) or (self.boat and g.boat_obj() is None):
             return
+        if g.is_client:                                # Host'tan gelen durum aracı yeniden kurar
+            self.o = g.boat_store_obj() if self.boat else g.veh
         for s in self.pslots:
             s.set(g.inventory.slots[s.index])
         inv = self._inv()

@@ -77,7 +77,7 @@ def anim_of(g, remote=False):
     a = getattr(g, "anim24", None)
     if a:
         d = DUR.get(a[0], 0.28)
-        k = (g.play_time - a[1]) / d if not remote else 2.0
+        k = (g.play_time - a[1]) / d
         if 0 <= k < 1:
             return it, w, k
     t = getattr(g, "attack_anim", 0.0)

@@ -94,6 +94,7 @@ class ActorMixin:
     def new_guest(self, name, token, x=None, y=None, saved=None):
         """Misafir oyuncu için temiz bir durum (ya da kayıttan geri yüklenen durum) oluşturur."""
         a = Actor(name, token)
+        a.look = self.__dict__.pop("_new_look40", None)
         hp = self.player
         px = hp.x + 40 if x is None else x
         py = hp.y if y is None else y

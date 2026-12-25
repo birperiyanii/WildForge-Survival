@@ -468,6 +468,12 @@ class LiquidMixin:
                     keep.append(b)
             self.__dict__["_gas_bombs"] = keep
         self._lq_enemy_gas(dt)
+        self.liquids37_player(dt)
+
+    def liquids37_player(self, dt):
+        """Oyuncuya özgü bölüm (çok oyunculuda her oyuncu için ayrı çalışır)."""
+        w = self.world
+        p = self.player
         # gaz maskesi: zararlı gaz yalnız maske yoksa ya da filtresi dolduysa etki eder
         m = self.equipment.get("accessory")
         on = bool(m and m[0] == "gas_mask" and len(m) > 2 and m[2] > 0)

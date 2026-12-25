@@ -91,9 +91,14 @@ class TeleportPanel(RefPanel):
         self.start_fit()
         g.tp_setup(obj) if not g.is_client else None
         self.refresh()
+        if g.is_client:                                 # misafir: liste ve enerji Host'tan gelince yenilenir
+            from kivy.clock import Clock
+            ev = Clock.schedule_interval(lambda dt: self.refresh(), 0.4)
+            self.bind(on_dismiss=lambda *a: ev.cancel())
 
     def refresh(self):
         g = self.game
+        self.obj = g.world.objects.get(self.obj["id"], self.obj)
         d = self.obj.get("data", {})
         e = int(d.get("e", 0))
         free = g.tp_free()

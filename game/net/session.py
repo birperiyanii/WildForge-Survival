@@ -21,6 +21,7 @@ from .protocol import PROTO_VERSION, valid, clean_name
 from ..v110.netsync import V110_RPC, host_rpc as _v110_rpc, state_for as _v110_state
 from .transport import Server, Beacon, Conn, connect, relay_open, relay_wait_pair, local_ips
 from . import access as AC
+from . import sync40 as X40
 
 MAX_PLAYERS = 6                  # 1.0.0.4 (kullanıcı): 6 kişilik çok oyunculu
 
@@ -82,6 +83,16 @@ class RemoteAvatar:
         self.attack_anim = 0.0
         self.layer = 0
         self._first = True
+        # 1.0.0.4: görünüm, araç, tekne, gizlenme ve diyar silahının saldırı animasyonu
+        self.look = None
+        self.play_time = 0.0
+        self.anim24 = None
+        self.veh = None
+        self._veh_air = False
+        self._veh_land = 0.0
+        self.boat = None
+        self.boat_kind = ""
+        self.hidden = False
 
     def selected_item(self):
         return self.held
@@ -109,8 +120,23 @@ class RemoteAvatar:
         self.hurt_flash = float(d.get("hurt", 0))
         self.action_cd = float(d.get("acd", 0))
         self.layer = int(d.get("layer", 0))
+        an = d.get("an")
+        if isinstance(an, list) and len(an) == 2 and float(an[1]) < 0.12:
+            t0 = self.play_time - float(an[1])
+            if self.anim24 is None or t0 - self.anim24[1] > 0.13:         # aynı vuruş yeniden başlamasın
+                self.anim24 = (str(an[0]), t0)
+        v = d.get("veh")
+        self.veh = {"kind": str(v[0]), "data": {}} if isinstance(v, list) else None
+        self._veh_air = bool(v and v[1])
+        b = d.get("boat")
+        self.boat, self.boat_kind = (b[0], str(b[1])) if isinstance(b, list) else (None, "")
+        self.hidden = bool(d.get("hid"))
+
+    def boat_obj(self):
+        return {"kind": self.boat_kind} if self.boat else None
 
     def update(self, dt):
+        self.play_time += dt
         k = min(1.0, dt * 12)
         self.x += (self.tx - self.x) * k
         self.y += (self.ty - self.y) * k
@@ -125,8 +151,19 @@ def avatar_state(g, actor):
     with g.acting(actor):
         p = g.player
         it = g.selected_item()
-        eq = {s: v[0] for s, v in g.equipment.items() if v and s in ("head", "chest", "offhand")}
-        return {"x": round(p.x, 1), "y": round(p.y, 1), "dir": p.dir, "f": [round(p.facing[0], 2), round(p.facing[1], 2)],
+        eq = {s: v[0] for s, v in g.equipment.items() if v and s in ("head", "chest", "legs", "offhand")}
+        ex = {}                                       # 1.0.0.4: yalnız gerektiğinde gönderilen alanlar
+        an = g.anim24
+        if an and 0 <= g.play_time - an[1] < 0.2:
+            ex["an"] = [an[0], round(g.play_time - an[1], 2)]
+        if g.veh is not None:
+            ex["veh"] = [g.veh["kind"], 1 if g._veh_air else 0]
+        bo = g.boat_obj() if g.boat is not None else None
+        if bo is not None:
+            ex["boat"] = [bo["id"], bo["kind"]]
+        if g.g24 and g.g24["stealth"] > 0:
+            ex["hid"] = 1
+        return {**ex, "x": round(p.x, 1), "y": round(p.y, 1), "dir": p.dir, "f": [round(p.facing[0], 2), round(p.facing[1], 2)],
                 "mv": bool(p.moving), "hp": round(p.health, 1), "mhp": p.max_health, "dead": bool(g.dead),
                 "held": it, "eq": eq, "blk": bool(g.blocking), "atk": round(getattr(g, "attack_anim", 0), 2),
                 "hurt": round(p.hurt_flash, 2), "acd": round(p.action_cd, 2), "layer": getattr(g, "depth", 0)}
@@ -179,7 +216,8 @@ class GuestLink:
               "peer_ready": bool, "_t_state": float, "_t_world": float, "_t_ping": float, "_ping_n": int,
               "_ping_sent": dict, "rtt": lambda: None, "bad": int, "sent_chunks": dict, "last_input": lambda: None,
               "_last_inv": lambda: None, "_last_eq": lambda: None, "_last_health_t": float, "_v110_last": dict,
-              "_msg_seen": set, "_h39_seqs": dict, "_last_depth": lambda: None, "tiles": list, "_x40": dict}
+              "_msg_seen": set, "_h39_seqs": dict, "_last_depth": lambda: None, "tiles": list, "_x40": dict,
+              "look": lambda: None}
 
     def __init__(self):
         for k, f in self.FIELDS.items():
@@ -231,6 +269,7 @@ class HostSession:
         self.history = []
         self.closed = False
         game.world.tile_log = []
+        game._ev40, game._ev40_n = [], 0
 
     # ------------------------------------------------------------ açma
     def open_lan(self, port=None):
@@ -359,6 +398,7 @@ class HostSession:
                 self._t_state = 1.0 / STATE_HZ
                 if self.peer is not None:          # Host ekranındaki misafir görüntüsü
                     self.peer.apply(self.avatar_of(self.guest))
+                    self.peer.look = g.actor_state(self.guest, "look")
                     self.peer.connected = True
                 self._send_state()
             self._t_world -= dt
@@ -394,6 +434,14 @@ class HostSession:
         for ln in self.links:
             if ln is not skip and ln.conn is not None:
                 ln.conn.send(msg)
+
+    def looks(self):
+        """Oyuncuların görünümü: ad -> look."""
+        out = {} if self.dedicated else {self.name: self.g.actor_state(self.g.host_actor, "look")}
+        for ln in self.links:
+            if ln.guest is not None:
+                out[ln.peer_name] = self.g.actor_state(ln.guest, "look")
+        return out
 
     def avatar_of(self, actor):
         """Bir oyuncunun görünümü; aynı karede her misafir için yeniden hesaplanmaz."""
@@ -606,6 +654,7 @@ class HostSession:
         ln.peer = RemoteAvatar(name)
         ln.peer_name = name
         ln.token = m["token"]
+        ln.look = m["look"] if isinstance(m.get("look"), dict) else None
         self.links.append(ln)
         self._lost.pop(name, None)
         self.history.append((time.strftime("%d.%m %H:%M"), name, c.label))
@@ -668,6 +717,7 @@ class HostSession:
             self.guest = g.guests[name]
             self.guest.connected = True
         else:
+            g._new_look40 = self.look
             hp = g.actor_player(g.host_actor)
             self.guest = g.new_guest(name, self.token, saved=saved)
             gp = self.guest.state["player"]
@@ -815,6 +865,11 @@ class HostSession:
             self._inv_set(m["slots"])
         elif t == "chest_set":
             self._chest_set(m)
+        elif t == "veh_set":
+            with g.acting(self.guest):
+                if not X40.veh_set(g, self, m["slots"], m["items"]):
+                    self._last_inv = None
+                    self._x40.pop("veh", None)
 
     def _input(self, m):
         g = self.g
@@ -840,12 +895,12 @@ class HostSession:
         last = self.last_input or (now - 0.1, p.x, p.y)
         el = max(0.03, min(1.0, now - last[0]))
         speed = C.PLAYER_SPEED * (1.7 if st["running"] else 1.0) * 1.6
-        if st["dodge_t"] > 0 or st.get("_dodge_recent", 0) > now:
+        if st["dodge_t"] > 0 or getattr(a, "dodge_recent", 0) > now:
             speed += 700
         max_d = speed * el + 24
         d = math.hypot(nx - p.x, ny - p.y)
         with g.acting(a):
-            ok = d <= max_d and not g.world.collides(nx, ny, p.radius * 0.8)
+            ok = d <= max_d * g.guest_speed_k() and not g.guest_blocked(nx, ny)
         if ok:
             p.x, p.y = nx, ny
         else:                                  # imkânsız hız ya da duvar içi: Host konumu düzeltir
@@ -860,6 +915,7 @@ class HostSession:
            "build_remove": (int, int), "set_hotbar": (int,), "use_slot": (int,), "destroy_slot": (int,),
            "equip_to": (int, str), "coop": (str, int), "mark": (int, int, int, str, int)}
     RPC.update(V110_RPC)                                   # v1.1.0 savaş ve büyü istekleri
+    RPC.update(X40.X40_RPC)                                # 1.0.0.4 ışınlanma, yuvalar, araç, yetenek
 
     def _rpc(self, name, args):
         g = self.g
@@ -896,6 +952,9 @@ class HostSession:
         with g.acting(a):
             if name in V110_RPC:                           # v1.1.0: Host kurallarıyla, misafirin aktöründe
                 _v110_rpc(g, self, name, conv, self._where)
+                return
+            if name in X40.X40_RPC:
+                X40.host_rpc(g, self, name, conv)
                 return
             if name == "coop":                             # v1.0.0 eşya ver / iyileştir (sunucuda doğrulanır)
                 if conv[0] in ("give", "heal") and (conv[0] != "give" or 0 <= conv[1] < inv_n):
@@ -962,7 +1021,7 @@ class HostSession:
                         g.repair(where)
             elif name == "dodge":
                 if g.dodge(*conv):
-                    st["_dodge_recent"] = time.time() + 0.5
+                    a.dodge_recent = time.time() + 0.5
             elif name == "respawn":
                 if g.dead:
                     g.guest_respawn(a)
@@ -1129,6 +1188,7 @@ class HostSession:
               "cq": st["craft_queue"], "inv_cd": round(p.action_cd, 2), "inv": None, "eq": None, "buffs": st["buffs"],
               "blk": st["blocking"], "dodge": round(st["dodge_t"], 3), "invuln": round(p.invuln, 2),
               "hurt": round(p.hurt_flash, 2), "slow": round(st["slow_t"], 2), "pcd": round(st["potion_cd"], 2)}
+        me["x40"] = X40.state_for(g, self, self.link())
         me["v110"] = _v110_state(g, st, self._v110_last)
         now = time.time()
         if now - self._last_health_t > 0.4:
@@ -1163,7 +1223,7 @@ class HostSession:
             ui = {"kind": "campfire", "id": st["open_campfire"]["id"]}
         elif st["open_craft"]:
             ui = {"kind": "craft", "station": st["open_craft"] if isinstance(st["open_craft"], str) else ""}
-            st["open_craft"] = False
+            g.open_craft = False                           # acting içinde: durum g üzerinde yaşar
         if ui:
             me["ui"] = ui
         # dünya geneli
@@ -1177,8 +1237,7 @@ class HostSession:
                "zones": [[round(v, 1) if isinstance(v, float) else v for v in z] if isinstance(z, (list, tuple)) else z
                          for z in getattr(b, "zones", [])][:12], "anim": round(getattr(b, "anim", 0), 2)}
               for b in g.bosses if b.alive]
-        pr = [[q["kind"], round(q["x"], 1), round(q["y"], 1), round(q["vx"], 1), round(q["vy"], 1), q["owner"]]
-              for q in g.projectiles if abs(q["x"] - px) < rx and abs(q["y"] - py) < ry][:40]
+        pr = [X40.proj_row(q) for q in g.projectiles if abs(q["x"] - px) < rx and abs(q["y"] - py) < ry][:40]
         others = {ln.peer_name: self.avatar_of(ln.guest) for ln in self.links if ln.guest is not None and ln.guest is not a}
         fl = [[round(f[0], 1), round(f[1], 1), f[2], round(f[3], 2)] for f in g.floaters
               if abs(f[0] - px) < rx and abs(f[1] - py) < ry][-12:]
@@ -1262,6 +1321,8 @@ class ClientSession:
         self.chat = []
         self.events = []
         self.host_peer = None
+        self.look = None                # bu cihazdaki karakter görünümü
+        self.looks = {}
         self.peers = {}                 # 1.0.0.4: ad -> öteki oyuncu (Host dahil)
         self.password = ""              # şifreli dünya: bu oturumda yazılan şifre (yeniden bağlanırken kullanılır)
         self.need_pw = None             # Host şifre istedi: {"salt", "nonce", "left"}
@@ -1306,7 +1367,7 @@ class ClientSession:
                     from .protocol import RELAY_PORT
                     s = relay_open(self.addr[1], self.addr[2], "join", self.addr[3] or RELAY_PORT)
                     c = Conn(s, "relay")
-                c.send({"t": "hello", "name": self.name, "token": self.token, "ver": C.VERSION,
+                c.send({"t": "hello", "name": self.name, "token": self.token, "ver": C.VERSION, "look": self.look or {},
                         "proto": PROTO_VERSION, "save": C.SAVE_VERSION, "gen": C.WORLDGEN_VERSION})
                 self.conn = c
                 self.status = "Host onayı bekleniyor…"
@@ -1389,8 +1450,10 @@ class ClientSession:
                 if rp is None or rp is self.host_peer:
                     rp = RemoteAvatar(clean_name(name))
                 rp.apply(d)
+                rp.look = self.looks.get(name)
                 keep[name] = rp
         if self.host_peer is not None:
+            self.host_peer.look = self.looks.get(self.host_peer.name)
             keep[self.host_peer.name] = self.host_peer
         if keep.keys() != self.peers.keys() or g.remote_players.keys() != keep.keys():
             g.remote_players = dict(keep)
@@ -1481,6 +1544,7 @@ class ClientSession:
             self.host_peer = RemoteAvatar(host)
             self.peers = {host: self.host_peer}
         g.remote_players = dict(self.peers)
+        g.look = X40.clean_look(self.look)
         self.game = g
         self.status = "Oyunda"
         return g

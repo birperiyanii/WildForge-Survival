@@ -1040,6 +1040,9 @@ class World:
     def set_tile(self, tx, ty, t):
         """Kalıcı arazi değişikliği (kayda yazılır)."""
         self.tile_over[(tx, ty)] = t
+        log = self.__dict__.get("tile_log")
+        if log is not None:                     # çok oyunculu: misafirlere gönderilecek karo değişiklikleri
+            log.append((tx, ty, t))
         c = self.chunk_of(tx, ty)
         ch = self.chunks.get(c)
         if ch is not None:

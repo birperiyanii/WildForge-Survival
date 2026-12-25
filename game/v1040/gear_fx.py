@@ -724,7 +724,7 @@ def install(Game):
                 for a in foes24(self, z["x"], z["y"], z["r"]):
                     self.enemy_status(a, z["st1"], z["ch"] or 0.6)
             if z.get("heal") or z.get("mana"):
-                for act in self.all_actors():
+                for act in self.actors_here():
                     q = self.actor_player(act)
                     if q.health > 0 and (q.x - z["x"]) ** 2 + (q.y - z["y"]) ** 2 < z["r"] ** 2:
                         q.health = min(q.max_health, q.health + z.get("heal", 0) * 0.5)
@@ -808,7 +808,7 @@ def install(Game):
     def minions_view(self):
         """Çizim ve ağ için bu katmandaki bütün yardımcılar."""
         out = []
-        for act in self.all_actors():
+        for act in self.actors_here():
             try:
                 g = self.actor_state(act, "g24")
             except KeyError:
@@ -1099,7 +1099,7 @@ def install(Game):
             return False
         if st.get("ally"):
             key, v, dur = st["ally"]
-            for act in self.all_actors():
+            for act in self.actors_here():
                 q = self.actor_player(act)
                 if q.health > 0 and (q.x - p.x) ** 2 + (q.y - p.y) ** 2 < 170 ** 2:
                     with self.acting(act):
@@ -1280,7 +1280,7 @@ def install(Game):
         if any(a.pet and a.alive and _dist(a, p.x, p.y) < 200 for a in self.animals.animals) or self.g24["minions"]:
             return True
         return any(q is not p and q.health > 0 and math.hypot(q.x - p.x, q.y - p.y) < 220
-                   for q in (self.actor_player(a) for a in self.all_actors()))
+                   for q in (self.actor_player(a) for a in self.actors_here()))
     Game._ally_near = _ally_near
 
     _wt = Game.combat_world_tick

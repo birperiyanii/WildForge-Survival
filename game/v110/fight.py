@@ -1076,7 +1076,7 @@ class CombatV110Mixin:
 
     def _reflect_scan(self, prs):
         """Enerji Yansıtma / kristal kalkan kusursuz bloğu: oyuncuya yaklaşan düşman mermileri geri döner."""
-        for act in self.all_actors():
+        for act in self.actors_here():
             with self.acting(act):
                 refl = self.spellfx.get("reflect", 0) > 0
                 sh = self.equipment.get("offhand")
@@ -1138,7 +1138,7 @@ class CombatV110Mixin:
                 self._proj_end(pr, hit=True)
                 return False
         else:
-            for act in self.all_actors():
+            for act in self.actors_here():
                 q = self.actor_player(act)
                 if q.health > 0 and (q.x - pr["x"]) ** 2 + (q.y - pr["y"]) ** 2 < (q.radius + 6) ** 2:
                     with self.acting(act):

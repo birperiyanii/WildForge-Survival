@@ -578,7 +578,7 @@ class MagicMixin:
         if not getattr(self, "guests", None):
             return
         me = self.player
-        for act in self.all_actors():
+        for act in self.actors_here():
             q = self.actor_player(act)
             if q is me or q.health <= 0 or (q.x - me.x) ** 2 + (q.y - me.y) ** 2 > 140 ** 2:
                 continue

@@ -41,8 +41,13 @@ class ActorMixin:
     def _init_actors(self):
         self.host_actor = Actor("Host")
         self._cur_actor = self.host_actor
-        self.guests = {}               # ad -> Actor (Beta: en fazla 1)
-        self.remote_players = {}       # çizim için: ad -> uzak oyuncu (istemcide Host, Host'ta misafir)
+        self.guests = {}               # ad -> Actor (1.0.0.4: en fazla 5 misafir)
+        self.remote_players = {}       # çizim için: ad -> uzak oyuncu (öteki oyuncuların hepsi)
+
+    def _same_layer(self, a, b=None):
+        """a, b ile (verilmezse o anki oyuncuyla) aynı katmanda mı?"""
+        reg = getattr(self, "layer_runtimes", None)
+        return reg is None or reg.for_actor(a) is reg.for_actor(b or self._cur_actor)
 
 
     def _init_layer_runtimes(self):
@@ -169,6 +174,14 @@ class ActorMixin:
     def all_actors(self):
         return [self.host_actor] + [a for a in self.guests.values() if a.connected]
 
+    def actors_here(self):
+        """O an işlenen katmandaki oyuncular (başka katmandaki oyuncuya vurulmaz, kovalanmaz)."""
+        reg = getattr(self, "layer_runtimes", None)
+        if reg is None or len(reg._runtimes) == 1:
+            return self.all_actors()
+        here = reg.for_actor(self._cur_actor)
+        return [a for a in self.all_actors() if reg.for_actor(a) is here]
+
     def actor_player(self, actor):
         return self.actor_state(actor, "player")
 
@@ -218,8 +231,14 @@ class ActorMixin:
 
     # ------------------------------------------------------------ misafir zaman adımı (Host)
     def update_guests(self, dt):
+        reg = getattr(self, "layer_runtimes", None)
+        done = {id(reg.for_actor(self.host_actor))} if reg is not None else set()
         for a in list(self.guests.values()):
             if a.connected:
+                if reg is not None:            # Host'un olmadığı katmanı oradaki tek bir misafir işletir
+                    rt = id(reg.for_actor(a))
+                    a.drives_layer = rt not in done
+                    done.add(rt)
                 with self.acting(a):
                     self._guest_tick(a, dt)
 
@@ -237,8 +256,7 @@ class ActorMixin:
         self.health.update(dt, p.moving, bool(self.sitting), self.shelter.get("sheltered", False), self.warm,
                            self._near_water)
         self.update_crafting(dt)
-        isolated_layer = (getattr(self, "layer_runtimes", None) is not None and
-                          self.layer_runtimes.for_actor(a) is not self.layer_runtimes.for_actor(self.host_actor))
+        isolated_layer = getattr(a, "drives_layer", False) and not self._same_layer(a, self.host_actor)
         if isolated_layer:
             self.animals.update(dt)
             self.world.update_campfires(dt)

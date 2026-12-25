@@ -459,7 +459,7 @@ class AnimalManager(EcoMixin):
         sim2 = SIM_RADIUS ** 2
         lod2 = LOD_DIST ** 2
         multi = bool(getattr(g, "guests", None))
-        actors = g.all_actors() if multi else None
+        actors = g.actors_here() if multi else None
         self.eco_manager_tick(dt)
         for a in self.animals:
             if not a.alive:

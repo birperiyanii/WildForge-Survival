@@ -235,7 +235,7 @@ class CombatMixin:
         p = self.player
         fx, fy = p.facing
         me = getattr(self, "_cur_actor", None)
-        for a in self.all_actors():
+        for a in self.actors_here():
             if a is me:
                 continue
             o = self.actor_player(a)
@@ -424,7 +424,7 @@ class CombatMixin:
                             self.fx("magic", pr["x"], pr["y"], 1.0)
                         break
             else:
-                for act in self.all_actors():
+                for act in self.actors_here():
                     q = self.actor_player(act)
                     if (q.x - pr["x"]) ** 2 + (q.y - pr["y"]) ** 2 < (q.radius + 5) ** 2 and q.health > 0:
                         with self.acting(act):

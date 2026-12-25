@@ -174,14 +174,26 @@ class TestConnection(unittest.TestCase):
             mp.host.answer_request(0, True)
             mp.until(lambda: mp.client.pending_start is not None)
             mp.cg = mp.client.build_game()
-            third = ClientSession("Üçüncü", "x")
+            mp.host.accept = "auto"
+            more = [ClientSession("Oyuncu%d" % i, "x%d" % i) for i in range(3, 7)]       # 1.0.0.4: 6 oyuncu
+            for c in more:
+                c.connect_ip("127.0.0.1", mp.port)
+            t0 = time.time()
+            while time.time() - t0 < 6 and len(mp.host.links) < 5:
+                mp.step(1)
+                for c in more:
+                    c.poll(0.05)
+            self.assertEqual(mp.host.count(), 6)
+            third = ClientSession("Yedinci", "x")
             third.connect_ip("127.0.0.1", mp.port)
             t0 = time.time()
             while time.time() - t0 < 4 and not third.ended:
                 mp.step(1)
                 third.poll(0.05)
             self.assertTrue(third.ended)
-            self.assertIn("dolu", third.end_reason)                  # en fazla 2 oyuncu
+            self.assertIn("dolu", third.end_reason)                  # en fazla 6 oyuncu
+            for c in more:
+                c.close()
         finally:
             mp.close()
 
@@ -403,7 +415,7 @@ class TestSync(unittest.TestCase):
         hp = mp.g.player
         mp.g.player.x, mp.g.player.y = gp.x - 900, gp.y
         wolf = Animal("wolf", gp.x + 30, gp.y, mp.g.rng)
-        wolf.angry = 20
+        wolf.angry = wolf.grudge = 20                                  # 1.0.0.4: gerçek hayvan ancak vurulunca saldırır
         mp.g.animals.animals = [wolf]
         h0 = gp.health
         mp.until(lambda: gp.health < h0, timeout=8)

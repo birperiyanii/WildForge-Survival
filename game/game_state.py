@@ -2455,6 +2455,8 @@ class Game(ActorMixin, CombatV110, CombatMixin, BossMixin, UndergroundMixin, Pet
             guests[a.name] = self.guest_dump(a)
         if guests:
             d["guests"] = guests
+        if getattr(self, "mp_access", None):              # 1.0.0.4 şifreli dünya (yalnız sahibin kaydında)
+            d["mp_access"] = self.mp_access
         return d
 
     def _layer_runtime_dump(self):
@@ -2587,6 +2589,7 @@ class Game(ActorMixin, CombatV110, CombatMixin, BossMixin, UndergroundMixin, Pet
         g._init_combat(data.get("combat", {}))
         g._init_bosses(data.get("bosses", {}))
         g._init_actors()
+        g.mp_access = data["mp_access"] if isinstance(data.get("mp_access"), dict) else {}
         g.saved_guests = {k: v for k, v in data.get("guests", {}).items() if isinstance(v, dict)}
         g._init_villages(data.get("villages", {}))
         g._init_pets(data.get("pets", []))

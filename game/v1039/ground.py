@@ -1008,7 +1008,7 @@ def _install_net():
         if not hasattr(g, "terrain_rows_since"):
             return
         d = int(getattr(g, "depth", 0) or 0)            # 1.0.0.4: her katmanın kendi sırası
-        seqs = self.__dict__.setdefault("_h39_seqs", {})
+        seqs = self._h39_seqs
         rows, seq = g.terrain_rows_since(seqs.get(d, 0))
         t = g.terrain()
         flat = sorted(list(c) for c in t.flat) if t is not None and d not in seqs and t.flat else None

@@ -13,14 +13,17 @@ MARK_MAX = 40
 
 class CoopMixin:
     def coop_partner(self):
-        """Diğer oyuncu (aktör) ya da None."""
-        cur = self._cur_actor
-        if cur is not self.host_actor:
-            return self.host_actor
-        for a in self.guests.values():
-            if a.connected:
-                return a
-        return None
+        """Aynı katmandaki en yakın öteki oyuncu (aktör) ya da None."""
+        me = self.player
+        best, bd = None, None
+        for a in self.all_actors():
+            if a is self._cur_actor or not self._same_layer(a):
+                continue
+            p = self.actor_player(a)
+            d = (p.x - me.x) ** 2 + (p.y - me.y) ** 2
+            if bd is None or d < bd:
+                best, bd = a, d
+        return best
 
     def _partner_near(self, partner):
         me = self.player

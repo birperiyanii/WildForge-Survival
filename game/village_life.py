@@ -952,7 +952,7 @@ class VillageMixin:
             if a.layer == getattr(self, "depth", 0):
                 out.append((int(a.x // TILE), int(a.y // TILE), a.pet["name"], (0.6, 1.0, 0.6, 1), "pet"))
         for a in getattr(self, "guests", {}).values():          # v1.0.0: ikinci oyuncunun konumu
-            if a.connected and a.state and a is not getattr(self, "_cur_actor", None):
+            if a.connected and a.state and a is not getattr(self, "_cur_actor", None) and self._same_layer(a):
                 pp = a.state["player"]
                 out.append((int(pp.x // TILE), int(pp.y // TILE), a.name, (0.45, 0.8, 1.0, 1), "player"))
         return out

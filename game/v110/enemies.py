@@ -413,7 +413,7 @@ def _mechanics(b, dt, g):
         g.msg("Kraliçe Örümcek ağ kozasına girdi! Ateş kozayı yakar.", 2.5)
     elif mech == "frenzy" and c["mt"] >= 1.0:
         c["mt"] = 0.0
-        for act in g.all_actors():
+        for act in g.actors_here():
             q = g.actor_player(act)
             if (q.x - b.x) ** 2 + (q.y - b.y) ** 2 < 80 ** 2:
                 with g.acting(act):
@@ -432,7 +432,7 @@ def _resolve_zones_v110(b, dt, g):
         aid = next((k for k, v in B.ATTACKS.items() if v.get("name") == z.get("name")), None)
         info = ATTACK_INFO.get(aid, {})
         z["_done"] = True
-        for act in g.all_actors():
+        for act in g.actors_here():
             q = g.actor_player(act)
             if q.health > 0 and B.Boss._in_zone(z, q.x, q.y, q.radius):
                 with g.acting(act):

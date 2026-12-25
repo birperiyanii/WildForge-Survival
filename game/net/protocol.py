@@ -30,12 +30,14 @@ SCHEMA = {
     "rpc": ("c", {"m": str, "a": list}),
     "inv_set": ("c", {"slots": list}),
     "chest_set": ("c", {"id": str, "items": list, "slots": list}),
+    "auth": ("c", {"proof": str}),                        # 1.0.0.4 şifreli dünya
     "chat": ("*", {"text": str}),
     "ping": ("*", {"n": int}),
     "pong": ("*", {"n": int}),
     "bye": ("*", {"why": str}),
     # --- Host → istemci
     "welcome": ("h", {"host": str, "world": str, "mode": str, "seed": int, "perms": dict, "lobby": bool}),
+    "need_pw": ("h", {"salt": str, "nonce": str, "left": int}),
     "reject": ("h", {"why": str}),
     "lobby": ("h", {"info": dict}),
     "start": ("h", {"world": dict, "me": dict}),

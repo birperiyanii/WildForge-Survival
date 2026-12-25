@@ -187,6 +187,8 @@ class ClientGame(ClientV110Mixin, Game):
             self.map_markers[:] = own
         if session.host_peer is not None and isinstance(m.get("host"), dict):
             session.host_peer.apply(m["host"])
+        if isinstance(m.get("ps"), dict):
+            session.sync_peers(self, m["ps"])
         session.rtt_host = m.get("ping")
         # canlılar
         seen = set()
@@ -442,10 +444,10 @@ class ClientGame(ClientV110Mixin, Game):
 
     def map_points(self):
         out = super().map_points()
-        hp = getattr(getattr(self, "session", None), "host_peer", None)
-        if hp is not None and getattr(hp, "layer", 0) == getattr(self, "depth", 0):
-            out.append((int(hp.x // TILE), int(hp.y // TILE), getattr(hp, "name", "Host"), (0.45, 0.8, 1.0, 1),
-                        "player"))
+        for hp in self.remote_players.values():
+            if getattr(hp, "layer", 0) == getattr(self, "depth", 0):
+                out.append((int(hp.x // TILE), int(hp.y // TILE), getattr(hp, "name", "Host"), (0.45, 0.8, 1.0, 1),
+                            "player"))
         return out
 
     def respawn(self):

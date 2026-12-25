@@ -377,7 +377,8 @@ def draw_over(r, xp):
                 xp.draw(wh, a.x + math.cos(q) * (a.radius + 10) - 3, a.y + math.sin(q) * (a.radius + 7) - 3, 6, 6, (c[0], c[1], c[2], 0.9))
         if getattr(a, "show_hp", 0.0) > t and a.alive:
             h = max(0.0, min(1.0, a.hp / float(a.max_hp or 1)))
-            yy = a.y + a.radius + 26
+            tx_ = r._animal_tex(a, 0)                     # çubuk her canlının başının üstünde
+            yy = a.y - a.radius + tx_.height * PS * getattr(a, "size_k", 1.0) / r._dk(tx_) + 3
             xp.draw(wh, a.x - 16, yy, 32, 5, (0.08, 0.06, 0.1, 0.9))
             xp.draw(wh, a.x - 15, yy + 1, 30 * h, 3, (0.62, 0.92, 0.95, 1))
     if not hasattr(g, "st24"):

@@ -12,11 +12,11 @@ Saf Python: Kivy gerektirmez (testler ve sunucu tarafı için)."""
 
 import math
 
-from .biomes import WATER, DEEP, MARSH, LAVA, POISON, MANA_POOL, ENERGY_POOL, SATIETY_POOL, SHADOW_POOL
+from .biomes import WATER, DEEP, MARSH, LAVA, POISON, MANA_POOL, ENERGY_POOL, SATIETY_POOL, SHADOW_POOL, VITAL_POOL
 
 # grup: aynı gruptaki karolar derinlik hesabında tek gövde sayılır
 GROUP = {WATER: "water", DEEP: "water", MARSH: "marsh", LAVA: "lava", POISON: "poison",
-         MANA_POOL: "mana", ENERGY_POOL: "energy", SATIETY_POOL: "satiety", SHADOW_POOL: "shadow"}
+         MANA_POOL: "mana", ENERGY_POOL: "energy", SATIETY_POOL: "satiety", SHADOW_POOL: "shadow", VITAL_POOL: "vital"}
 LIQUID_TILES = frozenset(GROUP)
 
 LIQUIDS = {
@@ -42,6 +42,10 @@ LIQUIDS = {
     "satiety": {"name": "Pembe Sıvı", "speed": {1: 0.56, 2: 0.44, 3: 0.36}, "swim_from": 3,
                 "stamina": {1: 0.0, 2: 1.0, 3: 2.0}, "color": (0.94, 0.52, 0.74), "clarity": 0.45,
                 "submerge": {1: 0.22, 2: 0.42, 3: 0.58}},
+    # 1.0.0.4 Kırmızı Sıvı: can yavaşça dolar, kanama durur
+    "vital": {"name": "Kırmızı Sıvı", "speed": {1: 0.6, 2: 0.48, 3: 0.4}, "swim_from": 3,
+              "stamina": {1: 0.0, 2: 0.5, 3: 1.0}, "color": (0.86, 0.20, 0.32), "clarity": 0.45,
+              "submerge": {1: 0.22, 2: 0.42, 3: 0.58}},
     "shadow": {"name": "Siyah Sıvı", "speed": {1: 0.5, 2: 0.4, 3: 0.32}, "swim_from": 3,
                "stamina": {1: 0.5, 2: 1.5, 3: 2.5}, "color": (0.10, 0.10, 0.14), "clarity": 0.05,
                "submerge": {1: 0.26, 2: 0.46, 3: 0.62}},

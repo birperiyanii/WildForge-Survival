@@ -37,6 +37,7 @@ MEADOW, LEAVES, MOSS, SNOW, ICE, DUNE, DRY, MUD, MARSH, JUNGLE, CLIFF, PEAK, ASH
 POISON, BASALT_PATH, CRATER_RIM = range(34, 37)
 # v1.0.0.3.6 (kullanıcı isteği): renkli sıvı göletleri (mor mana, sarı enerji, pembe tokluk, siyah gölge)
 MANA_POOL, ENERGY_POOL, SATIETY_POOL, SHADOW_POOL = range(37, 41)
+VITAL_POOL = 59                                     # 1.0.0.4 Kırmızı Sıvı (can yeniler)
 CAVE_WALLS = {CAVE_WALL, ANCIENT_WALL, SECRET_WALL, RUBBLE}      # kazma ile kazılabilen engeller
 
 TILE_INFO = {
@@ -61,6 +62,7 @@ TILE_INFO = {
     # v1.0.0.3.6
     POISON: ("Zehirli Su", True, False, 1.0), BASALT_PATH: ("Soğumuş Lav Yolu", False, False, 1.06),
     CRATER_RIM: ("Krater Kenarı", True, False, 1.0),
+    VITAL_POOL: ("Kırmızı Sıvı", True, False, 1.0),
     MANA_POOL: ("Mor Sıvı", True, False, 1.0), ENERGY_POOL: ("Sarı Sıvı", True, False, 1.0),
     SATIETY_POOL: ("Pembe Sıvı", True, False, 1.0), SHADOW_POOL: ("Siyah Sıvı", True, False, 1.0),
 }

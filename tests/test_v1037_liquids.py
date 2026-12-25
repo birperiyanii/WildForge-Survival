@@ -69,7 +69,7 @@ class Buckets(unittest.TestCase):
         self.assertEqual(L.GROUP.get(w.tile_at(tx + 2, ty)), "mix_me")
         self.assertEqual(Q.mix_of("mana", "energy"), "mix_me")
         self.assertIsNone(Q.mix_of("mana", "mana"))
-        self.assertEqual(len(Q.MIXES), 6)
+        self.assertEqual(len(Q.MIXES), 10)                     # 1.0.0.4: kırmızılı 4 karışım eklendi
         for t in Q.MIX_TILE.values():
             self.assertIn(t, L.LIQUID_TILES)
 

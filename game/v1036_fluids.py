@@ -4,6 +4,7 @@ Sıvılar küçük göletler, gazlar küçük bulutlar hâlinde, nadir ve uydukl
   Mor    — büyülü ve kristalli bölgeler, mağaralar.     Sıvı: manayı doldurur, geçici ekstra mana. Gaz: manayı azaltır.
   Sarı   — çöl ve volkan çevresi.                       Sıvı: enerjiyi geçici artırır.   Gaz: enerjiyi tüketir.
   Pembe  — çiçekli ve büyülü ormanlar.                  Sıvı: acıkmayı önler, doyurur.   Gaz: acıktırır.
+  Kırmızı — Kadim Orman, Şelale Vadisi (1.0.0.4).      Sıvı: can yavaşça dolar, kanama durur.
   Kırmızı gaz — volkan ve lav yakınları: kanama; içindeyken can yenilenmez, yaralar iyileşmez.
   Mavi gaz    — bataklık ve kıyılar: susatır.
   Siyah  — yalnız derin yer altı (3. katman ve altı).  Sıvı: canlılar seni görmez.     Gaz: görüş daralır, harita
@@ -13,14 +14,15 @@ Bütün etkiler yalnız sıvının ya da gazın içinde bulunulduğu sürece ge�
 
 import math
 
-from .biomes import MANA_POOL, ENERGY_POOL, SATIETY_POOL, SHADOW_POOL, TILE_INFO
+from .biomes import MANA_POOL, ENERGY_POOL, SATIETY_POOL, SHADOW_POOL, VITAL_POOL, TILE_INFO
 from .config import TILE
 
 POOL_CELL = 28            # karo; her hücrede en fazla bir gölet
 GAS_CELL = 22
 SURFACE_POOLS = {"luminous_forest": (MANA_POOL, SATIETY_POOL), "starfall_fields": (MANA_POOL,),
                  "desert": (ENERGY_POOL,), "red_canyon": (ENERGY_POOL,), "volcanic": (ENERGY_POOL,),
-                 "ashlands": (ENERGY_POOL,), "blossom_valley": (SATIETY_POOL,), "meadow": (SATIETY_POOL,)}
+                 "ashlands": (ENERGY_POOL,), "blossom_valley": (SATIETY_POOL,), "meadow": (SATIETY_POOL,),
+                 "ancient_forest": (VITAL_POOL,), "waterfall_valley": (VITAL_POOL,)}     # 1.0.0.4 (kullanıcı seçimi)
 GASES = {
     "mana_gas": {"name": "Mor gaz", "color": (0.66, 0.36, 0.95), "text": "manan azalıyor"},
     "thirst_gas": {"name": "Mavi gaz", "color": (0.36, 0.62, 1.0), "text": "susuyorsun"},
@@ -36,7 +38,8 @@ SURFACE_GASES = {"luminous_forest": ("mana_gas", "appetite_gas"), "starfall_fiel
                  "desert": ("fatigue_gas",), "red_canyon": ("fatigue_gas",),
                  "blossom_valley": ("appetite_gas",), "meadow": ("appetite_gas",)}
 POOL_TEXT = {"mana": "manan doluyor, geçici ekstra mana kazandın", "energy": "enerjin artıyor",
-             "satiety": "karnın doyuyor, acıkmıyorsun", "shadow": "canlılar seni göremiyor"}
+             "satiety": "karnın doyuyor, acıkmıyorsun", "shadow": "canlılar seni göremiyor",
+             "vital": "canın yavaşça doluyor, kanaman durdu"}
 MANA_BONUS = 50.0
 
 
@@ -169,9 +172,12 @@ class FluidMixin:
             h.stamina = min(100.0, h.stamina + 22.0 * dt)
         elif grp == "satiety":
             p.hunger = min(100.0, p.hunger + 4.0 * dt)
+        elif grp == "vital":
+            self.vital_heal(3.0, dt)
         self.hidden_t = 0.3 if grp == "shadow" else max(0.0, getattr(self, "hidden_t", 0.0) - dt)
         if grp in POOL_TEXT and st["pool"] != grp:
-            nm = {"mana": "Mor sıvı", "energy": "Sarı sıvı", "satiety": "Pembe sıvı", "shadow": "Siyah sıvı"}[grp]
+            nm = {"mana": "Mor sıvı", "energy": "Sarı sıvı", "satiety": "Pembe sıvı", "shadow": "Siyah sıvı",
+                  "vital": "Kırmızı sıvı"}[grp]
             self.msg("%s: %s." % (nm, POOL_TEXT[grp]), 2.6)
         st["pool"] = grp if grp in POOL_TEXT else None
         # --- gazlar
@@ -196,6 +202,20 @@ class FluidMixin:
             g_ = GASES[kind]
             self.msg("%s: %s." % (g_["name"], g_["text"]), 2.6)
         st["gas"] = kind
+
+    def vital_heal(self, rate, dt):
+        """1.0.0.4 Kırmızı Sıvı: can saniyede `rate` dolar, kanama durur, açık kesik kapanır."""
+        p = self.player
+        if p.health <= 0:
+            return
+        st = getattr(self, "st110", None)
+        if st is not None and st.has("bleed"):
+            st.remove("bleed")
+        c = getattr(self.health, "conditions", None)
+        if isinstance(c, dict) and "cut" in c:
+            del c["cut"]
+        if p.health < p.max_health:
+            p.health = min(p.max_health, p.health + rate * dt * (st.heal_mult() if st is not None else 1.0))
 
     def player_hidden(self):
         return getattr(self, "hidden_t", 0.0) > 0

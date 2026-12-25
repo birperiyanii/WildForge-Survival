@@ -1272,5 +1272,21 @@
 "seeker_crystal": "çizim",
 "guardian_seal": "çizim",
 "absorb_stone": "çizim",
-"sun_shard": "çizim"
+"sun_shard": "çizim",
+"bucket_vital": "çizim",
+"potion_vital": "paket+boya",
+"dye_vital": "paket+boya",
+"bucket_mix_mr": "çizim",
+"potion_mix_mr": "paket+boya",
+"dye_mix_mr": "paket+boya",
+"bucket_mix_er": "çizim",
+"potion_mix_er": "paket+boya",
+"dye_mix_er": "paket+boya",
+"bucket_mix_sr": "çizim",
+"potion_mix_sr": "paket+boya",
+"dye_mix_sr": "paket+boya",
+"bucket_mix_hr": "çizim",
+"potion_mix_hr": "paket+boya",
+"dye_mix_hr": "paket+boya",
+"ruby_bell": "çizim"
 }

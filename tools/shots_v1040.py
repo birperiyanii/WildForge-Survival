@@ -631,5 +631,49 @@ def _gear(s):
     yield ("ekipman_kart2", lambda: card("volcano_heart"), 1.0)
 
 
+@scene("karisim")
+def _mixes(s):
+    """Kırmızı Sıvı, 10 karışım ve Yakut Çanı; ayrıca öteki oyuncunun can çubuğu."""
+    from game.v1037 import liquids37 as Q
+    from game.net.session import RemoteAvatar
+    from game import biomes as B
+    s.goto("menu")
+    g = s.world(seed=5)
+    p = g.player
+    px, py = int(p.x // 32), int(p.y // 32)
+
+    def page(grps):
+        w = g.world
+        for i in range(-16, 17):
+            for j in range(-9, 10):
+                o = w.obj_at(px + i, py + j)
+                if o:
+                    w.remove_object(o)
+                w.set_tile(px + i, py + j, 3)
+                g.terrain().over[(px + i, py + j)] = 0
+        g.animals.animals = []
+        g.animals._spawn_t = 1e9
+        for k, grp in enumerate(grps):
+            cx, cy = px - 7 + (k % 3) * 7, py + (3 if k < 3 else -4)
+            for i in range(-3, 4):
+                for j in range(-2, 3):
+                    if (i / 3.4) ** 2 + (j / 2.5) ** 2 <= 1.0:
+                        w.set_tile(cx + i, cy + j, Q.tile_of(grp))
+        w.place("pond_ruby_bell", px - 3, py + 1)
+        w.place("pond_ruby_bell", px - 11, py + 1)
+        a = RemoteAvatar("Arkadaş")
+        a.x, a.y, a.dir = p.x + 60, p.y, "down"
+        a.equipment = {"head": ["peak_helmet", 1, 100], "chest": ["peak_chest", 1, 100]}
+        b = RemoteAvatar("Misafir")
+        b.x, b.y, b.dir = p.x - 60, p.y, "down"
+        g.remote_players = {"a": a, "b": b}
+        g.messages.clear()
+    yield (None, lambda: page(("vital", "mix_me", "mix_es", "mix_eh", "mix_sh", "mix_hr")), 6.0)
+    yield ("karisim_1", lambda: g.messages.clear(), 0.5)
+    yield (None, lambda: page(("mix_ms", "mix_mh", "mix_mr", "mix_er", "mix_sr", "vital")), 9.0)
+    yield ("karisim_2", lambda: g.messages.clear(), 0.5)
+    yield ("karisim_3", lambda: g.messages.clear(), 1.3)
+
+
 if __name__ == "__main__":
     Shots().run()

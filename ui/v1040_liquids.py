@@ -172,6 +172,143 @@ def energy(fp, sp, tx, ty, d, t, fx):
     _ripple(fp, _site(611, tx, ty, t, 0.2, d, 2 + (hash2(610, tx, ty) < 0.5)), 0.45, rmax, 2.0, _c(255, 255, 240), 1.0)
 
 
+# ------------------------------------------------------------------ karışım sıvıları (1.0.0.4)
+def _art(key, w, h, px):
+    """Küçük piksel çizimi; Klasik'te her piksel 2x2 blok."""
+    kl = klasik()
+    k = (key, kl)
+    if k not in _TEX:
+        m = 2 if kl else 1
+        buf = bytearray(w * h * 4 * m * m)
+        for (x, y), c in px.items():
+            for j in range(m):
+                for i in range(m):
+                    o = ((y * m + j) * w * m + x * m + i) * 4
+                    buf[o:o + 4] = bytes(c) + b"\xff"
+        t = Texture.create(size=(w * m, h * m), colorfmt="rgba")
+        t.blit_buffer(bytes(buf), colorfmt="rgba", bufferfmt="ubyte")
+        t.min_filter = t.mag_filter = "nearest"
+        _TEX[k] = t
+    return _TEX[k]
+
+
+PET1 = {(1, 1): (255, 226, 255), (2, 1): (236, 170, 250), (1, 0): (214, 130, 236), (0, 1): (250, 210, 255),
+        (2, 0): (214, 130, 236), (3, 1): (226, 150, 244), (1, 2): (255, 240, 255)}
+PET2 = {(0, 1): (255, 240, 255), (1, 0): (226, 150, 244), (1, 1): (244, 196, 255), (2, 0): (214, 130, 236),
+        (0, 0): (244, 196, 255)}
+HEART = {(1, 3): 1, (3, 3): 1, (0, 2): 1, (1, 2): 2, (2, 2): 1, (3, 2): 1, (4, 2): 1, (1, 1): 1, (2, 1): 1, (3, 1): 1, (2, 0): 1}
+
+
+def petals(fp, sp, tx, ty, d, t, fx):
+    """Mor-Pembe: küçük daireler çizerek süzülen orkide yaprakları."""
+    for i in range(2):
+        if hash2(811 + i, tx, ty) > 0.34:
+            continue
+        ph = hash2(815 + i, tx, ty) * TAU
+        am = 2.0 if d <= 1 else 4.5
+        x = tx * TILE + 2 * (5 + int(hash2(821 + i, tx, ty) * 6) + am * math.cos(TAU * t / PERIOD + ph))
+        y = ty * TILE + 2 * (5 + int(hash2(825 + i, tx, ty) * 6) + am * 0.6 * math.sin(TAU * t / PERIOD + ph))
+        tex = _art("pet1", 4, 3, PET1) if i == 0 else _art("pet2", 3, 2, PET2)
+        x, y = x // 2 * 2, y // 2 * 2
+        fp.draw(tex, x, y, tex.width * 2, tex.height * 2, (1, 1, 1, 1), flip=int(t / PERIOD * 2 + ph) % 2 == 1)
+
+
+def stars(fp, sp, tx, ty, d, t, fx):
+    """Mor-Siyah: yüzeye yansıyan, yanıp sönen yıldızlar; arada kayan bir yıldız."""
+    b = 4 if klasik() else 2
+    for i in range(2):
+        if hash2(841 + i, tx, ty) > 0.42:
+            continue
+        a = max(0.0, math.sin(TAU * (t / PERIOD * (1 + int(hash2(843 + i, tx, ty) * 3)) + hash2(845 + i, tx, ty)))) ** 2
+        if a < 0.08:
+            continue
+        x = tx * TILE + 2 * (4 + int(hash2(847 + i, tx, ty) * 8))
+        y = ty * TILE + 2 * (4 + int(hash2(849 + i, tx, ty) * 8))
+        c = _c(255, 250, 220)
+        fp.draw(sp.white, x, y, b, b, c + (a,))
+        if a > 0.55:
+            for dx, dy in ((b, 0), (-b, 0), (0, b), (0, -b)):
+                fp.draw(sp.white, x + dx, y + dy, b, b, c + (a - 0.4,))
+    st = _site(855, tx, ty, t, 0.05, d, 1)
+    if st is not None and d >= 2 and st[0] < 0.16:
+        f = st[0] / 0.16
+        for k in range(7):
+            fp.draw(sp.white, st[1] - 24 + 48 * f - k * 5, st[2] + 8 - 14 * f + k * 1.5, b, b,
+                    _c(255, 250, 220) + ((1 - k / 7.0) * math.sin(math.pi * f),))
+
+
+def _inks():
+    """Dalgalı kenarlı leke kareleri: (dolu, halka) × 10 büyüme adımı."""
+    kl = klasik()
+    k = ("ink", kl)
+    if k not in _TEX:
+        def blot(r, ring):
+            def f(dx, dy):
+                q = r * (1 + 0.18 * math.sin(math.atan2(dy, dx) * 5 + 1.1))
+                m = math.hypot(dx, dy)
+                ok = (q - (2.0 if kl else 1.5) < m <= q) if ring else m <= q
+                return (255, 255, 255, 255) if ok else (0, 0, 0, 0)
+            return f
+        rs = [1.5 + 9 * (1 - (1 - i / 9.0) ** 2) for i in range(10)]
+        _TEX[k] = [(_mk(26, blot(r, False), kl), _mk(26, blot(r, True), kl)) for r in rs]
+    return _TEX[k]
+
+
+def ink(fp, sp, tx, ty, d, t, fx):
+    """Mor-Kırmızı: düşen damla koyu bir leke açar, genişler, kenarı incelerek kaybolur."""
+    st = _site(861, tx, ty, t, 0.24, d, 1 + (hash2(860, tx, ty) < 0.5))
+    if st is None or st[0] > 0.82:
+        return
+    s = st[0] / 0.82
+    i = min(9, int(s * 10))
+    if d <= 1:
+        i = min(i, 3)                                         # kıyıda küçük kalır, toprağa taşmaz
+    a = 0.6 * (1 - s)
+    full, ring = _inks()[i]
+    _put(fp, full, st[1], st[2], _c(70, 6, 46) + (a,))
+    _put(fp, ring, st[1], st[2], _c(250, 150, 200) + (a,))
+
+
+def bolts(fp, sp, tx, ty, d, t, fx):
+    """Sarı-Kırmızı: yüzeyde kısa çakan sarı şimşekler."""
+    st = _site(871, tx, ty, t, 0.16, d, 3)
+    if st is None or st[0] > 0.16 or d < 1:
+        return
+    u, x0, y0, n = st
+    ang = hash2(873 + n % 97, tx, ty) * TAU
+    ln = (10 if d <= 1 else 22 + 16 * hash2(875, tx, ty)) * 2
+    fr = int(t * 12)
+    a = 1.0 if u < 0.1 else 0.5
+    b = 4 if klasik() else 2
+    px, py = x0, y0
+    seg = 7
+    for i in range(1, seg + 1):
+        f = i / float(seg)
+        jx, jy = (hash2(880 + i, fr, tx) - 0.5) * 12, (hash2(890 + i, fr, ty) - 0.5) * 12
+        qx, qy = x0 + math.cos(ang) * ln * f + jx * (i < seg), y0 + math.sin(ang) * ln * 0.7 * f + jy * (i < seg)
+        k = max(1, int(math.hypot(qx - px, qy - py) / b))
+        for j in range(k):
+            x, y = (px + (qx - px) * j / k) // b * b, (py + (qy - py) * j / k) // b * b
+            fp.draw(sp.white, x - b, y - b, b * 3, b * 3, _c(255, 246, 120) + (a * 0.55,))
+            fp.draw(sp.white, x, y, b, b, (1, 1, 1, a))
+        px, py = qx, qy
+
+
+def hearts(fp, sp, tx, ty, d, t, fx):
+    """Pembe-Kırmızı: yükselip solan küçük kalpler."""
+    st = _site(901, tx, ty, t, 0.26, d, 1 + (hash2(900, tx, ty) < 0.5))
+    if st is None or st[0] > 0.8:
+        return
+    s = st[0] / 0.8
+    tex = _art("heart", 5, 4, {k: (255, 236, 242) if v == 1 else (255, 255, 255) for k, v in HEART.items()})
+    w = 20
+    fp.draw(tex, st[1] - w / 2, (st[2] - 8 + 12 * s) // 2 * 2, w, w * 0.8, (1, 1, 1, math.sin(math.pi * s)))
+
+
+SURF = {"mix_ms": petals, "mix_mh": stars, "mix_mr": ink, "mix_er": bolts, "mix_sr": hearts}
+STILL = {"vital", "mix_me", "mix_es", "mix_eh", "mix_sh", "mix_hr"}      # hareketleri v1040_waves havuz katmanında
+
+
 AIR = {   # grup: ((tür, pay, yükselme, salınım, renk, saydamlık, tohum), ...) — nesnelerin üstünde, havada
     "poison": (("wisp", 0.34, 30, 4, _c(218, 255, 176), 0.7, 411), ("wisp", 0.2, 26, 4, _c(196, 244, 140), 0.6, 431)),
     "mana": (("spark", 0.42, 26, 3, _c(236, 214, 255), 0.9, 501), ("spark", 0.2, 30, 3, _c(210, 170, 255), 0.8, 531)),

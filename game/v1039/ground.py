@@ -54,7 +54,7 @@ POND_MAX = 60
 PATH_STEPS = 30
 WATER_MAX = 4.0
 WATER_SHOW = 0.3
-FLOW_RATE = {"water": 1.0, "poison": 0.8, "mana": 0.8, "energy": 0.8, "satiety": 0.8, "shadow": 0.7, "marsh": 0.5,
+FLOW_RATE = {"water": 1.0, "poison": 0.8, "mana": 0.8, "energy": 0.8, "satiety": 0.8, "vital": 0.8, "shadow": 0.7, "marsh": 0.5,
              "lava": 0.25}                      # 1.0.0.3.9: sıvı akış hızı (lav en yavaş)
 
 

@@ -28,27 +28,38 @@ from .. import biomes as B
 from .. import liquids as L
 from .. import v1036_fluids as F
 
-BASE = ("mana", "energy", "satiety", "shadow")
-COLOR_NAME = {"mana": "Mor", "energy": "Sarı", "satiety": "Pembe", "shadow": "Siyah", "water": "Su"}
+BASE = ("mana", "energy", "satiety", "shadow", "vital")          # vital: 1.0.0.4 Kırmızı Sıvı
+COLOR_NAME = {"mana": "Mor", "energy": "Sarı", "satiety": "Pembe", "shadow": "Siyah", "vital": "Kırmızı",
+              "water": "Su"}
 MIXES = {"mix_me": ("mana", "energy"), "mix_ms": ("mana", "satiety"), "mix_mh": ("mana", "shadow"),
-         "mix_es": ("energy", "satiety"), "mix_eh": ("energy", "shadow"), "mix_sh": ("satiety", "shadow")}
+         "mix_es": ("energy", "satiety"), "mix_eh": ("energy", "shadow"), "mix_sh": ("satiety", "shadow"),
+         "mix_mr": ("mana", "vital"), "mix_er": ("energy", "vital"), "mix_sr": ("satiety", "vital"),
+         "mix_hr": ("shadow", "vital")}                            # son dördü 1.0.0.4
 # karışımların kendi canlı renkleri (açık -> koyu); iki rengin ortası gri-kahve kalırdı
 MIX_TONES = {"mix_me": ((255, 206, 128), (244, 146, 60), (204, 92, 36), (122, 48, 18)),
              "mix_ms": ((244, 176, 250), (218, 104, 224), (170, 52, 182), (98, 20, 110)),
              "mix_mh": ((156, 136, 206), (98, 72, 164), (60, 40, 112), (26, 16, 56)),
              "mix_es": ((255, 214, 176), (252, 164, 122), (226, 112, 90), (150, 60, 50)),
              "mix_eh": ((214, 204, 112), (164, 152, 52), (112, 102, 30), (56, 50, 16)),
-             "mix_sh": ((214, 154, 184), (164, 92, 132), (112, 52, 88), (56, 20, 42))}
-POOL_TILE = {"mana": B.MANA_POOL, "energy": B.ENERGY_POOL, "satiety": B.SATIETY_POOL, "shadow": B.SHADOW_POOL}
+             "mix_sh": ((214, 154, 184), (164, 92, 132), (112, 52, 88), (56, 20, 42)),
+             # 1.0.0.4 kırmızılı karışımlar (onaylı örnek: sivi-gaz-ornek/): erik, mercan, kiraz, lal
+             "mix_mr": ((236, 128, 178), (198, 48, 118), (142, 20, 88), (80, 8, 54)),
+             "mix_er": ((255, 188, 156), (255, 112, 100), (224, 54, 74), (142, 18, 48)),
+             "mix_sr": ((255, 196, 210), (250, 120, 156), (214, 58, 106), (138, 22, 70)),
+             "mix_hr": ((200, 112, 126), (146, 48, 70), (92, 22, 40), (42, 8, 20))}
+POOL_TILE = {"mana": B.MANA_POOL, "energy": B.ENERGY_POOL, "satiety": B.SATIETY_POOL, "shadow": B.SHADOW_POOL,
+             "vital": B.VITAL_POOL}
 MIX_TILE = {}                       # register() doldurur: karışım grubu -> karo
 FIRST_MIX_TILE = 41
+NEW_MIX_TILE = 60                   # 1.0.0.4: 47-58 başka zeminlerde kullanılıyor
 GROUPS = BASE + tuple(MIXES)
-PLANT = {"mana": "violet_lily", "energy": "gold_reed", "satiety": "rose_lotus", "shadow": "dusk_moss"}
+PLANT = {"mana": "violet_lily", "energy": "gold_reed", "satiety": "rose_lotus", "shadow": "dusk_moss", "vital": "ruby_bell"}
 PLANT_INFO = {   # eşya, ad, doğal nesne, sprite kaynağı, renk
     "mana": ("violet_lily", "Mor Nilüfer", "pond_violet_lily", "lily", (170, 100, 240)),
     "energy": ("gold_reed", "Altın Saz", "pond_gold_reed", "reeds", (240, 200, 50)),
     "satiety": ("rose_lotus", "Pembe Lotus", "pond_rose_lotus", "flower_red", (245, 130, 190)),
     "shadow": ("dusk_moss", "Kara Yosun", "pond_dusk_moss", "moss_patch", (60, 56, 80)),
+    "vital": ("ruby_bell", "Yakut Çanı", "pond_ruby_bell", "flower_red", (220, 50, 80)),
 }
 POTION_TIME = 180.0                 # "birkaç dakika": 3 dk
 MASK_FILTER = 240.0                 # filtre: gazın içinde 4 dk
@@ -102,7 +113,7 @@ def register():
     _DONE.append(True)
     # --- karışım sıvıları: yeni karolar
     for i, (grp, (a, b)) in enumerate(MIXES.items()):
-        t = FIRST_MIX_TILE + i
+        t = FIRST_MIX_TILE + i if i < 6 else NEW_MIX_TILE + i - 6
         MIX_TILE[grp] = t
         B.TILE_INFO[t] = ("%s Sıvı" % group_name(grp), True, False, 1.0)
         L.GROUP[t] = grp
@@ -133,7 +144,8 @@ def register():
     for grp in GROUPS:
         ps = parts(grp)
         eff = ", ".join({"mana": "manayı doldurur ve geçici ekstra mana verir", "energy": "enerjiyi artırır",
-                         "satiety": "acıkmayı önler", "shadow": "canlılar seni görmez"}[p] for p in ps)
+                         "satiety": "acıkmayı önler", "shadow": "canlılar seni görmez",
+                         "vital": "canını yavaşça doldurur ve kanamayı durdurur"}[p] for p in ps)
         pid = "potion_" + grp
         POTIONS[pid] = {"name": "%s İksir" % group_name(grp), "buff": ("lq_" + grp, 1.0, POTION_TIME),
                         "needs": {}, "desc": "3 dakika boyunca %s." % eff}
@@ -510,6 +522,8 @@ class LiquidMixin:
             h.stamina = min(100.0, h.stamina + 10.0 * dt)
         if "satiety" in active:
             p.hunger = min(100.0, p.hunger + 0.6 * dt)
+        if "vital" in active:
+            self.vital_heal(1.2, dt)
         if "shadow" in active:
             self.hidden_t = max(getattr(self, "hidden_t", 0.0), 0.3)
 

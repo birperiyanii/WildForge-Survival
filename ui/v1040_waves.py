@@ -9,7 +9,7 @@ import os
 import time
 
 from kivy.core.image import Image as CoreImage
-from kivy.graphics import BindTexture, Color, Rectangle, RenderContext
+from kivy.graphics import BindTexture, Color, InstructionGroup, Rectangle, RenderContext
 from kivy.graphics.texture import Texture
 
 from game import liquids as L
@@ -117,7 +117,143 @@ FRAG_SHADE = FRAG[:FRAG.index("    float land =")] + """    float d = -s + 0.5;
     gl_FragColor = vec4(C / A, A) * frag_color;
 }
 """
-KINDS = {"water": (("water", "deep"), FRAG, 4.0), "shadow": (("shadow_pool",), FRAG_SHADE, 6.0)}
+# 1.0.0.4 Kırmızı Sıvı (dipte ışık ağı) ve karışım sıvıları: her sıvının kendi hareketi (onaylı: sivi-gaz-ornek/)
+POOL_KIND = {"vital_pool": 1, "mix_me_pool": 2, "mix_es_pool": 3, "mix_eh_pool": 4, "mix_sh_pool": 5, "mix_hr_pool": 6}
+FRAG_POOL = """$HEADER$
+uniform sampler2D t_tile;
+uniform sampler2D t_noise;
+uniform sampler2D t_grain;
+uniform float u_t;
+uniform float u_kl;
+
+vec3 C;
+float T;
+void over(vec3 c, float a) { C = mix(C, c, a); T *= 1.0 - a; }
+float na(vec2 p, float k) { return texture2D(t_noise, p * k / 128.0).r; }
+float nb(vec2 p, float k) { return texture2D(t_noise, p * k / 128.0).g; }
+vec2 wab() { float a = 1.0 - abs(2.0 * u_t - 1.0); return vec2(a, 1.0 - a) / sqrt(a * a + (1.0 - a) * (1.0 - a)); }
+float df1(vec2 p, float k, vec2 d) {
+    vec2 w = wab(); vec2 q = vec2(37.0, 91.0);
+    return (na(p - d * u_t, k) - 0.5) * w.x + (na(p + q - d * fract(u_t + 0.5), k) - 0.5) * w.y + 0.5;
+}
+float df2(vec2 p, float k, vec2 d) {
+    vec2 w = wab(); vec2 q = vec2(53.0, 17.0);
+    return (nb(p - d * u_t, k) - 0.5) * w.x + (nb(p + q - d * fract(u_t + 0.5), k) - 0.5) * w.y + 0.5;
+}
+
+void main(void) {
+    vec2 px = tex_coord0 * 256.0;
+    float blk = 1.0 + u_kl;
+    px = (floor(px / blk) + 0.5) * blk;
+    float s = (texture2D(texture0, (px + 16.0) / 512.0).r * 255.0 - 128.0) / 6.0;
+    vec2 cel = floor(px / 16.0);
+    vec4 tl = texture2D(t_tile, (cel + 1.5) / 32.0);
+    float kd = floor(tl.b * 255.0 / 16.0 + 0.5);
+    if (kd < 0.5) discard;
+    float land = step(s, 0.0);
+    float d = -s + 0.5;
+    float e = s + 0.5;
+    vec2 rel = px - (cel + 0.5 + (tl.rg * 255.0 - 128.0) / 8.0) * 16.0;
+    C = vec3(0.0);
+    T = 1.0;
+    if (kd < 1.5) {
+        if (land > 0.5) discard;
+        float A = df1(px, 2.5, vec2(20.0, 6.0));
+        float B = df2(px, 2.5, vec2(-8.0, 20.0));
+        float c = clamp(1.0 - abs(A - B) * (u_kl > 0.5 ? 5.0 : 9.0), 0.0, 1.0);
+        c = c * c * clamp((e - 1.0) / 5.0, 0.0, 1.0);
+        float n = u_kl > 0.5 ? 2.0 : 3.0;
+        c = floor(c * n + 0.5) / n;
+        over(vec3(1.0, 0.769, 0.784), c * 0.55);
+    } else if (kd < 2.5) {
+        if (land > 0.5) discard;
+        vec2 r = rel * vec2(0.75, 1.0);
+        float rr = length(r);
+        float band = 0.5 + 0.5 * sin(2.0 * atan(r.y, r.x) - rr / 3.2 + 6.2832 * u_t);
+        band *= clamp(e / 5.0, 0.0, 1.0) * clamp(1.2 - rr / 70.0, 0.0, 1.0);
+        if (band > 0.62) over(vec3(1.0, 0.839, 0.47), 0.33);
+        if (band > 0.8) over(vec3(1.0, 0.965, 0.784), 0.6);
+        if (rr < 4.5) over(vec3(1.0, 0.965, 0.784), 0.5 + 0.3 * sin(12.5664 * u_t));
+    } else if (kd < 3.5) {
+        if (land > 0.5 || e < 1.5) discard;
+        float n = df1(px, 3.0, vec2(17.6, 8.8));
+        if (n > 0.7) {
+            over(vec3(1.0, 0.941, 0.87), 0.85);
+            if (texture2D(t_grain, px / 128.0).g > 0.92) over(vec3(1.0, 1.0, 0.98), 1.0);
+        } else if (n > 0.66) over(vec3(0.925, 0.745, 0.627), 0.55);
+    } else if (kd < 4.5) {
+        if (land > 0.5 || e < 2.0) discard;
+        float n = df1(px, 2.5, vec2(16.8, 12.0));
+        float q = abs(n - 0.62);
+        float hue = fract(n * 3.0 + u_t);
+        if (q < 0.035) over(hue < 0.33 ? vec3(0.925, 0.47, 0.863) : hue < 0.66 ? vec3(0.431, 0.863, 0.941) : vec3(0.965, 0.925, 0.47), 0.6);
+        else if (q < 0.07) over(vec3(0.784, 1.0, 0.667), 0.25);
+    } else if (kd < 5.5) {
+        float b = 0.5 + 0.5 * sin(12.5664 * u_t - length(rel) / 9.0);
+        b *= b;
+        if (u_kl > 0.5) b = floor(b * 3.0 + 0.5) / 3.0;
+        if (land > 0.5) {
+            float h = pow(clamp(1.0 - d / 9.0, 0.0, 1.0), 1.4) * 0.55 * (0.55 + 0.45 * b);
+            if (u_kl > 0.5) h = floor(h * 4.0 + 0.5) / 4.0;
+            over(vec3(0.275, 0.102, 0.204), h);
+        } else over(vec3(0.965, 0.784, 0.886), 0.45 * b * clamp(e / 12.0, 0.0, 1.0));
+    } else {
+        float n = df2(px, 1.5, vec2(28.0, 0.0));
+        float reg = land > 0.5 ? clamp(1.0 - d / 10.0, 0.0, 1.0) : 1.0;
+        float k = clamp((n - 0.48) / 0.35, 0.0, 1.0) * reg;
+        float st = u_kl > 0.5 ? 2.0 : 4.0;
+        k = floor(k * st + 0.5) / st;
+        over(vec3(0.839, 0.494, 0.541), k * 0.36);
+    }
+    float A_ = 1.0 - T;
+    if (A_ < 0.004) discard;
+    gl_FragColor = vec4(C / A_, A_) * frag_color;
+}
+"""
+KINDS = {"pool": (tuple(POOL_KIND), FRAG_POOL, 6.0),
+         "water": (("water", "deep"), FRAG, 4.0), "shadow": (("shadow_pool",), FRAG_SHADE, 6.0)}
+
+
+def _pool_tiles(names, x0, y0, name_at):
+    """Karo dokusu (havuz katmanı): R, G = havuzun ortasına uzaklık (karo / 8), B = sıvı türü. Kıyıdaki kara karosu
+    en yakın havuzu gösterir (halka ve sis kıyıya taşar)."""
+    own = {}
+    seen = set()
+    for p, n in names.items():
+        if n not in POOL_KIND or p in seen:
+            continue
+        comp, todo = [], [p]
+        seen.add(p)
+        while todo:
+            q = todo.pop()
+            comp.append(q)
+            for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                r = (q[0] + dx, q[1] + dy)
+                if r in seen or len(seen) > 900:              # göletin tamamı: ortası chunk sınırında kaymasın
+                    continue
+                if (names[r] if r in names else name_at(*r)) == n:
+                    seen.add(r)
+                    todo.append(r)
+        cx = sum(q[0] for q in comp) / float(len(comp))
+        cy = sum(q[1] for q in comp) / float(len(comp))
+        for q in comp:
+            own[q] = (cx, cy, POOL_KIND[n])
+    tb = bytearray()
+    for ly in range(M):
+        for lx in range(M):
+            tx, ty = x0 + lx, y0 + ly
+            o = own.get((tx, ty))
+            if o is None:
+                for dx, dy in ((0, -1), (0, 1), (-1, 0), (1, 0), (-1, -1), (1, 1), (-1, 1), (1, -1)):
+                    o = own.get((tx + dx, ty + dy))
+                    if o:
+                        break
+            if o is None:
+                tb += bytes((128, 128, 0, 255))
+            else:
+                tb += bytes((max(0, min(255, int(128 + (o[0] - tx) * 8))), max(0, min(255, int(128 + (o[1] - ty) * 8))),
+                             o[2] * 16, 255))
+    return bytes(tb)
 _ROWS = {}
 
 
@@ -152,7 +288,7 @@ def _tile_mask(names, tx, ty, _is_water):
     return [bytes(rows[r][x * 4] and 1 for x in range(0, 16, 2)) for r in range(0, 16, 2)]
 
 
-def field(world, cx, cy, name_at, liq=("water", "deep")):
+def field(world, cx, cy, name_at, liq=("water", "deep"), prev=None, seen=None):
     """Adım adım hesap (üretici): son değer (uzaklık baytları, karo dokusu baytları) ya da su yoksa None."""
     x0, y0 = cx * CHUNK - 1, cy * CHUNK - 1
     names = {}
@@ -166,12 +302,19 @@ def field(world, cx, cy, name_at, liq=("water", "deep")):
             else:
                 land = True
         yield None
+    fp = hash(tuple(names.values()))             # çevresi değişmemiş chunk yeniden hesaplanmaz
+    if seen is not None:
+        seen[None] = fp
+    if fp == prev:
+        yield True
+        return
     if not water:
         yield False
         return
     INF = 99.0
+    pool = liq[0] in POOL_KIND
     if not land:
-        yield bytes((248,)) * (G * G), bytes((90, 0, 0, 255)) * (M * M), True
+        yield bytes((248,)) * (G * G), _pool_tiles(names, x0, y0, name_at) if pool else bytes((90, 0, 0, 255)) * (M * M), not pool
         return
     grid = []
     for ly in range(M):
@@ -253,6 +396,9 @@ def field(world, cx, cy, name_at, liq=("water", "deep")):
             out += bytes([128 + int(min(FAR, d) * 6) if v else 128 - int(min(FAR, d) * 6) for v, d in zip(g, row)])
         if j % 24 == 0:
             yield None
+    if pool:
+        yield bytes(out), _pool_tiles(names, x0, y0, name_at), False
+        return
     # karo dokusu: R varış katsayısı, G sakinlik (nehir)
     ter = None
     try:
@@ -310,10 +456,13 @@ class WaveLayer:
     def __init__(self, view, kind="water"):
         self.view = view
         self.liq, fs, self.period = KINDS[kind]
+        self.nearest = kind == "pool"
         self.data = {}              # chunk -> (uzaklık dokusu, karo dokusu) | False (su yok)
         self.jobs = {}
         self.stale = set()
-        self.items = []
+        self.fp = {}
+        self.prints = {}            # chunk -> karo adlarının özeti
+        self.sig = None
         self.ok = False
         self.world = None
         self.pack = None
@@ -332,6 +481,8 @@ class WaveLayer:
             self.rc["t_grain"] = 3
             self.color = Color(1, 1, 1, 1)
             self.rc.add(self.color)
+            self.group = InstructionGroup()
+            self.rc.add(self.group)
             self.ok = True
         except Exception:
             self.rc = None
@@ -340,6 +491,7 @@ class WaveLayer:
         self.data.clear()
         self.jobs.clear()
         self.stale.clear()
+        self.prints.clear()
 
     def active(self, key):
         return self.ok and bool(self.data.get(key))
@@ -348,25 +500,30 @@ class WaveLayer:
         size = 256 if n == G else 32
         t = Texture.create(size=(size, size), colorfmt=fmt)
         t.blit_buffer(buf, size=(n, n), colorfmt=fmt, bufferfmt="ubyte")
-        t.min_filter = t.mag_filter = "linear"
+        t.min_filter = t.mag_filter = "nearest" if self.nearest and n == M else "linear"
         t.wrap = "clamp_to_edge"
         return t
 
     def work(self, world, keys):
         t0 = time.perf_counter()
         for key in keys:
-            if key in self.data and key not in self.stale:
+            if key in self.data and key not in self.stale and key not in self.jobs:
                 continue
             job = self.jobs.get(key)
-            if job is None or key in self.stale:
+            if job is None:                     # süren iş kesilmez: chunk her kare kirlense de sonuç çıkar, sonra yinelenir
                 self.stale.discard(key)
                 w = world
                 job = self.jobs[key] = field(w, key[0], key[1],
-                                             lambda a, b: S._tile_name(w, a, b, w.tile_at(a, b)), self.liq)
+                                             lambda a, b: S._tile_name(w, a, b, w.tile_at(a, b)), self.liq,
+                                             self.prints.get(key) if key in self.data and self.liq[0] != "water" else None,
+                                             self.fp.setdefault(key, {}))
             for r in job:
                 if r is not None:
                     del self.jobs[key]
-                    if r is False:
+                    self.prints[key] = self.fp.pop(key, {}).get(None)
+                    if r is True:
+                        pass
+                    elif r is False:
                         self.data[key] = False
                     elif r[2]:
                         if self._open is None:
@@ -387,36 +544,26 @@ class WaveLayer:
         if world is not self.world or pk != self.pack:
             self.reset()
             self.world, self.pack = world, pk
-        n = 0
         if not low:
             keys = [(cx, cy) for cy in range(cy0, cy1 + 1) for cx in range(cx0, cx1 + 1)]
-            self.work(world, [k for k in keys if k in chunk_tex])
+            mx, my = (cx0 + cx1) / 2.0, (cy0 + cy1) / 2.0       # önce ekranın ortası yenilenir
+            self.work(world, sorted((k for k in keys if k in chunk_tex), key=lambda k: abs(k[0] - mx) + abs(k[1] - my)))
             self.rc["u_t"] = float((t / self.period) % 1.0)
             self.rc["u_kl"] = 1.0 if pk == "klasik" else 0.0
             self.color.rgba = tint
+            want = [(k, self.data[k]) for k in keys if k in chunk_tex and self.data.get(k)]
+        else:
+            want = []
+        sig = [(k, id(d[0]), id(d[1])) for k, d in want]
+        if sig != self.sig:                              # görünen parça değişti: çizim listesi yeniden kurulur
+            self.sig = sig
+            self.group.clear()
             cs = CHUNK * TILE
-            for k in keys:
-                d = self.data.get(k)
-                if not d or k not in chunk_tex:
-                    continue
-                if n >= len(self.items):
-                    b = BindTexture(texture=d[1], index=1)
-                    r = Rectangle(size=(cs, cs))
-                    r.tex_coords = (0, 0, 1, 0, 1, 1, 0, 1)
-                    self.rc.add(b)
-                    self.rc.add(r)
-                    self.items.append((b, r))
-                b, r = self.items[n]
-                n += 1
-                b.texture = d[1]
-                if r.texture is not d[0]:
-                    r.texture = d[0]
-                    r.tex_coords = (0, 0, 1, 0, 1, 1, 0, 1)
-                r.pos = (k[0] * cs, k[1] * cs)
-                r.size = (cs, cs)
-        for b, r in self.items[n:]:
-            if r.size != (0, 0):
-                r.size = (0, 0)
+            for k, d in want:
+                self.group.add(BindTexture(texture=d[1], index=1))
+                r = Rectangle(size=(cs, cs), pos=(k[0] * cs, k[1] * cs), texture=d[0])
+                r.tex_coords = (0, 0, 1, 0, 1, 1, 0, 1)
+                self.group.add(r)
         if len(self.data) > 160:
             pcx, pcy = (cx0 + cx1) // 2, (cy0 + cy1) // 2
             for k in [k for k in self.data if max(abs(k[0] - pcx), abs(k[1] - pcy)) > 6]:

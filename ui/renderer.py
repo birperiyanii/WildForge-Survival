@@ -129,7 +129,8 @@ class WorldView(Widget):
         from .v1040_waves import WaveLayer
         self.waves = WaveLayer(self)                 # 1.0.0.4: kıyı dalgası (zeminin üstü, nesnelerin altı)
         self.shades = WaveLayer(self, "shadow")      # 1.0.0.4: siyah sıvıdan kıyıya uzanan gölgeler
-        for ly in (self.waves, self.shades):
+        self.pools = WaveLayer(self, "pool")         # 1.0.0.4: Kırmızı Sıvı ve karışımların kendi hareketi
+        for ly in (self.waves, self.shades, self.pools):
             if ly.rc is not None:
                 cv.add(ly.rc)
         self.chunk_tex = {}
@@ -229,7 +230,7 @@ class WorldView(Widget):
                     tp.draw(self.sprites.white, hx * TILE, hy * TILE, TILE, TILE, rgba)
         tp.end()
         ws = self.__dict__.pop("_wave_stale", ())
-        for ly in (self.waves, self.shades):
+        for ly in (self.waves, self.shades, self.pools):
             ly.stale.update(ws)
             ly.draw(w, cx0, cx1, cy0, cy1, trgba, g.play_time, self.quality == "low", self.chunk_tex)
         if len(self.chunk_tex) > 80:      # bellek: uzaktaki dokuları bırak
@@ -670,6 +671,10 @@ class WorldView(Widget):
             return
         elif grp == "lava":                              # 1.0.0.4: yalnız kabarcıklar
             LQ.lava(fp, sp, tx, ty, d, lt, fx)
+            return
+        elif grp in LQ.SURF or grp in LQ.STILL:          # 1.0.0.4: karışımlar ve Kırmızı Sıvı
+            if fx and grp in LQ.SURF:
+                LQ.SURF[grp](fp, sp, tx, ty, d, lt, fx)
             return
         elif grp == "poison":
             if d == 1 and hh % 3 == 0:                   # sığ zehir: bulanık dip
@@ -1298,10 +1303,11 @@ class WorldView(Widget):
             label = p.name + ("" if p.connected else " (bağlantı koptu)")
             tex_ = self._text_tex(label, 11, (0.75, 0.9, 1, 1))
             w_, h_ = tex_.width / 2.0, tex_.height / 2.0
-            pool.draw(tex_, round(p.x - w_ / 2), round(p.y + 30), w_, h_)
+            top24 = p.y - p.radius + lift24 + (48 if eq.get("head") else 40)    # 1.0.0.4: başın ve miğferin üstünde
+            pool.draw(tex_, round(p.x - w_ / 2), round(top24 + 4), w_, h_)
             r = max(0.0, min(1.0, p.health / max(1.0, p.max_health)))
-            pool.draw(self.sprites.white, round(p.x - 14), round(p.y + 27), 28, 3, (0.1, 0.05, 0.05, 0.85))
-            pool.draw(self.sprites.white, round(p.x - 14), round(p.y + 27), 28 * r, 3, (0.85, 0.2, 0.25, 1))
+            pool.draw(self.sprites.white, round(p.x - 14), round(top24), 28, 3, (0.1, 0.05, 0.05, 0.85))
+            pool.draw(self.sprites.white, round(p.x - 14), round(top24), 28 * r, 3, (0.85, 0.2, 0.25, 1))
 
     def _draw_boss(self, pool, b):
         f = int(b.anim * 3) % 2

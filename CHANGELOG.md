@@ -1,5 +1,19 @@
 # Değişiklik Günlüğü
 
+## 1.0.0.4 — Yirmi Dört Diyar
+- **24 diyarın ekipmanı:** 72 silah, 24 zırh seti, 24 takı, 24 büyü, 24 rün, 12 özel eşya; zırh karakterde görünür,
+  23 silah türünün kendi saldırı hareketi var.
+- **Çok oyunculu 6 kişilik:** her oyuncunun kendi yuvaları, aracı, yeteneği ve görünümü; şifreli dünya; tek tek çıkarma.
+  Ücretsiz Sunucu Kur: telefonu sunucu yapma, bilgisayar programı, sürekli açık online sunucu (docs/SUNUCU_REHBERI.md).
+- **Dünya:** ışınlanma ağı, göktaşları, terk edilmiş maden ocakları, mağarada tepe ve çukurlar, Tozlu Kar, kışın tipi,
+  yazın çölde kum fırtınası ve kum birikintisi.
+- **Sıvılar:** kıyı dalgası, lav kabarcığı, her sıvıya, gaza ve 10 karışıma kendi hareketi; can dolduran Kırmızı Sıvı.
+- **Oynanış:** Koş düğmesi, Normal oyun modu, Sürüm Geçmişi, Yaratıcı'da sürükleyerek biyom, her canlıya kendi hızı,
+  gerçek hayvanlar vurulmadan saldırmaz, kazılan malzeme çantaya, beş yeni zemin eşyası, Tuz ile Kurutulmuş Et.
+- **Düzeltmeler:** kazılacak yer belli olur, basamakta yürüyüş değişir, madenden yeryüzüne çıkılır, görünmeyen engeller
+  çizildi, Yaratıcı'da katlar arası ışınlanma çalışır, ekipmandaki kazma her şeyi kırar, fırlatılan mermiler görünür,
+  Host'un değiştirdiği karolar misafire gider.
+
 ## v1.0.0.3.7 — Yerleşimler, ticaret yolları, loncalar ve gerçek dünya ekosistemi
 - Kendi yerleşimini kur (Yerleşim Sancağı): arazi değerlendirmesi, 6 gelişim kademesi (Kamp → Büyük Yerleşim),
   38 yapı (konut, üretim, ortak alan, savunma), biyoma göre mimari, önizlemeli yerleştirme (Döndür/Onayla/İptal),

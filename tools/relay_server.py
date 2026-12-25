@@ -6,7 +6,7 @@ misafir aynı kodla katılır, sunucu iki bağlantının baytlarını birbirine 
 yorumlanmaz; kimlik ve kural denetimi yine Host'tadır.
 
 Çalıştırma:  python3 tools/relay_server.py --port 47812
-Gereksinim: Python 3.8+, açık bir TCP portu. Bir oda yalnızca 1 Host + 1 misafir içindir.
+Gereksinim: Python 3.8+, açık bir TCP portu. Bir eşleşme 1 Host + 1 misafirdir; Host (1.0.0.4) kodu yeniden kaydeder.
 Sınırlar: oda başına 10 dk eşleşme bekleme süresi, bağlantı başına bant genişliği sınırı yok (VPS'e göre ayarla)."""
 
 import argparse

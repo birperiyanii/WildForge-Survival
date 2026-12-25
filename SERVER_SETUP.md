@@ -34,7 +34,8 @@ Güvenlik duvarında yalnızca 47812/TCP açılmalıdır.
 oda kodunu paylaşır; misafir aynı kodla katılır.
 
 ## Sınırlar
-- Bir oda yalnızca 1 Host + 1 misafir içindir (üçüncü bağlantı reddedilir).
+- Her eşleşme 1 Host + 1 misafir bağlantısıdır; 1.0.0.4'ten beri Host aynı kodu yeniden kaydeder, böylece 5 misafir
+  sırayla girebilir. Sunucunun kendisi değişmedi.
 - Eşleşme bekleme süresi 10 dakika; en fazla 500 açık oda.
 - Sunucu şifreleme yapmaz (TLS yok). Oda kodu tahmin edilmesi zor rastgele bir koddur; Host her katılımı onaylar.
 - Gerçek cihazlarla farklı operatörler üzerinden test edilmedi (bkz. TEST_REPORT.md).

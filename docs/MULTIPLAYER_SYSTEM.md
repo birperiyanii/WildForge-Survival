@@ -1,6 +1,6 @@
 # Çok Oyunculu Sistem (Beta) — v0.3.1
 
-**Durum: Beta.** En fazla 2 oyuncu (Host + 1 misafir).
+**Durum: Beta.** En fazla 6 oyuncu (Host + 5 misafir; sahipsiz sunucuda 6 oyuncu). Sunucu seçenekleri: SUNUCU_REHBERI.md.
 
 | Özellik | Durum |
 |---|---|
@@ -18,7 +18,7 @@
 ## Ekranlar
 Ana menü > **Çok Oyunculu**: Dünya Oluştur ve Davet Et · Mevcut Dünyaya Katıl · LAN Dünyalarını Tara · İnternet Üzerinden Katıl · Bluetooth · Bağlantı Geçmişi · Kayıtlı Arkadaş/Cihaz · Bağlantı Durumu · Multiplayer Ayarları · Bağlantı Sorunlarını Giderme.
 
-**Lobi ekranında** şunlar görünüyor: dünya adı, Host, mod, seed, oyuncular (n/2), bağlantı yöntemi, durum, hazır durumları, dünyanın yüklenip yüklenmediği, yerel adresler ve oda kodu. Host buradan katılma isteklerini kabul ya da reddediyor, yeni bağlantı kabulünü açıp kapatıyor, onay biçimini seçiyor (her istek sorulur / otomatik), izinleri belirliyor ve iki oyuncu da hazır olunca oyunu başlatıyor.
+**Lobi ekranında** şunlar görünüyor: dünya adı, Host, mod, seed, oyuncular (n/6), bağlantı yöntemi, durum, hazır durumları, dünyanın yüklenip yüklenmediği, yerel adresler ve oda kodu. Host buradan katılma isteklerini kabul ya da reddediyor, yeni bağlantı kabulünü açıp kapatıyor, onay biçimini seçiyor (her istek sorulur / otomatik), izinleri belirliyor ve bütün oyuncular hazır olunca oyunu başlatıyor.
 
 **Oyun içinde:**
 - Diğer oyuncu adı ve can çubuğuyla çiziliyor; mini haritada mavi nokta olarak görünüyor.

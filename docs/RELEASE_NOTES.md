@@ -5,6 +5,10 @@ CHANGELOG.md'dedir; bu belge her sürümün özünü verir. Uygulama sürümleri
 PDF adları "PDF v…" diye yazıldı. Durum: 1.0.0.3.8 geliştiriliyor; `game/config.py` ve `buildozer.spec` hâlâ
 `1.0.0.3.7` (sayısal 10000307) gösteriyor.
 
+## 1.0.0.4 — Yirmi Dört Diyar (dal `v1.0.0.4`)
+- Ayrıntı: `CHANGELOG.md`. Ekipman, 6 kişilik çok oyunculu, sunucu seçenekleri, ışınlanma, göktaşı, eski madenler,
+  tipi ve kum fırtınası, sıvı hareketleri.
+
 ## 1.0.0.3.8 — geliştiriliyor (dal `v1.0.0.3.8`, 12 işleme)
 - **Renkler** renk seçici: Izgara, Spektrum, Kaydırıcı (K/Y/M, HEX) sekmeleri, opaklık, 12 kayıtlı renk, damlalık;
   işaret penceresinde de kullanılır (`ui/colorpicker.py`).

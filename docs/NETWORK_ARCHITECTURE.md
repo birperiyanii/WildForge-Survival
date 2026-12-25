@@ -7,8 +7,14 @@
   - Böylece kurallar iki kez yazılmıyor ve misafir hiçbir sonucu kendi belirleyemiyor.
 - Ortak olanlar: dünya, zaman, hayvanlar, bosslar, mermiler, yerdeki eşyalar.
 - Hayvanlar ve bosslar **en yakın oyuncuyu** hedefliyor (aktör değiştirilerek).
-- Düşman mermileri iki oyuncuya da çarpıyor.
-- Chunk'lar iki oyuncunun da çevresinde yükleniyor (`World.extra_centers`). Uzaktaki bölgeler simüle edilmiyor.
+- Düşman mermileri bütün oyunculara çarpıyor.
+- Chunk'lar bütün oyuncuların çevresinde yükleniyor (`World.extra_centers`). Uzaktaki bölgeler simüle edilmiyor.
+
+## 1.0.0.4: 6 oyuncu ve sahipsiz sunucu
+- `HostSession.links`: her misafire bir `GuestLink` (bağlantı, son gönderilenler, karo kuyruğu, gecikme).
+- `game/net/sync40.py`: oyuncuya özgü yuvalar, araç, yetenek, görünüm ve efekt günlüğü.
+- `game/net/access.py`: şifreli dünya; şifre ağdan geçmez, tek kullanımlık sayının HMAC kanıtı gider.
+- `game/net/server_game.py`, `wildera_server.py`: Host oyuncusu olmayan sunucu; içeride kimse yokken zaman durur.
 
 ## Akış
 ```

@@ -22,6 +22,11 @@ X40_RPC = {"tp_go": (str, str), "tp_fill": (str, str, int), "tp_name": (str, str
 FORWARD = ("teleport", "elevator")          # misafirde de açılan pencereler
 PROJ_KEYS = ("el", "it", "r", "t", "T", "zone", "swirl", "heal", "drop", "delay")
 LEAD_R = 36 * TILE
+WORLD_MSG = ("Yeni bir gün başladı", "Mevsim değişti", "Dünya etkinliği", "Hava: ")       # herkesi ilgilendiren yazılar
+
+
+def is_world_msg(text):
+    return str(text).startswith(WORLD_MSG)
 
 
 def _r(v, n=1):
@@ -48,6 +53,7 @@ def install(Game):
             self._veh_init(d.get("veh"))
             self._kit_init(d.get("kit"))
             self.skills_load(d.get("skills"))
+            self.spawn_bed = d.get("bed") if isinstance(d.get("bed"), str) else None
             self.look = clean_look(getattr(actor, "look", None) or d.get("look"))
         _new(self, actor, saved)
         with self.acting(actor):
@@ -60,7 +66,7 @@ def install(Game):
         d = _dump(self, actor)
         with self.acting(actor):
             d["own40"] = {"veh": self._veh_dump(), "kit": self.kit_dump(), "skills": self.skills_save(),
-                          "look": dict(self.look)}
+                          "look": dict(self.look), "bed": self.spawn_bed}
         return d
     Game.guest_dump = guest_dump
 
@@ -135,6 +141,15 @@ def install(Game):
         _ug(self, dt)
         w.__dict__["_mask_on"] = m
     Game.update_guests = update_guests
+
+    _msg = Game.msg
+
+    def msg(self, text, ttl=2.5):
+        _msg(self, text, ttl)
+        if self.guests and not self.is_guest_turn and is_world_msg(text):
+            for a in list(self.guests.values()):
+                self.run_as(a, _msg, self, text, ttl)
+    Game.msg = msg
 
     # ---------------------------------------------------------------- 3. olay günlüğü (efekt, halka, şimşek, yıldız)
     def ev40(self, name, args):
@@ -274,7 +289,8 @@ def state_for(g, sess, link):
         kind, arg = req
         o = g.world.objects.get(arg) if kind in FORWARD and isinstance(arg, str) else None
         if o is None:
-            g.msg("Bu pencere çok oyunculuda şimdilik yalnız dünya sahibinde açılıyor.", 2.5)
+            g.msg("Bu pencere sunucu dünyasında henüz açılmıyor." if sess.dedicated else
+                  "Bu pencere çok oyunculuda şimdilik yalnız dünya sahibinde açılıyor.", 2.5)
         else:
             out["ui"] = [kind, arg]
             if kind == "teleport":

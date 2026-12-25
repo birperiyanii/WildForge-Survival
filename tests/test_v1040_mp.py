@@ -384,5 +384,87 @@ class TestPassword(unittest.TestCase):
             pt.close()
 
 
+class TestServer(unittest.TestCase):
+    """Sunucu programı: sahipsiz dünya."""
+
+    def _server(self, folder, **kw):
+        import wildera_server as W
+        cfg = dict(W.DEFAULTS, port=MP._free_port(), tohum="4242", mod="infinite")
+        cfg.update(kw)
+        srv = W.Server(folder, cfg)
+        g = srv.g
+        if g.day == 1 and not g.saved_guests:
+            clear_around(g, *g.server_spawn(), r=9)
+        pt = Party.__new__(Party)
+        pt.g, pt.host, pt.port, pt.cs, pt.cg = g, srv.s, srv.s.server.port, {}, {}
+
+        def step(n=1, dt=0.05):
+            for _ in range(n):
+                srv.step(dt)
+                for c in list(pt.cs.values()):
+                    c.poll(dt)
+                time.sleep(0.003)
+        pt.step = step
+        return srv, pt
+
+    def test_world_without_owner(self):
+        import shutil
+        import tempfile
+        folder = tempfile.mkdtemp()
+        srv, pt = self._server(folder, sifre="gizli")
+        try:
+            pt.join("Ayşe", "gizli")
+            pt.join("Mert", "gizli")
+            g = srv.g
+            self.assertEqual(srv.s.count(), 2)
+            pt.until(lambda: pt.cg["Ayşe"].remote_players)
+            self.assertEqual(set(pt.cg["Ayşe"].remote_players), {"Mert"})          # Host oyuncusu görünmez
+            self.assertNotIn("Sunucu", pt.cg["Ayşe"].remote_players)
+            p = g.guests["Ayşe"].state["player"]
+            t0 = g.play_time
+            # yerdeki eşyayı gözcü değil oyuncu alır
+            g.world.spawn_drop(["wood", 3], p.x, p.y)
+            pt.until(lambda: g.actor_state(g.guests["Ayşe"], "inventory").count("wood") +
+                     g.actor_state(g.guests["Mert"], "inventory").count("wood") == 3)
+            self.assertEqual(g.inventory.count("wood"), 0)
+            self.assertGreater(g.play_time, t0)
+            # ölen başlangıçta doğar
+            p.health = 0
+            pt.until(lambda: g.actor_state(g.guests["Ayşe"], "dead"))
+            pt.cg["Ayşe"].respawn()
+            pt.until(lambda: not g.actor_state(g.guests["Ayşe"], "dead"))
+            sx, sy = g.server_spawn()
+            p = g.guests["Ayşe"].state["player"]
+            self.assertLess(abs(p.x - sx) + abs(p.y - sy), 60)
+            # herkes madendeyken de dünya işler
+            for n in ("Ayşe", "Mert"):
+                with g.acting(g.guests[n]):
+                    g._enter_layer(1, g.player.x, g.player.y)
+            pt.step(20)
+            self.assertEqual(pt.cg["Ayşe"].depth, 1)
+            # herkes çıkınca zaman durur
+            for c in list(pt.cs.values()):
+                c.close()
+            pt.until(lambda: not g.guests)
+            t1 = g.play_time
+            pt.step(10)
+            self.assertEqual(g.play_time, t1)
+        finally:
+            for c in pt.cs.values():
+                c.close()
+            srv.close()
+        try:                                                   # yeniden açılınca dünya ve oyuncular yerinde
+            srv, pt = self._server(folder, sifre="gizli")
+            self.assertEqual(srv.g.play_time, t1)
+            self.assertIn("Ayşe", srv.g.saved_guests)
+            c = pt.join("Ayşe", "gizli", token="hırsız")        # başkasının karakteri alınamaz
+            self.assertTrue(c.ended)
+            pt.join("Ayşe", "gizli")
+            self.assertIn("Ayşe", srv.g.guests)
+        finally:
+            pt.close()
+            shutil.rmtree(folder, ignore_errors=True)
+
+
 if __name__ == "__main__":
     unittest.main()

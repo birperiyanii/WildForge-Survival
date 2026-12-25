@@ -9,18 +9,27 @@ Wildera Survival dünyasını en fazla 6 kişi için sürekli açık tutmanın �
 | Bilgisayar | Evdeki bilgisayarda | Bilgisayar ve program açık kaldığı sürece |
 | Online Sunucu | İnternetteki ücretsiz bulut sunucusunda | Her zaman; kimsenin cihazı açık durmaz |
 
+Üçünde de dünya açık, şifreli ya da davetli olabilir. Davetli dünyaya bir kişilik, tek kullanımlık kodla girilir.
+
 Bilgisayar ve online sunucudaki dünyanın sahibi yoktur. İçeride kimse yokken zaman durur, açlık ve gece ilerlemez.
+
+## Yönetici şifresi
+
+Sahipsiz dünyayı yönetici şifresini bilen yönetir. Oyunda soldaki çok oyunculu göstergesine dokun, şifreyi yaz ve
+**Yönetici Girişi**'ne bas. Açılan **Sunucu Yönetimi** penceresinde oyuncu çıkarma ve geri alma, izinler, dünyaya giriş
+biçimi, davet kodları, uyku ve oynanış ayarları var. Çıkarılan oyuncu, sen geri alana kadar giriş şifresini bilse de
+giremez. Bu şifreyi giriş şifresinden farklı seç ve yalnız güvendiğin kişiyle paylaş.
 
 ## Bilgisayarda
 
 1. Sürüm sayfasından `wildera-sunucu-1.0.0.4.zip` dosyasını indir ve bir klasöre çıkar.
 2. Windows: [python.org](https://www.python.org/downloads/) adresinden Python 3 kur, sonra `Baslat-Windows.bat`
    dosyasına çift tıkla. Linux ve macOS: `./baslat.sh`.
-3. Dünyanın adını, modunu ve şifresini yaz. Pencerede adres ve port görünür.
+3. Dünyanın adını, modunu, giriş biçimini ve yönetici şifresini yaz. Pencerede adres ve port görünür.
 4. Aynı evdekiler oyunda **Wi-Fi'de Dünya Ara** ile girer. Dışarıdan girilecekse modemde TCP 47810 portunu bu
    bilgisayara yönlendir.
 
-Pencereye yazılabilen komutlar: `oyuncular`, `mesaj <metin>`, `kaydet`, `kapat`. Dünya `dunya` klasöründe durur.
+Pencereye yazılabilen komutlar: `oyuncular`, `davet` (yeni davet kodu), `mesaj <metin>`, `kaydet`, `kapat`. Dünya `dunya` klasöründe durur.
 
 ## Online sunucu (Oracle Cloud Always Free)
 
@@ -29,12 +38,12 @@ sanal ve ön ödemeli kartlar kabul edilmez. Oracle'a göre Always Free sınırl
 ([sık sorulanlar](https://www.oracle.com/cloud/free/faq/)). 18 yaşından küçüksen hesabı bir büyüğün açsın.
 
 1. [oracle.com/cloud/free](https://www.oracle.com/cloud/free/) adresinde **Start for free** ile hesabını aç.
-2. Oyunda **Online Sunucu** sekmesinde dünyanın adını ve şifresini yazıp **Kurulum Metnini Kopyala**'ya bas.
+2. Oyunda **Online Sunucu** sekmesinde dünyanın adını, giriş ve yönetici şifresini yazıp **Kurulum Metnini Kopyala**'ya bas.
    Metin şuna benzer:
 
    ```bash
    #!/bin/bash
-   curl -fsSL https://github.com/birperiyanii/wildforge-survival/releases/download/v1.0.0.4/sunucu-kur.sh | bash -s -- 'Bizim Dünya' 'sifremiz' 1.0.0.4
+   curl -fsSL https://github.com/birperiyanii/wildforge-survival/releases/download/v1.0.0.4/sunucu-kur.sh | bash -s -- 'Bizim Dünya' 'sifremiz' 1.0.0.4 'yonetici-sifrem'
    ```
 
 3. Oracle'da **Create a VM instance**:
@@ -65,7 +74,7 @@ ile başlayan satırını yapıştır.
 ### Güncelleme
 
 Oyunun ve sunucunun sürümü aynı olmalı. Yeni sürüm çıkınca oyundan yeni kurulum metnini kopyalayıp aynı yolla
-(`ssh`, `sudo bash`) çalıştır. Dünya silinmez.
+(`ssh`, `sudo bash`) çalıştır. Dünya silinmez, eski şifreler de aynı kalır.
 
 ### Yedek
 

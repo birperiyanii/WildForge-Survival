@@ -2,6 +2,9 @@
 
 - **Bağlantı isteği:** protokol, oyun, kayıt ve üretim sürümleri eşleşmeli; mod çok oyunculuya uygun olmalı; dünya dolu olmamalı. Bunlar sağlansa bile varsayılan olarak **Host onayı** gerekiyor.
 - **Şifreli dünya (1.0.0.4):** doğru şifre onayın yerine geçer. Kayıtta yalnız tuzlu PBKDF2 özeti durur; 5 yanlışta bağlantı kapanır.
+- **Davetli dünya (1.0.0.4):** her kod bir kişiliktir, kullanılınca silinir; giren oyuncu cihaz belirteciyle döner.
+- **Yönetici (1.0.0.4):** yalnız sahipsiz sunucuda; aynı kanıt yolu, 5 yanlışta bir dakika bekleme, yetki bağlantıya bağlı.
+- **Çıkarılan oyuncu (1.0.0.4):** onay sorulmayan dünyaya geri alınana kadar giremez.
 - **Yeniden bağlanma:** cihaza özel rastgele bir belirteçle (`secrets.token_hex`) doğrulanıyor; karşılaştırma `compare_digest` ile yapılıyor. Aynı adla ama farklı belirteçle gelen oyuncu yeniden onaya düşüyor.
 - **Paketler:**
   - Tür, yön ve alan tipleri doğrulanıyor; NaN ve aşırı büyük sayılar reddediliyor.

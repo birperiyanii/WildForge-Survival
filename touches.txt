@@ -1,0 +1,16 @@
+12-26 23:05:53.886  3967  5930 I python  : WFTOUCH #1 dev=sdl pos=959,550
+12-26 23:05:54.022  3967  5930 I python  : WFTOUCH ikinci dokunus yok sayildi dev=mouse (ilk: sdl) toplam=1
+12-26 23:05:59.032  3967  5930 I python  : WFTOUCH #3 dev=sdl pos=1391,140
+12-26 23:05:59.050  3967  5930 I python  : WFTOUCH ikinci dokunus yok sayildi dev=mouse (ilk: sdl) toplam=2
+12-26 23:06:08.208  3967  5930 I python  : WFTOUCH #5 dev=sdl pos=1247,273
+12-26 23:06:08.233  3967  5930 I python  : WFTOUCH ikinci dokunus yok sayildi dev=mouse (ilk: sdl) toplam=3
+12-26 23:07:22.741  3967  5930 I python  : WFTOUCH #7 dev=sdl pos=1735,356
+12-26 23:07:22.743  3967  5930 I python  : WFTOUCH ikinci dokunus yok sayildi dev=mouse (ilk: sdl) toplam=4
+12-26 23:07:24.553  3967  5930 I python  : WFTOUCH #9 dev=sdl pos=1454,296
+12-26 23:07:24.554  3967  5930 I python  : WFTOUCH ikinci dokunus yok sayildi dev=mouse (ilk: sdl) toplam=5
+12-26 23:07:26.296  3967  5930 I python  : WFTOUCH #11 dev=sdl pos=1741,902
+12-26 23:07:26.297  3967  5930 I python  : WFTOUCH ikinci dokunus yok sayildi dev=mouse (ilk: sdl) toplam=6
+12-26 23:08:00.437  6310  6346 I python  : WFTOUCH #1 dev=sdl pos=959,550
+12-26 23:08:00.438  6310  6346 I python  : WFTOUCH ikinci dokunus yok sayildi dev=mouse (ilk: sdl) toplam=1
+12-26 23:08:04.318  6310  6346 I python  : WFTOUCH #3 dev=sdl pos=1189,993
+12-26 23:08:04.321  6310  6346 I python  : WFTOUCH ikinci dokunus yok sayildi dev=mouse (ilk: sdl) toplam=2

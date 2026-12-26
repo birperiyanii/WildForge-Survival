@@ -2589,6 +2589,9 @@ class Tester(main.WildForgeApp):
         n.target = None
         n.timer = 0
         p.x += 120
+        for n_ in list(getattr(g, "npcs", {}).values()):  # oradan geçen köylü araya girip konuşma açmasın
+            if math.hypot(n_.x - p.x, n_.y - p.y) < 8 * 32:
+                n_.x += 14 * 32
         g.animals.animals = [a for a in g.animals.animals if a.pet]
         rab = Animal("rabbit", p.x + 26, p.y, g.rng)
         g.animals.eco_new(rab)

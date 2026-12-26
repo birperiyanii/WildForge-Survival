@@ -1,9 +1,9 @@
-"""1.0.0.4 Sürüm Geçmişi (kullanıcı isteği): 42 sürümün adı ve eklenenler. Ana menüde sağ alttaki düğmeden açılır.
+"""1.0.0.4.0 Sürüm Geçmişi (kullanıcı isteği): 42 sürümün adı ve eklenenler. Ana menüde sağ alttaki düğmeden açılır.
 
 Adlar kullanıcı onaylı (2026-12-23). Sürümler her zaman tam numarayla yazılır. Henüz çıkmamış sürümlerde
 yalnız planlananlar kısaca yazar. VERSIONS: (numara, ad, tarih yazısı, [(başlık, metin), ...])."""
 
-RELEASED_UPTO = "1.0.0.4"
+RELEASED_UPTO = "1.0.0.4.0"
 
 VERSIONS = (
     ("0.0.1", "İlk Kıvılcım", (
@@ -124,7 +124,7 @@ VERSIONS = (
         "Karolar yükselir ve alçalır: tepeler, çukurlar, kazma ve doldurma; sıvılar aşağı akar.",
         "25 maden biyomu; cevherler katlara göre dağılır, gece avcıları.",
         "11 odun ve 7 taştan yapı çeşitleri, 4x4 alan inşası, bedensel uyum, Ustalık Kitapları.")),
-    ("1.0.0.4", "Yirmi Dört Diyar", (
+    ("1.0.0.4.0", "Yirmi Dört Diyar", (
         "24 biyomun her birine özel silah, zırh, büyü, aksesuar ve rün.",
         "6 kişilik çok oyunculu: şifreli ve davetli dünyalar, bilgisayar sunucusu, sürekli açık online sunucu.",
         "Işınlanma ağı, göktaşları, terk edilmiş maden ocakları, mağaralarda tepe ve çukurlar.",

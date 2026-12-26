@@ -31,7 +31,7 @@ def release_url(name):
 
 
 def guide_url():
-    # aynı adda eski bir etiket de olabilir: adres dalı açıkça gösterir
+    # aynı adda etiket de var: adres dalı açıkça gösterir
     return "%s/blob/refs/heads/v%s/docs/SUNUCU_REHBERI.md" % (REPO, C.VERSION)
 
 

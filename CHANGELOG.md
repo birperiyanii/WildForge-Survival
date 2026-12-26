@@ -1,6 +1,6 @@
 # Değişiklik Günlüğü
 
-## 1.0.0.4 — Yirmi Dört Diyar
+## 1.0.0.4.0 — Yirmi Dört Diyar
 - **24 diyarın ekipmanı:** 72 silah, 24 zırh seti, 24 takı, 24 büyü, 24 rün, 12 özel eşya; zırh karakterde görünür,
   23 silah türünün kendi saldırı hareketi var.
 - **Çok oyunculu 6 kişilik:** her oyuncunun kendi yuvaları, aracı, yeteneği ve görünümü; şifreli ve davetli dünya (tek

@@ -5,7 +5,7 @@ CHANGELOG.md'dedir; bu belge her sürümün özünü verir. Uygulama sürümleri
 PDF adları "PDF v…" diye yazıldı. Durum: 1.0.0.3.8 geliştiriliyor; `game/config.py` ve `buildozer.spec` hâlâ
 `1.0.0.3.7` (sayısal 10000307) gösteriyor.
 
-## 1.0.0.4 — Yirmi Dört Diyar (dal `v1.0.0.4`)
+## 1.0.0.4.0 — Yirmi Dört Diyar (dal `v1.0.0.4.0`)
 - Ayrıntı: `CHANGELOG.md`. Ekipman, 6 kişilik çok oyunculu, sunucu seçenekleri, ışınlanma, göktaşı, eski madenler,
   tipi ve kum fırtınası, sıvı hareketleri.
 
@@ -88,6 +88,6 @@ oyun kuralları ve hileler, 24 dakikalık gün, derin uyku, mana, yetenek ağac�
 | 0.0.4–0.0.5 | İlk hayatta kalma temelleri: enerji, beslenme, sıcaklık, hastalık ve yaralanmalar |
 
 ## Sıradaki (plan)
-1.0.0.3.9, ardından 1.0.0.4 – 1.0.0.4.9 sırayla. 1.0.0.4.5'e planlananlar: itibar etkileri, gezgin tüccar
+1.0.0.3.9, ardından 1.0.0.4.0 – 1.0.0.4.9 sırayla. 1.0.0.4.5'e planlananlar: itibar etkileri, gezgin tüccar
 anlaşmaları, oyuncunun kendi ticaret işletmesi, kadim ticaret içeriği, lonca merkezi/amblemi/lideri, gizli lonca
 hikâyesi, mesleklerin oyuna tam bağlanması, yerleşim/ticaret/meslek verilerinin çok oyunculu eşitlenmesi.

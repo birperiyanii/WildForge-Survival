@@ -5,10 +5,11 @@ import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from game import config as C  # noqa: E402
-from game.entities import SPECS, Animal  # noqa: E402
+from game.entities import SPECS as _ALL, Animal  # noqa: E402
 from game.game_state import Game  # noqa: E402
 from game.v1040 import speeds as S  # noqa: E402
 
+SPECS = {k: v for k, v in _ALL.items() if ":" not in k}        # mod canlıları hızını temel türden alır
 WALK, RUN = C.PLAYER_SPEED, C.PLAYER_SPEED * 1.45
 
 

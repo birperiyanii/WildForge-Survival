@@ -1455,7 +1455,9 @@ class World:
         for oid in self.glows:
             obj = self.objects.get(oid)
             if obj and obj["kind"] in GLOW_KINDS:
-                yield (obj["tx"] + 0.5) * TILE, (obj["ty"] + 0.6) * TILE, NATURE[obj["kind"]]["light"]
+                # 1.0.0.4: doğa nesnesi olmayan ışıklı yapılar (Işınlanma İstasyonu) NATURE'da yok
+                lr = (NATURE.get(obj["kind"]) or OBJ_SPECS.get(obj["kind"]) or {}).get("light") or 90
+                yield (obj["tx"] + 0.5) * TILE, (obj["ty"] + 0.6) * TILE, lr
 
     # ------------------------------------------------------------ yenilenme
     def schedule(self, now, delay, oid, action):

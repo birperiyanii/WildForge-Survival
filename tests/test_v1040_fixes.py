@@ -349,3 +349,27 @@ def test_about_names_the_icon_authors():
     t = (pathlib.Path(__file__).resolve().parent.parent / "ui" / "frontend.py").read_text(encoding="utf-8")
     for n in ("Crusenho", "CC BY 4.0", "Omar Ibrahem", "Franuka", "Snoblin", "Spaceyyy"):
         assert n in t
+
+
+def test_recipe_rows_survive_refresh():
+    """Tarif satırları liste değişmedikçe yeniden kurulmaz: basılan satırın dokunuşu boşa gitmez."""
+    import pathlib
+    t = (pathlib.Path(__file__).resolve().parent.parent / "ui" / "craftui.py").read_text(encoding="utf-8")
+    body = t[t.index("    def refresh(self):"):t.index("    def select(self, rid):")]
+    assert body.index("== getattr(self, \"_sig\"") < body.index("self.list.clear_widgets()")
+
+
+def test_every_glowing_kind_gives_a_light():
+    """Karanlıkta ışıklı her nesnenin ışığı çizilebilir: Işınlanma İstasyonu oyunu donduruyordu."""
+    import game.world as W
+    from game.game_state import Game
+    g = Game(seed=5)
+    w = g.world
+    tx, ty = int(g.player.x // 32), int(g.player.y // 32)
+    for i, k in enumerate(sorted(W.GLOW_KINDS)):
+        if w.obj_at(tx + 3, ty):
+            w.remove_object(w.obj_at(tx + 3, ty))
+        o = w.place(k, tx + 3, ty)
+        w.glows.add(o["id"])
+        assert all(r[2] > 0 for r in w.light_sources()), k
+        list(w.light_sources())

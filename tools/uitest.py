@@ -3356,7 +3356,8 @@ class Tester(main.WildForgeApp):
         # mantar mağarası ve terk edilmiş maden
         L = g.get_layer(2)
         spot = next(((x, y) for r in range(0, 400, 6) for x, y in ((r, 0), (-r, 0), (0, r), (0, -r), (r, r))
-                     if L.biome_at(x, y) == "mushroom_caverns"), None)
+                     if all(L.biome_at(x + a_, y + b_) == "mushroom_caverns"          # sınırda değil, ortasında
+                            for a_, b_ in ((0, 0), (7, 0), (-7, 0), (0, 7), (0, -7)))), None)
         self.ok("Mantar mağarası bulundu", spot is not None)
         if spot:
             g.change_depth(2, spot[0], spot[1])

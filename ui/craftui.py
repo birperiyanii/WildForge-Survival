@@ -416,9 +416,18 @@ class CraftBrowser(BoxLayout):
         for k, t in self.tabs.items():
             t.set_on(k == self.cat)
         self.ok_btn.background_normal = ui_path("ui_btn" if self.only_ok else "ui_btn_wood")
+        rs = self.recipes()
+        # 1.0.0.4: liste aynıysa satırlar yeniden kurulmaz (pencere açılınca ve kuyruk değişince kuruluyordu;
+        # o anda basılan satırın dokunuşu boşa gidiyordu)
+        inv = self.game.inventory
+        sig = (getattr(self, "row_k", None), tuple(
+            (r["id"], st, tuple(inv.count(i) for i in list(r["needs"])[:2])) for _, _, r, st in rs[:80]))
+        if rs and sig == getattr(self, "_sig", None):
+            self._select_first(rs)
+            return
+        self._sig = sig if rs else None
         self.list.clear_widgets()
         self.rows = {}
-        rs = self.recipes()
         for _, _, r, st in rs[:80]:                  # mobil bellek/performans sınırı
             row = RecipeRow(self, r, st)
             self.list.add_widget(row)
@@ -437,6 +446,9 @@ class CraftBrowser(BoxLayout):
                         halign="center", valign="middle")
             lb_.bind(width=lambda l_, w_: setattr(l_, "text_size", (w_ - dp(12), None)))
             self.list.add_widget(lb_)
+        self._select_first(rs)
+
+    def _select_first(self, rs):
         if self.sel not in self.rows:
             self.sel = rs[0][2]["id"] if rs else None
         self._detail()

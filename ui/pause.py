@@ -430,7 +430,8 @@ class PauseMenu(RefPanel):
         put(Icon("clock"), (L + 14, y2 + 6, 22, 22))
         put(text_label(g.clock_text().split()[-1]), (L + 40, y2, 70, 34), 20)
         put(Icon("coords"), (L + 114, y2 + 6, 22, 22))
-        put(text_label("X: %d, Y: %d" % (int(p.x // 32), -int(p.y // 32))), (L + 140, y2, 130, 34), 20)
+        sx, sy = getattr(g, "surface", g.world).spawn_tile          # ekrandaki ve haritadaki konumla aynı sayı
+        put(text_label("X: %d, Y: %d" % (int(p.x // 32) - sx, int(p.y // 32) - sy)), (L + 140, y2, 130, 34), 20)
         put(Icon("heart", stat="health"), (L + 274, y2 + 6, 22, 22))
         cond = put(text_label(st or "Sağlıklı"), (L + 300, y2, 100, 34), 20)
         cond.shorten = True
@@ -499,9 +500,16 @@ class PauseMenu(RefPanel):
         rh = sh / 2.0
         for i, (name, key, lo, hi, ic) in enumerate(rows):
             yy = y + i * rh
-            put(text_label(name), (L + 14, yy + 4, 240, 26), 18)
-            put(Icon(ic), (L + 14, yy + rh - 32, 24, 24))
-            sl = put(PSlider(min=lo, max=hi, value=app.settings[key]), (L + 50, yy + rh - 34, LW - 70, 28))
+            if rh >= 58:
+                put(text_label(name), (L + 14, yy + 4, 240, 26), 18)
+                put(Icon(ic), (L + 14, yy + rh - 32, 24, 24))
+                rect = (L + 50, yy + rh - 34, LW - 70, 28)
+            else:                          # Yaratıcı'da kutu alçak: ad ile kaydırıcı yan yana (üst üste binmez)
+                ym = yy + rh / 2.0
+                put(Icon(ic), (L + 14, ym - 12, 24, 24))
+                put(text_label(name), (L + 46, ym - 14, 112, 28), 17)
+                rect = (L + 162, ym - 14, LW - 180, 28)
+            sl = put(PSlider(min=lo, max=hi, value=app.settings[key]), rect)
             sl.bind(value=lambda w, v, kk=key: app.set_setting(kk, round(v, 2)))
             self.sliders[key] = sl
 

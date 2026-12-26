@@ -42,7 +42,22 @@ def _btn(icon, text, cb, kind="wood", w=130, h=None):
 
 
 def _row(h=56, **kw):
-    return BoxLayout(size_hint_y=None, height=dp(h), spacing=dp(8), padding=(dp(4), dp(3)), **kw)
+    row = BoxLayout(size_hint_y=None, height=dp(h), spacing=dp(8), padding=(dp(4), dp(3)), **kw)
+
+    def fit(*a):
+        """Yalnız sabit genişlikli düğmelerden oluşan satır pencereye sığmazsa düğmeler aynı oranda daralır."""
+        ch = row.children
+        if row.width < 60 or not ch or any(c.size_hint_x is not None for c in ch):
+            return
+        for c in ch:
+            if not hasattr(c, "_w0"):
+                c._w0 = c.width
+        room = row.width - dp(8) - row.spacing * (len(ch) - 1)
+        f = min(1.0, room / float(sum(c._w0 for c in ch)))
+        for c in ch:
+            c.width = c._w0 * f
+    row.bind(width=fit, children=fit)
+    return row
 
 
 def _icon(sprites, item, size=34):
@@ -395,7 +410,7 @@ class CommunityPanel(SidePanel):
     def _t_profs(self, add):
         g = self.game
         add(note("Meslekler yaptığın işlerle gelişir: üretmek, toplamak, keşfetmek, ticaret, büyü, avcılık. Aynı işi "
-                 "tekrar tekrar yapmak giderek daha az deneyim verir. En çok 3 odak meslek seçebilirsin (%%25 fazla "
+                 "tekrar tekrar yapmak giderek daha az deneyim verir. En çok 3 odak meslek seçebilirsin (%25 fazla "
                  "deneyim); hiçbir mesleğe kilitlenmezsin."))
         for grp, (gname, ps) in G.GROUPS.items():
             add(_lbl("[b]%s[/b] · en yüksek rütbe: %s" % (gname, G.RANKS[g.group_rank(grp)]), 28, color=GOLD))

@@ -77,6 +77,16 @@ NATURE_KINDS = ("tree", "oak", "beech", "maple_red", "maple_orange", "birch_yell
                 "jungle_tree", "banana_tree", "swamp_tree", "dead_tree", "giant_mushroom", "bush", "tall_grass",
                 "fern", "flower_red", "flower_yellow", "flower_blue", "mushroom", "rock", "boulder", "pebble",
                 "cactus", "reeds", "lily", "crystal_cluster", "stalagmite", "fallen_log")
+NATURE_TR = {"tree": "Ağaç", "bush": "Çalı", "tall_grass": "Uzun Ot", "mushroom": "Mantar", "rock": "Kaya",
+             "boulder": "Büyük Kaya", "pebble": "Çakıl"}
+
+
+def nature_name(k):
+    from .nature import NATURE
+    return NATURE_TR.get(k) or (NATURE.get(k) or {}).get("name") or OBJ_SPECS.get(k, {}).get("name") or \
+        k.replace("_", " ").title()
+
+
 STRUCT_PREFABS = (  # (ad, nesne türü, görsel) — köy yapı parçaları
     ("Ahşap Ev", "v_house", "vh_wood"), ("Taş Ev", "v_house", "vh_stone"), ("Kulübe", "v_house", "vh_cabin"),
     ("Çiftlik Evi", "v_house", "vh_farm"), ("Vaha Evi", "v_house", "vh_oasis"), ("Mantar Evi", "v_house", "vh_glow"),
@@ -125,7 +135,7 @@ def entries(cat, query=""):
         elif c == "nature":
             for k in NATURE_KINDS:
                 if k in OBJ_SPECS:
-                    add("obj:" + k, OBJ_SPECS[k].get("name", k.replace("_", " ").title()), "obj", k)
+                    add("obj:" + k, nature_name(k), "obj", k)
         elif c == "structures":
             for i, (nm, kind, spr) in enumerate(STRUCT_PREFABS):
                 add("prefab:%d" % i, nm, "obj", spr)

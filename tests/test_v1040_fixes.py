@@ -321,3 +321,31 @@ class Fixes(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+# ---------------------------------------------------------------- arayüz paketinde bulunan 23 hata
+def test_ui_texts_have_no_double_percent_or_missing_glyph():
+    """Biçimlenmeyen yazıda "%%25" kalmaz; yazı tipinde olmayan ✓ işareti boş kutu olarak görünmez."""
+    import pathlib
+    import re
+    root = pathlib.Path(__file__).resolve().parent.parent
+    bad = []
+    for p in list((root / "ui").glob("*.py")) + [root / "main.py"]:
+        for i, line in enumerate(p.read_text(encoding="utf-8").splitlines(), 1):
+            if "text=\"✓" in line or ".text = \"✓" in line:
+                bad.append((p.name, i))
+            if re.search(r'note\("[^"]*%%[^"]*"\)', line):
+                bad.append((p.name, i))
+    assert not bad, bad
+
+
+def test_creative_plants_have_turkish_names():
+    from game.creative import nature_name
+    assert nature_name("tree") == "Ağaç" and nature_name("oak").startswith("Meşe")
+
+
+def test_about_names_the_icon_authors():
+    import pathlib
+    t = (pathlib.Path(__file__).resolve().parent.parent / "ui" / "frontend.py").read_text(encoding="utf-8")
+    for n in ("Crusenho", "CC BY 4.0", "Omar Ibrahem", "Franuka", "Snoblin", "Spaceyyy"):
+        assert n in t

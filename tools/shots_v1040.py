@@ -773,5 +773,164 @@ def _mp(s):
     yield (None, lambda: (s.close_all(), st["h"].close(), [c.close() for c in st["cs"]]), 0.4)
 
 
+@scene("hata")
+def _ui23(s):
+    """Arayüz paketinde bulunan 23 hata: her birinin penceresi. WF_THEME / WF_MODE ile tema ve mod; oyun ekranı açıkken
+    değişir (1. madde)."""
+    from ui import panels6, reality  # noqa: F401
+    from ui.v1037 import CommunityPanel, SettlementPanel
+    from ui.journal import JournalPanel
+    th, md = os.environ.get("WF_THEME", "klasik"), os.environ.get("WF_MODE", "klasik")
+    st = {}
+    gs = s.game_screen
+    part = set(filter(None, os.environ.get("WF_PART", "").split(",")))
+
+    def on(p):
+        return not part or p in part
+
+    def start():
+        g = st["g"] = s.world("infinite")
+        for i, (it, n) in enumerate((("wood", 40), ("stone", 30), ("iron_helmet", 1), ("leather_helmet", 1))):
+            g.inventory.slots[i] = [it, n] if n > 1 else [it, 1, 90]
+        g.inventory._changed()
+    yield (None, start, 2.5)
+    if on("hud"):
+        yield ("h01_once", lambda: st["g"].messages.clear(), 0.3)
+    yield (None, lambda: (s.set_setting("ui_theme37", th), s.set_setting("ui_mode37", md)), 1.5)
+    if on("hud"):
+        yield ("h01_hud", lambda: st["g"].messages.clear(), 1.0)
+        yield ("h05_insa", lambda: gs.toggle_build(True), 1.0)
+        yield ("h05_insa_yazi", lambda: s.set_setting("build_buttons", "both"), 0.8)
+        yield ("h05_kaldir", lambda: (s.set_setting("build_buttons", "icon"), gs.build_bar._toggle_remove()), 0.8)
+        yield (None, lambda: gs.toggle_build(False), 0.4)
+    if on("menu"):
+        yield ("h22_menu", lambda: s.goto("menu"), 1.0)
+        yield ("h02_acimasiz", lambda: (s.sm.get_screen("menu")._new_world(),
+                                        s.sm.get_screen("enter")._pick("brutal")), 1.2)
+        yield ("h02_yaratici", lambda: s.sm.get_screen("enter")._pick("creative"), 0.8)
+        yield ("h08_hakkinda", lambda: s.goto("about"), 0.8)
+
+        def down():
+            from kivy.uix.scrollview import ScrollView
+            for w in s.sm.current_screen.walk():
+                if isinstance(w, ScrollView):
+                    w.scroll_y = 0
+        yield ("h08_emek", down, 0.6)
+        mp = s.sm.get_screen("mp")
+        mp.store.data.update(name="Peri", relay="")
+        yield ("h16_wifi", lambda: (s.goto("mp"), mp.show("lan")), 1.4)
+        yield ("h16_gecmis", lambda: s.sm.get_screen("mp").show("history"), 0.8)
+        yield ("h16_dost", lambda: s.sm.get_screen("mp").show("friends"), 0.8)
+        yield (None, lambda: setattr(s.sm, "current", "game"), 0.5)
+    if on("pencere"):
+        def jr(k):
+            p = s.top() if any(isinstance(w, ModalView) for w in Window.children) else None
+            if p is None:
+                gs.open_panel(JournalPanel(gs))
+                p = s.top()
+            p._set(k)
+        for k in ("achievements", "items", "creatures", "stats"):
+            yield ("h09_" + k, lambda k=k: jr(k), 1.6)
+        yield (None, s.close_all, 0.5)
+
+        def equip():
+            from ui.equip38 import EquipmentWindow
+            gs.open_panel(EquipmentWindow(gs))
+            s.top()._tap("head")
+        yield ("h20_ekipman", equip, 0.8)
+        yield ("h04_kusan", lambda: s.top()._equip_menu(), 0.8)
+        yield (None, s.close_all, 0.5)
+
+        def stove(kind):
+            from ui.craftpanel import CraftPanel
+            g = st["g"]
+            for x in g.recipes if hasattr(g, "recipes") else ():
+                pass
+            g.world.place(kind, int(g.player.x // 32) + 1, int(g.player.y // 32))
+            gs.open_panel(CraftPanel(gs, station=kind))
+            br = s.top().browser
+            rid = next((r for r in br.rows if "swamp_stew" in r), None) or max(br.rows, key=len)
+            br.sel = rid
+            br.refresh()
+        yield ("h10_ocak", lambda: stove("cooking_pot"), 1.2)
+        yield (None, s.close_all, 0.5)
+        yield ("h06_duraklat", lambda: gs.open_panel(main.PauseMenu(gs)), 1.0)
+        yield (None, s.close_all, 0.5)
+
+        def settle():
+            g = st["g"]
+            g.mode = "creative"
+            g.rules = dict(g.rules, creative=True)
+            g.settle_site = lambda tx, ty: (90, True, [])
+            r = g.found_settlement("Yeniköy") if not g.settlements() else None
+            r2 = g.found_settlement("Kartalyurt", int(g.player.x // 32) + 90, int(g.player.y // 32) + 20)
+            print("YERLESIM", r, r2, len(g.settlements()))
+        yield (None, settle, 0.5)
+        for t in ("net", "profs", "tree"):
+            yield ("h12_" + t, lambda t=t: (s.close_all(), setattr(gs, "panel", None),
+                                            gs.open_panel(CommunityPanel(gs, tab=t))), 1.2)
+        yield ("h12_net2", lambda: (s.top().show("net"), setattr(s.top().scroll, "scroll_y", 0.45)), 1.0)
+        yield (None, s.close_all, 0.5)
+        yield ("h12_insa", lambda: (gs.open_panel(SettlementPanel(gs, st["g"].settlements()[0]["id"])),
+                                    s.top().show("build")), 1.0)
+        yield (None, s.close_all, 0.5)
+    if on("diger"):
+        def marker():
+            from ui.panels2 import MarkerEditPopup
+            MarkerEditPopup({"label": "Ev", "color": [1, 1, 1, 1], "icon": "flag"}, lambda *a: None).open()
+        yield ("h21_isaret", marker, 1.0)
+        yield (None, s.close_all, 0.5)
+
+        def ask():
+            from ui.v1040_nameask import NameAsk
+            NameAsk("İstasyonun adı", "Ev", lambda t: None).open()
+        yield ("h21_istasyon", ask, 1.0)
+        yield (None, s.close_all, 0.5)
+
+        def colors():
+            from ui.colorpicker import RenklerPanel
+            p = RenklerPanel(color=(0.145, 0.325, 0.91, 1))
+            p.open()
+            st["rp"] = p
+        yield (None, colors, 0.8)
+        yield ("h11_kaydirici", lambda: next(w for w in st["rp"].walk() if hasattr(w, "show_tab")).show_tab("sliders"), 0.8)
+        yield (None, s.close_all, 0.5)
+
+        def char():
+            from ui.panels5 import CharacterPanel
+            CharacterPanel(gs).open()
+        yield ("h19_karakter", char, 1.2)
+        yield (None, s.close_all, 0.5)
+
+        def ctl():
+            s.open_settings_panel(gs)
+            s.top().show("controls")
+            s.top().scroll.scroll_y = 0.75
+        yield ("h18_kontrol", ctl, 1.0)
+        yield (None, s.close_all, 0.5)
+
+        def edit():
+            from ui.panels6 import WorldEditPanel
+            wid = s.store.new_id("Yeşil Vadi")
+            s.store.save(wid, main.Game(seed=4242, name="Yeşil Vadi").to_save())
+            w = next(w for w in s.store.list() if w["id"] == wid)
+            WorldEditPanel(s, w, lambda *a: None).open()
+        yield ("h23_dunya", edit, 1.2)
+        yield (None, s.close_all, 0.5)
+
+        def creative():
+            g = st["g"] = s.world("creative")
+            g.player.x += 32
+        yield (None, creative, 2.0)
+        yield ("h06_yaratici", lambda: gs.open_panel(main.PauseMenu(gs)), 1.0)
+        yield (None, s.close_all, 0.5)
+
+        def tools():
+            from ui.creative import CreativePanel
+            gs.open_panel(CreativePanel(gs, tab="tools"))
+        yield ("h15_araclar", tools, 1.0)
+        yield (None, s.close_all, 0.5)
+
+
 if __name__ == "__main__":
     Shots().run()

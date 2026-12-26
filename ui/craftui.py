@@ -107,6 +107,8 @@ def own_hint(ti):
         lab = CoreLabel(text=hint, font_size=fs)
         lab.refresh()
         tex = lab.texture
+        from .theme import MUTED
+        c.rgb = MUTED[:3]
         r.texture = tex
         r.size = tex.size
         r.pos = (ti.x + ti.padding[0], ti.center_y - tex.size[1] / 2.0)

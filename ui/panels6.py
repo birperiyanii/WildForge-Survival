@@ -384,7 +384,7 @@ class WorldEditPanel(WoodModal):
         top.add_widget(col)
         right.add_widget(top)
         self.mode = self.orig_mode
-        MODE_IC = {"infinite": "globe", "normal": "heart", "peaceful": "heart", "apocalypse": "skull", "creative": "sparkle",
+        MODE_IC = {"infinite": "globe", "normal": "heart", "peaceful": "dove", "apocalypse": "skull", "creative": "sparkle",
                    "brutal": "skull"}
         side = side_tabs([(m, MODES[m]["name"].replace(" Hayatta Kalma", ""), MODE_IC.get(m, "globe"))
                           for m in EDIT_MODES], self._pick_mode)

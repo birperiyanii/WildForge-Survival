@@ -80,7 +80,7 @@ class MarkerEditPopup(ModalView):
         from ui.theme import IconButton, title
         from kivy.uix.textinput import TextInput
         from ui.sidepanel import close_button
-        super().__init__(size_hint=(None, None), size=(dp(560), dp(330)), auto_dismiss=False,
+        super().__init__(size_hint=(None, None), size=(dp(560), dp(330)), auto_dismiss=False, overlay_color=(0, 0, 0, 0.55),
                          background=ui_path("ui_panel_wood"), border=(24, 24, 24, 24), **kw)
         self.marker, self.on_done = marker, on_done
         box = BoxLayout(orientation="vertical", padding=dp(16), spacing=dp(8))
@@ -95,7 +95,7 @@ class MarkerEditPopup(ModalView):
         crow = BoxLayout(size_hint_y=None, height=dp(46), spacing=dp(6))
         self.col_btns = []
         for i, c in enumerate(CUSTOM_MARKER_COLORS):
-            b = Button(background_normal="", background_color=c, text="✓" if list(c) == list(marker.get("color", ()))
+            b = Button(background_normal="", background_color=c, text="Seçili" if list(c) == list(marker.get("color", ()))
                        else "", color=(0, 0, 0, 1), bold=True)
             b.bind(on_release=lambda btn, cc=c: self._color(cc))
             crow.add_widget(b)
@@ -122,7 +122,7 @@ class MarkerEditPopup(ModalView):
     def _color(self, c):
         self.marker["color"] = list(c)
         for b, cc in self.col_btns:
-            b.text = "✓" if tuple(cc) == tuple(c) else ""
+            b.text = "Seçili" if tuple(cc) == tuple(c) else ""
 
     def _renkler(self):
         """v1.0.0.3.8: Renkler penceresi; işarete herhangi bir renk verilir (Kapat'a basınca uygulanır)."""

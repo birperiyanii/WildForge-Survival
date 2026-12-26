@@ -207,7 +207,7 @@ def quest_line(g):
         prog = q.get("prog", 0)
     done = prog >= q.get("n", 1)
     return "%s%s  %d/%d%s" % ("[color=a8f0a0]" if done else "", q.get("title", "Görev")[:22], prog, q.get("n", 1),
-                              " ✓[/color]" if done else ("  (+%d)" % (len(qs) - 1) if len(qs) > 1 else ""))
+                              " · Tamam[/color]" if done else ("  (+%d)" % (len(qs) - 1) if len(qs) > 1 else ""))
 
 
 def target_line(g):

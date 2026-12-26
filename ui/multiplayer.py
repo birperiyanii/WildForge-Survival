@@ -115,7 +115,7 @@ class MultiplayerScreen(Screen):
         right.padding = (dp(14), dp(10))
         # v1.0.0.3.7: bölüm içeriği alçak ekranda kendi içinde kaydırılır; başlık kutunun üstüne taşmaz
         self.content = BoxLayout(orientation="vertical", spacing=dp(6), size_hint_y=None)
-        csv = ScrollView(do_scroll_x=False, bar_width=dp(4))
+        self.csv = csv = ScrollView(do_scroll_x=False, bar_width=dp(4))
         csv.add_widget(self.content)
 
         def _ch(*a):
@@ -199,6 +199,8 @@ class MultiplayerScreen(Screen):
     def show(self, key, note=""):
         if key != "lan":
             self._stop_scan()
+        if key != self.section:
+            self.csv.scroll_y = 1                        # yeni bölüm hep baştan açılır
         self.section = key
         for k, b in self.menu_btns.items():
             b.restyle("green" if k == key else "wood")
@@ -207,6 +209,8 @@ class MultiplayerScreen(Screen):
         if note:
             c.add_widget(wrap_label(note, 14))
         getattr(self, "_sec_" + key)(c)
+        if not any(w.size_hint_y is not None for w in c.children):
+            c.add_widget(Widget())                       # kısa bölüm üstten başlar, boşluk altta kalır
 
     def _heading(self, c, text):
         lb = Label(text=text, bold=True, color=GOLD, font_size=sp(17), size_hint_y=None, height=dp(26),
@@ -816,7 +820,7 @@ class MultiplayerScreen(Screen):
 # ---------------------------------------------------------------------- oyun içi sohbet
 class ChatPanel(ModalView):
     def __init__(self, screen, **kw):
-        super().__init__(size_hint=(0.72, 0.86), auto_dismiss=True, background=ui_path("ui_panel_wood"),
+        super().__init__(size_hint=(0.72, 0.94), auto_dismiss=True, background=ui_path("ui_panel_wood"),
                          border=PANEL_BORDER, background_color=(1, 1, 1, 1), overlay_color=(0, 0, 0, 0.35), **kw)
         self.screen = screen
         self.sess = screen.session
@@ -825,20 +829,21 @@ class ChatPanel(ModalView):
         sv = ScrollView(do_scroll_x=False)
         self.log = wrap_label("", 14)
         sv.add_widget(self.log)
+        self.sv = sv
         root.add_widget(sv)
-        quick = GridLayout(cols=4, spacing=dp(4), size_hint_y=None, height=dp(2 * 40 + 4))
+        quick = GridLayout(cols=4, spacing=dp(4), size_hint_y=None, height=dp(2 * 34 + 4))
         for q in QUICK:
             b = IconButton("", q, kind="wood")
             b.bind(on_release=lambda btn, t=q: self._send(t))
             quick.add_widget(b)
         root.add_widget(quick)
-        emo = BoxLayout(size_hint_y=None, height=dp(40), spacing=dp(4))
+        emo = BoxLayout(size_hint_y=None, height=dp(34), spacing=dp(4))
         for e in EMOJI:
             b = IconButton("", e, kind="wood")
             b.bind(on_release=lambda btn, t=e: setattr(self.inp, "text", self.inp.text + " " + t))
             emo.add_widget(b)
         root.add_widget(emo)
-        coop = BoxLayout(size_hint_y=None, height=dp(42), spacing=dp(4))   # v1.0.0 yardımlaşma
+        coop = BoxLayout(size_hint_y=None, height=dp(36), spacing=dp(4))   # v1.0.0 yardımlaşma
         self.coop_btns = {}
         for key, txt, fn in (("give", "Seçili Eşyayı Ver", lambda: self._coop("give")),
                              ("heal", "Arkadaşını İyileştir", lambda: self._coop("heal")),
@@ -888,7 +893,11 @@ class ChatPanel(ModalView):
         lines = ["[color=8fd0ff]%s[/color] [size=11sp][color=c8b898]%s[/color][/size]: %s" % (
             who, time.strftime("%H:%M", time.localtime(t)), msg.replace("[", "(").replace("]", ")"))
             for who, msg, t in self.sess.chat[-60:]]
+        new = len(self.sess.chat) != getattr(self, "_n_chat", -1)
+        self._n_chat = len(self.sess.chat)
         self.log.text = "\n".join(lines) or "[color=c8b898]Henüz mesaj yok. Hızlı mesajları kullanabilirsin.[/color]"
+        if new and lines:                                # yeni mesaj gelince en sona iner
+            Clock.schedule_once(lambda dt: setattr(self.sv, "scroll_y", 0 if self.log.height > self.sv.height else 1), 0.05)
 
 
 class HostPanel(ModalView):

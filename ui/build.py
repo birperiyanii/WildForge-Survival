@@ -21,8 +21,7 @@ from game.items import ITEMS
 from .sprites import ui_path
 
 DW, DH = 767.0, 188.0
-CREAM = (0.96, 0.92, 0.84, 1)
-GOLD = (0.97, 0.80, 0.36, 1)
+from .theme import CREAM, GOLD, MUTED, adapt_markup, kind_txt      # yazılar temanın rengiyle (açık zeminde koyu)
 SIZE_SCALE = {"xsmall": 0.65, "small": 0.8, "normal": 1.0, "large": 1.2, "xlarge": 1.4}
 SIZE_ORDER = ("xsmall", "small", "normal", "large", "xlarge")
 
@@ -39,13 +38,14 @@ class BarButton(ButtonBehavior, Widget):
             Color(1, 1, 1, 1)
             self._bg = BorderImage(source=ui_path("ui_pbtn_" + kind), border=(12, 12, 12, 12))
             self._ic = Rectangle(source=ui_path("ui_ic_" + icon))
-        self.lbl = Label(text=text, bold=True, color=CREAM, halign="center", valign="middle", outline_width=1,
+        self.lbl = Label(text=text, bold=True, color=kind_txt(kind), halign="center", valign="middle", outline_width=1,
                          outline_color=(0.15, 0.08, 0.03, 1))
         self.add_widget(self.lbl)
         self.bind(pos=self._lay, size=self._lay, state=self._st)
 
     def restyle(self, kind):
         self.kind = kind
+        self.lbl.color = kind_txt(kind)
         self._st()
 
     def _st(self, *a):
@@ -168,9 +168,10 @@ class BuildBar(FloatLayout):
             self._sep = Rectangle()
         self.sep.bind(pos=lambda w, v: setattr(self._sep, "pos", w.pos),
                       size=lambda w, v: setattr(self._sep, "size", w.size))
-        self.sel_lbl = Label(text="", markup=True, color=CREAM, halign="left", valign="middle", shorten=True)
-        self.info = Label(text="", markup=True, color=(0.86, 0.80, 0.68, 1), halign="left", valign="middle",
-                          shorten=True)
+        self.sel_lbl = Label(text="", markup=True, color=CREAM, halign="left", valign="middle", shorten=True,
+                             shorten_from="right")
+        self.info = Label(text="", markup=True, color=MUTED, halign="left", valign="middle",
+                          shorten=True, shorten_from="right")
         for w in (self.title, self.sep, self.sel_lbl, self.info):
             self.add_widget(w)
         self.b_rot = BarButton("rotate", "Döndür")
@@ -337,7 +338,7 @@ class BuildBar(FloatLayout):
             self._lay()
         if b["remove"]:
             t = g.build_remove_target()
-            self.sel_lbl.text = "[color=ff9a88]Kaldırma modu[/color]"
+            self.sel_lbl.text = adapt_markup("[color=ff9a88]Kaldırma modu[/color]")
             self.info.text = ("Kaldırılacak: [b]%s[/b] · Vur / Topla ile kaldır (parça iade edilir)" %
                               ITEMS[t["kind"]]["name"]) if t else "Kaldırmak istediğin yapıya dokun."
             return
@@ -345,8 +346,10 @@ class BuildBar(FloatLayout):
         it = b["piece"]
         status = "[color=88ee88]Uygun[/color]" if prev and prev[3] else \
             "[color=ff7777]%s[/color]" % (prev[4] if prev else "")
-        self.sel_lbl.text = "Üretilebilir: [b]%d[/b]   [color=e8c070]%s[/color]" % (
-            getattr(self, "_total", 0), ITEMS[it]["name"])
+        narrow = self.screen.app.settings.get("build_buttons", "icon") != "icon"      # yazılı düğmeler yeri daraltır
+        self.sel_lbl.text = adapt_markup("[color=e8c070]%s[/color]" % ITEMS[it]["name"] if narrow else
+                                         "Üretilebilir: [b]%d[/b]   [color=e8c070]%s[/color]" % (
+                                             getattr(self, "_total", 0), ITEMS[it]["name"]))
         extra = []
         if it == "wood_wall":
             sd = g.WALL_SIDES[b["rot"] % len(g.WALL_SIDES)] if b["rot"] else None
@@ -357,4 +360,5 @@ class BuildBar(FloatLayout):
         if g.build_uses_wood(it):
             w_ = g.build_wood()
             extra.append("Malzeme: %s" % ("Otomatik" if w_ is None else ITEMS[w_]["name"]))
-        self.info.text = "%s · %sVur / Topla ile yerleştir" % (status, "".join(e + " · " for e in extra))
+        self.info.text = adapt_markup("%s · Vur / Topla ile yerleştir" % status if narrow else
+                                      "%s · %sVur / Topla ile yerleştir" % (status, "".join(e + " · " for e in extra)))

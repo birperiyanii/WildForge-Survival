@@ -12,6 +12,7 @@ class NameAsk(ModalView):
         from ui.theme import IconButton, title
         from ui.sidepanel import close_button
         super().__init__(size_hint=(None, None), size=(dp(460), dp(190)), auto_dismiss=False,
+                         overlay_color=(0, 0, 0, 0.55),
                          pos_hint={"center_x": 0.5, "top": 0.94},
                          background=ui_path("ui_panel_wood"), border=(24, 24, 24, 24), **kw)
         self.on_ok, self.limit = on_ok, limit

@@ -113,8 +113,76 @@ def patch_labels():
         self.fbind("color", _fix)
         self.fbind("outline_width", _fix)
         self.fbind("outline_color", _fix)
+        if "disabled_color" not in kw:
+            self.disabled_color = self.color
+            self.fbind("color", lambda l, c: setattr(l, "disabled_color", c))
 
     Label.__init__ = __init__
+
+
+# ---------------------------------------------------------------- 1.0.0.4: açık kalan ekran (oyun) yeni temaya geçer
+def theme_state(sprites=None):
+    """Tema değişmeden önceki yazı renkleri ve arayüz dokuları (retheme bunları yenileriyle değiştirir)."""
+    cols = [("CREAM", CREAM), ("MUTED", MUTED), ("GOLD", GOLD), ("BTN_TXT", BTN_TXT), ("TITLE_TXT", TITLE_TXT),
+            ("BANNER_TXT", BANNER_TXT)]
+    return {"cols": [(k, tuple(round(x, 3) for x in v)) for k, v in cols],
+            "tex": {id(t): (n, t) for n, t in (sprites.ui.items() if sprites is not None else ())}}
+
+
+def _re_path(src):
+    """Eski temanın dosya yolu -> yeni temadaki karşılığı (arayüz dokusu değilse None)."""
+    if not isinstance(src, str) or not src:
+        return None
+    n = os.path.basename(src)
+    if not (n.startswith("ui_") and n.endswith(".png")):
+        return None
+    new = ui_path(n[:-4])
+    return new if new != src else None
+
+
+def retheme(root, old, sprites=None):
+    """Yeniden kurulmayan bir ekranın bütün çerçeve, düğme, simge ve yazı renklerini seçili temaya geçirir."""
+    now = {"CREAM": CREAM, "MUTED": MUTED, "GOLD": GOLD, "BTN_TXT": BTN_TXT, "TITLE_TXT": TITLE_TXT,
+           "BANNER_TXT": BANNER_TXT}
+
+    from kivy.graphics.fbo import Fbo
+
+    def instr(group):
+        for ins in list(group.children):
+            if hasattr(ins, "children"):
+                instr(ins)
+            src = getattr(ins, "source", None)
+            new = _re_path(src)
+            if new:
+                ins.source = new
+            elif not src and sprites is not None and not isinstance(ins, Fbo):
+                t = getattr(ins, "texture", None)
+                hit = old["tex"].get(id(t)) if t is not None else None
+                if hit is not None and hit[1] is t and hit[0] in sprites.ui:
+                    ins.texture = sprites.ui[hit[0]]
+    for w in root.walk(restrict=True):
+        for cv in (w.canvas.before, w.canvas, w.canvas.after):
+            if cv is not None:
+                instr(cv)
+        for p in ("background_normal", "background_down", "background_disabled_normal", "background_disabled_down",
+                  "background_active", "background_horizontal", "cursor_image", "cursor_disabled_image", "source"):
+            new = _re_path(getattr(w, p, None))
+            if new:
+                setattr(w, p, new)
+        lb = getattr(w, "lbl", None)
+        if isinstance(lb, Label) and hasattr(w, "kind"):
+            if not getattr(w, "disabled", False):
+                lb.color = kind_txt(w.kind)
+        elif isinstance(w, Label) and not getattr(w, "_wf_keep", False):
+            c = tuple(round(x, 3) for x in w.color)
+            for k, v in old["cols"]:
+                if c == v:
+                    w.color = list(now[k])
+                    break
+        if isinstance(w, Plate):
+            w._adapt()
+    from ui.uicolors import retint
+    retint()
 
 
 def set_regular_font(original):
@@ -137,6 +205,40 @@ def register_fonts():
 
 def brand(name):
     return os.path.join(BRAND_DIR, name + ".png")
+
+
+def fit_label(l, lo=0.5):
+    """Yazı kutusuna sığmazsa küçülür (en çok lo kadar). Kivy, kutudan uzun yazının yalnız sonunu gösteriyordu
+    ("Koleksiyon: 3 / 400 eşya" yerine "eşya"). Yazı ya da kutu değişince yeniden hesaplanır."""
+    st = {"base": l.font_size, "busy": False}
+
+    def go(*a):
+        w, h = l.size
+        if st["busy"] or w < 12 or h < 6:
+            return
+        st["busy"] = True
+        try:
+            fs = st["base"]
+            for _ in range(14):
+                l.font_size = fs
+                l.text_size = (w, None)
+                l.texture_update()
+                if l.texture_size[1] <= h - dp(2) or fs <= st["base"] * lo:
+                    break
+                fs = max(st["base"] * lo, fs * 0.94)
+            l.text_size = (w, h)
+        finally:
+            st["busy"] = False
+    l._wf_fit = go
+
+    def set_base(fs):
+        st["base"] = fs
+        go()
+    l.set_base = set_base
+    l.fbind("size", go)
+    l.fbind("text", go)
+    go()
+    return l
 
 
 def _ui_click(kind="click"):
@@ -605,8 +707,10 @@ def recolor_boxes(widget):
     temanın kutu tonuna boyanır; düzen aynı kalır."""
     from kivy.graphics import Color as _C, Rectangle as _R, RoundedRectangle as _RR
     sub = PAL.get("sub")
-    if not sub or "Map" in type(widget).__name__ or "Minimap" in type(widget).__name__:
-        return                                   # harita zemini olduğu gibi kalır
+    if not sub or "Map" in type(widget).__name__ or "Minimap" in type(widget).__name__ or \
+            getattr(widget, "_wf_own_colors", False):
+        return                                   # harita zemini ve renk kutuları olduğu gibi kalır
+    over = tuple(round(x, 3) for x in widget.overlay_color[:3]) if hasattr(widget, "overlay_color") else None
     tgt = [sub[0] / 255.0, sub[1] / 255.0, sub[2] / 255.0]
     for cv in (widget.canvas.before, widget.canvas):
         if cv is None:
@@ -627,6 +731,8 @@ def recolor_boxes(widget):
             orig = _RECOL.get(key)
             if orig is None:
                 cur = tuple(ins.rgba)
+                if over is not None and tuple(round(x, 3) for x in cur[:3]) == over:
+                    continue                         # pencerenin arkasını karartan örtü (kutu değil)
                 if not _is_brown_dark(cur):
                     continue
                 orig = cur
@@ -659,6 +765,11 @@ def _on_dark_bg(lbl):
     return False
 
 
+def ink(light):
+    """Parşömen kutu yazısı: açık temada verilen koyu mürekkep, koyu temada temanın açık yazı rengi."""
+    return light if _light_theme() else tuple(CREAM)
+
+
 def _light_theme():
     inner = PAL.get("inner")
     return bool(inner) and (inner[0] * 299 + inner[1] * 587 + inner[2] * 114) / 1000.0 > 150
@@ -686,10 +797,11 @@ def theme_pass(*a):
             for w in r.walk(restrict=True):
                 if isinstance(w, Label):
                     theme_label(w)
-                elif isinstance(w, _TI) and not _is_dark(tuple(w.hint_text_color)):
-                    w.hint_text_color = list(MUTED)
+                elif isinstance(w, _TI):
                     if not _is_dark(tuple(w.foreground_color)):
                         w.foreground_color = list(CREAM)
+                    if tuple(round(x, 3) for x in w.hint_text_color) != tuple(round(x, 3) for x in MUTED):
+                        w.hint_text_color = list(MUTED)
     except Exception:
         import traceback, os as _os
         if _os.environ.get("WF_THEME_DEBUG"):

@@ -21,6 +21,7 @@ from .craftui import search_input
 from .hud import flat_button, panel_bg, TEXT_LIGHT
 from .pause import RefPanel
 from .sprites import ui_path
+from .theme import fit_label
 
 GOLD = (1.0, 0.86, 0.45, 1)
 SUB = (0.86, 0.8, 0.66, 1)
@@ -124,11 +125,12 @@ class Card(BoxLayout):
                 lock.pos = (w.center_x - s / 2, w.center_y - s / 2)
         pic.bind(pos=lay, size=lay)
         self.add_widget(pic)
-        self.add_widget(Label(text=name if found else "???", font_size=sp(15), bold=True, size_hint_y=None,
-                              height=dp(20), color=TEXT_LIGHT if found else (0.7, 0.66, 0.6, 1), shorten=True,
-                              text_size=(None, None)))
-        self.add_widget(Label(text=sub if found else "Keşfedilmedi", font_size=sp(12), size_hint_y=None,
-                              height=dp(16), color=SUB if found else (0.6, 0.56, 0.5, 1), markup=True))
+        self.add_widget(fit_label(Label(text=name if found else "???", font_size=sp(15), bold=True, size_hint_y=None,
+                                        height=dp(20), color=TEXT_LIGHT if found else (0.7, 0.66, 0.6, 1),
+                                        halign="center", valign="middle"), 0.55))
+        self.add_widget(fit_label(Label(text=sub if found else "Keşfedilmedi", font_size=sp(12), size_hint_y=None,
+                                        height=dp(16), color=SUB if found else (0.6, 0.56, 0.5, 1), markup=True,
+                                        halign="center", valign="middle"), 0.55))
 
     def _u(self, *a):
         self._bg.pos, self._bg.size = self.pos, self.size
@@ -362,7 +364,7 @@ class JournalPanel(RefPanel):
         self.bar.padding = (dp(10), dp(4))
         self.bar.add_widget(icon_w(icon, dp(26)))
         col = BoxLayout(orientation="vertical")
-        col.add_widget(lbl(text, 15))
+        col.add_widget(fit_label(lbl(text, 15)))
         if frac is not None:
             col.add_widget(Bar(frac, size_hint_y=None, height=dp(10)))
         self.bar.add_widget(col)
@@ -619,7 +621,7 @@ class JournalPanel(RefPanel):
             return f == "all" or f == "tools" and c == "tool" or f == "weapons" and c in ("weapon", "armor") or \
                 f == "materials" and c in ("resource", "material") or \
                 f == "special" and (ITEMS[i].get("artifact_v5") or c in ("accessory", "potion"))
-        self._bar("trophy", "Koleksiyon: [b]%d / %d[/b] eşya" % (n, len(items)), frac=n / float(len(items)),
+        self._bar("trophy", "[b]%d / %d[/b] eşya" % (n, len(items)), frac=n / float(len(items)),
                   extra=(filt,))
         grid = self._grid(6)
         from game.equipment import RARITY
@@ -705,7 +707,10 @@ class JournalPanel(RefPanel):
                                                (0.24, 0.56, 0.88))), 134, 274, 366, 14)
         put(HCard("4a2a12", "8A582C"), 512, 266, 52, 30)
         put(text_label("%d%%" % pct, halign="center", bold=False), 512, 266, 52, 30, 20)
-        fx = 879
+        chips = ["Tümü"] + list(pref)
+        total = sum(54 + len(n_) * 13 + 30 for n_ in chips) - 10
+        right = 52 + self.bar.width / float(k) - 8 if k and self.bar.width > 50 else 52 + 1146
+        fx = min(879, max(576, right - total))            # süzgeçler şeridin içinde biter
         for key, name, ic in [("all", "Tümü", "grid4")] + [(c, c, {"Keşif": "compass", "Savaş": "sword2",
                                                                     "Üretim": "anvil"}.get(c, "trophy2"))
                                                            for c in pref]:
@@ -759,7 +764,7 @@ class JournalPanel(RefPanel):
             else:
                 txt = "%d%s" % (v, (" " + unit) if unit else "")
             r = Row(height=dp(44))
-            r.add_widget(lbl(nm, 15))
+            r.add_widget(fit_label(lbl(nm, 15)))
             r.add_widget(lbl("[b][color=f0c860]%s[/color][/b]" % txt, 16, halign="right", size_hint_x=0.4))
             grid.add_widget(r)
         self.sv.add_widget(grid)

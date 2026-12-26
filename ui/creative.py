@@ -483,7 +483,7 @@ class CreativePanel(ModalView):
         bp.bind(on_release=lambda *a: self._radius(1))
         # seçim kutuları
         self.opt_btns = {}
-        plants = tuple((kk, kk.replace("_", " ").title()) for kk in CR.NATURE_KINDS[:14])
+        plants = tuple((kk, CR.nature_name(kk)) for kk in CR.NATURE_KINDS[:14])
         for n, (title, icon, items, keyname) in enumerate((("Boya / doldur zemini", "palette", CR.PAINT_TILES, "paint"),
                                                            ("Biyom", "globe", CR.PAINT_BIOMES, "biome"),
                                                            ("Bitki", "sprout", plants, "plant"))):

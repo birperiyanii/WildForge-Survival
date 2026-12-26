@@ -33,6 +33,7 @@ from .sprites import ui_path
 from .uicolors import tc
 
 CREAM = (0xFF / 255., 0xF6 / 255., 0xE0 / 255., 1)
+from .theme import ink
 INK = (0x3B / 255., 0x1E / 255., 0x10 / 255., 1)
 DARK = (0x1A / 255., 0x10 / 255., 0x0A / 255., 1)
 WOOD = (0x9C / 255., 0x5A / 255., 0x2B / 255., 1)
@@ -359,20 +360,20 @@ class SliderArea(FloatLayout):
         names = (("r", "Kırmızı", "K"), ("g", "Yeşil", "Y"), ("b", "Mavi", "M"))
         for i, (k, nm, sh) in enumerate(names):
             top = 1 - 0.06 - i * 0.2
-            lb = Label(text=nm, bold=True, color=INK, halign="left", valign="middle", size_hint=(0.26, 0.11),
+            lb = Label(text=nm, bold=True, color=ink(INK), halign="left", valign="middle", size_hint=(0.26, 0.11),
                        pos_hint={"x": 0.0, "top": top})
             lb.bind(size=lambda w, s: setattr(w, "text_size", s))
             self.add_widget(lb)
             bar = GradientBar(picker, k, size_hint=(0.45, 0.11), pos_hint={"x": 0.26, "top": top})
             self.add_widget(bar)
-            hd = Label(text=sh, bold=True, color=INK, size_hint=(0.07, 0.11), pos_hint={"x": 0.72, "top": top})
+            hd = Label(text=sh, bold=True, color=ink(INK), size_hint=(0.07, 0.11), pos_hint={"x": 0.72, "top": top})
             self.add_widget(hd)
             ti = self._num(size_hint=(0.2, 0.11), pos_hint={"x": 0.8, "top": top})
             ti.bind(size=self._pad, on_text_validate=lambda w, kk=k: self._num_set(kk, w),
                     focus=lambda w, f, kk=k: (not f) and self._num_set(kk, w))
             self.add_widget(ti)
             self.rows.append((k, bar, ti, lb, hd))
-        self.hex_lbl = lb = Label(text="HEX", bold=True, color=INK, halign="left", valign="middle", size_hint=(0.2, 0.12),
+        self.hex_lbl = lb = Label(text="HEX", bold=True, color=ink(INK), halign="left", valign="middle", size_hint=(0.2, 0.12),
                    pos_hint={"x": 0.0, "top": 0.33})
         lb.bind(size=lambda w, s: setattr(w, "text_size", s))
         self.add_widget(lb)
@@ -383,9 +384,9 @@ class SliderArea(FloatLayout):
         self.bind(size=self._fs)
 
     def _num(self, numeric=True, **kw):
-        ti = TextInput(multiline=False, halign="center", foreground_color=INK,
+        ti = TextInput(multiline=False, halign="center", foreground_color=ink(INK),
                        background_normal=ui_path("ui_parch_inset"), background_active=ui_path("ui_parch_inset"),
-                       border=(6, 6, 6, 6), cursor_color=INK, write_tab=False,
+                       border=(6, 6, 6, 6), cursor_color=ink(INK), write_tab=False,
                        input_filter="int" if numeric else None, **kw)
         return ti
 
@@ -403,7 +404,8 @@ class SliderArea(FloatLayout):
 
     @staticmethod
     def _pad(ti, *a):
-        ti.padding = (dp(4), max(0, (ti.height - ti.font_size * 1.25) / 2.0))
+        ti.padding = (dp(4), max(0, (ti.height - max(ti.line_height, ti.font_size * 1.25)) / 2.0))
+        ti.scroll_y = 0                       # ilk (küçük) kutudan kalan kaydırma payı yazıyı üstten kesiyordu
 
     def _num_set(self, k, w):
         try:
@@ -432,6 +434,8 @@ class SliderArea(FloatLayout):
 
 
 class PreviewBox(Widget):
+    _wf_own_colors = True                 # tema kutu boyaması bu rengi (ör. koyu saç) griye çeviriyordu
+
     def __init__(self, picker, **kw):
         super().__init__(**kw)
         self.picker = picker
@@ -549,11 +553,11 @@ class SwatchGrid(Widget):
 class OpacityRow(FloatLayout):
     def __init__(self, picker, **kw):
         super().__init__(**kw)
-        self.lbl = Label(text="OPAKLIK", bold=True, color=INK, halign="left", valign="middle",
+        self.lbl = Label(text="OPAKLIK", bold=True, color=ink(INK), halign="left", valign="middle",
                          size_hint=(0.2, 1), pos_hint={"x": 0, "y": 0})
         self.lbl.bind(size=lambda w, s: setattr(w, "text_size", s))
         self.bar = GradientBar(picker, "a", size_hint=(0.62, 0.8), pos_hint={"x": 0.2, "center_y": 0.5})
-        self.pct = Label(text="100%", bold=True, color=INK, halign="right", valign="middle",
+        self.pct = Label(text="100%", bold=True, color=ink(INK), halign="right", valign="middle",
                          size_hint=(0.16, 1), pos_hint={"right": 1, "y": 0})
         self.pct.bind(size=lambda w, s: setattr(w, "text_size", s))
         for w in (self.lbl, self.bar, self.pct):

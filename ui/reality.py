@@ -34,7 +34,8 @@ class RealityPanel(SidePanel):
         g = self.game
         if key == "spawn":
             cs = getattr(g, "custom_spawn", None)
-            where = "X %d, Y %d" % (int(cs[0] // TILE), -int(cs[1] // TILE)) if cs else "Dünyanın başlangıç noktası"
+            st = getattr(g, "surface", g.world).spawn_tile       # ekrandaki konumla aynı sayı
+            where = "X %d, Y %d" % (int(cs[0] // TILE) - st[0], int(cs[1] // TILE) - st[1]) if cs else "Dünyanın başlangıç noktası"
             add(note("Şu anki doğma noktası: [b]%s[/b]%s" % (where, " (yatağın önce gelir)" if g.spawn_bed else "")))
             add(self._btns([("flag", "Doğma noktasını buraya taşı", g.reality_set_spawn, False)], cols=1))
         elif key == "tp":

@@ -117,10 +117,33 @@ def tcf(rgba):
     return tuple(rgba) if len(rgba) > 3 else (rgba[0], rgba[1], rgba[2], 1.0)
 
 
+_LIVE = []          # [(Color, özgün bileşenler)]: tema değişince açık ekrandaki renkler yeniden hesaplanır
+
+
+def retint():
+    """Ekranda duran çerçeve renklerini seçili temaya çevirir."""
+    keep = []
+    for ref, args in _LIVE:
+        c = ref()
+        if c is not None:
+            c.rgba = tcf(args)
+            keep.append((ref, args))
+    _LIVE[:] = keep
+
+
 def ThemedColor(*args, **kw):
     """kivy Color yerine kullanılır (modülde `from ui.uicolors import ThemedColor as Color`): çerçeve ailesindeki
     renkler seçili arayüz temasına uyar."""
     from kivy.graphics import Color as _C
     if len(args) in (3, 4) and not kw and all(isinstance(a, (int, float)) for a in args):
-        return _C(*tcf(args))
+        c = _C(*tcf(args))
+        if is_frame_color(args):
+            import weakref
+            try:
+                _LIVE.append((weakref.ref(c), args))
+            except TypeError:
+                pass
+            if len(_LIVE) > 4000:
+                _LIVE[:] = [x for x in _LIVE if x[0]() is not None]
+        return c
     return _C(*args, **kw)

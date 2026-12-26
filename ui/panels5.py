@@ -31,6 +31,7 @@ from .sprites import ui_path
 from .uicolors import tc
 
 CREAM = (0xF6 / 255., 0xEB / 255., 0xD7 / 255., 1)
+from .theme import ink
 INK = (0x3B / 255., 0x23 / 255., 0x11 / 255., 1)
 GOLD = (0xF5 / 255., 0xD0 / 255., 0x56 / 255., 1)
 COLS = (SKIN_TONES, HAIR_COLORS, EYE_COLORS, CLOTH_COLORS)
@@ -433,7 +434,7 @@ class CharacterPanel(ModalView):
             ws.append(self._mk(self._lbl(label, 15.5, CREAM), 680, y, 170, h))
             vkey = key if opts is not None else ckey
             b1 = self._mk(IB("", "<", kind="wood"), 852, y + 2, 24, h - 4)
-            vb = self._mk(ValueBox(self, vkey, text="", bold=True, font_size=14.5 * k, color=INK,
+            vb = self._mk(ValueBox(self, vkey, text="", bold=True, font_size=14.5 * k, color=ink(INK),
                                    halign="center", valign="middle", shorten=True), 878, y + 2, 148, h - 4)
             vb.bind(size=lambda w, s_: setattr(w, "text_size", s_))
             _skin(vb, "ui_parch_inset", 6)
@@ -463,7 +464,7 @@ class CharacterPanel(ModalView):
         self.place(Image(source=ui_path("ui_ic_chest"), allow_stretch=True), 552, 620, 24, 24)
         self.place(self._lbl("Başlangıç Eşyası", 16, CREAM), 582, 618, 232, 28)
         b1 = self.place(IB("", "<", kind="wood"), 852, 619, 24, 26)
-        vb = self.place(ValueBox(self, "start_item", text="", bold=True, font_size=14.5 * k, color=INK,
+        vb = self.place(ValueBox(self, "start_item", text="", bold=True, font_size=14.5 * k, color=ink(INK),
                                  halign="center", valign="middle", shorten=True), 878, 619, 148, 26)
         vb.bind(size=lambda w, s_: setattr(w, "text_size", s_))
         _skin(vb, "ui_parch_inset", 6)
@@ -499,7 +500,8 @@ class CharacterPanel(ModalView):
 
     def _lbl(self, text, fs, color, halign="left"):
         l = Label(text=text, markup=True, bold=True, font_size=fs * self.k, color=color, halign=halign,
-                  valign="middle", outline_width=1 if color != INK else 0, outline_color=(0.15, 0.07, 0.02, 1))
+                  valign="middle", outline_width=1 if tuple(color) != tuple(ink(INK)) else 0,
+                  outline_color=(0.15, 0.07, 0.02, 1))
         l.bind(size=lambda w, s_: setattr(w, "text_size", s_))
         return l
 

@@ -263,7 +263,7 @@ class MenuScreen(Screen):
                            size_hint=(None, None))
             if text == "Market":                          # v1.0.0.3.8 (kullanıcı): işlev atanana kadar pasif
                 b.disabled = True
-                b.opacity = 0.5
+                b.opacity = 0.8                         # 0.5 iken yazısı çimenin üstünde okunmuyordu
             else:
                 b.bind(on_release=fn)
             self._put(b, rect)
@@ -273,9 +273,10 @@ class MenuScreen(Screen):
         self.btn_history = MenuButton("scroll", t("Sürüm Geçmişi"), "wood", size_hint=(None, None))
         self.btn_history.bind(on_release=lambda *a: self._history())
         self._put(self.btn_history, (1016, 722, 240, 62))
-        self.ver = Label(text="Sürüm %s" % C.VERSION_LABEL, color=(0.85, 0.87, 0.78, 0.9), bold=True,
-                         halign="right", valign="middle", size_hint=(None, None), outline_width=1,
-                         outline_color=(0.1, 0.1, 0.05, 0.6))
+        self.ver = Label(text="Sürüm %s" % C.VERSION_LABEL, color=(1, 0.96, 0.86, 1), bold=True,
+                         halign="right", valign="middle", size_hint=(None, None), outline_width=2,
+                         outline_color=(0.1, 0.08, 0.04, 1))
+        self.ver._wf_keep = True                      # zemin çimen: açık yazı + koyu dış hat her temada okunur
         self._put(self.ver, (1000, 14, 260, 26), 15)
         root.bind(pos=self._fit, size=self._fit)
 
@@ -628,6 +629,11 @@ class EnterScreen(Screen):
                 refresh_input(w)
             elif isinstance(w, Label) and fs and getattr(w, "_wrap", False):
                 w.font_size = fs * k * ts
+                w.text_size = (w.width, None)
+                w.texture_update()
+                while w.texture_size[1] > w.height > 0 and w.font_size > fs * k * ts * 0.7:
+                    w.font_size *= 0.95                       # uzun açıklama + uyarı kutuya sığsın
+                    w.texture_update()
                 w.text_size = w.size
             elif isinstance(w, Label) and fs:
                 w.font_size = fs * k * ts
@@ -683,13 +689,13 @@ class EnterScreen(Screen):
         from game.modes import MODE_INFO
         from ui.panels6 import summary
         info = MODE_INFO.get(m, {})
-        warn = "  [color=ff9a88][size=%d]%s[/size][/color]" % (int(18 * self.k * _ts()), info["warn"]) \
-            if info.get("warn") else ""
-        self.desc_title.text = "%s%s" % (MODES[m]["name"], warn)
+        warn = "\n[color=ff9a88]%s[/color]" % info["warn"] if info.get("warn") else ""
+        self.desc_title.text = MODES[m]["name"]
         sm_ = summary(getattr(self, "options", {}))
         self.mode_desc.text = "%s\n[b]Zorluk:[/b] %s  ·  [b]Ölüm:[/b] %s%s" % (
             MODES[m]["desc"], info.get("difficulty", ""), info.get("death", ""),
-            "" if sm_ == "Varsayılan ayarlar" else "\n[color=a8d0f0]%s[/color]" % sm_)
+            warn + ("" if sm_ == "Varsayılan ayarlar" else "\n[color=a8d0f0]%s[/color]" % sm_))
+        self._fit()
         if ask and m == "custom":
             self._custom()
 
@@ -929,8 +935,15 @@ class AboutScreen(Screen):
             "Kullan: seçili eşyayı ye/iç/yerleştir  ·  Üret: üretim  ·  Kaçın / Savun: savaş  ·  "
             "Mini haritaya dokun: büyük harita. Tuşların yerini ve boyutunu Ayarlar > Kontroller'den değiştirebilirsin.\n\n"
             "[b][color=f0c860]Emeği geçenler[/color][/b]\n"
-            "Oyun kodu, pixel art ve sesler projeye özel üretildi. Kivy ile geliştirildi.\n"
-            "Yazı tipleri: Bitter ve Fira Sans (SIL Open Font License 1.1).%s") % (
+            "Oyun kodu ile çizimlerin ve seslerin çoğu projeye özel üretildi. Kivy ile geliştirildi.\n"
+            "Yazı tipleri: Bitter ve Fira Sans (SIL Open Font License 1.1).\n"
+            "[b]Kullanılan paketler[/b] (oyuna uyarlandı, bazı parçaları değiştirildi):\n"
+            "• [b]Icons Essential[/b], Crusenho: arayüz ikonları. crusenho.itch.io, lisansı CC BY 4.0 "
+            "(creativecommons.org/licenses/by/4.0)\n"
+            "• [b]16x16 Icon Pack[/b], Omar Ibrahem: eşya ikonları. omar-ibrahem.itch.io\n"
+            "• [b]RPG UI pack[/b], Franuka: Fantezi arayüzü. franuka.itch.io\n"
+            "• [b]Pixel-RPG Animated HUD[/b], Snoblin: Fantezi göstergeleri\n"
+            "• [b]Cozy UI Sounds[/b], Spaceyyy: arayüz sesleri%s") % (
             C.VERSION_LABEL, "\n".join("• [b]%s[/b]: %s" % (MODES[m]["name"], MODES[m]["desc"]) for m in MODE_ORDER),
             crash)
 

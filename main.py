@@ -1529,7 +1529,7 @@ class GameScreen(Screen):
 
 
 # ====================================================================== UYGULAMA
-DEFAULT_SETTINGS = {"texture_pack": "yenitarz", "ui_theme37": "klasik", "ui_mode37": "klasik", "bar_style": 3, "cond_min": False, "ui_sounds": True, "look_v1036": False, "volume": 0.6, "sound_on": True, "sfx_combat": True, "quality": "medium", "brightness": 1.0,
+DEFAULT_SETTINGS = {"texture_pack": "yenitarz", "button_mode": "single", "ui_theme37": "klasik", "ui_mode37": "klasik", "bar_style": 3, "cond_min": False, "ui_sounds": True, "look_v1036": False, "volume": 0.6, "sound_on": True, "sfx_combat": True, "quality": "medium", "brightness": 1.0,
                     "fov": 1.0, "show_fps": False, "show_coords": True, "event_msgs": True, "left_handed": False, "button_scale": 1.0,
                     "layout": None, "player_name": "", "big_buttons": False, "hud_hidden": [],
                     "ui_scale": 1.0, "text_scale": 1.0,
@@ -1832,10 +1832,16 @@ class WildForgeApp(App):
             gs_._inv_version = -1
         if key in ("ui_theme37", "ui_mode37"):          # v1.0.0.3.7: ekranlar yeni tema/modla yeniden kurulur
             from ui.sprites import set_ui_theme37, ui_theme
+            from ui.theme import theme_state, retheme
+            old_ = theme_state(self.sprites)
             if set_ui_theme37(self.settings.get("ui_theme37", "klasik"),
                               self.settings.get("ui_mode37", "klasik")) != getattr(self, "_theme_built", "klasik"):
                 self._theme_built = ui_theme()
                 self.sprites.reload_ui()
+                retheme(self.game_screen, old_, self.sprites)    # 1.0.0.4: oyun ekranı da hemen yeni temaya geçer
+                for w_ in list(vars(self.game_screen).values()):     # o an kapalı duran parçalar (inşa çubuğu)
+                    if isinstance(w_, Widget) and w_.parent is None and w_ is not self.game_screen:
+                        retheme(w_, old_, self.sprites)
                 Clock.schedule_once(lambda dt: self._rescale_now(), 0)
         if key == "safe_area":
             self.apply_safe_area()

@@ -1086,6 +1086,13 @@ class Tester(main.WildForgeApp):
         yield from self.T(sp_.tab_btns["kbm"])
         yield 0.5
         self.ok("Ayarlar > Klavye: çanta tuşları görünür", "bag_drop_all" in sp_.key_btns)
+        w_ = sp_.key_btns["bag_drop_all"]
+        while w_ is not None and not hasattr(w_, "scroll_to") and w_.parent is not w_:
+            w_ = w_.parent                                   # çanta tuşları görünsün
+        if w_ is not None and hasattr(w_, "scroll_to"):
+            w_.scroll_to(list(sp_.key_btns.values())[-1], padding=10, animate=False)
+        yield 0.5
+        Window.screenshot(name=os.path.join(OUT, "v1040_tuslar%s.png" % TAG))
         yield from self.T(sp_.key_btns["bag_drop_all"])
         yield 0.3
         self.key("lshift" if "lshift" in main.Keyboard.keycodes else "shift", up=False)
@@ -1094,13 +1101,6 @@ class Tester(main.WildForgeApp):
         from ui.inputmap import bindings
         self.ok("Ayarlar: Hepsini Bırak = Shift + H", bindings(self.settings)["bag_drop_all"] == "shift+h" and
                 "Shift + H" in sp_.key_btns["bag_drop_all"].text)
-        w_ = sp_.key_btns["bag_drop_all"]
-        while w_ is not None and not hasattr(w_, "scroll_to") and w_.parent is not w_:
-            w_ = w_.parent                                   # çanta tuşları görünsün
-        if w_ is not None and hasattr(w_, "scroll_to"):
-            w_.scroll_to(list(sp_.key_btns.values())[-1], padding=10, animate=False)
-        yield 0.5
-        Window.screenshot(name=os.path.join(OUT, "v1040_tuslar%s.png" % TAG))
         self.set_setting("keybinds", {})
         sp_.dismiss()
         yield 0.5

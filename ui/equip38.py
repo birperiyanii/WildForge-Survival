@@ -14,13 +14,33 @@ from kivy.uix.image import Image
 from kivy.uix.label import Label
 from kivy.uix.modalview import ModalView
 from kivy.uix.scrollview import ScrollView
+from kivy.uix.widget import Widget
 
 from game.items import ITEMS
 from .hud import SlotView, flat_button
 from .panels import BasePanel
 
-GOLD_TXT = (0.42, 0.3, 0.12, 1)
+from .theme import GOLD as GOLD_TXT                       # başlık temanın kendi başlık rengi
 LABEL = (0.92, 0.84, 0.66, 1)
+
+
+class LookView(Widget):
+    """Oyuncunun kendi karakteri: ten, saç, göz, kıyafet ve şapka seçimleriyle (Karakter ekranındaki çizim)."""
+
+    def __init__(self, screen, **kw):
+        super().__init__(**kw)
+        self.screen = screen
+        self.bind(pos=self.redraw, size=self.redraw)
+
+    def redraw(self, *a):
+        from .panels5 import draw_look
+        self.canvas.clear()
+        s = min(self.width / 16.0, self.height / 24.0)
+        if s <= 0:
+            return
+        s = max(1, int(s)) if s >= 1 else s
+        draw_look(self.canvas, self.screen.sprites, self.screen.game.look, "down",
+                  round(self.center_x - 8 * s), round(self.center_y - 12 * s), s)
 
 
 class EquipmentWindow(BasePanel):
@@ -70,9 +90,7 @@ class EquipmentWindow(BasePanel):
             put(Label(text=SLOT_NAMES.get(k, ""), color=LABEL, halign="center", valign="middle", shorten=True,
                       shorten_from="right"), (self.X0 + c * self.PITCH - 6, y + self.SLOT + 2, self.SLOT + 12, 20), 13)
             self.slots[k] = sv
-        self.preview = put(Image(texture=screen.sprites.tex.get("player_down_0"), fit_mode="contain"),
-                           (420, 62, 220, 168))
-        self.preview.texture and setattr(self.preview.texture, "mag_filter", "nearest")
+        self.preview = put(LookView(screen), (420, 62, 220, 168))          # 1.0.0.4: oyuncunun kendi görünümü
         self.stat_lbls = []
         for j in range(8):
             a = put(Label(text="", color=LABEL, halign="left", valign="middle", bold=True), (402, 238 + j * 29, 140, 26), 14)
@@ -157,9 +175,13 @@ class EquipmentWindow(BasePanel):
             g.equip(cands[0], k)
             self.refresh()
             return
-        m = ModalView(size_hint=(0.42, 0.6), auto_dismiss=True)
-        box = BoxLayout(orientation="vertical", padding=dp(10), spacing=dp(6))
-        box.add_widget(Label(text="Ne kuşanılsın?", bold=True, font_size=sp(18), size_hint_y=None, height=dp(30)))
+        from .hud import PANEL_BORDER
+        from .sidepanel import title_row
+        from .sprites import ui_path
+        m = ModalView(size_hint=(0.42, 0.6), auto_dismiss=True, background=ui_path("ui_panel_wood"),
+                      border=PANEL_BORDER, background_color=(1, 1, 1, 1), overlay_color=(0, 0, 0, 0.45))
+        box = BoxLayout(orientation="vertical", padding=(dp(18), dp(12), dp(18), dp(14)), spacing=dp(6))
+        box.add_widget(title_row("Ne kuşanılsın?", m.dismiss, 18))
         sv = ScrollView()
         gl = GridLayout(cols=1, spacing=dp(4), size_hint_y=None)
         gl.bind(minimum_height=gl.setter("height"))

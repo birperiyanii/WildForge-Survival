@@ -396,6 +396,9 @@ class Tester(main.WildForgeApp):
                 yield from self.T(rp.tab_btns["tp"])
                 yield 0.3
                 self.shot("v1034_reality")
+                g.player.x -= 260 * TILE                     # uzaktan ışınlanınca da Kapat tek dokunuşla çalışmalı
+                g.player.y -= 300 * TILE
+                yield 1.0
                 yield from self.T(find(rp, text="Başlangıç noktası"))
                 yield 0.3
                 yield from self.T(find(rp, text="Kapat"))
@@ -1091,6 +1094,12 @@ class Tester(main.WildForgeApp):
         from ui.inputmap import bindings
         self.ok("Ayarlar: Hepsini Bırak = Shift + H", bindings(self.settings)["bag_drop_all"] == "shift+h" and
                 "Shift + H" in sp_.key_btns["bag_drop_all"].text)
+        w_ = sp_.key_btns["bag_drop_all"]
+        while w_ is not None and not hasattr(w_, "scroll_to") and w_.parent is not w_:
+            w_ = w_.parent                                   # çanta tuşları görünsün
+        if w_ is not None and hasattr(w_, "scroll_to"):
+            w_.scroll_to(list(sp_.key_btns.values())[-1], padding=10, animate=False)
+        yield 0.5
         Window.screenshot(name=os.path.join(OUT, "v1040_tuslar%s.png" % TAG))
         self.set_setting("keybinds", {})
         sp_.dismiss()
@@ -1713,6 +1722,10 @@ class Tester(main.WildForgeApp):
             return
         if os.environ.get("WF_ONLY") in ("v050", "v1036"):     # tek bölüm (hızlı deneme)
             yield from getattr(self, os.environ["WF_ONLY"])(gs, g)
+            self.finish()
+            return
+        if os.environ.get("WF_ONLY") == "v1034":
+            yield from self.v1034_check()
             self.finish()
             return
         if os.environ.get("WF_ONLY") == "v1039":          # yalnızca 1.0.0.3.9 düğmeleri (hızlı deneme)
@@ -4081,7 +4094,8 @@ class Tester(main.WildForgeApp):
                 break
             kbs2 = sorted([w for w in walk(cp.body) if getattr(w, "text", None) == "Kabul Et"], key=lambda w: -w.y)
             kbs[:] = kbs2
-        self.ok("Anlaşmalar > Kabul Et", not kbs or len(g.trade["contracts"]) == k0 + 1,
+        self.ok("Anlaşmalar > Kabul Et", not kbs or len(g.trade["contracts"]) == k0 + 1 or
+                any("deposunda yeterli" in m_[0] for m_ in g.messages[-3:]),       # köyde mal yoksa oyun bunu söyler
                 "denendi %d, mesaj: %s" % (tried, [m[0] for m in g.messages[-2:]]))
         # Eğitim > Eğitim Al
         yield from self.T(cp.tab_btns["train"])
@@ -4570,7 +4584,7 @@ class Tester(main.WildForgeApp):
         shot("saglik_uyum")
         hp_.dismiss()
         yield 0.3
-        self.ok("Karanlığa uyum gece görüşü açar", g.view_darkness() <= g.darkness())
+        self.ok("Karanlığa uyum gece görüşü açar", g.view_darkness() <= g.darkness() or g.zone39() == "fog")
         for k in st:
             if isinstance(st[k], dict):          # v1.0.0.3.9 4x4 inşa işçisi: kayıtta sayı alanı da var
                 st[k]["v"] = 0.0

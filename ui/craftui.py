@@ -277,8 +277,10 @@ class CraftBrowser(BoxLayout):
         self._dt = dt
         self.d_icon = Image(size_hint_x=None, width=dp(40), fit_mode="contain")
         dt.add_widget(self.d_icon)
+        self._title_fs = sp(16)
         self.d_title = Label(markup=True, font_size=sp(16), color=TEXT_LIGHT, halign="left", valign="middle")
-        self.d_title.bind(size=lambda l, s_: setattr(l, "text_size", s_))
+        self.d_title.bind(size=lambda l, s_: setattr(l, "text_size", (s_[0], None)))
+        self.d_title.bind(texture_size=self._fit_title)      # uzun ad üç satıra taşınca ilk satırı kesiliyordu
         dt.add_widget(self.d_title)
         dbox.add_widget(dt)
         self.d_desc = Label(markup=True, font_size=sp(13), color=(0.86, 0.8, 0.68, 1), halign="left",
@@ -320,6 +322,10 @@ class CraftBrowser(BoxLayout):
         self.rows = {}
         self.refresh()
 
+    def _fit_title(self, l, ts):
+        if l.height > 1 and ts[1] > l.height * 1.08 and l.font_size > sp(9):
+            l.font_size = max(sp(9), l.font_size * 0.88)
+
     # ------------------------------------------------------------------
     def apply_scale(self, k):
         """Çantadaki tasarım ölçüsü (görsel 1, 463×468 piksel): arama 44, boşluk 18, sekmeler 72, liste 230 +
@@ -344,7 +350,7 @@ class CraftBrowser(BoxLayout):
         self._dbox.padding = (12 * k, 10 * k)
         self._dt.height = 52 * k
         self.d_icon.width = 44 * k
-        self.d_title.font_size = 19 * k
+        self.d_title.font_size = self._title_fs = 19 * k
         self.d_desc.font_size = 15 * k
         self.d_desc.height = 52 * k
         self.d_desc.padding = (4 * k, 0)
@@ -455,6 +461,7 @@ class CraftBrowser(BoxLayout):
         st = self.status_of(r["id"])
         self.d_icon.texture = self.sprites.icon(r["out"])
         self.d_icon.opacity = 1
+        self.d_title.font_size = getattr(self, "_title_fs", self.d_title.font_size)
         self.d_title.text = "[b]%s[/b]\n[color=d8ccb0]%dx[/color]" % (info["name"], r["n"])
         self.d_desc.text = info.get("desc", "")[:110]
         for it, n in r["needs"].items():

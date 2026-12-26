@@ -21,6 +21,22 @@ DODGE_DIST = 96.0
 CRIT_MULT = 1.8
 
 
+BUFF_NAMES = {"dmg": "Güç", "def": "Demir Deri", "res_cold": "Sıcaklık", "res_heat": "Serinlik",
+              "res_poison": "Panzehir", "light": "Görüş", "stamina_regen": "Enerji", "move": "Hız",
+              "mana_regen": "Mana", "stam_eff": "Dayanıklılık", "spell_power": "Büyü Gücü", "guard_buff": "Savunma",
+              "res_all": "Direnç", "res_fire": "Ateş Direnci", "res_ice": "Buz Direnci",
+              "res_lightning": "Yıldırım Direnci", "res_dark": "Karanlık Direnci"}
+
+
+def buff_name(k):
+    """Ekranda yazılan etki adı; tabloda yoksa etkiyi veren iksirin adı (kod adı hiç görünmez)."""
+    n = BUFF_NAMES.get(k)
+    if n is None:
+        n = next((p["name"] for p in POTIONS.values() if p.get("buff") and p["buff"][0] == k), "Etki")
+        n = BUFF_NAMES[k] = n[:-6] if n.endswith(" İksir") else n
+    return n
+
+
 class CombatMixin:
     # ================================================================ kurulum / kayıt
     def _init_combat(self, data=None):

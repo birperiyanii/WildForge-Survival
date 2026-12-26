@@ -301,6 +301,17 @@ class Fixes(unittest.TestCase):
                 g.interact()
         self.assertTrue(g.depth == 2 or g.terrain().h(x + 1, y) < -3)
 
+    def test_every_buff_has_a_name_on_screen(self):
+        from game.combat import BUFF_NAMES, buff_name
+        from game.equipment import POTIONS
+        from game.items import ITEMS
+        for d in list(POTIONS.values()) + list(ITEMS.values()):
+            if d.get("buff"):
+                k = d["buff"][0]
+                self.assertNotIn("_", buff_name(k))
+                self.assertNotEqual(buff_name(k), "Etki", k)
+        self.assertTrue(BUFF_NAMES)
+
     def test_powder_and_villages_do_not_loop(self):
         from game.world import World
         w = World(1, only_biome="snowy_forest") if "only_biome" in World.__init__.__code__.co_varnames else World(1)

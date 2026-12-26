@@ -1268,10 +1268,9 @@ class GameScreen(Screen):
             tags.append("[color=ffd27a]%s · Sv %d[/color]" % (vl_["v"]["name"], vs_["level"]))
         if g.blocking:
             tags.append("Savunuyor")
+        from game.combat import buff_name
         for k, v in g.buffs.items():
-            tags.append("[color=c0a0ff]%s %ds[/color]" % ({"dmg": "Güç", "def": "Demir Deri", "res_cold": "Sıcaklık",
-                                                           "res_heat": "Serinlik", "res_poison": "Panzehir",
-                                                           "light": "Görüş", "stamina_regen": "Enerji"}.get(k, k), v[1]))
+            tags.append("[color=c0a0ff]%s %ds[/color]" % (buff_name(k), v[1]))
         boss = next((b for b in g.bosses if b.alive), None)
         if boss:
             from game.bosses import BOSSES
@@ -1372,9 +1371,8 @@ class GameScreen(Screen):
             cb(name)
             return True
         self.keys.add(name)
-        now = time.time()                                  # 1.0.0.4: basılı tutulan tuşun tekrarı yeni basış sayılmaz
-        rep = now - self._kd_t.get(name, -9.0) < 1.0
-        self._kd_t[name] = now
+        rep = name in self._kd_t                           # 1.0.0.4: basılı tutulan tuşun tekrarı yeni basış sayılmaz
+        self._kd_t[name] = key                             # (süreye bakılmaz: takılan karede tekrar geç gelebilir)
         if isinstance(self.panel, InventoryPanel):
             return self._bag_key(name, rep, mods)
         if self.panel is None and self.game:
@@ -1454,7 +1452,9 @@ class GameScreen(Screen):
 
     def _kup(self, win, key, *a):
         self.keys.discard(KEYNAMES.get(key, ""))
-        self._kd_t.pop(KEYNAMES.get(key, ""), None)
+        for n in [n for n, k in self._kd_t.items() if k == key]:     # "ı" gibi adı değişen tuşlar da bırakılır
+            self._kd_t.pop(n)
+            self.keys.discard(n)
         return False
 
     # ------------------------------------------------------------ kayıt

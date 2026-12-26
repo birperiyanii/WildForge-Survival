@@ -194,7 +194,7 @@ class CraftPanel(RefPanel):
         b._dbox.padding = (12 * k, 10 * k)
         b._dt.height = 56 * k
         b.d_icon.width = 46 * k
-        b.d_title.font_size = 21 * k
+        b.d_title.font_size = b._title_fs = 21 * k
         b.d_desc.font_size = 16 * k
         b.d_desc.height = 70 * k
         b.d_text.font_size = 15 * k

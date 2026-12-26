@@ -127,7 +127,7 @@ class AccessPanel(ModalView):
         self.code_btns = {}
         self.note = Label(text="", color=(1, 0.6, 0.53, 1), font_size=sp(13), size_hint_y=None, height=0)
         if tab == "open":
-            c.add_widget(wrap(state + "Açık dünyaya bugünkü gibi girilir: istek sana gelir ya da onay otomatikse "
+            c.add_widget(wrap(state + "Katılmak isteyenin isteği sana gelir ya da onay otomatikse "
                               "hemen kabul edilir.", 14))
             if now != "open":
                 self.btn_open = self._btn("door", "Dünyayı Aç", lambda: self._set("open"))

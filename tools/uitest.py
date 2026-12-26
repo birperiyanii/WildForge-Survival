@@ -401,8 +401,11 @@ class Tester(main.WildForgeApp):
                 yield 1.0
                 yield from self.T(find(rp, text="Başlangıç noktası"))
                 yield 0.3
-                yield from self.T(find(rp, text="Kapat"))
-                yield 0.5
+                yield from self.T(find(rp, text="Kapat"))     # tek dokunuş; yavaş makinede kareyi bekler
+                for _ in range(12):
+                    yield 0.3
+                    if modal() is None:
+                        break
                 self.ok("Gerçekliği Değiştir > Kapat", modal() is None)
         g.options["keep_inventory"] = ki0
         g.options["corpse_recover"] = cr0
@@ -2992,8 +2995,11 @@ class Tester(main.WildForgeApp):
             rid = next((r["id"] for _, _, r, st in br.recipes() if "Sebze Çorbası" in _IT[r["out"]]["name"]), None)
             btn = None
             if rid is not None and rid in br.rows:
-                yield from self.T(br.rows[rid])
-                yield 0.3
+                yield from self.T(br.rows[rid])               # tek dokunuş; yavaş makinede kareyi bekler
+                for _ in range(8):
+                    yield 0.3
+                    if br.sel == rid:
+                        break
                 btn = br.btn_make if br.sel == rid else None
             self.ok("Ocakta 'Sebze Çorbası' tarifi var ve üretilebilir", btn is not None and not btn.disabled,
                     "rid=%s satır=%s seçili=%s envanter=%s" % (rid, rid in br.rows if rid else None, br.sel,

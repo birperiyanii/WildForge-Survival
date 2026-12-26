@@ -885,13 +885,8 @@ class Game(ActorMixin, CombatV110, CombatMixin, BossMixin, UndergroundMixin, Pet
         # v0.4.0: önündeki NPC ile konuş, evcil hayvanınla etkileşime geç
         if getattr(self, "is_guest_turn", False):   # v1.0.0.3.5: misafir de köylüyle selamlaşır
             npc = self.npc_in_front()
-            if npc is not None and hasattr(self, "talk"):
-                try:
-                    text, _o = self.talk(npc, "greet")
-                except Exception:
-                    text = ""
-                if text:
-                    self.msg("%s: %s" % (npc.name, str(text).split("\n")[0][:90]), 4.0)
+            if npc is not None:                     # 1.0.0.4.1: misafirde de konuşma penceresi açılır
+                self.ui_request = ("talk", npc.id)
                 p.action_cd = 0.6
                 return
         if not getattr(self, "is_guest_turn", False):
@@ -2670,3 +2665,6 @@ _install_v1039(Game)
 # 1.0.0.4: Yirmi Dört Diyar (game/v1040)
 from .v1040 import install as _install_v1040  # noqa: E402
 _install_v1040(Game)
+# 1.0.0.4.1: Karanlık Derinlikler (game/v1041)
+from .v1041 import install as _install_v1041  # noqa: E402
+_install_v1041(Game)

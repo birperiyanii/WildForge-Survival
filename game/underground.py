@@ -341,8 +341,9 @@ class _CaveLayerBase(World):
                                           SECRET_WALL):
                     self.set_tile(x, y, ground)
                 o = self.obj_at(x, y)
-                if o and o["kind"] not in ("cave_up",):
-                    self.remove_object(o)
+                if o and o["kind"] not in ("cave_up",) and (o["id"].startswith("g:") or (x, y) == (tx, ty)
+                                                            and o["kind"] != "cargo_platform"):
+                    self.remove_object(o)               # 1.0.0.4.1: çevredeki oyuncu yapıları (sandık vb.) silinmez
 
     def find_kind_near(self, kind, tx, ty, r=3):
         for y in range(ty - r, ty + r + 1):

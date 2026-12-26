@@ -86,7 +86,9 @@ class ClientGame(Client40Mixin, ClientV110Mixin, Game):
             self.time -= 1.0
         if not self.dead:
             self._run_req = run
-            if self.dodge_t > 0:                       # kaçınma tahmini
+            if self.ride:                              # 1.0.0.4.1: maden arabası
+                self.ride_step(dt, mx, my)
+            elif self.dodge_t > 0:                       # kaçınma tahmini
                 self.dodge_t -= dt
                 vx, vy = self._dodge_v
                 nx, ny = p.x + vx * dt, p.y + vy * dt

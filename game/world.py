@@ -1340,7 +1340,7 @@ class World:
     def can_place(self, kind, tx, ty):
         if not self.in_bounds(tx, ty) or self.tile_at(tx, ty) in BLOCKING_TILES:
             return False
-        if kind in ("minecart", "rail_stop"):
+        if kind in ("minecart", "rail_stop", "cargo_wagon"):
             f = self.floor_at(tx, ty)
             return bool(f and f["kind"] == "rail") and (tx, ty) not in self.tile_obj
         if OBJ_SPECS[kind].get("floor"):
@@ -1457,6 +1457,8 @@ class World:
             if obj and obj["kind"] in GLOW_KINDS:
                 # 1.0.0.4: doğa nesnesi olmayan ışıklı yapılar (Işınlanma İstasyonu) NATURE'da yok
                 lr = (NATURE.get(obj["kind"]) or OBJ_SPECS.get(obj["kind"]) or {}).get("light") or 90
+                if obj["data"].get("on") and obj["kind"].startswith("living_"):      # 1.0.0.4.1: etkin canlı maden
+                    lr = 108.0
                 yield (obj["tx"] + 0.5) * TILE, (obj["ty"] + 0.6) * TILE, lr
 
     # ------------------------------------------------------------ yenilenme

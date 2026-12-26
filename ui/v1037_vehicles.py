@@ -113,16 +113,20 @@ class VehiclePanel(BasePanel):
     Altta ortalı küçük düğmeler: Çantayı Aç, İn, Topla."""
 
     BAG_COLS = 6
+    BTN_W = 108
+    spec = None
     FUEL_FULL = 120.0                   # çubuk: 2 dk ve üstü dolu görünür
 
     def __init__(self, screen, **kw):
         kw.setdefault("size_hint", (None, None))
         super().__init__(screen, **kw)
         g = self.game
-        o = g.veh if g.veh is not None else g.boat_store_obj()
+        o = self._store_obj()
         self.o = o
         self.boat = g.veh is None                 # v1.0.0.3.8: teknenin 3x3 deposu da bu pencereyle açılır
-        if self.boat:
+        if self.spec is not None:                 # 1.0.0.4.1: yük platformu / vagonu (ui/v1041_cargo.py)
+            self.v = self.spec
+        elif self.boat:
             from game.transport import BOATS, BOAT_STORE
             self.v = {"name": BOATS[o["kind"]]["name"], "fuel": False, "store": BOAT_STORE[o["kind"]]}
         else:
@@ -172,10 +176,12 @@ class VehiclePanel(BasePanel):
         bot = BoxLayout(size_hint_y=None, height=dp(34), spacing=dp(10))
         bot.add_widget(Widget())
         btns = (("Çantayı Aç", "wood", self._open_bag), ("İn", "green", self._leave), ("Topla", "red", self._pick))
-        for text, style, fn in (btns[:1] if self.boat else btns):
-            b = flat_button(text, style=style, font_size=sp(13), size_hint_x=None, width=dp(108))
+        self.btns = {}
+        for text, style, fn in self._buttons(btns[:1] if self.boat else btns):
+            b = flat_button(text, style=style, font_size=sp(13), size_hint_x=None, width=dp(self.BTN_W))
             b.bind(on_release=lambda *a, f=fn: f())
             bot.add_widget(b)
+            self.btns[text] = b
         bot.add_widget(Widget())
         self.bot = bot
         rb.add_widget(bot)
@@ -194,6 +200,13 @@ class VehiclePanel(BasePanel):
         self.bind(on_dismiss=lambda *a: Window.unbind(size=self._fit))
         self._fit()
         self.refresh()
+
+    def _store_obj(self):
+        g = self.game
+        return g.veh if g.veh is not None else g.boat_store_obj()
+
+    def _buttons(self, btns):
+        return btns
 
     @staticmethod
     def _cap(text):

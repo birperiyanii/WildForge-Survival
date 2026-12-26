@@ -246,6 +246,9 @@ def target_line(g):
             nd = ORES.get(KIND_ORE.get(k), {}).get("tier", 1)
             if g.best_pickaxe_tier() < nd and not g.rules.get("creative"):
                 return "%s  ·  [color=ff9a88]En az %s gerekli[/color]" % (nm, TIER_NAMES[nd])
+        if nm and spec.get("type") == "living":                   # 1.0.0.4.1: canlı madenin durumu ve kaç kat vereceği
+            from ui.v1041_fx import living_hint
+            return "%s  ·  %s" % (nm, living_hint(g, ob))
         if nm:
             hp = ob.get("hp")
             tool = tool_hint(k, spec)

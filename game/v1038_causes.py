@@ -45,6 +45,8 @@ ROWS = (
     ("cave_in", "Mağara çökmesi", "env"),
     ("trap", "Antik tuzak", "env"),
     ("tnt", "TNT patlaması", "env"),
+    ("hot_zone", "Sıcak bölge", "env"),              # 1.0.0.4.1
+    ("toxic_ore", "Zehirli maden", "env"),
     ("heavy_rock", "Yorgunken ağır kaya taşımak", "other"),
     ("bruise", "Ezilme", "nonlethal"),
     ("trauma", "Travma", "nonlethal"),
@@ -63,6 +65,7 @@ CAUSE_ROW = {
     "Lav yanığı": "lava", "Lavda yanma": "lava", "Boğulma": "drown", "Zehirli su": "poison_water",
     "Kaktüs dikeni": "cactus", "Keskin kristaller": "crystal", "Orman yangını": "wildfire",
     "Mağara çökmesi": "cave_in", "Antik tuzak": "trap", "TNT patlaması": "tnt",
+    "Sıcak bölge": "hot_zone", "Zehirli maden": "toxic_ore",
     "Yorgunken ağır kaya": "heavy_rock", "Açlık": "hunger", "Susuzluk": "thirst",
 }
 

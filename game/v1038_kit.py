@@ -202,7 +202,7 @@ class KitMixin:
             t = spec.get("type")
             if t == "tree" or k in ("tree", "dead_tree", "small_pine", "pine_snow"):
                 return "axe"
-            if t in ("rock", "ore") or k in ("rock", "boulder", "meteor_rock", "coal_rock", "silver_rock") or \
+            if t in ("rock", "ore", "living") or k in ("rock", "boulder", "meteor_rock", "coal_rock", "silver_rock") or \
                     k.startswith("ore_"):
                 return "pickaxe"
             if k.startswith("dig_site"):

@@ -78,6 +78,8 @@ def fuel_value(it):
         return 0.0
     if it == "coal":
         return COAL_FUEL
+    if it == "heat_crystal":                    # 1.0.0.4.1 Köz Kristali: kömürden 3 kat uzun yanar
+        return COAL_FUEL * 3
     if it == "bucket_energy":
         return YELLOW_FUEL
     if it == "wood" or ITEMS.get(it, {}).get("wood"):
@@ -87,7 +89,7 @@ def fuel_value(it):
 
 def is_rock_item(it):
     d = ITEMS.get(it, {})
-    return bool(it in ("stone", "flint", "coal", "clay") or d.get("ore") or d.get("gem") or
+    return bool(it in ("stone", "flint", "coal", "clay") or d.get("ore") or d.get("gem") or d.get("living") or
                 it.endswith(("_ore", "_ingot_raw")) or it.startswith("raw_"))
 
 
@@ -459,7 +461,7 @@ class VehicleMixin:
             t = spec.get("type")
             if t == "tree":
                 return "tree"
-            if t in ("rock", "ore"):
+            if t in ("rock", "ore", "living"):
                 return "rock"
             return None
         if k == "tree":

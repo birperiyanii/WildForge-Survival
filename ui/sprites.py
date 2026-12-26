@@ -575,6 +575,12 @@ class Sprites:
             d_ = obj.get("data") or {}
             f_ = int(t * 6) % 4 if d_.get("e", 1) else 0
             return self.tex.get("tp_station_%d" % f_ if f_ else "tp_station") or self.tex["rock"]
+        if k in ("living_heat", "living_water", "living_energy", "cargo_wagon"):      # 1.0.0.4.1 duruma göre görünüm
+            d_ = obj.get("data") or {}
+            if k == "cargo_wagon":
+                n_ = sum(1 for q in d_.get("items") or () if q)
+                return self.tex["cargo_wagon" + ("_2" if n_ > 12 else "_1" if n_ else "")]
+            return self.tex.get("%s_%d" % (k, int(d_.get("on", 0) or 0))) or self.tex[k]
         if k == "tnt":                               # v1.0.0.3.4: yanan fitil yanıp söner
             return self.tex["tnt_lit" if obj.get("state") == "lit" and int(t * 8) % 2 else "tnt"]
         if k == "campfire":

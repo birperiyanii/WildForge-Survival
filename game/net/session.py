@@ -23,6 +23,7 @@ from .transport import Server, Beacon, Conn, connect, relay_open, relay_wait_pai
 from . import access as AC
 from .admin import AdminHost, RemoteHost
 from . import sync40 as X40
+from . import sync41 as X41
 
 MAX_PLAYERS = 6                  # 1.0.0.4 (kullanıcı): 6 kişilik çok oyunculu
 
@@ -93,6 +94,7 @@ class RemoteAvatar:
         self._veh_land = 0.0
         self.boat = None
         self.boat_kind = ""
+        self.cart = None
         self.hidden = False
         self.sleeping = False
 
@@ -132,6 +134,8 @@ class RemoteAvatar:
         self._veh_air = bool(v and v[1])
         b = d.get("boat")
         self.boat, self.boat_kind = (b[0], str(b[1])) if isinstance(b, list) else (None, "")
+        c = d.get("ride")
+        self.cart = c if isinstance(c, str) else None
         self.hidden = bool(d.get("hid"))
         self.sleeping = bool(d.get("slp"))
 
@@ -164,6 +168,8 @@ def avatar_state(g, actor):
         bo = g.boat_obj() if g.boat is not None else None
         if bo is not None:
             ex["boat"] = [bo["id"], bo["kind"]]
+        if g.ride:
+            ex["ride"] = g.ride["oid"]                 # 1.0.0.4.1: maden arabasında
         if g.g24 and g.g24["stealth"] > 0:
             ex["hid"] = 1
         if g.bedwait:
@@ -936,6 +942,9 @@ class HostSession(AdminHost):
         if st["dead"]:
             return
         now = time.time()
+        if X41.ride_input(st, a, p):                   # 1.0.0.4.1: maden arabasında konumu Host yürütür
+            self.last_input = (now, p.x, p.y)
+            return
         nx, ny = float(m["x"]), float(m["y"])
         last = self.last_input or (now - 0.1, p.x, p.y)
         el = max(0.03, min(1.0, now - last[0]))

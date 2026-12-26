@@ -425,7 +425,8 @@ class WorldView(Widget):
         op = self.obj_pool
         op.begin()
         riding = g.ride["oid"] if getattr(g, "ride", None) else None
-        boats = {q.boat for q in getattr(g, "remote_players", {}).values() if q.boat}
+        boats = {q.boat for q in getattr(g, "remote_players", {}).values() if q.boat} | \
+            {q.cart for q in getattr(g, "remote_players", {}).values() if getattr(q, "cart", None)}
         for _, kind, ent in drawables:
             if kind == 0:
                 if ent["id"] == riding or ent["id"] == getattr(g, "boat", None) or ent["id"] in boats:
@@ -437,6 +438,8 @@ class WorldView(Widget):
                 self._draw_boss(op, ent)
             elif kind == 4:
                 self._draw_player(op, ent, remote=True)
+                if getattr(ent, "cart", None):                      # 1.0.0.4.1: öteki oyuncu maden arabasında
+                    self._put(op, sp.tex["minecart"], ent.x, ent.y - 14)
             elif kind == 5:
                 self._draw_npc(op, ent)
             elif kind == 7:
@@ -490,6 +493,8 @@ class WorldView(Widget):
                 op.draw(sp.white, ax, ay, aw, ah, (0.4, 0.9, 1, 0.9))
         from .v1040_sky import draw_ground as _dgr
         _dgr(self, op, tx0, tx1, ty0, ty1)                   # 1.0.0.4: kızgın krater ve düşecek yer
+        from .v1041_fx import draw_air as _da41
+        _da41(self, op, tx0, tx1, ty0, ty1)                  # 1.0.0.4.1: sıcak bölge ve canlı maden parıltısı
         if not g.dead:
             from .v1040_feel import draw_target as _dtg
             _dtg(self, op)                               # 1.0.0.4: kazılacak / yükseltilecek karo işareti
@@ -784,6 +789,9 @@ class WorldView(Widget):
         shake = g.hit_fx.get(obj["id"], 0)
         if shake:
             cx += math.sin(shake * 90) * 2
+        if obj["kind"] == "cargo_wagon" and getattr(g, "ride", None):       # 1.0.0.4.1: vagon arabayı akıcı izler
+            ox_, oy_ = g.wagon_offset41(obj["id"])
+            cx, by = cx + ox_, by + oy_
         if B[btype]["base"] in ("fence", "wall", "gate") and len(foot) > 1:
             for c in foot:
                 self._put(pool, tex, (c[0] + 0.5) * TILE, c[1] * TILE + 2, rgba)
@@ -1515,7 +1523,8 @@ class WorldView(Widget):
             pl = g.player
             lights.append(((pl.x - self.cam_x) * z / sx, (pl.y + 14 - self.cam_y) * z / sy, 70 * z / sx, 70 * z / sy))
         from .v1040_sky import lights as _mlt
-        for lx, ly, lr in list(g.world.light_sources()) + _mlt(g):
+        from .v1041_fx import lights as _l41
+        for lx, ly, lr in list(g.world.light_sources()) + _mlt(g) + _l41(g):
             px, py = (lx - self.cam_x) * z / sx, (ly - self.cam_y) * z / sy
             rx, ry = lr * z / sx, lr * z / sy
             if -rx < px < DARK_W + rx and -ry < py < DARK_H + ry:

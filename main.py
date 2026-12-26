@@ -907,6 +907,9 @@ class GameScreen(Screen):
                     self.open_panel(DeathPanel(self))
             elif g.open_campfire is not None:
                 self.open_panel(CampfirePanel(self, g.open_campfire))
+            elif g.open_chest is not None and g.open_chest["kind"] in ("cargo_platform", "cargo_wagon"):
+                from ui.v1041_cargo import CargoPanel            # 1.0.0.4.1 yük platformu ve vagonu
+                self.open_panel(CargoPanel(self, g.open_chest))
             elif g.open_chest is not None:
                 self.open_panel(ChestPanel(self, g.open_chest))
             elif g.open_craft:
@@ -1258,6 +1261,8 @@ class GameScreen(Screen):
             tags.append("Koşuyor")
         if g.ride:
             tags.append("Arabada")
+        if g.depth > 1 and g.hot_at41(g.player.x, g.player.y) > 0.05:          # 1.0.0.4.1
+            tags.append("[color=ffb070]Sıcak bölge![/color]")
         mp_ = g.mounted_pet() if hasattr(g, "mounted_pet") else None
         if mp_ is not None:
             tags.append("[color=a8f0a0]%s · enerji %d[/color]" % (mp_.pet["name"], mp_.energy))

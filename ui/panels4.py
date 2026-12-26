@@ -57,6 +57,36 @@ def swap_panel(panel, factory):
     Clock.schedule_once(lambda dt: screen.open_panel(factory()), 0)
 
 
+def ask(panel, what, target, *args, done):
+    """Köy penceresinin isteği: tek oyuncuda hemen yapılır, misafirde Host yapar ve sonuç gelince done çağrılır."""
+    g = panel.game
+    if g.is_client:
+        g.vil_ask(what, target if isinstance(target, str) else target.id, args, done)
+    else:
+        done(getattr(g, what)(target, *args))
+
+
+def link_host(panel, kind, arg, refresh):
+    """1.0.0.4.1: misafirde açık pencerenin verisi Host'tan gelir; her değişiklikte yenilenir."""
+    g = panel.game
+    if not g.is_client:
+        return
+
+    def upd(ok):
+        if ok:
+            refresh()
+        else:
+            panel.dismiss()
+    g.vil_listener = upd
+    g.vil_open(kind, arg)
+
+    def closed(*a):
+        if g.__dict__.get("vil_listener") is upd:
+            g.vil_listener = None
+            g.vil_close()
+    panel.bind(on_dismiss=closed)
+
+
 # ======================================================================================= diyalog
 class DialoguePanel(BasePanel):
     def __init__(self, screen, npc, **kw):
@@ -102,6 +132,8 @@ class DialoguePanel(BasePanel):
         sv = ScrollView(do_scroll_x=False, bar_width=dp(4))
         sv.add_widget(self.opts)
         self.root_box.add_widget(sv)
+        self._refresh_head()
+        link_host(self, "talk", npc.id, self._refresh_head)
         self._show("greet")
 
     def _refresh_head(self):
@@ -122,8 +154,13 @@ class DialoguePanel(BasePanel):
             vid = self.npc.d["vid"]
             swap_panel(self, lambda: VillagePanel(self.screen, vid))
             return
-        text, opts = g.talk(self.npc, topic)
-        if topic == "bye" or not opts and not text:
+        if topic == "bye":
+            self.dismiss()
+            return
+        ask(self, "talk", self.npc, topic, done=lambda r: self._answer(*r))
+
+    def _answer(self, text, opts):
+        if not opts and not text:
             self.dismiss()
             return
         self.text.text = text
@@ -239,6 +276,11 @@ class TradePanel(BasePanel):
         self.bind(on_dismiss=lambda *a: Window.unbind(size=self._fit))
         self.refresh()
         self._fit()
+        link_host(self, "trade", npc.id, self.refresh)
+
+    def _done(self, r):
+        self.info.text = r[1]
+        self.refresh()
 
     def _fit(self, *a):
         """Yuva boyu ve sütun sayısı ekrana göre: iki sütun yan yana sığar, yuvalar 30–60 dp arasında kalır.
@@ -300,9 +342,11 @@ class TradePanel(BasePanel):
         if self.sel is None:
             self.info.text = "Önce satmak istediğin eşyayı seç."
             return
-        ok, msg = self.game.trade_sell(self.npc, self.sel, n)
-        self.info.text = msg
-        if not self.game.inventory.slots[self.sel]:
+        ask(self, "trade_sell", self.npc, self.sel, n, done=self._sold)
+
+    def _sold(self, r):
+        self.info.text = r[1]
+        if self.sel is not None and not self.game.inventory.slots[self.sel]:
             self.sel = None
         self.refresh()
 
@@ -318,14 +362,10 @@ class TradePanel(BasePanel):
         self.refresh()
 
     def _buy(self, idx):
-        ok, msg = self.game.trade_buy(self.npc, idx)
-        self.info.text = msg
-        self.refresh()
+        ask(self, "trade_buy", self.npc, idx, done=self._done)
 
     def _barter(self, k):
-        ok, msg = self.game.trade_barter(self.npc, k)
-        self.info.text = msg
-        self.refresh()
+        ask(self, "trade_barter", self.npc, k, done=self._done)
 
     def refresh(self):
         g = self.game
@@ -402,12 +442,16 @@ class VillagePanel(BasePanel):
         self.msg = Label(markup=True, font_size=sp(13), size_hint_y=None, height=dp(22), color=(0.9, 0.85, 0.7, 1))
         self.root_box.add_widget(self.msg)
         rep = flat_button("Hasarı Onar (odun + taş)", style="wood")
-        rep.bind(on_release=lambda *a: self._do(lambda: self.game.repair_village(self.vid)))
+        rep.bind(on_release=lambda *a: self._do("repair_village"))
         self.root_box.add_widget(self.close_row([rep]))
         self.refresh()
+        link_host(self, "village", vid, self.refresh)
 
-    def _do(self, fn):
-        self.msg.text = fn() or ""
+    def _do(self, what, *args):
+        ask(self, what, self.vid, *args, done=self._done)
+
+    def _done(self, text):
+        self.msg.text = text or ""
         self.refresh()
 
     def refresh(self):
@@ -429,12 +473,12 @@ class VillagePanel(BasePanel):
         def section(t):
             box.add_widget(Label(text="[b]%s[/b]" % t, markup=True, color=GOLD_TXT, size_hint_y=None, height=dp(26)))
 
-        def row(text, btn_text, fn, enabled=True):
+        def row(text, btn_text, args, enabled=True):
             r = BoxLayout(size_hint_y=None, height=dp(44), spacing=dp(6))
             r.add_widget(wrap_label(text, 14))
             b = flat_button(btn_text, style="green" if enabled else "wood", size_hint_x=None, width=dp(150),
                             font_size=sp(13), disabled=not enabled)
-            b.bind(on_release=lambda *a: self._do(fn))
+            b.bind(on_release=lambda *a: self._do("donate", *args))
             r.add_widget(b)
             box.add_widget(r)
 
@@ -444,14 +488,14 @@ class VillagePanel(BasePanel):
                                       h=dp(26)))
         for i, (it, n, have) in enumerate(st["needs"]):
             row("%s  %d / %d   [color=a0a0a0](sende %d)[/color]" % (ITEMS[it]["name"], have, n, g.inventory.count(it)),
-                "Bağışla", lambda i=i: g.donate(self.vid, "need", i), g.inventory.count(it) > 0)
+                "Bağışla", ("need", i), g.inventory.count(it) > 0)
         if lvl < 4 and st.get("project"):
             section("Gelişim projesi: %s" % PROJECT_NAMES[lvl + 1])
             for i, it in enumerate(sorted(st["project"])):
                 need, have = st["project"][it]
                 row("%s  %d / %d   [color=a0a0a0](sende %d)[/color]" % (ITEMS[it]["name"], have, need,
                                                                        g.inventory.count(it)),
-                    "Katkı ver", lambda i=i: g.donate(self.vid, "project", i), have < need and g.inventory.count(it) > 0)
+                    "Katkı ver", ("project", i), have < need and g.inventory.count(it) > 0)
         section("Köy sakinleri")
         for nid in st["npcs"]:
             n = g.npcs.get(nid)

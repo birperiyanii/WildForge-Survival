@@ -81,7 +81,7 @@ class UndergroundMixin:
         p = self.player
         px, py = (tx + 0.5) * TILE, (ty + 0.5) * TILE
         dst.ensure_chunks(px, py, C.CHUNK_LOAD_R, C.CHUNK_KEEP_R, budget=99)
-        if portal in ("elevator", "crane"):   # v0.5.1 asansör / v1.0.0.3.5 vinç: varışta da aynısı kurulur
+        if portal in ("elevator", "crane", "cargo_platform"):   # v0.5.1 asansör / v1.0.0.3.5 vinç: varışta da aynısı kurulur
             if new_d > 0:
                 dst.carve_landing(tx, ty, 2)
             o = dst.obj_at(tx, ty)

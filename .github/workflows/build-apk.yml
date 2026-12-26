@@ -164,10 +164,12 @@ jobs:
           VER="${{ needs.apk.outputs.ver }}"
           mkdir -p /tmp/sm && cp -r smoke/* /tmp/sm/ 2>/dev/null || true
           git config user.name "github-actions"; git config user.email "actions@github.com"
-          git checkout --orphan "smoke-$VER"
+          # smoke-1.0.0.4 adlı eski bir dal var (17 Aralık numaralaması); üstüne yazılmaz
+          DAL="smoke-$VER"; [ "$VER" = "1.0.0.4" ] && DAL="smoke-wildera-$VER"
+          git checkout --orphan "$DAL"
           git rm -rf --cached . > /dev/null
           rm -rf ./* ; cp -r /tmp/sm/* . 2>/dev/null || echo "sonuç yok" > README.txt
-          git add -f . && git commit -m "Emülatör testi $VER" && git push -f origin "smoke-$VER"
+          git add -f . && git commit -m "Emülatör testi $VER" && git push -f origin "$DAL"
 
   release:
     needs: [apk, smoke]
@@ -209,14 +211,14 @@ jobs:
           # Var olan bir etiket başka bir commit'i gösteriyorsa ona dokunma ve yanlış kaynağa Release açma.
           TAG_SHA=$(git ls-remote --tags origin "refs/tags/$TAG" | awk '{print $1}' | head -1)
           if [ -n "$TAG_SHA" ] && [ "$TAG_SHA" != "$GITHUB_SHA" ] && ! gh release view "$TAG" >/dev/null 2>&1; then
-            echo "TAG_CONFLICT: $TAG etiketi başka bir commit'i gösteriyor ($TAG_SHA); Release açılmadı, APK apk-$VERSION dalında."
-            exit 0
+            echo "TAG_CONFLICT: $TAG etiketi başka bir commit'i gösteriyor ($TAG_SHA); Release açılmadı, APK 'Wildera-APK' çıktısında."
+            exit 1
           fi
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" /tmp/out/* --clobber
           else
             gh release create "$TAG" /tmp/out/* --target "$GITHUB_SHA" \
-              --title "WildForge Survival $VERSION" \
+              --title "Wildera Survival $VERSION" \
               --notes "Android APK (arm64 ve x86_64). Test ve emülatör açılış kontrolü başarılıdır. Değişiklikler için CHANGELOG.md."
           fi
           echo "RELEASE_OK $TAG"

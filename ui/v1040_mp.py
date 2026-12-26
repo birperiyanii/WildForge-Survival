@@ -31,7 +31,8 @@ def release_url(name):
 
 
 def guide_url():
-    return "%s/blob/v%s/docs/SUNUCU_REHBERI.md" % (REPO, C.VERSION)
+    # aynı adda eski bir etiket de olabilir: adres dalı açıkça gösterir
+    return "%s/blob/refs/heads/v%s/docs/SUNUCU_REHBERI.md" % (REPO, C.VERSION)
 
 
 def open_url(url):

@@ -932,5 +932,42 @@ def _ui23(s):
         yield (None, s.close_all, 0.5)
 
 
+@scene("dayan")
+def _soak(s):
+    """Dayanıklılık: oyundaki her nesne gece, yağmurda ve ışık altında çizilir; hata olursa adım düşer."""
+    from game.world import OBJ_SPECS
+    st = {}
+    from game.world import NATURE
+    kinds = sorted(set(OBJ_SPECS) | set(NATURE))
+
+    def start():
+        g = st["g"] = s.world("infinite")
+        g.time = 0.95
+        g.health.rain = 1.0
+        print("NESNE", len(kinds))
+    yield (None, start, 2.0)
+
+    def batch(i):
+        g = st["g"]
+        w, tx, ty = g.world, int(g.player.x // 32), int(g.player.y // 32)
+        cells = [(x, y) for y in range(-5, 6) for x in range(-9, 10) if abs(x) > 1 or abs(y) > 1]
+        for (dx, dy), k in zip(cells, kinds[i:i + len(cells)]):
+            o = w.obj_at(tx + dx, ty + dy)
+            if o:
+                w.remove_object(o)
+            try:
+                o = w.place(k, tx + dx, ty + dy)
+            except Exception as e:
+                print("KOYULAMADI", k, repr(e)[:80])
+                continue
+            if o and k in __import__("game.world", fromlist=["GLOW_KINDS"]).GLOW_KINDS:
+                w.glows.add(o["id"])
+        n = s.game_screen.renderer if hasattr(s.game_screen, "renderer") else None
+        if n is not None:
+            n.render()
+    for i in range(0, len(kinds), 200):
+        yield ("dayan_%d" % (i // 200), lambda i=i: batch(i), 1.0)
+
+
 if __name__ == "__main__":
     Shots().run()

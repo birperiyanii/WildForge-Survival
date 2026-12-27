@@ -80,13 +80,19 @@ MODES["normal"] = {
     "desc": "Üşüme, kesik, enfeksiyon, mide rahatsızlığı ve zehirlenme yok; ilaç ve bandaj derdi olmadan hayatta kal.",
     "rules": {"off_causes": NORMAL_OFF},
 }
+# 1.0.0.4.2 Sefer Modu (game/v1042/sefer.py): merkezden seferlere çıkılan ayrı oyun
+MODES["sefer"] = {
+    "name": "Sefer Modu",
+    "desc": "Merkezde hazırlan, panodan bir sefer seç, yeni bir bölgeye yola çık ve kazandıklarınla geri dön.",
+    "rules": {"world_events": False},
+}
 MODES["custom"] = {
     "name": "Özelleştirilmiş Dünya",
     "desc": "6 moddan en az birini seç (birden çoğunu birleştirebilirsin); biyomları, köyleri ve yapıları sen "
             "belirle.",
     "rules": {},
 }
-MODE_ORDER = ["infinite", "normal", "brutal", "peaceful", "apocalypse", "creative", "custom"]
+MODE_ORDER = ["infinite", "normal", "brutal", "peaceful", "apocalypse", "creative", "sefer", "custom"]
 
 # v0.6.0 mod seçim ekranı bilgileri: temel özellikler, zorluk, ölüm kuralı, (varsa) uyarı
 MODE_INFO = {
@@ -105,6 +111,9 @@ MODE_INFO = {
     "creative": {"features": "Sınırsız eşya, serbest inşa, dünya düzenleme, zaman/hava, canlı oluşturma",
                  "difficulty": "Yok", "death": "Hayatta kalma kuralları uygulanmaz.",
                  "warn": "Yaratıcı dünyadaki eşyalar başka modlara taşınamaz."},
+    "sefer": {"features": "7 tür sefer, 36 bölge, rütbeler, kamp, arşiv; en fazla 2 oyuncu",
+              "difficulty": "Kolaydan Uzmana, sen seçersin",
+              "death": "Sefer biter, o seferde topladıklarının bir kısmı kaybolur; kalıcı ilerlemen durur."},
     "custom": {"features": "Biyomlar, köyler, tehditler ve ihtiyaçları sen belirlersin",
                "difficulty": "Ayarlarına göre", "death": "Aynı dünyada yeniden doğarsın; envanter ve dünya korunur."},
 }
@@ -258,6 +267,8 @@ _N42 = {"t_temp", "t_hunger", "t_thirst", "t_energy", "t_wounds", "t_fall"}     
 for _m in ("creative", "peaceful"):
     HIDE_IN[_m] = set(HIDE_IN[_m]) | _N42
 HIDE_IN["creative"] |= {"t_spoil"}
+HIDE_IN["sefer"] = {"creative_survival", "keep_inventory", "corpse_recover", "map_reveal", "hostile_opt", "needs_opt",
+                    "world_events", "bosses", "start_kit", "t_pests"}
 CUSTOM_ONLY = set(WORLDGEN_KEYS)   # v1.0.0.3.4: kullanıcı kararı, köy ayarı yalnız Özelleştirilmiş Dünya'da (PDF'teki "her modda" yerine)                    # yalnız Özelleştirilmiş Dünya penceresinde   # yalnız Özelleştirilmiş Dünya modunda
 
 
@@ -471,6 +482,8 @@ def mode_change_allowed(old, new):
     """v0.6.0 modlar arası veri güvenliği: kayıtlı dünyada mod değişimi. (izin, açıklama)"""
     if old == new:
         return True, ""
+    if "sefer" in (old, new):
+        return False, "Sefer Modu'nun kendi dünyası var; başka modla değiştirilemez."
     if old == "brutal":
         return False, "Acımasız dünyanın modu değiştirilemez (kalıcı ölüm atlatılamaz)."
     if new == "brutal":
@@ -484,7 +497,7 @@ def mode_change_allowed(old, new):
     return True, ""
 
 
-EDIT_MODES = ("infinite", "normal", "peaceful", "apocalypse", "creative")   # v1.0.0: Düzenle'deki mod satırı
+EDIT_MODES = ("infinite", "normal", "peaceful", "apocalypse", "creative")  # Sefer Modu kendi içinde kalır   # v1.0.0: Düzenle'deki mod satırı
 
 
 def mode_change_policy(old, new):
@@ -492,6 +505,8 @@ def mode_change_policy(old, new):
     Acımasız'a geçiş ve Acımasız/Kıyamet'ten çıkış dünyanın bir kopyasını oluşturur; eski dünya kayıtlı kalır."""
     if old == new:
         return "inplace", ""
+    if "sefer" in (old, new):
+        return "deny", "Sefer Modu'nun kendi dünyası var; başka modla değiştirilemez."
     if old == "creative":                         # v1.0.0.3.4: Yaratıcı -> Acımasız kopya açığı kapatıldı
         return "deny", "Yaratıcı dünyadaki sınırsız eşyalar hayatta kalma moduna taşınamaz."
     if new == "brutal":

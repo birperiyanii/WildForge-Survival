@@ -1234,6 +1234,305 @@ def _(c):
     c.moss(0.3, 2)
 
 
+# ================================================================ Sefer Modu
+def _legs(c, x0, x1, y0, y1):
+    for x in (x0, x1):
+        c.box(x, y0, x + 2, y1, "n", "wood", lo=0.15, hi=0.6, top=False)
+
+
+@piece("sfboard", 34, 36)                        # Görev Panosu
+def _(c):
+    _legs(c, 4, 27, 20, 35)
+    c.box(1, 6, 32, 25, "n", "wood", lo=0.12, hi=0.5)
+    c.box(3, 8, 30, 23, "n", "bark", lo=0.3, hi=0.62)
+    c.poly([(16, 0), (34, 7), (0, 7)], "n", "wood", shade=lambda u, w: 0.92 - 0.55 * u)
+    for x, y, w, h, r in ((5, 9, 6, 8, "cloth"), (13, 10, 7, 9, "bone"), (22, 9, 7, 6, "cloth"), (22, 17, 6, 5, "bone")):
+        c.box(x, y, x + w, y + h, "n", r, lo=0.5, hi=0.95)
+        for k in range(2, h - 1, 2):
+            c.line(x + 1, y + k, x + w - 1 - k % 3, y + k, "n", 0.25, "bark")
+        c.put(x + w // 2, y, "n", 0.6, "red")
+    c.ell(16.5, 17, 1.6, 1.6, "n", "red", lo=0.3)
+    c.moss(0.3, 1)
+
+
+@piece("sfstand", 26, 38)                        # Ekipman Alanı: zırh askısı
+def _(c):
+    c.box(6, 34, 19, 37, "n", "wood", lo=0.15, hi=0.6)
+    c.box(12, 24, 13, 35, "n", "wood", top=False)
+    c.poly([(5, 13), (20, 13), (18, 27), (7, 27)], "n", "iron", lo=0.15, hi=0.85)
+    c.ell(4.5, 14.5, 3.4, 3, "n", "iron")
+    c.ell(21, 14.5, 3.4, 3, "n", "iron", lo=0.05, hi=0.6)
+    c.line(12, 14, 12, 26, "n", 0.18, "iron")
+    c.box(8, 25, 17, 26, "n", "gold")
+    c.ell(12.5, 6, 5, 5.4, "n", "iron")
+    c.box(9, 7, 16, 8, "n", "dark", lo=0.05, hi=0.25)
+    c.line(12, 0, 12, 3, "n", 0.6, "red", 2, False)
+    c.line(23, 9, 23, 34, "n", 0.55, "wood", 1, False)
+    c.poly([(23, 2), (25, 8), (23, 11), (21, 8)], "n", "iron", lo=0.4, hi=0.95)
+
+
+@piece("sfdepo", 36, 30)                         # Depo: iki büyük sandık, çuval
+def _(c):
+    c.box(1, 13, 20, 28, "n", "wood", lo=0.12, hi=0.62)
+    c.box(1, 11, 20, 16, "n", "wood", lo=0.5, hi=0.92)
+    for x in (4, 16):
+        c.box(x, 11, x + 1, 28, "n", "iron", lo=0.3, hi=0.8)
+    c.box(9, 15, 12, 18, "n", "gold")
+    c.box(5, 2, 17, 11, "n", "wood", lo=0.18, hi=0.66)
+    c.line(5, 6, 17, 6, "n", 0.1, "wood")
+    c.line(5, 2, 17, 11, "n", 0.85, "wood")
+    c.ell(28, 21, 7, 8, "n", "cloth", lo=0.15, hi=0.85)
+    c.box(25, 11, 30, 14, "n", "cloth", lo=0.4, hi=0.9)
+    c.line(24, 14, 31, 14, "n", 0.4, "red")
+    c.moss(0.2, 1)
+
+
+@piece("sfmap", 38, 28)                          # Harita Masası
+def _(c):
+    _legs(c, 3, 32, 17, 27)
+    c.box(0, 13, 37, 19, "n", "wood", lo=0.12, hi=0.5)
+    c.poly([(3, 3), (34, 3), (37, 13), (0, 13)], "n", "wood", lo=0.4, hi=0.9)
+    c.poly([(7, 4), (31, 4), (33, 12), (5, 12)], "n", "cloth", lo=0.45, hi=0.95)
+    c.ell(13, 8, 4, 2.4, "n", "leaf", lo=0.45)
+    c.ell(24, 7, 4, 2, "n", "water", lo=0.45)
+    for x, y in ((16, 10), (18, 9), (20, 10), (22, 10), (24, 10)):
+        c.put(x, y, "n", 0.3, "red")
+    c.line(26, 9, 28, 11, "n", 0.5, "red", 1, False)
+    c.line(28, 9, 26, 11, "n", 0.5, "red", 1, False)
+    c.ell(32, 4, 2.6, 2.4, "n", "gold")
+    c.put(32, 4, "n", 0.5, "red")
+    c.box(3, 0, 5, 6, "n", "bone")
+    c.put(4, 0, "c", 0.9)
+
+
+@piece("sftrophy", 36, 38)                       # Ödül Alanı
+def _(c):
+    c.box(1, 24, 34, 37, lo=0.18, hi=0.55)
+    c.bricks(1, 24, 34, 37, 5, 8, 0.12)
+    c.box(11, 15, 24, 25, lo=0.3, hi=0.75)
+    c.box(0, 22, 11, 24, lo=0.6, hi=0.9)
+    c.box(24, 22, 35, 24, lo=0.6, hi=0.9)
+    c.poly([(12, 2), (23, 2), (21, 9), (18, 11), (17, 11), (14, 9)], "n", "gold", lo=0.2, hi=0.95)
+    c.box(16, 11, 18, 13, "n", "gold")
+    c.box(14, 13, 21, 14, "n", "gold")
+    for x in (10, 24):
+        c.line(x, 3, x, 6, "n", 0.7, "gold", 2, False)
+    c.ell(6, 17, 4, 4.4, "n", "bone")
+    c.box(4, 17, 5, 18, "n", "dark", lo=0, hi=0.2)
+    c.box(7, 17, 8, 18, "n", "dark", lo=0, hi=0.2)
+    c.crystal(29, 21, 6, 11, 1, "c")
+    c.moss(0.3, 2)
+
+
+@piece("sftent", 36, 30)                         # Keşif çadırı (sağlam)
+def _(c):
+    c.poly([(18, 2), (35, 29), (1, 29)], "n", "cloth", shade=lambda u, w: 0.98 - 0.55 * u)
+    c.poly([(18, 2), (24, 11), (12, 11)], "n", "red", shade=lambda u, w: 0.85 - 0.5 * u)
+    c.poly([(18, 11), (24, 29), (13, 29)], "n", "dark", lo=0.05, hi=0.35)
+    c.poly([(13, 29), (18, 11), (15, 29)], "n", "cloth", lo=0.7, hi=1)
+    c.line(18, 0, 18, 3, "n", 0.6, "wood", only=False)
+    c.poly([(19, 0), (25, 1), (19, 3)], "a", lo=0.5, hi=0.9)
+    c.line(0, 29, 3, 24, "n", 0.6, "wood", only=False)
+    c.line(35, 29, 32, 24, "n", 0.4, "wood", only=False)
+
+
+@piece("sfpost", 22, 40)                         # Dönüş Direği
+def _(c):
+    c.ell(11, 36, 8, 3.4, lo=0.25, hi=0.8)
+    c.box(10, 6, 12, 36, "n", "wood", top=False)
+    c.poly([(1, 9), (4, 6), (17, 6), (17, 13), (4, 13)], "n", "wood", lo=0.4, hi=0.95)
+    c.poly([(20, 18), (17, 15), (5, 15), (5, 22), (17, 22)], "n", "wood", lo=0.3, hi=0.8)
+    c.line(5, 9, 14, 9, "n", 0.12, "wood")
+    c.line(7, 18, 15, 18, "n", 0.12, "wood")
+    c.poly([(12, 0), (20, 2), (12, 5)], "a", lo=0.4, hi=0.95)
+    c.ell(11, 27, 3, 3.4, "n", "iron")
+    c.ell(11, 27, 1.8, 2.2, "c", lo=0.6, hi=1)
+
+
+@piece("sfmark", 18, 32)                         # Keşif Kazığı
+def _(c):
+    c.line(4, 31, 9, 8, "n", 0.6, "wood", 1, False)
+    c.line(14, 31, 9, 8, "n", 0.35, "wood", 1, False)
+    c.line(9, 31, 9, 8, "n", 0.5, "wood", 1, False)
+    c.box(5, 5, 13, 9, "n", "gold", lo=0.3, hi=0.95)
+    c.ell(14.5, 7, 2.4, 2.4, "c", lo=0.6, hi=1)
+    c.box(2, 4, 5, 8, "n", "bark")
+    c.poly([(9, 0), (16, 1), (9, 4)], "a", lo=0.4, hi=0.95)
+    c.line(9, 0, 9, 5, "n", 0.6, "wood", only=False)
+
+
+@piece("sfmark_on", 18, 32)
+def _(c):
+    c.line(9, 31, 9, 2, "n", 0.55, "wood", 2, False)
+    c.poly([(11, 2), (18, 4), (17, 12), (11, 11)], "n", "green", lo=0.35, hi=0.95)
+    c.ell(9.5, 29, 5, 2.6, lo=0.3)
+    c.line(13, 6, 14, 8, "n", 0.98, "bone")
+    c.line(14, 8, 16, 5, "n", 0.98, "bone")
+
+
+@piece("sfsurv", 20, 26)                         # yaralı kâşif (oturuyor)
+def _(c):
+    c.ell(10, 22, 9, 3.6, "n", "blue", lo=0.15, hi=0.6)
+    c.box(5, 11, 14, 21, "n", "leaf", lo=0.2, hi=0.75)
+    c.line(5, 15, 3, 20, "n", 0.5, "leaf", 2, False)
+    c.line(14, 15, 16, 20, "n", 0.3, "leaf", 2, False)
+    c.line(6, 12, 13, 19, "n", 0.5, "wood", 1)
+    c.ell(9.5, 7, 4.8, 4.8, "n", "clay", lo=0.72, hi=1.0)
+    c.ell(9.5, 3.8, 5.2, 3, "n", "bark", lo=0.2, hi=0.8)
+    c.line(5, 5, 14, 5, "n", 0.95, "bone")
+    c.put(12, 5, "n", 0.5, "red")
+    c.put(8, 8, "n", 0.05, "dark")
+    c.put(11, 8, "n", 0.05, "dark")
+    c.line(4, 21, 8, 21, "n", 0.95, "bone")
+
+
+@piece("sfsurv_up", 16, 32)                      # iyileşmiş kâşif (ayakta)
+def _(c):
+    c.box(4, 23, 6, 30, "n", "bark")
+    c.box(9, 23, 11, 30, "n", "bark", lo=0.1, hi=0.5)
+    c.box(3, 12, 12, 23, "n", "leaf", lo=0.2, hi=0.8)
+    c.line(2, 13, 2, 21, "n", 0.6, "leaf", 1, False)
+    c.line(13, 13, 14, 6, "n", 0.45, "leaf", 1, False)
+    c.line(3, 13, 12, 21, "n", 0.5, "wood", 1)
+    c.ell(7.5, 7.5, 4.6, 4.8, "n", "clay", lo=0.72, hi=1.0)
+    c.ell(7.5, 4, 5.2, 3, "n", "bark", lo=0.2, hi=0.8)
+    c.put(6, 8, "n", 0.05, "dark")
+    c.put(9, 8, "n", 0.05, "dark")
+
+
+@piece("sfbook", 18, 16)                         # Araştırma Kayıtları
+def _(c):
+    c.box(1, 8, 16, 15, "n", "wood", lo=0.15, hi=0.6)
+    c.poly([(2, 3), (8, 5), (8, 10), (2, 8)], "n", "bone", lo=0.55, hi=1)
+    c.poly([(16, 3), (9, 5), (9, 10), (16, 8)], "n", "bone", lo=0.4, hi=0.85)
+    for k in (5, 7):
+        c.line(3, k - 1, 7, k, "n", 0.3, "bark")
+        c.line(11, k, 15, k - 1, "n", 0.3, "bark")
+    c.line(12, 1, 15, 5, "n", 0.7, "gold", 1, False)
+
+
+@piece("sftrace", 26, 18)                        # izler
+def _(c):
+    for x, y, s in ((5, 13, 1.0), (13, 7, 1.0), (20, 13, 0.9), (21, 3, 0.8)):
+        c.ell(x, y, 2.8 * s, 2.2 * s, "n", "dark", lo=0.05, hi=0.45)
+        for dx in (-2.4, 0, 2.4):
+            c.put(x + dx * s, y - 3.4 * s, "n", 0.2, "dark")
+            c.put(x + dx * s, y - 4.2 * s, "n", 0.35, "dark")
+    c.line(9, 15, 11, 11, "c", 0.6, None, 1, False)
+
+
+@piece("sfdig", 28, 16)                          # Kazı Yeri
+def _(c):
+    c.ell(14, 10, 13, 5.4, "n", "clay", lo=0.1, hi=0.55)
+    c.ell(14, 10, 8, 3, "n", "dark", lo=0.1, hi=0.4)
+    c.poly([(9, 9), (14, 6), (17, 11), (11, 12)], lo=0.4, hi=0.9)
+    for x, y in ((1, 5), (26, 5), (2, 14), (25, 14)):
+        c.line(x, y - 5, x, y, "n", 0.7, "wood", 1, False)
+    c.line(1, 1, 26, 1, "n", 0.9, "cloth", 1, False)
+
+
+@piece("sfdig_on", 28, 16)
+def _(c):
+    c.ell(14, 10, 13, 5.4, "n", "clay", lo=0.1, hi=0.55)
+    c.ell(14, 10, 9.4, 3.8, "n", "dark", lo=0, hi=0.25)
+    c.ell(24, 6, 4, 2.6, "n", "clay", lo=0.3, hi=0.8)
+
+
+@piece("sfseal", 16, 28)                         # mühürlü taş (3 kazıdan sonra açılır)
+def _(c):
+    P["wall"][2](c)
+    c.ell(7.5, 14, 6, 6.4, lo=0.35, hi=1)
+    c.ell(7.5, 14, 3.4, 3.6, "n", "dark", lo=0.1, hi=0.4)
+    for a in range(3):
+        t = a * math.tau / 3 - math.pi / 2
+        c.ell(7.5 + math.cos(t) * 4.6, 14 + math.sin(t) * 4.8, 1.2, 1.2, "c", lo=0.6, hi=1)
+
+
+@piece("sfrelic", 20, 30)                        # eser kaidesi
+def _(c):
+    c.box(2, 24, 17, 29, lo=0.2, hi=0.55)
+    c.box(5, 15, 14, 25, lo=0.3, hi=0.78)
+    c.box(3, 12, 16, 15, lo=0.6, hi=0.95)
+    c.ell(9.5, 6, 4.6, 5.4, "n", "gold", lo=0.15, hi=1)
+    c.ell(9.5, 6, 2.2, 2.6, "c", lo=0.6, hi=1)
+    c.box(7, 11, 12, 12, "n", "gold")
+    c.moss(0.2, 1)
+
+
+@piece("sfrelic_on", 20, 30)
+def _(c):
+    c.box(2, 24, 17, 29, lo=0.2, hi=0.55)
+    c.box(5, 15, 14, 25, lo=0.3, hi=0.78)
+    c.box(3, 12, 16, 15, lo=0.6, hi=0.95)
+    c.moss(0.2, 1)
+
+
+@piece("sfflag", 24, 44)                         # korunacak sancak
+def _(c):
+    c.ell(9, 39, 8.6, 4.2, lo=0.2, hi=0.85)
+    c.box(8, 3, 10, 38, "n", "wood", top=False)
+    c.ell(9, 2.4, 2.4, 2.4, "n", "gold")
+    c.poly([(11, 5), (23, 7), (20, 13), (23, 20), (11, 21)], "n", "red", shade=lambda u, w: 0.85 - 0.45 * u - 0.1 * w)
+    c.line(11, 7, 20, 8, "n", 0.9, "gold")
+    c.line(11, 19, 20, 18, "n", 0.8, "gold")
+    c.ell(15.5, 13, 2.8, 3, "n", "gold")
+
+
+@piece("sfpike", 22, 18)                         # kazık çit
+def _(c):
+    for x, y in ((3, 1), (10, 0), (17, 2)):
+        c.poly([(x, y), (x + 3, y + 5), (x + 3, 17), (x - 1, 17), (x - 1, y + 5)], "n", "wood", lo=0.2, hi=0.9)
+    c.line(0, 12, 21, 11, "n", 0.45, "bark", 1, False)
+    c.line(0, 13, 21, 12, "n", 0.25, "bark", 1, False)
+
+
+@piece("sflair", 34, 34)                         # boss ini: davul taşı
+def _(c):
+    c.ell(17, 28, 16, 5.4, "n", "dark", lo=0.05, hi=0.4)
+    c.poly([(5, 30), (3, 12), (9, 1), (14, 9), (20, 9), (25, 1), (31, 12), (29, 30)], lo=0.12, hi=0.85)
+    c.ell(17, 21, 7.4, 8, "n", "dark", lo=0, hi=0.3)
+    c.ell(13.5, 17, 1.8, 1.8, "c", lo=0.6, hi=1)
+    c.ell(20.5, 17, 1.8, 1.8, "c", lo=0.6, hi=1)
+    for x in (12, 15, 18, 21):
+        c.poly([(x, 25), (x + 2, 25), (x + 1, 29)], "n", "bone")
+    c.moss(0.3, 2)
+
+
+@piece("sfcache", 20, 20)                        # gizli zula
+def _(c):
+    c.box(2, 8, 17, 18, "n", "wood", lo=0.1, hi=0.5)
+    c.box(2, 6, 17, 10, "n", "wood", lo=0.4, hi=0.8)
+    c.box(9, 9, 10, 12, "n", "gold")
+    c.poly([(0, 5), (8, 2), (13, 7), (4, 11)], "a", lo=0.3, hi=0.9)
+    c.poly([(11, 3), (19, 6), (18, 12), (12, 8)], "a", lo=0.15, hi=0.7)
+    c.line(0, 19, 19, 19, "a", 0.4, None, 1, False)
+
+
+@piece("sfgate", 26, 20)                         # gizli geçit: açık kapak
+def _(c):
+    c.ell(13, 13, 12, 6.4, lo=0.3, hi=0.9)
+    c.ell(13, 13, 8.6, 4.4, "n", "dark", lo=0, hi=0.3)
+    for y in (11, 13, 15):
+        c.line(10, y, 16, y, "n", 0.75 - 0.12 * (y - 11), "wood", 1, False)
+    c.line(9, 10, 9, 16, "n", 0.6, "wood", 1, False)
+    c.line(17, 10, 17, 16, "n", 0.4, "wood", 1, False)
+    c.poly([(3, 1), (12, 0), (14, 6), (4, 8)], "n", "wood", lo=0.3, hi=0.85)
+    c.line(4, 4, 13, 3, "n", 0.8, "iron", 1, False)
+    c.moss(0.3, 1)
+
+
+@piece("sfkasa", 20, 18)                         # kamp sandığı
+def _(c):
+    c.box(1, 6, 18, 17, "n", "cloth", lo=0.12, hi=0.6)
+    c.box(1, 3, 18, 8, "n", "cloth", lo=0.45, hi=0.95)
+    for x in (4, 14):
+        c.box(x, 3, x + 1, 17, "n", "bark", lo=0.3, hi=0.8)
+    c.box(8, 7, 11, 10, "n", "gold")
+    c.line(7, 1, 12, 1, "n", 0.5, "bark", 1, False)
+    c.line(6, 2, 6, 3, "n", 0.5, "bark", 1, False)
+    c.line(13, 2, 13, 3, "n", 0.5, "bark", 1, False)
+
+
 # ================================================================ eşya simgeleri (16×16)
 ICONS = {}
 
@@ -1545,6 +1844,93 @@ def _(c):
     c.box(8, 5, 10, 12, "n", "cloth", lo=0.15, hi=0.65)
     c.line(3, 2, 10, 2, "n", 0.45, "bark")
     c.line(6, 3, 7, 5, "n", 0.25, "bark")
+
+
+# ---- Sefer Modu
+@ic("sf_notes")                                  # Araştırma Kaydı
+def _(c):
+    c.box(2, 1, 11, 12, "n", "bark", lo=0.2, hi=0.7)
+    c.box(3, 2, 10, 11, "n", "bone", lo=0.55, hi=1)
+    for y in (4, 6, 8):
+        c.line(4, y, 9 - (y % 3), y, "n", 0.25, "bark")
+    c.line(2, 1, 2, 12, "n", 0.6, "red", 1)
+    c.line(12, 3, 9, 13, "n", 0.8, "gold", 1, False)
+
+
+def _art(form, ramps):
+    a, b = ramps
+
+    def f(c):
+        if form == "mask":
+            c.poly([(2, 1), (11, 1), (12, 6), (9, 12), (7, 13), (4, 12), (1, 6)], "n", a, lo=0.25, hi=0.95)
+            c.box(3, 5, 5, 6, "n", "dark", lo=0, hi=0.2)
+            c.box(8, 5, 10, 6, "n", "dark", lo=0, hi=0.2)
+            c.line(5, 10, 8, 10, "n", 0.1, "dark")
+            c.line(6, 1, 6, 4, "n", 0.9, b, 2)
+            c.put(3, 8, "n", 0.8, b)
+            c.put(10, 8, "n", 0.8, b)
+        elif form == "brooch":
+            c.ell(6.5, 7, 6.2, 5.6, "n", b, lo=0.3, hi=1)
+            c.ell(6.5, 7, 3.6, 3.2, "n", a, lo=0.3, hi=1)
+            for x, y in ((6, 0), (0, 7), (13, 7), (6, 13)):
+                c.put(x, y, "n", 0.8, b)
+            c.put(5, 5, "n", 0.98, "bone")
+        elif form == "tablet":
+            c.poly([(2, 2), (6, 0), (12, 2), (12, 13), (1, 13)], "n", a, lo=0.25, hi=0.9)
+            for y in (4, 6, 8, 10):
+                for x in range(3, 11, 2):
+                    if (x * y) % 5:
+                        c.put(x, y, "n", 0.12, a)
+            c.line(9, 0, 12, 4, "n", 0.8, b, 1)
+        elif form == "figure":
+            c.ell(6.5, 3.4, 3, 3, "n", a, lo=0.35, hi=1)
+            c.poly([(4, 6), (9, 6), (11, 11), (2, 11)], "n", a, lo=0.25, hi=0.85)
+            c.box(1, 11, 12, 13, "n", b, lo=0.3, hi=0.8)
+            c.put(5, 3, "n", 0.05, "dark")
+            c.put(8, 3, "n", 0.05, "dark")
+            c.line(4, 8, 9, 8, "n", 0.85, b)
+        elif form == "crown":
+            c.poly([(0, 3), (3, 7), (6, 1), (7, 1), (10, 7), (13, 3), (12, 12), (1, 12)], "n", a, lo=0.3, hi=0.95)
+            c.box(1, 10, 12, 12, "n", b, lo=0.3, hi=0.8)
+            for x in (3, 6, 10):
+                c.put(x, 9, "n", 0.98, "bone")
+        elif form == "cup":
+            c.poly([(1, 2), (12, 2), (10, 8), (7, 9), (6, 9), (3, 8)], "n", a, lo=0.25, hi=0.95)
+            c.ell(6.5, 2, 5.4, 1.4, "n", "dark", lo=0.1, hi=0.4)
+            c.box(6, 9, 7, 11, "n", b)
+            c.box(3, 12, 10, 13, "n", b)
+            c.line(3, 5, 10, 5, "n", 0.85, b)
+        else:
+            c.ell(6.5, 6, 5.8, 5.8, "n", a, lo=0.2, hi=1)
+            c.ell(5, 4, 1.6, 1.4, "n", "bone", lo=0.8, hi=1)
+            c.line(2, 8, 11, 5, "n", 0.85, b)
+            c.box(3, 12, 10, 13, "n", b)
+    return f
+
+
+_ART_RAMP = {
+    "green_forest": ("leaf", "wood"), "meadow": ("gold", "leaf"), "blossom_valley": ("cloth", "red"),
+    "autumn_forest": ("fire", "bark"), "dense_forest": ("green", "gold"), "savanna": ("gold", "bark"),
+    "mushroom_forest": ("purple", "bone"), "luminous_forest": ("blue", "gold"), "coral_shores": ("red", "bone"),
+    "waterfall_valley": ("water", "bone"), "starfall_fields": ("dark", "gold"), "desert": ("gold", "red"),
+    "snowy_forest": ("bone", "blue"), "swamp": ("bark", "green"), "rocky_mountains": ("iron", "gold"),
+    "tropical_forest": ("green", "gold"), "tundra": ("bone", "bark"), "ancient_forest": ("wood", "leaf"),
+    "red_canyon": ("clay", "gold"), "forgotten_ruins": ("gold", "blue"), "snowy_mountains": ("water", "iron"),
+    "ashlands": ("dark", "fire"), "deep_mire": ("green", "bark"), "volcanic": ("dark", "red"),
+    "root_cave": ("bark", "leaf"), "clay_tunnels": ("clay", "cloth"), "coal_seams": ("dark", "gold"),
+    "salt_cave": ("bone", "water"), "fossil_gallery": ("cloth", "bark"), "spider_webs": ("iron", "purple"),
+    "crystal_caverns": ("purple", "water"), "frozen_caverns": ("water", "bone"), "magma_chambers": ("fire", "dark"),
+    "shadow_pits": ("purple", "dark"), "molten_core": ("fire", "gold"), "diamond_cliffs": ("water", "gold"),
+}
+
+
+def _arts():
+    from game.v1042.sefer_data import ARTIFACTS
+    for b, (_nm, form) in ARTIFACTS.items():
+        ICONS["sf_art_" + b] = _art(form, _ART_RAMP[b])
+
+
+_arts()
 
 
 def icon_img(n):

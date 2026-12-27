@@ -16,3 +16,5 @@ def install(Game):
     persona.install(Game)
     from . import toggles
     toggles.install(Game)
+    from . import sefer
+    sefer.install(Game)

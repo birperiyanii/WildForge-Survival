@@ -15,7 +15,8 @@ SOFT = {"flower", "leaf", "bone", "shroomlet", "plate", "plate_on", "vent", "spi
 
 def span(piece):
     """Parçanın karo genişliği."""
-    return max(1, int(round((PIECES[piece]["w"] - 5) / 16.0)))
+    q = PIECES.get(piece)
+    return max(1, int(round((q["w"] - 5) / 16.0))) if q else 1
 
 
 class Sketch:

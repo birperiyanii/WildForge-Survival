@@ -476,9 +476,9 @@ def _make(w, cx, cy, cs, chance, salt, table, build):
     s = S._seed(w) + salt
     if getattr(w, "depth", 0) or hash2(s, cx, cy) >= min(1.0, chance * getattr(w, "structure_mult", 1.0) ** 0.5):
         return None
-    for n in range(7):
-        x = cx * cs + 20 + int(hash2(s + 1 + n, cx, cy) * (cs - 40))
-        y = cy * cs + 20 + int(hash2(s + 21 + n, cx, cy) * (cs - 40))
+    for n in range(24):
+        x = cx * cs + 27 + int(hash2(s + 101 + n, cx, cy) * (cs - 54))
+        y = cy * cs + 27 + int(hash2(s + 201 + n, cx, cy) * (cs - 54))
         k = table.get(w.biome_at(x, y))
         if k is None:
             continue
@@ -486,21 +486,21 @@ def _make(w, cx, cy, cs, chance, salt, table, build):
         sk, kw = build(rng, k)
         bb = sk.bbox()
         bb = (x + bb[0], y + bb[1], x + bb[2], y + bb[3])
-        if S.surface_ok(w, bb, 0.8, gap=0):
+        if S.surface_ok(w, bb, 0.8):
             return sk, (x, y), k, kw, bb
     return None
 
 
-def _clash(w, name, bb, pad=4):
+def _clash(w, name, bb, pad=S.GAP):
     """Öncelikli büyük yapıların üstüne gelmesin."""
     for n, cs, _f in S.PROVIDERS:
         if n == name:
             return False
-        for qx in range((bb[0] - pad) // cs, (bb[2] + pad) // cs + 1):
-            for qy in range((bb[1] - pad) // cs, (bb[3] + pad) // cs + 1):
+        e = pad + (S.PAD if n == "struct" else 0)                # biyom yapısı hücresinden taşabilir
+        for qx in range((bb[0] - e) // cs, (bb[2] + e) // cs + 1):
+            for qy in range((bb[1] - e) // cs, (bb[3] + e) // cs + 1):
                 o = S.plan(w, n, qx, qy)
-                if o and o["bbox"][0] - pad <= bb[2] and bb[0] <= o["bbox"][2] + pad and \
-                        o["bbox"][1] - pad <= bb[3] and bb[1] <= o["bbox"][3] + pad:
+                if o and S._touch(o["bbox"], bb, pad):
                     return True
     return False
 

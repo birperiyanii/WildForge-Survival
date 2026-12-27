@@ -77,7 +77,7 @@ def _structs(s):
                 quiet(s, g)
                 st.update(b=b, g=g)
                 q = {}
-                for r in range(1, 14):
+                for r in range(1, 40):
                     for cy in range(-r, r + 1):
                         for cx in range(-r, r + 1):
                             if max(abs(cx), abs(cy)) == r:

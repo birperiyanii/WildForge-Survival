@@ -72,20 +72,21 @@ def water_plan(w, cx, cy):
         return None
     k = tuple(SPOTS)[int(hash2(s + 2, cx, cy) * 5) % 5]
     for n in range(26):
-        x = cx * W_CELL + 9 + int(hash2(s + 11 + n, cx, cy) * (W_CELL - 18))
-        y = cy * W_CELL + 9 + int(hash2(s + 41 + n, cx, cy) * (W_CELL - 18))
+        x = cx * W_CELL + 15 + int(hash2(s + 11 + n, cx, cy) * (W_CELL - 30))
+        y = cy * W_CELL + 15 + int(hash2(s + 41 + n, cx, cy) * (W_CELL - 30))
         from ..biomes import DEEP
+        from .temples import _clash
         if w.gen_tile(x, y) != DEEP:
             continue
         sk = _sk(random.Random(int(hash2(s + 71, cx, cy) * 2 ** 31)), k)
         bb = sk.bbox()
         bb = (x + bb[0], y + bb[1], x + bb[2], y + bb[3])
-        if S.surface_ok(w, bb, 0.82, water=True):
+        if S.surface_ok(w, bb, 0.82, water=True) and not _clash(w, "water", bb):
             return S.make_plan(sk, x, y, "coral_shores", SPOTS[k][0], "water", water=True, spot=k)
     return None
 
 
-S.PROVIDERS.append(("water", W_CELL, water_plan))
+S.PROVIDERS.insert([q[0] for q in S.PROVIDERS].index("struct"), ("water", W_CELL, water_plan))    # biyom yapısından önce
 
 
 def dive(g, o, p):

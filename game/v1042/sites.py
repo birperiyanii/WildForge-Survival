@@ -2,8 +2,9 @@
 yapı" + 2026-12-24 04:23 "5" ekstra: biyom başına 8 tür · "Seed e göre random oluşacak": hangisi, nerede ve kaç tane
 olacağı her dünyada başka).
 
-* Üreticiler (PROVIDERS) öncelik sırasıyla plan verir: tapınak, devasa yapı, su altı, biyom yapısı. Her plan kendi
-  hücresinin içinde kalır; bir karonun planı doğrudan hücresinden bulunur.
+* Üreticiler (PROVIDERS) öncelik sırasıyla plan verir: tapınak, devasa yapı, su altı, biyom yapısı. Büyük
+  yapılar hücresinin içinde kalır; biyom yapıları rastgele dağılır (kullanıcı 2026-12-27: "Biraz sık", "Random olmalı",
+  "Yapış yapış olmamalı": ortalama ~50 karoda bir, kenarları arasında en az GAP karo).
 * Nesneler parça türleriyle (s42_*) üretilir; biyom data["b"]'de durur, renkler çizimde verilir.
 * Köylerin, mağara girişlerinin, eski madenlerin ve gizli odaların üstüne gelmez. Yükseklik yapının altında düzleşir.
 * Eski kayıtta gezilmiş bölümler değişmez: yapı yalnız hiç gezilmemiş yerde doğar (s42_old). Saf Python."""
@@ -16,10 +17,12 @@ from ..world import derive_seed, hash2
 from .layouts import OPEN, PIECES, SOFT, build, span
 from .struct_data import PAL, STRUCTS
 
-CELL = 44
-MARGIN = 13
-CHANCE = 0.62                       # yüzeyde hücre başına yapı olasılığı
-CAVE_CHANCE = 0.8                   # mağarada (yer bulunamazsa hücre boş kalır)
+CELL = 16                           # aday hücresi; aday hücrenin her yerine düşebilir, yapı komşu hücreye taşar
+GAP_IN = 8                          # tek karoluk girişlere (mağara ağzı, kazı yeri) en az boşluk
+PAD = 13                            # yapının merkezinden en uzak karosu
+GAP = 16                            # iki yapının (tapınak, dev yapı, köy, giriş dahil) kenarları arasındaki en az boşluk
+CHANCE = 0.58                       # yüzeyde hücre başına aday olasılığı: ortalama ~50 karoda bir yapı
+CAVE_CHANCE = 0.14                  # mağarada (yer bulunamazsa hücre boş kalır)
 SPAWN_CLEAR = 18
 SEE_X, SEE_Y = 9, 7
 DAILY = {"su", "dinlen"}            # günde bir kez yeniden kullanılır; ötekiler bir kez
@@ -168,7 +171,7 @@ def _old_near(w, bb, pad=8):
                for cx in range((bb[0] - pad) >> 4, ((bb[2] + pad) >> 4) + 1))
 
 
-def surface_ok(w, bb, need=0.86, water=False, gap=2):
+def surface_ok(w, bb, need=0.86, water=False, gap=GAP):
     """Yüzeyde bu dikdörtgene yapı konabilir mi: kara, köy ve girişlerden uzak, gezilmemiş."""
     from ..biomes import LAND_WALK, MARSH, MUD, WATER, DEEP
     if _old_near(w, bb):
@@ -177,25 +180,41 @@ def surface_ok(w, bb, need=0.86, water=False, gap=2):
     dx, dy = max(bb[0] - sx, 0, sx - bb[2]), max(bb[1] - sy, 0, sy - bb[3])
     if max(dx, dy) < SPAWN_CLEAR:
         return False
+    cx, cy = (bb[0] + bb[2]) // 2, (bb[1] + bb[3]) // 2
+    r = max(bb[2] - bb[0], bb[3] - bb[1]) // 2 + gap
+    e = min(gap, GAP_IN if getattr(w, "structure_mult", 1.0) <= 1.0 else GAP_IN // 2)      # "Çok": girişe daha yakın
+    if any(bb[0] - e <= q[1] <= bb[2] + e and bb[1] - e <= q[2] <= bb[3] + e and _real(w, *q)
+           for q in w._site_points_near(cx, cy, r + 1)) or \
+            w._raw_site("cave_entrance", cx, cy) or w._raw_site("dig_site", cx, cy):
+        return False
+    from ..villages import villages_near_tile, layout
+    for v in villages_near_tile(w, cx, cy, 1):
+        b = layout(w, v)["bbox"]
+        if _touch(b, bb, max(6, gap)):
+            return False
     ok = n = 0
     good = (WATER, DEEP) if water else (MUD, MARSH)
+    bad = (1.0 - need) * len(range(bb[0], bb[2] + 1, 2)) * len(range(bb[1], bb[3] + 1, 2))
     for y in range(bb[1], bb[3] + 1, 2):
         for x in range(bb[0], bb[2] + 1, 2):
             t = w.gen_tile(x, y)
             n += 1
             ok += t in good or (not water and t in LAND_WALK)
-    if ok < need * n:
-        return False
-    cx, cy = (bb[0] + bb[2]) // 2, (bb[1] + bb[3]) // 2
-    r = max(bb[2] - bb[0], bb[3] - bb[1]) // 2 + gap
-    if w._site_points_near(cx, cy, r) or w._raw_site("cave_entrance", cx, cy) or w._raw_site("dig_site", cx, cy):
-        return False
-    from ..villages import villages_near_tile, layout
-    for v in villages_near_tile(w, cx, cy, 1):
-        b = layout(w, v)["bbox"]
-        if b[0] - 6 <= bb[2] and bb[0] <= b[2] + 6 and b[1] - 6 <= bb[3] and bb[1] <= b[3] + 6:
+        if n - ok > bad:
             return False
     return True
+
+
+def _real(w, rank, x, y):
+    """Bu aday giriş/kazı yeri gerçekten çıkıyor mu (yakınındaki öncelikli yer onu elemiş olabilir)."""
+    c = w.__dict__.setdefault("_s42e", {})
+    k = (rank, x, y)
+    if k not in c:
+        if len(c) > 4000:
+            c.clear()
+        kind = next((n for n, v in w._SITE_RANK.items() if v == rank), None)
+        c[k] = kind is None or not w.site_crowded(kind, x, y)
+    return c[k]
 
 
 def cave_ok(w, bb, need=0.3):
@@ -241,17 +260,27 @@ def pick_kind(w, b, h):
     return 7
 
 
-def struct_plan(w, cx, cy):
+def struct_raw(w, cx, cy):
+    """Hücrenin adayı (komşularla çakışmasına bakılmadan) ya da None."""
+    c = w.__dict__.setdefault("_s42r", {})
+    if (cx, cy) in c:
+        return c[(cx, cy)]
+    if len(c) > 4000:
+        c.clear()
+    c[(cx, cy)] = p = _struct_raw(w, cx, cy)
+    return p
+
+
+def _struct_raw(w, cx, cy):
     s = _seed(w)
     d = getattr(w, "depth", 0)
-    p = CAVE_CHANCE if d else min(0.95, CHANCE * getattr(w, "structure_mult", 1.0))
-    if d:
-        p = min(0.95, p * getattr(w.surface, "structure_mult", 1.0) if w.surface is not None else p)
+    k = getattr((w.surface or w) if d else w, "structure_mult", 1.0)
+    p = min(0.95, (CAVE_CHANCE if d else CHANCE) * (k * k if k < 1 else k))      # "Az" ayarı belirgin seyrek olsun
     if hash2(s, cx, cy) >= p:
         return None
-    for n in range(8 if d else 3):
-        x = cx * CELL + MARGIN + int(hash2(s + 11 + n, cx, cy) * (CELL - 2 * MARGIN))
-        y = cy * CELL + MARGIN + int(hash2(s + 31 + n, cx, cy) * (CELL - 2 * MARGIN))
+    for n in range(8 if d else 6):
+        x = cx * CELL + int(hash2(s + 11 + n, cx, cy) * CELL)
+        y = cy * CELL + int(hash2(s + 31 + n, cx, cy) * CELL)
         b = biome_for(w, x, y, hash2(s + 3, cx, cy))
         if b is None:
             continue
@@ -266,13 +295,43 @@ def struct_plan(w, cx, cy):
             for _n, cs, fn in PROVIDERS:                         # büyük yapıların üstüne gelmesin
                 if fn is struct_plan:
                     break
-                for qx, qy in {(q // cs, r // cs) for q in (bb[0], bb[2]) for r in (bb[1], bb[3])}:
+                for qx, qy in {(q // cs, r // cs) for q in (bb[0] - GAP, bb[2] + GAP) for r in (bb[1] - GAP, bb[3] + GAP)}:
                     o = plan(w, _n, qx, qy)
-                    if o and o["bbox"][0] - 3 <= bb[2] and bb[0] <= o["bbox"][2] + 3 and \
-                            o["bbox"][1] - 3 <= bb[3] and bb[1] <= o["bbox"][3] + 3:
+                    if o and _touch(o["bbox"], bb, GAP):
                         return None
-            return make_plan(sk, x, y, b, nm, "struct", idx=i)
+            return make_plan(sk, x, y, b, nm, "struct", idx=i, pri=hash2(s + 91, cx, cy))
     return None
+
+
+def _touch(a, b, gap):
+    """İki dikdörtgenin arasında gap karodan az mı boşluk var?"""
+    return a[0] - gap <= b[2] and b[0] - gap <= a[2] and a[1] - gap <= b[3] and b[1] - gap <= a[3]
+
+
+def struct_plan(w, cx, cy):
+    """Rastgele dağılım: adaylar ızgaraya bağlı değildir. Aralarında GAP karodan az boşluk kalan iki yapıdan önceliği
+    yüksek olan kalır; elenen aday başkasını elemez (sonuç yalnız tohuma bağlıdır, geziş sırasına değil)."""
+    p = struct_raw(w, cx, cy)
+    if p is None:
+        return None
+    c = w.__dict__.setdefault("_s42l", {})
+    if (cx, cy) in c:
+        return p if c[(cx, cy)] else None
+    if len(c) > 8000:
+        c.clear()
+    b, near, s = p["bbox"], [], _seed(w) + 91
+    for qy in range((b[1] - PAD - GAP) // CELL, (b[3] + PAD + GAP) // CELL + 1):
+        for qx in range((b[0] - PAD - GAP) // CELL, (b[2] + PAD + GAP) // CELL + 1):
+            if (qx, qy) != (cx, cy) and hash2(s, qx, qy) > p["pri"]:      # zayıf aday hiç hesaplanmaz
+                o = struct_raw(w, qx, qy)
+                if o is not None and _touch(o["bbox"], b, GAP):
+                    near.append((-o["pri"], qx, qy))
+    ok = not any(struct_plan(w, qx, qy) for _p, qx, qy in sorted(near))
+    c[(cx, cy)] = ok
+    return p if ok else None
+
+
+PROVIDERS.append(("struct", CELL, struct_plan))
 
 
 TRAPS = ("gas", "spike", "alarm", "sleep", "blast")
@@ -297,9 +356,6 @@ def extras(rng, sk, lay):
             sk.put(x, 3, "wall_fake")
             sk.put(x, 4, "tchest", tr=TRAPS[rng.randrange(5)])
             sk.floor(x, 4, 0)
-
-
-PROVIDERS.append(("struct", CELL, struct_plan))
 
 
 def plan(w, name, cx, cy):
@@ -361,8 +417,9 @@ def plans_in(w, x0, y0, x1, y1):
         return []
     out = []
     for n, cs, _f in PROVIDERS:
-        for cy in range(y0 // cs, y1 // cs + 1):
-            for cx in range(x0 // cs, x1 // cs + 1):
+        e = PAD if n == "struct" else 0                          # biyom yapısı hücresinden taşabilir
+        for cy in range((y0 - e) // cs, (y1 + e) // cs + 1):
+            for cx in range((x0 - e) // cs, (x1 + e) // cs + 1):
                 p = plan(w, n, cx, cy)
                 if p and p["bbox"][0] <= x1 and x0 <= p["bbox"][2] and p["bbox"][1] <= y1 and y0 <= p["bbox"][3]:
                     out.append(p)
@@ -524,7 +581,7 @@ def nearest_unseen(g, r=5):
     seen = {(m["tx"], m["ty"]) for m in g.map_markers if m["layer"] == d}
     best = None
     for n, cs, _f in PROVIDERS:
-        rr = r if cs < 100 else 2
+        rr = r * 44 // cs + 1 if cs < 100 else 2
         for cy in range(ty // cs - rr, ty // cs + rr + 1):
             for cx in range(tx // cs - rr, tx // cs + rr + 1):
                 p = plan(g.world, n, cx, cy)

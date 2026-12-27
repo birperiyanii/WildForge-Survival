@@ -461,6 +461,9 @@ class WorldView(Widget):
                 if riding:      # araba önde: oyuncu içinde oturuyor gibi
                     self._put(op, sp.tex["minecart"], ent.x, ent.y - 14)
         self._draw_caravans(op)                                  # v1.0.0.3.7 kervanlar
+        from .v1042_sites import draw_over as _dov42, draw_prism as _dpr42
+        _dov42(self, op, tx0, tx1, ty0, ty1)
+        _dpr42(self, op, tx0, tx1, ty0, ty1)
         _dr42(self, op, tx0, tx1, ty0, ty1)                       # 1.0.0.4.2 büyük yapıların çatısı
         # Çatılar (içerideyken saydam)
         for ty in range(ty0, ty1):
@@ -1104,6 +1107,10 @@ class WorldView(Widget):
         return t.get("%s_%d" % (a.kind, f)) or t["rabbit_0"]
 
     def _draw_animal(self, pool, a):
+        if a.kind == "tguard":                                  # 1.0.0.4.2 Tapınak Muhafızı
+            from .v1042_sites import draw_guard as _dg42
+            _dg42(self, pool, a)
+            return
         moving = abs(a.vx) + abs(a.vy) > 1
         f = int(a.anim * 2) % 2 if moving or a.ambient else 0
         if a.state in ("graze", "eat", "drink") and int(a.anim * 2 + a.timer * 3) % 2:

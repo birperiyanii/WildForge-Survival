@@ -104,5 +104,94 @@ def _structs(s):
             yield ("yapi_%s_%d" % (b, i), go(b, i), float(os.environ.get("WF_T", "1.3")))
 
 
+@scene("su")
+def _water(s):
+    """Beş su altı alanı."""
+    from game.v1042 import sites as S
+    st = {}
+
+    def go(k):
+        def a():
+            if "g" not in st:
+                g = st["g"] = s.world("infinite", seed=4242, only_biome="coral_shores")
+                quiet(s, g)
+                st["q"] = {}
+                for r in range(0, 16):
+                    for cy in range(-r, r + 1):
+                        for cx in range(-r, r + 1):
+                            if max(abs(cx), abs(cy)) == r:
+                                p = S.plan(g.world, "water", cx, cy)
+                                if p:
+                                    st["q"].setdefault(p["spot"], p)
+                    if len(st["q"]) == 5:
+                        break
+            g, p = st["g"], st["q"][k]
+            g.player.x, g.player.y = (p["c"][0] + 1.5) * 32, (p["c"][1] - 1.4) * 32
+            g.time = 0.45
+            g.player.breath = 100
+            g.rules["needs"] = False
+            s.game_screen.view._cam_f = None
+        return a
+    yield (None, go("gemi"), 4.5)
+    for k in ("gemi", "sandik", "inci", "tapinak", "mercan"):
+        yield ("su_" + k, go(k), 1.6)
+
+
+@scene("buyuk")
+def _big(s):
+    """WF_BIG=temple:kok:0,giant:agac:0 (tür:tema:oda; oda -1 = dışı)."""
+    from game.v1042 import sites as S, temples as X
+    st = {}
+
+    def go(kind, th, room):
+        def a():
+            key = (kind, th)
+            if st.get("k") != key:
+                b = (X.THEMES[th][4] if kind == "temple" else X.GIANTS[th][2])[0]
+                g = s.world("infinite", seed=4242, only_biome=b)
+                quiet(s, g)
+                p = None
+                for r in range(0, 6):
+                    for cy in range(-r, r + 1):
+                        for cx in range(-r, r + 1):
+                            p = p or S.plan(g.world, kind, cx, cy)
+                st.update(k=key, g=g, p=p)
+            g, p = st["g"], st["p"]
+            rs = [c for c, v in p["rooms"].items() if v == (room,) and not g.world.tile_blocked(*c)]
+            if room >= 0 and rs:
+                mx, my = sum(c[0] for c in rs) / len(rs), sum(c[1] for c in rs) / len(rs)
+                x, y = min(rs, key=lambda c: abs(c[0] - mx) + abs(c[1] - my))
+            else:
+                x, y = p["c"][0], p["bbox"][1] - 1
+            if not os.environ.get("WF_ALL"):
+                g.__dict__["_rooms42"] = {}
+            else:
+                g.__dict__["_rooms42"] = {p["id"]: set(range(8))}
+            g.player.x, g.player.y = (x + 0.5) * 32, (y + 0.5) * 32
+            g.time = 0.45
+            s.game_screen.view._cam_f = None
+            if room == 5 and kind == "temple" and not g.__dict__.get("_guard42"):
+                from game.v1042 import mechanics as M
+                gx, gy = p["guard"]
+                m = M.guard_spawn(g, p, (gx + 2.5) * 32, (gy + 0.5) * 32)
+                g.rules["hostile"] = False
+                m.angry = 0
+            if room == 4 and kind == "temple":
+                from game.v1042 import mechanics as M
+                t = M.tst(g, p)
+                t["show"] = 9e9
+                pl = M.pieces(g, p, "plate")
+                for n, (c, o) in enumerate(pl):
+                    if p["puz"] == "order" and o["data"]["g"] in p["seq"][:2] or p["puz"] == "stars" and n in (1, 4):
+                        o["data"]["on"] = 1
+                for n, (c, o) in enumerate(M.pieces(g, p, "brazier")):
+                    o["data"]["on"] = 9e9 if n < 2 else 0
+        return a
+    for q in os.environ.get("WF_BIG", "temple:kok:0").split(","):
+        k, th, room = q.split(":")
+        yield (None, go(k, th, int(room)), 3.0)
+        yield ("buyuk_%s_%s_%s" % (k, th, room), go(k, th, int(room)), 1.4)
+
+
 if __name__ == "__main__":
     T.Shots().run()

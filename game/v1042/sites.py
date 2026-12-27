@@ -41,7 +41,11 @@ NAMES = {
     "monolith": "Yazıt Taşı", "wreckship": "Batık Gemi", "brazier": "Sönük Mangal", "brazier_on": "Mangal",
     "crate": "Eski Kasa", "flower": "Yaban Çiçekleri", "shroomlet": "Küçük Mantarlar", "leaf": "Yaprak Öbeği",
     "ice": "Buz Kristali", "salt": "Tuz Öbeği", "ember": "Kor Taşları", "glow": "Işık Taşı", "bone": "Kemikler",
-    "mooring": "İskele Babası",
+    "mooring": "İskele Babası", "barkwall": "Ağaç Duvar", "stemwall": "Mantar Duvar", "rockwall": "Kaya Duvar",
+    "crystwall": "Kristal Duvar", "tchest": "Terk Edilmiş Sandık", "goldchest": "Hazine Sandığı",
+    "glyphstone": "Bulmaca Yazıtı", "tdoor": "Mühürlü Kapı", "tdoor_lock": "Kilitli Kapı", "lever": "Eski Kol",
+    "mirror_d": "Güneş Aynası Direği", "receiver": "Işık Alıcısı", "pushstone": "Ağır Taş", "plate": "Taş Basamak",
+    "vent": "Izgara", "spikes": "Diken Yuvası", "clam": "Dev İstiridye", "sunkchest": "Eski Sandık",
 }
 # kırılıp / toplanıp giden parçalar: (vuruş, alet ya da None, kesin düşen, şansla düşen)
 BREAK = {
@@ -57,6 +61,8 @@ BREAK = {
     "leaf": (1, None, {"leaves": 2}, {}), "bone": (1, None, {"bone": 2}, {}), "coral": (4, "pickaxe", {"coral": 2}, {}),
     "webpost": (3, None, {"spider_silk": 1}, {"fiber": (0.6, 2)}), "stump": (6, "axe", {"wood": 3}, {"mushroom": (0.4, 1)}),
     "vines": (3, None, {"fiber": 3}, {"rope": (0.3, 1)}),
+    "barkwall": (14, "axe", {"wood": 3}, {}), "stemwall": (10, "axe", {"mushroom": 2}, {}),
+    "rockwall": (14, "pickaxe", {"stone": 3}, {}), "crystwall": (14, "pickaxe", {"crystal_shard": 1}, {}),
 }
 # baş parçaların işi
 EFFECT = {
@@ -253,6 +259,7 @@ def struct_plan(w, cx, cy):
         nm, lay, c, e = STRUCTS[b][i]
         rng = random.Random(int(hash2(s + 71, cx, cy) * 2 ** 31))
         sk = build(rng, lay, c, e)
+        extras(rng, sk, lay)
         bb = sk.bbox()
         bb = (x + bb[0], y + bb[1], x + bb[2], y + bb[3])
         if (cave_ok if d else surface_ok)(w, bb):
@@ -266,6 +273,30 @@ def struct_plan(w, cx, cy):
                         return None
             return make_plan(sk, x, y, b, nm, "struct", idx=i)
     return None
+
+
+TRAPS = ("gas", "spike", "alarm", "sleep", "blast")
+
+
+def extras(rng, sk, lay):
+    """Sandıklar: bazı kasaların yerinde sandık, bazılarında tuzaklı sandık durur; evlerde duvar ardında gizli bölme."""
+    for c in [c for c, v in sk.obj.items() if v[0] in ("crate", "pots")]:
+        h = rng.random()
+        if h < 0.13:
+            sk.obj[c] = ("old_chest", {"raw": 1})
+        elif h < 0.25:
+            sk.obj[c] = ("tchest", {"tr": TRAPS[rng.randrange(5)]})
+    if lay in ("house", "shelter") and rng.random() < 0.4:
+        x = rng.choice((-2, 0, 2))
+        cells = [(x + i, 4 + j) for i, j in ((-1, 0), (1, 0), (-1, 1), (0, 1), (1, 1))]
+        for q in cells + [(x, 4), (x, 3)]:
+            sk.obj.pop(q, None)
+        if not any(q in sk.block for q in cells + [(x, 4), (x, 3)]):
+            for q in cells:
+                sk.put(q[0], q[1], "wall")
+            sk.put(x, 3, "wall_fake")
+            sk.put(x, 4, "tchest", tr=TRAPS[rng.randrange(5)])
+            sk.floor(x, 4, 0)
 
 
 PROVIDERS.append(("struct", CELL, struct_plan))
@@ -390,6 +421,8 @@ def _install_gen():
             return _var(self, obj)
         p = at(self, obj["tx"], obj["ty"])
         if p is None:
+            if k == "s42_tchest":                                # mağarada tek başına duran tuzaklı sandık
+                obj["data"]["tr"] = TRAPS[int(hash2(_seed(self) + 9, obj["tx"], obj["ty"]) * 5) % 5]
             return None
         c = (obj["tx"], obj["ty"])
         obj["data"]["b"] = p["b"]
@@ -417,7 +450,12 @@ def _install_gen():
         def gen_object_kind(self, tx, ty, tile):
             p = at(self, tx, ty)
             if p is None:
-                return _go(self, tx, ty, tile)
+                k = _go(self, tx, ty, tile)
+                if k == "old_chest" and getattr(self, "depth", 0) and ready(self) and \
+                        (tx >> 4, ty >> 4) not in self.s42_old and hash2(_seed(self) + 8, tx, ty) < 0.2 and \
+                        not self.mine_at(tx, ty) and self._secret_room(tx, ty)[0] is None:
+                    return "s42_tchest"
+                return k
             c = (tx, ty)
             v = p["obj"].get(c)
             if v is not None:
@@ -497,6 +535,7 @@ def nearest_unseen(g, r=5):
     return best[1] if best else None
 
 
+NO = object()                         # "bu parça benim değil": sıradan iş sürer
 HANDLERS = {}                         # parça -> fn(oyun, nesne, plan) (tapınak düzenekleri, tuzaklar kendi dosyalarında)
 
 
@@ -513,6 +552,8 @@ def hint(g, obj):
     if k in TIPS:
         t = TIPS[k](g, o)
         return None if t is None else t if isinstance(t, str) else "%s  ·  [color=%s]%s[/color]" % ((nm,) + t[::-1])
+    if k in BREAK and o["data"].get("t"):
+        return nm
     if k in BREAK:
         hp, tool = BREAK[k][:2]
         return "%s  ·  %s[color=ffd27a]%s[/color]" % (
@@ -545,7 +586,9 @@ def install(Game):
         k = obj["kind"][4:]
         p = at(self.world, obj["tx"], obj["ty"])
         if k in HANDLERS:
-            return HANDLERS[k](self, obj, p)
+            r = HANDLERS[k](self, obj, p)
+            if r is not NO:
+                return r
         cx, cy = (obj["tx"] + 0.5) * TILE, (obj["ty"] + 0.5) * TILE
         if k in BREAK:
             return self._site_break(obj, k, cx, cy)
@@ -572,6 +615,10 @@ def install(Game):
 
     def _site_break(self, obj, k, cx, cy):
         hp, tool, sure, luck = BREAK[k]
+        if obj["data"].get("t"):
+            self.msg("%s çok sağlam, kırılmıyor." % NAMES.get(k, "Taş"), 1.6)
+            self.player.action_cd = 0.5
+            return None
         b = obj["data"].get("b")
         if tool:
             if not self._hit_resource(obj, tool, tool == "axe", "Bunu kırmak için kazma gerekli." if tool == "pickaxe" else

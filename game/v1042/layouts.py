@@ -285,7 +285,7 @@ def maze(s, c, d):
     op.add((2 * s.r.randrange(n) + 1, H - 1))
     s.put(0, 0, c)
     for x, y in ends[:5]:
-        s.put(2 * x + 1 - cx, 2 * y + 1 - cy, d if span(d) == 1 else "pots" if False else d)
+        s.put(2 * x + 1 - cx, 2 * y + 1 - cy, d)
     for y in range(H):
         for x in range(W):
             if (x, y) not in op:

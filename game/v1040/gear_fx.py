@@ -1430,7 +1430,7 @@ def install(Game):
             self.msg("Yakında mağara, köy ya da kalıntı yok.", 2.5)
             return False
         nm, tx, ty = best
-        self.msg("%s: %s" % (nm, compass_text(tx + 0.5 - p.x / TILE, ty + 0.5 - p.y / TILE)), 6)
+        self.msg("%s: %s" % (nm, compass_text(tx + 0.5 - p.x / TILE, ty + 0.5 - p.y / TILE).replace("Doğma noktası: ", "")), 6)
         return True
 
     def nearest_site24(self):

@@ -1100,6 +1100,374 @@ def _(c):
         c.ell(x, y, 1.7, 1.7, "n", "bone", lo=0.5)
 
 
+# ================================================================ büyük yapıların duvarları, sandıklar, muhafız
+@piece("barkwall", 16, 28)
+def _(c):
+    for x in range(16):
+        for y in range(28):
+            g = math.sin(x * 1.35) * 0.5 + 0.5
+            v = (0.62 + 0.18 * g if y < 14 else 0.3 + 0.22 * g) + c.r.uniform(-0.06, 0.06)
+            c.put(x, y, "n", v, "bark")
+    for x in range(16):
+        c.put(x, 14, "n", 0.86, "bark")
+        c.put(x, 15, "n", 0.1, "bark")
+    c.ell(8, 7, 4.6, 4, "n", "bark", lo=0.4, hi=0.8)
+    c.ell(8, 7, 2.6, 2.2, "n", "wood", lo=0.4, hi=0.8)
+    for x, y in ((1, 1), (2, 2), (3, 1), (13, 3), (14, 4), (2, 12), (12, 12), (4, 17), (5, 18), (11, 21), (11, 22)):
+        c.put(x, y, "a", 0.75)
+
+
+@piece("stemwall", 16, 28)
+def _(c):
+    for x in range(16):
+        for y in range(28):
+            g = abs((x % 5) - 2) / 2.0
+            c.put(x, y, "n", (0.82 - 0.12 * g if y < 14 else 0.56 - 0.2 * g) + c.r.uniform(-0.04, 0.04), "bone")
+    for x in range(16):
+        c.put(x, 14, "n", 0.98, "bone")
+        c.put(x, 15, "n", 0.2, "bone")
+    for x, y in ((3, 4), (4, 4), (3, 5), (11, 9), (12, 9), (7, 20), (8, 20), (8, 21), (13, 18)):
+        c.put(x, y, "a", 0.8)
+
+
+@piece("rockwall", 16, 28)
+def _(c):
+    c.box(0, 0, 15, 27, lo=0.16, hi=0.4, noise=0.05)
+    for x, y, r in ((4, 4, 4.6), (12, 3, 4.4), (8, 10, 5), (1, 11, 3.4), (14, 11, 3.4)):
+        c.ell(x, y, r, r * 0.86, lo=0.36, hi=0.86, noise=0.05)
+    for x, y, r in ((4, 20, 4.4), (12, 21, 4.6), (8, 26, 4)):
+        c.ell(x, y, r, r, lo=0.1, hi=0.5, noise=0.05)
+    c.moss(0.3, 2)
+
+
+@piece("crystwall", 16, 28)
+def _(c):
+    c.box(0, 12, 15, 27, "c", lo=0.24, hi=0.5)
+    c.box(0, 0, 15, 12, "c", lo=0.5, hi=0.8)
+    c.poly([(0, 12), (5, 0), (9, 12), (7, 27), (1, 27)], "c", shade=lambda u, w: 0.92 - 0.5 * u - 0.24 * w)
+    c.poly([(8, 12), (12, 2), (15, 12), (15, 27), (9, 27)], "c", shade=lambda u, w: 0.86 - 0.5 * u - 0.24 * w)
+    c.line(3, 5, 3, 24, "c", 0.98)
+    c.line(11, 7, 11, 22, "c", 0.94)
+
+
+@piece("tchest", 20, 17)                         # tuzaklı sandık: kilidinin altında ince bir iğne, kapağı hafif aralık
+def _(c):
+    c.box(0, 8, 19, 16, "n", "wood", lo=0.1, hi=0.56)
+    c.box(0, 1, 19, 6, "n", "wood", lo=0.34, hi=0.76)
+    for x in range(1, 19):
+        c.put(x, 7, "n", (30, 12, 18))
+    for x in (2, 16):
+        c.line(x, 1, x, 16, "n", 0.5, "iron", 2)
+    c.box(8, 6, 11, 11, "n", "iron")
+    c.put(9, 8, "n", (230, 60, 50))
+    c.put(10, 8, "n", (150, 30, 34))
+    c.put(9, 12, "n", (230, 240, 250))
+    c.put(9, 13, "n", (170, 180, 200))
+
+
+@piece("goldchest", 26, 22)
+def _(c):
+    c.box(1, 10, 24, 21, "n", "red", lo=0.1, hi=0.62)
+    c.ell(12.5, 10, 12, 8.6, "n", "red", lo=0.3, hi=0.9, clip=lambda x, y: y < 10)
+    for x in (3, 12, 20):
+        c.line(x, 2 if x == 12 else 5, x, 21, "n", 0.75, "gold", 2)
+    c.line(1, 10, 24, 10, "n", 0.8, "gold")
+    c.line(1, 21, 24, 21, "n", 0.45, "gold")
+    c.box(10, 8, 15, 14, "n", "gold")
+    c.put(12, 11, "c", 0.95)
+    c.put(13, 11, "c", 0.8)
+    c.put(12, 12, "c", 0.6)
+
+
+@piece("goldchest_open", 26, 24)
+def _(c):
+    c.box(1, 12, 24, 23, "n", "red", lo=0.1, hi=0.62)
+    c.box(1, 2, 24, 8, "n", "red", lo=0.1, hi=0.4)
+    c.box(2, 9, 23, 12, "n", "dark")
+    for x in (3, 20):
+        c.line(x, 2, x, 23, "n", 0.75, "gold", 2)
+    c.line(1, 12, 24, 12, "n", 0.8, "gold")
+    c.line(1, 23, 24, 23, "n", 0.45, "gold")
+
+
+def _guard(c, f):
+    """Tapınak Muhafızı: biyom taşından gövde, göğsünde ışık."""
+    s = 1 if f else 0
+    c.box(6, 27 - s, 11, 35, lo=0.18, hi=0.56)
+    c.box(17, 27 - 1 + s, 22, 35 - s * 2, lo=0.14, hi=0.5)
+    c.ell(14, 19, 9.4, 9.4, lo=0.16, hi=0.94)
+    c.ell(3.6, 18 + s, 3.8, 4.4, lo=0.2, hi=0.9)
+    c.ell(24.4, 18 - s, 3.8, 4.4, lo=0.14, hi=0.8)
+    c.box(1, 21 + s, 6, 28 + s, lo=0.2, hi=0.66)
+    c.box(22, 21 - s, 27, 28 - s, lo=0.16, hi=0.56)
+    c.poly([(7, 11), (9, 2), (19, 2), (21, 11)], shade=lambda u, w: 0.92 - 0.5 * u - 0.12 * w)
+    c.box(8, 5, 20, 7, "n", "dark", lo=0.05, hi=0.4)
+    for x in (10, 11, 16, 17):
+        c.put(x, 6, "c", 0.98)
+    for x, y in ((14, 0), (13, 1), (14, 1), (15, 1), (14, 2)):
+        c.put(x, y, "c", 0.8)
+    for x, y in ((14, 14), (13, 15), (14, 15), (15, 15), (12, 16), (13, 16), (14, 16), (15, 16), (16, 16), (13, 17), (14, 17), (15, 17), (14, 18)):
+        c.put(x, y, "c", 0.95 - 0.05 * (y - 14))
+    c.line(7, 20, 21, 20, v=0.14)
+    c.line(10, 25, 18, 25, v=0.12)
+    c.moss(0.5, 3)
+    c.crack(18, 12, 7)
+
+
+@piece("guard", 28, 36)
+def _(c):
+    _guard(c, 0)
+
+
+@piece("guard_1", 28, 36)
+def _(c):
+    _guard(c, 1)
+
+
+@piece("glyphstone", 26, 26)                     # bulmaca yazıtı
+def _(c):
+    c.box(2, 21, 23, 25, lo=0.24, hi=0.62)
+    c.poly([(3, 2), (22, 2), (21, 21), (4, 21)], shade=lambda u, w: 0.86 - 0.5 * u - 0.1 * w)
+    c.box(6, 5, 19, 17, "n", "dark", lo=0.1, hi=0.4)
+    for x, y in ((8, 7), (9, 7), (8, 8), (12, 7), (13, 7), (16, 8), (17, 7), (9, 11), (10, 12), (13, 11), (14, 11), (17, 11), (8, 15), (11, 15), (12, 15), (16, 15)):
+        c.put(x, y, "c", 0.9)
+    c.moss(0.3, 2)
+
+
+# ================================================================ eşya simgeleri (16×16)
+ICONS = {}
+
+
+def ic(name):
+    def d(f):
+        ICONS[name] = f
+        return f
+    return d
+
+
+@ic("root_seed")                                 # Köprü Tohumu
+def _(c):
+    c.ell(7, 8, 4.4, 5, "n", "wood")
+    c.line(4, 11, 1, 13, "n", 0.5, "bark", only=False)
+    c.line(9, 12, 12, 13, "n", 0.5, "bark", only=False)
+    c.line(7, 3, 8, 0, "n", 0.7, "leaf", 1, False)
+    c.ell(10, 2, 2.4, 1.6, "n", "leaf")
+    c.line(5, 6, 6, 10, "n", 0.95, "wood")
+
+
+@ic("sun_mirror")
+def _(c):
+    c.ell(7, 5.5, 5.6, 5.6, "n", "gold")
+    c.ell(7, 5.5, 3.6, 3.6, "n", "fire", lo=0.55, hi=1)
+    c.line(5, 4, 7, 3, "n", (255, 255, 246), only=False)
+    c.box(6, 11, 7, 13, "n", "gold")
+
+
+@ic("frost_spike")
+def _(c):
+    c.crystal(7, 13, 6, 14, 0, "n", "water")
+    c.crystal(3, 13, 3, 7, -1, "n", "water")
+    c.crystal(11, 13, 3, 6, 1, "n", "water")
+
+
+@ic("ember_heart")
+def _(c):
+    c.poly([(1, 4), (4, 1), (7, 4), (10, 1), (13, 4), (13, 7), (7, 13), (1, 7)], "n", "fire", lo=0.12, hi=0.72)
+    c.crack(7, 4, 8, "n", 0.98)
+    for x, y in ((4, 4), (5, 5), (9, 6), (7, 8), (6, 7), (8, 9)):
+        c.put(x, y, "n", 0.95, "fire")
+
+
+@ic("tide_bell")
+def _(c):
+    c.poly([(5, 2), (9, 2), (11, 8), (13, 11), (1, 11), (3, 8)], "n", "blue", lo=0.2, hi=0.95)
+    c.line(2, 10, 12, 10, "n", 0.8, "gold")
+    c.box(6, 0, 7, 1, "n", "gold")
+    c.ell(7, 12, 1.6, 1.5, "n", "gold")
+
+
+@ic("spore_pouch")
+def _(c):
+    c.ell(7, 9, 5.4, 4.8, "n", "purple")
+    c.box(4, 3, 9, 5, "n", "purple")
+    c.line(4, 4, 9, 4, "n", 0.8, "gold")
+    for x, y in ((3, 1), (7, 0), (11, 2), (6, 9), (9, 7), (4, 8)):
+        c.put(x, y, "n", (190, 246, 120))
+
+
+@ic("star_atlas")
+def _(c):
+    c.box(1, 2, 12, 11, "n", "blue", lo=0.05, hi=0.4)
+    c.box(0, 1, 1, 12, "n", "wood")
+    c.box(12, 1, 13, 12, "n", "wood")
+    for x, y in ((4, 4), (7, 6), (9, 4), (10, 9), (5, 9)):
+        c.put(x, y, "n", (255, 246, 170))
+    for a, b, q, z in ((4, 4, 7, 6), (7, 6, 9, 4), (7, 6, 10, 9)):
+        n = max(abs(q - a), abs(z - b))
+        for i in range(1, n):
+            c.put(round(a + (q - a) * i / n), round(b + (z - b) * i / n), "n", (128, 150, 220))
+
+
+@ic("mountain_hammer")
+def _(c):
+    c.line(3, 13, 9, 6, "n", 0.55, "wood", 2, False)
+    c.poly([(4, 0), (13, 5), (11, 9), (2, 4)], "n", "iron", lo=0.2, hi=0.9)
+    c.line(6, 3, 10, 6, "n", 0.8, "gold")
+
+
+@ic("hollow_whistle")
+def _(c):
+    c.ell(9, 9, 4, 4, "n", "wood")
+    c.box(1, 5, 9, 8, "n", "wood")
+    c.ell(9, 9, 1.4, 1.4, "n", "dark")
+    c.box(4, 4, 5, 5, "n", "dark")
+    c.ell(11, 3, 2, 1.4, "n", "leaf")
+
+
+@ic("root_rope")
+def _(c):
+    for k, (rx, ry) in enumerate(((6.4, 5.8), (5.2, 4.6), (4.0, 3.4))):
+        c.ell(6.5, 7.5, rx, ry, "n", "wood" if k % 2 == 0 else "bark", lo=0.3, hi=0.95 if k % 2 == 0 else 0.6)
+    c.ell(6.5, 7.5, 2.2, 1.8, "n", "dark", lo=0.1, hi=0.3)
+    c.line(10, 11, 13, 13, "n", 0.7, "wood", 1, False)
+    for x, y in ((1, 5), (2, 4), (11, 3), (12, 4), (4, 12)):
+        c.put(x, y, "n", 0.8, "leaf")
+
+
+@ic("cap_parasol")
+def _(c):
+    c.line(7, 5, 7, 13, "n", 0.8, "bone", 1, False)
+    c.put(8, 13, "n", 0.6, "bone")
+    c.put(9, 12, "n", 0.6, "bone")
+    c.ell(7, 6, 6.8, 5.6, "n", "red", clip=lambda x, y: y < 7)
+    for x, y in ((4, 3), (5, 3), (9, 2), (10, 5), (7, 5), (2, 5)):
+        c.put(x, y, "n", (255, 246, 226))
+
+
+@ic("echo_stone")
+def _(c):
+    c.ell(7, 8, 5, 4.6, "n", "purple")
+    c.ell(7, 8, 2.2, 2, "n", "water", lo=0.6)
+    for x, y in ((1, 3), (2, 2), (3, 1), (11, 1), (12, 2), (13, 3), (5, 0), (9, 0)):
+        c.put(x, y, "n", (150, 226, 255))
+
+
+@ic("bone_flute")
+def _(c):
+    c.line(1, 11, 11, 1, "n", 0.85, "bone", 2, False)
+    c.line(2, 12, 12, 2, "n", 0.55, "bone", 1, False)
+    for x, y in ((4, 9), (6, 7), (8, 5)):
+        c.put(x, y, "n", (60, 40, 40))
+    c.ell(12, 1.5, 1.8, 1.8, "n", "bone")
+
+
+@ic("ice_lantern")
+def _(c):
+    c.box(3, 3, 10, 12, "n", "iron")
+    c.box(4, 4, 9, 11, "n", "water", lo=0.4, hi=1)
+    c.crystal(7, 11, 3, 7, 0, "n", "water")
+    c.line(5, 0, 8, 0, "n", 0.7, "iron", 1, False)
+    c.put(4, 1, "n", 0.6, "iron")
+    c.put(9, 1, "n", 0.4, "iron")
+    c.box(2, 12, 11, 13, "n", "iron")
+
+
+@ic("prism_eye")
+def _(c):
+    c.poly([(7, 0), (13, 12), (1, 12)], "n", "water", shade=lambda u, w: 0.95 - 0.5 * u)
+    for i, col in enumerate(((236, 70, 70), (250, 170, 60), (250, 236, 90), (90, 210, 110), (80, 140, 240))):
+        c.line(3 + i, 11 - (i % 2), 4 + i * 2, 11, "n", col)
+    c.ell(7, 7, 2.2, 1.6, "n", "bone", lo=0.8)
+    c.put(7, 7, "n", (40, 24, 60))
+
+
+@ic("wreck_compass")
+def _(c):
+    c.ell(7, 7, 6.6, 6.6, "n", "gold")
+    c.ell(7, 7, 4.6, 4.6, "n", "blue", lo=0.1, hi=0.6)
+    c.line(7, 7, 10, 3, "n", (240, 80, 70), 1, False)
+    c.line(6, 8, 4, 10, "n", (240, 240, 246), 1, False)
+    c.put(7, 7, "n", (255, 250, 220))
+
+
+@ic("pearl_flask")
+def _(c):
+    c.ell(7, 9, 5, 4.8, "n", "water", lo=0.4, hi=1)
+    c.box(6, 2, 8, 5, "n", "water", lo=0.6, hi=1)
+    c.box(5, 0, 9, 1, "n", "bone")
+    c.ell(7, 9, 2, 2, "n", "bone", lo=0.7)
+
+
+@ic("conch_horn")
+def _(c):
+    c.ell(8, 8, 5.4, 4.6, "n", "clay", lo=0.4, hi=1)
+    c.poly([(0, 2), (7, 4), (5, 9)], "n", "clay", lo=0.5, hi=1)
+    c.ell(10, 9, 2.6, 2.2, "n", "red", lo=0.2, hi=0.7)
+    c.line(4, 4, 6, 11, "n", 0.3, "clay")
+    c.line(7, 4, 9, 12, "n", 0.35, "clay")
+
+
+@ic("coral_lure")
+def _(c):
+    c.line(7, 0, 7, 3, "n", 0.8, "iron", 1, False)
+    c.ell(7, 6, 3, 3.4, "n", "red", lo=0.3, hi=1)
+    c.put(6, 5, "n", (255, 255, 255))
+    c.put(6, 6, "n", (30, 20, 40))
+    for x, y in ((3, 9), (4, 10), (10, 9), (9, 10), (7, 10), (7, 11)):
+        c.put(x, y, "n", 0.85, "fire")
+    c.line(7, 11, 7, 13, "n", 0.8, "iron", 1, False)
+    c.put(6, 13, "n", 0.8, "iron")
+    c.put(5, 12, "n", 0.8, "iron")
+
+
+@ic("anchor_charm")
+def _(c):
+    c.ell(7, 2, 2, 2, "n", "gold")
+    c.line(7, 3, 7, 12, "n", 0.7, "iron", 1, False)
+    c.line(4, 5, 10, 5, "n", 0.8, "iron", 1, False)
+    for x, y in ((1, 8), (2, 10), (3, 11), (5, 12), (6, 13), (8, 13), (9, 12), (11, 11), (12, 10), (13, 8), (4, 12), (10, 12)):
+        c.put(x, y, "n", 0.65, "iron")
+    c.put(1, 9, "n", 0.8, "iron")
+    c.put(13, 9, "n", 0.4, "iron")
+
+
+@ic("temple_key")
+def _(c):
+    c.ell(4, 4, 3.8, 3.8, "n", "gold")
+    c.ell(4, 4, 1.6, 1.6, "n", "blue", lo=0.5, hi=1)
+    c.line(6, 6, 12, 12, "n", 0.75, "gold", 2, False)
+    for x, y in ((11, 9), (12, 8), (13, 9), (9, 8), (10, 7)):
+        c.put(x, y, "n", 0.8, "gold")
+
+
+@ic("trap_kit")
+def _(c):
+    c.box(1, 5, 12, 12, "n", "wood")
+    c.line(1, 8, 12, 8, "n", 0.8, "iron")
+    c.box(6, 7, 7, 9, "n", "gold")
+    c.line(3, 5, 5, 0, "n", 0.85, "iron", 1, False)
+    c.line(8, 5, 10, 1, "n", 0.6, "iron", 1, False)
+    c.put(11, 1, "n", 0.6, "iron")
+    c.put(6, 0, "n", 0.85, "iron")
+
+
+def icon_img(n):
+    from PIL import Image
+    c = Cv(14, 14, 3)
+    ICONS[n](c)
+    im = c.layers(True).get("n") if c.px else None
+    ly = c.layers(True)
+    im = Image.new("RGBA", (16, 15), (0, 0, 0, 0))
+    for q in ly.values():
+        im.alpha_composite(q)
+    out = Image.new("RGBA", (16, 16), (0, 0, 0, 0))
+    out.alpha_composite(im, (0, 0))
+    for x in range(16):                                      # alt kenarın dış hattı
+        if out.getpixel((x, 14))[3] and out.getpixel((x, 14))[:3] != (38, 26, 38):
+            out.putpixel((x, 15), (38, 26, 38, 255))
+    return out
+
+
 # ================================================================ zemin ve çatı karoları (16×16, dış hatsız, tek katman)
 T = {}
 
@@ -1192,6 +1560,30 @@ def _(c):
             c.put(x, y, "m", 0.05 + 0.05 * c.r.random())
 
 
+# yazıt işaretleri: Güneş, Ay, Yıldız, Dalga, Alev, Yaprak (9×9, beyaz; ışık rengiyle boyanır)
+GLY = ["....#....|.#..#..#.|..#####..|..#####..|#########|..#####..|..#####..|.#..#..#.|....#....",
+       "...###...|..###....|.###.....|.###.....|.###.....|.###.....|..###..#.|...#####.|....###..",
+       "....#....|....#....|...###...|#########|.#######.|..#####..|..#####..|.##...##.|.#.....#.",
+       ".........|.##...##.|####.####|#..###..#|.........|.##...##.|####.####|#..###..#|.........",
+       "....#....|...##....|...###...|..####.#.|.####.##.|.#######.|.##.####.|.##..###.|..#####..",
+       ".......##|....#####|..######.|.###.###.|.##.####.|.#.####..|.#####...|.###.....|#........"]
+
+
+def gly_img(k):
+    from PIL import Image
+    im = Image.new("RGBA", (11, 11), (0, 0, 0, 0))
+    rows = GLY[k].split("|")
+    on = {(x + 1, y + 1) for y, r in enumerate(rows) for x, c in enumerate(r) if c == "#"}
+    for x, y in on:
+        for dx in (-1, 0, 1):
+            for dy in (-1, 0, 1):
+                if (x + dx, y + dy) not in on:
+                    im.putpixel((x + dx, y + dy), (20, 12, 24, 200))
+    for x, y in on:
+        im.putpixel((x, y), (255, 255, 255, 255))
+    return im
+
+
 def tile_img(n, new):
     from PIL import Image
     c = Cv(16, 16, 11)
@@ -1228,6 +1620,11 @@ def main():
     for n in T:
         for d, new in ((SPR, False), (YT, True)):
             tile_img(n, new).save(os.path.join(d, "s42t_%s.png" % n))
+    for k in range(len(GLY)):
+        for d in (SPR, YT):
+            gly_img(k).save(os.path.join(d, "s42g_%d.png" % k))
+    for n in ICONS:
+        icon_img(n).save(os.path.join(SPR, "icon_%s.png" % n))
     with open(os.path.join(ROOT, "game", "v1042", "pieces.json"), "w") as f:
         json.dump(meta, f, separators=(",", ":"))
     return meta

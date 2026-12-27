@@ -352,6 +352,8 @@ class V1036Mixin:
             if d >= 3 or w.tile_at(int(p.x // TILE), int(p.y // TILE)) not in (L.WATER,):
                 h.wet = min(100.0, h.wet + 12.0 * dt)       # derin suda da ıslanılır (sağlık modülü sığı sayar)
             fl = w.river_flow(int(p.x // TILE), int(p.y // TILE)) if hasattr(w, "river_flow") else None
+            if fl is not None and self.inventory.count("anchor_charm"):       # 1.0.0.4.2 Küçük Çapa
+                fl = None
             if fl is not None:                               # nehir akıntısı yokuş aşağı sürükler
                 nx = p.x + fl[0] * L.CURRENT_SPEED * dt
                 ny = p.y + fl[1] * L.CURRENT_SPEED * dt

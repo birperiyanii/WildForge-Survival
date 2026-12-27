@@ -2,5 +2,12 @@
 
 
 def install(Game):
+    from . import dive
+    from . import temples  # noqa: F401  (üreticileri kaydeder: tapınak ve devasa yapılar önceliklidir)
     from . import sites
     sites.install(Game)
+    from . import mechanics
+    mechanics.install(Game)
+    from . import uniq
+    uniq.install(Game)
+    dive.install(Game)

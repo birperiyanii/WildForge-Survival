@@ -9,7 +9,8 @@
 - **Yük taşıma:** 36 yuvalık yükü katlar arasında taşıyan Yük Platformu; rayda maden arabasına takılan 25 yuvalık
   Yük Vagonu (en çok 3).
 - **Düzeltmeler:** misafirde, bilgisayar sunucusunda ve online sunucuda konuşma, ticaret ve köy pencereleri açılır;
-  misafir maden arabasına biner; kat değiştirince asansörün yanındaki yapılar silinmez; Ray Durağı arabayı durdurur.
+  misafir maden arabasına biner; kat değiştirince asansörün yanındaki yapılar silinmez; Ray Durağı arabayı durdurur;
+  elde fırça ya da kürek varken de Cam Vitrin'den eser alınır.
 
 ## 1.0.0.4.0 — Yirmi Dört Diyar
 - **24 diyarın ekipmanı:** 72 silah, 24 zırh seti, 24 takı, 24 büyü, 24 rün, 12 özel eşya; zırh karakterde görünür,

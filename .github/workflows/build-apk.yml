@@ -164,10 +164,12 @@ jobs:
           VER="${{ needs.apk.outputs.ver }}"
           mkdir -p /tmp/sm && cp -r smoke/* /tmp/sm/ 2>/dev/null || true
           git config user.name "github-actions"; git config user.email "actions@github.com"
-          git checkout --orphan "smoke-$VER"
+          # smoke-1.0.0.4.1 ve smoke-1.0.0.4.2 adlı eski dallar var (17 Aralık numaralaması); üstlerine yazılmaz
+          DAL="smoke-$VER"; case "$VER" in 1.0.0.4.1|1.0.0.4.2) DAL="smoke-wildera-$VER" ;; esac
+          git checkout --orphan "$DAL"
           git rm -rf --cached . > /dev/null
           rm -rf ./* ; cp -r /tmp/sm/* . 2>/dev/null || echo "sonuç yok" > README.txt
-          git add -f . && git commit -m "Emülatör testi $VER" && git push -f origin "smoke-$VER"
+          git add -f . && git commit -m "Emülatör testi $VER" && git push -f origin "$DAL"
 
   release:
     needs: [apk, smoke]

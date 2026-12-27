@@ -1343,6 +1343,11 @@ class Game(ActorMixin, CombatV110, CombatMixin, BossMixin, UndergroundMixin, Pet
             from .world import STORAGE
             if o_ is not None and o_["kind"] in STORAGE:
                 return "interact"                 # v1.0.0.3.6 tek düğme: anahtar eldeyken sandığa dokunmak onu açar
+        if it in ("shovel", "brush"):
+            o_ = self.find_target_object()
+            if o_ is not None and o_["kind"] in ("display_case", "display_shelf", "aquarium", "pedestal", "terrarium") \
+                    and o_["data"].get("item"):
+                return "interact"                 # 1.0.0.4.1: elde fırça / kürek varken de sergilenen eser alınır (Al)
         if usable or (info or {}).get("creature_jar"):
             return "use"                          # kavanozdaki canlı: sergile ya da serbest bırak
         if it and it.startswith("seed_") and f is not None:

@@ -411,6 +411,18 @@ class Train(unittest.TestCase):
         g.use_elevator(g.world.obj_at(42, 40), 3)
         self.assertIn(c["id"], g.world.objects)
 
+    def test_take_from_display_with_brush(self):
+        """Elde fırça ya da kürek varken de "Al" sergilenen eseri alır."""
+        for tool in ("brush", "shovel"):
+            g = cave(2)
+            c = g.world.place("display_case", 41, 40)
+            c["data"]["item"] = "ruby"
+            hold(g, tool)
+            self.assertEqual(g.context_action(), "interact", tool)
+            g.interact()
+            self.assertIsNone(c["data"].get("item"), tool)
+            self.assertEqual(g.inventory.count("ruby"), 1, tool)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -2673,3 +2673,6 @@ _install_v1040(Game)
 # 1.0.0.4.1: Karanlık Derinlikler (game/v1041)
 from .v1041 import install as _install_v1041  # noqa: E402
 _install_v1041(Game)
+# 1.0.0.4.2: Kayıp Tapınaklar (game/v1042)
+from .v1042 import install as _install_v1042  # noqa: E402
+_install_v1042(Game)

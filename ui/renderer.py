@@ -350,6 +350,8 @@ class WorldView(Widget):
         self._air_tiles = []
         from .v1040_powder import draw_trail as _dtr
         _dtr(self, fp)                                   # 1.0.0.4: birikintide açılan oluk
+        from .v1042_sites import draw_slabs as _ds42, draw_roofs as _dr42
+        _ds42(self, fp, tx0, tx1, ty0, ty1)              # 1.0.0.4.2: yapıların taş döşemesi
         lt = g.play_time
         for ty in range(ty0, ty1):
             for tx in range(tx0, tx1):
@@ -459,6 +461,7 @@ class WorldView(Widget):
                 if riding:      # araba önde: oyuncu içinde oturuyor gibi
                     self._put(op, sp.tex["minecart"], ent.x, ent.y - 14)
         self._draw_caravans(op)                                  # v1.0.0.3.7 kervanlar
+        _dr42(self, op, tx0, tx1, ty0, ty1)                       # 1.0.0.4.2 büyük yapıların çatısı
         # Çatılar (içerideyken saydam)
         for ty in range(ty0, ty1):
             for tx in range(tx0, tx1):
@@ -971,6 +974,10 @@ class WorldView(Widget):
     def _draw_obj(self, pool, obj):
         if obj["kind"] in ("s_bld", "s_block", "s_center"):     # v1.0.0.3.7 yerleşim yapıları
             self._draw_settle(pool, obj)
+            return
+        if obj["kind"].startswith("s42_"):                      # 1.0.0.4.2 yapı parçaları
+            from .v1042_sites import draw_obj as _do42
+            _do42(self, pool, obj)
             return
         sp = self.sprites
         g = self.game

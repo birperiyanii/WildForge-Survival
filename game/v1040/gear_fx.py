@@ -663,7 +663,7 @@ def install(Game):
                 for a in foes24(self, x, y, 40, tgt)[:3]:
                     self.hit_target(a, dict(st, dtype=e, counter=True))
         self.sound("zap")
-        self.inventory.use_durability(self.hotbar_index)
+        self.use_dur42(self.hotbar_index)
         self.mastery_xp("elemental", 1.0)
         fx24(self, "cast", only="armor")
         return True

@@ -1034,18 +1034,20 @@ class HostSession(AdminHost):
             elif name == "satchel_transfer":
                 direction, index = conv
                 bag = g.equipment.get("bag")
-                if bag and len(bag) > 3 and isinstance(bag[3], dict) and 0 <= index < 24:
+                if bag and len(bag) > 3 and isinstance(bag[3], dict) and 0 <= index < 60:
+                    from ..items import ITEMS as _IT
+                    bn = int(_IT.get(bag[0], {}).get("bag_slots", 24))
                     from ..inventory import Inventory
                     storage = bag[3].get("storage")
                     if not isinstance(storage, list):
-                        storage = [None] * 24
-                    storage = (storage + [None] * 24)[:24]
+                        storage = [None] * bn
+                    storage = (storage + [None] * bn)[:bn]
                     bag[3]["storage"] = storage
-                    satchel = Inventory(24)
+                    satchel = Inventory(bn)
                     satchel.slots = storage
                     if direction == "to_bag" and 0 <= index < inv_n:
                         g.inventory.transfer_slot_to(index, satchel)
-                    elif direction == "to_inventory":
+                    elif direction == "to_inventory" and index < bn:
                         satchel.transfer_slot_to(index, g.inventory)
             elif name in ("equip", "fill_bowl", "eat", "use_scroll", "use_slot", "destroy_slot"):
                 i = conv[0]

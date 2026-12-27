@@ -728,7 +728,7 @@ class CombatV110Mixin:
                 c = getattr(tgt, "c110", None)
                 if c is not None and st.get("sunder"):
                     c["sunder_t"] = 3.0
-        self.inventory.use_durability(self.hotbar_index)
+        self.use_dur42(self.hotbar_index)
         if s[2] <= 0:
             self.msg("%s kırıldı! Tamir etmelisin." % info["name"], 3)
             self.sound("break")
@@ -1022,7 +1022,7 @@ class CombatV110Mixin:
                        "actor": self._actor_name(), "ret": ret, "drop": it if thrown else None})
             self.projectiles.append(pr)
         if not thrown:
-            self.inventory.use_durability(self.hotbar_index)
+            self.use_dur42(self.hotbar_index)
         p.action_cd = st["cd"] * self.health.effects["cd"] * (1.3 if mode == "charged" else 1.0) + \
             self.st110.attack_delay()
         self.attack_anim = 0.18

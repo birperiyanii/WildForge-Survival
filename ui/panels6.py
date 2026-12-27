@@ -23,6 +23,9 @@ CAT_HELP = {
     "hard": "Sıcaklık, çevresel tehlike ve boss zorluğu çarpanları.",
     "survival": "Yaratıcı modda can, açlık, susuzluk, enerji ve mana göstergeleri, etkileri ve ölüm.",
     "game": "Ateş, TNT, ganimet, can yenilenmesi, uyku, yeniden doğma ve çok oyunculuda dost ateşi.",
+    "toggles": "Oyunun parçalarını tek tek açıp kapat. Açlık kapalıysa yemek yalnız can verir; Araçlar kapalıysa yalnız sal "
+               "ve tekne kalır. Bosslar, Mevsim döngüsü ve Gün uzunluğu Dünya Kuralları'nda, Ateş yayılımı Oyun "
+               "Kuralları'ndadır.",
     "cheats": "Hileler her dünyada kapalı başlar. [b]Hileler aktif[/b] açıksa aşağıdaki ayarlar uygulanır ve oyunda "
               "Duraklat menüsündeki Gerçeklik ile Hileler çalışır; kapalıysa hiçbiri uygulanmaz. Her ölüm sebebi ve "
               "durum için kademe: Kapalı, Hafif (yarı), Normal, Zor (1,5 kat), Ölümcül (2 kat). Acımasız modda hile yoktur.",
@@ -115,7 +118,7 @@ def summary(values):
     return " · ".join(parts) if parts else "Varsayılan ayarlar"
 
 
-CAT_ICONS = {"basic": "gears", "rules": "sun", "hard": "skull", "game": "flame", "cheats": "key",
+CAT_ICONS = {"basic": "gears", "rules": "sun", "hard": "skull", "game": "flame", "cheats": "key", "toggles": "check",
              "start": "globe", "gen": "house", "mode": "target", "all": "gears"}
 
 

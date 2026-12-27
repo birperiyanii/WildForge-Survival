@@ -281,7 +281,7 @@ Ay Taşı Tahtı|terrace|throne|glow
 root_cave
 Kök Düğümü|giant|rootarch|shroomlet
 Köklerin Yuttuğu Ev|house|stump|pots
-Kök Labirenti|maze|idol|rubble
+Dolaşık Kökler|maze|idol|rubble
 Kök Örgülü Kapı|gate|vines|rubble
 Yeraltı Fidanlığı|garden|bloom|shroomlet
 Köstebek Yuvası|nest|nest|bone
@@ -338,7 +338,7 @@ Damlataş Kapısı|gate|arch|rubble
 Dikit Tahtı|terrace|throne|spire
 Taş Org|giant|columns|rubble
 Yarasa Kovuğu|nest|skull|bone
-Taş Labirent|maze|monolith|rubble
+Sarkıt Labirenti|maze|monolith|rubble
 Damla Halkası|ring|spire|pillar_low
 Mağaracı Kampı|camp|tent|crate
 echo_canyon
@@ -514,7 +514,7 @@ Billur Yolu|road|obelisk|glow
 Kristalci Evi|house|shelf|crate
 frozen_caverns
 Donmuş Çağlayan|pool|fountain|ice
-Buz Sarayı|house|throne|pillar
+Donmuş Taht Odası|house|throne|pillar
 Buz Dikitleri|cluster|spire|ice
 Donmuş Şövalyeler|road|statue|ice
 Buzdaki Canavar|giant|skull|ice

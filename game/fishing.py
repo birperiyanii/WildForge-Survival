@@ -148,7 +148,7 @@ class FishingMixin:
         table = fish_table(self, f["env"], f["biome"], bool(f.get("bait")))
         if f.get("bait"):
             self.inventory.remove(f["bait"], 1)
-        idx = next((i for i, s in enumerate(self.inventory.slots) if s and s[0] in ("fishing_rod", "fine_rod")), None)
+        idx = next((i for i, s in enumerate(self.inventory.slots) if s and s[0] in ("fishing_rod", "fine_rod", "simple_rod")), None)
         rod = self.inventory.slots[idx][0] if idx is not None else "fishing_rod"
         if idx is not None:
             self._wear(idx)

@@ -1451,6 +1451,102 @@ def _(c):
     c.put(6, 0, "n", 0.85, "iron")
 
 
+# ---- Karakter ekranı başlangıç eşyaları
+@ic("start_flint")
+def _(c):
+    c.ell(5, 9, 4.6, 3.8, "n", "dark", lo=0.4, hi=1)
+    c.poly([(4, 6), (9, 8), (6, 12)], "n", "iron", lo=0.2, hi=0.6)
+    c.line(9, 1, 12, 4, "n", 0.75, "iron", 2, False)
+    c.line(12, 4, 11, 7, "n", 0.55, "iron", 1, False)
+    for x, y, v in ((6, 3, 0.95), (7, 4, 0.7), (4, 2, 0.6), (8, 6, 0.8), (5, 4, 0.5), (3, 4, 0.8)):
+        c.put(x, y, "n", v, "fire")
+
+
+@ic("stone_knife")
+def _(c):
+    c.poly([(12, 0), (13, 3), (7, 9), (4, 7)], "n", "iron", lo=0.3, hi=0.9)
+    c.line(11, 2, 6, 7, "n", 0.95, "iron", 1, False)
+    c.line(5, 8, 1, 12, "n", 0.5, "wood", 2, False)
+    c.line(3, 7, 6, 10, "n", 0.8, "cloth", 1, False)
+
+
+@ic("tent_cloth")
+def _(c):
+    c.poly([(7, 1), (13, 11), (0, 11)], "n", "cloth", lo=0.3, hi=0.95)
+    c.poly([(7, 5), (9, 11), (5, 11)], "n", "dark")
+    c.line(7, 1, 4, 11, "n", 0.35, "cloth")
+    c.line(7, 0, 7, 1, "n", 0.6, "wood", 1, False)
+    c.put(0, 12, "n", 0.5, "wood")
+    c.put(13, 12, "n", 0.5, "wood")
+    for x, y in ((9, 7), (10, 7), (9, 8), (10, 8)):
+        c.put(x, y, "n", 0.6, "red")
+
+
+@ic("simple_rod")
+def _(c):
+    c.line(1, 13, 10, 1, "n", 0.55, "wood", 2, False)
+    c.line(11, 1, 12, 8, "n", 0.95, "cloth", 1, False)
+    c.line(12, 8, 12, 10, "n", 0.8, "iron", 1, False)
+    c.put(11, 11, "n", 0.8, "iron")
+    c.put(10, 10, "n", 0.8, "iron")
+    c.line(3, 9, 5, 11, "n", 0.8, "cloth", 1, False)
+
+
+@ic("dry_bread")
+def _(c):
+    c.ell(7, 8, 6.4, 4.4, "n", "clay", lo=0.25, hi=0.9)
+    for x in (4, 7, 10):
+        c.line(x, 6, x - 1, 9, "n", 0.95, "clay")
+    c.line(2, 11, 11, 11, "n", 0.15, "clay")
+
+
+@ic("stone_pick")
+def _(c):
+    c.line(2, 13, 9, 5, "n", 0.55, "wood", 2, False)
+    c.poly([(3, 2), (8, 1), (13, 6), (13, 10), (11, 6), (8, 4)], "n", "iron", lo=0.25, hi=0.85)
+    c.line(4, 2, 8, 2, "n", 0.95, "iron")
+    c.line(8, 5, 10, 7, "n", 0.8, "cloth", 1, False)
+
+
+@ic("small_pouch")
+def _(c):
+    c.ell(7, 9, 5.4, 4.6, "n", "bark", lo=0.3, hi=1)
+    c.box(3, 4, 10, 6, "n", "wood")
+    c.line(3, 4, 4, 1, "n", 0.6, "cloth", 1, False)
+    c.line(10, 4, 9, 1, "n", 0.6, "cloth", 1, False)
+    c.line(4, 1, 9, 1, "n", 0.7, "cloth", 1, False)
+    c.box(6, 7, 7, 9, "n", "gold")
+
+
+@ic("map_scrap")
+def _(c):
+    c.poly([(1, 2), (12, 1), (13, 6), (10, 8), (11, 12), (2, 12), (3, 7)], "n", "cloth", lo=0.45, hi=0.95)
+    for x, y in ((3, 10), (4, 9), (5, 8), (7, 7), (8, 6)):
+        c.put(x, y, "n", 0.5, "bark")
+    c.line(9, 3, 11, 5, "n", 0.55, "red", 1, False)
+    c.line(11, 3, 9, 5, "n", 0.55, "red", 1, False)
+    c.ell(5, 4.5, 1.7, 1.5, "n", "water")
+
+
+@ic("cloth_tunic")
+def _(c):
+    c.box(4, 2, 9, 12, "n", "cloth")
+    c.poly([(4, 2), (0, 5), (2, 8), (4, 6)], "n", "cloth", lo=0.4, hi=0.8)
+    c.poly([(9, 2), (13, 5), (11, 8), (9, 6)], "n", "cloth", lo=0.2, hi=0.6)
+    c.line(6, 2, 7, 5, "n", 0.2, "bark")
+    c.line(4, 9, 9, 9, "n", 0.45, "bark")
+    c.put(7, 3, "n", 0.2, "bark")
+
+
+@ic("cloth_trousers")
+def _(c):
+    c.box(3, 1, 10, 5, "n", "cloth")
+    c.box(3, 5, 5, 12, "n", "cloth")
+    c.box(8, 5, 10, 12, "n", "cloth", lo=0.15, hi=0.65)
+    c.line(3, 2, 10, 2, "n", 0.45, "bark")
+    c.line(6, 3, 7, 5, "n", 0.25, "bark")
+
+
 def icon_img(n):
     from PIL import Image
     c = Cv(14, 14, 3)

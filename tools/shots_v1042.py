@@ -158,7 +158,12 @@ def _big(s):
                 st.update(k=key, g=g, p=p)
             g, p = st["g"], st["p"]
             rs = [c for c, v in p["rooms"].items() if v == (room,) and not g.world.tile_blocked(*c)]
-            if room >= 0 and rs:
+            if room == 9:                                # açık yapılar: ortası
+                x, y = min(((p["c"][0] + i, p["c"][1] + j) for i in range(-4, 5) for j in range(-6, 3)
+                            if not g.world.tile_blocked(p["c"][0] + i, p["c"][1] + j)
+                            and g.world.obj_at(p["c"][0] + i, p["c"][1] + j) is None),
+                           key=lambda c: abs(c[0] - p["c"][0]) + abs(c[1] - p["c"][1] + 3))
+            elif room >= 0 and rs:
                 mx, my = sum(c[0] for c in rs) / len(rs), sum(c[1] for c in rs) / len(rs)
                 x, y = min(rs, key=lambda c: abs(c[0] - mx) + abs(c[1] - my))
             else:

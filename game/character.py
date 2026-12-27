@@ -152,6 +152,12 @@ class CharacterMixin:
     def trait(self, key, default=1.0):
         return trait_value(getattr(self, "look", None), key, default)
 
+    def use_dur42(self, idx):
+        """Silah aşınması; 1.0.0.4.2 Usta kişiliğinde onda biri atlanır."""
+        if self.rng.random() < self.trait("wear", 0):
+            return False
+        return self.inventory.use_durability(idx)
+
     def give_start_item(self):
         """Seçili başlangıç eşyasını bu dünyada henüz verilmediyse verir. True: verildi."""
         if getattr(self, "start_item_given", False):

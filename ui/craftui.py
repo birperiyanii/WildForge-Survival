@@ -443,6 +443,8 @@ class CraftBrowser(BoxLayout):
                 msg = ("Bu tezgâhın tarifleri büyü öğrendikçe açılır. Bir büyüyü öğrenince onun asası burada "
                        "yapılır; bir okulun usta asası için o okulun bütün büyülerini öğren."
                        if self.station == "staff_bench" else "Bu istasyonun tarifleri henüz açılmadı.")
+                if not g.rules.get("t_magic", True):
+                    msg = "Bu dünyada büyücülük kapalı; bu istasyonun tarifleri kullanılmıyor."
             lb_ = Label(text=msg, font_size=sp(13), size_hint_y=None, height=dp(90), color=(0.8, 0.78, 0.7, 1),
                         halign="center", valign="middle")
             lb_.bind(width=lambda l_, w_: setattr(l_, "text_size", (w_ - dp(12), None)))

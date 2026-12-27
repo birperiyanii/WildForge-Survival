@@ -740,7 +740,7 @@ class VillageMixin:
         item, left = d["stock"][idx]
         if left <= 0:
             return False, "Bugünlük tükendi."
-        price = buy_price(item, st["level"], d["friend"])
+        price = buy_price(item, st["level"], d["friend"], self.trait("price"))
         if self.inventory.count(COIN) < price:
             return False, "Yeterli Sikke yok (%d gerekir)." % price
         if not self.inventory.space_for(item) >= 1:

@@ -802,8 +802,21 @@ class EnterScreen(Screen):
         self.status.text = "Kod uygulandı: %s, seed %s." % (MODES[mode]["name"], seed)
         return True
 
+    def _need_character(self, go):
+        """1.0.0.4.2 (kullanıcı): 1 kişilik ve 1 başlangıç eşyası seçilmeden oyuna başlanamaz; eksikse Karakter ekranı
+        açılır, "Kaydet ve Oyna" deyince kaldığı yerden sürer. True: seçim eksikti."""
+        from game.v1042.persona import chosen
+        if chosen(self.app.settings.get("look")):
+            return False
+        from .panels5 import CharacterPanel, ProfileScreen
+        p = CharacterPanel(ProfileScreen(self.app))
+        p.bind(on_dismiss=lambda *a: go() if chosen(self.app.settings.get("look")) else None)
+        self.char_panel = p
+        p.open()
+        return True
+
     def _create(self):
-        if self.tab != "new":
+        if self.tab != "new" or self._need_character(self._create):
             return
         name = self.name_in.text.strip() or None
         raw = self.seed_in.text.strip()

@@ -11,3 +11,8 @@ def install(Game):
     from . import uniq
     uniq.install(Game)
     dive.install(Game)
+    from . import persona
+    persona.register()
+    persona.install(Game)
+    from . import toggles
+    toggles.install(Game)

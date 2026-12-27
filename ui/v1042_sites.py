@@ -105,6 +105,9 @@ def draw_over(r, op, tx0, tx1, ty0, ty1):
                         op.draw(r.sprites.puff if hasattr(r.sprites, "puff") else white, (x + 0.5) * TILE - k / 2.0, y * TILE + 30 - k / 2.0, k, k, c + (al * 2,))
 
 
+DOME = (0.72, 0.8, 1.0)                    # Kristal Kubbe duvarı: biyom ışığı sarı/pembe, duvar buz mavisi
+
+
 def cols(b):
     c = _C.get(b)
     if c is None:
@@ -121,7 +124,7 @@ def draw_piece(r, pool, piece, b, cx, by, a=1.0, k=1.0, t=0.0, flip=False):
         im = tex.get("s42_%s%s" % (piece, "" if ro == "m" else "_" + ro))
         if im is None:
             continue
-        q = c[ro]
+        q = DOME if piece in ("crystwall", "crystal") and ro == "c" and b in ("starfall_fields", "coral_shores") else c[ro]
         m = k
         if ro == "c":
             m = k * (0.86 + 0.14 * math.sin(t * 2.2 + cx * 0.05))

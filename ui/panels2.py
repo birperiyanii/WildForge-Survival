@@ -764,7 +764,7 @@ class MapPanel(RefPanel):
                 if getattr(rp, "layer", 0) == self.layer:
                     px, py = self._to_screen(*self._px(rp.x, rp.y))
                     arrow(px, py, rp.facing[0], rp.facing[1], (0.4, 0.72, 1, 1), rp.name)
-            if self.layer == g.depth:
+            if self.layer == g.depth and g.rules.get("t_mappos", True):     # 1.0.0.4.2 Haritada konumum
                 px, py = self._to_screen(*self._px(g.player.x, g.player.y))
                 fx, fy = g.compass_facing() if hasattr(g, "compass_facing") else g.player.facing   # 1.0.0.3.9
                 arrow(px, py, fx, fy, (1, 0.35, 0.3, 1), "Sen")
@@ -785,6 +785,9 @@ class MapPanel(RefPanel):
         self.pos_lbl.text = "[color=e8b84b]Konum:[/color] X %d, Y %d" % (rx, ry)
         self.dir_lbl.text = "[color=e8b84b]Bakış Yönü:[/color] %s" % dirs[int(ang // 45)]
         self.coord_lbl.text = "X: %d, Y: %d" % (rx, ry)
+        if not g.rules.get("t_mappos", True):
+            self.pos_lbl.text = "[color=e8b84b]Konum:[/color] kapalı"
+            self.coord_lbl.text = ""
         self.zoom_lbl.text = self.zoom_text()
         if not self.ctrl_lbl.text.startswith("Dokunduğun") or self.mode:
             self.ctrl_lbl.text = hint

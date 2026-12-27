@@ -111,6 +111,8 @@ def install(Game):
         if ov is not None:
             return ov or None
         r = self.rules
+        if not r.get("t_weather", True):                    # 1.0.0.4.2 Hava olayları kapalı
+            return None
         off = r.get("season_offset", 0)
         return S.weather_of(self.seed, self.day, biome, r.get("weather_mult", 1.0),
                             (self.day + off) if r.get("seasons", True) else 1 + off)

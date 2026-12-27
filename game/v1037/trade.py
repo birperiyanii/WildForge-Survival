@@ -590,7 +590,7 @@ class TradeMixin:
         out = []
         if not rec:
             return out
-        disc = self.settle_discount(rec) + self.trade_discount()
+        disc = 1 - (1 - self.settle_discount(rec) - self.trade_discount()) * self.trait("price")   # 1.0.0.4.2 Tüccar
         for k, n in sorted(rec["store"].items()):
             if n > 0 and tradeable(k) and k in ITEMS:
                 out.append((k, n, max(1, int(round(self.settle_price(rec, k) * (1 - disc))))))

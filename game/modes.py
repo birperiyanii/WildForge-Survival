@@ -168,7 +168,7 @@ V060 = (
     ("weather_freq", "Hava olayı sıklığı", LMH, "normal"),
     ("seasons", "Mevsim döngüsü", ONOFF, "on"),
     ("day_cycle", "Gündüz / gece döngüsü", (("on", "Açık"), ("off", "Hep gündüz")), "on"),
-    ("time_speed", "Zaman akışı", (("slow", "Yavaş"), ("normal", "Normal"), ("fast", "Hızlı")), "normal"),
+    ("time_speed", "Gün uzunluğu", (("fast", "Kısa"), ("normal", "Normal"), ("slow", "Uzun")), "normal"),
     ("bosses", "Boss etkinliği", ONOFF, "on"),
     ("temp_effects", "Sıcaklık etkileri", (("mild", "Hafif"), ("normal", "Normal"), ("harsh", "Sert")), "normal"),
     ("hazards", "Çevresel tehlikeler", (("mild", "Hafif"), ("normal", "Normal"), ("harsh", "Sert")), "normal"),
@@ -221,6 +221,8 @@ CATEGORIES = (
     ("hard", "Zorluk", ("temp_effects", "hazards", "diseases", "boss_diff")),
     ("game", "Oyun Kuralları", ("fire_spread", "tnt", "mob_loot", "natural_regen", "sleep_skip", "mp_sleep",
                                 "instant_respawn", "friendly_fire")),
+    ("toggles", "Aç / Kapa", ("t_temp", "t_hunger", "t_thirst", "t_energy", "t_wounds", "t_fall", "t_night", "t_breed",
+                              "t_weather", "t_gas", "t_cave", "t_magic", "t_vehicles", "t_mappos", "t_spoil", "t_pests")),
     ("cheats", "Hileler", ("cheats_on", "keep_inventory", "corpse_recover") + tuple(
         "cause_" + r for r, _n, _g in __import__("game.v1038_causes", fromlist=["ROWS"]).ROWS)),
     ("survival", "Hayatta Kalma", ("creative_survival",)),
@@ -252,6 +254,10 @@ for _m in ("brutal", "apocalypse"):                       # 1.0.0.4: çok oyuncu
 _CK = {"cause_" + r for r, _n, _g in __import__("game.v1038_causes", fromlist=["ROWS"]).ROWS}
 HIDE_IN["brutal"] = set(HIDE_IN["brutal"]) | _CK
 HIDE_IN["creative"] = set(HIDE_IN["creative"]) | _CK
+_N42 = {"t_temp", "t_hunger", "t_thirst", "t_energy", "t_wounds", "t_fall"}      # ihtiyaç ve yara olmayan modlarda gizli
+for _m in ("creative", "peaceful"):
+    HIDE_IN[_m] = set(HIDE_IN[_m]) | _N42
+HIDE_IN["creative"] |= {"t_spoil"}
 CUSTOM_ONLY = set(WORLDGEN_KEYS)   # v1.0.0.3.4: kullanıcı kararı, köy ayarı yalnız Özelleştirilmiş Dünya'da (PDF'teki "her modda" yerine)                    # yalnız Özelleştirilmiş Dünya penceresinde   # yalnız Özelleştirilmiş Dünya modunda
 
 
@@ -300,7 +306,30 @@ V1038 = (("cheats_on", "Hileler aktif", ONOFF, "off"),) + tuple(
 # 1.0.0.4 (kullanıcı): çok oyunculuda gece nasıl geçer; varsayılan herkes yatınca
 V1040 = (("mp_sleep", "Çok oyunculuda uyku", (("all", "Herkes uyuyunca"), ("half", "Yarısı uyuyunca")), "all"),)
 
-ALL_OPTIONS = CUSTOM + WORLD_CUSTOM + V060 + V100 + V060_PDF + V1034 + V1036 + V1037 + V1038 + V1040
+# 1.0.0.4.2 (kullanıcı 2026-12-24 03:03-03:06): 20 oynanış ayarı. Bosslar, Mevsimler, Ateş yayılımı ve Gün uzunluğu
+# zaten kendi sekmelerindeydi; öteki 16'sı "Aç / Kapa" sekmesinde. Yemek bozulması ile Ekin zararlılarının kendisi
+# 1.0.0.4.3'te gelir; seçim dünyaya şimdiden kaydedilir.
+V1042 = (
+    ("t_temp", "Sıcaklık", ONOFF, "on"),
+    ("t_hunger", "Açlık", ONOFF, "on"),
+    ("t_thirst", "Susuzluk", ONOFF, "on"),
+    ("t_energy", "Enerji", ONOFF, "on"),
+    ("t_wounds", "Yaralar", ONOFF, "on"),
+    ("t_fall", "Düşme hasarı", ONOFF, "on"),
+    ("t_night", "Gece canlıları", ONOFF, "on"),
+    ("t_breed", "Hayvan üremesi", ONOFF, "on"),
+    ("t_weather", "Hava olayları", ONOFF, "on"),
+    ("t_gas", "Gazlar ve sis", ONOFF, "on"),
+    ("t_cave", "Yer altı tehlikeleri", ONOFF, "on"),
+    ("t_magic", "Büyücülük", ONOFF, "on"),
+    ("t_vehicles", "Araçlar", ONOFF, "on"),
+    ("t_mappos", "Haritada konumum", ONOFF, "on"),
+    ("t_spoil", "Yemek bozulması (1.0.0.4.3)", ONOFF, "on"),
+    ("t_pests", "Ekin zararlıları (1.0.0.4.3)", ONOFF, "on"),
+)
+T42 = tuple(o[0] for o in V1042)
+
+ALL_OPTIONS = CUSTOM + WORLD_CUSTOM + V060 + V100 + V060_PDF + V1034 + V1036 + V1037 + V1038 + V1040 + V1042
 CUSTOM_DEFAULTS = {k: d for k, _, _, d in ALL_OPTIONS}
 PRESET_KEYS = tuple(k for k, _, _, _ in CUSTOM)                 # "Dünyayı Özelleştir" (her mod)
 WORLD_KEYS = tuple(k for k, _, _, _ in WORLD_CUSTOM)            # Özelleştirilmiş Dünya modu
@@ -309,7 +338,7 @@ EDIT_KEYS = ("difficulty", "needs_rate", "nights", "hostile_opt", "needs_opt",  
              "creatures", "weather_freq", "seasons", "day_cycle", "time_speed", "bosses", "temp_effects",
              "hazards", "boss_diff", "tame_speed", "fire_spread", "tnt", "mob_loot", "natural_regen", "sleep_skip", "mp_sleep",
              "instant_respawn", "friendly_fire",
-             "hunger_rate", "thirst_rate", "world_events", "diseases", "creative_survival")
+             "hunger_rate", "thirst_rate", "world_events", "diseases", "creative_survival") + T42
 # v1.0.0.3.6 (kullanıcı): hileler yalnız dünya oluşturulmadan önce seçilir; kayıtlı dünyada değiştirilemez ve
 # Acımasız ile Yaratıcı modda hiç gösterilmez.
 CHEAT_KEYS = ("keep_inventory", "corpse_recover")
@@ -406,6 +435,22 @@ def rules_for(mode, overrides=None):
         if o.get(k) in ("on", "off"):
             r[k] = o[k] == "on"
     r["mp_sleep"] = "half" if o.get("mp_sleep") == "half" else "all"
+    for k in T42:                                       # 1.0.0.4.2 Aç / Kapa sekmesi
+        r[k] = o.get(k) != "off"
+    if not r["t_temp"]:
+        r["temp_mult"] = 0.0
+    off = set(r.get("off_causes") or ())
+    if not r["t_wounds"]:
+        off |= {"cut", "infected_wound", "infection", "bruise", "trauma", "fx_bleed"}
+    if not r["t_cave"]:
+        off |= {"cave_in", "hot_zone", "toxic_ore"}
+    if not r["t_hunger"]:
+        off |= {"hunger", "malnutrition"}
+    if not r["t_thirst"]:
+        off.add("thirst")
+    if not r["t_temp"]:
+        off |= {"cold_body", "hypothermia", "hot", "cold"}
+    r["off_causes"] = tuple(sorted(off))
     if o.get("cheats_on") == "off":                     # v1.0.0.3.8: Hileler kapalıyken hile ayarları uygulanmaz
         r["keep_inventory"] = False
         r["corpse_recover"] = False

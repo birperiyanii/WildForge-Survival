@@ -22,7 +22,7 @@ from kivy.uix.stencilview import StencilView
 from kivy.uix.widget import Widget
 
 from game.character import (BEARDS, BEARD_NAMES, EYE_TYPES, EYE_TYPE_NAMES, PANTS_STYLES, PANTS_NAMES, POSES,
-                            POSE_NAMES, VOICES, VOICE_NAMES, TRAITS, TRAIT_ORDER, START_ITEMS, NEW_LOOK_DEFAULTS,
+                            POSE_NAMES, VOICES, VOICE_NAMES, TRAITS,
                             player_layers, voice_clip)
 from game.items import ITEMS
 from game.transport import (HAIR_STYLES, HAIR_NAMES, SHIRT_STYLES, SHIRT_NAMES, HATS, HAT_NAMES, ACCS, ACC_NAMES,
@@ -35,8 +35,6 @@ from .theme import ink
 INK = (0x3B / 255., 0x23 / 255., 0x11 / 255., 1)
 GOLD = (0xF5 / 255., 0xD0 / 255., 0x56 / 255., 1)
 COLS = (SKIN_TONES, HAIR_COLORS, EYE_COLORS, CLOTH_COLORS)
-START_NAMES = {iid: "%s%s" % (ITEMS[iid]["name"] if iid in ITEMS else iid, " ×%d" % n if n > 1 else "")
-               for iid, n in START_ITEMS}
 
 # satır: (anahtar, etiket, ikon, seçenekler, adlar, renk anahtarı, renk listesi, sekme)
 # v1.0.0.3.8 (kullanıcının görsel dokümanı, Set B): üç dikey sekme Kafa / Kıyafet / Aksesuar; renkli satırların
@@ -214,31 +212,38 @@ class ValueBox(ButtonBehavior, Label):
         return super().on_touch_down(t)
 
 
-class TraitSlot(ButtonBehavior, Widget):
-    def __init__(self, panel, tid, **kw):
+class PickButton(ButtonBehavior, Widget):
+    """1.0.0.4.2: Kişilik / Başlangıç Eşyası düğmesi (parşömen kart; altında seçili olan)."""
+
+    def __init__(self, panel, kind, **kw):
         super().__init__(**kw)
-        self.panel, self.tid = panel, tid
-        name, icon = TRAITS[tid][0], TRAITS[tid][1]
-        if icon.startswith("ui_"):
-            self.img = Image(source=ui_path(icon), allow_stretch=True)
-        else:
-            self.img = Image(texture=panel.screen.sprites.icon(icon[5:]), allow_stretch=True)
-            if self.img.texture is not None:
-                self.img.texture.mag_filter = "nearest"
-        self.add_widget(self.img)
-        self.bind(pos=self.redraw, size=self.redraw, on_release=lambda *a: panel.set_val("trait", tid))
+        self.panel, self.kind = panel, kind
+        self.img = Image(allow_stretch=True)
+        self.head = Label(text="Kişilik" if kind == "trait" else "Başlangıç Eşyası", bold=True, halign="left",
+                          valign="bottom", color=ink(INK))
+        self.sub = Label(text="", halign="left", valign="top", color=ink((0.42, 0.26, 0.13, 1)), shorten=True)
+        for w in (self.img, self.head, self.sub):
+            self.add_widget(w)
+        self.bind(pos=self.redraw, size=self.redraw, on_release=lambda *a: panel.open_pick(kind))
 
     def redraw(self, *a):
-        sel = self.panel.game.look.get("trait") == self.tid
+        from .v1042_character import pick_texture, pick_name
+        v = self.panel.game.look.get(self.kind)
         self.canvas.before.clear()
         with self.canvas.before:
             Color(1, 1, 1, 1)
-            BorderImage(source=ui_path("ui_slot"), border=(14, 14, 14, 14), pos=self.pos, size=self.size,
-                        display_border=[min(14, self.width * 0.22)] * 4)
-            Color(*(GOLD if sel else tc((0x3B / 255., 0x20 / 255., 0x0B / 255., 1))))
-            Line(rectangle=(self.x + 1, self.y + 1, self.width - 2, self.height - 2), width=2.6 if sel else 1.3)
-        m = self.width * 0.16
-        self.img.pos, self.img.size = (self.x + m, self.y + m), (self.width - 2 * m, self.height - 2 * m)
+            BorderImage(source=ui_path("ui_parch_inset"), border=(6, 6, 6, 6), pos=self.pos, size=self.size,
+                        display_border=[6 * self.panel.k] * 4)
+        h, m = self.height, self.height * 0.17
+        tex = pick_texture(self.panel.screen.sprites, self.kind, v)
+        self.img.texture = tex
+        self.img.pos, self.img.size = (self.x + m, self.y + m), (h - 2 * m, h - 2 * m)
+        x = self.x + h * 0.98
+        self.head.size = self.sub.size = (self.right - x - m * 0.5, h * 0.42)
+        self.head.pos, self.sub.pos = (x, self.y + h * 0.48), (x, self.y + h * 0.08)
+        self.head.text_size, self.sub.text_size = self.head.size, self.sub.size
+        self.head.font_size, self.sub.font_size = h * 0.26, h * 0.215
+        self.sub.text = "Seçili: %s" % pick_name(self.kind, v)
 
 
 class TabTile(ButtonBehavior, Widget):
@@ -282,6 +287,8 @@ class LookProfile:
         self.app = app
         look = dict(DEFAULT_LOOK)
         look.update({k: v for k, v in (app.settings.get("look") or {}).items() if k in DEFAULT_LOOK})
+        from game.v1042.persona import fix_look
+        fix_look(look)
         self.look = look
         self.cosmetics = set(app.settings.get("cosmetics_unlocked") or [])
         self.start_item_given = True          # başlangıç eşyası dünyaya girerken verilir
@@ -402,12 +409,10 @@ class CharacterPanel(ModalView):
         _skin(self.place(Widget(), 64, 454, 462, 118), "ui_enter_desc", 12)
         self.place(Image(source=ui_path("ui_ic_lock"), allow_stretch=True), 80, 494, 30, 34)
         self.info = self.place(self._lbl("", 16, CREAM), 120, 462, 396, 102)
-        # kişilik / özellik
-        self.place(self._lbl("Kişilik /\nÖzellik", 17, CREAM), 70, 592, 100, 58)
-        self.trait_slots = {}
-        for i, tid in enumerate(TRAIT_ORDER):
-            self.trait_slots[tid] = self.place(TraitSlot(self, tid), 178 + i * 68, 588, 62, 62)
-        self.trait_lbl = self.place(self._lbl("", 13, GOLD), 66, 654, 460, 24)
+        # 1.0.0.4.2 (kullanıcı onaylı örnek): Kişilik ve Başlangıç Eşyası düğmeleri, seçim penceresi açar
+        self.btn_trait = self.place(PickButton(self, "trait"), 66, 588, 224, 66)
+        self.btn_start = self.place(PickButton(self, "start_item"), 296, 588, 224, 66)
+        self.trait_lbl = self.place(self._lbl("", 13, GOLD), 66, 656, 460, 24)
         # ---------------------------------------------------- sağ: dikey sekmeler + satırlar
         self.tab_btns = {}
         for i, (tid, nm, ic) in enumerate(TABS):
@@ -461,24 +466,19 @@ class CharacterPanel(ModalView):
             lr = Rectangle()
         line.bind(pos=lambda w, v: setattr(lr, "pos", w.pos), size=lambda w, v: setattr(lr, "size", w.size))
         lr.pos, lr.size = line.pos, line.size
-        self.place(Image(source=ui_path("ui_ic_chest"), allow_stretch=True), 552, 620, 24, 24)
-        self.place(self._lbl("Başlangıç Eşyası", 16, CREAM), 582, 618, 232, 28)
-        b1 = self.place(IB("", "<", kind="wood"), 852, 619, 24, 26)
-        vb = self.place(ValueBox(self, "start_item", text="", bold=True, font_size=14.5 * k, color=ink(INK),
-                                 halign="center", valign="middle", shorten=True), 878, 619, 148, 26)
-        vb.bind(size=lambda w, s_: setattr(w, "text_size", s_))
-        _skin(vb, "ui_parch_inset", 6)
-        b2 = self.place(IB("", ">", kind="wood"), 1028, 619, 24, 26)
-        b1.bind(on_release=lambda w: self.step("start_item", -1))
-        b2.bind(on_release=lambda w: self.step("start_item", 1))
-        self.vals["start_item"] = vb
-        self.btn_ids["start_item"] = (b1, b2)
+        # 1.0.0.4.2: eski Başlangıç Eşyası satırının yerinde Kullanıcı Adı (en fazla 16 harf)
+        self.place(self._lbl("Kullanıcı Adı", 16, CREAM), 556, 617, 130, 32)
+        self.name_box = self.place(Label(text="", bold=True, font_size=15 * k, color=ink(INK), halign="left",
+                                         valign="middle", shorten=True), 692, 618, 306, 30)
+        self.name_box.bind(size=lambda w, s_: setattr(w, "text_size", (max(1, w.width - 20 * k), w.height)))
+        _skin(self.name_box, "ui_parch_inset", 6)
+        self.btn_name = self.place(IB("edit", "Değiştir", kind="green"), 1008, 618, 114, 30)
+        self.btn_name.bind(on_release=lambda *a: self.ask_name())
+        self.place(self._lbl("en fazla 16 harf", 12, GOLD), 1130, 618, 90, 30)
         self.btn_default = self.place(IB("back", "Varsayılan", kind="wood"), 548, 650, 116, 30)
         self.btn_default.bind(on_release=lambda *a: self.reset_tab())
         self.btn_voice = self.place(IB("sound", "Ses Test Et", kind="wood"), 672, 650, 134, 30)
         self.btn_voice.bind(on_release=lambda *a: self.test_voice())
-        self.place(Image(source=ui_path("ui_ic_info"), allow_stretch=True), 818, 654, 20, 20)
-        self.start_note = self.place(self._lbl("", 14, CREAM), 844, 648, 366, 32)
         self.tab = None
         self.target = None
         self.show_tab("head")
@@ -533,8 +533,6 @@ class CharacterPanel(ModalView):
 
     # ------------------------------------------------------------ işlemler
     def _opts(self, key):
-        if key == "start_item":
-            return tuple(i for i, _ in START_ITEMS), START_NAMES
         for k_, label, icon, opts, names, ckey, colors, tab in ROWS:
             if k_ == key and opts is not None:
                 return opts, names
@@ -588,7 +586,7 @@ class CharacterPanel(ModalView):
         self.refresh()
 
     def reset_tab(self):
-        """Varsayılan: açık sekmenin satırları (özel renkler dahil) ve başlangıç eşyası varsayılana döner."""
+        """Varsayılan: açık sekmenin satırları (özel renkler dahil) varsayılana döner."""
         lk = self.game.look
         for key, label, icon, opts, names, ckey, colors, tab in ROWS:
             if tab == self.tab:
@@ -597,7 +595,6 @@ class CharacterPanel(ModalView):
                 if ckey:
                     lk[ckey] = DEFAULT_LOOK[ckey]
                     lk[ckey + "_rgb"] = ""
-        lk["start_item"] = NEW_LOOK_DEFAULTS["start_item"]
         self.refresh()
 
     def test_voice(self):
@@ -632,8 +629,42 @@ class CharacterPanel(ModalView):
         lk.update(self.saved)
         self.dismiss()
 
+    # ------------------------------------------------------------ 1.0.0.4.2 seçimler ve ad
+    def open_pick(self, kind):
+        from .v1042_character import PickPanel
+        self.pick = PickPanel(self, kind)
+        self.pick.open()
+
+    def ask_name(self):
+        from .v1040_nameask import NameAsk
+        self.name_ask = NameAsk("Kullanıcı Adı", self.user_name(), self.set_name, limit=16)
+        self.name_ask.open()
+
+    def _mp(self):
+        app = self.screen.app
+        if app is None or not hasattr(app, "user_data_dir"):
+            return None
+        from .v1042_character import mp_store
+        return mp_store(app)
+
+    def user_name(self):
+        st = self._mp()
+        return st.data["name"] if st is not None else ""
+
+    def set_name(self, text):
+        from game.net.protocol import clean_name
+        name = clean_name(text, "")[:16].strip()
+        st = self._mp()
+        if name and st is not None:
+            st.data["name"] = name
+            st.save()
+        self.refresh(picker=False)
+
     def save_and_play(self):
         g = self.game
+        from game.v1042.persona import chosen
+        if not chosen(g.look):                             # ikisi seçilmeden açılmaz
+            return
         if isinstance(g, LookProfile):
             g.save()
         elif not getattr(g, "start_item_given", False):
@@ -656,19 +687,20 @@ class CharacterPanel(ModalView):
                 self.vals[ckey].text = "Ton %d / %d" % (look[ckey] % len(colors) + 1, len(colors))
             if ckey and ckey in self.swatch:
                 self.swatch[ckey].redraw()
-        si = look.get("start_item")
-        given = getattr(g, "start_item_given", False)
-        self.vals["start_item"].text = START_NAMES.get(si, si)
-        self.start_note.text = ("Bu dünyada verildi (dünya başına bir kez)." if given else
-                                "Seçilen başlangıç eşyası envanterinize eklenir.")
         self.armor_btn.text = "Zırhı Göster: %s" % ("Açık" if look.get("armor", True) else "Kapalı")
         self.armor_btn.restyle("green" if look.get("armor", True) else "wood")
         self.info.text = ("Kilitli görünüm: %d. Başarımlar ve üretilen kıyafetler (hasır şapka, kâşif ceketi, "
                           "yün atkı) yenilerini açar." % locked) if locked else "Bütün görünümler açık."
+        from game.v1042.persona import chosen
         tr = TRAITS.get(look.get("trait"))
-        self.trait_lbl.text = "%s: %s" % (tr[0], tr[2]) if tr else ""
-        for s_ in self.trait_slots.values():
-            s_.redraw()
+        ok = chosen(look)
+        self.trait_lbl.text = "%s: %s" % (tr[0], tr[2]) if ok else \
+            "İkisi de seçilmeden \"Kaydet ve Oyna\" açılmaz."
+        self.btn_trait.redraw()
+        self.btn_start.redraw()
+        self.btn_save.opacity = 1.0 if ok else 0.45
+        self.btn_save.disabled = not ok
+        self.name_box.text = self.user_name() or "Oyuncu"
         self.preview.redraw()
         if picker and self.target:
             self.picker.set_color(self.color_of(self.target))

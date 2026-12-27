@@ -583,22 +583,23 @@ class SatchelPanel(BasePanel):
         super().__init__(screen, **kw)
         from game.inventory import Inventory
         self.bag = equipped_bag
+        n = self.n = int(ITEMS.get(equipped_bag[0], {}).get("bag_slots", 24))     # 1.0.0.4.2: 3, 24 ya da 36 yuva
         if len(self.bag) > 3 and isinstance(self.bag[3], dict):
             meta = self.bag[3]
         else:
-            meta = {"storage": [None] * 24}
+            meta = {"storage": [None] * n}
             if len(self.bag) > 3:
                 self.bag[3] = meta
             else:
                 self.bag.append(meta)
         self.storage = meta.get("storage")
         if not isinstance(self.storage, list):
-            self.storage = [None] * 24
-        self.storage = (self.storage + [None] * 24)[:24]
+            self.storage = [None] * n
+        self.storage = (self.storage + [None] * self.n)[:self.n]
         meta["storage"] = self.storage
-        self.bag_inv = Inventory(24)
+        self.bag_inv = Inventory(n)
         self.bag_inv.slots = self.storage
-        self.root_box.add_widget(title_label("Deri Kese — 4×6 özel envanter"))
+        self.root_box.add_widget(title_label("%s — %d özel yuva" % (ITEMS.get(equipped_bag[0], {}).get("name", "Kese"), n)))
         body = BoxLayout(spacing=dp(12))
         left = BoxLayout(orientation="vertical")
         left.add_widget(Label(text="Envanter", size_hint_y=None, height=dp(22), bold=True))
@@ -606,7 +607,7 @@ class SatchelPanel(BasePanel):
         left.add_widget(self.player_grid)
         right = BoxLayout(orientation="vertical")
         right.add_widget(Label(text="Kese", size_hint_y=None, height=dp(22), bold=True))
-        self.bag_grid = GridLayout(cols=6, rows=4, spacing=dp(4))
+        self.bag_grid = GridLayout(cols=min(6, n), rows=max(4, -(-n // 6)) if n > 6 else 4, spacing=dp(4))
         right.add_widget(self.bag_grid)
         body.add_widget(left)
         body.add_widget(right)
@@ -618,7 +619,7 @@ class SatchelPanel(BasePanel):
             slot.bind(on_release=self._to_bag)
             self.player_grid.add_widget(slot)
             self.player_slots.append(slot)
-        for i in range(24):
+        for i in range(n):
             slot = SlotView(screen.sprites, index=i)
             slot.bind(on_release=self._to_player)
             self.bag_grid.add_widget(slot)
@@ -638,7 +639,7 @@ class SatchelPanel(BasePanel):
         if bag and len(bag) > 3 and isinstance(bag[3], dict):
             storage = bag[3].get("storage")
             if isinstance(storage, list):
-                self.storage = (storage + [None] * 24)[:24]
+                self.storage = (storage + [None] * self.n)[:self.n]
                 self.bag_inv.slots = self.storage
                 self.bag = bag
         self.refresh()

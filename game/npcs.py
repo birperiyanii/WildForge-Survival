@@ -224,10 +224,10 @@ def idx_home(home):
 
 
 # ------------------------------------------------------------------------------------------ ticaret
-def buy_price(item, village_level, friend):
+def buy_price(item, village_level, friend, k=1.0):
     base = PRICE.get(item, 0)
     disc = 0.05 * max(0, village_level - 2) + (0.05 if friend >= 50 else 0) + (0.05 if friend >= 80 else 0)
-    return max(1, int(round(base * (1.0 - disc))))
+    return max(1, int(round(base * (1.0 - disc) * k)))
 
 
 # v0.5.0 PDF: Hasat Şenliği gibi etkinliklerin satış çarpanı (seasonal_life.event_day_tick günceller)

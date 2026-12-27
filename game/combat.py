@@ -306,7 +306,7 @@ class CombatMixin:
             self.health.spend(1.0)
             return info.get("tool") is None              # savaş baltası boşta ağaç da kesebilsin
         self.hit_target(tgt, st, info.get("fx"))
-        if self.inventory.use_durability(self.hotbar_index):
+        if self.use_dur42(self.hotbar_index):
             self.msg("%s kırıldı ve yok oldu!" % info["name"], 3)
             self.sound("break")
         if info.get("fx") == "quake":                    # Golem Çekici: çevredekiler de sarsılır
@@ -401,7 +401,7 @@ class CombatMixin:
         self.projectiles.append({"x": p.x + fx * 14, "y": p.y + fy * 14, "vx": fx * speed, "vy": fy * speed,
                                  "left": st["range"], "st": st, "owner": "player", "kind": info["sub"],
                                  "fx": info.get("fx")})
-        if self.inventory.use_durability(self.hotbar_index):
+        if self.use_dur42(self.hotbar_index):
             self.msg("%s kırıldı ve yok oldu!" % info["name"], 3)
             self.sound("break")
         p.action_cd = st["cd"] * self.health.effects["cd"]

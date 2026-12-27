@@ -377,7 +377,8 @@ class TradePanel(BasePanel):
             self.sel = None
             it = stock[slot.index][0]
             self.info.text = "%s: tanesi %d Sikke (stok %d)" % (
-                ITEMS[it]["name"], buy_price(it, self.game.vstates[self.npc.d["vid"]]["level"], self.npc.d["friend"]),
+                ITEMS[it]["name"], buy_price(it, self.game.vstates[self.npc.d["vid"]]["level"], self.npc.d["friend"],
+                                            self.game.trait("price")),
                 stock[slot.index][1])
         self.refresh()
 
@@ -416,7 +417,7 @@ class TradePanel(BasePanel):
                 it, left = stock[k]
                 bs.set([it, max(1, left)] if left > 0 else [it, 1], selected=(k == self.bsel))
                 bs.count_lbl.text = str(left)
-                bs.price_lbl.text = "%d" % buy_price(it, st["level"], d["friend"])
+                bs.price_lbl.text = "%d" % buy_price(it, st["level"], d["friend"], self.game.trait("price"))
                 bs.opacity = 1 if left > 0 else 0.45
             else:
                 bs.set(None)
@@ -424,7 +425,7 @@ class TradePanel(BasePanel):
                 bs.opacity = 1
         if self.bsel is not None:
             it = stock[self.bsel][0]
-            price = buy_price(it, st["level"], d["friend"])
+            price = buy_price(it, st["level"], d["friend"], self.game.trait("price"))
             self.buy_btn.text = "Satın Al · %d Sikke" % price
             self.buy_btn.disabled = False
         else:

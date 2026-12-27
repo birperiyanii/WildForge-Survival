@@ -1,0 +1,237 @@
+name: Masaüstü Derle (Windows / macOS)
+
+# v1.0.0.3.5: Windows ve macOS paketleri. YALNIZCA elle başlatılır (Actions > "Masaüstü Derle" > Run workflow).
+# İmzasız derlemedir; imza bilgileri depo sırlarına (Settings > Secrets) eklenirse imzalama adımları kendiliğinden
+# çalışır, eklenmezse atlanır. Ayrıntılar: docs/PLATFORMS_v1035.md
+on:
+  workflow_dispatch:
+    inputs:
+      smoke:
+        description: "Paketlenmiş oyunu runner'da 25 sn açıp ekran görüntüsü al (başarısız olursa derlemeyi durdurmaz)"
+        type: boolean
+        default: true
+      dmg:
+        description: "macOS için .zip'e ek olarak .dmg de üret"
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+jobs:
+  desktop:
+    name: ${{ matrix.label }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            label: Windows x64
+            target: windows-x64
+          - os: macos-14
+            label: macOS Apple Silicon (arm64)
+            target: macos-arm64
+          # macos-13 (Intel) GitHub'da 4 Aralık 2025'te kapatıldı; Intel için yerine macos-15-intel kullanılır.
+          - os: macos-15-intel
+            label: macOS Intel (x86_64)
+            target: macos-x86_64
+    env:
+      PYTHONIOENCODING: utf-8
+      KIVY_NO_ARGS: "1"
+      SDL_AUDIODRIVER: dummy
+      HAS_WIN_CERT: ${{ secrets.WINDOWS_CERT_PFX_BASE64 != '' }}
+      HAS_MAC_CERT: ${{ secrets.MACOS_CERT_P12_BASE64 != '' }}
+      HAS_MAC_NOTARY: ${{ secrets.APPLE_APP_PASSWORD != '' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Bağımlılıklar
+        shell: bash
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements-desktop.txt
+          python -m pip install "pyinstaller>=6.10,<7" certifi numpy opencv-python-headless
+          python -m pip list | grep -iE "kivy|pyinstaller|pillow|certifi|numpy|opencv"
+
+      - name: Sürüm
+        id: ver
+        shell: bash
+        run: |
+          echo "ver=$(python packaging/wf_version.py)" >> "$GITHUB_OUTPUT"
+          echo "apple=$(python packaging/wf_version.py --apple)" >> "$GITHUB_OUTPUT"
+
+      - name: Stil paketleri (testler için, APK regresyon adımıyla aynı)
+        shell: bash
+        run: python tools/make_style_packs.py gercekci retro cizgi
+
+      - name: Tam test paketi
+        shell: bash
+        run: python -m unittest discover -s tests
+
+      - name: Doku paketleri ve arayüz temaları (APK derlemesiyle aynı, üretilir)
+        shell: bash
+        run: python tools/make_appearance.py | tail -3
+
+      # ------------------------------------------------------------ macOS imza (isteğe bağlı)
+      - name: macOS imza anahtarını yükle (MACOS_CERT_P12_BASE64 varsa)
+        if: runner.os == 'macOS' && env.HAS_MAC_CERT == 'true'
+        shell: bash
+        env:
+          P12: ${{ secrets.MACOS_CERT_P12_BASE64 }}
+          P12_PASS: ${{ secrets.MACOS_CERT_PASSWORD }}
+          IDENTITY: ${{ secrets.MACOS_SIGN_IDENTITY }}
+        run: |
+          KC="$RUNNER_TEMP/wf-sign.keychain-db"; KCPASS="$(uuidgen)"
+          echo "$P12" | base64 --decode > "$RUNNER_TEMP/cert.p12"
+          security create-keychain -p "$KCPASS" "$KC"
+          security set-keychain-settings -lut 21600 "$KC"
+          security unlock-keychain -p "$KCPASS" "$KC"
+          security import "$RUNNER_TEMP/cert.p12" -P "$P12_PASS" -A -t cert -f pkcs12 -k "$KC"
+          security set-key-partition-list -S apple-tool:,apple: -k "$KCPASS" "$KC" > /dev/null
+          security list-keychains -d user -s "$KC" $(security list-keychains -d user | tr -d '"')
+          rm -f "$RUNNER_TEMP/cert.p12"
+          echo "WF_MACOS_SIGN_IDENTITY=$IDENTITY" >> "$GITHUB_ENV"
+
+      - name: PyInstaller ile paketle
+        shell: bash
+        env:
+          WF_BUILD_NUMBER: ${{ github.run_number }}
+        run: |
+          # PyInstaller'ın Kivy kancası derleme sırasında bir Kivy penceresi açar. Windows runner'ında gerçek
+          # ekran kartı yok: pencere ANGLE (Direct3D) ile açılır.
+          if [ "$RUNNER_OS" = "Windows" ]; then export KIVY_GL_BACKEND=angle_sdl2; fi
+          pyinstaller --noconfirm --clean packaging/wildforge.spec
+
+      - name: Paket içeriği denetimi
+        shell: bash
+        run: |
+          if [ "$RUNNER_OS" = "macOS" ]; then
+            ROOT="dist/WildForgeSurvival.app/Contents/Resources"
+            test -x dist/WildForgeSurvival.app/Contents/MacOS/WildForgeSurvival
+            /usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" dist/WildForgeSurvival.app/Contents/Info.plist
+            codesign -dv dist/WildForgeSurvival.app 2>&1 | head -5 || true
+          else
+            ROOT="dist/WildForgeSurvival/_internal"
+            test -f dist/WildForgeSurvival/WildForgeSurvival.exe
+            ls "$ROOT" | grep -iE "sdl2|glew|egl|gles" || true
+          fi
+          for f in assets/branding/icon.png assets/fonts/FiraSans-Regular.ttf assets/sprites/tiles.json assets/packs/dogal; do
+            test -e "$ROOT/$f" || { echo "EKSİK: $f"; exit 1; }
+          done
+          echo "Doku paketleri:"; ls "$ROOT/assets/packs" | head -40
+          du -sh dist
+
+      # ------------------------------------------------------------ açılış testi (isteğe bağlı, engellemez)
+      - name: Açılış testi (Windows)
+        if: inputs.smoke && runner.os == 'Windows'
+        continue-on-error: true
+        timeout-minutes: 4
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path smoke | Out-Null
+          $env:WF_SMOKE_SECONDS = "25"; $env:WF_SMOKE_PLAY = "1"
+          $env:WF_SMOKE_LOG = "$PWD\smoke\smoke.txt"; $env:WF_SMOKE_SHOT = "$PWD\smoke\game.png"
+          Start-Process -FilePath "dist\WildForgeSurvival\WildForgeSurvival.exe" -Wait
+          Get-Content smoke\smoke.txt
+          if (-not (Select-String -Path smoke\smoke.txt -Pattern "GAME_OK" -Quiet)) { exit 1 }
+
+      - name: Açılış testi (macOS)
+        if: inputs.smoke && runner.os == 'macOS'
+        continue-on-error: true
+        timeout-minutes: 4
+        shell: bash
+        run: |
+          mkdir -p smoke
+          WF_SMOKE_SECONDS=25 WF_SMOKE_PLAY=1 WF_SMOKE_LOG="$PWD/smoke/smoke.txt" WF_SMOKE_SHOT="$PWD/smoke/game.png" \
+            dist/WildForgeSurvival.app/Contents/MacOS/WildForgeSurvival > smoke/run.log 2>&1 || true
+          cat smoke/smoke.txt || tail -50 smoke/run.log
+          grep -q GAME_OK smoke/smoke.txt
+
+      - name: Açılış testi sonuçları
+        if: inputs.smoke && always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: smoke-${{ matrix.target }}
+          path: smoke/
+          if-no-files-found: ignore
+          retention-days: 14
+
+      # ------------------------------------------------------------ Windows imza (isteğe bağlı)
+      - name: Windows imza (WINDOWS_CERT_PFX_BASE64 varsa)
+        if: runner.os == 'Windows' && env.HAS_WIN_CERT == 'true'
+        shell: pwsh
+        env:
+          PFX: ${{ secrets.WINDOWS_CERT_PFX_BASE64 }}
+          PFX_PASS: ${{ secrets.WINDOWS_CERT_PASSWORD }}
+        run: |
+          $pfx = Join-Path $env:RUNNER_TEMP "cert.pfx"
+          [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:PFX))
+          $signtool = Get-ChildItem "C:\Program Files (x86)\Windows Kits\10\bin\*\x64\signtool.exe" | Sort-Object FullName | Select-Object -Last 1
+          & $signtool.FullName sign /f $pfx /p $env:PFX_PASS /fd SHA256 /tr http://timestamp.digicert.com /td SHA256 "dist\WildForgeSurvival\WildForgeSurvival.exe"
+          Remove-Item $pfx
+
+      # ------------------------------------------------------------ paketler
+      - name: Windows zip
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          mkdir -p out
+          NAME="WildForge-Survival-${{ steps.ver.outputs.ver }}-${{ matrix.target }}"
+          mv dist/WildForgeSurvival "dist/$NAME"
+          (cd dist && 7z a -tzip -mx=7 "../out/$NAME.zip" "$NAME" > /dev/null)
+          ls -la out
+
+      - name: macOS zip / dmg
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          mkdir -p out
+          NAME="WildForge-Survival-${{ steps.ver.outputs.ver }}-${{ matrix.target }}"
+          ditto -c -k --sequesterRsrc --keepParent dist/WildForgeSurvival.app "out/$NAME.zip"
+          if [ "${{ inputs.dmg }}" = "true" ]; then
+            mkdir -p dmgroot && cp -R dist/WildForgeSurvival.app dmgroot/ && ln -s /Applications dmgroot/Applications
+            hdiutil create -volname "WildForge Survival" -srcfolder dmgroot -ov -format UDZO "out/$NAME.dmg"
+          fi
+          ls -la out
+
+      - name: macOS noter onayı (notarization; APPLE_APP_PASSWORD ve imza varsa)
+        if: runner.os == 'macOS' && env.HAS_MAC_CERT == 'true' && env.HAS_MAC_NOTARY == 'true'
+        shell: bash
+        env:
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
+        run: |
+          codesign --verify --deep --strict --verbose=2 dist/WildForgeSurvival.app
+          NAME="WildForge-Survival-${{ steps.ver.outputs.ver }}-${{ matrix.target }}"
+          xcrun notarytool submit "out/$NAME.zip" --apple-id "$APPLE_ID" --team-id "$APPLE_TEAM_ID" \
+            --password "$APPLE_APP_PASSWORD" --wait
+          xcrun stapler staple dist/WildForgeSurvival.app
+          rm -f "out/$NAME.zip"
+          ditto -c -k --sequesterRsrc --keepParent dist/WildForgeSurvival.app "out/$NAME.zip"
+          if [ -f "out/$NAME.dmg" ]; then
+            rm -rf dmgroot && mkdir -p dmgroot && cp -R dist/WildForgeSurvival.app dmgroot/ && ln -s /Applications dmgroot/Applications
+            hdiutil create -volname "WildForge Survival" -srcfolder dmgroot -ov -format UDZO "out/$NAME.dmg"
+            xcrun notarytool submit "out/$NAME.dmg" --apple-id "$APPLE_ID" --team-id "$APPLE_TEAM_ID" \
+              --password "$APPLE_APP_PASSWORD" --wait
+            xcrun stapler staple "out/$NAME.dmg"
+          fi
+
+      - name: Paketi yükle (Actions artifact)
+        uses: actions/upload-artifact@v4
+        with:
+          name: WildForge-${{ steps.ver.outputs.ver }}-${{ matrix.target }}
+          path: out/*
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Anahtar zincirini temizle
+        if: always() && runner.os == 'macOS' && env.HAS_MAC_CERT == 'true'
+        shell: bash
+        run: security delete-keychain "$RUNNER_TEMP/wf-sign.keychain-db" || true

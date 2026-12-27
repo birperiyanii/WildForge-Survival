@@ -1,0 +1,31 @@
+name: WildForge Unit Tests
+
+on:
+  push:
+    branches:
+      - fix/world-generation-v1.0.0.3
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  unit-tests:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 25
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install test dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install numpy pillow opencv-python-headless
+      - name: Generate style packs required by character-layer tests
+        run: python3 tools/make_style_packs.py gercekci retro cizgi
+      - name: Run complete unit suite
+        run: python3 -m unittest discover -s tests -v

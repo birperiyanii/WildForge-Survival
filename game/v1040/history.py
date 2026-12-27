@@ -1,4 +1,4 @@
-"""1.0.0.4.0 Sürüm Geçmişi (kullanıcı isteği): 42 sürümün adı ve eklenenler. Ana menüde sağ alttaki düğmeden açılır.
+"""1.0.0.4.0 Sürüm Geçmişi (kullanıcı isteği): sürümlerin adı ve eklenenler. Ana menüde sağ alttaki düğmeden açılır.
 
 Adlar kullanıcı onaylı (2026-12-23). Sürümler her zaman tam numarayla yazılır. Henüz çıkmamış sürümlerde
 yalnız planlananlar kısaca yazar. VERSIONS: (numara, ad, tarih yazısı, [(başlık, metin), ...])."""
@@ -138,14 +138,18 @@ VERSIONS = (
         "Katlar arasında 36 yuva taşıyan Yük Platformu; maden arabasına takılan 25 yuvalık Yük Vagonu.",
         "Bilgisayar ve online sunucuda köy, konuşma ve ticaret pencereleri açılır.",
         "Çok oyunculuda misafirler de maden arabasına biner.")),
-    ("1.0.0.4.2", "Kayıp Tapınaklar", ("Tapınaklar, tuzaklı sandıklar, su altı ganimetleri ve devasa doğal yapılar.",)),
-    ("1.0.0.4.3", "Dişli ve Yol", ("Devreler, otomasyon ve ulaşım parkurları.",)),
-    ("1.0.0.4.4", "Kuşatma", ("İstilalar, yaratık yuvaları, binekler, dost canlılar ve denizler.",)),
-    ("1.0.0.4.5", "Cila", ("Kontrol, düzeltme ve performans; bilgisayar sürümleri.",)),
-    ("1.0.0.4.6", "Sefer", ("Sefer Modu, biyoma özel zindanlar ve gelişmiş çiftçilik.",)),
-    ("1.0.0.4.7", "Taç ve Koloni", ("Koloni ve Krallık Modu.",)),
-    ("1.0.0.4.8", "Değişen Doğa", ("Ekosistem ve Mutasyonlu Dünya Modu.",)),
-    ("1.0.0.4.9", "Öte Boyut", ("Boyutlar Modu ve Cep Boyutu.",)),
+    ("1.0.0.4.2", "Kayıp Tapınaklar", (
+        "Tapınaklar, tuzaklı sandıklar, su altı ganimetleri ve devasa doğal yapılar.",
+        "Sefer Modu, yeni Karakter ekranı ve oynanış ayarları.")),
+    ("1.0.0.4.3", "Dişli ve Yol", (
+        "Devreler, otomasyon ve ulaşım parkurları.",
+        "Koloni ve Krallık Modu, gelişmiş çiftçilik, takvim, özel sandıklar ve Marangoz Tezgâhı.")),
+    ("1.0.0.4.4", "Kuşatma", (
+        "İstilalar, yaratık yuvaları, binekler, dost canlılar ve denizler.",
+        "Arenalar, zindanlar ve 49 boss, 200 canlı çeşidi, Ekosistem ve Mutasyonlu Dünya Modu.")),
+    ("1.0.0.4.5", "Cila", (
+        "Boyutlar Modu, Cep Boyutu, yeni oyun modları ve mod yükleme.",
+        "Kontrol, düzeltme ve performans; bilgisayar sürümleri.")),
 )
 
 

@@ -972,6 +972,7 @@ class Tester(main.WildForgeApp):
         from game.biomes import SNOW
         clear()
         w.set_tile(tx + 1, ty, SNOW)
+        g._g39()["orig"].pop("%d,%d" % (tx + 1, ty), None)   # önceki denemede kazılmış karo eski zeminini hatırlar
         bag(("shovel", 1))
         yield 0.3
         for _ in range(12):
@@ -1284,7 +1285,10 @@ class Tester(main.WildForgeApp):
         self.ok("Platform > Kat Seç", m is not None and m.__class__.__name__ == "CargoLiftPanel")
         shot("kat")
         yield from self.T(m.btns[4][0])
-        yield 0.6
+        for _ in range(8):                                   # ilk gidilen katman o an üretilir: pencere sonra kapanır
+            yield 0.45
+            if modal() is None:
+                break
         q = g.get_layer(4).obj_at(41, 40)
         self.ok("Kat Seç > Yükü Gönder", modal() is None and q is not None and g.chest_inventory(q).count("iron_ore") == 30
                 and not any(plat["data"]["items"]))
@@ -4918,6 +4922,7 @@ class Tester(main.WildForgeApp):
         self.ok("İkinci dokunuş > ahşap duvar tutuştu", wall["id"] in g._phy39()["sburn"])
         shot("mesale")
         for _ in range(12):
+            g.health.rain = 0.0                              # yağmur yangını söndürür: deneme kuru havada
             g._heat_second()
         yield 0.3
         self.ok("Yanan duvar kül oldu", wall["id"] not in w.objects)

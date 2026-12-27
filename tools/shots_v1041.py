@@ -41,7 +41,7 @@ def room(s, depth=3, seed=77, rx=15, ry=8, hot=None):
     g.messages.clear()
     g.journal.setdefault("caves", {})
     msg = g.msg
-    g.msg = lambda text, ttl=2.5: None if any(q in str(text) for q in ("mağara türü", "Dünya etkinliği", "Hava: ")) else msg(text, ttl)
+    g.msg = lambda text, ttl=2.5: None if any(q in str(text) for q in ("mağara türü", "Dikkat: ", "Dünya etkinliği", "Günlüğe eklendi", "Hava: ")) else msg(text, ttl)
     s.game_screen.view._cam_f = None
     return g
 

@@ -1288,5 +1288,11 @@
 "bucket_mix_hr": "çizim",
 "potion_mix_hr": "paket+boya",
 "dye_mix_hr": "paket+boya",
-"ruby_bell": "çizim"
+"ruby_bell": "çizim",
+"heat_crystal": "çizim",
+"water_crystal": "çizim",
+"spark_crystal": "çizim",
+"toxic_crystal": "çizim",
+"cargo_platform": "çizim",
+"cargo_wagon": "çizim"
 }

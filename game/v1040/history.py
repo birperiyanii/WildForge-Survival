@@ -3,7 +3,7 @@
 Adlar kullanıcı onaylı (2026-12-23). Sürümler her zaman tam numarayla yazılır. Henüz çıkmamış sürümlerde
 yalnız planlananlar kısaca yazar. VERSIONS: (numara, ad, tarih yazısı, [(başlık, metin), ...])."""
 
-RELEASED_UPTO = "1.0.0.4.0"
+RELEASED_UPTO = "1.0.0.4.1"
 
 VERSIONS = (
     ("0.0.1", "İlk Kıvılcım", (
@@ -132,7 +132,12 @@ VERSIONS = (
         "Kışın tipi ve Tozlu Kar, yazın çölde kum fırtınası ve kum birikintisi.",
         "Her canlının kendi koşma hızı; gerçek hayvanlar sen vurmadan saldırmaz.",
         "Koş düğmesi, Normal oyun modu, Yaratıcı'da sürükleyerek biyom yerleştirme ve Sürüm Geçmişi.")),
-    ("1.0.0.4.1", "Karanlık Derinlikler", ("Katlara özel madenler, canlı madenler, yeraltı tehlikeleri, asansör ve taşıma.",)),
+    ("1.0.0.4.1", "Karanlık Derinlikler", (
+        "Canlı madenler: ısıda parlayan Köz, suda canlanan Damla, enerjiyle güçlenen Kıvılcım.",
+        "Zehirli gaz yayan Zehir Cevheri ve derin madenlerde sıcak bölgeler.",
+        "Katlar arasında 36 yuva taşıyan Yük Platformu; maden arabasına takılan 25 yuvalık Yük Vagonu.",
+        "Bilgisayar ve online sunucuda köy, konuşma ve ticaret pencereleri açılır.",
+        "Çok oyunculuda misafirler de maden arabasına biner.")),
     ("1.0.0.4.2", "Kayıp Tapınaklar", ("Tapınaklar, tuzaklı sandıklar, su altı ganimetleri ve devasa doğal yapılar.",)),
     ("1.0.0.4.3", "Dişli ve Yol", ("Devreler, otomasyon ve ulaşım parkurları.",)),
     ("1.0.0.4.4", "Kuşatma", ("İstilalar, yaratık yuvaları, binekler, dost canlılar ve denizler.",)),

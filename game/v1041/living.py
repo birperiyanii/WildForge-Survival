@@ -347,9 +347,9 @@ def install(Game):
     _use = Game.use_selected
 
     def use_selected(self):
-        if self.selected_item() in WATER_ITEMS and not self.dead and living_water_target(self) is not None and \
-                self.player.action_cd <= 0:
-            self.water_ore(self.hotbar_index)
+        if self.selected_item() in WATER_ITEMS and not self.dead and living_water_target(self) is not None:
+            if self.player.action_cd <= 0:                # bekleme sürerken suyu içmesin
+                self.water_ore(self.hotbar_index)
             return None
         return _use(self)
     Game.use_selected = use_selected

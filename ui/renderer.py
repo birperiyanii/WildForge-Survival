@@ -600,6 +600,7 @@ class WorldView(Widget):
         for zx, zy, r, kind in zones:
             col = GASES[kind]["color"]
             dark = kind == "shadow_gas"
+            thin = 0.55 if kind == "toxic_gas" else 1.0       # 1.0.0.4.1: içindeki zehirli cevher seçilsin
             h = int(zx * 7 + zy * 13) & 1023
             zx, zy = zx + dx_, zy + dy_
             for i in range(n):
@@ -610,9 +611,9 @@ class WorldView(Widget):
                 cy = zy + math.sin(ang) * dd * 0.75 + math.cos(t * 0.3 + ph) * 6
                 rr = r * (0.9 + 0.25 * math.sin(t * 0.6 + ph))
                 op.draw(puff, cx - rr, cy - rr * 0.8, rr * 2, rr * 1.6,
-                        (col[0], col[1], col[2], (0.5 if dark else 0.30) + 0.06 * math.sin(t * 0.7 + ph)))
+                        (col[0], col[1], col[2], ((0.5 if dark else 0.30) + 0.06 * math.sin(t * 0.7 + ph)) * thin))
             op.draw(puff, zx - r * 0.6, zy - r * 0.45, r * 1.2, r * 0.9,
-                    (col[0] * 0.8, col[1] * 0.8, col[2] * 0.8, 0.55 if dark else 0.32))     # yoğun öz
+                    (col[0] * 0.8, col[1] * 0.8, col[2] * 0.8, 0.55 if dark else 0.32 * (0.3 if thin < 1 else 1)))     # yoğun öz
 
     def _draw_gas(self, op, tiles, t):
         """Zehirli gaz: her karoda ağır ağır dönen, kenarları yumuşak yeşil bulut parçaları. Bulutlar karo

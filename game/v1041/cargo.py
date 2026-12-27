@@ -26,8 +26,8 @@ def register():
     if PLATFORM in ITEMS:
         return
     _reg_item(PLATFORM, {"name": "Yük Platformu", "cat": "placeable", "stack": 2, "place": PLATFORM, "sub": "transport",
-                         "value": 60, "desc": "36 yuvalık yükü maden katları arasında indirir ve çıkarır. Vardığı "
-                                              "katta kendi platformunu kurar."})
+                         "value": 60, "desc": "36 yuvalık yükü maden katmanları arasında indirir ve çıkarır. Vardığı "
+                                              "katmanda kendi platformunu kurar."})
     _reg_item(WAGON, {"name": "Yük Vagonu", "cat": "placeable", "stack": 2, "place": WAGON, "sub": "transport",
                       "value": 40, "desc": "25 yuva yük taşır. Raya koy; Maden Arabası kalkınca arkasına takılır."})
     _reg_recipe(PLATFORM, PLATFORM, {"wood": 14, "rope": 4, "iron_ingot": 4, "stone": 6}, "workbench", 6.0)
@@ -142,7 +142,7 @@ def install(Game):
         if o is not None and o["kind"] == PLATFORM:
             return dst, o, ""
         if o is not None and (o["kind"] in UP.PORTALS or not o["id"].startswith("g:") or o["kind"].startswith("v_")):
-            return dst, None, "O katta platformun yeri dolu."
+            return dst, None, "O katmanda platformun yeri dolu."
         if d > 0:
             dst.carve_landing(tx, ty, 2)
             o = dst.obj_at(tx, ty)
@@ -163,7 +163,7 @@ def install(Game):
             return False
         d, src = int(d), self.depth
         if d == src:
-            self.msg("Platform zaten bu katta.", 2)
+            self.msg("Platform zaten bu katmanda.", 2)
             return False
         if d not in self.elevator_floors():
             self.msg("Bu katmana henüz inmedin: önce bir mağara yoluyla keşfet.", 3)
@@ -183,7 +183,7 @@ def install(Game):
             self.world.mark_changed(obj)
             o["data"]["items"] = b.to_list()
             dst.mark_changed(o)
-        where = "yüzeye" if d == 0 else "%d. kata" % d
+        where = "yüzeye" if d == 0 else "%d. katmana" % d
         self.open_chest = None
         if ride:
             self.change_depth(d, obj["tx"], obj["ty"], portal=PLATFORM)

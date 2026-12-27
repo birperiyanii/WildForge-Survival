@@ -66,25 +66,43 @@ def ask(panel, what, target, *args, done):
         done(getattr(g, what)(target, *args))
 
 
-def link_host(panel, kind, arg, refresh):
-    """1.0.0.4.1: misafirde açık pencerenin verisi Host'tan gelir; her değişiklikte yenilenir."""
+def link_host(panel, kind, arg, refresh, key, soft=None):
+    """1.0.0.4.1: misafirde açık pencerenin verisi Host'tan gelir. Düğmeler yalnız key() değişince yeniden kurulur
+    (basılan düğme parmağın altından kaybolmasın); soft yalnız yazıları tazeler."""
     g = panel.game
     if not g.is_client:
         return
+    seen, touched = [key()], [-1.0]
+
+    def check(*a):
+        k = key()
+        if k == seen[0]:
+            return
+        if any(getattr(w, "state", "") == "down" for w in panel.walk()) or Clock.get_time() - touched[0] < 0.45:
+            return                                          # parmak düğmede: bırakınca yenilenir
+        seen[0] = k
+        refresh()
 
     def upd(ok):
-        if ok:
-            refresh()
-        else:
+        if not ok:
             panel.dismiss()
+            return
+        if soft is not None:
+            soft()
+        check()
+
+    def touch(w, t):
+        touched[0] = Clock.get_time()
     g.vil_listener = upd
     g.vil_open(kind, arg)
+    ev = Clock.schedule_interval(check, 0.25)               # çanta da değişir (sende N, düğmenin rengi)
 
     def closed(*a):
+        ev.cancel()
         if g.__dict__.get("vil_listener") is upd:
             g.vil_listener = None
             g.vil_close()
-    panel.bind(on_dismiss=closed)
+    panel.bind(on_dismiss=closed, on_touch_down=touch, on_touch_up=touch)
 
 
 # ======================================================================================= diyalog
@@ -133,7 +151,8 @@ class DialoguePanel(BasePanel):
         sv.add_widget(self.opts)
         self.root_box.add_widget(sv)
         self._refresh_head()
-        link_host(self, "talk", npc.id, self._refresh_head)
+        link_host(self, "talk", npc.id, self._refresh_head,
+                  lambda: repr([npc.d.get(k) for k in ("friend", "trust", "hist")]))
         self._show("greet")
 
     def _refresh_head(self):
@@ -276,7 +295,8 @@ class TradePanel(BasePanel):
         self.bind(on_dismiss=lambda *a: Window.unbind(size=self._fit))
         self.refresh()
         self._fit()
-        link_host(self, "trade", npc.id, self.refresh)
+        link_host(self, "trade", npc.id, self.refresh, lambda: repr(
+            [npc.d.get(k) for k in ("stock", "purse", "friend", "barter", "sold")] + self.game.inventory.to_list()))
 
     def _done(self, r):
         self.info.text = r[1]
@@ -445,7 +465,28 @@ class VillagePanel(BasePanel):
         rep.bind(on_release=lambda *a: self._do("repair_village"))
         self.root_box.add_widget(self.close_row([rep]))
         self.refresh()
-        link_host(self, "village", vid, self.refresh)
+        link_host(self, "village", vid, self.refresh, self._key, self._residents)
+
+    def _key(self):
+        g = self.game
+        st = g.vstates[self.vid]
+        its = [q[0] for q in st["needs"]] + sorted(st.get("project") or ())
+        return repr([st["level"], st["points"], st["needs"], st.get("project"), int(st.get("damage", 0)),
+                     st.get("alert", 0) > 0, st["npcs"], [g.inventory.count(i) for i in its]])
+
+    def _residents(self):
+        for nid, lbl in self.res_lbls.items():
+            lbl.text = self._res_text(nid)
+
+    def _res_text(self, nid):
+        g = self.game
+        n = g.npcs[nid]
+        fam = [g.npcs[f].name for f in n.d["family"] if f in g.npcs]
+        return "%s · %s · %s%s  ·  [color=a0a0a0]%s[/color]" % (
+            n.name, PROFS[n.prof]["name"], TIER_NAMES[tier(n.d["friend"])],
+            ("  ·  eşi: %s" % ", ".join(fam)) if fam else "",
+            {"sleep": "uyuyor", "home": "evde", "ko": "yaralı", "work": "çalışıyor", "social": "sohbet ediyor",
+             "eat": "yemekte", "patrol": "devriyede", "fight": "savaşıyor"}.get(n.state, "dolaşıyor"))
 
     def _do(self, what, *args):
         ask(self, what, self.vid, *args, done=self._done)
@@ -497,18 +538,11 @@ class VillagePanel(BasePanel):
                                                                        g.inventory.count(it)),
                     "Katkı ver", ("project", i), have < need and g.inventory.count(it) > 0)
         section("Köy sakinleri")
+        self.res_lbls = {}
         for nid in st["npcs"]:
-            n = g.npcs.get(nid)
-            if n is None:
-                continue
-            fam = [g.npcs[f].name for f in n.d["family"] if f in g.npcs]
-            box.add_widget(wrap_label("%s · %s · %s%s  ·  [color=a0a0a0]%s[/color]" % (
-                n.name, PROFS[n.prof]["name"], TIER_NAMES[tier(n.d["friend"])],
-                ("  ·  eşi: %s" % ", ".join(fam)) if fam else "", {"sleep": "uyuyor", "home": "evde",
-                                                                   "ko": "yaralı", "work": "çalışıyor",
-                                                                   "social": "sohbet ediyor", "eat": "yemekte",
-                                                                   "patrol": "devriyede", "fight": "savaşıyor"}.get(
-                    n.state, "dolaşıyor")), 13, h=dp(24)))
+            if nid in g.npcs:
+                self.res_lbls[nid] = wrap_label(self._res_text(nid), 13, h=dp(24))
+                box.add_widget(self.res_lbls[nid])
         section("Katkı yolları")
         box.add_widget(wrap_label("Görevleri tamamla · ihtiyaçları bağışla · projeye malzeme ver · köyün içine yapı kur "
                                   "(günde 8'e kadar) · hasarı onar · saldırıda köyü savun · tarlayı sula.", 13, h=dp(44)))

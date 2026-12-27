@@ -1,5 +1,16 @@
 # Değişiklik Günlüğü
 
+## 1.0.0.4.1 — Karanlık Derinlikler
+- **Canlı madenler:** Köz Cevheri ısının, Damla Cevheri suyun yanında canlanır ve 3 kat verir; Kıvılcım Cevheri
+  yakınındaki her enerji kaynağıyla güçlenir, en çok 4 kat verir. Köz Kristali uzun yanan yakıt, Damla Kristali
+  Serinlik İksiri, Kıvılcım Kristali Işınlanma İstasyonu yakıtı.
+- **Yeni tehlikeler:** zehirli gaz yayan Zehir Cevheri (Gaz Maskesi korur, kristalinden Zehirli Ok) ve madenlerde
+  sıcak bölgeler.
+- **Yük taşıma:** 36 yuvalık yükü katlar arasında taşıyan Yük Platformu; rayda maden arabasına takılan 25 yuvalık
+  Yük Vagonu (en çok 3).
+- **Düzeltmeler:** misafirde, bilgisayar sunucusunda ve online sunucuda konuşma, ticaret ve köy pencereleri açılır;
+  misafir maden arabasına biner; kat değiştirince asansörün yanındaki yapılar silinmez; Ray Durağı arabayı durdurur.
+
 ## 1.0.0.4.0 — Yirmi Dört Diyar
 - **24 diyarın ekipmanı:** 72 silah, 24 zırh seti, 24 takı, 24 büyü, 24 rün, 12 özel eşya; zırh karakterde görünür,
   23 silah türünün kendi saldırı hareketi var.

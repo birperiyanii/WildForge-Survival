@@ -1197,6 +1197,270 @@ class Tester(main.WildForgeApp):
         self.sm.current = "menu"
         yield 0.5
 
+    def v1041(self, gs, g):
+        """1.0.0.4.1: canlı maden, yük platformu, kat seçimi, yük vagonu; hepsi tek dokunuşla."""
+        from game import biomes as B
+        while modal() is not None:
+            modal().dismiss()
+            yield 0.3
+        if self.sm.current != "game":
+            self.sm.current = "game"
+            yield 0.5
+        g = gs.game
+        cr0, d0, at0 = g.rules.get("creative"), g.depth, (g.player.x, g.player.y)
+        g.rules["creative"] = False
+        g.mount = g.boat = g.ride = None
+        g.change_depth(2 if d0 != 2 else 3, 40, 40)
+        g.get_layer(1)
+        g.get_layer(4)
+        w, p, inv = g.world, g.player, g.inventory
+        for y in range(34, 47):
+            for x in range(30, 53):
+                w.set_tile(x, y, B.CAVE_FLOOR)
+                for lay in (w.tile_obj, w.floors):
+                    o = w.objects.get(lay.get((x, y)))
+                    if o is not None:
+                        w.remove_object(o)
+        w.__dict__["_hz41"] = {(cx, cy): None for cx in range(-4, 6) for cy in range(-4, 6)}
+
+        def at(tx, ty, face=(1.0, 0.0), dr="right"):
+            p.x, p.y = (tx + 0.5) * TILE, (ty + 0.5) * TILE
+            p.facing, p.dir, p.action_cd, p.invuln = face, dr, 0, 60
+            g.animals.animals = []
+
+        def bag(*items):
+            for i in range(len(inv.slots)):
+                inv.slots[i] = None
+            for it, n in items:
+                inv.add(it, n)
+            inv._changed()
+            g.hotbar_index = 0
+
+        def shot(name):
+            Window.screenshot(name=os.path.join(OUT, "v1041_%s%s.png" % (name, TAG)))
+        # Damla Cevheri: elde su kasesiyle tek dokunuş
+        ore = w.place("living_water", 41, 40)
+        at(40, 40)
+        bag(("bowl_water", 1))
+        yield 0.5
+        yield from self.T(gs.btn_act)
+        yield 0.5
+        self.ok("Damla Cevheri > su dök", ore["data"].get("on") == 1 and inv.count("bowl_water") == 0)
+        yield 0.6
+        shot("damla")
+        w.remove_object(ore)
+        # Yük platformu
+        for x in range(34, 50):
+            w.place("rail", x, 42)
+        plat = w.place("cargo_platform", 41, 40)
+        wag = w.place("cargo_wagon", 41, 42)
+        wag["data"]["items"][0] = ["coal", 20]
+        at(40, 40)
+        bag(("wood", 5), ("iron_ore", 30), ("gold_ore", 4))
+        yield 0.5
+        yield from self.T(gs.btn_act)
+        yield 0.9
+        m = modal()
+        self.ok("Eylem düğmesi > Yük Platformu penceresi", m is not None and m.__class__.__name__ == "CargoPanel", repr(m))
+        yield from self.T(m.btns["Cevher Yükle"])
+        yield 0.4
+        self.ok("Platform > Cevher Yükle", inv.count("iron_ore") == 0 and inv.count("wood") == 5 and
+                g.chest_inventory(plat).count("iron_ore") == 30)
+        yield from self.T(m.btns["Vagonu Boşalt"])
+        yield 0.4
+        self.ok("Platform > Vagonu Boşalt", g.chest_inventory(plat).count("coal") == 20 and not any(wag["data"]["items"]))
+        k = next(i for i, q in enumerate(inv.slots) if q and q[0] == "wood")
+        yield from self.T(m.pslots[k])
+        yield 0.3
+        self.ok("Platform > çantadan depoya dokunuş", g.chest_inventory(plat).count("wood") == 5)
+        k = next(i for i, q in enumerate(plat["data"]["items"]) if q and q[0] == "wood")
+        yield from self.T(m.sslots[k])
+        yield 0.3
+        self.ok("Platform > depodan çantaya dokunuş", inv.count("wood") == 5)
+        shot("platform")
+        yield from self.T(m.btns["Kat Seç"])
+        yield 0.8
+        m = modal()
+        self.ok("Platform > Kat Seç", m is not None and m.__class__.__name__ == "CargoLiftPanel")
+        shot("kat")
+        yield from self.T(m.btns[4][0])
+        yield 0.6
+        q = g.get_layer(4).obj_at(41, 40)
+        self.ok("Kat Seç > Yükü Gönder", modal() is None and q is not None and g.chest_inventory(q).count("iron_ore") == 30
+                and not any(plat["data"]["items"]))
+        plat["data"]["items"][0] = ["coal", 7]
+        g.open_chest = plat
+        yield 0.8
+        yield from self.T(modal().btns["Kat Seç"])
+        yield 0.8
+        old = g.depth
+        yield from self.T(modal().btns[4][1])
+        yield 1.2
+        self.ok("Kat Seç > Birlikte Git", g.depth == 4 and
+                g.chest_inventory(g.world.obj_at(41, 40)).count("coal") == 27)
+        g.change_depth(old, 40, 40)
+        # Yük vagonu
+        at(41, 41, (0.0, 1.0), "up")
+        bag(("silver_ore", 9))
+        yield 0.5
+        yield from self.T(gs.btn_act)
+        yield 0.9
+        m = modal()
+        self.ok("Eylem düğmesi > Yük Vagonu penceresi", m is not None and m.__class__.__name__ == "CargoPanel" and
+                len(m.sslots) == 25, repr(m))
+        yield from self.T(m.btns["Cevher Yükle"])
+        yield 0.4
+        yield from self.T(m.btns["Platforma Aktar"])
+        yield 0.4
+        self.ok("Vagon > Platforma Aktar", g.chest_inventory(w.obj_at(41, 40)).count("silver_ore") == 9)
+        m.dismiss()
+        yield 0.5
+        self.ok("Vagon penceresi kapandı", modal() is None and g.open_chest is None)
+        cart = w.place("minecart", 42, 42)
+        at(42, 41, (0.0, 1.0), "up")
+        bag(("wood", 1))
+        yield 0.5
+        yield from self.T(gs.btn_act)
+        yield 0.5
+        self.ok("Eylem düğmesi > arabaya bin", g.ride is not None and g.ride["oid"] == cart["id"])
+        for _ in range(20):
+            g._update_ride(0.05, 1, 0)
+        self.ok("Vagon arabanın arkasında", g.ride["cars"] == [wag["id"]] and wag["tx"] == cart["tx"] - 1)
+        yield 0.5
+        shot("vagon")
+        yield from self.T(gs.btn_act)
+        yield 0.5
+        self.ok("Eylem düğmesi > arabadan in", g.ride is None)
+        g.change_depth(d0, int(at0[0] // TILE), int(at0[1] // TILE)) if g.depth != d0 else None
+        g.player.x, g.player.y = at0
+        g.rules["creative"] = cr0
+        yield 0.5
+
+    def v1041_server(self):
+        """Sahipsiz sunucuda köy pencereleri: Konuş, Ticaret, Köy (kullanıcı: sunucuda açılmıyordu)."""
+        import socket as _so
+        import tempfile as _tf
+        import wildera_server as W
+        from game.npcs import COIN, will_buy, PRICE
+        from game.villages import villages_near_tile
+        gs = self.game_screen
+        while modal() is not None:
+            modal().dismiss()
+            yield 0.3
+        s_ = _so.socket()
+        s_.bind(("127.0.0.1", 0))
+        port = s_.getsockname()[1]
+        s_.close()
+        srv = W.Server(_tf.mkdtemp(), dict(W.DEFAULTS, port=port, tohum="4242", mod="infinite"))
+        ev = Clock.schedule_interval(lambda dt: srv.step(0.05), 0.05)
+        self.sm.current = "mp"
+        yield 0.5
+        self.mp._join_ip("127.0.0.1", str(port))
+        for _ in range(60):
+            yield 0.2
+            if self.sm.current == "game" and getattr(gs.game, "is_client", False) and srv.s.count() == 1:
+                break
+        yield 1.0
+        while modal() is not None:
+            modal().dismiss()
+            yield 0.3
+        c, g = gs.game, srv.g
+        a = next(iter(g.guests.values()))
+        v = next(vs[0] for vs in (villages_near_tile(g.surface, 0, 0, r) for r in (1, 2, 3, 4, 6)) if vs)
+        g.time = 0.45
+
+        def put(x, y):
+            with g.acting(a):
+                g.player.x, g.player.y, g.player.action_cd, g.player.invuln = x, y, 0, 99
+                g.world.ensure_chunks(x, y, 2, 3, budget=99)
+            c.player.x, c.player.y, c.player.action_cd = x, y, 0
+        put((v["cx"] + 0.5) * TILE, (v["cy"] - 3.5) * TILE)
+        for _ in range(30):
+            yield 0.3
+            if c.active_npcs and v["vid"] in g.vstates:
+                break
+        with g.acting(a):
+            act = [n for n in g.active_npcs if n.d["vid"] == v["vid"]]
+        n = next((q for q in act if q.prof == "merchant"), act[0])
+        n.inside, n.state = False, "work"
+        hold = Clock.schedule_interval(lambda dt: g.__dict__.setdefault("_talk41", {}).__setitem__(n.id, g.play_time + 1), 0.1)
+        put(n.x - 22, n.y)
+        for q in (c.player, a.state["player"]):
+            q.dir, q.facing = "right", (1.0, 0.0)
+        yield 1.2
+        self.ok("Sunucu: köylü önünde 'Konuş'", gs.btn_act.text == "Konuş", gs.btn_act.text)
+        yield from self.T(gs.btn_act)
+        yield 1.4
+        m = modal()
+        self.ok("Sunucu: Konuş > konuşma penceresi", m is not None and m.__class__.__name__ == "DialoguePanel", repr(m))
+        n = g.npcs[m.npc.id]
+        f0 = n.d["friend"]
+        yield from self.T(find(m, text="Nasılsın?"))
+        yield 1.0
+        self.ok("Sunucu: konuşma cevabı", n.d["friend"] > f0 and bool(m.text.text) and
+                abs(m.npc.d["friend"] - n.d["friend"]) < 0.01, m.text.text)
+        Window.screenshot(name=os.path.join(OUT, "v1041_sunucu_konus%s.png" % TAG))
+        inv = a.state["inventory"]
+        it = next(i for i in ("cooked_meat", "raw_meat", "wood", "stone", "iron_ore", "rope", "hide", "cloth", "coal")
+                  if i in PRICE and will_buy(n.d, i))
+        inv.slots[5], inv.slots[6] = [COIN, 300], [it, 6]
+        inv._changed()
+        yield 0.6
+        yield from self.T(find(m, text="Ticaret"))
+        yield 1.2
+        t = modal()
+        self.ok("Sunucu: Ticaret penceresi", t is not None and t.__class__.__name__ == "TradePanel", repr(t))
+        k_ = next(i for i, q in enumerate(n.d["stock"]) if q[1] > 0)
+        left = n.d["stock"][k_][1]
+        yield from self.T(t.buy_slots[k_])
+        yield 0.4
+        yield from self.T(t.buy_btn)
+        yield 1.0
+        self.ok("Sunucu: Satın Al", n.d["stock"][k_][1] == left - 1 and "satın alındı" in t.info.text, t.info.text)
+        n.d["purse"] = 200
+        yield from self.T(next(q for q in t.slots if q.index == 6))
+        yield 0.4
+        k0 = inv.count(it)
+        yield from self.T(t.sell1)
+        yield 1.0
+        self.ok("Sunucu: 1 Sat", inv.count(it) == k0 - 1 and c.inventory.count(it) == k0 - 1, t.info.text)
+        yield from self.T(t.sell_all)
+        yield 1.0
+        self.ok("Sunucu: Hepsini Sat", inv.count(it) < k0 - 1, t.info.text)
+        Window.screenshot(name=os.path.join(OUT, "v1041_sunucu_ticaret%s.png" % TAG))
+        yield from self.T(find(t, text="Konuşmaya dön"))
+        yield 1.4
+        m = modal()
+        self.ok("Sunucu: Konuşmaya dön", m is not None and m.__class__.__name__ == "DialoguePanel")
+        yield from self.T(find(m, text="Köy"))
+        yield 1.4
+        vp = modal()
+        self.ok("Sunucu: Köy penceresi", vp is not None and vp.__class__.__name__ == "VillagePanel", repr(vp))
+        st = g.vstates[v["vid"]]
+        inv.slots[7] = [st["needs"][0][0], 1]
+        inv._changed()
+        yield 1.2                                            # pencere kendiliğinden yenilenir
+        q0 = sum(st["donated"].values())
+        don = [q for q in walk(vp) if getattr(q, "text", None) == "Bağışla" and not q.disabled]
+        self.ok("Sunucu: elindeki malzemenin Bağışla düğmesi açıldı", len(don) == 1, len(don))
+        yield from self.T(don[0] if don else None)
+        yield 1.0
+        self.ok("Sunucu: köye Bağışla", sum(st["donated"].values()) == q0 + 1 and "bağışlandı" in vp.msg.text, vp.msg.text)
+        Window.screenshot(name=os.path.join(OUT, "v1041_sunucu_koy%s.png" % TAG))
+        yield from self.T(find(vp, text="Hasarı Onar (odun + taş)"))
+        yield 0.8
+        self.ok("Sunucu: Hasarı Onar cevap veriyor", bool(vp.msg.text), vp.msg.text)
+        yield from self.T(find(vp, text="Kapat"))
+        yield 1.0
+        self.ok("Sunucu: pencere kapanınca biter", modal() is None and getattr(a, "vil41", None) is None)
+        hold.cancel()
+        ev.cancel()
+        gs.session.close()
+        srv.close()
+        yield 0.5
+        self.sm.current = "menu"
+        yield 0.5
+
     def v1040_host(self):
         """Bu telefon sunucu: dünya lobisiz açılır; iki misafir şifreyle girer; Host paneli ve Çıkar."""
         from game.net.session import ClientSession
@@ -1735,6 +1999,15 @@ class Tester(main.WildForgeApp):
             yield from self.v1039(gs, g)
             self.finish()
             return
+        if os.environ.get("WF_ONLY") == "v1041s":         # yalnızca sunucudaki köy pencereleri (hızlı deneme)
+            yield from self.v1041_server()
+            self.finish()
+            return
+        if os.environ.get("WF_ONLY") == "v1041":          # yalnızca 1.0.0.4.1 düğmeleri (hızlı deneme)
+            yield from self.v1041(gs, g)
+            yield from self.v1041_server()
+            self.finish()
+            return
         if os.environ.get("WF_ONLY") == "v1040":          # yalnızca 1.0.0.4 düğmeleri (hızlı deneme)
             yield from self.v1040(gs, g)
             yield from self.v1040_host()
@@ -1962,6 +2235,7 @@ class Tester(main.WildForgeApp):
                 yield from self.v1040_host()
                 yield from self.guest_join()
                 yield from self.v1040_server()
+                yield from self.v1041_server()
                 self.finish()
                 return
             # v0.5.1: sürükle-bırak (gerçek dokunuş: bas, sürükle, bırak)
@@ -3634,6 +3908,7 @@ class Tester(main.WildForgeApp):
         yield from self.v1037(gs, g)
         yield from self.v1039(gs, g)
         yield from self.v1040(gs, g)
+        yield from self.v1041(gs, g)
         yield from self.appearance(self.game_screen, g)
         # ---- Acımasız: oyun bitti > Yeni Koşu
         g.rules = rules_for("brutal", g.options)

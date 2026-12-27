@@ -96,6 +96,12 @@ def open_window(g, a, kind, arg):
     return True
 
 
+def _far(a):
+    """Host pencereyi kapattı. Sayı her seferinde değişir: art arda iki kapanış da misafire gider."""
+    a.far_n41 = getattr(a, "far_n41", 0) + 1
+    return {"far": a.far_n41}
+
+
 def state_for(g, a, last, put, out):
     """"x40" alanlarına ekler (g.acting(misafir) içinde)."""
     r = g.ride
@@ -113,12 +119,14 @@ def state_for(g, a, last, put, out):
         ok = _npc_near(g, ctx["npc"]) is not None if ctx["npc"] else _vid_near(g, ctx["vid"])
         if not ok or ctx["vid"] not in g.vstates:
             a.vil41 = None
-            put("vil", None)
+            put("vil", _far(a))                          # uzaklaştı: misafirde pencere kapanır
         else:
             if ctx["npc"]:
                 g.__dict__.setdefault("_talk41", {})[ctx["npc"]] = g.play_time + 1.0
             put("vil", vil_payload(g, ctx))
-    elif last.get("vil") not in (None, "None"):
+    elif a.__dict__.pop("far41", None):
+        put("vil", _far(a))
+    elif last.get("vil") not in (None, "None"):             # misafir kapattı (yenisini açmış olabilir): haber gerekmez
         put("vil", None)
     res = a.__dict__.pop("vres41", None)
     if res:
@@ -148,6 +156,8 @@ def host_rpc(g, sess, name, conv):
         kind, arg = conv
         if kind in ("talk", "trade") and _npc_near(g, arg) is not None or kind == "village" and _vid_near(g, arg):
             open_window(g, a, kind, arg)
+        else:
+            a.vil41, a.far41 = None, True
         return
     seq, what, oid, s, i, n = conv
     a.__dict__.setdefault("vres41", []).append([seq, _do(g, what, oid, s, i, n)])
@@ -230,7 +240,7 @@ class Client41Mixin:
         from ..npcs import NPC, PROFS
         if not isinstance(v, dict) or not isinstance(v.get("st"), dict):
             fn = self.__dict__.get("vil_listener")
-            if fn is not None:
+            if fn is not None and isinstance(v, dict) and v.get("far"):
                 fn(False)                                   # Host pencereyi kapattı (uzaklaştı)
             return
         vid = str(v["vid"])

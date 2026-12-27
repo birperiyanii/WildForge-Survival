@@ -87,12 +87,12 @@ class CargoLiftPanel(RefPanel):
         put(text_label("Yük Platformu", color=GOLD, halign="center"), (250, 0, 360, 70), 32)
         k = int(round(load_frac(obj) * SLOTS[PLATFORM]))
         put(text_label("Yük: %d / %d yuva" % (k, SLOTS[PLATFORM]) if floors else
-                       "Başka kat yok: önce bir mağaradan aşağı in.", color=SOFT, halign="center", bold=False),
+                       "Başka katman yok: önce bir mağaradan aşağı in.", color=SOFT, halign="center", bold=False),
             (40, 88, 780, 34), 20)
         self.btns = {}
         for i, d in enumerate(floors):
             y = 134 + i * 70
-            put(text_label("Yüzey" if d == 0 else "%d. Kat · %s" % (d, DEPTH_NAMES[d]), color=GOLD),
+            put(text_label("Yüzey" if d == 0 else "%d. Katman · %s" % (d, DEPTH_NAMES[d]), color=GOLD),
                 (48, y, 330, 60), 22)
             a = put(PButton("wood", None, "Yükü Gönder", 20, 26), (390, y, 208, 60))
             a.opacity = 1.0 if k else 0.55

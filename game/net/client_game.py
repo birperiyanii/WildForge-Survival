@@ -317,6 +317,11 @@ class ClientGame(Client40Mixin, ClientV110Mixin, Game):
             w.modified.add(oid)
             w.removed.discard(oid)
         k = obj["kind"]
+        from ..world import GLOW_KINDS
+        if k in GLOW_KINDS:                               # 1.0.0.4.1: ışıklı nesneler ve zehirli maden gazı
+            w.glows.add(oid)
+        else:
+            w.glows.discard(oid)
         if k == "lamp":
             w.lamps.add(oid)
         if k == "campfire" and obj.get("state") == "lit":

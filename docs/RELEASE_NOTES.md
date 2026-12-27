@@ -5,6 +5,10 @@ CHANGELOG.md'dedir; bu belge her sürümün özünü verir. Uygulama sürümleri
 PDF adları "PDF v…" diye yazıldı. Durum: 1.0.0.3.8 geliştiriliyor; `game/config.py` ve `buildozer.spec` hâlâ
 `1.0.0.3.7` (sayısal 10000307) gösteriyor.
 
+## 1.0.0.4.1 — Karanlık Derinlikler (dal `v1.0.0.4.1`)
+- Ayrıntı: `CHANGELOG.md`. Canlı ve zehirli madenler, sıcak bölgeler, Yük Platformu, Yük Vagonu, misafirde köy ve
+  ticaret pencereleri.
+
 ## 1.0.0.4.0 — Yirmi Dört Diyar (dal `v1.0.0.4.0`)
 - Ayrıntı: `CHANGELOG.md`. Ekipman, 6 kişilik çok oyunculu, sunucu seçenekleri, ışınlanma, göktaşı, eski madenler,
   tipi ve kum fırtınası, sıvı hareketleri.

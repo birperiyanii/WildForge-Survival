@@ -1160,6 +1160,19 @@ class GameScreen(Screen):
             self._pets_vis = has_pets
             self.apply_layout(self.layout)
         self._ctx_t = getattr(self, "_ctx_t", 0) + 1
+        if self._ctx_t % 3 == 0 and getattr(g, "is_client", False):        # 1.0.0.4.1: misafirde köylü önünde Konuş
+            from ui.i18n import t as _t
+            talk_ = g.npc_in_front() is not None and not g.ride
+            if self.app.settings.get("button_mode") != "split" or talk_:
+                ctx = getattr(self, "_ctx", "attack")
+                label, ic = ("Konuş", "hand") if talk_ else ("İn", "hand") if g.ride else \
+                    (g.CTX_LABELS.get(ctx, "Vur"), g.CTX_ICONS.get(ctx, "sword"))
+            else:
+                label, ic = "Vur / Topla", "sword"
+            if self.btn_act.icon != ic:
+                self.btn_act.icon = ic
+            if self.btn_act.text != _t(label):
+                self.btn_act.text = _t(label)
         if self._ctx_t % 3 == 0 and not getattr(g, "is_client", False):   # bağlama göre eylem tuşu
             label = "Vur / Topla"
             if g.build is not None:

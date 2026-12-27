@@ -314,6 +314,23 @@ def around(g, x, y, r0, r1, n):
     return out
 
 
+def walkable(g, r):
+    """Oyuncunun yürüyerek varabildiği r karo içindeki karolar, yakından uzağa (kendi karosu ve bitişiği hariç)."""
+    s = (int(g.player.x // TILE), int(g.player.y // TILE))
+    out, q, w = [], [s], g.world
+    seen = {s}
+    while q:
+        c = q.pop(0)
+        if abs(c[0] - s[0]) + abs(c[1] - s[1]) > 1:
+            out.append(c)
+        for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+            n = (c[0] + dx, c[1] + dy)
+            if n not in seen and max(abs(n[0] - s[0]), abs(n[1] - s[1])) <= r and not w.tile_blocked(*n):
+                seen.add(n)
+                q.append(n)
+    return out
+
+
 # ====================================================================== yola çıkma
 def carried(g):
     return sum(1 for v in g.inventory.slots if v)
@@ -646,7 +663,7 @@ def _hold(g, a, m, q, near, lv, row):
     fx, fy = (c[0] + 0.5) * TILE, (c[1] + 0.5) * TILE
     hit = sum(1 for z in live if math.hypot(z.x - fx, z.y - fy) < 2.3 * TILE)
     if hit:
-        a["flag"] = max(0.0, a["flag"] - hit * (1.6 + 0.5 * lv))
+        a["flag"] = max(0.0, a["flag"] - min(5, hit) * (1.0 + 0.4 * lv))
         g.fx("dust", fx, fy, 0.7)
         g.sound("chop")
         if a["flag"] <= 0:
@@ -671,6 +688,7 @@ def _hold(g, a, m, q, near, lv, row):
                 a["state"] = "run"
                 return
             a["wave_t"] = WAVE_REST
+            a["flag"] = min(FLAG_HP, a["flag"] + 25.0)          # dalga arasında sancak onarılır
             tell(g, "%d. dalga püskürtüldü. Yenisi geliyor." % a["waves"], 3.0, "sfx_event_start")
     a["wave_t"] -= 1.0
     if a["wave_t"] > 0:
@@ -838,7 +856,7 @@ def finish(g, ok, why=""):
     lw = g.get_layer(lay) if lay else g.surface
     for i, z in enumerate(g.all_actors()):
         with g.acting(z):
-            if not (in_region_of(g, a) or not in_hub(g)):
+            if in_hub(g) and pkey(g, z) != a.get("fell"):
                 continue
             if not ok:
                 res["lost"][pkey(g, z)] = lose(g, a, D.DIFFS[a["diff"]][4])
@@ -1238,7 +1256,7 @@ def t_cache(g, o, p):
 
 def t_gate(g, o, p):
     c = o["data"].get("to")
-    if not c or g.player.action_cd > 0.3:
+    if not c:
         return None
     x, y = (c[0] + 0.5) * TILE, (c[1] + 0.5) * TILE
     g.fx("dust", g.player.x, g.player.y, 1.2)
@@ -1654,6 +1672,7 @@ def install(Game):
             return
         if a.get("over") or not any(actor_in(self, q) and not self.actor_state(q, "dead") for q in self.all_actors()
                                     if q is not self._cur_actor):
+            a["fell"] = pkey(self, self._cur_actor)          # doğma noktasına taşındı: payı yine de kaybolur
             finish(self, False, "Öldün")
         else:
             move_to(self, a["d"], *a["base"])
@@ -1696,11 +1715,12 @@ def install(Game):
         w = self.world
         fl = next((o for o in w.objects.values() if o["kind"] == "camp_flag" and o["data"].get("camp")), None)
         cid = fl["data"]["camp"]
-        spots = around(self, fl["tx"], fl["ty"], 1, 4, 6)
+        spots = walkable(self, 5)                            # yalnız yürüyerek varılan karolar
+        spots = [q for q in spots if 1 < abs(q[0] - fl["tx"]) + abs(q[1] - fl["ty"]) < 7]
         for k in ("s42_sfkasa", "workbench"):
             c = next((q for q in spots if w.can_place(k, *q)), None)
             if c:
-                spots.remove(c)
+                spots = [q for q in spots if abs(q[0] - c[0]) + abs(q[1] - c[1]) > 1]      # önleri açık kalsın
                 o = w.place(k, *c)
                 o["data"].update(camp=cid, b=a["b"])
         a["camp"] = [fl["tx"], fl["ty"]]

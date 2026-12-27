@@ -22,6 +22,7 @@ DEPO = 60
 MODE = "sefer"
 MAX_PLAYERS = 2
 CAMP_BOX = 8
+DIG_HP = 6                          # kazı yeri: elle 6, kürekle 3, fırçayla 2 vuruş
 FLAG_HP = 100.0
 WAVE_REST = 9.0
 DIRS = ("doğu", "kuzeydoğu", "kuzey", "kuzeybatı", "batı", "güneybatı", "güney", "güneydoğu")
@@ -1526,6 +1527,10 @@ def register():
 
 def install(Game):
     register()
+    from .. import world as W
+    from ..nature import NATURE
+    for q in (NATURE["s42_sfdig"], W.OBJ_SPECS["s42_sfdig"]):
+        q["hp"] = DIG_HP
     M.install()
     _i, _fs, _ts = Game.__init__, Game.from_save.__func__, Game._to_save
 

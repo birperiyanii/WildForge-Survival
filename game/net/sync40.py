@@ -13,6 +13,7 @@ from .. import config as C
 from ..config import TILE
 from ..items import ITEMS
 from . import sync41 as X41
+from . import sync42 as X42
 
 OWN = ("kit", "_kit_t", "_kit_spill", "veh", "_veh_air", "_veh_drift", "_veh_land", "_veh_spot", "_veh_brk",
        "_veh_warn", "skills_state", "_lava_t", "_fl", "_lq37", "_lq_scan", "_lq_plant", "steam_blind",
@@ -20,6 +21,7 @@ OWN = ("kit", "_kit_t", "_kit_spill", "veh", "_veh_air", "_veh_drift", "_veh_lan
 X40_RPC = {"tp_go": (str, str), "tp_fill": (str, str, int), "tp_name": (str, str), "kit_put": (int, str),
            "kit_take": (str, int), "kit_swap": (str, str), "veh_fuel": (int,), "veh_unfuel": (int,),
            "veh_leave": (), "veh_pack": (), "skill": (str,), "fly": (int,), "lift": (str, int)}
+X40_RPC.update(X42.X42_RPC)                 # 1.0.0.4.2 Sefer Modu
 X40_RPC.update(X41.X41_RPC)                 # 1.0.0.4.1 yük ve köy pencereleri
 FORWARD = ("teleport", "elevator")          # misafirde de açılan pencereler
 PROJ_KEYS = ("el", "it", "r", "t", "T", "zone", "swirl", "heal", "drop", "delay")
@@ -292,7 +294,7 @@ def state_for(g, sess, link):
     if req:
         kind, arg = req
         o = g.world.objects.get(arg) if kind in FORWARD and isinstance(arg, str) else None
-        if X41.open_window(g, a, kind, arg):               # 1.0.0.4.1: konuşma, ticaret, köy
+        if X41.open_window(g, a, kind, arg) or X42.open_window(g, a, kind, arg):               # 1.0.0.4.1: konuşma, ticaret, köy
             out["ui"] = [kind, arg]
         elif o is None:
             g.msg("Bu pencere sunucu dünyasında henüz açılmıyor." if sess.dedicated else
@@ -308,6 +310,7 @@ def state_for(g, sess, link):
         else:
             put("tp", g.tp_rows(o))
     X41.state_for(g, a, last, put, out)
+    X42.state_for(g, sess, a, last, put, out)
     return out
 
 
@@ -333,6 +336,9 @@ def proj_row(q):
 def host_rpc(g, sess, name, conv):
     """g.acting(misafir) içinde çağrılır; mesafe, eşya ve izin denetimleri oyunun kendi yöntemlerindedir."""
     from ..v1038_kit import KIT_INDEX
+    if name in X42.X42_RPC:
+        X42.host_rpc(g, sess, name, conv)
+        return
     if name in X41.X41_RPC:
         X41.host_rpc(g, sess, name, conv)
         return
@@ -415,7 +421,7 @@ def clean_look(d):
 
 
 # ====================================================================== misafir
-class Client40Mixin(X41.Client41Mixin):
+class Client40Mixin(X42.Client42Mixin, X41.Client41Mixin):
     def _x40_init(self):
         self.fly = False
         self._ev40 = None
@@ -484,6 +490,7 @@ class Client40Mixin(X41.Client41Mixin):
         if isinstance(x.get("tp"), list):
             self.tp40_rows = x["tp"]
         self._x41_apply(x)
+        self._x42_apply(x)
         if isinstance(x.get("ui"), list) and len(x["ui"]) == 2:
             self.ui_request = tuple(x["ui"])
 

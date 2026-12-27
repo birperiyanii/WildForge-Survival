@@ -27,7 +27,7 @@ from . import sync41 as X41
 
 MAX_PLAYERS = 6                  # 1.0.0.4 (kullanıcı): 6 kişilik çok oyunculu
 
-MP_MODES = ("infinite", "normal", "peaceful", "creative", "custom")
+MP_MODES = ("infinite", "normal", "peaceful", "creative", "sefer", "custom")
 MP_BLOCKED = {"brutal": "Acımasız Hayatta Kalma'da ölüm kalıcıdır ve dünya silinir; birden çok oyuncuda bu kural "
                         "adil uygulanamadığı için çok oyunculu kapalı.",
               "apocalypse": "Kıyamet modu tek oyuncu dengesiyle tasarlandı; çok oyunculu bu sürümde kapalı."}
@@ -340,7 +340,7 @@ class HostSession(AdminHost):
     def beacon_info(self):
         g = self.g
         return {"name": g.world_name, "host": self.name, "mode": g.mode, "port": self.server.port if self.server else 0,
-                "players": self.count(), "max": MAX_PLAYERS, "ver": C.VERSION_LABEL,
+                "players": self.count(), "max": self.limit(), "ver": C.VERSION_LABEL,
                 "lock": self.access_mode(), "srv": self.dedicated,
                 "open": bool(self.server and self.server.accepting)}
 
@@ -432,7 +432,11 @@ class HostSession(AdminHost):
         return len(self.links) + (0 if self.dedicated else 1)
 
     def full(self):
-        return self.count() >= MAX_PLAYERS
+        return self.count() >= self.limit()
+
+    def limit(self):
+        """Dünyanın oyuncu sınırı (1.0.0.4.2: Sefer Modu en fazla 2 kişi)."""
+        return 2 if self.g.mode == "sefer" else MAX_PLAYERS
 
     def link_of(self, name):
         return next((ln for ln in self.links if ln.peer_name == name), None)
@@ -629,7 +633,7 @@ class HostSession(AdminHost):
             if not same_token(old.token, m["token"]):
                 return "Bu ad dünyada kullanılıyor; başka bir ad seç."
         elif self.full():
-            return "Dünya dolu (en fazla %d oyuncu)." % MAX_PLAYERS
+            return "Dünya dolu (en fazla %d oyuncu)." % self.limit()
         elif self.access_mode() != "invite" and not self._asks() and AC.blocked(g, m["token"]):
             return "Bu dünyadan çıkarıldın. Dönmek için dünyayı yönetenle konuş."
         elif self.dedicated or self.access_mode() != "open":      # onaylayan kimse yok: ad sahibinindir
@@ -725,7 +729,7 @@ class HostSession(AdminHost):
     def lobby_info(self):
         g = self.g
         return {"world": g.world_name, "host": self.name, "mode": g.mode, "seed": g.seed,
-                "players": [self.name] + [ln.peer_name for ln in self.links], "max": MAX_PLAYERS,
+                "players": [self.name] + [ln.peer_name for ln in self.links], "max": self.limit(),
                 "ready": {"host": self.host_ready,
                           "guest": bool(self.links) and all(ln.peer_ready for ln in self.links)},
                 "readys": {ln.peer_name: ln.peer_ready for ln in self.links}, "method": self.method_name(),
@@ -771,6 +775,9 @@ class HostSession(AdminHost):
             elif not saved or math.hypot(gp.x - hp.x, gp.y - hp.y) > 6000 or getattr(g, "depth", 0) > 0:
                 gp.x, gp.y = g._free_spot(g.world, int(hp.x // TILE) + 1, int(hp.y // TILE)) \
                     if hasattr(g, "_free_spot") else (hp.x + 40, hp.y)
+        if g.sefer is not None:                     # 1.0.0.4.2: gelen oyuncu merkezde başlar ya da seferine döner
+            from ..v1042.sefer import seat_guest
+            seat_guest(g, self.guest)
         self.guest.token = self.token
         g.remote_players[name] = self.peer
         with g.acting(g.host_actor):

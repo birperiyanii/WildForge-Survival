@@ -719,6 +719,15 @@ def install(Game):
         return c
     Game.context_action = context_action
 
+    _twa = Game.try_weapon_attack
+
+    def try_weapon_attack(self, *a, **k):
+        """Düğmede "Kullan" yazarken elde silah da olsa öndeki şey (sandık, yazıt, pano) kullanılır, boşa sallanmaz."""
+        if self.context_action() == "interact" and self.find_target_object() is not None:
+            return False
+        return _twa(self, *a, **k)
+    Game.try_weapon_attack = try_weapon_attack
+
     _scan = Game._scan_markers
 
     def _scan_markers(self):

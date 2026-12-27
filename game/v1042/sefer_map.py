@@ -313,6 +313,7 @@ def forget(w):
     for c in list(w.chunks):
         if far(c[0] * 16 + 8, c[1] * 16 + 8):
             w.unload_chunk(*c)
+            w.__dict__.setdefault("dirty_chunks", set()).add(c)
     for o in [o for o in w.objects.values() if far(o["tx"], o["ty"])]:
         for lay in (w.tile_obj, w.floors, w.roofs):
             if lay.get((o["tx"], o["ty"])) == o["id"]:

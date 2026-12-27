@@ -405,6 +405,15 @@ def player_name(g, a):
     return a.name
 
 
+def seat_guest(g, a):
+    """Bağlanan misafir: kaydı süren seferin bölgesindeyse orada kalır, değilse merkeze gelir."""
+    with g.acting(a):
+        x = act(g)
+        if x and in_region(g) and pkey(g, a) in x["bag"]:
+            return
+        move_to(g, 0, 1, -3)
+
+
 def join(g):
     """Sefer sürerken merkezde kalan (ya da sonradan bağlanan) oyuncu ekibe katılır."""
     a = act(g)
@@ -852,6 +861,7 @@ def finish(g, ok, why=""):
         M.forget(g.surface)
     g.map_markers[:] = [q for q in g.map_markers if not (q["layer"] == lay and (lay or math.hypot(q["tx"], q["ty"]) > M.HUB_R + 40))]
     apply_rules(g)
+    g.__dict__.get("temples42", {}).clear()
     # ilerleme
     s["xp"] += res["xp"]
     s["rec"] += res["rec"]
@@ -1629,19 +1639,34 @@ def install(Game):
             return self.surface.spawn_px
         return _rp(self)
 
+    def _reborn(self):
+        """Yeniden doğan oyuncu: ekip ayaktaysa kampa, değilse sefer biter ve merkeze."""
+        a = self.sefer["act"]
+        if not a:
+            if not in_hub(self):
+                move_to(self, 0, 0, -3)
+            return
+        if a.get("over") or not any(actor_in(self, q) and not self.actor_state(q, "dead") for q in self.all_actors()
+                                    if q is not self._cur_actor):
+            finish(self, False, "Öldün")
+        else:
+            move_to(self, a["d"], *a["base"])
+
     def respawn(self):
         r = _rs(self)
-        if self.sefer is None:
-            return r
-        a = self.sefer["act"]
-        if a:
-            if a.get("over") or not any(actor_in(self, q) and not self.actor_state(q, "dead") for q in self.all_actors()
-                                        if q is not self._cur_actor):
-                finish(self, False, "Öldün")
-            else:
-                move_to(self, a["d"], *a["base"])
+        if self.sefer is not None and not self.is_client:
+            _reborn(self)
+        return r
+    _gr = Game.guest_respawn
+
+    def guest_respawn(self, a):
+        r = _gr(self, a)
+        if self.sefer is not None:
+            with self.acting(a):
+                _reborn(self)
         return r
     Game._drop_on_death, Game.respawn, Game.respawn_point = _drop_on_death, respawn, respawn_point
+    Game.guest_respawn = guest_respawn
 
     # ---- geçici kamp: sefer başına bir tane, 8 yuvalık sandık, tezgâh, onarım
     _dc, _pc, _ns = Game.deploy_camp, Game.pack_camp, Game.near_station

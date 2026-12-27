@@ -1416,6 +1416,7 @@ def view(g):
     if a:
         out["act"] = {k: a[k] for k in ("id", "type", "b", "d", "diff", "steps", "sides", "limit", "n", "state", "new", "danger", "ev",
                                         "seen", "base", "waves")}
+        out["act"]["camp"] = a.get("camp")
         out["act"]["here"] = in_region(g)
     return out
 
@@ -1650,7 +1651,7 @@ def install(Game):
             return _dr(self)
         a = self.sefer["act"]
         self.corpse_note = "Eşyaların yanında."
-        if not a or not in_region(self):
+        if not a or self.is_client or not in_region(self):
             return
         a["died"] += 1
         others = [q for q in self.all_actors() if q is not self._cur_actor and actor_in(self, q) and

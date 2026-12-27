@@ -3,7 +3,7 @@
 Adlar kullanıcı onaylı (2026-12-23). Sürümler her zaman tam numarayla yazılır. Henüz çıkmamış sürümlerde
 yalnız planlananlar kısaca yazar. VERSIONS: (numara, ad, tarih yazısı, [(başlık, metin), ...])."""
 
-RELEASED_UPTO = "1.0.0.4.1"
+RELEASED_UPTO = "1.0.0.4.2.0"
 
 VERSIONS = (
     ("0.0.1", "İlk Kıvılcım", (
@@ -138,17 +138,22 @@ VERSIONS = (
         "Katlar arasında 36 yuva taşıyan Yük Platformu; maden arabasına takılan 25 yuvalık Yük Vagonu.",
         "Bilgisayar ve online sunucuda köy, konuşma ve ticaret pencereleri açılır.",
         "Çok oyunculuda misafirler de maden arabasına biner.")),
-    ("1.0.0.4.2", "Kayıp Tapınaklar", (
-        "Tapınaklar, tuzaklı sandıklar, su altı ganimetleri ve devasa doğal yapılar.",
-        "Sefer Modu, yeni Karakter ekranı ve oynanış ayarları.")),
+    ("1.0.0.4.2.0", "Kayıp Tapınaklar", (
+        "8 antik tapınak: bulmaca odası, muhafız ve kilitli hazine odası.",
+        "Tuzaklı sandıklar, gizli bölmeler, 7 devasa doğal yapı ve dalarak girilen 5 su altı alanı.",
+        "Her biyomda 8 doğal yapı, toplam 416; yerleri her dünyada rastgele.",
+        "Her biri bir işe yarayan 20 benzersiz eşya.",
+        "Sefer Modu: 7 sefer türü, 36 bölge, 4 zorluk, 10 rütbe, 36 antik eser; tek başına ya da 2 kişi.",
+        "Karakter ekranında 25 kişilik, 16 başlangıç eşyası ve Kullanıcı Adı; dünya kurarken 20 oynanış ayarı.")),
     ("1.0.0.4.3", "Dişli ve Yol", (
         "Devreler, otomasyon ve ulaşım parkurları.",
-        "Koloni ve Krallık Modu, gelişmiş çiftçilik, takvim, özel sandıklar ve Marangoz Tezgâhı.")),
+        "Koloni ve Krallık Modu, gelişmiş çiftçilik, takvim, özel sandıklar ve Marangoz Tezgâhı.",
+        "Mod yükleme ve yapay zekâ ile mod yapma.")),
     ("1.0.0.4.4", "Kuşatma", (
         "İstilalar, yaratık yuvaları, binekler, dost canlılar ve denizler.",
         "Arenalar, zindanlar ve 49 boss, 200 canlı çeşidi, Ekosistem ve Mutasyonlu Dünya Modu.")),
     ("1.0.0.4.5", "Cila", (
-        "Boyutlar Modu, Cep Boyutu, yeni oyun modları ve mod yükleme.",
+        "Boyutlar Modu, Cep Boyutu ve yeni oyun modları.",
         "Kontrol, düzeltme ve performans; bilgisayar sürümleri.")),
 )
 

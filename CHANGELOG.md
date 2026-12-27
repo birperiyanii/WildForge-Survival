@@ -1,5 +1,18 @@
 # Değişiklik Günlüğü
 
+## 1.0.0.4.2.0 — Kayıp Tapınaklar
+- **Antik tapınaklar:** 8 tapınak, her birinde ayrı bulmaca, Tapınak Muhafızı ve anahtarla açılan hazine odası.
+- **Keşif:** 7 devasa doğal yapı, dalarak girilen 5 su altı alanı, tuzaklı sandıklar (5 tuzak, Tuzak Takımı ile sökülür),
+  çatlak duvar ardında gizli bölmeler, her birinin ayrı işi olan 20 benzersiz eşya.
+- **Doğal yapılar:** 52 biyomun her birinde 8 yapı (416). Yüzeyde ortalama 50 karoda bir, rastgele dağılır, kenarları
+  arasında en az 16 karo kalır; tapınaklar ve devasa yapılar nadirdir. Eski dünyada yalnız gezilmemiş yerlerde çıkar.
+- **Sefer Modu:** Sefer Merkezi, 7 sefer türü (Keşif, Kaynak, Arkeoloji, Kurtarma, Av, Savunma, Boss), 36 bölge, 4
+  zorluk, 10 rütbe, 13 başarı, 36 antik eser, yan görevler, rastgele olaylar, sefer kampı ve arşiv; 2 kişiye kadar.
+- **Karakter ekranı:** 25 kişilik, 16 başlangıç eşyası, en çok 16 harflik Kullanıcı Adı.
+- **Dünya kurma:** 20 oynanış ayarı.
+- **Düzeltmeler:** düğmede "Kullan" yazarken elde silah da olsa öndeki sandık, pano ya da kapı kullanılır; Büyük Sırt
+  Çantası 36 yuvayı gerçekten açar.
+
 ## 1.0.0.4.1 — Karanlık Derinlikler
 - **Canlı madenler:** Köz Cevheri ısının, Damla Cevheri suyun yanında canlanır ve 3 kat verir; Kıvılcım Cevheri
   yakınındaki her enerji kaynağıyla güçlenir, en çok 4 kat verir. Köz Kristali uzun yanan yakıt, Damla Kristali

@@ -1,4 +1,4 @@
-# Ücretsiz sunucu rehberi (1.0.0.4.1)
+# Ücretsiz sunucu rehberi (1.0.0.4.2.0)
 
 Wildera Survival dünyasını en fazla 6 kişi için sürekli açık tutmanın üç yolu var. Oyunda hepsi
 **Çok Oyunculu > Ücretsiz Sunucu Kur** altında.
@@ -22,7 +22,7 @@ giremez. Bu şifreyi giriş şifresinden farklı seç ve yalnız güvendiğin ki
 
 ## Bilgisayarda
 
-1. Sürüm sayfasından `wildera-sunucu-1.0.0.4.1.zip` dosyasını indir ve bir klasöre çıkar.
+1. Sürüm sayfasından `wildera-sunucu-1.0.0.4.2.0.zip` dosyasını indir ve bir klasöre çıkar.
 2. Windows: [python.org](https://www.python.org/downloads/) adresinden Python 3 kur, sonra `Baslat-Windows.bat`
    dosyasına çift tıkla. Linux ve macOS: `./baslat.sh`.
 3. Dünyanın adını, modunu, giriş biçimini ve yönetici şifresini yaz. Pencerede adres ve port görünür.
@@ -43,7 +43,7 @@ sanal ve ön ödemeli kartlar kabul edilmez. Oracle'a göre Always Free sınırl
 
    ```bash
    #!/bin/bash
-   curl -fsSL https://github.com/birperiyanii/wildforge-survival/releases/download/v1.0.0.4.1/sunucu-kur.sh | bash -s -- 'Bizim Dünya' 'sifremiz' 1.0.0.4.1 'yonetici-sifrem'
+   curl -fsSL https://github.com/birperiyanii/wildforge-survival/releases/download/v1.0.0.4.2.0/sunucu-kur.sh | bash -s -- 'Bizim Dünya' 'sifremiz' 1.0.0.4.2.0 'yonetici-sifrem'
    ```
 
 3. Oracle'da **Create a VM instance**:

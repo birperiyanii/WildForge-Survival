@@ -66,6 +66,7 @@ class Client42Mixin:
             self._sf_record(x["sfr"][0])
         if isinstance(x.get("sf"), dict):
             self._sfv = x["sf"]
+            self.sefer["act"] = x["sf"].get("act")               # bölgede miyim, kamp yakın mı soruları için
         if "sfl" in x:
             self._sfl = x["sfl"] if isinstance(x["sfl"], dict) else None
         if isinstance(x.get("sfm"), list):

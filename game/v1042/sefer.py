@@ -123,6 +123,12 @@ def make_offer(g, oid, t, b, diff, rng):
         for i, q in enumerate(rows):
             sites.append(["m%d" % i, "mark", {"i": q}])
         st("mark", "Doğal oluşumları haritaya işle", n, s=["m%d" % i for i in range(n)])
+    elif t == "kaynak" and b in D.PLANTS and rng.random() < 0.45:
+        kind, it = D.PLANTS[b]                                  # özel bitki toplama
+        for i in range(3):
+            sites.append(["v%d" % i, "vein", {"o": kind, "pl": 1, "k": (5, 5, 5, 6)[lv], "nm": ITEMS[it]["name"]}])
+        st("item", "%s topla" % ITEMS[it]["name"], (10, 12, 14, 16)[lv], s=["v0", "v1", "v2"], i=it)
+        limit = 1200 if lv == 3 else 0
     elif t == "kaynak":
         tier = ORE_TIER.get(ore, 1)
         if tier > pick_tier(g):
@@ -1435,7 +1441,7 @@ def _touched(g, p):
 
 
 def _ore_left(g, p):
-    return any(v[0].startswith("ore_") and "g:%d:%d" % c not in g.world.removed for c, v in p["obj"].items())
+    return any(v[1].get("raw") and "g:%d:%d" % c not in g.world.removed for c, v in p["obj"].items())
 
 
 def hud_line(g):

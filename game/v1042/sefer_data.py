@@ -73,6 +73,21 @@ REGIONS = {
     "molten_core": (5, 5, "lava_salamander", "magma_hound", ("magma_hound", 5), "diamond"),
     "diamond_cliffs": (5, 5, "crystal_crawler", "crystal_sentinel", ("crystal_sentinel", 4), "diamond"),
 }
+# Kaynak seferinde maden yerine istenebilen özel bitkiler: bölge -> (bitki, toplanan eşya)
+PLANTS = {
+    "green_forest": ("flower_blue", "cornflower"), "dense_forest": ("mushroom_purple", "purple_mushroom"),
+    "ancient_forest": ("glow_mushroom", "glow_mushroom"), "desert": ("desert_flower", "desert_bloom"),
+    "coral_shores": ("coral", "coral"), "snowy_forest": ("edelweiss", "edelweiss_flower"),
+    "meadow": ("sky_bloom", "sky_petal"),
+    "blossom_valley": ("sky_bloom", "sky_petal"), "autumn_forest": ("golden_leaf_pile", "golden_leaf"),
+    "mushroom_forest": ("glow_mushroom", "glow_mushroom"), "luminous_forest": ("glow_mushroom", "glow_mushroom"),
+    "swamp": ("lotus", "lotus_flower"), "waterfall_valley": ("lotus", "lotus_flower"),
+    "deep_mire": ("poison_plant", "poison_herb"), "rocky_mountains": ("edelweiss", "edelweiss_flower"),
+    "snowy_mountains": ("edelweiss", "edelweiss_flower"), "tundra": ("edelweiss", "edelweiss_flower"),
+    "tropical_forest": ("jungle_orchid", "orchid"), "volcanic": ("ember_bloom", "ember_petal"),
+    "ashlands": ("ember_bloom", "ember_petal"), "root_cave": ("toxic_shroom", "toxic_mushroom"),
+    "clay_tunnels": ("toxic_shroom", "toxic_mushroom"),
+}
 START_OPEN = ("green_forest", "meadow", "root_cave")
 OPEN_COST = {1: 1, 2: 2, 3: 4, 4: 6, 5: 9}                   # tehlikeye göre Keşif Kaydı bedeli
 RANK_DANGER = {1: 2, 2: 2, 3: 3, 4: 3, 5: 4, 6: 4}            # rütbeye göre açılabilen en yüksek tehlike (7+: 5)

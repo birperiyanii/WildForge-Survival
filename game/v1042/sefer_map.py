@@ -100,15 +100,17 @@ def _site(rng, biome, sid, kind, ex):
         return s, nm
     if kind == "vein":                                          # kaynak damarı
         s = Sketch(rng)
-        ore = ex["o"]
+        ore = ex["o"] if ex.get("pl") else "ore_" + ex["o"]
         k = 0
         for x, y in _ring(1, 3):
-            if k < ex.get("k", 5) and rng.random() < 0.34 and s.put(x, y, "ore_" + ore, raw=1):
+            if k < ex.get("k", 5) and rng.random() < 0.34 and s.put(x, y, ore, raw=1):
                 k += 1
         for x, y in _ring(1, 4):
             if k >= ex.get("k", 5):
                 break
-            k += bool(s.put(x, y, "ore_" + ore, raw=1))
+            k += bool(s.put(x, y, ore, raw=1))
+        if ex.get("pl"):
+            return s, "%s Kümesi" % ex.get("nm", "Bitki")
         s.scatter("rubble", 3, 5, 4, 3)
         return s, "%s Damarı" % ex.get("nm", "Cevher")
     if kind == "camp":                                          # kayıp ekibin kampı

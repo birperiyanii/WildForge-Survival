@@ -13,7 +13,7 @@ from game.v1042 import sefer as X
 from game.v1042 import sefer_data as D
 from ui.hud import SlotView, panel_bg
 from ui.sidepanel import SidePanel, note
-from ui.theme import CREAM, GOLD, IconButton
+from ui.theme import CREAM, GOLD, IconButton, adapt_markup
 
 DCOL = {"kolay": "a8f0a0", "normal": "ffd27a", "zor": "ffa060", "uzman": "ff8a80"}
 
@@ -66,6 +66,9 @@ class SeferPanel(SidePanel):
         g = self.screen.game
         if g is None or getattr(g, "sefer", None) is None:
             self.dismiss()
+            return
+        if g.ui_request == ("sefer", "sonuc"):                    # sefer bitti: yerini sonuç penceresine bırakır
+            self.dismiss(animation=False)
             return
         s = self._state_sig()
         if s != self._sig:                                       # misafirde sonuç birkaç kare sonra gelir
@@ -367,8 +370,9 @@ class SeferResult(SidePanel):
         super().__init__(**kw)
         self.menu.parent.opacity = 0
         self.size_hint = (self.size_hint[0] * 0.68, self.size_hint[1] * 0.92)
-        self.sub.text = "%s Seferi  ·  %s  ·  [color=%s]%s[/color]" % (
-            D.TYPES[res["type"]][0], X.biome_name(res["b"]), DCOL[res["diff"]], D.DIFFS[res["diff"]][0])
+        self.sub.color = GOLD
+        self.sub.text = adapt_markup("%s Seferi  ·  %s  ·  [color=%s]%s[/color]" % (
+            D.TYPES[res["type"]][0], X.biome_name(res["b"]), DCOL[res["diff"]], D.DIFFS[res["diff"]][0]))
         add = self.body.add_widget
         self.body.spacing = dp(8)
         if not res["ok"]:

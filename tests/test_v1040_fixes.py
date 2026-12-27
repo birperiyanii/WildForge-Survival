@@ -128,7 +128,7 @@ class Fixes(unittest.TestCase):
     def test_every_blocking_thing_has_a_drawing(self):
         root = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "assets")
         from game.nature import NATURE
-        special = {"cave_entrance"}
+        special = {"cave_entrance", "s42_block"}      # s42_block: geniş bir parçanın yan karosu, resmi parçanın kendisi
         base = set(os.listdir(os.path.join(root, "sprites")))
         for pk in ("sprites", os.path.join("packs", "yenitarz")):
             names = set(os.listdir(os.path.join(root, pk)))

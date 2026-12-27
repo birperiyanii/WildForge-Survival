@@ -1198,6 +1198,240 @@ class Tester(main.WildForgeApp):
         self.sm.current = "menu"
         yield 0.5
 
+    def v1042(self, gs, g):
+        """1.0.0.4.2.0: Karakter seçimleri, 9 mod kartı, oynanış ayarları, tapınak ve sandık, Sefer Modu; tek dokunuşla."""
+        import random
+        from game.v1042 import sefer as X, sefer_data as D, sites as S, persona as P
+        from ui.v1042_sefer import SeferPanel, SeferResult
+
+        def shot(name):
+            Window.screenshot(name=os.path.join(OUT, "v1042_%s%s.png" % (name, TAG)))
+
+        def clear():
+            while modal() is not None:
+                modal().dismiss(animation=False)
+                yield 0.2
+        yield from clear()
+        g = gs.game
+        # ---- tapınak: elde mızrakla yazıt ve kol; tuzaklı sandık
+        g.animals.animals = []
+        p = None
+        for r in range(8):
+            for cy in range(-r, r + 1):
+                for cx in range(-r, r + 1):
+                    q = S.plan(g.surface, "temple", cx, cy) if p is None and max(abs(cx), abs(cy)) == r else None
+                    p = q if q and q["puz"] == "lever" or p is None and q and r > 5 else p
+        g.inventory.add("spear", 1)
+        g.hotbar_index = next(i for i, v in enumerate(g.inventory.slots) if v and v[0] == "spear")
+
+        def face(c, dy=-1):
+            g.player.x, g.player.y = (c[0] + 0.5) * TILE, (c[1] + dy + 0.5) * TILE
+            g.player.facing, g.player.dir = (0.0, float(-dy)), "up" if dy < 0 else "down"
+            g.player.invuln, g.player.action_cd = 999, 0
+            g.world.ensure_chunks(g.player.x, g.player.y, 2, 3, budget=99)
+            g.animals.animals = []
+        k = next(q for q, v in p["obj"].items() if v[0] == "glyphstone")
+        face(k)
+        g.time = 0.45
+        yield 0.8
+        g.animals.animals = []
+        g.messages.clear()
+        yield from self.T(gs.btn_act)
+        yield 0.4
+        self.ok("Eylem düğmesi > tapınak yazıtı", any("Yazıt" in m_[0] for m_ in g.messages), repr(g.messages[-2:]))
+        shot("tapinak")
+        x, y = int(g.player.x // TILE), int(g.player.y // TILE)
+        o = g.world.place("s42_tchest", x, y - 1)
+        o["data"].update(tr="alarm", b=p["b"])
+        g.inventory.add("trap_kit", 1)
+        g.player.facing, g.player.dir, g.player.action_cd = (0.0, -1.0), "down", 0
+        yield 0.4
+        g.messages.clear()
+        yield from self.T(gs.btn_act)
+        yield 0.5
+        self.ok("Eylem düğmesi > tuzaklı sandık", bool(g.messages) or g.open_chest is not None, repr(o))
+        g.open_chest = None
+        g.animals.animals = []
+        yield from clear()
+        # ---- yeni dünya: 9 mod kartı, oynanış ayarları
+        sm = self.sm
+        en = sm.get_screen("enter")
+        sm.current = "enter"
+        en.set_only("new")
+        yield 0.8
+        for m in en.cards:
+            if m == "custom":
+                continue
+            yield from self.T(en.cards[m])
+            yield 0.25
+            self.ok("Mod kartı > %s" % m, en.mode == m)
+        yield from self.T(en.cards["infinite"])
+        yield 0.3
+        shot("modlar")
+        en._options()
+        yield 0.7
+        w = modal()
+        yield from self.T(w.cat_btns["toggles"])
+        yield 0.5
+        shot("ayarlar")
+        n = 0
+        for key, bs in list(w.rows.btns.items()):
+            for v, b in bs.items():
+                yield from self.T(b)
+                yield 0.12
+                n += en.options.get(key, w.values.get(key)) == v
+        self.ok("Oynanış ayarları: her düğme tek dokunuş", n == sum(len(b) for b in w.rows.btns.values()) and len(w.rows.btns) == 16,
+                "%d" % n)
+        en.options.clear()
+        yield from clear()
+        # ---- Karakter ekranı
+        look = dict(self.settings.get("look") or {})
+        look.pop("trait", None)
+        look.pop("start_item", None)
+        self.set_setting("look", look)
+        en._create()
+        yield 0.9
+        c = en.char_panel
+        self.ok("Seçim yokken oyun açılmaz, Karakter ekranı gelir", modal() is c)
+        for kind, btn, total in (("trait", c.btn_trait, 25), ("start_item", c.btn_start, 16)):
+            yield from self.T(btn)
+            yield 0.6
+            w = c.pick
+            self.ok("Karakter > %s penceresi" % kind, modal() is w and len(w.cards) == total, "%d" % len(w.cards))
+            shot("karakter_" + kind)
+            bad = []
+            for v, cd in w.cards.items():
+                yield from self.T(cd)
+                yield 0.1
+                if w.cur != v:
+                    bad.append(v)
+            self.ok("Karakter > %s kartlarının hepsi" % kind, not bad, repr(bad))
+            last = w.cur
+            yield from self.T(w.btn_ok)
+            yield 0.6
+            self.ok("Karakter > %s Seç" % kind, modal() is c and c.game.look.get(kind) == last)
+        c.set_name("Peridot")
+        yield 0.3
+        self.ok("Karakter > Kullanıcı Adı", c.user_name() == "Peridot")
+        shot("karakter")
+        c.game.save()
+        yield from clear()
+        yield 0.8
+        yield from clear()
+        # ---- Sefer Modu
+        self.create_world("Sefer", 7, "sefer", {})
+        for _ in range(30):
+            yield 0.5
+            if self.sm.current == "game" and gs.game is not None and gs.game.sefer is not None:
+                break
+        yield from clear()
+        g = gs.game
+        self.ok("Sefer dünyası açıldı", g is not None and g.sefer is not None and X.in_hub(g))
+        q = g.sefer
+        q["xp"], q["rec"] = 1300, 9
+        X.make_board(g)
+        obj = {o_["kind"]: o_ for o_ in g.world.objects.values()}
+        for kind, tab in (("sfboard", "gorev"), ("sfdepo", "hazirlik"), ("sfmap", "harita"), ("sftrophy", "odul")):
+            o = obj["s42_" + kind]
+            face((o["tx"], o["ty"]))
+            yield 0.4
+            yield from self.T(gs.btn_act)
+            yield 0.7
+            m = modal()
+            self.ok("Merkez > %s" % S.NAMES[kind], isinstance(m, SeferPanel) and m.tab == tab, repr(m))
+            shot("sefer_" + tab)
+            yield from clear()
+        o = obj["s42_sfstand"]
+        face((o["tx"], o["ty"]))
+        yield 0.4
+        yield from self.T(gs.btn_act)
+        yield 0.7
+        self.ok("Merkez > Ekipman Alanı", modal() is not None and modal().__class__.__name__ == "EquipmentWindow", repr(modal()))
+        yield from clear()
+        gs.open_panel(SeferPanel(gs, "gorev"))
+        yield 0.7
+        m = modal()
+        for t in ("hazirlik", "harita", "odul", "arsiv", "gorev", "hazirlik"):
+            yield from self.T(m.tab_btns[t])
+            yield 0.4
+            self.ok("Sefer sekmesi > %s" % t, m.tab == t)
+        n0 = X.carried(g)
+        yield from self.T(m.slots["put"][0])
+        yield 0.4
+        self.ok("Hazırlık > çantadan Depo'ya", X.carried(g) == n0 - 1)
+        yield from self.T(m.slots["take"][0])
+        yield 0.4
+        self.ok("Hazırlık > Depo'dan çantaya", X.carried(g) == n0)
+        yield from self.T(find(m, text="Hepsini Depo'ya Bırak"))
+        yield 0.4
+        self.ok("Hazırlık > Hepsini bırak", X.carried(g) == 0)
+        yield from self.T(find(m, text="Önerilen Hazırlık"))
+        yield 0.4
+        self.ok("Hazırlık > Önerilen", X.carried(g) > 5)
+        m.show("harita")
+        yield 0.4
+        b = next(k_ for k_ in m.regs if D.REGIONS[k_][1] == 1)
+        yield from self.T(m.regs[b])
+        yield 0.5
+        self.ok("Harita > bölgeyi kayıtla aç", b in q["open"] and q["rec"] == 8)
+        m.show("gorev")
+        yield 0.4
+        old = [o_["id"] for o_ in q["board"]]
+        g.give({"coin": 10})
+        yield 0.6
+        yield from self.T(find(m, contains="Panoyu yenile"))
+        yield 0.5
+        self.ok("Görevler > Panoyu yenile", [o_["id"] for o_ in q["board"]] != old)
+        q["board"][:] = [X.make_offer(g, "t", "kesif", "meadow", "kolay", random.Random(5))]
+        yield 0.6
+        yield from self.T(find(m, text="Yola Çık"))
+        yield 1.0
+        self.ok("Görevler > Yola Çık", q["act"] is not None and X.in_region(g))
+        yield from clear()
+        yield 0.6
+        shot("sefer_kamp")
+        sm_ = X.region(g)
+        for sid in ("m0", "m1", "m2"):
+            c_ = next(k_ for k_, v in sm_.sites[sid]["obj"].items() if v[0] == "sfmark")
+            face(c_)
+            yield 0.5
+            g.animals.animals = []
+            yield from self.T(gs.btn_act)
+            yield 0.4
+            self.ok("Keşif Kazığı > %s" % sid, g.world.obj_at(*c_)["data"].get("on") == 1, repr(g.world.obj_at(*c_)))
+        post = next(k_ for k_, v in next(p_ for p_ in sm_.plans if p_["sf"] == "base")["obj"].items() if v[0] == "sfpost")
+        face(post)
+        yield 0.6
+        g.animals.animals = []
+        yield from self.T(gs.btn_act)
+        yield 0.8
+        m = modal()
+        self.ok("Dönüş Direği > pencere", isinstance(m, SeferPanel), repr(m))
+        shot("sefer_etkin")
+        yield from self.T(find(m, text="Merkeze Dön"))
+        yield 1.4
+        m = modal()
+        self.ok("Merkeze Dön > sonuç penceresi", isinstance(m, SeferResult) and X.in_hub(g), repr(m))
+        shot("sefer_sonuc")
+        if isinstance(m, SeferResult):
+            yield from self.T(m.btn)
+            yield 0.6
+        self.ok("Sonuç > Tamam", modal() is None)
+        q["board"][:] = [X.make_offer(g, "t", "av", "meadow", "kolay", random.Random(5))]
+        g.sefer_do("start", "t")
+        yield 0.6
+        gs.open_panel(SeferPanel(gs, "gorev"))
+        yield 0.7
+        m = modal()
+        yield from self.T(m.b_quit)
+        yield 0.3
+        self.ok("Seferi Bırak önce sorar", q["act"] is not None and "Emin" in m.b_quit.text)
+        yield from self.T(m.b_quit)
+        yield 1.2
+        self.ok("Seferi Bırak > merkeze", q["act"] is None and X.in_hub(g))
+        yield from clear()
+        self.ok("Kayıt: Sefer dünyası", bool(self.save_game() is not False) if hasattr(self, "save_game") else True)
+
     def v1041(self, gs, g):
         """1.0.0.4.1: canlı maden, yük platformu, kat seçimi, yük vagonu; hepsi tek dokunuşla."""
         from game import biomes as B
@@ -1941,7 +2175,20 @@ class Tester(main.WildForgeApp):
         yield from self.T(find(self.menu, contains="Yeni Dünya Oluştur"))
         yield 0.4
         yield from self.T(find(self.enter, contains="Dünyayı Oluştur"))
-        yield 0.4
+        yield 0.8
+        cp_ = getattr(self.enter, "char_panel", None)      # 1.0.0.4.2.0: önce kişilik ve başlangıç eşyası seçilir
+        if cp_ is not None and modal() is cp_:
+            self.ok("Seçim yokken Kaydet ve Oyna kapalı", cp_.btn_save.disabled)
+            for kind, b_ in (("trait", cp_.btn_trait), ("start_item", cp_.btn_start)):
+                yield from self.T(b_)
+                yield 0.6
+                yield from self.T(list(cp_.pick.cards.values())[1])
+                yield 0.2
+                yield from self.T(cp_.pick.btn_ok)
+                yield 0.6
+            yield from self.T(cp_.btn_save)
+            yield 0.9
+            self.ok("Karakter > Kaydet ve Oyna", modal() is not cp_)
         tm_ = getattr(self.enter, "tut_modal", None)       # v1.0.0.3.8: ilk dünyada öğretici sorusu
         if tm_ is not None and tm_.parent is not None:
             self.ok("İlk dünya: Öğretici gösterilsin mi? soruldu", True)
@@ -2001,6 +2248,10 @@ class Tester(main.WildForgeApp):
             return
         if os.environ.get("WF_ONLY") == "v1039":          # yalnızca 1.0.0.3.9 düğmeleri (hızlı deneme)
             yield from self.v1039(gs, g)
+            self.finish()
+            return
+        if os.environ.get("WF_ONLY") == "v1042":          # yalnızca 1.0.0.4.2.0 düğmeleri (hızlı deneme)
+            yield from self.v1042(gs, g)
             self.finish()
             return
         if os.environ.get("WF_ONLY") == "v1041s":         # yalnızca sunucudaki köy pencereleri (hızlı deneme)

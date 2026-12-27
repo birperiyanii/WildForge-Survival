@@ -672,6 +672,7 @@ def _dark_rects(widget):
     """Bir widget'ın tuvalinde koyu renkle çizilmiş dikdörtgenler: [(x, y, w, h)]."""
     from kivy.graphics import Color as _C, Rectangle as _R, RoundedRectangle as _RR, BorderImage as _B
     out = []
+    over = tuple(round(x, 3) for x in widget.overlay_color[:3]) if hasattr(widget, "overlay_color") else None
     for cv in (widget.canvas.before, widget.canvas):
         if cv is None:
             continue
@@ -682,6 +683,8 @@ def _dark_rects(widget):
             elif isinstance(ins, (_R, _RR, _B)) and col is not None and not getattr(ins, "source", None) \
                     and _plain_tex(ins):
                 lum = col[0] * 0.299 + col[1] * 0.587 + col[2] * 0.114
+                if over is not None and tuple(round(x, 3) for x in col[:3]) == over:
+                    continue                         # pencerenin arkasını karartan örtü kutu değildir
                 if col[3] > 0.55 and lum < 0.36:
                     out.append((ins.pos[0], ins.pos[1], ins.size[0], ins.size[1]))
     return out

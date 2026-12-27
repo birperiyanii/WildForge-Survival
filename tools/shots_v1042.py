@@ -104,6 +104,50 @@ def _structs(s):
             yield ("yapi_%s_%d" % (b, i), go(b, i), float(os.environ.get("WF_T", "1.3")))
 
 
+@scene("karakter")
+def _char(s):
+    """Karakter ekranı, iki seçim penceresi ve Aç / Kapa ayarları."""
+    st = {}
+    app = s
+
+    def op():
+        app.goto("enter")
+        app.sm.get_screen("enter").set_only("new")
+        app.set_setting("look", None)
+        en = app.sm.get_screen("enter")
+        en._create()
+        st["p"] = en.char_panel
+
+    def pick(kind):
+        def a():
+            if st.get("w"):
+                st["w"].dismiss(animation=False)
+            st["p"].open_pick(kind)
+            st["w"] = st["p"].pick
+        return a
+
+    def sel():
+        st["w"].dismiss(animation=False)
+        st["p"].game.look["trait"] = "miner"
+        st["p"].game.look["start_item"] = "map_scrap"
+        st["p"].set_name("Peridot")
+        st["p"].refresh()
+
+    def opts():
+        st["p"].dismiss(animation=False)
+        app.sm.get_screen("enter")._options()
+        from kivy.core.window import Window
+        from ui.panels6 import WorldOptionsPanel
+        for w in Window.children:
+            if isinstance(w, WorldOptionsPanel):
+                w.show_cat("toggles")
+    yield ("kar_bos", op, 1.5)
+    yield ("kar_kisilik", pick("trait"), 1.0)
+    yield ("kar_esya", pick("start_item"), 1.0)
+    yield ("kar_dolu", sel, 1.0)
+    yield ("kar_ayar", opts, 1.0)
+
+
 @scene("su")
 def _water(s):
     """Beş su altı alanı."""

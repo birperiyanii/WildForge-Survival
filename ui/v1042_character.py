@@ -37,7 +37,7 @@ def pick_desc(kind, v):
     return START_BY[v][3] + " Dünya başına bir kez verilir." if v in START_BY else ""
 
 
-SHORT = {"apple": "açlık %10 yavaş", "sword": "%8 fazla hasar", "compass": "harita geniş açılır", "bread": "yemek %15 doyurucu",
+SHORT = {"apple": "açlık %10 yavaş", "sword": "%8 fazla hasar", "compass": "harita geniş açılır", "bread": "%15 fazla doyar",
          "potion": "can %20 hızlı dolar", "farmer": "ekin %10 hızlı", "miner": "cevher %10 hızlı", "lumber": "ağaç %10 hızlı",
          "angler": "balık çabuk vurur", "hardy": "susuzluk %10 yavaş", "rover": "yürüme %5 hızlı",
          "sleeper": "enerji %15 hızlı", "hunter": "%10 fazla et, deri", "gatherer": "bazen fazla ürün",

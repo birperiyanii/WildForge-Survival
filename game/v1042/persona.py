@@ -16,7 +16,7 @@ NEW_TRAITS = (
     ("rover", "Gezgin", "ui_ic_run", "Yürürken %5 daha hızlısın.", {"walk": 0.05}),
     ("sleeper", "Uykucu", "ui_ic_bed", "Uykuda ve otururken enerjin %15 daha hızlı dolar.", {"rest": 1.15}),
     ("hunter", "Avcı", "ui_ic_meat", "Avladığın hayvanlardan %10 daha fazla et ve deri çıkar.", {"hunt": 0.10}),
-    ("gatherer", "Toplayıcı", "ui_ic_herb", "Bitki toplarken 10 seferin birinde fazladan ürün alırsın.",
+    ("gatherer", "Toplayıcı", "ui_ic_mushrooms", "Bitki toplarken 10 seferin birinde fazladan ürün alırsın.",
      {"forage": 0.10}),
     ("crafter", "Usta", "ui_ic_hammer", "Aletlerin ve silahların %10 daha geç aşınır.", {"wear": 0.10}),
     ("swimmer", "Yüzücü", "ui_ic_wave", "Suda %10 daha hızlı yüzersin.", {"swim": 1.10}),

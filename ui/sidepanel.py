@@ -214,5 +214,12 @@ def side_tabs(items, on_pick, width=190):
         col.add_widget(b)
         btns[key] = b
     col.add_widget(_W())
+    n = len(btns)
+
+    def fit(*a):                                       # 1.0.0.4.2: bölüm sayısı artınca düğmeler başlığa taşmasın
+        h = max(dp(26), min(dp(46), (col.height - dp(6) * n) / float(max(1, n))))
+        for b_ in btns.values():
+            b_.height = h
+    col.bind(height=fit)
     col.btns = btns
     return col

@@ -404,12 +404,12 @@ def install():
             if m.dist(tx, ty) > m.r:
                 return wall
             t = _gt(self, tx, ty)
-            if (m.hub or (tx, ty) in m.path) and (t not in B.LAND_WALK or t in (B.GAS_FLOOR, B.CRACKED)):
+            if (m.hub or (tx, ty) in m.path) and (t not in B.LAND_WALK and t not in (B.MUD, B.MARSH) or t in (B.GAS_FLOOR, B.CRACKED)):
                 p = S.at(self, tx, ty)
                 if p is not None and (tx, ty) in p["tile"]:
                     return t
                 gr = B.BIOMES[m.b].get("ground") or [B.CAVE_FLOOR]
-                return next((q for q in gr if q in B.LAND_WALK), B.CAVE_FLOOR if cave else B.GRASS)
+                return next((q for q in gr if q in B.LAND_WALK or q in (B.MUD, B.MARSH)), B.CAVE_FLOOR if cave else B.GRASS)
             return t
 
         def gen_object_kind(self, tx, ty, tile):

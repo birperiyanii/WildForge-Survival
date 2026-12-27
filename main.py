@@ -919,6 +919,9 @@ class GameScreen(Screen):
             elif getattr(g, "ui_request", None):
                 self._ui_request(g)
             self.autosave_t += dt
+            if g.want_save and not g.dead:                       # 1.0.0.4.2: seferde her adım güvenceye alınır
+                g.want_save = False
+                self.save_game(quiet=True)
             if self.autosave_t >= C.AUTOSAVE_INTERVAL and not g.dead:
                 self.save_game(quiet=True)
         if g.sounds:
@@ -945,6 +948,10 @@ class GameScreen(Screen):
         g.ui_request = None
         from ui.v1037 import ui_request as _ui1037          # v1.0.0.3.7 yerleşim / topluluk pencereleri
         if _ui1037(self, kind, arg):
+            return
+        if kind == "sefer":                                 # 1.0.0.4.2 Sefer Modu pencereleri
+            from ui.v1042_sefer import request as _sf42
+            _sf42(self, arg)
             return
         from ui.panels4 import DialoguePanel, PetsPanel, VillagePanel, TradePanel
         if kind == "talk" and arg in g.npcs:

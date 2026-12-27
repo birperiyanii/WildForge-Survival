@@ -30,7 +30,7 @@ from ui.i18n import t
 
 MODE_ICON = {"infinite": "mode2_infinite", "brutal": "mode2_brutal", "peaceful": "mode2_peaceful",
              "apocalypse": "mode2_apocalypse", "creative": "mode2_creative", "custom": "mode2_custom",
-             "normal": "mode2_normal"}
+             "normal": "mode2_normal", "sefer": "compass"}
 TIPS = ("İpucu: Ateşin yanında ısınırsın; gece soğuğuna dikkat et.",
         "İpucu: Haritayı açmak için sağ üstteki mini haritaya dokun.",
         "İpucu: Tuşların yerini Ayarlar > Kontroller'den değiştirebilirsin.",
@@ -542,10 +542,10 @@ class EnterScreen(Screen):
                   outline_width=1, outline_color=(0.2, 0.1, 0.03, 1)), (745, 150, 325, 36), 25, g)
         self.cards = {}
         for i, m in enumerate(MODE_ORDER):
-            # 1.0.0.4: Normal ile 7 mod: 3 sütun, 3 satır; Özelleştirilmiş Dünya son satırda tam genişlikte
+            # 1.0.0.4.2: Sefer Modu ile 9 mod: 3 sütun, 3 satır
             r_, c_ = divmod(i, 3)
             c = put(ModeCard(MODE_ICON.get(m, "sparkle"), MODES[m]["name"]),
-                    (650 + c_ * 174, 200 + r_ * 126, 510 if m == "custom" else 162, 120), None, g)
+                    (650 + c_ * 174, 200 + r_ * 126, 162, 120), None, g)
             c.bind(on_release=lambda btn, mm=m: self._pick(mm, ask=True))
             self.cards[m] = c
         put(Box("ui_enter_desc", border=9, disp=9), (115, 356, 500, 216), None, g)

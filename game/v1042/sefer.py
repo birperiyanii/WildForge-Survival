@@ -25,6 +25,9 @@ CAMP_BOX = 8
 FLAG_HP = 100.0
 WAVE_REST = 9.0
 DIRS = ("doğu", "kuzeydoğu", "kuzey", "kuzeybatı", "batı", "güneybatı", "güney", "güneydoğu")
+LETTERS = ("D", "KD", "K", "KB", "B", "GB", "G", "GD")             # pusuladaki harfler
+HUD = {"mark": "Haritaya işle", "surv": "Ekibi iyileştir", "book": "Kaydı al", "trace": "İz bul", "dig": "Kazı yap",
+       "relic": "Eseri al", "hold": "Sancağa git", "back": "Direğe dön"}
 
 
 def on(g):
@@ -1437,15 +1440,15 @@ def hud_line(g):
         return ""
     if not a.get("here"):
         return "Sefer sürüyor: panodan katıl"
-    t = q["t"] if q["k"] != "back" else "Dönüş Direği'ne dön"
+    t = HUD.get(q["k"], q["t"])
     s = "%s%s" % (t, "  %d/%d" % (q["p"], q["n"]) if q["n"] > 1 else "")
     if a["state"] == "hold":
-        s += "  · Sancak %d" % lv.get("flag", 0)
+        s = "Sancak %d  · Dalga %d/%d" % (lv.get("flag", 0), a["waves"], q["n"]) if a["waves"] else "Dalga geliyor"
     elif lv.get("to"):
         dx, dy = lv["to"][0] - g.player.x / TILE, lv["to"][1] - g.player.y / TILE
         d = math.hypot(dx, dy)
         if d > 6:
-            s += "  · %s %d" % (DIRS[int(round(math.atan2(dy, dx) / (math.pi / 4))) % 8], d)
+            s += "  · %s %d" % (LETTERS[int(round(math.atan2(dy, dx) / (math.pi / 4))) % 8], d)
     if a["limit"] and q["k"] != "back":
         left = max(0, a["limit"] - lv.get("t", 0))
         s += "  · [color=%s]%d:%02d[/color]" % ("ff9a88" if left < 120 else "ffd27a", left // 60, left % 60)

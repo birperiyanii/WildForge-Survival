@@ -23,6 +23,8 @@ def _faces():
     FACES.update(lever=on("lever", "lever_on"), plate=on("plate", "plate_on"), receiver=on("receiver", "receiver_on"),
                  brazier=until("brazier", "brazier_on"), spikes=until("plate", "spikes"),
                  goldchest=lambda o, g: "goldchest_open" if o["data"].get("open") else "goldchest",
+                 sfmark=on("sfmark", "sfmark_on"), sfsurv=on("sfsurv", "sfsurv_up"), sfdig=on("sfdig", "sfdig_on"),
+                 sfrelic=on("sfrelic", "sfrelic_on"),
                  mirror_d=lambda o, g: "mirror_" + o["data"].get("f", "d"))
 
 

@@ -368,7 +368,7 @@ class MapPanel(RefPanel):
     # haritadaki otomatik işaretlerin simgeleri
     KIND_ICONS = {"cave_entrance": "cave", "mine_entrance": "pickaxe", "old_mine": "pickaxe", "meteor": "sparkle",
                   "teleport": "dash", "cave_hole": "warn", "cave_up": "sprout", "ore": "pickaxe",
-                  "chest": "chest", "secret": "key", "skull": "skull", "custom": "pin", "camp": "flag",
+                  "chest": "chest", "secret": "key", "sefer": "flag", "skull": "skull", "custom": "pin", "camp": "flag",
                   "village": "house", "quest": "quest", "pet": "paw", "npc": "person", "player": "person",
                   "boss": "skull", "boss_done": "skull", "wild_camp": "fire", "spawn": "pin", "bed": "bed",
                   "build": "build"}           # v1.0.0.3.8: boss ve kamp işaretleri de simgeli

@@ -170,6 +170,9 @@ def _health_panel(screen):
 
 
 def _journal(screen):
+    if getattr(screen.game, "sefer", None) is not None:
+        from ui.v1042_sefer import SeferPanel
+        return SeferPanel(screen)
     from ui.panels2 import JournalPanel
     return JournalPanel(screen)
 
@@ -197,6 +200,8 @@ def status_items(g):
 
 
 def quest_line(g):
+    if getattr(g, "sefer", None) is not None:                    # 1.0.0.4.2 Sefer Modu: sıradaki iş ve yönü
+        return g.sefer_line()
     qs = (getattr(g, "quests", None) or {}).get("active") or []
     if not qs:
         return None

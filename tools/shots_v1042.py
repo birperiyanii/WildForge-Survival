@@ -242,5 +242,86 @@ def _big(s):
         yield ("buyuk_%s_%s_%s" % (k, th, room), go(k, th, int(room)), 1.4)
 
 
+@scene("sefer")
+def _sefer(s):
+    """Sefer Modu: merkez, pencereler, bölge, kamp, sonuç. WF_SEF=tür:biyom:zorluk"""
+    import random
+    from game.v1042 import sefer as X
+    from game.v1042 import sefer_map as M
+    from ui.v1042_sefer import SeferPanel, SeferResult
+    t_, b_, d_ = os.environ.get("WF_SEF", "savun:autumn_forest:normal").split(":")
+    st = {}
+
+    def new():
+        g = st["g"] = s.world("sefer", seed=7)
+        g.messages.clear()
+        g.time = 0.45
+        q = g.sefer
+        q["xp"], q["rec"] = 1300, 9
+        X.make_board(g)
+
+    def at(x, y):
+        def a():
+            g = st["g"]
+            g.player.x, g.player.y = (x + 0.5) * 32, (y + 0.5) * 32
+            s.game_screen.view._cam_f = None
+        return a
+
+    def panel(tab):
+        def a():
+            if s.game_screen.panel:
+                s.game_screen.panel.dismiss(animation=False)
+            s.game_screen.open_panel(SeferPanel(s.game_screen, tab))
+        return a
+
+    def close():
+        if s.game_screen.panel:
+            s.game_screen.panel.dismiss(animation=False)
+
+    def start():
+        close()
+        g = st["g"]
+        if b_ not in g.sefer["open"]:
+            g.sefer["open"].append(b_)
+        g.sefer["board"] = [X.make_offer(g, "t", t_, b_, d_, random.Random(5))]
+        g.player.x, g.player.y = 16, -80
+        r = g.sefer_do("start", "t")
+        assert not r, r
+        g.player.invuln = 9999
+        s.game_screen.view._cam_f = None
+
+    def site(i):
+        def a():
+            close()
+            g = st["g"]
+            m = X.region(g)
+            p = [q for q in m.plans if q["sf"] != "base"][i]
+            g.player.x, g.player.y = (p["c"][0] + 0.5) * 32, (p["bbox"][1] - 1 + 0.5) * 32
+            g.player.invuln = 9999
+            s.game_screen.view._cam_f = None
+        return a
+
+    def fin():
+        g = st["g"]
+        a = g.sefer["act"]
+        for q in a["steps"]:
+            q["p"] = q["n"]
+        a["sides"][0]["p"] = 1
+        X.finish(g, True)
+        g.ui_request = None
+        s.game_screen.open_panel(SeferResult(s.game_screen, g.sefer["last"]))
+    yield (None, new, 3.0)
+    yield ("sef_merkez", at(0, -3), 1.5)
+    for k in ("gorev", "hazirlik", "harita", "odul", "arsiv"):
+        yield ("sef_" + k, panel(k), 1.0)
+    yield (None, start, 3.0)
+    yield ("sef_kamp", close, 1.0)
+    yield ("sef_yer0", site(0), 2.0)
+    yield ("sef_yer1", site(1), 2.0)
+    yield ("sef_etkin", panel("gorev"), 1.0)
+    yield (None, close, 0.5)
+    yield ("sef_sonuc", fin, 1.2)
+
+
 if __name__ == "__main__":
     T.Shots().run()

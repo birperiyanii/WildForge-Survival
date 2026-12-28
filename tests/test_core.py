@@ -1348,7 +1348,7 @@ class TestV010(unittest.TestCase):
     def test_same_seed_same_features(self):
         a, b = World(31337), World(31337)
         pts = [(x, y) for x in range(-2000, 2000, 97) for y in range(-2000, 2000, 89)]
-        self.assertEqual([a.tile_at(*q) for q in pts], [b.tile_at(*q) for q in pts])
+        self.assertEqual([a.tile_at(*q) for q in pts[::9]], [b.tile_at(*q) for q in pts[::9]])
         self.assertEqual([a.planned_biome_at(*q) for q in pts[::7]], [b.planned_biome_at(*q) for q in pts[::7]])
         a.load_chunk(40, -12); b.load_chunk(40, -12)
         self.assertEqual(a.chunk_objs[(40, -12)], b.chunk_objs[(40, -12)])

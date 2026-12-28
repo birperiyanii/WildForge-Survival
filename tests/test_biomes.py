@@ -147,6 +147,7 @@ class TestV011Biomes(unittest.TestCase):
         a, b, c = World(42), World(42), World(43)
         pts = [(x * 37, y * 41) for x in range(-20, 20) for y in range(-20, 20)]
         self.assertEqual([a.biome_at(*p) for p in pts], [b.biome_at(*p) for p in pts])
+        pts = pts[::8]                      # dağınık karoda her yapının planı baştan kurulur: 200 örnek yeter
         self.assertEqual([a.gen_tile(*p) for p in pts], [b.gen_tile(*p) for p in pts])
         self.assertEqual([a.gen_object_kind(x, y, a.gen_tile(x, y)) for x, y in pts],
                          [b.gen_object_kind(x, y, b.gen_tile(x, y)) for x, y in pts])

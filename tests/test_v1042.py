@@ -236,5 +236,49 @@ class Sefer(unittest.TestCase):
         self.assertIsNone(Game.from_save(json.loads(json.dumps(g.to_save()))).sefer)
 
 
+
+class Effects(unittest.TestCase):
+    def test_every_piece_can_be_used_or_broken(self):
+        """Her yapı parçasının işi (ara, su, dinlen, kutsa, harita, topla) ve kırılması hatasız çalışır."""
+        from game.v1042 import sites as S
+        from game.items import ITEMS
+        g = Game(seed=5, mode="infinite")
+        g.world.no_sites42 = True
+        g.animals.animals = []
+        w = g.world
+        tx, ty = int(g.player.x // TILE) + 1, int(g.player.y // TILE)
+        ok = 0
+        for k in sorted(set(S.DOES) | set(S.BREAK)):
+            if k in S.HANDLERS:
+                continue
+            for b in list(S.STRUCTS)[:: 1 if S.DOES.get(k) == "ara" and k == "tent" or k == "crate" else 17]:
+                old = w.obj_at(tx, ty)
+                if old is not None:
+                    w.remove_object(old)
+                hp = S.BREAK[k][0] if k in S.BREAK else 1
+                o = {"id": "t:%d:%d" % (tx, ty), "kind": "s42_" + k, "tx": tx, "ty": ty, "hp": hp, "data": {"b": b}}
+                w.objects[o["id"]] = o
+                w.tile_obj[(tx, ty)] = o["id"]
+                g.drops_seen = len(w.drops) if hasattr(w, "drops") else 0
+                if k in S.BREAK:
+                    for it, _n in list((S.BREAK[k][2] or {}).items()) + list(S.BREAK[k][3].items()):
+                        self.assertIn(it, ITEMS, k)
+                    for _ in range(60):
+                        g.player.action_cd = 0
+                        if g.site_touch(o):
+                            break
+                else:
+                    g.player.action_cd = 0
+                    r = g.site_touch(o)
+                    if S.DOES[k] != "harita":
+                        self.assertTrue(r, (k, b))
+                        n = o["data"].get("used")
+                        self.assertTrue(n is not None)
+                        g.player.action_cd = 0
+                        self.assertIsNone(g.site_touch(o), k)          # aynı gün ikinci kez kullanılamaz
+                ok += 1
+        self.assertGreater(ok, 150)
+
+
 if __name__ == "__main__":
     unittest.main()

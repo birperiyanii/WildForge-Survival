@@ -10,6 +10,7 @@ olacağı her dünyada başka).
 * Eski kayıtta gezilmiş bölümler değişmez: yapı yalnız hiç gezilmemiş yerde doğar (s42_old). Saf Python."""
 
 import random
+import time
 
 from ..config import TILE
 from ..items import ITEMS
@@ -545,8 +546,10 @@ def _install_gen():
 
     def ensure_chunks(self, px, py, *a, **k):
         r = _ens(self, px, py, *a, **k)
-        if not r:                                                # bu karede parça yüklenmediyse sıradaki planı hazırla
-            prep(self, int(px // TILE) >> 4, int(py // TILE) >> 4)
+        t = time.perf_counter() + (0.2 if len(r) > 9 else 0.005)    # sıradaki planları küçük adımlarla hazırla
+        #                         dünya açılırken / ışınlanınca daha çok hazırlanır
+        while prep(self, int(px // TILE) >> 4, int(py // TILE) >> 4) and time.perf_counter() < t:
+            pass
         return r
     W.World.ensure_chunks = ensure_chunks
 
@@ -814,7 +817,7 @@ def install(Game):
         if any(math_d(a, self.player) < 7 * TILE for a in self.animals.animals if getattr(a, "aggro", False)):
             self.msg("Yakında düşman varken dinlenemezsin.", 2.0)
             return False
-        self.health.energy = min(100.0, self.health.energy + 20)
+        self.health.stamina = 100.0
         self.msg("Biraz dinlendin, enerjin yerine geldi.", 2.0)
         self.sound("sfx_event_start")
         return True

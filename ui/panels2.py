@@ -54,6 +54,10 @@ def map_colors():
 def chunk_map_pixels(world, cx, cy, colors=None):
     """Bir chunk'ın harita pikselleri (alttan üste RGBA)."""
     colors = colors or map_colors()
+    if (cx, cy) not in world.chunks and not world.__dict__.get("_s42_raw"):    # 1.0.0.4.2: uzak parça doğal zeminiyle (hızlı)
+        from game.v1042.sites import raw
+        with raw(world):
+            return chunk_map_pixels(world, cx, cy, colors)
     out = bytearray()
     for ly in range(MAP_PX):
         for lx in range(MAP_PX):

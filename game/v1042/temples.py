@@ -493,8 +493,12 @@ def _try(w, cx, cy, cs, chance, salt, table, build):
     k = table.get(w.biome_at(x, y))
     if k is None:
         return False, None
-    rng = random.Random(int(hash2(s + 41, cx, cy) * 2 ** 31))
-    sk, kw = build(rng, k)
+    sc = w.__dict__.setdefault("_s42sk", {})                     # aynı hücrenin taslağı her denemede aynı: bir kez çizilir
+    if (key, k) not in sc:
+        if len(sc) > 60:
+            sc.clear()
+        sc[(key, k)] = build(random.Random(int(hash2(s + 41, cx, cy) * 2 ** 31)), k)
+    sk, kw = sc[(key, k)]
     bb = sk.bbox()
     bb = (x + bb[0], y + bb[1], x + bb[2], y + bb[3])
     if not S.surface_ok(w, bb, 0.8):
@@ -554,7 +558,7 @@ def temple_plan(w, cx, cy):
     if q is None:
         return None
     sk, c, k, kw, bb = q
-    kw["guard"] = (c[0] + kw["guard"][0], c[1] + kw["guard"][1])
+    kw = dict(kw, guard=(c[0] + kw["guard"][0], c[1] + kw["guard"][1]))   # taslak ortak: yerinde değiştirilmez
     b = w.biome_at(*c)
     return _roofs(S.make_plan(sk, c[0], c[1], b, THEMES[k][0], "temple", **kw), sk)
 

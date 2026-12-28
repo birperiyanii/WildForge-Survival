@@ -1465,6 +1465,7 @@ class TestV010(unittest.TestCase):
     def test_terrain_features_exist(self):
         from game.world import MOUNTAIN, DEEP, WATER, SAND, ROCKY
         w = World(2024)
+        w.no_sites42 = True                              # doğal arazi denetlenir (68 bin dağınık karo)
         kinds = set()
         inland_water = 0
         for x in range(-3000, 3000, 23):
@@ -1531,7 +1532,7 @@ class TestV010(unittest.TestCase):
 class TestBeta006(unittest.TestCase):
     def test_mode_rules_isolated(self):
         from game.modes import MODES, rules_for
-        self.assertEqual(len(MODES), 7)                    # v0.5.1: + Özelleştirilmiş Dünya, 1.0.0.4: + Normal
+        self.assertEqual(len(MODES), 8)                    # v0.5.1: + Özelleştirilmiş Dünya, 1.0.0.4: + Normal, 1.0.0.4.2: + Sefer
         self.assertTrue(rules_for("brutal")["permadeath"])
         self.assertFalse(rules_for("infinite")["permadeath"])
         self.assertFalse(rules_for("peaceful")["hostile"])

@@ -113,26 +113,30 @@ class Traits(unittest.TestCase):
         self.assertEqual(len(g.world.explored), 7 * 7)
 
     def test_trait_table(self):
-        self.assertEqual(len(TRAITS), 5)
+        self.assertEqual(len(TRAITS), 25)                         # 5 eski + 20 yeni (1.0.0.4.2)
 
 
 class StartItem(unittest.TestCase):
     def test_once_per_world(self):
         g = Game(seed=78, mode="infinite")
-        g.look["start_item"] = "bread"
-        n0 = g.inventory.count("bread")
+        g.look["start_item"] = "dry_bread"
+        n0 = g.inventory.count("dry_bread")
         self.assertTrue(g.give_start_item())
-        self.assertEqual(g.inventory.count("bread"), n0 + dict(START_ITEMS)["bread"])
-        g.look["start_item"] = "torch"
+        self.assertEqual(g.inventory.count("dry_bread"), n0 + 3)
+        g.look["start_item"] = "start_torches"
         self.assertFalse(g.give_start_item())                     # ikinci kez verilmez
         g2 = Game.from_save(json.loads(json.dumps(g.to_save())))
         self.assertTrue(g2.start_item_given)                       # kayıtta saklanır
         self.assertFalse(g2.give_start_item())
-        self.assertEqual(g2.look["start_item"], "torch")
+        self.assertEqual(g2.look["start_item"], "start_torches")
 
     def test_all_start_items_exist(self):
-        for iid, n in START_ITEMS:
-            self.assertIn(iid, ITEMS)
+        from game.v1042.persona import START
+        self.assertEqual([s[0] for s in START], [i for i, _n in START_ITEMS])
+        for s in START:
+            self.assertTrue(s[4] or s[0] == "start_seeds", s[0])
+            for iid, _n in s[4]:
+                self.assertIn(iid, ITEMS)
 
     def test_compass(self):
         g = Game(seed=79, mode="infinite")

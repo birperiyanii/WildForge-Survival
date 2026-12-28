@@ -15,7 +15,8 @@ WALK, RUN = C.PLAYER_SPEED, C.PLAYER_SPEED * 1.45
 
 class Speeds(unittest.TestCase):
     def test_every_species_has_its_own_speed(self):
-        self.assertEqual(set(SPECS), set(S.ORDER), "yeni canlı speeds.py tablosuna eklenmeli")
+        # Tapınak Muhafızı doğada gezmez: hızı sabittir ki öteki türlerin hızı kaymasın
+        self.assertEqual(set(SPECS), set(S.ORDER) | {"tguard"}, "yeni canlı speeds.py tablosuna eklenmeli")
         self.assertEqual(len(S.ORDER), len(set(S.ORDER)))
         runs = [SPECS[k]["run"] for k in SPECS]
         self.assertEqual(len(runs), len(set(runs)))
@@ -23,6 +24,7 @@ class Speeds(unittest.TestCase):
     def test_slow_by_walking_fast_by_running(self):
         for k in S.SLOW:
             self.assertLessEqual(SPECS[k]["run"], WALK * 0.88, k)
+        self.assertLessEqual(SPECS["tguard"]["run"], WALK * 0.88)
         for k in S.FAST:
             self.assertGreater(SPECS[k]["run"], WALK, k)
             self.assertLessEqual(SPECS[k]["run"], RUN * 0.82, k)
@@ -30,7 +32,7 @@ class Speeds(unittest.TestCase):
     def test_no_predator_got_faster(self):
         for k, s in SPECS.items():
             if s["ai"] in ("predator", "defensive"):
-                self.assertLessEqual(s["run"], s["run39"] + 5, k)
+                self.assertLessEqual(s["run"], s.get("run39", s["run"]) + 5, k)
 
     def test_real_chase(self):
         import math

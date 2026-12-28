@@ -472,23 +472,42 @@ def giant_sketch(rng, k):
 
 
 # ====================================================================== yerleşim
-def _make(w, cx, cy, cs, chance, salt, table, build):
+TRIES = 24
+
+
+def _try(w, cx, cy, cs, chance, salt, table, build):
+    """Tek yer denemesi. Dönüş: (bitti mi, sonuç). Kaldığı yer dünyada durur; S.prep her karede birini yapar."""
+    pr = w.__dict__.setdefault("_s42try", {})
+    key = (salt, cx, cy)
+    n = pr.get(key, 0)
+    if not isinstance(n, int):
+        return True, n[0]
     s = S._seed(w) + salt
-    if getattr(w, "depth", 0) or hash2(s, cx, cy) >= min(1.0, chance * getattr(w, "structure_mult", 1.0) ** 0.5):
-        return None
-    for n in range(24):
-        x = cx * cs + 27 + int(hash2(s + 101 + n, cx, cy) * (cs - 54))
-        y = cy * cs + 27 + int(hash2(s + 201 + n, cx, cy) * (cs - 54))
-        k = table.get(w.biome_at(x, y))
-        if k is None:
-            continue
-        rng = random.Random(int(hash2(s + 41, cx, cy) * 2 ** 31))
-        sk, kw = build(rng, k)
-        bb = sk.bbox()
-        bb = (x + bb[0], y + bb[1], x + bb[2], y + bb[3])
-        if S.surface_ok(w, bb, 0.8):
-            return sk, (x, y), k, kw, bb
-    return None
+    if n == 0 and (getattr(w, "depth", 0) or
+                   hash2(s, cx, cy) >= min(1.0, chance * getattr(w, "structure_mult", 1.0) ** 0.5)) or n >= TRIES:
+        pr[key] = (None,)
+        return True, None
+    pr[key] = n + 1
+    x = cx * cs + 27 + int(hash2(s + 101 + n, cx, cy) * (cs - 54))
+    y = cy * cs + 27 + int(hash2(s + 201 + n, cx, cy) * (cs - 54))
+    k = table.get(w.biome_at(x, y))
+    if k is None:
+        return False, None
+    rng = random.Random(int(hash2(s + 41, cx, cy) * 2 ** 31))
+    sk, kw = build(rng, k)
+    bb = sk.bbox()
+    bb = (x + bb[0], y + bb[1], x + bb[2], y + bb[3])
+    if not S.surface_ok(w, bb, 0.8):
+        return False, None
+    pr[key] = ((sk, (x, y), k, kw, bb),)
+    return True, pr[key][0]
+
+
+def _make(w, *a):
+    ok = False
+    while not ok:
+        ok, r = _try(w, *a)
+    return r
 
 
 def _clash(w, name, bb, pad=S.GAP):
@@ -512,8 +531,26 @@ def _roofs(p, sk):
     return p
 
 
+def _giant(rng, k):
+    return giant_sketch(rng, k), {"giant": k}
+
+
+T_ARGS = (T_CELL, T_CHANCE, 5000, THEME_OF, temple_sketch)
+G_ARGS = (G_CELL, G_CHANCE, 9000, GIANT_OF, _giant)
+
+
+def _step(args):
+    def f(w, cx, cy):
+        with S.raw(w):
+            return not _try(w, cx, cy, *args)[0]
+    return f
+
+
+S.STEP.update(temple=_step(T_ARGS), giant=_step(G_ARGS))
+
+
 def temple_plan(w, cx, cy):
-    q = _make(w, cx, cy, T_CELL, T_CHANCE, 5000, THEME_OF, temple_sketch)
+    q = _make(w, cx, cy, *T_ARGS)
     if q is None:
         return None
     sk, c, k, kw, bb = q
@@ -523,9 +560,7 @@ def temple_plan(w, cx, cy):
 
 
 def giant_plan(w, cx, cy):
-    def bld(rng, k):
-        return giant_sketch(rng, k), {"giant": k}
-    q = _make(w, cx, cy, G_CELL, G_CHANCE, 9000, GIANT_OF, bld)
+    q = _make(w, cx, cy, *G_ARGS)
     if q is None or _clash(w, "giant", q[4]):
         return None
     sk, c, k, kw, bb = q

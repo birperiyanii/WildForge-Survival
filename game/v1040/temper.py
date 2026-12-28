@@ -9,7 +9,7 @@ Yeni her canlı buraya yazılmak zorunda (tests/test_v1040_temper.py denetler)."
 
 SIGHT = ("ember_lizard", "cave_spider", "cave_lurker", "crystal_crawler", "ice_beetle", "lava_crab", "clockwork_beetle",
          "spore_shambler", "lava_salamander", "ruin_sentinel", "shadow_stalker", "cave_eel", "ember_imp", "frost_wisp",
-         "storm_lizard", "thorn_crawler", "shade_stalker", "crystal_sentinel", "marsh_wraith", "magma_hound")
+         "storm_lizard", "thorn_crawler", "shade_stalker", "crystal_sentinel", "marsh_wraith", "magma_hound", "tguard")
 HURT = ("wolf", "boar", "snake", "scorpion", "bear", "crocodile", "jaguar", "lion", "elephant", "moose", "polar_bear")
 NEVER = ("rabbit", "deer", "fox", "squirrel", "butterfly", "bee", "desert_fox", "lizard", "desert_hare", "snow_hare",
          "arctic_fox", "mountain_goat", "eagle", "frog", "mosquito", "heron", "swamp_fish", "monkey", "parrot", "toucan",

@@ -19,6 +19,7 @@ from .struct_data import PAL, STRUCTS
 
 CELL = 16                           # aday hücresi; aday hücrenin her yerine düşebilir, yapı komşu hücreye taşar
 GAP_IN = 8                          # tek karoluk girişlere (mağara ağzı, kazı yeri) en az boşluk
+VILLAGE_R = 18                      # köy merkezinden en uzak karosu (tests denetler)
 PAD = 13                            # yapının merkezinden en uzak karosu
 GAP = 16                            # iki yapının (tapınak, dev yapı, köy, giriş dahil) kenarları arasındaki en az boşluk
 CHANCE = 0.58                       # yüzeyde hücre başına aday olasılığı: ortalama ~50 karoda bir yapı
@@ -189,14 +190,18 @@ def surface_ok(w, bb, need=0.86, water=False, gap=GAP):
         return False
     from ..villages import villages_near_tile, layout
     for v in villages_near_tile(w, cx, cy, 1):
+        if max(abs(v["cx"] - cx), abs(v["cy"] - cy)) > r + VILLAGE_R:
+            continue                                             # uzak köyün yerleşimi boşuna kurulmaz
         b = layout(w, v)["bbox"]
         if _touch(b, bb, max(6, gap)):
             return False
     ok = n = 0
     good = (WATER, DEEP) if water else (MUD, MARSH)
-    bad = (1.0 - need) * len(range(bb[0], bb[2] + 1, 2)) * len(range(bb[1], bb[3] + 1, 2))
-    for y in range(bb[1], bb[3] + 1, 2):
-        for x in range(bb[0], bb[2] + 1, 2):
+    sx, sy = (4 if bb[2] - bb[0] > 14 else 3), (4 if bb[3] - bb[1] > 14 else 3)     # karo örneklemesi (telefonda hız)
+    xs, ys = range(bb[0], bb[2] + 1, sx), range(bb[1], bb[3] + 1, sy)
+    bad = (1.0 - need) * len(xs) * len(ys)
+    for y in ys:
+        for x in xs:
             t = w.gen_tile(x, y)
             n += 1
             ok += t in good or (not water and t in LAND_WALK)
@@ -212,8 +217,8 @@ def _real(w, rank, x, y):
     if k not in c:
         if len(c) > 4000:
             c.clear()
-        kind = next((n for n, v in w._SITE_RANK.items() if v == rank), None)
-        c[k] = kind is None or not w.site_crowded(kind, x, y)
+        g = w.SITE_GAP                                          # world.site_crowded'ın köysüz hâli: köy yerleşimi kurulmaz
+        c[k] = not any((qx - x) ** 2 + (qy - y) ** 2 <= g * g and (r, qx, qy) < k for r, qx, qy in w._site_points_near(x, y, g))
     return c[k]
 
 
@@ -378,11 +383,11 @@ def plan(w, name, cx, cy):
 def _finish(w, p):
     """Zemini hazırlar: yapının altındaki su, uçurum ve kaya biyomun zeminine döner."""
     from .. import biomes as B
-    from ..biomes import BIOMES, LAND_WALK, MARSH, MUD
+    from ..biomes import BIOMES, LAND_WALK
     d = getattr(w, "depth", 0)
     bb = p["bbox"]
     if p.get("water"):
-        p["ground"] = {}
+        p["cells"], p["over"], p["g0"] = (), {}, 0
         return
     gr = BIOMES[p["b"]].get("ground") or [B.CAVE_FLOOR]
     g0 = next((t for t in gr if t in LAND_WALK), B.DIRT_FLOOR)
@@ -396,14 +401,10 @@ def _finish(w, p):
             for i in range(bb[0] - 1, bb[2] + 2):
                 if ((i - x) / rx) ** 2 + ((j - y) / ry) ** 2 <= 1.0:
                     cells.add((i, j))
-    with raw(w):
-        for c in cells:
-            t = w.gen_tile(*c)
-            if t not in LAND_WALK and t not in (MUD, MARSH) or t in (B.GAS_FLOOR, B.CRACKED):
-                out[c] = g0
     for c, v in p["tile"].items():
         out[c] = pool if v == "pool" else getattr(B, v)
-    p["ground"] = out
+    # karolar burada hesaplanmaz: gen_tile sırası gelince bakar (telefonda takılma olmasın)
+    p["cells"], p["over"], p["g0"] = cells, out, g0
 
 
 def ready(w):
@@ -436,6 +437,72 @@ def _chunk_plans(w, cx, cy):
     return r
 
 
+def prep(w, pcx, pcy):
+    """Yürürken takılma olmasın: birazdan yüklenecek parçaların planı her karede küçük bir adımla önceden kurulur.
+    True: bu karede bir adım işlendi."""
+    if not ready(w) or w.__dict__.get("_s42pp") == (pcx, pcy):
+        return False
+    from ..config import CHUNK_LOAD_R as R
+    done = w.__dict__.setdefault("_s42ch", {})
+    cache = w.__dict__.setdefault("_s42c", {})
+    m = (R + 2) * 16 + 80                                        # önce uzaktaki büyük yapılar: küçükler onlara bakarak elenir
+    for n, cs, _f in sorted((q for q in PROVIDERS if q[0] in STEP), key=lambda q: q[0] != "temple"):
+        e = m + (120 if n == "temple" else 0)
+        for cy in range((pcy * 16 - e) // cs, (pcy * 16 + 15 + e) // cs + 1):
+            for cx in range((pcx * 16 - e) // cs, (pcx * 16 + 15 + e) // cs + 1):
+                if (n, cx, cy) not in cache:
+                    if not STEP[n](w, cx, cy):
+                        plan(w, n, cx, cy)
+                    return True
+    for r in (R + 1, R + 2):
+        for c in [(pcx + i, pcy + j) for i in range(-r, r + 1) for j in range(-r, r + 1) if max(abs(i), abs(j)) == r]:
+            if c in done:
+                continue
+            x0, y0, x1, y1 = c[0] * 16 - 2, c[1] * 16 - 2, c[0] * 16 + 17, c[1] * 16 + 17
+            for n, cs, _f in PROVIDERS:
+                e = PAD if n == "struct" else 0
+                for cy in range((y0 - e) // cs, (y1 + e) // cs + 1):
+                    for cx in range((x0 - e) // cs, (x1 + e) // cs + 1):
+                        if (n, cx, cy) in cache:
+                            continue
+                        if n in STEP and STEP[n](w, cx, cy):
+                            return True
+                        if n == "struct" and _raw_step(w, cx, cy):
+                            return True
+                        plan(w, n, cx, cy)
+                        if n != "struct":
+                            return True
+            _chunk_plans(w, *c)
+            return True
+    w._s42pp = (pcx, pcy)
+    return False
+
+
+STEP = {}                             # büyük yapılar: tek yer denemesi yapan fn(world, cx, cy) -> deneme yapıldı mı
+
+
+def _raw_step(w, cx, cy):
+    """Hücrenin ve onu eleyebilecek komşularının adaylarından henüz hesaplanmamış birini hesaplar."""
+    c, s = w.__dict__.setdefault("_s42r", {}), _seed(w)
+    k = 2                                                        # (PAD + GAP) / CELL
+    pri = None
+    for q in [(cx, cy)] + [(cx + i, cy + j) for i in range(-k, k + 1) for j in range(-k, k + 1) if i or j]:
+        if q in c:
+            if q == (cx, cy):
+                if c[q] is None:
+                    return False
+                pri = c[q]["pri"]
+            continue
+        if pri is not None and hash2(s + 91, *q) <= pri:
+            continue
+        with raw(w):
+            if struct_raw(w, *q) is not None or q in c and hash2(s, *q) < 0.6:
+                return True
+        if q == (cx, cy):
+            return False
+    return False
+
+
 def at(w, tx, ty, pad=0):
     """Bu karoyu kaplayan plan ya da None."""
     if not ready(w):
@@ -457,6 +524,8 @@ def _install_gen():
     from .. import villages as V
     from ..v1039 import terrain as T
     from ..v1040 import caveheight as H
+    from .. import biomes as B
+    from ..biomes import LAND_WALK
     if getattr(W.World, "_s42", False):
         return
     W.World._s42 = True
@@ -471,6 +540,15 @@ def _install_gen():
         d = _save(self)
         d["s42_old"] = sorted(list(c) for c in self.s42_old)
         return d
+
+    _ens = W.World.ensure_chunks
+
+    def ensure_chunks(self, px, py, *a, **k):
+        r = _ens(self, px, py, *a, **k)
+        if not r:                                                # bu karede parça yüklenmediyse sıradaki planı hazırla
+            prep(self, int(px // TILE) >> 4, int(py // TILE) >> 4)
+        return r
+    W.World.ensure_chunks = ensure_chunks
 
     def _variant(self, obj):
         k = obj["kind"]
@@ -499,9 +577,13 @@ def _install_gen():
         def gen_tile(self, tx, ty):
             p = at(self, tx, ty, 1)
             if p is not None:
-                t = p["ground"].get((tx, ty))
+                c = (tx, ty)
+                t = p["over"].get(c)
                 if t is not None:
                     return t
+                if c in p["cells"]:
+                    t = _gt(self, tx, ty)
+                    return p["g0"] if (t not in LAND_WALK and t not in (B.MUD, B.MARSH)) or t in (B.GAS_FLOOR, B.CRACKED) else t
             return _gt(self, tx, ty)
 
         def gen_object_kind(self, tx, ty, tile):

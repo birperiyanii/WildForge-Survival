@@ -31,7 +31,11 @@ Y=$(python3 -c "print(1 - (0.025*$SH + 45*$DP)/$SH)")
 # v1.0.0.3.8: ilk dünyada "Öğretici gösterilsin mi?" sorusu çıkar; geri tuşu "Hayır" sayılır ve dünya oluşturulur
 # soru penceresi ekranın 0.6x0.68'i, ortada; "Hayır" sağ alttaki düğme (alt kenardan 14dp + 26dp yukarıda)
 YN=$(python3 -c "print(0.84 - 40*$DP/$SH)")
-tap 0.725 $Y; sleep 8; shot 02b_ogretici_sorusu; tap 0.65 $YN; sleep 45; shot 03_oyun; check "Dünya oluşturma ve oyun ekranı"
+tap 0.725 $Y; sleep 8; shot 02a_karakter
+# 1.0.0.4.2: 1 kişilik ve 1 başlangıç eşyası seçilmeden "Kaydet ve Oyna" açılmaz (ilk kart > Seç)
+tap 0.1375 0.862; sleep 4; tap 0.2 0.233; sleep 2; shot 02c_kisilik; tap 0.795 0.816; sleep 3
+tap 0.32 0.862; sleep 4; tap 0.2175 0.233; sleep 2; shot 02d_baslangic_esyasi; tap 0.795 0.816; sleep 3
+tap 0.844 0.096; sleep 8; shot 02b_ogretici_sorusu; tap 0.65 $YN; sleep 45; shot 03_oyun; check "Dünya oluşturma ve oyun ekranı"
 key 37; sleep 3; shot 04_envanter; check "Envanter (I tuşu)"; key 111; sleep 2
 key 31; sleep 3; shot 05_uretim; check "Üretim (C tuşu)"; key 111; sleep 2
 key 41; sleep 3; shot 06_harita; check "Harita (M tuşu)"; key 111; sleep 2

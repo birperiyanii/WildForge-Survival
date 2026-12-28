@@ -45,6 +45,7 @@ class ThemeTests(unittest.TestCase):
     def test_item_icon_manifest(self):
         p = os.path.join(ROOT, "assets", "source", "item_icons_v1037.json")
         data = json.load(open(p, encoding="utf-8"))
+        import game.game_state  # noqa: F401  (bütün sürümlerin eşyaları kaydolsun)
         from game.items import ITEMS
         missing = [i for i in ITEMS if i not in data and not i.startswith("any_") and ":" not in i]
         self.assertEqual(missing, [])

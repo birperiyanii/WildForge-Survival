@@ -391,7 +391,6 @@ def spring(g, kind, x, y):
             pl.damage(g.hazard(18), "Patlayıcı tuzak")
         g.sound("break")
     elif kind == "sleep":
-        g.health.energy = max(0.0, g.health.energy - 25)
         g.health.stamina = 0.0
         g.burst(x, y, (0.8, 0.6, 1.0), 20)
         g.sound("gas")

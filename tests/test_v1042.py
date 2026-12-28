@@ -214,6 +214,49 @@ class Sefer(unittest.TestCase):
         self.assertEqual(g.inventory.count("bandage"), 10)                      # yanında götürdükleri kaybolmaz
         self.assertTrue(X.in_hub(g))
 
+    def test_every_way_to_fail(self):
+        """Süre dolması, sancağın düşmesi, kampı bırakma, eserin kaybolması; kamp kurup toplama."""
+        g = self.g
+        a, _m = self.go("kesif", "green_forest", "normal")
+        self.assertTrue(g.deploy_camp())
+        self.assertFalse(g.deploy_camp())
+        fl = next(o for o in g.world.objects.values() if o["kind"] == "camp_flag")
+        g.pack_camp(fl)
+        self.assertFalse(any(o["kind"] == "s42_sfkasa" for o in g.world.objects.values()))
+        a["limit"], a["t"] = 100.0, 200.0
+        X.second(g)
+        self.assertFalse(g.sefer["last"]["ok"])
+        for way in ("sancak", "uzak"):
+            a, m = self.go("savun", "autumn_forest", "normal")
+            c = m.sites["f0"]["c"]
+            g.player.x, g.player.y = (c[0] + 0.5) * TILE, (c[1] - 2.5) * TILE
+            g.world.ensure_chunks(g.player.x, g.player.y, 2, 3, budget=99)
+            a["state"] = "hold"
+            if way == "sancak":
+                a["flag"] = 0.5
+                for _ in range(200):
+                    if g.sefer["act"] is not a:
+                        break
+                    X.second(g)
+                    for z in X.tagged(g, "wave"):
+                        z.x, z.y = (c[0] + 0.5) * TILE, (c[1] + 0.5) * TILE
+            else:
+                x, y = next((x, y) for x in range(m.c[0] - m.r, m.c[0] + m.r) for y in range(m.c[1] - m.r, m.c[1] + m.r)
+                            if m.dist(x, y) < m.r - 2 and math.hypot(x - c[0], y - c[1]) > 42)
+                g.player.x, g.player.y = (x + 0.5) * TILE, (y + 0.5) * TILE
+                for _ in range(40):
+                    X.second(g)
+            self.assertIsNone(g.sefer["act"], way)
+            self.assertFalse(g.sefer["last"]["ok"])
+        a, _m = self.go("arkeo", "desert", "normal")
+        for q in a["steps"]:
+            if q["k"] != "back":
+                q["p"] = q["n"]
+        for _ in range(8):
+            X.second(g)
+        self.assertIsNone(g.sefer["act"])
+        self.assertFalse(g.sefer["last"]["ok"])
+
     def test_save_in_the_middle(self):
         a, _m = self.go("arkeo", "root_cave", "kolay")
         g2 = Game.from_save(json.loads(json.dumps(self.g.to_save())))

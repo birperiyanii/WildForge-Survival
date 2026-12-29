@@ -204,16 +204,225 @@ def bamboo():
     return outline(c.im)
 
 
+SPRUCE = [(12, 34, 26), (20, 52, 36), (32, 76, 48), (50, 104, 62), (92, 148, 90)]
+FIRB = [(18, 54, 66), (30, 80, 92), (48, 112, 120), (84, 152, 154), (146, 202, 198)]
+JACA = [(70, 30, 120), (106, 52, 168), (146, 86, 212), (186, 134, 240), (226, 194, 255)]
+LILA = [(124, 96, 166), (164, 134, 204), (200, 172, 232), (226, 206, 248), (248, 238, 255)]
+BOUG = [(120, 12, 84), (172, 24, 122), (218, 52, 162), (246, 112, 202), (255, 186, 230)]
+EUCA = [(14, 88, 98), (24, 126, 134), (46, 166, 170), (96, 206, 202), (170, 238, 228)]
+JADE = [(4, 78, 40), (10, 116, 56), (30, 158, 78), (78, 204, 116), (164, 240, 178)]
+NIGHT = [(12, 14, 46), (22, 28, 76), (36, 46, 112), (60, 76, 154), (110, 130, 206)]
+SNOWP = [(200, 214, 236), (238, 244, 252)]
+
+
+def pine_snow():
+    """Karlı Ladin: ince uzun, dalları aşağı sarkar, koyu yeşil; uçlarında sarkan kahverengi kozalaklar."""
+    c = C(24, 52)
+    cx, P = 11.5, SPRUCE
+    shadow(c, cx, 49.5, 7)
+    trunk(c, cx, 50, 42, 3, pal=bark("spruce_wood"), seed=80, flare=False)
+    tiers = [(6 + i * 5, 2.2 + i * 1.15) for i in range(8)]
+    for n, (y0, w) in reversed(list(enumerate(tiers))):
+        for x in range(int(cx - w), int(cx + w) + 2):
+            a = abs(x - cx)
+            if a > w + 0.5:
+                continue
+            top, bot = y0 - 4 + a * 1.05, y0 + 1.6 + a * 0.5 + (x % 3 == 0) * 0.8
+            for y in range(int(round(top)), int(round(bot)) + 1):
+                t = (x - cx) / max(1.0, w)
+                v = (y - top) / max(1.0, bot - top)
+                i = 3 if t < -0.35 else 2 if t < 0.25 else 1
+                i -= v > 0.72
+                if v > 0.9 and x % 2:
+                    i = 0
+                c.p(x, y, P[max(0, i)])
+        for sx in (-1, 1):                                    # sarkık dal ucu
+            c.p(cx + sx * w + (0.5 if sx > 0 else -0.5), y0 + 1.6 + w * 0.55, P[1 if sx < 0 else 0])
+    for y, h in ((1, 0), (2, 0), (3, 1), (4, 1)):             # sivri tepe
+        for x in range(11 - h, 13 + h):
+            c.p(x, y, P[3] if x < 12 else P[1])
+    for x, y in ((8, 25), (15, 22), (5, 38), (18, 34), (10, 33), (14, 40), (6, 30)):     # sarkan kozalaklar
+        for i, col in enumerate(((150, 96, 52), (122, 74, 40), (88, 52, 30))):
+            c.p(x, y + i, col)
+    for y0, w in tiers[::2]:                                  # dallarda ince kar
+        for x in range(int(cx - w * 0.7), int(cx + 1)):
+            c.p(x, y0 - 3 + abs(x - cx) * 1.0, SNOWP[1 if x < cx - 1 else 0])
+    return outline(c.im)
+
+
+def fir_snow():
+    """Karlı Köknar: geniş ve dolgun, dalları yukarı bakar, mavimsi yeşil; dalların üstünde dik kozalaklar."""
+    c = C(36, 44)
+    cx, P = 17.5, FIRB
+    shadow(c, cx, 41.5, 13)
+    trunk(c, cx, 42, 36, 5, pal=bark("fir_wood"), seed=81, flare=False)
+    tiers = [(7, 4.5), (13, 8), (19, 11), (26, 14), (33, 16)]
+    for n, (y0, w) in reversed(list(enumerate(tiers))):
+        for x in range(int(cx - w), int(cx + w) + 2):
+            a = abs(x - cx)
+            if a > w + 0.5:
+                continue
+            k = a / w
+            mid = y0 - a * 0.26
+            top, bot = mid - 5.5 * (1 - k * 0.72), mid + 4.5 * (1 - k * 0.78)
+            if n == 0 and a < 1:
+                top = 1
+            for y in range(int(round(top)), int(round(bot)) + 1):
+                t = (x - cx) / w
+                v = (y - top) / max(1.0, bot - top)
+                i = 4 if v < 0.16 and t < 0.1 else 3 if t < -0.3 or v < 0.2 else 2 if t < 0.35 else 1
+                i -= (v > 0.6) + (v > 0.86)
+                if (x * 3 + y * 5) % 7 == 0:
+                    i -= 1
+                c.p(x, y, P[max(0, i)])
+    for x, y in ((11, 5), (25, 5), (5, 14), (30, 14), (2, 21), (33, 21)):
+        yy = next((q for q in range(y, 40) if c.has(x, q)), None)       # dalın üstünde dik kozalak
+        if yy is not None and yy > 3:
+            c.p(x, yy - 1, (150, 104, 66)); c.p(x, yy - 2, (214, 170, 118))
+    for y0, w in tiers:
+        for x in range(int(cx - w * 0.5), int(cx - w * 0.1)):
+            a = abs(x - cx)
+            c.p(x, y0 - a * 0.26 - 5.5 * (1 - a / w * 0.72) + 1, SNOWP[1])
+    return outline(c.im)
+
+
+def jacaranda_tree():
+    c = C(38, 42)
+    B = bark("jacaranda_wood")
+    shadow(c, 18.5, 39.5, 14)
+    trunk(c, 18.5, 40, 24, 5, pal=B, seed=82)
+    for i in range(9):                                        # çatallanan dallar
+        c.p(16 - i, 25 - i * 0.7, B[2]); c.p(16 - i, 26 - i * 0.7, B[1])
+        c.p(21 + i, 25 - i * 0.7, B[1]); c.p(21 + i, 26 - i * 0.7, B[0])
+    canopy(c, [(18.5, 10, 9), (8, 14, 6.5), (29, 14, 6.5), (12, 8, 6), (25, 8, 6), (4.5, 17, 3.6), (32.5, 17, 3.6)], JACA, seed=83)
+    for x, y in ((6, 38), (12, 40), (27, 39), (31, 38), (9, 41), (24, 41)):
+        c.p(x, y, JACA[3])
+    return outline(c.im)
+
+
+def lilac_tree():
+    c = C(32, 36)
+    B = bark("lilac_wood")
+    shadow(c, 15.5, 33.5, 11)
+    for x0, x1 in ((15, 7), (15, 15), (16, 24)):              # dipten çıkan üç gövde
+        for i in range(17):
+            x = x0 + (x1 - x0) * (i / 16.0) ** 1.3
+            c.p(x, 34 - i, B[2] if x0 != 16 else B[1]); c.p(x + 1, 34 - i, B[1] if x0 != 16 else B[0])
+    G = [(40, 84, 52), (60, 114, 64), (88, 146, 80), (124, 180, 104), (170, 212, 140)]
+    canopy(c, [(15.5, 13, 9), (7, 16, 6), (24, 16, 6)], G, seed=84)
+    r = random.Random(85)
+    for cx, y0 in ((15, 1), (8, 4), (23, 4), (3, 10), (28, 10), (12, 8), (19, 8), (8, 13), (23, 13), (15, 15)):    # salkımlar
+        for y in range(8):
+            h = 0.6 + y * 0.42 if y < 6 else 2.2 - (y - 6)
+            for x in range(int(round(cx - h)), int(round(cx + h)) + 1):
+                t = (x - cx) / 3.0 + (y - 4) / 8.0
+                c.p(x, y0 + y, LILA[4] if r.random() < 0.08 else LILA[3] if t < -0.4 else LILA[2] if t < 0.12 else LILA[1])
+    return outline(c.im)
+
+
+def bougain_tree():
+    c = C(36, 40)
+    B = bark("bougain_wood")
+    shadow(c, 17.5, 37.5, 11)
+    for y in range(18, 39):                                   # burgulu gövde
+        off = int(round(math.sin((y - 18) / 20.0 * 6.0) * 1.8))
+        w = 4 if y < 35 else 6
+        for i in range(w):
+            c.p(16 + off + i - (w == 6), y, B[3 - min(3, int(i / float(w) * 4))])
+    canopy(c, [(17.5, 10, 8.5), (8.5, 12, 6.5), (26.5, 12, 6.5), (17.5, 16, 6)], BOUG, seed=86)
+    r = random.Random(87)
+    for sx in (-1, 1):                                        # iki yana dökülen sarkıtlar
+        for k, ln in ((9, 9), (11, 14), (13, 17), (15, 13), (16, 8)):
+            for i in range(ln):
+                x, y = 17.5 + sx * (k + i * 0.12), 13 + i
+                q = r.random()
+                c.p(x, y, (74, 150, 70) if q < 0.14 else BOUG[3] if q < 0.42 else BOUG[2] if q < 0.8 else BOUG[1])
+    for _ in range(9):
+        x, y = r.randrange(5, 31), r.randrange(4, 20)
+        if c.has(x, y):
+            c.p(x, y, (96, 170, 84)); c.p(x + 1, y, (255, 246, 214))
+    return outline(c.im)
+
+
+def eucalyptus_tree():
+    c = C(30, 56)
+    B = bark("eucalyptus_wood")
+    shadow(c, 14.5, 53.5, 9)
+    trunk(c, 14.5, 54, 12, 4, pal=B, seed=88)
+    r = random.Random(89)
+    for y in range(16, 53):                                   # soyulan kabuk şeritleri
+        if (y // 3) % 3 == 0:
+            c.p(13, y, (236, 248, 240)); c.p(14, y, (206, 232, 226))
+    for x0, y0, d, n in ((13, 34, -1, 7), (16, 29, 1, 8), (13, 22, -1, 7), (16, 18, 1, 6)):
+        for i in range(n):
+            c.p(x0 + d * i, y0 - i * 0.7, B[2 if d < 0 else 1])
+    canopy(c, [(14.5, 7, 6), (7, 14, 5), (22, 11, 5), (5.5, 27, 4.4), (24, 21.5, 5), (14, 16, 4.5)], EUCA, seed=90)
+    for x in range(1, 29):                                    # sarkan uzun yapraklar
+        ys = [y for y in range(3, 34) if c.has(x, y) and not c.has(x, y + 1)]
+        for y in ys:
+            if r.random() < 0.6:
+                for i in range(r.randrange(1, 4)):
+                    c.p(x, y + 1 + i, EUCA[2 if i % 2 else 1])
+    return outline(c.im)
+
+
+def jade_tree():
+    c = C(38, 38)
+    B = bark("jade_wood")
+    shadow(c, 18.5, 35.5, 12)
+    trunk(c, 18.5, 36, 22, 8, pal=B, seed=91)
+    for x0, y0, d, n in ((15, 25, -1, 9), (22, 25, 1, 9), (17, 22, -1, 6), (20, 22, 1, 6)):     # kalın kollar
+        for i in range(n):
+            for q in range(3):
+                c.p(x0 + d * i, y0 - i * 0.8 + q, B[3 - q] if d < 0 else B[2 - q])
+    for bx, by, rr in ((6, 16, 5), (31, 16, 5), (11.5, 10, 5.2), (26, 10, 5.2), (18.5, 5.8, 5.2), (18.5, 14.5, 4.6)):
+        canopy(c, [(bx, by, rr)], JADE, seed=int(bx * 7), speck=0.04)       # ayrı ayrı dolgun yaprak kümeleri
+        for i in range(-int(rr) + 1, int(rr)):
+            c.p(bx + i, by + math.sqrt(max(0, rr * rr - i * i)), JADE[0])
+        c.p(bx - 2, by - 2, (226, 255, 232)); c.p(bx - 1, by - 3, (226, 255, 232))
+    return outline(c.im)
+
+
+def night_tree():
+    c = C(34, 48)
+    B = bark("night_wood")
+    shadow(c, 16.5, 45.5, 10)
+    for y in range(10, 47):                                   # kıvrık ince gövde
+        off = int(round(math.sin((y - 10) / 36.0 * 4.4) * 3))
+        w = 3 if y < 28 else 4 if y < 43 else 6
+        for i in range(w):
+            c.p(15 + off + i - (w == 6), y, B[3 - min(3, int(i / float(w) * 4))])
+    r = random.Random(93)
+    for cy, h, dx in ((6, 9, 0), (15, 13, -2), (24, 15, 2)):  # yatay, uçları sivri yaprak katları
+        for x in range(int(16.5 + dx - h), int(16.5 + dx + h) + 1):
+            a = abs(x - 16.5 - dx) / h
+            up, dn = 4.6 * math.sqrt(max(0, 1 - a * a)), 2.6 * (1 - a) + 0.6
+            for y in range(int(round(cy - up)), int(round(cy + dn)) + 1):
+                v = (y - cy + up) / (up + dn)
+                i = 4 if v < 0.1 and x < 16 + dx else 3 if v < 0.32 else 2 if v < 0.62 else 1
+                c.p(x, y, NIGHT[max(0, i - (r.random() < 0.18))])
+            if r.random() < 0.3:
+                c.p(x, cy + dn + 1, NIGHT[1]); c.p(x, cy + dn + 2, NIGHT[0])
+    for x, y in ((12, 4), (20, 6), (8, 14), (16, 13), (22, 16), (12, 23), (20, 22), (27, 24), (6, 17), (18, 25)):
+        if c.has(x, y):                                       # yıldız gibi tomurcuklar
+            c.p(x, y, (255, 236, 150))
+    for x, y in ((14, 14), (25, 22)):
+        for ax, ay in ((0, 0), (1, 0), (-1, 0), (0, 1), (0, -1)):
+            c.p(x + ax, y + ay, (255, 248, 210) if ax == ay == 0 else (226, 206, 130))
+    return outline(c.im)
+
+
 TREES = {f.__name__: f for f in (cherry_tree, mangrove_tree, pale_oak, willow_tree, sequoia, ash_tree, shroom_tree,
-                                 moon_tree, bamboo)}
+                                 moon_tree, bamboo, pine_snow, fir_snow, jacaranda_tree, lilac_tree, bougain_tree, eucalyptus_tree,
+                                 jade_tree, night_tree)}
 # fidan: (biçim, yaprak paleti, gövde paleti)
 B0 = BARK
 SAP = {
     "oak": ("round", OAKL, B0), "tree": ("two", LEAF, B0), "beech": ("tall", BEECH, GREY_BARK),
     "maple_red": ("round", MAPLE_R, B0), "maple_orange": ("round", MAPLE_O, B0),
     "birch_yellow": ("tall", BIRCH, [(40, 36, 36), (196, 190, 180), (236, 232, 222), (246, 244, 238)]),
-    "dead_tree": ("bare", None, GREY_BARK), "palm": ("palm", PALMF, B0), "pine_snow": ("pine_s", PINE, B0),
-    "fir_snow": ("fir", PINE, B0), "small_pine": ("pine", PINE, B0), "swamp_tree": ("weep", SWMP, B0),
+    "dead_tree": ("bare", None, GREY_BARK), "palm": ("palm", PALMF, B0), "pine_snow": ("spruce", SPRUCE, bark("spruce_wood")),
+    "fir_snow": ("firup", FIRB, bark("fir_wood")), "small_pine": ("pine", PINE, B0), "swamp_tree": ("weep", SWMP, B0),
     "jungle_tree": ("two", JUNG, B0), "banana_tree": ("banana", PALMF, [(76, 96, 44), (112, 136, 60), (150, 170, 80),
                                                                         (180, 196, 110)]),
     "giant_oak": ("acorn", OAKL, B0), "giant_mushroom": ("spore", [(110, 24, 20), (160, 40, 30), (206, 64, 44),
@@ -227,6 +436,9 @@ SAP = {
     "shroom_tree": ("spore2", [(120, 30, 40), (168, 52, 58), (210, 88, 80), (238, 134, 112), (252, 184, 158)],
                     bark("shroom_wood")),
     "moon_tree": ("star", MOON, bark("moon_wood")),
+    "jacaranda_tree": ("jaca", JACA, bark("jacaranda_wood")), "lilac_tree": ("lilac", LILA, bark("lilac_wood")),
+    "bougain_tree": ("weep", BOUG, bark("bougain_wood")), "eucalyptus_tree": ("euca", EUCA, bark("eucalyptus_wood")),
+    "jade_tree": ("jade", JADE, bark("jade_wood")), "night_tree": ("night", NIGHT, bark("night_wood")),
 }
 
 
@@ -291,6 +503,53 @@ def sapling(kind):
             if form in ("pine_s", "fir") and y in ((1, 5, 8) if form == "pine_s" else (1, 2, 5, 8)):
                 for x in range(8 - h, 8 + (h if form == "fir" else 0)):
                     c.p(x, y, (238, 244, 252))
+    elif form == "spruce":                                    # ince, sarkık dallı
+        stem(11, 12)
+        for x in (7, 8):
+            c.p(x, 1, P[3 if x == 7 else 1])
+        for y0, w in ((9, 5), (6, 4), (3, 2)):
+            for x in range(8 - w, 8 + w):
+                a = abs(x - 7.5)
+                for y in range(int(y0 - 1 + a * 0.5), int(y0 + 1.6 + a * 0.6) + 1):
+                    c.p(x, y, P[3] if x < 7 else P[2] if x < 9 else P[1])
+        for x, y in ((4, 11), (10, 9)):
+            c.p(x, y, (150, 96, 52)); c.p(x, y + 1, (104, 62, 34))
+    elif form == "firup":                                     # geniş, dalları yukarı bakan
+        stem(10, 12)
+        for y0, w in ((10, 7), (7, 5), (4, 3)):
+            for x in range(8 - w, 8 + w):
+                a = abs(x - 7.5)
+                for y in range(int(round(y0 - 2.4 - a * 0.3 + a / w)), int(round(y0 + 1.4 - a * 0.42)) + 1):
+                    c.p(x, y, P[4] if y < y0 - 2 - a * 0.3 else P[3] if x < 7 else P[2] if x < 10 else P[1])
+        for x, y in ((3, 6), (11, 6)):
+            c.p(x, y - 1, (182, 134, 88)); c.p(x, y, (150, 104, 66))
+    elif form == "jaca":
+        stem(7, 12); canopy(c, [(7.5, 4.5, 3), (3.8, 5.6, 2.4), (11.2, 5.6, 2.4)], P, seed=78)
+    elif form == "lilac":
+        stem(8, 12)
+        for x, y in ((5, 10), (4, 9), (10, 10), (11, 9)):
+            c.p(x, y, B[1])
+        canopy(c, [(7.5, 7, 3.4)], [(40, 84, 52), (60, 114, 64), (88, 146, 80), (124, 180, 104), (170, 212, 140)], seed=79)
+        for cx_, y0 in ((7, 1), (3, 4), (11, 4)):
+            for y in range(5):
+                for x in range(cx_ - (y + 1) // 2, cx_ + (y + 1) // 2 + 1):
+                    c.p(x, y0 + y, P[3] if (x + y) % 3 == 0 else P[2] if x <= cx_ else P[1])
+    elif form == "euca":
+        stem(3, 12); canopy(c, [(7.5, 2.6, 2.2), (4, 6, 2), (11, 5.5, 2)], P, seed=80)
+        for x, y in ((3, 8), (5, 8), (10, 8), (12, 8)):
+            c.p(x, y, P[1])
+    elif form == "jade":
+        stem(6, 12, x=6, w=4)
+        for bx, by in ((4, 6.5), (11, 6.5), (7.5, 3)):
+            canopy(c, [(bx, by, 2.6)], P, seed=81, speck=0.03); c.p(bx - 1, by - 1, (226, 255, 232))
+    elif form == "night":
+        stem(3, 12)
+        for y0, w in ((3, 3), (7, 5)):
+            for x in range(8 - w, 8 + w):
+                for y in range(y0 - (1 if abs(x - 7.5) < w - 1 else 0), y0 + 2):
+                    c.p(x, y, P[3] if y < y0 else P[2] if y == y0 else P[1])
+        for x, y in ((6, 3), (4, 7), (10, 7)):
+            c.p(x, y, (255, 236, 150))
     elif form == "weep":
         stem(5, 12); canopy(c, [(7.5, 4.5, 3.8)], P, seed=73)
         for x, n in ((3, 6), (5, 4), (10, 4), (12, 6)):
@@ -380,7 +639,7 @@ def make():
 
 
 # her ağacın gövdesi kendi odununun renginde (Yeni Tarz; Klasik paket kendi çizimini korur)
-TRUNKS = ("tree", "oak", "giant_oak", "maple_red", "maple_orange", "pine_snow", "fir_snow", "small_pine", "giant_mushroom",
+TRUNKS = ("tree", "oak", "giant_oak", "maple_red", "maple_orange", "small_pine", "giant_mushroom",
           "beech", "dead_tree", "palm", "swamp_tree", "jungle_tree", "acacia", "baobab")
 EXTRA = {"acacia": {(40, 24, 16): 0, (58, 35, 23): 0, (74, 44, 27): 1, (76, 49, 31): 1, (107, 65, 39): 2},
          "baobab": {(58, 44, 38): 0, (76, 49, 31): 0, (92, 74, 64): 1, (106, 80, 64): 1, (138, 106, 84): 2, (139, 90, 53): 2,

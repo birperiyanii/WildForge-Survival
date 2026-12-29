@@ -1,4 +1,4 @@
-"""1.0.0.4.3 odunlar: 26 odun türü (11 + 15 yeni), 27 ağaç ve fidanları. Kivy'siz veri; çizim araçları da okur."""
+"""1.0.0.4.3 odunlar: 26  ve fidanları. Kivy'siz veri; çizim araçları da okur."""
 
 # yeni odun -> (kısa ad, eşya adı, açıklama, fiyat, koyudan açığa 4 ton)
 NEW_WOODS = {
@@ -32,6 +32,19 @@ NEW_WOODS = {
                  [(18, 62, 58), (34, 98, 90), (62, 136, 124), (110, 176, 160)]),
     "giant_shroom_wood": ("Dev Mantar", "Dev Mantar Odunu", "Dev mantarın şapkası gibi kırmızı, hafif gövdesi.", 2,
                           [(122, 20, 22), (178, 38, 36), (220, 68, 56), (244, 122, 98)]),
+    # 2026-12-29 23:32 (kullanıcı: "Olmayan renkler için yeni ağaçlar ekleyelim", "Hepsi eklensin")
+    "jacaranda_wood": ("Jakaranda", "Jakaranda Odunu", "Jakarandanın canlı mor, parlak odunu.", 3,
+                       [(66, 26, 118), (104, 46, 172), (146, 82, 216), (190, 136, 246)]),
+    "lilac_wood": ("Leylak", "Leylak Odunu", "Leylağın açık lila, hoş kokulu odunu.", 3,
+                   [(138, 112, 178), (176, 150, 214), (208, 186, 238), (236, 222, 254)]),
+    "bougain_wood": ("Begonvil", "Begonvil Odunu", "Begonvilin fuşya renkli, kıvrık odunu.", 3,
+                     [(122, 8, 86), (182, 22, 128), (226, 60, 170), (250, 132, 212)]),
+    "eucalyptus_wood": ("Okaliptüs", "Okaliptüs Odunu", "Okaliptüsün turkuaz, ferah kokulu odunu.", 3,
+                        [(10, 116, 130), (26, 164, 176), (76, 206, 210), (158, 240, 236)]),
+    "jade_wood": ("Yeşim", "Yeşim Ağacı Odunu", "Yeşim ağacının taş gibi sert, zümrüt yeşili odunu.", 4,
+                  [(4, 90, 40), (12, 138, 62), (46, 186, 92), (122, 228, 152)]),
+    "night_wood": ("Gece Ağacı", "Gece Ağacı Odunu", "Gece ağacının lacivert odunu.", 4,
+                   [(10, 12, 48), (20, 26, 82), (36, 48, 124), (66, 84, 170)]),
 }
 # bugünkü ağaç -> (kendi odunu, düşen adet). Meşe, Kızıl Akçaağaç ve öteki ağaçlar değişmez.
 OWN_WOOD = {"tree": ("linden_wood", 4), "giant_oak": ("giant_oak_wood", 14), "maple_orange": ("orange_maple_wood", 4),
@@ -50,6 +63,12 @@ NEW_TREES = {
     "ash_tree": ("Kül Ağacı", 7, 900.0, {"ash_wood": 4, "ash": 1}, {"ashlands": 0.016, "volcanic": 0.01}),
     "shroom_tree": ("Mantar Ağacı", 6, 700.0, {"shroom_wood": 4, "mushroom": 1}, {"mushroom_forest": 0.022}),
     "moon_tree": ("Ay Ağacı", 7, 900.0, {"moon_wood": 4, "leaves": 1}, {"luminous_forest": 0.02}),
+    "jacaranda_tree": ("Jakaranda", 6, 700.0, {"jacaranda_wood": 4, "leaves": 1}, {"savanna": 0.012, "blossom_valley": 0.008}),
+    "lilac_tree": ("Leylak", 5, 600.0, {"lilac_wood": 3, "leaves": 1}, {"meadow": 0.008, "blossom_valley": 0.01}),
+    "bougain_tree": ("Begonvil", 6, 650.0, {"bougain_wood": 4, "leaves": 1}, {"coral_shores": 0.012, "red_canyon": 0.01}),
+    "eucalyptus_tree": ("Okaliptüs", 8, 800.0, {"eucalyptus_wood": 5, "leaves": 1}, {"savanna": 0.008, "waterfall_valley": 0.012}),
+    "jade_tree": ("Yeşim Ağacı", 9, 900.0, {"jade_wood": 4, "leaves": 1}, {"tropical_forest": 0.012, "ancient_forest": 0.006}),
+    "night_tree": ("Gece Ağacı", 7, 900.0, {"night_wood": 4, "leaves": 1}, {"starfall_fields": 0.016, "luminous_forest": 0.006}),
 }
 # ağaç -> (fidan eşyası, ad). Her ağaç türünün fidanı var; dev mantarlarda spor.
 SAPLINGS = {
@@ -68,6 +87,9 @@ SAPLINGS = {
     "pale_oak": ("sapling_pale_oak", "Soluk Meşe Fidanı"), "willow_tree": ("sapling_willow", "Söğüt Fidanı"),
     "sequoia": ("sapling_sequoia", "Sekoya Fidanı"), "ash_tree": ("sapling_ash", "Kül Ağacı Fidanı"),
     "shroom_tree": ("sapling_shroom", "Mantar Ağacı Sporu"), "moon_tree": ("sapling_moon", "Ay Ağacı Fidanı"),
+    "jacaranda_tree": ("sapling_jacaranda", "Jakaranda Fidanı"), "lilac_tree": ("sapling_lilac", "Leylak Fidanı"),
+    "bougain_tree": ("sapling_bougain", "Begonvil Fidanı"), "eucalyptus_tree": ("sapling_eucalyptus", "Okaliptüs Fidanı"),
+    "jade_tree": ("sapling_jade", "Yeşim Ağacı Fidanı"), "night_tree": ("sapling_night", "Gece Ağacı Fidanı"),
 }
 FURNITURE = {"table": "%s Masası", "chair": "%s Sandalyesi", "bed": "%s Yatağı", "shelf": "%s Rafı",
              "display_shelf": "%s Sergi Rafı", "pet_bed": "%s Hayvan Yatağı"}

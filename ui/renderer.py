@@ -1086,6 +1086,8 @@ class WorldView(Widget):
             # v1.0.0.3.8: büyük cevherin kendi çizimi olmayan pakette (Klasik vb.) küçük çizim büyütülür
             sc_ = 1.35 if d_.get("big") and self.sprites.tex.get("big_%s_stone" % k) is None else 1.0
             self._put(pool, tex, cx, by + 2, rgba, lift=0, flip=flip, scale=sc_)
+            if k == "beehive":                            # 1.0.0.4.3: arılar uçuşur; bal hazırsa peteği damlar
+                self._draw_hive(pool, obj, cx, by)
             if d_.get("q") or d_.get("out"):              # v1.0.0.3.6 istasyonun kendi üretimi: durum işareti
                 self._draw_station_state(pool, obj, cx, by)
             if k in ("cave_entrance", "mine_entrance"):   # v1.0.0.3.4: giriş uzaktan anlaşılsın (salınan işaret)
@@ -1094,6 +1096,19 @@ class WorldView(Widget):
                 if ic is not None:
                     bob = math.sin(g.play_time * 3.0 + obj["tx"]) * 3
                     pool.draw(ic, cx - 11, top + 4 + bob, 22, 22, (1, 0.92, 0.6, 0.95))
+
+    def _draw_hive(self, pool, obj, cx, by):
+        g, d = self.game, obj.get("data") or {}
+        t = g.play_time
+        if g.season != "winter" and d.get("fl", 2) >= 2:
+            for i in range(3):
+                a = t * (1.6 + i * 0.5) + i * 2.1
+                x, y = cx + math.cos(a) * (15 + i * 4), by + 24 + math.sin(a * 1.7) * 11
+                pool.draw(self.sprites.white, x, y, 4, 3, (1, 0.8, 0.2, 1))
+                pool.draw(self.sprites.white, x + 1, y + 3, 2, 2, (1, 1, 1, 0.75))
+        if d.get("n", 0) > 0:
+            ic = self.sprites.icon("honey")
+            pool.draw(ic, cx - 11, by + 48 + math.sin(t * 3 + obj["tx"]) * 2, 22, 22)
 
     def _draw_body(self, pool, p, f, tex, rgba, by, remote=False):
         """v0.5.0 karakter görünümü: gri tonlu katmanlar seçilen renklerle boyanır."""

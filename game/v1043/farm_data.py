@@ -20,7 +20,7 @@ CROPS43 = {
     "mint": ("Nane", "spice", SPSU, ("temperate", "tropical"), 1.2, (2, 4), .5, 1, 2, 5, ("bush", "4ab870", "8ee8a0")),
     "thyme": ("Kekik", "spice", ALLS, ("temperate", "hot"), 1.3, (2, 4), .5, 1, 0, 5, ("bush", "5a8a5a", "c8a0ec")),
     "basil": ("Fesleğen", "spice", SPSU, ("temperate", "hot", "tropical"), 1.2, (2, 4), .5, 1, 0, 5, ("bush", "2a8a3a", "4ab84a")),
-    "cumin": ("Kimyon", "spice", ("summer",), ("hot", "temperate"), 1.6, (2, 4), 0, 1, 0, 6, ("grain", "7a9a4a", "c89a5a")),
+    "cumin": ("Kimyon", "spice", ("summer",), ("hot", "temperate"), 1.6, (2, 4), 0, 1, 0, 6, ("grain", "b4b45a", "ecc880")),
     "black_pepper": ("Karabiber", "spice", SUAU, ("tropical", "hot"), 2.0, (2, 4), .6, 1, 0, 8, ("stalk", "3a7a3a", "4a3a50")),
     "saffron": ("Safran", "spice", ("autumn",), ("temperate", "hot"), 2.2, (1, 2), 0, 1, 0, 20, ("root", "4a8a4a", "a05ad8")),
 }
@@ -90,18 +90,27 @@ OBJECTS43 = {
     K: ("Mutfak Tezgâhı", "Pişirmeden yapılan yemekler: salata, sandviç, içecek, turşu.", {"wood": 6, "stone": 4, "iron_ingot": 1}, "carpenter"),
     DRY: ("Kurutma Askısı", "Et, balık, meyve ve mantar kurutur. Ateş istemez.", {"wood": 4, "rope": 2}, "carpenter"),
     SMOKE: ("Tütsüleme Dolabı", "Et, balık ve peyniri odun dumanında tütsüler.", {"wood": 8, "clay": 4, "iron_ingot": 1}, "carpenter"),
-    "beehive": ("Arı Kovanı", "Çevresinde çiçek varsa bal ve balmumu verir. Yakındaki ekinler daha hızlı büyür.", {"wood": 8, "beeswax": 1}, "carpenter"),
+    "beehive": ("Arı Kovanı", "Çevresinde çiçek varsa bal ve balmumu verir. Yakındaki ekinler daha hızlı büyür.", {"wood": 8, "honey": 1, "fiber": 4}, "carpenter"),
     "compost_bin": ("Kompost Kutusu", "Çürük yiyecek, yaprak ve bitki artıklarını gübreye çevirir.", {"wood": 6}, "carpenter"),
     "scarecrow": ("Korkuluk", "8 kare çevresinden kuş ve tavşanları uzak tutar.", {"wood": 3, "fiber": 6, "cloth": 1}, "carpenter"),
 }
-# bozulma: grup → gün. Tabloda ve yemeklerde olmayan yiyecekler bozulmaz.
+# bozulma: yaklaşık ömür (oyun günü) → yiyecekler. Listede olmayan yiyecek bozulmaz (bal, reçel, tahıl, turşu, kuru, tütsülü).
 SPOIL = {
-    2: ("raw_meat", "raw_fish", "crab", "shrimp", "octopus", "bowl_milk"),
-    3: ("cooked_fish", "cooked_crab", "grilled_shrimp", "grilled_octopus", "grilled_fish", "berry", "strawberry", "raspberry", "banana",
+    4: ("raw_meat", "raw_fish", "crab", "shrimp", "octopus", "bowl_milk"),
+    6: ("cooked_fish", "cooked_crab", "grilled_shrimp", "grilled_octopus", "grilled_fish", "berry", "strawberry", "raspberry", "banana",
         "tropical_fruit", "mushroom", "sushi", "tropical_salad", "blueberry", "lettuce", "spinach"),
-    4: ("cooked_meat", "vegetable_soup", "mushroom_soup", "porridge", "rice_beans", "omelette", "stir_fry", "desert_wrap", "snow_broth",
+    8: ("cooked_meat", "vegetable_soup", "mushroom_soup", "porridge", "rice_beans", "omelette", "stir_fry", "desert_wrap", "snow_broth",
         "swamp_stew", "ember_skewer", "glowcap_roast", "fish_pie", "cherry", "grape", "winter_berry", "tomato", "cucumber", "glow_mushroom"),
-    6: ("bread", "toast", "croissant", "donut", "cake", "pumpkin_pie", "forest_pie", "egg", "pepper", "eggplant", "peas", "broccoli", "apple",
-        "corn", "roasted_corn", "baked_potato", "melon", "watermelon", "pineapple", "orange", "olive"),
-    12: ("carrot", "potato", "onion", "radish", "beet", "cabbage", "pumpkin", "cheese", "lemon", "beans", "coconut", "garlic", "berry_jam"),
+    12: ("bread", "toast", "croissant", "donut", "cake", "pumpkin_pie", "forest_pie", "egg", "pepper", "eggplant", "peas", "broccoli",
+         "apple", "corn", "roasted_corn", "baked_potato", "melon", "watermelon", "pineapple", "orange", "olive"),
+    20: ("carrot", "potato", "onion", "radish", "beet", "cabbage", "pumpkin", "cheese", "lemon", "beans", "coconut", "garlic"),
 }
+# yabani meyve ağaçları: ağaç → {biyom: oran} (yalnız ilk kez gezilen bölümler)
+TREE_BIOMES = {
+    "apple_tree43": {"green_forest": .003, "meadow": .004, "autumn_forest": .004},
+    "lemon_tree43": {"savanna": .004, "coral_shores": .004},
+    "orange_tree43": {"tropical_forest": .004, "coral_shores": .003, "blossom_valley": .003},
+    "olive_tree43": {"savanna": .004, "red_canyon": .004, "forgotten_ruins": .003},
+}
+TREE_WOOD = "wood"
+HIVE_R, HIVE_DAYS, HIVE_BOOST, SCARE_R, PEST_R = 6, 1.0, 1.25, 8, 9

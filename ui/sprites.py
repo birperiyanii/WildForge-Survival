@@ -562,6 +562,8 @@ class Sprites:
             if spr == "campfire_lit":
                 return self.tex["campfire_lit2" if int(t * 6) % 2 else "campfire_lit"]
             return self.tex.get(spr) or self.tex["rock"]
+        if obj["state"] == "bare" and k.endswith("_tree43"):      # 1.0.0.4.3: meyvesi toplanmış ağaç
+            return self.tex.get(k + "_bare") or self.tex[k]
         if k == "dig_site":                          # v0.5.0: kazıldıkça derinleşir
             lv = obj["data"].get("layer", 0)
             return self.tex["dig_site_%d" % min(2, lv)] if lv else self.tex["dig_site"]

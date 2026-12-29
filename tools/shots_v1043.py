@@ -326,6 +326,67 @@ def _takvim(s):
     yield ("tak_90", c, 0.9)
 
 
+@scene("ciftlik")
+def _ciftlik(s):
+    gs = s.game_screen
+
+    def a():
+        s.set_setting("ui_theme37", os.environ.get("WF_THEME", "liquid"))
+        s.world("infinite", seed=12345)
+    yield (None, a, 2.0)
+
+    def b():
+        from game.biomes import GRASS
+        from game.v1043 import farm_data as FD
+        g = gs.game
+        g.time = 0.45
+        g.day = 20
+        w = g.world
+        px, py = int(g.player.x // 32), int(g.player.y // 32)
+        clear(g, 13, GRASS)
+        ks = list(FD.CROPS43)
+        for i, k in enumerate(ks):
+            x, y = px - 5 + i % 10, py - 2 - (i // 10) * 2 + 0
+            f = w.place("farmland", x, y)
+            f["data"].update({"soil": GRASS, "crop": k, "g": 1.0, "w": 9e9, "f": 0, "sick": False, "t": g.play_time})
+        for i, k in enumerate(FD.FRUIT_TREES):
+            w.place(k, px - 5 + i * 3, py + 3)
+        for i, k in enumerate(("kitchen_bench", "drying_rack", "smoker", "beehive", "compost_bin", "scarecrow")):
+            o = w.place(k, px + 6 + (i % 3) * 2, py - 1 + (i // 3) * 2)
+            if k == "beehive":
+                o["data"].update({"n": 2, "fl": 5, "ft": g.play_time})
+        for i, k in enumerate(("bloom_deer", "ember_bird", "mist_fox", "night_owl")):
+            an = g.animals.spawn_at(k, px - 4 + i * 2, py + 1, 0)
+            if an:
+                an.age = "adult"
+                an.sleep = False
+        g.world.set_tile(px + 5, py + 3, GRASS)
+        for i, k in enumerate(FD.SPICE):
+            w.place("flower_pot" if i % 2 else "flower_red", px + 5 + i, py + 2) if False else None
+    yield ("cif_dunya", b, 0.35)
+
+    def c():
+        g = gs.game
+        g.dev_station = None
+        px, py = int(g.player.x // 32), int(g.player.y // 32)
+        for k in ("kitchen_bench",):
+            o = g.world.obj_at(px, py + 1)
+            if o:
+                g.world.remove_object(o)
+            o = g.world.place(k, px, py + 1)
+            for iid in ("tomato", "cucumber", "onion", "pepper", "lettuce", "bread", "honey"):
+                g.inventory.add(iid, 4)
+            g.player.dir = "up"
+            g._interact_object(o)
+    yield ("cif_mutfak", c, 1.0)
+
+    def d():
+        if gs.panel:
+            gs.panel.dismiss()
+        gs._open_bag()
+    yield ("cif_canta", d, 1.0)
+
+
 @scene("uzunad")
 def _uzunad(s):
     gs = s.game_screen

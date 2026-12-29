@@ -201,6 +201,34 @@ def sapling(kind):
     return edge(o)
 
 
+HEAD = ("lettuce", "cabbage", "spinach", "broccoli", "pineapple", "sunflower", "mint", "thyme", "basil", "saffron", "cucumber", "black_pepper")
+ROOT = ("radish", "beet", "garlic")
+
+
+def ripe(k, base):
+    """Olgun ekin: ürünün kendisi tarlada; köklülerin altı toprağa gömülü."""
+    ic = art(ICON[k])
+    ic = ic.crop(ic.getbbox())
+    o = Image.new("RGBA", (16, 20))
+    if k in ("cucumber", "black_pepper", "garlic"):
+        o.alpha_composite(base, (0, 20 - base.height))
+    if k in ROOT:
+        ic = ic.crop((0, 0, ic.width, ic.height - 4))
+    if k in ("cucumber", "black_pepper"):
+        ic = ic.resize((max(1, ic.width * 3 // 4), max(1, ic.height * 3 // 4)), Image.NEAREST)
+    if k == "sunflower":
+        for y in range(10, 19):
+            o.putpixel((7, y), h("4a8a34"))
+            o.putpixel((8, y), h("2e6428"))
+        for x, y in ((5, 14), (6, 15), (9, 13), (10, 12), (9, 16)):
+            o.putpixel((x, y), h("5ca840"))
+        ic = ic.crop((0, 0, ic.width, ic.height - 2))
+        o.alpha_composite(ic, ((16 - ic.width) // 2, 1))
+        return o
+    o.alpha_composite(ic, ((16 - ic.width) // 2, 19 - ic.height))
+    return o
+
+
 def save(im, name, world=False):
     im.save(os.path.join(SPR, name + ".png"))
     if world:
@@ -216,7 +244,7 @@ def make():
     for k, v in FD.CROPS43.items():
         V.CROP_LOOK[k] = v[10]
         for st in range(4):
-            save(V.crop(k, st).img, "crop_%s_%d" % (k, st))
+            save(ripe(k, V.crop(k, 2).img) if st == 3 and k in HEAD + ROOT else V.crop(k, st).img, "crop_%s_%d" % (k, st))
         save(seed_icon(v[10][2]), "icon_seed_" + k)
         ids.append("seed_" + k)
     for k, (w, hh, rows) in OBJ.items():

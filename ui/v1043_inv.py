@@ -487,6 +487,9 @@ class DetailCard(DesignPanel):
         q = ["×%d" % s[1]] if s[1] > 1 else []
         self.sub.text = " · ".join([CATEGORY_NAMES.get(d["cat"], "")] + q)
         rows = ["[color=f5dc9e]%s:[/color] [b]%s[/b]" % (nm, txt) for _k, nm, _v, txt, _u in stats_of(s)]
+        from game.v1043.farm43 import shelf, on
+        if shelf(s[0]) and on(self.screen.game, "t_spoil"):
+            rows.append("[color=f5dc9e]Bozulma:[/color] [b]yaklaşık %d günde, sandıkta 2 kat geç[/b]" % shelf(s[0]))
         self.desc.text = d.get("desc", "") + ("\n\n" + "\n".join(rows[:7]) if rows else "")
         self.b_del.text = "Emin misin?" if self.bag.confirm_del else "Sil"
         self.b_use.text = "Aç" if S.is_bag(s[0]) else "Kullan"

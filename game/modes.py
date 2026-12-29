@@ -336,8 +336,8 @@ V1042 = (
     ("t_magic", "Büyücülük", ONOFF, "on"),
     ("t_vehicles", "Araçlar", ONOFF, "on"),
     ("t_mappos", "Haritada konumum", ONOFF, "on"),
-    ("t_spoil", "Yemek bozulması (1.0.0.4.3)", ONOFF, "on"),
-    ("t_pests", "Ekin zararlıları (1.0.0.4.3)", ONOFF, "on"),
+    ("t_spoil", "Yemek bozulması", ONOFF, "on"),
+    ("t_pests", "Ekin zararlıları", ONOFF, "on"),
 )
 T42 = tuple(o[0] for o in V1042)
 

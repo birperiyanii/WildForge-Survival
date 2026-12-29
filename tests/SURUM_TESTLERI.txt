@@ -1,0 +1,4 @@
+# 1.0.0.4.3: GitHub derlemesinde yalnız bu dosyadaki testler koşar (kullanıcı kuralı). 1.0.0.4.5'te tam paket döner.
+# İkon listesi
+tests.test_v1037_ui
+# Bu sürümün testleri

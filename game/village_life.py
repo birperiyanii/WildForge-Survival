@@ -558,6 +558,8 @@ class VillageMixin:
                 text += "\n" + nl
             from .seasonal_life import winter_fest_gift              # v0.5.0 PDF: Kış Şenliği hediyesi
             wg = winter_fest_gift(self, npc) if d["met"] and npc.state != "sleep" else None
+            from .v1043.calendar43 import greeting
+            wg = wg or (greeting(self, npc) if npc.state != "sleep" else None)
             if wg:
                 text += "\n[color=a8d8ff]" + wg + "[/color]"
             if not d["met"]:

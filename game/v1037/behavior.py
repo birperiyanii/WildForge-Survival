@@ -119,7 +119,7 @@ class BehaviorMixin:
             self.health.cold_exposure += 45
             self.msg("Soğuktan uyandın! Çatılı, kapalı bir barınakta daha iyi uyursun.", 4)
         else:
-            self.msg("Uyudun. Gün %d sabahı." % self.day, 3)
+            self.msg("Uyudun. %s sabahı." % self.date_text(), 3)
         self.sound("open")
 
     # ------------------------------------------------------------------ 8. Yaratıcı: hayatta kalma

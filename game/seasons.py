@@ -1,6 +1,6 @@
 """v0.5.0 mevsimler, hava olayları ve dünya etkinlikleri (Game'e SeasonMixin olarak eklenir).
 
-- Dört mevsim: İlkbahar, Yaz, Sonbahar, Kış. Her mevsim SEASON_DAYS oyun günü (varsayılan 5 gün = 1 saat).
+- Dört mevsim: İlkbahar, Yaz, Sonbahar, Kış. Her mevsim SEASON_DAYS oyun günü (varsayılan 15 gün; 1.0.0.4.3).
 - Biyomun iklim sınıfı mevsim etkisini belirler: çöl kışın karla kaplanmaz, tropikal orman soğuk biyom gibi davranmaz.
 - Günlük hava olayı (seed + gün ile deterministik): fırtına, kar, sis, sıcak/soğuk hava dalgası, kuraklık,
   kum fırtınası, kül yağmuru, spor bulutu. Yağmur v0.0.5'teki sistemle (health.weather_rain) birleşir.
@@ -9,7 +9,7 @@
 
 import zlib
 
-SEASON_DAYS = 5
+SEASON_DAYS = 15          # 1.0.0.4.3: çalışan dünyanın mevsim uzunluğu (15 ya da 90; game/v1043/calendar43.py ayarlar)
 SEASONS = ("spring", "summer", "autumn", "winter")
 SEASON_NAMES = {"spring": "İlkbahar", "summer": "Yaz", "autumn": "Sonbahar", "winter": "Kış"}
 # biyom -> iklim sınıfı
@@ -89,8 +89,8 @@ def _h(*parts):
     return zlib.crc32(repr(parts).encode()) & 0xFFFFFFFF
 
 
-def season_of_day(day):
-    return SEASONS[((max(1, day) - 1) // SEASON_DAYS) % 4]
+def season_of_day(day, n=None):
+    return SEASONS[((max(1, day) - 1) // (n or SEASON_DAYS)) % 4]
 
 
 def climate_of(biome):

@@ -187,6 +187,7 @@ V060 = (
 V100 = (
     ("start_season", "Başlangıç mevsimi", (("spring", "İlkbahar"), ("summer", "Yaz"), ("autumn", "Sonbahar"),
                                            ("winter", "Kış")), "spring"),
+    ("season_len", "Mevsim uzunluğu", (("15", "15 gün"), ("90", "90 gün")), "15"),      # 1.0.0.4.3 takvim
     ("map_reveal", "Başlangıç haritası", (("off", "Kapalı"), ("near", "Çevre açık"), ("wide", "Geniş alan açık")),
      "off"),
     ("ore_amount", "Maden bolluğu", LMH, "normal"),
@@ -225,7 +226,7 @@ MULTI_KEYS = ("start_biomes",)          # birden çok değer seçilebilen ayarla
 CATEGORIES = (
     ("basic", "Temel", ("difficulty", "needs_rate", "hunger_rate", "thirst_rate", "resources", "start_kit",
                         "start_coins", "start_time", "start_season", "map_reveal")),
-    ("rules", "Dünya Kuralları", ("creatures", "weather_freq", "seasons", "world_events", "day_cycle",
+    ("rules", "Dünya Kuralları", ("creatures", "weather_freq", "seasons", "season_len", "world_events", "day_cycle",
                                    "time_speed", "nights", "bosses", "hostile_opt", "needs_opt", "tame_speed")),
     ("hard", "Zorluk", ("temp_effects", "hazards", "diseases", "boss_diff")),
     ("game", "Oyun Kuralları", ("fire_spread", "tnt", "mob_loot", "natural_regen", "sleep_skip", "mp_sleep",
@@ -431,8 +432,8 @@ def rules_for(mode, overrides=None):
     r["creature_mult"] = {"low": 0.6, "high": 1.5}.get(o.get("creatures"), 1.0)
     r["weather_mult"] = {"low": 0.5, "high": 1.6}.get(o.get("weather_freq"), 1.0)
     r["seasons"] = o.get("seasons") != "off"
-    from .seasons import SEASON_DAYS                                   # v1.0.0 başlangıç mevsimi
-    r["season_offset"] = SEASON_DAYS * {"summer": 1, "autumn": 2, "winter": 3}.get(o.get("start_season"), 0) + \
+    r["season_days"] = season_len(o)                                   # 1.0.0.4.3: 15 ya da 90 gün
+    r["season_offset"] = r["season_days"] * {"summer": 1, "autumn": 2, "winter": 3}.get(o.get("start_season"), 0) + \
         int(o.get("season_shift", 0) or 0)                             # 1.0.0.4.3: kayıtlı dünyada değiştirilen mevsim
     r["tame_mult"] = {"slow": 0.6, "fast": 1.7}.get(o.get("tame_speed"), 1.0)
     r["day_cycle"] = o.get("day_cycle") != "off"
@@ -537,12 +538,18 @@ SEASON_IDX = {"spring": 0, "summer": 1, "autumn": 2, "winter": 3}
 REVEAL_R = {"near": 4, "wide": 10}
 
 
+def season_len(o):
+    return 90 if str((o or {}).get("season_len", "15")) == "90" else 15
+
+
 def season_now(world):
     """Kayıtlı dünyanın bugünkü mevsimi (dünya özeti: day, options)."""
     from .seasons import season_of_day
-    o = world.get("options") or {}
-    off = rules_for(world.get("mode", "infinite"), o).get("season_offset", 0)
-    return season_of_day((int(world.get("day", 1)) if o.get("seasons") != "off" else 1) + off)
+    from .v1043.calendar43 import convert
+    o = dict(world.get("options") or {})
+    convert(o, int(world.get("day", 1)))
+    r = rules_for(world.get("mode", "infinite"), o)
+    return season_of_day((int(world.get("day", 1)) if o.get("seasons") != "off" else 1) + r["season_offset"], r["season_days"])
 
 
 def apply_now(data, changed):
@@ -554,11 +561,11 @@ def apply_now(data, changed):
     if changed.get("start_coins"):
         o["coins_due"] = int(o.get("coins_due", 0) or 0) + int(changed["start_coins"])
     if changed.get("start_season") in SEASON_IDX:
-        from .seasons import SEASON_DAYS
-        base = SEASON_DAYS * SEASON_IDX.get(o.get("start_season"), 0)
+        n = season_len(o)
+        base = n * SEASON_IDX.get(o.get("start_season"), 0)
         day = int(data.get("day", 1)) if o.get("seasons") != "off" else 1
-        want = SEASON_DAYS * SEASON_IDX[changed["start_season"]]
-        o["season_shift"] = (want - (day - 1) - base) % (SEASON_DAYS * 4)        # o mevsimin ilk günü
+        want = n * SEASON_IDX[changed["start_season"]]
+        o["season_shift"] = (want - (day - 1) - base) % (n * 4)        # o mevsimin ilk günü
     if changed.get("map_reveal") in REVEAL_R:
         o["reveal_due"] = REVEAL_R[changed["map_reveal"]]
     o["start_coins"] = 0

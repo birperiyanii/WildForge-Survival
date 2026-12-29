@@ -88,7 +88,7 @@ def install(Game):
         who = [a for a, _ in rows]
         for a in self.all_actors():
             if a not in who:
-                self.run_as(a, self.msg, "Uyuyanlar geceyi geçirdi. Gün %d sabahı." % self.day, 4)
+                self.run_as(a, self.msg, "Uyuyanlar geceyi geçirdi. %s sabahı." % self.date_text(), 4)
 
     def sleep_tick(self):
         """Yalnız dünyayı işleten cihazda, her adımda."""

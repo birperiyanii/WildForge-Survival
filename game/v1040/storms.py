@@ -107,6 +107,7 @@ def install(Game):
     Game.st40 = st40
 
     def day_weather(self, biome):
+        self.cal_day()                                      # 1.0.0.4.3: bu dünyanın mevsim uzunluğu
         ov = getattr(self, "weather_override", None)
         if ov is not None:
             return ov or None

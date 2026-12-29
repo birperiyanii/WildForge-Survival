@@ -302,6 +302,30 @@ def _sandik(s):
     yield ("san_marangoz", e, 1.2)
 
 
+@scene("takvim")
+def _takvim(s):
+    gs = s.game_screen
+
+    def a():
+        s.set_setting("ui_theme37", os.environ.get("WF_THEME", "liquid"))
+        s.world("infinite", seed=12345)
+    yield (None, a, 2.0)
+
+    def b():
+        from ui.v1043_calendar import CalendarPanel
+        gs.game.day = 13
+        gs.open_panel(CalendarPanel(gs))
+    yield ("tak_15", b, 0.9)
+    yield ("tak_oyun", lambda: gs.panel.dismiss(), 0.7)
+
+    def c():
+        from ui.v1043_calendar import CalendarPanel
+        gs.game.rules["season_days"] = 90
+        gs.game.day = 165
+        gs.open_panel(CalendarPanel(gs))
+    yield ("tak_90", c, 0.9)
+
+
 @scene("tus")
 def _tus(s):
     gs = s.game_screen

@@ -96,9 +96,14 @@ class WorldStore:
         if options is not None:
             from .modes import NOW_KEYS, apply_now
             o = dict(data.get("options") or {})
+            from .v1043.calendar43 import convert, relength
+            day = int(data.get("day", 1))
+            convert(o, day)
+            old_len = o.get("season_len", "15")
             now = {k: v for k, v in (now or {}).items() if k in NOW_KEYS} \
                 if options.get("cheats_on") in ("on", True) else {}
             o.update(options)
+            relength(o, day, old_len)                     # mevsim uzunluğu değişse de bugünkü mevsim sürer
             data["options"] = o
             if now:
                 apply_now(data, now)

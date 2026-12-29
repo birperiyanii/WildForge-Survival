@@ -119,6 +119,7 @@ class GameScreen(Screen):
         self.btn_pause.bind(on_release=lambda *a: self.open_panel(PauseMenu(self)))
         self.top_btns = [self.btn_journal, self.btn_pause]
         self.clock_plate = Plate(size_hint=(None, None))
+        self.clock_plate.bind(on_touch_down=self._clock_tap)       # 1.0.0.4.3: tarih kutusu takvimi açar
         # çok oyunculu: bağlantı göstergesi ve sohbet
         self.mp_plate = IconButton("globe", "", kind="wood", size_hint=(None, None))
         self.mp_plate.lbl.markup = True
@@ -1018,6 +1019,15 @@ class GameScreen(Screen):
         self.view.render()
         self._update_hud()
 
+    def _clock_tap(self, w, touch):
+        if self.edit is not None or self.game is None or self.panel is not None or not w.opacity or \
+                not w.collide_point(*touch.pos):
+            return False
+        from ui.v1043_calendar import CalendarPanel
+        self.app.play("click")
+        self.open_panel(CalendarPanel(self))
+        return True
+
     def _ui_request(self, g):
         """v0.4.0: oyun mantığının istediği pencereler (NPC konuşması, evcil hayvan, köy, ticaret)."""
         kind, arg = g.ui_request
@@ -1393,12 +1403,12 @@ class GameScreen(Screen):
             from game.biomes import GAS_FLOOR
             if g.world.tile_at(int(g.player.x // 32), int(g.player.y // 32)) == GAS_FLOOR:
                 tags.append("[color=b8f070]Zehirli gaz![/color]")
-            head = "%s\n[color=e0c070]%d. Katman[/color] · [color=c8e0a0]%s[/color]" % (g.clock_text(), g.depth,
+            head = "%s · %s\n[color=e0c070]%d. Katman[/color] · [color=c8e0a0]%s[/color]" % (g.date_text(), g.hour_text(), g.depth,
                                                                                           g.biome_name())
         else:
             w_ = g.weather()                     # v0.5.0 mevsim ve hava olayı
-            head = "%s · [color=f0d890]%s[/color]\n[color=c8e0a0]%s[/color]%s%s" % (
-                g.clock_text(), g.season_name, g.biome_name(), " · Gece" if g.is_night() else "",
+            head = "%s · %s · [color=f0d890]%s[/color]\n[color=c8e0a0]%s[/color]%s%s" % (
+                g.date_text(), g.hour_text(), g.season_name, g.biome_name(), " · Gece" if g.is_night() else "",
                 (" · [color=a8d0f0]%s[/color]" % w_["name"]) if w_ else "")
             ev = g.event_id()
             if ev:

@@ -337,7 +337,7 @@ class Game(ActorMixin, CombatV110, CombatMixin, BossMixin, UndergroundMixin, Pet
         if self.time >= 1.0:
             self.time -= 1.0
             self.day += 1
-            self.msg("Yeni bir gün başladı: Gün %d" % self.day)
+            self.msg("Yeni bir gün başladı: %s" % self.date_text())
             if self.day in (2, 3, 5, 7, 10, 15, 20, 30, 50, 100):
                 self.journal_event("%d. güne ulaştın" % self.day)
         p = self.player
@@ -1848,7 +1848,7 @@ class Game(ActorMixin, CombatV110, CombatMixin, BossMixin, UndergroundMixin, Pet
             self.health.cold_exposure += 45
             self.msg("Soğuktan uyandın! Çatılı, kapalı bir barınakta daha iyi uyursun.", 4)
         else:
-            self.msg("Uyudun. Gün %d sabahı." % self.day, 3)
+            self.msg("Uyudun. %s sabahı." % self.date_text(), 3)
         self.sound("open")
 
     def sleep(self, bed):

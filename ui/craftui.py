@@ -28,11 +28,27 @@ CATS = (("all", "Tümü", "list"), ("tool", "Aletler", "pick"), ("weapon", "Sila
 STRUCT = {"wood_floor", "wood_wall", "wood_door", "wood_roof", "wood_fence", "stone_floor", "stone_wall",
           "mech_door", "rail", "rail_stop", "pressure_plate", "spike_trap", "bear_trap", "elevator", "tp_station", "farmland",
           "cargo_platform", "cargo_wagon",
-          "crane", "moss_filter", "reed_filter", "charcoal_filter"}
+          "crane", "moss_filter", "reed_filter", "charcoal_filter", "block_wall", "wood_window", "wood_pillar", "wood_step",
+          "garden_gate", "support_beam", "ladder"}
 CATS_FULL = (("all", "Tümü", "list"), ("tool", "Aletler", "pickaxe"), ("weapon", "Silah", "sword"),
              ("armor", "Zırh", "helmet"), ("accessory", "Aksesuar", "medal"), ("build", "Yapı", "house"),
              ("furniture", "Mobilya", "bed"), ("station", "İstasyon", "anvil"), ("food", "Yiyecek", "food"),
              ("medical", "Şifa", "heart"), ("material", "Malzeme", "leaf"), ("other", "Diğer", "grid4"))
+
+
+# 1.0.0.4.3 Marangoz Tezgâhı: yapı, mobilya, sandık ve araç
+CATS_CARP = (("all", "Tümü", "list"), ("build", "Yapı", "house"), ("furniture", "Mobilya", "bed"),
+             ("chest", "Sandık", "chest"), ("vehicle", "Araç", "ride"))
+
+
+def recipe_cat_carp(r):
+    b = r["out"].partition("__")[0]
+    if b == "chest" or b.endswith("_chest"):
+        return "chest"
+    if b in ("raft", "boat", "minecart", "cargo_wagon", "hand_cart", "cargo_cart", "horse_cart", "caravan_wagon") or \
+            b.startswith("veh_"):
+        return "vehicle"
+    return "build" if b in STRUCT else "furniture"
 
 
 def recipe_cat_full(r):

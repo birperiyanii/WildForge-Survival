@@ -334,7 +334,7 @@ class SlotView(ButtonBehavior, FloatLayout):
         self._dur.size = (w * self._dur_ratio, dp(3))
 
     def set(self, slot, selected=False, highlight=False):
-        from game.items import max_durability
+        from game.items import ITEMS, max_durability
         meta = slot[3] if slot and len(slot) > 3 and isinstance(slot[3], dict) else {}
         rar = meta.get("r", 0)
         if rar >= 1:
@@ -343,7 +343,7 @@ class SlotView(ButtonBehavior, FloatLayout):
             self._rarc.rgba = (c[0], c[1], c[2], 1)
         else:
             self._rarc.a = 0
-        if slot and len(slot) > 2 and max_durability(slot[0]):
+        if slot and len(slot) > 2 and max_durability(slot[0]) and not ITEMS[slot[0]].get("nobar"):
             r = min(1.0, slot[2] / float(meta.get("md") or max_durability(slot[0])))
             self._dur_ratio = r if r > 0 else 1.0
             self._durbgc.a = 0.8
@@ -357,7 +357,8 @@ class SlotView(ButtonBehavior, FloatLayout):
             self.item = slot[0]
             self._icon.texture = self.sprites.icon(slot[0])
             self._iconc.a = 1
-            self.count_lbl.text = str(slot[1]) if slot[1] > 1 else ""
+            self.count_lbl.text = str(slot[1]) if slot[1] > 1 else ("dolu" if slot[0] == "saddle_chest" and any(
+                meta.get("storage") or ()) else "")
         else:
             self.item = None
             self._iconc.a = 0

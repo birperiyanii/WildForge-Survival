@@ -101,12 +101,17 @@ class BasePanel(ModalView):
 
 
 # ---------------------------------------------------------------- üretim
+def _lock43():
+    from ui.v1043_lock import CodePanel
+    return CodePanel
+
+
 class ChestPanel(BasePanel):
     def __init__(self, screen, chest, **kw):
         super().__init__(screen, **kw)
         self.chest = chest
         self.chest_inv = self.game.chest_inventory(chest)
-        self.root_box.add_widget(title_label("Sandık  —  dokunduğun yığın karşı tarafa aktarılır"))
+        self.root_box.add_widget(title_label(ITEMS[chest["kind"]]["name"] + "  —  dokunduğun yığın karşı tarafa aktarılır"))
         body = BoxLayout(spacing=dp(16))
         left = BoxLayout(orientation="vertical")
         left.add_widget(Label(text="Envanterin", size_hint_y=None, height=dp(22), bold=True))
@@ -116,15 +121,25 @@ class ChestPanel(BasePanel):
         self.player_scroll.add_widget(self.pgrid)
         left.add_widget(self.player_scroll)
         right = BoxLayout(orientation="vertical", size_hint_x=0.55)
-        right.add_widget(Label(text="Sandık (12 yuva)", size_hint_y=None, height=dp(22), bold=True))
-        self.cgrid = GridLayout(cols=4, rows=3, spacing=dp(5), size_hint_y=None)
+        right.add_widget(Label(text="Sandık (%d yuva)" % self.chest_inv.size, size_hint_y=None, height=dp(22), bold=True))
+        big = self.chest_inv.size > 12                   # 1.0.0.4.3: 27 yuvalık özel sandıklar
+        if big:
+            right.size_hint_x = 0.78
+        self.cgrid = GridLayout(cols=7 if big else 4, spacing=dp(5), size_hint_y=None)
         self.cgrid.bind(minimum_height=self.cgrid.setter("height"))
         right.add_widget(self.cgrid)
         right.add_widget(Widget())
         body.add_widget(left)
         body.add_widget(right)
         self.root_box.add_widget(body)
-        self.root_box.add_widget(self.close_row())
+        extra = ()
+        if chest["kind"] == "lock_chest":
+            from game.v1043.chests43 import is_owner
+            if is_owner(self.game, chest):
+                b = flat_button("Şifreyi değiştir", style="wood")
+                b.bind(on_release=lambda *a: screen.open_over(_lock43()(screen, chest["id"], "set")))
+                extra = (Widget(), b, Widget())
+        self.root_box.add_widget(self.close_row(extra))
         self.pslots, self.cslots = [], []
         for i in range(self.game.inventory.size):
             s = SlotView(screen.sprites, index=i, size_hint_y=None, height=dp(58))
@@ -132,7 +147,7 @@ class ChestPanel(BasePanel):
             self.pgrid.add_widget(s)
             self.pslots.append(s)
         for i in range(self.chest_inv.size):
-            s = SlotView(screen.sprites, index=i, size_hint_y=None, height=dp(68))
+            s = SlotView(screen.sprites, index=i, size_hint_y=None, height=dp(54 if big else 68))
             s.bind(on_release=self._to_player)
             self.cgrid.add_widget(s)
             self.cslots.append(s)
@@ -144,6 +159,10 @@ class ChestPanel(BasePanel):
         self.game.open_chest = None
 
     def _to_chest(self, s):
+        from game.v1043.chests43 import accepts
+        if not accepts(self.chest["kind"], self.game.inventory.slots[s.index]):
+            self.game.msg("Heybe Sandığı'nın içine Heybe Sandığı konmaz.", 1.8)
+            return
         if self.game.inventory.transfer_slot_to(s.index, self.chest_inv) == 0 and self.game.inventory.slots[s.index]:
             self.game.msg("Sandık dolu.", 1.5)
         self._save()

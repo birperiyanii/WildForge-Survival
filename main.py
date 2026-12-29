@@ -1025,6 +1025,10 @@ class GameScreen(Screen):
         from ui.v1037 import ui_request as _ui1037          # v1.0.0.3.7 yerleşim / topluluk pencereleri
         if _ui1037(self, kind, arg):
             return
+        if kind == "lock43":                                # 1.0.0.4.3 Kilit Sandığı şifresi
+            from ui.v1043_lock import CodePanel
+            self.open_panel(CodePanel(self, arg[0], arg[1]))
+            return
         if kind == "sefer":                                 # 1.0.0.4.2 Sefer Modu pencereleri
             from ui.v1042_sefer import request as _sf42
             _sf42(self, arg)

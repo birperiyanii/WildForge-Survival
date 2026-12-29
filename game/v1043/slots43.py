@@ -82,6 +82,11 @@ def is_bag(it):
     return bool(ITEMS.get(it, {}).get("bag_slots"))
 
 
+def no_bag(it):
+    """Keseye konmayanlar: başka kese ve içi eşya dolu gezebilen Heybe Sandığı."""
+    return is_bag(it) or it == "saddle_chest"
+
+
 def bag_slot(g, ref):
     """ref -1: kuşanılmış kese; 0 ve üstü: envanterin o yuvasındaki kese."""
     s = g.equipment.get("bag") if ref < 0 else (g.inventory.slots[ref] if ref < g.inventory.size else None)
@@ -125,8 +130,8 @@ def _bag43(g, ref, op, sa, i, sb=0, j=0, n=None):
         return gather(a, i) > 0
     if op == "give":
         b = box[0 if sa else 1]
-        if b is bag and is_bag(a.slots[i][0]):
-            g.msg("Kesenin içine kese konmaz.", 1.8)
+        if b is bag and no_bag(a.slots[i][0]):
+            g.msg("Kesenin içine %s konmaz." % ("kese" if is_bag(a.slots[i][0]) else "Heybe Sandığı"), 1.8)
             return False
         ok = a.transfer_slot_to(i, b) > 0
         if not ok:
@@ -135,7 +140,7 @@ def _bag43(g, ref, op, sa, i, sb=0, j=0, n=None):
     if b is g.inventory and j == ref:
         return False
     for q, dst in ((a.slots[i], b), (b.slots[j], a)):
-        if dst is bag and q and is_bag(q[0]):
-            g.msg("Kesenin içine kese konmaz.", 1.8)
+        if dst is bag and q and no_bag(q[0]):
+            g.msg("Kesenin içine %s konmaz." % ("kese" if is_bag(q[0]) else "Heybe Sandığı"), 1.8)
             return False
     return move(a, i, b, j, n)

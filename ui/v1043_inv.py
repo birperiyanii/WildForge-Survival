@@ -568,7 +568,24 @@ def _chest_groups(self):
     def save(inv):
         self._save()
         self.game.open_chest = self.chest
-    return (bag_group(self, self.pslots), Group(self, self.cslots, lambda: self.chest_inv, save))
+    return (bag_group(self, self.pslots), ChestGroup(self, self.cslots, lambda: self.chest_inv, save))
+
+
+class ChestGroup(Group):
+    """Heybe Sandığı kendi türünü içine almaz."""
+
+    def _bad(self, s):
+        from game.v1043.chests43 import accepts
+        if accepts(self.panel.chest["kind"], s):
+            return False
+        self.panel.game.msg("Heybe Sandığı'nın içine Heybe Sandığı konmaz.", 1.8)
+        return True
+
+    def put(self, src, i, j, n):
+        return False if src is not self and self._bad(src.slot(i)) else None
+
+    def take(self, i, dst, j, n):
+        return False if dst is not self and self._bad(dst.slot(j)) else None
 
 
 def _pet_groups(self):

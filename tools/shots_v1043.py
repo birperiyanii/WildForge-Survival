@@ -257,6 +257,51 @@ def _mz(s):
     yield ("mz_bitti", lambda: gs.planbar43._go(), 0.7)
 
 
+@scene("sandik")
+def _sandik(s):
+    gs = s.game_screen
+
+    def a():
+        s.set_setting("ui_theme37", os.environ.get("WF_THEME", "liquid"))
+        s.world("infinite", seed=12345)
+    yield (None, a, 2.0)
+
+    def b():
+        g = gs.game
+        w, (x, y) = g.world, g.front_tile()
+        clear(g)
+        for i, k in enumerate(("bond_chest", "saddle_chest", "lock_chest", "carpenter", "chest")):
+            w.place(k, x - 2 + i, y - 1)
+        s.o = {w.obj_at(x - 2 + i, y - 1)["kind"]: w.obj_at(x - 2 + i, y - 1) for i in range(5)}
+        for k, n in (("bread", 9), ("iron_ingot", 20), ("rope", 12), ("saddle_chest", 1)):
+            g.inventory.add(k, n)
+        o = s.o["saddle_chest"]
+        o["data"]["items"][:3] = [["bread", 5], ["iron_ingot", 12], ["amethyst", 4]]
+        g.messages.clear()
+    yield ("san_dunya", b, 0.8)
+
+    def c(k):
+        gs.game.open_chest = s.o[k]
+    yield ("san_heybe", lambda: c("saddle_chest"), 0.9)
+    yield (None, lambda: (gs.panel.dismiss() if gs.panel else None, gs.game._demolish(s.o["saddle_chest"])), 0.6)
+    yield (None, lambda: gs._open_bag(), 0.9)
+    yield ("san_env", lambda: None, 0.2)
+    yield (None, lambda: gs.panel.dismiss(), 0.5)
+    yield ("san_sifre", lambda: setattr(gs.game, "ui_request", ("lock43", [s.o["lock_chest"]["id"], "set"])), 0.9)
+
+    def d():
+        for q in "4712":
+            gs.panel._digit(q)
+        gs.panel._ok()
+    yield (None, d, 0.6)
+    yield ("san_kilit", lambda: c("lock_chest"), 0.9)
+    yield (None, lambda: gs.panel.dismiss(), 0.5)
+
+    def e():
+        gs.game.open_craft = "carpenter"
+    yield ("san_marangoz", e, 1.2)
+
+
 @scene("tus")
 def _tus(s):
     gs = s.game_screen

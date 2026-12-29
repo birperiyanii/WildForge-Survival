@@ -11,7 +11,7 @@ from kivy.uix.image import Image
 
 from game.items import ITEMS
 from game.recipes import STATIONS
-from .craftui import CraftBrowser, CATS_FULL, refresh_input, recipe_cat_full
+from .craftui import CraftBrowser, CATS_FULL, CATS_CARP, refresh_input, recipe_cat_full, recipe_cat_carp
 from .pause import RefPanel, Box, PButton, Deco, text_label, GOLD, CREAM
 
 
@@ -38,6 +38,8 @@ class CraftPanel(RefPanel):
             self.queue_len = lambda: len(g.station_queue(o))
             have = {recipe_cat_full(r) for r in g.recipes if g.station_accepts(o, r)}
             cats = tuple(c for c in CATS_FULL if c[0] == "all" or c[0] in have)
+        if self.station == "carpenter":
+            cats = CATS_CARP
         put(Box("ui_pause_frame", border=18, disp=16), (0, 0, 1170, 707))
         HT = self.HEADER_TABS
         if HT:
@@ -72,6 +74,8 @@ class CraftPanel(RefPanel):
                            halign="left", bold=False), (392, 48, 700, 26), 15)
         b = CraftBrowser(self, station=self.station, cats=cats)
         self.browser = b
+        if cats is CATS_CARP:
+            b.cat_fn = recipe_cat_carp
         for w in (b._tabs, b._lbox, b._dbox, b.search):
             if w.parent is not None:
                 w.parent.remove_widget(w)

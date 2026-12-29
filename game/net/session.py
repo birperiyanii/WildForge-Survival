@@ -1147,6 +1147,8 @@ class HostSession(AdminHost):
             if not perms["chest"]:
                 g.msg("Host sandık iznini kapattı.", 2)
                 return False
+            if k == "bond_chest":                                    # 1.0.0.4.3: herkes kendi deposunu açar
+                return True
             for a in [g.host_actor] + list(g.guests.values()):       # 1.0.0.4: öteki oyuncuların hepsi
                 other = g.actor_state(a, "open_chest") if a is not g._cur_actor else None
                 if other is not None and other.get("id") == o["id"]:

@@ -140,8 +140,7 @@ class EquipmentWindow(BasePanel):
         scr = self.screen
         if getattr(self, "under43", None) is not None:
             return self.dismiss()
-        self.dismiss()
-        Clock.schedule_once(lambda dt: scr.open_panel(InventoryPanel(scr)), 0.05)
+        scr.open_panel(InventoryPanel(scr))
 
     def _tap(self, k):
         u = getattr(self, "under43", None)                 # 1.0.0.4.3: envanterde seçili eşya bu yuvaya kuşanılır

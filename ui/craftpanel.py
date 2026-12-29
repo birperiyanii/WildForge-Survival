@@ -347,7 +347,6 @@ class CraftPanel(RefPanel):
 
     def _forge(self):
         screen, st = self.screen, self.station
-        self.dismiss()
         from .panels3 import ForgePanel
         Clock.schedule_once(lambda dt: screen.open_panel(ForgePanel(screen, st)), 0.05)
 

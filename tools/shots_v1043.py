@@ -257,6 +257,61 @@ def _mz(s):
     yield ("mz_bitti", lambda: gs.planbar43._go(), 0.7)
 
 
+@scene("yigin")
+def _yigin(s):
+    """Pencereler üst üste: alttaki kapanmaz, çarpı ve geri tuşu yalnız üsttekini kapatır."""
+    gs = s.game_screen
+    from kivy.uix.modalview import ModalView
+    from kivy.core.window import Window
+
+    def names():
+        return [type(p).__name__ for p in gs.stack43()]
+
+    def esc():
+        gs._kdown(None, 27, 0, "", [])
+
+    def chk(what, want):
+        n = names()
+        print("OK " if n == want else "HATA", what, n, "" if n == want else want)
+
+    def a():
+        s.set_setting("ui_theme37", os.environ.get("WF_THEME", "liquid"))
+        s.world("infinite", seed=12345)
+        clear(gs.game)
+        gs.game.options["cheats"] = True
+    yield (None, a, 2.0)
+
+    from ui.pause import PauseMenu
+    steps = []
+
+    def do(what, fn, want, shot=None):
+        steps.append((what, fn, want, shot))
+    do("menü", lambda: gs.open_panel(PauseMenu(gs)), ["PauseMenu"])
+    do("günlük", lambda: gs.panel.btn_journal.dispatch("on_release"), ["JournalPanel", "PauseMenu"], "yigin_gunluk")
+    do("geri", esc, ["PauseMenu"], "yigin_menu")
+    do("yetenek", lambda: gs.panel.btn_skills.dispatch("on_release"), ["SkillPanel", "PauseMenu"], "yigin_yetenek")
+    do("geri", esc, ["PauseMenu"])
+    do("topluluk", lambda: gs.panel.btn_community.dispatch("on_release"), ["CommunityPanel", "PauseMenu"])
+    do("geri", esc, ["PauseMenu"])
+    do("hayvan", lambda: gs.panel.btn_pets.dispatch("on_release"), ["PetsPanel", "PauseMenu"])
+    do("geri", esc, ["PauseMenu"])
+    do("hile", lambda: gs.panel._cheats(), ["CheatsPanel", "PauseMenu"])
+    do("geri", esc, ["PauseMenu"])
+    do("ayarlar", lambda: gs.panel.btn_settings.dispatch("on_release"), ["PauseMenu"], "yigin_ayar")
+    do("ayarlar kapandı", esc, ["PauseMenu"])
+    do("oyun", esc, [])
+    do("çanta", gs._open_bag, ["InventoryPanel"])
+    do("üretim", lambda: gs.panel._open_craft(), ["CraftPanel", "InventoryPanel"])
+    do("geri", esc, ["InventoryPanel"])
+    do("ekipman", lambda: gs.panel._open_equipment(), ["EquipmentWindow", "InventoryPanel"])
+    do("envantere dön", lambda: gs.panel._back(), ["InventoryPanel"])
+    do("kutular", lambda: gs.panel._open_kit(), ["KitWindow", "InventoryPanel"])
+    do("hepsi", gs.close_all43, [])
+    for i, (w, fn, want, shot) in enumerate(steps):
+        yield (None, fn, 0.7)
+        yield (shot, lambda w=w, want=want: chk(w, want), 0.3)
+
+
 @scene("kutu")
 def _kutu(s):
     """Alet ve İhtiyaç 6x4, Ekipman ve Ayrıntı: ekranın ortasında."""

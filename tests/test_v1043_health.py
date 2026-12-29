@@ -131,6 +131,28 @@ class HealthTests(unittest.TestCase):
         self.assertEqual(p.max_mana, 200)
         self.assertAlmostEqual(t, 45, delta=1.0)
 
+    def test_mana_ranks(self):
+        """Büyü Kabı 10 kademe x 30 = 500; öteki yetenekler 3 kademe; dolma hep 45 sn; ekler bir kez sayılır."""
+        g = world()
+        p = g.player
+        g._skills()["xp"] = 12.0 * 40 * 40
+        for i in range(12):
+            g.learn_skill("arcane")
+        self.assertEqual((g.skill_rank("arcane"), p.max_mana), (10, 500.0))
+        for i in range(5):
+            g.learn_skill("tough")
+        self.assertEqual(g.skill_rank("tough"), 3)
+        p.mana, t = 0.0, 0.0
+        while p.mana < p.max_mana and t < 90:
+            g._update_survival(0.05)
+            t += 0.05
+        self.assertAlmostEqual(t, 45, delta=1.0)
+        g.v1036_second()
+        g.apply_skills()
+        self.assertEqual(p.max_mana, 500.0)
+        g2 = Game.from_save(json.loads(json.dumps(g.to_save())))
+        self.assertEqual(g2.player.max_mana, 500.0)
+
     def test_run_two_minutes(self):
         """Dolu enerjiyle aralıksız koşu 2 dakika; yorulunca koş/yürü titremez."""
         g = world()

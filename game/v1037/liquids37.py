@@ -516,14 +516,13 @@ class LiquidMixin:
         st = self.__dict__.setdefault("_lq37", {"mana_base": None})
         if "mana" in active:
             if st["mana_base"] is None:
-                st["mana_base"] = p.max_mana
-                p.max_mana = p.max_mana + F.MANA_BONUS
+                st["mana_base"] = 1
+                p.max_mana = self.mana_cap()
             p.mana = min(p.max_mana, getattr(p, "mana", 0.0) + 8.0 * dt)
         elif st["mana_base"] is not None:
-            if abs(p.max_mana - (st["mana_base"] + F.MANA_BONUS)) < 0.01:
-                p.max_mana = st["mana_base"]
-            p.mana = min(p.mana, p.max_mana)
             st["mana_base"] = None
+            p.max_mana = self.mana_cap()
+            p.mana = min(p.mana, p.max_mana)
         if "energy" in active:
             h.stamina = min(100.0, h.stamina + 10.0 * dt)
         if "satiety" in active:

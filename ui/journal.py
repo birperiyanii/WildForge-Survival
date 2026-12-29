@@ -489,11 +489,10 @@ class JournalPanel(RefPanel):
         g = self.game
         show_on_map(g, loc, text.split(": ")[-1])
         scr = self.screen
-        self.dismiss()
 
         def _open(*_a):
             from .panels2 import MapPanel
-            if scr.panel is not None:
+            if scr.panel is not self:
                 return
             mp = MapPanel(scr)
             scr.open_panel(mp)

@@ -530,9 +530,7 @@ class KitWindow(DesignPanel):
             return
         if self.game.do43("kituse43", k) or getattr(self.game, "is_client", False):
             self.sel = None
-            for p in (self, getattr(self, "under43", None)):       # araç kurulurken pencereler kapanır
-                if p is not None:
-                    p.dismiss()
+            self.screen.close_all43()                      # araç kurulurken pencereler kapanır
             return
         self.refresh()
 

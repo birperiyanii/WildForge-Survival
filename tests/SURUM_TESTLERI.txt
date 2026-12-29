@@ -2,3 +2,4 @@
 # İkon listesi
 tests.test_v1037_ui
 # Bu sürümün testleri
+tests.test_v1043_health

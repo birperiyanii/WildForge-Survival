@@ -85,7 +85,6 @@ class CargoPanel(VehiclePanel):
 
     def _floors(self):
         scr, o = self.screen, self.cargo
-        self.dismiss()
         scr.open_panel(CargoLiftPanel(scr, o))
 
     def refresh(self):

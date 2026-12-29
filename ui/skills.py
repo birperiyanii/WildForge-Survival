@@ -3,7 +3,7 @@ from kivy.metrics import dp, sp
 from kivy.uix.boxlayout import BoxLayout
 from kivy.uix.label import Label
 
-from game.skills import BRANCHES, SKILLS, MAX_RANK, xp_for
+from game.skills import BRANCHES, SKILLS, max_rank, xp_for
 from ui.sidepanel import SidePanel, note
 from ui.theme import IconButton, CREAM
 
@@ -31,12 +31,12 @@ class SkillPanel(SidePanel):
             r = g.skill_rank(sid)
             row = BoxLayout(size_hint_y=None, height=dp(66), spacing=dp(10), padding=(dp(6), dp(4)))
             txt = Label(text="[b]%s[/b]  [color=f0c860]%d/%d[/color]\n[size=%d]%s[/size]" % (
-                sk["name"], r, MAX_RANK, int(sp(13)), sk["desc"]), markup=True, color=CREAM, halign="left",
+                sk["name"], r, max_rank(sid), int(sp(13)), sk["desc"]), markup=True, color=CREAM, halign="left",
                 valign="middle")
             txt.bind(size=lambda l, s_: setattr(l, "text_size", s_))
             row.add_widget(txt)
-            can = r < MAX_RANK and g.skill_points() > 0
-            b = IconButton("sparkle", "Öğren" if r < MAX_RANK else "Tamam", kind="green" if can else "wood",
+            can = r < max_rank(sid) and g.skill_points() > 0
+            b = IconButton("sparkle", "Öğren" if r < max_rank(sid) else "Tamam", kind="green" if can else "wood",
                            size_hint_x=None, width=dp(130))
             b.bind(on_release=lambda btn, s_=sid: (g.learn_skill(s_), self.refresh()))
             row.add_widget(b)

@@ -629,7 +629,7 @@ class Game(ActorMixin, CombatV110, CombatMixin, BossMixin, UndergroundMixin, Pet
         p = self.player
         e = self.health.effects
         if getattr(p, "mana", None) is not None and p.mana < p.max_mana:
-            p.mana = min(p.max_mana, p.mana + C.MANA_REGEN * dt)   # v1.0.0.3.4 mana yenilenmesi
+            p.mana = min(p.max_mana, p.mana + self.mana_rate() * dt)   # v1.0.0.3.4 mana yenilenmesi
         if not self.rules["needs"]:
             p.hunger = p.thirst = 100.0   # Barışçıl / Yaratıcı: ihtiyaç baskısı yok
             if p.health < p.max_health:

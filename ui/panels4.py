@@ -51,9 +51,8 @@ def coin_text(game):
 
 
 def swap_panel(panel, factory):
-    """Bu pencereyi kapatıp başka bir pencere aç (aynı dokunuşta)."""
+    """Bu pencerenin üzerine başka bir pencere açar; o zaten alttaysa ona döner (1.0.0.4.3)."""
     screen = panel.screen
-    panel.dismiss()
     Clock.schedule_once(lambda dt: screen.open_panel(factory()), 0)
 
 
@@ -594,7 +593,7 @@ class PetsPanel(BasePanel):
         if g.messages:
             self.msg.text = g.messages[-1][0]
         if g.mount is not None and g.mount != was:      # bindi: pencere kapanır, oyuncu hemen sürebilir
-            self.dismiss()
+            self.screen.close_all43()
             return
         self.refresh()
 

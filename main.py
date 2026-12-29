@@ -608,9 +608,33 @@ class GameScreen(Screen):
             self._ev.cancel()
             self._ev = None
 
+    def stack43(self):
+        """Açık pencereler, üsttekinden alttakine."""
+        out, p = [], self.panel
+        while p is not None and p not in out:
+            out.append(p)
+            p = getattr(p, "under43", None)
+        return out
+
+    def close_all43(self):
+        """Oyuna dönülen işlerde (bineğe binme, araç kurma...) bütün pencereleri kapatır."""
+        for p in self.stack43():
+            p.dismiss()
+
     def open_panel(self, panel):
-        if self.panel is not None or self.game is None:
+        """1.0.0.4.3 (kullanıcı 2026-12-29 22:40): bir pencerenin içinden açılan her pencere onun üzerine açılır, alttaki açık
+        kalır. Aynı pencere zaten alttaysa ona dönülür."""
+        if self.game is None:
             return
+        if self.panel is not None:
+            key = lambda q: (type(q),) + tuple(getattr(q, "_mk43", (0, ()))[1])
+            st = self.stack43()
+            for i, q in enumerate(st):
+                if key(q) == key(panel):
+                    for up in st[:i]:
+                        up.dismiss()
+                    return
+            return self.open_over(panel)
         self.panel = panel
         if isinstance(panel, InventoryPanel) and getattr(self.game, "tutorial", None) is not None:
             self.game.tutorial.flag("bag")

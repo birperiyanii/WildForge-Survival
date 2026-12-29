@@ -8,7 +8,7 @@ BRANCHES = (("survival", "Hayatta Kalma", "heart"), ("gather", "Toplama", "picka
 SKILLS = {
     "hardy": {"b": "survival", "name": "Dayanıklı Beden", "desc": "Her kademe +10 en yüksek can."},
     "frugal": {"b": "survival", "name": "Tutumlu", "desc": "Her kademe açlık ve susuzluk %8 daha yavaş."},
-    "arcane": {"b": "survival", "name": "Büyü Kabı", "desc": "Her kademe +20 en yüksek mana."},
+    "arcane": {"b": "survival", "name": "Büyü Kabı", "desc": "Her kademe +30 en yüksek mana."},
     "lumber": {"b": "gather", "name": "Oduncu", "desc": "Her kademe baltayla +1 kesme gücü."},
     "miner": {"b": "gather", "name": "Madenci", "desc": "Her kademe kazmayla +1 kazma gücü."},
     "forager": {"b": "gather", "name": "Toplayıcı", "desc": "Her kademe %10 fazladan ürün şansı."},
@@ -17,6 +17,12 @@ SKILLS = {
     "tough": {"b": "combat", "name": "Zırhlı Ten", "desc": "Her kademe +1 savunma."},
 }
 MAX_RANK = 3
+RANKS = {"arcane": 10}                  # 1.0.0.4.3 (kullanıcı): Büyü Kabı 10 kademe, tamamı 500 mana
+
+
+def max_rank(sid):
+    return RANKS.get(sid, MAX_RANK)
+
 XP_FROM = {"crafted": 2, "kills": 4, "gathered": 1, "mined": 2, "dishes": 2, "fish": 3}
 
 
@@ -55,13 +61,34 @@ class SkillMixin:
                 self.fx("wings", p.x, p.y + 6, 1.8)
 
     def learn_skill(self, sid):
-        if sid not in SKILLS or self.skill_rank(sid) >= MAX_RANK or self.skill_points() <= 0:
+        if sid not in SKILLS or self.skill_rank(sid) >= max_rank(sid) or self.skill_points() <= 0:
             return False
         d = self._skills()
         d["ranks"][sid] = self.skill_rank(sid) + 1
         self.apply_skills()
-        self.msg("%s öğrenildi (%d/%d)." % (SKILLS[sid]["name"], self.skill_rank(sid), MAX_RANK), 2)
+        self.msg("%s öğrenildi (%d/%d)." % (SKILLS[sid]["name"], self.skill_rank(sid), max_rank(sid)), 2)
         return True
+
+    def mana_base(self):
+        """1.0.0.4.3: 200 + Büyü Kabı (10 x 30)."""
+        return C.MANA_BASE + C.MANA_RANK * self.skill_rank("arcane")
+
+    def mana_cap(self):
+        """En yüksek mananın tek hesabı: temel, ekipman, rün ve içinde durulan mor sıvı."""
+        n = self.mana_base()
+        if hasattr(self, "equipment"):
+            try:
+                n += self.stat("max_mana") + self.stat("mana_max")
+            except AttributeError:                           # kurulum sürüyor
+                pass
+        for k in ("_fl", "_lq37"):
+            if (self.__dict__.get(k) or {}).get("mana_base") is not None:
+                n += 50.0
+        return n
+
+    def mana_rate(self):
+        """Saniyede dolan mana: temel mana 45 saniyede dolar."""
+        return self.mana_base() / C.MANA_FILL
 
     def apply_skills(self):
         p = self.player
@@ -69,7 +96,7 @@ class SkillMixin:
             return
         gear = hasattr(self, "equipment")                    # v1.0.0.3.6 ekipman katkısı (kurulum bitince)
         p.max_health = 100.0 + 10.0 * self.skill_rank("hardy") + (self.stat("max_health") if gear else 0.0)
-        p.max_mana = C.MANA_BASE + 20.0 * self.skill_rank("arcane") + (self.stat("max_mana") if gear else 0.0)
+        p.max_mana = self.mana_cap()
         p.health = min(p.health, p.max_health)
         p.mana = min(getattr(p, "mana", p.max_mana), p.max_mana)
 
@@ -88,6 +115,6 @@ class SkillMixin:
     def skills_load(self, data):
         data = data or {}
         self.skills_state = {"xp": float(data.get("xp", 0.0)),
-                             "ranks": {k: max(0, min(MAX_RANK, int(v))) for k, v in (data.get("ranks") or {}).items()
+                             "ranks": {k: max(0, min(max_rank(k), int(v))) for k, v in (data.get("ranks") or {}).items()
                                        if k in SKILLS}}
         self.apply_skills()

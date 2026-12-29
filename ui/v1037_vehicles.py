@@ -307,7 +307,6 @@ class VehiclePanel(BasePanel):
     def _open_bag(self):
         from .panels import InventoryPanel
         scr = self.screen
-        self.dismiss()
         scr.open_panel(InventoryPanel(scr))
 
     def refresh(self):

@@ -82,7 +82,6 @@ class CheatsPanel(SidePanel):
 
     def _creative_tools(self):
         scr = self.screen
-        self.dismiss()
         if hasattr(scr, "open_creative"):
             from kivy.clock import Clock
             Clock.schedule_once(lambda dt: scr.open_creative("tools"), 0.05)

@@ -160,14 +160,13 @@ class FluidMixin:
         # --- mor sıvı: geçici ekstra mana (çıkınca geri alınır)
         if grp == "mana":
             if st["mana_base"] is None:
-                st["mana_base"] = p.max_mana
-                p.max_mana = p.max_mana + MANA_BONUS
+                st["mana_base"] = 1
+                p.max_mana = self.mana_cap()
             p.mana = min(p.max_mana, getattr(p, "mana", 0.0) + 30.0 * dt)
         elif st["mana_base"] is not None:
-            if abs(p.max_mana - (st["mana_base"] + MANA_BONUS)) < 0.01:
-                p.max_mana = st["mana_base"]
-            p.mana = min(p.mana, p.max_mana)
             st["mana_base"] = None
+            p.max_mana = self.mana_cap()
+            p.mana = min(p.mana, p.max_mana)
         if grp == "energy":
             h.stamina = min(100.0, h.stamina + 22.0 * dt)
         elif grp == "satiety":

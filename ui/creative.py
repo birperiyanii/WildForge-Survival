@@ -569,7 +569,7 @@ class CreativePanel(ModalView):
         g._cr()["clip"] = None
         if t != "place":
             g._cr()["pick"] = None
-        self.dismiss()
+        self.screen.close_all43()
 
     def _tab_time(self):
         g = self.game

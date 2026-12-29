@@ -416,12 +416,12 @@ class PauseMenu(RefPanel):
                                          ("anvil", "ui.gear_bench", "GearBenchPanel", (L + 52, 164, 42, 34)),
                                          ("book", "ui.spellbook", "SpellBookPanel", (L + LW - 94, 164, 42, 34))):
                 b = put(PButton("wood", icon, "", 10, 24, show_text=False), rect)
-                b.bind(on_release=lambda *a, m=mod, c=cls: self._run(lambda: screen.open_panel(
+                b.bind(on_release=lambda *a, m=mod, c=cls: self._over(lambda: screen.open_panel(
                     getattr(__import__(m, fromlist=[c]), c)(screen))))
                 self.v110_btns[cls] = b
             sk = put(PButton("amber" if pts > 0 else "wood", "sparkle", "Yetenekler", 10, 24, show_text=False),
                      (L + LW - 48, 164, 42, 34))
-            sk.bind(on_release=lambda *a: self._run(lambda: screen.open_panel(__import__(
+            sk.bind(on_release=lambda *a: self._over(lambda: screen.open_panel(__import__(
                 "ui.skills", fromlist=["SkillPanel"]).SkillPanel(screen))))
             self.btn_skills = sk
         p = g.player
@@ -447,17 +447,17 @@ class PauseMenu(RefPanel):
         cw = (LW - 16) / 3.0
         if not client:
             ev = put(PButton("wood", "dog", "Hayvanlar", 19, 28), (L, y, cw, 52))
-            ev.bind(on_release=lambda *a: self._run(later(screen.open_pets)))
+            ev.bind(on_release=lambda *a: self._over(screen.open_pets))
             self.btn_pets = ev
             # v1.0.0.3.7 Topluluk: yerleşimler, ticaret yolları, meslekler ve loncalar
             cm = put(PButton("wood", "house", "Topluluk", 19, 28), (L + cw + 8, y, cw, 52))
-            cm.bind(on_release=lambda *a: self._run(later(lambda: __import__(
+            cm.bind(on_release=lambda *a: self._over(lambda: (__import__(
                 "ui.v1037", fromlist=["open_community"]).open_community(screen))))
             self.btn_community = cm
         # v1.0.0.3.6 (kullanıcı): Günlük duraklatma menüsünde
         jr = put(PButton("wood", "book", "Günlük", 19, 28), (L + 2 * (cw + 8), y, cw, 52) if not client
                  else (L, y, LW, 52))
-        jr.bind(on_release=lambda *a: self._run(later(lambda: screen.open_panel(
+        jr.bind(on_release=lambda *a: self._over(lambda: (screen.open_panel(
             __import__("ui.journal", fromlist=["JournalPanel"]).JournalPanel(screen)))))
         self.btn_journal = jr
         y += 62
@@ -521,13 +521,13 @@ class PauseMenu(RefPanel):
         cont.bind(on_release=lambda *a: self.dismiss())
         self.btn_continue = cont
         real = not client and g.reality_allowed()          # Gerçekliği Değiştir / Hileler: Yaratıcı ya da hile açık
-        grid = [("Ayarlar", "gear2", "wood", lambda *a: self._run(lambda: screen.app.open_settings_panel(screen)),
+        grid = [("Ayarlar", "gear2", "wood", lambda *a: self._over(lambda: screen.app.open_settings_panel(screen)),
                  "btn_settings")]
         # v1.0.0.3.8 (kullanıcı): Gerçeklik ve Hileler yalnız dünya oluşturmada "Hileler aktif" seçildiyse çalışır;
         # yoksa pasif görünür. Market işlev atanana kadar pasif.
         passive = set()
         if not client:
-            grid.append(("Gerçeklik", "globegear", "blue", lambda *a: self._run(lambda: screen.open_panel(
+            grid.append(("Gerçeklik", "globegear", "blue", lambda *a: self._over(lambda: screen.open_panel(
                 __import__("ui.reality", fromlist=["RealityPanel"]).RealityPanel(screen))), "btn_reality"))
             if not real:
                 passive.add("btn_reality")
@@ -538,7 +538,7 @@ class PauseMenu(RefPanel):
                 grid.append(("Son Kaydı Yükle", "reload2", "wood", lambda *a: self._run(screen.load_game), "btn_load"))
             grid.append(("Market", "store", "wood", lambda *a: None, "btn_market"))
             passive.add("btn_market")
-            grid.append(("Hileler", "sparkle", "wood", lambda *a: self._run(later(self._cheats)), "btn_cheats"))
+            grid.append(("Hileler", "sparkle", "wood", lambda *a: self._over(self._cheats), "btn_cheats"))
             if not real:
                 passive.add("btn_cheats")
         # 2 sütunlu ızgara; tek kalan satırın düğmesi tam genişlik (boşluk kalmaz)
@@ -599,6 +599,10 @@ class PauseMenu(RefPanel):
         btn.lbl.color = kind_txt(btn.kind)
         btn._state()
         btn._lay()
+
+    def _over(self, fn):
+        """1.0.0.4.3: pencereyi menünün üzerine açar; menü altta açık kalır."""
+        fn()
 
     def _run(self, fn):
         if fn is not self.dismiss:

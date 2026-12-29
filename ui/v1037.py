@@ -150,8 +150,7 @@ class CommunityPanel(SidePanel):
 
     def _open_settlement(self, sid):
         scr = self.screen
-        self.dismiss()
-        Clock.schedule_once(lambda dt: scr.open_panel(SettlementPanel(scr, sid)), 0.2)
+        scr.open_panel(SettlementPanel(scr, sid))
 
     # ------------------------------------------------------------------ ticaret ağı
     def _t_net(self, add):

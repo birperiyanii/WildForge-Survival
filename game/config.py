@@ -36,7 +36,8 @@ RUN_COST = 85.0 / 120.0       # 1.0.0.4.3 (kullanıcı): dolu enerjiyle 2 dakika
 RUN_AGAIN = 25.0             # yorulunca yeniden koşmak için gereken enerji (sınırda koş/yürü titremesin)
 STAM_REST, STAM_WALK = 12.5, 4.5             # 1.0.0.4.3 (kullanıcı): enerji/sn: dururken 8 sn, yürürken 22 sn'de dolar
 MANA_BASE = 200.0            # 1.0.0.4.3 (kullanıcı): temel mana
-MANA_REGEN = MANA_BASE / 45.0     # mana/sn, 45 sn'de dolar
+MANA_RANK = 30.0             # Büyü Kabı'nın her kademesi (10 kademe: 500)
+MANA_FILL = 45.0             # 0'dan dolması (sn), kademe ne olursa olsun
 HEAL_RATE = 0.7               # 1.0.0.4.3 can/sn (15 sn = 1 kalp)
 HEAL_HUNGER, HEAL_THIRST = 50.0, 30.0      # 1.0.0.4.3 (kullanıcı): can 5 bar açlık ve 3 bar suyun altında yenilenmez
 DRINK_AMOUNT = 25

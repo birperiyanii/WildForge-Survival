@@ -60,11 +60,7 @@ class CombatV110(_Fight, MagicMixin, MasteryMixin):
         p = self.player
         if p is None or not hasattr(self, "equipment"):
             return
-        try:
-            extra = self.stat("mana_max")
-        except AttributeError:
-            return
-        p.max_mana += extra
+        p.max_mana = self.mana_cap()
         p.mana = min(getattr(p, "mana", p.max_mana), p.max_mana)
 
     def _v110_new_guest(self, actor, saved=None):

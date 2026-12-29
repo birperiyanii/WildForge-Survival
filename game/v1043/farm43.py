@@ -245,7 +245,7 @@ def spoil_tick(g):
             it = o["data"].get("items") if isinstance(o.get("data"), dict) else None
             if not isinstance(it, list) or not it:
                 continue
-            if any(s and s[0] == "night_ice" for s in it):         # Gece Buzu olan sandıkta yiyecek bozulmaz
+            if o["kind"] == "icebox43" or any(s and s[0] == "night_ice" for s in it):         # Gece Buzu olan sandıkta yiyecek bozulmaz
                 o["data"]["sp43"] = day
                 continue
             sp = o["data"].get("sp43")

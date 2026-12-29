@@ -387,6 +387,73 @@ def _ciftlik(s):
     yield ("cif_canta", d, 1.0)
 
 
+@scene("mekanizma")
+def _mekanizma(s):
+    gs = s.game_screen
+
+    def a():
+        s.set_setting("ui_theme37", os.environ.get("WF_THEME", "liquid"))
+        s.world("infinite", seed=12345)
+    yield (None, a, 2.0)
+
+    def b():
+        from game.biomes import GRASS, WATER
+        from game.v1043 import mech43 as M
+        g = gs.game
+        g.time = 0.45
+        w = g.world
+        px, py = int(g.player.x // 32), int(g.player.y // 32)
+        clear(g, 13, GRASS)
+        for y in range(py - 13, py + 14):
+            for x in range(px - 13, px + 14):
+                w.set_tile(x, y, GRASS)
+
+        def P(k, x, y, **d):
+            o = w.place(k, px + x, py + y)
+            o["data"].update(d)
+            return o
+        lv, sn, ga = P("lever43", -5, 3), P("day_sensor", -5, 1), P("gate_or", -3, 2)
+        dr, lm, tm, bl = P("blast_door", -1, 3), P("lamp", -1, 1), P("timer43", -5, -1, s=0), P("silver_bell", -3, -1)
+        for q, r in ((lv, ga), (sn, ga), (ga, dr), (ga, lm), (tm, bl)):
+            M.link(g, q, r)
+        M.tap(g, lv)
+        bs, mi = P("beam_sensor", -5, -3, d="right"), P("wall_mirror", -1, -3, d="up")
+        for i in range(4):
+            P("conveyor43", 1 + i, 3, d="right")
+        ch = P("chest", 5, 3)
+        P("mover_arm", 6, 3, d="right")
+        P("icebox43", 7, 3)
+        for i, k in enumerate(("wood", "tomato", "iron_ingot")):
+            w.spawn_drop([k, 5], (px + 1.4 + i) * 32, (py + 3.5) * 32, delay=9)
+        w.set_tile(px + 9, py - 3, WATER)
+        w.set_tile(px + 9, py - 2, WATER)
+        P("water_pump", 8, -3)
+        for i in range(3):
+            P("water_pipe", 5 + i, -3)
+        P("water_pipe", 5, -2)
+        sp = P("sprinkler43", 4, -3)
+        P("water_tap", 5, -1)
+        for i in range(5):
+            f = P("farmland", 2 + i, -4)
+            f["data"].update({"soil": GRASS, "crop": ("cabbage", "pepper", "sunflower", "beet", "lettuce")[i], "g": 1.0, "w": -1, "f": 0,
+                              "sick": False, "t": g.play_time})
+        P("harvester43", 1, -3, cd=9e9)
+        for i in range(5):
+            w.place("rail", px + 1 + i, py + 1)
+        w.place("minecart", px + 1, py + 1)
+        P("rail_boost", 3, 1)
+        P("rail_switch", 5, 1, d="up")
+        P("launch_pad", 1, -1, d="right")
+        for i, k in enumerate(("arrow_launcher", "electric_fence", "poison_trap", "ember_mine")):
+            P(k, -9 + i % 2, 2 - (i // 2) * 2, d="left")
+        for i, k in enumerate(("ruby_stove", "cooler43", "safe43", "star_lantern", "water_filter43", "battery43")):
+            P(k, 7 + i % 2 * 1, 1 - i // 2, on=False) if i < 2 else P(k, -9 + i % 2, -2 - (i // 2) + 1)
+        g.inventory.slots[0] = ["link_tool", 1]
+        g.hotbar_index = 0
+        g.player.dir = "down"
+    yield ("mek_dunya", b, 2.6)
+
+
 @scene("uzunad")
 def _uzunad(s):
     gs = s.game_screen

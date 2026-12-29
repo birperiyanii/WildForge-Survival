@@ -220,7 +220,7 @@ class VehiclePanel(BasePanel):
 
     def _slot(self, i, fn):
         s = SlotView(self.screen.sprites, index=i, size_hint=(None, None))
-        s.bind(on_release=fn)
+        # 1.0.0.4.3 (kullanıcı 22:12: "Yalnız sürükle bırak"): tek dokunuş taşımaz, adını gösterir
         return s
 
     def _fit(self, *a):

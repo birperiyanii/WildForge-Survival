@@ -18,6 +18,10 @@ def main():
     # arı vızıltısı
     write("sfx_bees43", scale(mix(tone(0.5, 212, 228, decay=1.5), mix(scale(tone(0.5, 424, 440, decay=1.5), 0.5),
                                                                     scale(tone(0.5, 236, 220, decay=1.5), 0.6))), 0.3))
+    # mekanizma: kol/düğme tıkırtısı, çan, fırlatma
+    write("click", scale(mix(noise_burst(0.03, lp=0.7, decay=60, seed=93), tone(0.05, 900, 500, decay=50)), 0.5))
+    write("bell", scale(mix(tone(1.1, 880, 878, decay=4), mix(scale(tone(1.0, 2210, 2205, decay=6), 0.4), scale(tone(0.9, 1330, 1328, decay=5), 0.35))), 0.45))
+    write("jump", scale(seq(tone(0.06, 180, 260, decay=6), tone(0.2, 300, 760, decay=8)), 0.5))
 
 
 if __name__ == "__main__":

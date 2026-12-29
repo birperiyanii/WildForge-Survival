@@ -243,6 +243,8 @@ def install(Game):
         # raydaki durak levhaları: üstünden araba geçince yerleri kaybolmasın
         w = self.world
         self.ride["cars"] = []
+        self.ride["trk"] = {"%d:%d" % (o["tx"], o["ty"]): o["id"] for o in w.objects.values()     # 1.0.0.4.3
+                            if o["kind"] in ("rail_boost", "rail_switch")}
         self.ride["stops"] = {"%d:%d" % (o["tx"], o["ty"]): o["id"] for o in w.objects.values() if o["kind"] == "rail_stop"}
         self.player.action_cd = max(self.player.action_cd, 0.35)
         return True
@@ -252,7 +254,7 @@ def install(Game):
         w = self.world
         old = (o["tx"], o["ty"])
         w.move_object(o, x, y)
-        sid = self.ride.get("stops", {}).get("%d:%d" % old)
+        sid = self.ride.get("stops", {}).get("%d:%d" % old) or self.ride.get("trk", {}).get("%d:%d" % old)
         if sid and old != (x, y) and old not in w.tile_obj and sid in w.objects:
             w.tile_obj[old] = sid
 
@@ -359,17 +361,27 @@ def install(Game):
                     self.sound("cart")
         else:
             k = 1.0 - 0.08 * len(cars)                                # yüklü katar biraz ağır gider
+            if r.get("boost", 0) > 0:
+                k *= 2.0
             r["t"] += UP.RIDE_SPEED * k * dt / TILE * self.rail_slope(r)
             while r["t"] >= 1.0 and r["dir"] is not None:
                 r["t"] -= 1.0
                 step(r["dir"])
+                r["boost"] = max(0, r.get("boost", 0) - 1)
+                trk = w.objects.get(r.get("trk", {}).get("%d:%d" % (r["tx"], r["ty"])))
+                turn = None
+                if trk is not None and trk["kind"] == "rail_boost" and (not trk["data"].get("wired") or trk["data"].get("sig")):
+                    r["boost"] = 5
+                    self.sound("cart")
+                elif trk is not None and trk["kind"] == "rail_switch":
+                    turn = {"right": (1, 0), "left": (-1, 0), "up": (0, 1), "down": (0, -1)}[trk["data"].get("d", "right")]
                 back = (-r["dir"][0], -r["dir"][1])
                 opts = self._rail_options(r["tx"], r["ty"], back)
                 if "%d:%d" % (r["tx"], r["ty"]) in r.get("stops", {}) or not opts:
                     r["dir"] = None                                   # durak ya da rayın sonu
                     r["t"] = 0.0
                     break
-                nd = want if want in opts else (r["dir"] if r["dir"] in opts else (opts[0] if len(opts) == 1 else None))
+                nd = turn if turn in opts else want if want in opts else (r["dir"] if r["dir"] in opts else (opts[0] if len(opts) == 1 else None))
                 if nd is None or not clear(nd):                       # kavşak: oyuncu yön seçsin
                     r["dir"] = None
                     r["t"] = 0.0

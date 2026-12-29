@@ -439,7 +439,7 @@ class CombatMixin:
                         if pr.get("kind") == "staff" and hasattr(self, "fx"):
                             self.fx("magic", pr["x"], pr["y"], 1.0)
                         break
-            else:
+            elif pr["owner"] != "mech":                  # 1.0.0.4.3: Ok Fırlatıcı'nın oku oyuncuya değmez
                 for act in self.actors_here():
                     q = self.actor_player(act)
                     if (q.x - pr["x"]) ** 2 + (q.y - pr["y"]) ** 2 < (q.radius + 5) ** 2 and q.health > 0:

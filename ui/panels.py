@@ -111,7 +111,7 @@ class ChestPanel(BasePanel):
         super().__init__(screen, **kw)
         self.chest = chest
         self.chest_inv = self.game.chest_inventory(chest)
-        self.root_box.add_widget(title_label(ITEMS[chest["kind"]]["name"] + "  —  dokunduğun yığın karşı tarafa aktarılır"))
+        self.root_box.add_widget(title_label(ITEMS[chest["kind"]]["name"] + ""))
         body = BoxLayout(spacing=dp(16))
         left = BoxLayout(orientation="vertical")
         left.add_widget(Label(text="Envanterin", size_hint_y=None, height=dp(22), bold=True))
@@ -145,12 +145,10 @@ class ChestPanel(BasePanel):
         self.pslots, self.cslots = [], []
         for i in range(self.game.inventory.size):
             s = SlotView(screen.sprites, index=i, size_hint_y=None, height=dp(58))
-            s.bind(on_release=self._to_chest)
             self.pgrid.add_widget(s)
             self.pslots.append(s)
         for i in range(self.chest_inv.size):
             s = SlotView(screen.sprites, index=i, size_hint_y=None, height=dp(54 if big else 68))
-            s.bind(on_release=self._to_player)
             self.cgrid.add_widget(s)
             self.cslots.append(s)
         self.bind(on_dismiss=lambda *a: self._save())

@@ -356,7 +356,7 @@ def refresh_all(panel):
         p = under(p)
 
 
-def add_name_line(panel, box, hint="Adını görmek için bir eşyaya dokun."):
+def add_name_line(panel, box, hint="Taşımak için sürükle. Adını görmek için dokun."):
     """Pencerenin altına dokunulan eşyanın adını yazan satır (kullanıcı 2026-12-29 21:53: kese, sandık, araç)."""
     lb = Label(text=hint, markup=True, bold=True, font_size=sp(17), size_hint_y=None, height=dp(28), halign="center",
                valign="middle", color=(1, 0.95, 0.82, 1), outline_width=1, outline_color=(0, 0, 0, 1), shorten=True)

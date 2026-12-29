@@ -212,13 +212,14 @@ class TntMixin:
         if not self.rules.get("tnt", True):          # dünya kuralı kapalı: çevre kırılmaz
             return
         from .world import STRUCTURES
+        from .v1043.mech43 import blastproof          # 1.0.0.4.3: Kasa, Patlamaz Kapı ve obsidyen yapılar kırılmaz
         for ty in range(o["ty"] - TNT_R, o["ty"] + TNT_R + 1):
             for tx in range(o["tx"] - TNT_R, o["tx"] + TNT_R + 1):
                 if (tx - o["tx"]) ** 2 + (ty - o["ty"]) ** 2 > TNT_R * TNT_R + 1:
                     continue
                 for getter in (w.obj_at, w.roof_at, w.floor_at):
                     n = getter(tx, ty)
-                    if n is None or n["kind"].startswith("v_"):
+                    if n is None or n["kind"].startswith("v_") or blastproof(n):
                         continue
                     if n["kind"] == "tnt":
                         self.ignite_tnt(n)

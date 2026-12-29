@@ -30,6 +30,9 @@ STRUCT = {"wood_floor", "wood_wall", "wood_door", "wood_roof", "wood_fence", "st
           "cargo_platform", "cargo_wagon",
           "crane", "moss_filter", "reed_filter", "charcoal_filter", "block_wall", "wood_window", "wood_pillar", "wood_step",
           "garden_gate", "support_beam", "ladder"}
+from game.v1043.mech_data import DEV as _MECH43  # noqa: E402
+
+STRUCT |= {k for k, v in _MECH43.items() if v[5]["g"] != "home"} | {"blast_door", "beehive", "scarecrow"}
 CATS_FULL = (("all", "Tümü", "list"), ("tool", "Aletler", "pickaxe"), ("weapon", "Silah", "sword"),
              ("armor", "Zırh", "helmet"), ("accessory", "Aksesuar", "medal"), ("build", "Yapı", "house"),
              ("furniture", "Mobilya", "bed"), ("station", "İstasyon", "anvil"), ("food", "Yiyecek", "food"),

@@ -425,7 +425,7 @@ class Game(ActorMixin, CombatV110, CombatMixin, BossMixin, UndergroundMixin, Pet
         for dy in range(-2, 3):
             for dx in range(-2, 3):
                 o = w.obj_at(ptx + dx, pty + dy)
-                if o and o["kind"] == "mech_door":
+                if o and o["kind"] == "mech_door" and not o["data"].get("wired"):     # 1.0.0.4.3: devreye bağlı kapıyı devre açar
                     if o["data"].get("lock", 0) > 0:
                         o["data"]["lock"] -= 0.1
                     want = "open" if (abs(dx) <= 1 and abs(dy) <= 1 and o["data"].get("lock", 0) <= 0) else "closed"

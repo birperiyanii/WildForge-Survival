@@ -232,7 +232,8 @@ class SeferPanel(SidePanel):
             b.bind(on_release=lambda btn, q=w: self.do(q))
             top.add_widget(b)
         add(top)
-        add(label("Dokunduğun yığın karşı tarafa geçer. Kuşandığın eşyalar yuva saymaz.", 13, CREAM, 20))
+        self.name43 = label("Taşımak için sürükle, adını görmek için dokun. Kuşandığın eşyalar yuva saymaz.", 13, CREAM, 20)
+        add(self.name43)
         two = BoxLayout(spacing=dp(14), size_hint_y=None)
         cols = []
         self.slots = {}
@@ -245,7 +246,6 @@ class SeferPanel(SidePanel):
             for i, s in enumerate(items):
                 w = SlotView(self.screen.sprites, index=i, size_hint_y=None, height=dp(50))
                 w.set(s)
-                w.bind(on_release=lambda b, q=what: self.do(q, "", b.index))
                 gr.add_widget(w)
                 lst.append(w)
             self.slots[what] = lst

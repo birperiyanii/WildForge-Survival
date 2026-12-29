@@ -405,6 +405,11 @@ class WorldView(Widget):
                             drawables.append((ty * TILE + 1, 7, fl))
                     else:
                         fp.draw(sp.tex["rug"], tx * TILE, ty * TILE, TILE, TILE)
+                elif fl and fl["kind"] == "conveyor43":            # 1.0.0.4.3 Yürüyen Bant ve Su Borusu
+                    fp.draw(sp.mech_texture(fl, lt), tx * TILE, ty * TILE, TILE, TILE)
+                elif fl and fl["kind"] == "water_pipe":
+                    from .v1043_mech import pipe_mask
+                    fp.draw(sp.tex["water_pipe_%d" % pipe_mask(w, tx, ty)], tx * TILE, ty * TILE, TILE, TILE)
                 elif fl and fl["kind"].startswith("road_"):           # v1.0.0.3.7 ticaret yolları
                     fp.draw(sp.tex.get(fl["kind"]) or sp.tex["floor_inner"], tx * TILE, ty * TILE, TILE, TILE)
                 elif fl:
@@ -546,6 +551,8 @@ class WorldView(Widget):
                     self._ghost(op, k, tx, ty, ok, 0)
             if getattr(g, "s_place", None):                     # v1.0.0.3.7 yerleşim yapısı önizlemesi
                 self._settle_ghost(op)
+        from .v1043_mech import draw_over as _dm43
+        _dm43(self, op)                                           # 1.0.0.4.3: bağ çizgileri, ışın, su damlaları
         op.end()
 
         # 3) Efektler: yerdeki eşyalar, parçacıklar, yüzen yazılar

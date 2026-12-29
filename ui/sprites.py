@@ -447,6 +447,9 @@ def _hd_names():
     return out
 
 
+from game.v1043.mech_data import DEV as MECH43  # noqa: E402
+
+
 class Sprites:
     def __init__(self, pack="klasik"):
         self.tex = {}
@@ -552,6 +555,18 @@ class Sprites:
             else:
                 self.tex[name] = tex
 
+    def mech_texture(self, obj, t=0.0):
+        k, d = obj["kind"], obj.get("data") or {}
+        T = self.tex
+        if k == "conveyor43":
+            run = not d.get("wired") or d.get("sig")
+            return T["conveyor43_%s_%d" % (d.get("d", "right"), int(t * 7) % 4 if run else 0)]
+        if k == "blast_door":
+            return T["blast_door_open" if obj["state"] == "open" else "blast_door"]
+        n = k + "_" + d.get("d", "right") if (k + "_right") in T else k
+        on = d.get("sig") if k == "electric_fence" else d.get("on")
+        return (T.get(n + "_on") if on else None) or T.get(n) or T["rock"]
+
     def obj_texture(self, obj, t=0.0):
         k = obj["kind"]
         if k.startswith("v_"):                       # v0.4.0 köy yapıları: görsel adı nesne verisinde
@@ -562,6 +577,8 @@ class Sprites:
             if spr == "campfire_lit":
                 return self.tex["campfire_lit2" if int(t * 6) % 2 else "campfire_lit"]
             return self.tex.get(spr) or self.tex["rock"]
+        if k in MECH43:                                   # 1.0.0.4.3 devre parçaları: yön, açık/kapalı
+            return self.mech_texture(obj, t)
         if obj["state"] == "bare" and k.endswith("_tree43"):      # 1.0.0.4.3: meyvesi toplanmış ağaç
             return self.tex.get(k + "_bare") or self.tex[k]
         if k == "dig_site":                          # v0.5.0: kazıldıkça derinleşir

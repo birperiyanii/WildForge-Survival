@@ -103,7 +103,7 @@ PACK_ITEMS = {
                     "desc": "Takılıyken hasar %5 artar, +1 savunma."},
     "big_backpack": {"name": "Büyük Sırt Çantası", "cat": "accessory", "slot": "bag", "stack": 1, "durability": 160,
                      "bag_slots": 36, "rarity": 1, "value": 70,
-                     "desc": "Kuşanıldığında sahibine bağlı 6×6 özel eşya bölmesi açar (Deri Kese 4×6)."},
+                     "desc": "Kuşanıldığında sahibine bağlı 6×6 özel eşya bölmesi açar (Deri Kese gibi envanterden de açılır)."},
     # --- araçlar
     "telescope": {"name": "Dürbün", "cat": "tool", "stack": 1, "durability": 30, "use": "telescope", "value": 40,
                   "desc": "Kullan: çevrendeki geniş bir alanı haritanda açar (yaklaşık 50 karo)."},

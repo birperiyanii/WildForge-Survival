@@ -6,15 +6,18 @@ Kurallar: saf siyah dış hat yok (dış hat parçanın kendi renginin koyu tonu
 üst parlaklık, yumuşak kontrast. Yazı rengi zeminin parlaklığına göre kendiliğinden koyu ya da açık olur.
 Bu dosya Kivy'ye bağlı değildir: doku üreticisi (tools/make_v1037_themes.py) ve oyun aynı renkleri kullanır."""
 
-THEMES = [("klasik", "Klasik"), ("tas", "Taş"), ("ahsap", "Ahşap"), ("parsomen", "Parşömen"),
+THEMES = [("liquid", "Liquid Glass"), ("klasik", "Klasik"), ("tas", "Taş"), ("ahsap", "Ahşap"), ("parsomen", "Parşömen"),
           ("koyu", "Koyu fantastik"), ("kristal", "Kristal buz"), ("orman", "Orman"), ("peritick", "Peritick")]
 # v1.0.0.3.7 (kullanıcı isteği): "Peritick" arayüzün temasız özgün hâlidir: özgün dokular, renkler ve yazı tipi
 PERITICK = "peritick"
 MODES = [("klasik", "Klasik"), ("gunduz", "Gündüz"), ("gece", "Gece")]
 DEFAULT_THEME, DEFAULT_MODE = "klasik", "klasik"
+LIQUID = "liquid"                     # 1.0.0.4.3: varsayılan tema; öteki temaların da cam sürümü var (glass=True)
 
 # o, çerçeve, çerçeve açık, çerçeve koyu, iç, iç açık, buton, buton açık, buton koyu, seçili, yazı, vurgu
 _BASE = {
+    "liquid": ((10, 14, 24), (64, 78, 102), (150, 170, 200), (30, 38, 54), (34, 42, 58), (52, 62, 82),
+               (112, 130, 160), (170, 188, 214), (52, 64, 88), (58, 160, 255), (240, 246, 255), (214, 70, 74)),
     "klasik": ((0, 0, 0), (198, 198, 198), (255, 255, 255), (85, 85, 85), (160, 160, 160), (139, 139, 139),
                (198, 198, 198), (255, 255, 255), (85, 85, 85), (120, 170, 90), (60, 60, 60), (190, 60, 60)),
     "tas": ((18, 18, 22), (110, 112, 120), (150, 152, 160), (70, 72, 80), (52, 54, 62), (70, 72, 82),
@@ -51,7 +54,7 @@ def sub_of(inner):
     return mix(inner, (0, 0, 0), 0.08) if lum(inner) > 128 else mix(inner, (255, 255, 255), 0.07)
 
 
-def palette(theme=DEFAULT_THEME, mode=DEFAULT_MODE):
+def palette(theme=DEFAULT_THEME, mode=DEFAULT_MODE, glass=False):
     o, fr, frl, frd, inner, innerl, btn, btnl, btnd, sel, txt, acc = _BASE.get(theme, _BASE[DEFAULT_THEME])
     if mode == "gunduz":
         fr = mix((214, 214, 220), btn, 0.16)
@@ -67,6 +70,9 @@ def palette(theme=DEFAULT_THEME, mode=DEFAULT_MODE):
     p = {"theme": theme, "mode": mode, "fr": fr, "inner": inner, "sub": sub_of(inner), "btn": btn, "sel": sel,
          "ol": ol, "red": RED, "blue": BLUE, "green": sel, "gold": sel, "acc": acc}
     # "green" = seçili / açık / onay rolü: temanın vurgu rengi (kullanıcı kuralı: seçili seçenek vurgu renginde)
+    if glass or theme == LIQUID:
+        glass_tones(p, theme, mode, inner, btn)
+        inner, btn, fr = p["inner"], p["btn"], p["fr"]
     p["txt"] = text_on(inner)
     p["title"] = text_on(fr)
     p["muted"] = mix(p["txt"], inner, 0.3)
@@ -74,11 +80,44 @@ def palette(theme=DEFAULT_THEME, mode=DEFAULT_MODE):
     # başlık vurgusu: koyu zeminde temanın seçili rengi (açık), açık zeminde onun koyu tonu
     p["banner"] = mix(fr, (0, 0, 0), 0.3) if lum(fr) > 128 else mix(fr, (255, 255, 255), 0.1)
     p["banner_txt"] = mix(sel, (255, 255, 255), 0.45) if lum(p["banner"]) <= 150 else mix(sel, (0, 0, 0), 0.5)
+    p["banner_g"] = p["banner"]
     p["accent_txt"] = mix(sel, (255, 255, 255), 0.25) if lum(inner) <= 150 else mix(sel, (0, 0, 0), 0.45)
     return p
 
 
-def theme_dir(theme, mode):
+def glass_tones(p, theme, mode, inner, btn):
+    """1.0.0.4.3 cam tonları: renkler yarı saydamdır (arkadaki görüntü merceğe girer). Yazı, tonun parlaklığına göre seçilir;
+    ton gücü (pa, sa, ba...) her arka planda okunacak kadardır."""
+    b = _BASE["ahsap"][6] if theme == PERITICK else btn
+    if mode == "gunduz":
+        # aydınlık, gök rengi cam; açık renk yazılar (pencerelerin çoğunda sabit) her yerinde okunur
+        pan = mix((92, 124, 166), b, 0.05 if theme == LIQUID else 0.24)
+        if lum(pan) > 128:
+            pan = mix(pan, (0, 0, 0), 1 - 128.0 / lum(pan))
+        g = {"panel": pan, "pa": 0.62, "sub": mix(pan, (20, 34, 60), 0.30), "sa": 0.42, "well": mix(pan, (14, 26, 50), 0.52), "wa": 0.40,
+             "btn": mix(mix((150, 184, 226), b, 0.10 if theme == LIQUID else 0.35), (0, 0, 0), 0.12), "ba": 0.66, "ra": 0.42}
+    elif mode == "gece":
+        pan = mix((8, 10, 16), b, 0.05 if theme == LIQUID else 0.12)
+        g = {"panel": pan, "pa": 0.68, "sub": mix(pan, (255, 255, 255), 0.12), "sa": 0.40, "well": (0, 0, 0), "wa": 0.42,
+             "btn": mix((40, 46, 60), b, 0.22), "ba": 0.70, "ra": 0.46}
+    else:
+        light = lum(inner) > 150
+        pan = mix(inner, (0, 0, 0), 1 - 112.0 / lum(inner)) if light else mix(inner, (0, 0, 0), 0.15)
+        g = {"panel": pan, "pa": 0.60 if light else 0.50, "sub": mix(pan, (0, 0, 0), 0.25) if light else mix(pan, (255, 255, 255), 0.18),
+             "sa": 0.36, "well": mix(pan, (20, 26, 40), 0.6), "wa": 0.36, "btn": b, "ba": 0.62, "ra": 0.40}
+    if lum(g["btn"]) > 146:                        # düğme yazısı açık kalsın
+        g["btn"] = mix(g["btn"], (0, 0, 0), 1 - 146.0 / lum(g["btn"]))
+    p["glass"] = g
+    p["inner"], p["sub"], p["fr"], p["btn"] = g["panel"], g["sub"], g["panel"], g["btn"]
+
+
+def glass_dir(theme, mode):
+    return "c43_%s_%s" % (theme, mode)
+
+
+def theme_dir(theme, mode, glass=False):
+    if glass or theme == LIQUID:
+        return glass_dir(theme, mode)
     if theme == PERITICK:
         return "fantezi"                     # 3.6.n varsayılan arayüzü (özgün dokular)
     return "t37_%s_%s" % (theme, mode)

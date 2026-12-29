@@ -1,0 +1,608 @@
+"""1.0.0.4.3 yeni envanter (kullanıcı onayı): 6x9 yuva + ayrı hızlı erişim çubuğu. Ekipman, Alet ve İhtiyaç ve Üretim kendi
+pencerelerinde envanterin üstüne açılır; çarpı yalnız o pencereyi kapatır. Kese 6x6 (Çanta solda, Kese sağda).
+
+İki görünüş: names=True eşya adı yuvanın içinde altta; names=False kare yuvalar ve seçilen eşyanın büyük adı sağdaki kartta."""
+
+from kivy.clock import Clock
+from kivy.metrics import dp
+from kivy.uix.boxlayout import BoxLayout
+from kivy.uix.button import Button
+from kivy.uix.floatlayout import FloatLayout
+from kivy.uix.image import Image
+from kivy.uix.label import Label
+
+from game.game_state import HOTBAR
+from game.items import CATEGORY_NAMES, ITEMS
+from game.v1043 import slots43 as S
+from .hud import SlotView, flat_button
+from .panels import BasePanel
+from .theme import GOLD as GOLD_TXT
+from .v1037_vehicles import VehiclePanel
+from .v1043_slots import EquipGroup, Group, KitGroup, SatchelGroup, TapGroup, attach, bag_group
+
+BRD = 12
+SOFT = (0.95, 0.86, 0.62, 1)
+CREAM = (1.0, 0.96, 0.86, 1)
+ROWS = 6
+
+
+class NameSlot(SlotView):
+    """Adı içinde yazan geniş yuva: üstte simge, altta ad (sığmazsa iki satır), sağ üstte adet."""
+
+    def __init__(self, sprites, index=0, **kw):
+        self.k = 1.0
+        super().__init__(sprites, index=index, **kw)
+        self.name_lbl = Label(text="", bold=True, halign="center", valign="middle", color=CREAM, outline_width=1,
+                              outline_color=(0, 0, 0, 1), line_height=0.86, size_hint=(None, None))
+        self.add_widget(self.name_lbl)
+        self.count_lbl.valign = "top"
+        from kivy.graphics import Color, Rectangle
+        from .v1043_glass import _BI                       # geniş yuvada köşeler basık görünmesin: 9 dilim
+        self.canvas.before.clear()
+        with self.canvas.before:
+            Color(1, 1, 1, 1)
+            self._bg = _BI(texture=sprites.ui["ui_slot"], border=(BRD,) * 4, display_border=(20,) * 4)
+            self._iconc = Color(1, 1, 1, 0)
+            self._icon = Rectangle()
+            self._durbgc = Color(0, 0, 0, 0)
+            self._durbg = Rectangle()
+            self._durc = Color(0.3, 0.9, 0.3, 0)
+            self._dur = Rectangle()
+            self._rarc = Color(1, 1, 1, 0)
+            self._rar = Rectangle()
+        self._nm = None
+
+    def _layout(self, *a):
+        if not hasattr(self, "name_lbl"):
+            return
+        k = self.k
+        self._bg.pos, self._bg.size = self.pos, self.size
+        t = self._bg.texture
+        b = min(t.size) * 0.3 if t is not None else BRD
+        self._bg.border, self._bg.display_border = (b,) * 4, (20 * k,) * 4
+        s = 38 * k
+        self._icon.pos = (self.center_x - s / 2, self.top - s - 4 * k)
+        self._icon.size = (s, s)
+        self._dur_layout()
+        self.count_lbl.pos = (self.x, self.y)
+        self.count_lbl.size = self.size
+        self.count_lbl.text_size = (self.width - 10 * k, self.height - 4 * k)
+        self.count_lbl.font_size = 17 * k
+        self.name_lbl.pos = (self.x + 5 * k, self.y + 2 * k)
+        self.name_lbl.size = (self.width - 10 * k, 30 * k)
+        self._fit_name()
+
+    def _dur_layout(self):
+        k = self.k
+        w = 44 * k
+        self._rar.pos, self._rar.size = (self.x + 14 * k, self.top - 4 * k), (self.width - 28 * k, 2.5 * k)
+        self._durbg.pos, self._durbg.size = (self.center_x - w / 2, self.y + 32 * k), (w, 3 * k)
+        self._dur.pos, self._dur.size = self._durbg.pos, (w * self._dur_ratio, 3 * k)
+
+    def _fit_name(self):
+        """Ad tek satıra sığıyorsa büyük, sığmıyorsa iki satır; çok uzun sözcükte yazı küçülür."""
+        l, k = self.name_lbl, self.k
+        if not l.text:
+            return
+        w = l.width
+        l.text_size, l.shorten = (None, None), False
+        l.font_size = 17 * k
+        l.texture_update()
+        if l.texture_size[0] <= w:
+            l.text_size = l.size
+            return
+        for fs in (15, 14, 13, 12, 11, 10):
+            l.font_size = fs * k
+            l.text_size = (w, None)
+            l.texture_update()
+            long = max(l._label.get_extents(q)[0] for q in l.text.split()) if l.text.split() else 0
+            if l.texture_size[1] <= 31 * k and long <= w:
+                break
+        l.text_size = l.size
+
+    def set(self, slot, selected=False, highlight=False):
+        super().set(slot, selected, highlight)
+        t = ITEMS[slot[0]]["name"] if slot else ""
+        if t != self.name_lbl.text:
+            self.name_lbl.text = t
+            self._fit_name()
+
+
+class DesignPanel(BasePanel):
+    """Tasarım koordinatlı pencere: öğeler DW x DH alanında tanımlanır, pencereye tek ölçekle sığar."""
+    DW, DH = 1070.0, 690.0
+    FRAC = (0.96, 0.955)
+    RIGHT = False                                  # sağa yaslı (altındaki envanter solda görünür)
+
+    def __init__(self, screen, **kw):
+        from kivy.core.window import Window as _W
+        from .theme import ui_k
+        h = min(_W.height * self.FRAC[1], _W.width * self.FRAC[0] * self.DH / self.DW) * min(1.0, ui_k())
+        kw.setdefault("size_hint", (None, None))
+        kw.setdefault("size", (h * self.DW / self.DH, h))
+        if self.RIGHT:
+            kw.setdefault("pos_hint", {"right": 0.985, "center_y": 0.5})
+        super().__init__(screen, **kw)
+        self.remove_widget(self.root_box)
+        self.root_box = BoxLayout()
+        self.design = FloatLayout()
+        self.add_widget(self.design)
+        self.items = []
+        self._k = 1.0
+
+    def put(self, w, rect, fs=None):
+        self.design.add_widget(w)
+        self.items.append((w, rect, fs))
+        return w
+
+    def btn(self, text, rect, fn, style="wood", fs=18):
+        b = flat_button(text, style=style)
+        b.bind(on_release=lambda *a: fn())
+        return self.put(b, rect, fs)
+
+    def close_at(self, x, y, s=46):
+        from ui.sidepanel import close_button
+        self.btn_close = self.put(close_button(self.dismiss), (x, y, s, s))
+
+    def start(self):
+        self.design.bind(pos=self._fit, size=self._fit)
+        Clock.schedule_once(self._fit, 0)
+        self.refresh()
+
+    def _fit(self, *a):
+        d = self.design
+        if d.width < 10:
+            return
+        k = self._k = min(d.width / self.DW, d.height / self.DH)
+        ox = d.x + (d.width - self.DW * k) / 2
+        oy = d.y + (d.height - self.DH * k) / 2
+        ts = 1.0
+        try:
+            ts = self.screen.app.settings.get("text_scale", 1.0)
+        except Exception:
+            pass
+        for w, (x, y, ww, hh), fs in self.items:
+            if isinstance(w, NameSlot):
+                w.k = k
+            w.size_hint = (None, None)
+            w.size = (ww * k, hh * k)
+            w.pos = (ox + x * k, oy + (self.DH - y - hh) * k)
+            if fs and hasattr(w, "font_size"):
+                w.font_size = fs * k * ts
+            if isinstance(w, Label):
+                w.text_size = w.size
+                if isinstance(w, Button):
+                    w.halign, w.valign = "center", "middle"
+            if hasattr(w, "font_scale") and not isinstance(w, Label):
+                w.font_scale = ts
+
+
+class InventoryPanel(DesignPanel):
+    cells43 = True
+
+    def __init__(self, screen, names=None, **kw):
+        st = getattr(screen.app, "settings", {})
+        self.names = bool(st.get("inv_names", True)) if names is None else names
+        self.DW, self.DH = (1260.0, 690.0) if self.names else (1070.0, 690.0)
+        super().__init__(screen, **kw)
+        self.sel = None
+        self.confirm_del = False
+        self.flt = "all"
+        g = self.game
+        DW = self.DW
+        nm = self.names
+        self.status = self.info = Label(text="", markup=True)
+        # üst sıra: açılan pencereler, sonra filtre ve sıralama
+        w3 = (150, 190, 130, 190, 120) if nm else (130, 170, 110, 170, 100)
+        x = 24
+        self.btn_equip = self.btn("Ekipman", (x, 15, w3[0], 40), self._open_equipment)
+        x += w3[0] + 10
+        self.btn_kit = self.btn("Alet ve İhtiyaç", (x, 15, w3[1], 40), self._open_kit)
+        x += w3[1] + 10
+        self.btn_craft = self.btn("Üretim", (x, 15, w3[2], 40), self._open_craft, "green")
+        x += w3[2] + (60 if nm else 24)
+        self.btn_filter = self.btn("Filtre: Tümü", (x, 15, w3[3], 40), self._cycle_filter, fs=17)
+        x += w3[3] + 10
+        self.btn_sort = self.btn("Sırala", (x, 15, w3[4], 40), self._sort)
+        self.close_at(DW - 58, 10)
+        self.slots = []
+        n = g.inventory.size
+        cls = NameSlot if nm else SlotView
+        if nm:
+            self.cell, px, py, y0, by = (131, 72), 134.8, 74.5, 65, 551
+        else:
+            self.cell, px, py, y0, by = (72, 72), 81, 81, 65, 598
+        for j, i in enumerate(range(HOTBAR, n)):
+            r, c = divmod(j, 9)
+            self._slot(cls, i, (24 + c * px, y0 + r * py) + self.cell)
+        self.bar_lbl = self.put(Label(text="Hızlı erişim çubuğu", markup=True, color=SOFT, halign="center",
+                                      valign="middle", shorten=True, shorten_from="right"),
+                                (24, 515, 1210, 34) if nm else (150, 554, 468, 38), 17 if nm else 19)
+        for i in range(HOTBAR):
+            self._slot(cls, i, (24 + i * px, by) + self.cell)
+        self.eq_slots = {}
+        B = self.btn
+        if nm:
+            y, h = 632, 42
+            self.btn_split = B("Böl", (24, y, 150, h), self._split)
+            self.btn_drop = B("1 Bırak", (184, y, 150, h), lambda: self._drop(1))
+            self.btn_drop_all = B("Hepsini Bırak", (344, y, 180, h), lambda: self._drop(999))
+            self.btn_detail = B("Ayrıntı", (534, y, 150, h), self._detail)
+            self.btn_del = B("Sil", (886, y, 150, h), self._delete, "red")
+            self.btn_use = B("Kullan", (1046, y, 186, h), self._use, "green", 20)
+            self.card = None
+        else:
+            self.btn_split = B("Böl", (24, 554, 117, 38), self._split)
+            self.btn_drop = B("1 Bırak", (628, 554, 117, 38), lambda: self._drop(1))
+            self._card()
+        self.start()
+        self._sig = None
+        self._tick_ev = Clock.schedule_interval(self._tick, 0.2)
+        self.bind(on_dismiss=lambda *a: self._tick_ev.cancel())
+
+    def _slot(self, cls, i, rect):
+        sv = cls(self.screen.sprites, index=i)
+        sv.bind(on_release=self._tap)
+        self.put(sv, rect)
+        self.slots.append(sv)
+
+    def _card(self):
+        """Seçilen eşyanın büyük adı, açıklaması ve düğmeleri."""
+        from .pause import Box
+        x, w = 766, 280
+        self.put(Box("ui_panel_dark", border=12, disp=9), (x, 65, w, 603))
+        self.c_ic = self.put(Image(fit_mode="contain"), (x + 92, 82, 96, 96))
+        self.c_nm = self.put(Label(text="", bold=True, color=GOLD_TXT, halign="center", valign="middle"), (x + 12, 184, w - 24, 72), 26)
+        self.c_sub = self.put(Label(text="", color=SOFT, halign="center", valign="middle"), (x + 12, 256, w - 24, 26), 16)
+        self.c_desc = self.put(Label(text="", color=CREAM, halign="center", valign="top"), (x + 16, 288, w - 32, 150), 16)
+        self.btn_detail = self.btn("Ayrıntı", (x + 14, 452, 121, 44), self._detail)
+        self.btn_del = self.btn("Sil", (x + 145, 452, 121, 44), self._delete, "red")
+        self.btn_drop_all = self.btn("Hepsini Bırak", (x + 14, 506, w - 28, 44), lambda: self._drop(999))
+        self.btn_use = self.btn("Kullan", (x + 14, 560, w - 28, 54), self._use, "green", 23)
+        self.card = True
+
+    # ------------------------------------------------------------------ üstte açılan pencereler
+    def _over(self, make):
+        self.sel = None
+        self.refresh()
+        self.screen.open_over(make())
+
+    def _open_equipment(self):
+        from ui.equip38 import EquipmentWindow
+        self._over(lambda: EquipmentWindow(self.screen))
+
+    def _open_kit(self):
+        self._over(lambda: KitWindow(self.screen))
+
+    def _open_craft(self):
+        from .craftpanel import CraftPanel
+        self._over(lambda: CraftPanel(self.screen))
+
+    def drag_groups(self):
+        return (bag_group(self, self.slots),)
+
+    def _tick(self, dt):
+        g = self.game
+        sig = (g.inventory.version, len(g.craft_queue))
+        if sig != self._sig:
+            self._sig = sig
+            self.refresh()
+
+    # ------------------------------------------------------------------ işlemler
+    def on_crafted(self):
+        self.refresh()
+
+    def _last(self):
+        return self.game.messages[-1] if self.game.messages else None
+
+    def _note(self, before):
+        g = self.game
+        if len(g.messages) and (not before or g.messages[-1] is not before):
+            self._say(g.messages[-1][0])
+
+    def _say(self, t):
+        self.status.text = t
+
+    def _tap(self, slot):
+        if getattr(self, "_suppress", False):
+            return
+        i, inv = slot.index, self.game.inventory
+        self.confirm_del = False
+        self.status.text = ""
+        if self.sel is not None and self.sel != i:
+            inv.swap(self.sel, i)
+            self.sel = None
+            self.screen.app.play("place")
+        elif self.sel == i:
+            self.sel = None
+        elif inv.slots[i]:
+            self.sel = i
+            if i < HOTBAR:
+                self.game.hotbar_index = i
+        self.refresh()
+
+    def _need_sel(self):
+        if self.sel is None or not self.game.inventory.slots[self.sel]:
+            self._say("Önce bir eşyaya dokunarak seç.")
+            self.refresh()
+            return True
+        return False
+
+    def _split(self, *a):
+        if self._need_sel():
+            return
+        s = self.game.inventory.slots[self.sel]
+        if s[1] < 2:
+            self._say("Bölmek için en az 2 eşya gerekli.")
+        else:
+            j = S.part(self.game.inventory, self.sel, s[1] // 2, HOTBAR)
+            self._say("Yığın ikiye bölündü." if j is not None else "Bölmek için boş bir yuva gerekli.")
+        self.refresh()
+
+    def _cycle_filter(self):
+        from ui.itemcard import FILTERS
+        keys = [k for k, _ in FILTERS]
+        self.flt = keys[(keys.index(self.flt) + 1) % len(keys)]
+        self.btn_filter.text = "Filtre: " + dict(FILTERS)[self.flt]
+        self.refresh()
+
+    def _detail(self):
+        if self._need_sel():
+            return
+        from ui.itemcard import ItemDetailPanel
+        g = self.game
+        slot = g.inventory.slots[self.sel]
+        k = g.equip_slot_for(slot[0])
+        ItemDetailPanel(self.screen, slot, (g.equipment.get(k) if k else None) or None).open()
+
+    def _sort(self, *a):
+        self.game.inventory.sort(start=HOTBAR)
+        self.sel = None
+        self._say("Envanter sıralandı.")
+        self.refresh()
+
+    def _use(self, *a):
+        if self._need_sel():
+            return
+        if S.is_bag(self.game.inventory.slots[self.sel][0]):
+            i = self.sel
+            return self._over(lambda: KesePanel(self.screen, i))
+        before = self._last()
+        self.game.use_slot(self.sel)
+        self._note(before)
+        if not self.game.inventory.slots[self.sel]:
+            self.sel = None
+        self.refresh()
+
+    def _drop(self, n):
+        if self._need_sel():
+            return
+        k = min(n, self.game.inventory.slots[self.sel][1])
+        self.game.drop_slot(self.sel, n)
+        self._say("%d eşya yere bırakıldı." % k)
+        if not self.game.inventory.slots[self.sel]:
+            self.sel = None
+        self.refresh()
+
+    def _delete(self, *a):
+        if self._need_sel():
+            return
+        if not self.confirm_del:
+            self.confirm_del = True                 # yanlışlıkla silmeye karşı ikinci dokunuş
+            self._say("Silmek için Sil'e bir kez daha dokun.")
+            self.refresh()
+            return
+        self.game.destroy_slot(self.sel)
+        self._say("Eşya silindi.")
+        self.sel = None
+        self.confirm_del = False
+        self.refresh()
+
+    def refresh(self):
+        from ui.itemcard import matches
+        inv = self.game.inventory
+        for s in self.slots:
+            it = inv.slots[s.index]
+            s.set(it, selected=(s.index == self.sel), highlight=(s.index == self.game.hotbar_index and self.sel is None))
+            s.opacity = 1.0 if matches(it[0] if it else None, self.flt) else 0.3
+        self.btn_del.text = "Emin misin?" if self.confirm_del else "Sil"
+        s = inv.slots[self.sel] if self.sel is not None else None
+        self.btn_use.text = "Aç" if s and S.is_bag(s[0]) else "Kullan"
+        d = ITEMS[s[0]] if s else None
+        t = self.status.text
+        if not self.card:
+            self.bar_lbl.text = t or ("[b][color=ffe08a]%s[/color][/b]%s  %s" % (d["name"], " ×%d" % s[1] if s[1] > 1 else "", d.get("desc", ""))
+                                      if d else "Hızlı erişim çubuğu")
+            return
+        self.c_ic.opacity = 1 if d else 0
+        if d:
+            self.c_ic.texture = self.screen.sprites.icon(s[0])
+            self.c_nm.text = d["name"]
+            q = ["×%d" % s[1]] if s[1] > 1 else []
+            if len(s) > 2 and d.get("durability"):
+                q.append("%d/%d" % (s[2], d["durability"]))
+            self.c_sub.text = " · ".join([CATEGORY_NAMES.get(d["cat"], "")] + q)
+            self.c_desc.text = t or d.get("desc", "")
+        else:
+            self.c_nm.text = self.c_sub.text = ""
+            self.c_desc.text = t or "Bir eşyaya dokun: adı ve ne işe yaradığı burada görünür."
+
+
+class KitWindow(DesignPanel):
+    """Alet ve İhtiyaç: 18 yuva (3 sıra x 6), adları altta. Envanterdeki eşyayı seçip yuvaya dokun ya da sürükle."""
+    DW, DH = 560.0, 420.0
+    FRAC = (0.44, 0.62)
+    OVER43 = True
+    RIGHT = True
+
+    def __init__(self, screen, **kw):
+        super().__init__(screen, **kw)
+        from game.v1038_kit import KIT
+        self.sel = None
+        self.put(Label(text="Alet ve İhtiyaç", bold=True, color=GOLD_TXT, halign="center", valign="middle"), (90, 12, 380, 42), 25)
+        self.close_at(502, 10)
+        self.eq_slots = {}
+        for i, (k, nm) in enumerate(KIT):
+            r, c = divmod(i, 6)
+            x, y = 24 + c * 87, 66 + r * 112
+            sv = SlotView(screen.sprites)
+            sv.eq = "kit:" + k
+            sv.bind(on_release=lambda w: self._tap(w.eq[4:]))
+            self.put(sv, (x, y, 76, 76))
+            self.put(Label(text=nm, color=SOFT, halign="center", valign="middle"), (x - 5, y + 77, 86, 22), 15)
+            self.eq_slots[k] = sv
+        self.start()
+
+    def drag_groups(self):
+        return (KitGroup(self, list(self.eq_slots.values())),)
+
+    def _tap(self, k):
+        g = self.game
+        u = getattr(self, "under43", None)
+        i = getattr(u, "sel", None)
+        if i is not None and g.inventory.slots[i]:
+            g.kit_put(i, k)
+            u.sel = None
+        elif g.kit_get(k):
+            g.kit_take(k)
+        else:
+            from game.v1038_kit import KIT_NAMES
+            g.msg("%s yuvası boş: envanterden uygun bir eşyayı buraya sürükle." % KIT_NAMES[k], 2)
+        if u is not None:
+            u.refresh()
+        self.refresh()
+
+    def refresh(self):
+        g = self.game
+        u = getattr(self, "under43", None)
+        i = getattr(u, "sel", None)
+        s = g.inventory.slots[i] if i is not None else None
+        tgt = g.kit_slot_for(s[0]) if s else None
+        for k, sv in self.eq_slots.items():
+            sv.set(g.kit_get(k), selected=(k == tgt))
+
+
+class KesePanel(VehiclePanel):
+    """Kesenin içi: solda Çanta, sağda Kese; araç deposuyla aynı düzen. ref: envanter yuvası ya da -1 (kuşanılmış)."""
+
+    STORE_CAP = "Kese (%dx%d)"
+
+    def __init__(self, screen, ref=-1, **kw):
+        g = screen.game
+        self.ref = ref
+        self._bag_item = S.bag_slot(g, ref)[0]
+        self.bag_inv = S.bag_inv(g, ref)
+        self.spec = {"name": ITEMS[self._bag_item]["name"], "fuel": False, "store": self.bag_inv.size}
+        super().__init__(screen, **kw)
+        ev = Clock.schedule_interval(lambda dt: self.refresh(), 0.35)
+        self.bind(on_dismiss=lambda *a: ev.cancel())
+
+    def _store_obj(self):
+        return {"kind": "bag"}
+
+    def _buttons(self, btns):
+        return []
+
+    def _fit(self, *a):
+        super()._fit(*a)
+        self.bot.height = 0
+        self.height -= dp(34)
+
+    def drag_groups(self):
+        return (SatchelGroup(self, self.pslots, 0), SatchelGroup(self, self.sslots, 1))
+
+    def _from_bag(self, s):
+        if s.index != self.ref:
+            self.game.do43("bag43", self.ref, "give", 0, s.index)
+        self.refresh()
+
+    def _from_store(self, s):
+        self.game.do43("bag43", self.ref, "give", 1, s.index)
+        self.refresh()
+
+    def refresh(self):
+        g = self.game
+        q = S.bag_slot(g, self.ref)
+        if q is None or q[0] != self._bag_item:
+            self.dismiss()
+            return
+        self.bag_inv = S.bag_inv(g, self.ref)
+        for s in self.pslots:
+            s.set(g.inventory.slots[s.index])
+            s.opacity = 0.4 if s.index == self.ref else 1
+        for s in self.sslots:
+            s.set(self.bag_inv.slots[s.index])
+
+
+# ====================================================================== öteki pencerelerin bölümleri
+def _vehicle_groups(self):
+    out = [bag_group(self, self.pslots), Group(self, self.sslots, self._inv, self._store)]
+    if self.v["fuel"]:
+        out.append(FuelGroup(self, self.fslots))
+    return out
+
+
+class FuelGroup(Group):
+    def slot(self, i):
+        fl = self.panel.game.veh_fuel_inv().slots
+        return fl[i] if i < len(fl) else None
+
+    def put(self, src, i, j, n):
+        from .v1043_slots import is_player
+        if not is_player(src):
+            return False
+        self.panel.game.veh_put_fuel(i)
+        return True
+
+    def take(self, i, dst, j, n):
+        from .v1043_slots import is_player
+        if not is_player(dst):
+            return False
+        self.panel.game.veh_take_fuel(i)
+        return True
+
+    part = gather = lambda self, *a: False
+
+
+def _chest_groups(self):
+    def save(inv):
+        self._save()
+        self.game.open_chest = self.chest
+    return (bag_group(self, self.pslots), Group(self, self.cslots, lambda: self.chest_inv, save))
+
+
+def _pet_groups(self):
+    q = getattr(self, "_packs43", None)
+    if q is None:
+        return ()
+    a, pv, iv = q
+    g = self.game
+    return (TapGroup(self, pv, lambda: a.pet["pack"], lambda i: g.pet_pack_take(a, i)),
+            TapGroup(self, iv, lambda: g.inventory.slots, lambda i: g.pet_pack_give(a, i)))
+
+
+def _sefer_groups(self):
+    v = getattr(self, "slots", None)
+    if not isinstance(v, dict) or "put" not in v:
+        return ()
+    g = self.game
+    return (TapGroup(self, v["put"], lambda: g.inventory.slots, lambda i: self.do("put", "", i)),
+            TapGroup(self, v["take"], lambda: [s.item and [s.item, 1] for s in v["take"]], lambda i: self.do("take", "", i)))
+
+
+def install():
+    """Sürüklemeyi bütün eşya kutulu pencerelere bağlar."""
+    from . import equip38, panels, panels4, v1042_sefer
+    VehiclePanel.drag_groups = _vehicle_groups
+    panels.ChestPanel.drag_groups = _chest_groups
+    E = equip38.EquipmentWindow
+    E.drag_groups = lambda self: (EquipGroup(self, list(self.slots.values())),)
+    panels4.PetsPanel.drag_groups = _pet_groups
+    attach(panels4.PetsPanel)
+    for n in dir(v1042_sefer):
+        c = getattr(v1042_sefer, n)
+        if isinstance(c, type) and "do" in c.__dict__ and "build_tab" in c.__dict__:
+            c.drag_groups = _sefer_groups
+            attach(c)
+    for c in (InventoryPanel, KitWindow, VehiclePanel, panels.ChestPanel, E):
+        attach(c)

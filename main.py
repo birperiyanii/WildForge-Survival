@@ -11,6 +11,9 @@ from kivy.config import Config
 Config.set("graphics", "resizable", "1")
 Config.set("input", "mouse", "mouse,multitouch_on_demand,disable_on_activity")
 
+from ui.v1043_glass import install_early as _glass_early    # 1.0.0.4.3: ui modüllerinden önce
+_glass_early()
+
 from kivy.app import App
 from kivy.base import ExceptionManager, ExceptionHandler
 from kivy.clock import Clock
@@ -71,6 +74,8 @@ class GameScreen(Screen):
         self.view = WorldView(app.sprites, size_hint=(1, 1))
         self.view.screen_ref = self
         self.root.add_widget(self.view)
+        from ui.v1043_glass import tap_widget
+        self.root.add_widget(tap_widget())           # 1.0.0.4.3: cam panellerin arkası (dünya) buradan alınır
         self._build_hud()
 
     # ------------------------------------------------------------ arayüz yerleşimi (v0.3.1)
@@ -606,12 +611,64 @@ class GameScreen(Screen):
         self.btn_act.held = False
         self.btn_block.held = False
         self.keys.clear()
+        self._chain43(panel)
         panel.bind(on_dismiss=self._panel_closed)
         panel.open()
         self.app.play("open")
         self.app.play_ui("open")
 
+    def open_over(self, panel):
+        """1.0.0.4.3 (kullanıcı): pencereyi açık olanın üstüne açar; kapanınca alttaki pencere kalır."""
+        old = self.panel
+        if old is None:
+            return self.open_panel(panel)
+        panel.under43 = old
+        self.panel = panel
+
+        def closed(*a):
+            self.app.play_ui("close")
+            if self.panel is panel:
+                self.panel = old
+            if hasattr(old, "refresh"):
+                old.refresh()
+        panel.bind(on_dismiss=closed)
+        old.bind(on_dismiss=lambda *a: panel.dismiss())
+        panel.open()
+        if hasattr(panel, "refresh"):
+            panel.refresh()
+        self.app.play("open")
+        self.app.play_ui("open")
+
+    def _chain43(self, panel):
+        """Çıkışta dönülecek pencereler: bir pencere kapanıp yerine hemen başkası açıldıysa önceki hatırlanır."""
+        prev, self._last43 = getattr(self, "_last43", None), None
+        ch = []
+        if prev is not None and Clock.get_boottime() - prev[1] < 0.4:
+            old = prev[0]
+            ch = list(getattr(old, "chain43", ())) + ([old._mk43] if getattr(old, "_mk43", None) else [])
+        for i, m in enumerate(ch):                     # zaten zincirde olan pencereye dönüldüyse oradan sonrası silinir
+            if m[0] is type(panel):
+                ch = ch[:i]
+                break
+        panel.chain43 = ch
+
     def _panel_closed(self, *a):
+        from ui import sidepanel as SPN
+        p = a[0] if a else None
+        self._last43 = (p, Clock.get_boottime()) if p is not None and not SPN.EXITING else None
+        ch = getattr(p, "chain43", None)
+        if SPN.EXITING and ch and self.game is not None:       # çıkış düğmesi: bir önceki pencere yeniden açılır
+            cls, ar, kw = ch[-1]
+
+            def back(dt):
+                if self.panel is None and self.game is not None:
+                    try:
+                        q = cls(*ar, **kw)
+                    except Exception:                  # önceki pencerenin nesnesi artık yok: oyuna dönülür
+                        return
+                    self.open_panel(q)
+                    q.chain43 = ch[:-1]
+            Clock.schedule_once(back, 0.02)
         self.app.play_ui("close")
         g = self.game
         if g is not None and getattr(g, "is_client", False) and (g.open_chest is not None or g.open_campfire is not None):
@@ -1392,11 +1449,12 @@ class GameScreen(Screen):
             return False                    # yazı yazarken oyun kısayolları çalışmaz
         if key == 27:  # Esc / Android geri tuşu
             from kivy.uix.modalview import ModalView
-            other = [w for w in Window.children if isinstance(w, ModalView) and w is not self.panel]
-            if other:                       # ayarlar gibi ayrı açılan pencere
-                other[0].dismiss()
+            from ui.sidepanel import leave
+            top = [w for w in Window.children if isinstance(w, ModalView)]
+            if top:                         # en üstteki pencere; 1.0.0.4.3: çarpı gibi bir öncekine döner
+                leave(top[0].dismiss)
             elif self.panel:
-                self.panel.dismiss()
+                leave(self.panel.dismiss)
             elif self.edit is not None:
                 self._edit_done(None)
             elif self.game is not None and self.game.build is not None:
@@ -1568,7 +1626,7 @@ class GameScreen(Screen):
 
 
 # ====================================================================== UYGULAMA
-DEFAULT_SETTINGS = {"texture_pack": "yenitarz", "button_mode": "single", "ui_theme37": "klasik", "ui_mode37": "klasik", "bar_style": 3, "cond_min": False, "ui_sounds": True, "look_v1036": False, "volume": 0.6, "sound_on": True, "sfx_combat": True, "quality": "medium", "brightness": 1.0,
+DEFAULT_SETTINGS = {"texture_pack": "yenitarz", "button_mode": "single", "ui_theme37": "liquid", "ui_mode37": "klasik", "ui_glass": "off", "glass_power": 0.7, "bar_style": 3, "cond_min": False, "ui_sounds": True, "look_v1036": False, "volume": 0.6, "sound_on": True, "sfx_combat": True, "quality": "medium", "brightness": 1.0,
                     "fov": 1.0, "show_fps": False, "show_coords": True, "event_msgs": True, "left_handed": False, "button_scale": 1.0,
                     "layout": None, "player_name": "", "big_buttons": False, "hud_hidden": [],
                     "ui_scale": 1.0, "text_scale": 1.0,
@@ -1652,8 +1710,13 @@ class WildForgeApp(App):
         from ui.theme import start_theme_pass
         start_theme_pass()                          # v1.0.0.3.7: açık temada pencere yazıları okunur
         from ui.sprites import set_ui_theme37
-        self._theme_built = set_ui_theme37(self.settings.get("ui_theme37", "klasik"),
-                                           self.settings.get("ui_mode37", "klasik"))   # v1.0.0.3.7 tema + mod
+        if not self.settings.get("look_v1043"):     # 1.0.0.4.3 (kullanıcı): Liquid Glass varsayılan tema
+            self.settings["look_v1043"] = True
+            self.settings["ui_theme37"] = "liquid"
+        self.glass_state()
+        self._theme_built = set_ui_theme37(self.settings.get("ui_theme37", "liquid"),
+                                           self.settings.get("ui_mode37", "klasik"),   # v1.0.0.3.7 tema + mod
+                                           self.settings.get("ui_glass") == "on")
         from ui.v1037_liquids import install as _lq_ui
         _lq_ui()                                    # v1.0.0.3.7: karışım sıvıları, buhar, boyalar
         from ui.v1037_vehicles import install as _veh_ui
@@ -1662,6 +1725,10 @@ class WildForgeApp(App):
         _blk_ui()                                   # 1.0.0.3.9: yapı bloğu çeşitlerinin çizimi
         from ui.v1043_blocks import install as _blk43_ui
         _blk43_ui()                                 # 1.0.0.4.3: 22 blok, desenler, 20 odun, yeni parçalar
+        from ui.v1043_inv import install as _inv43_ui
+        _inv43_ui()                                 # 1.0.0.4.3: 6x9 envanter, kese, bütün pencerelerde sürükleme
+        from ui.v1043_glass import install_late as _glass_late
+        _glass_late()
         from ui.v1043_mats import install as _mat43_ui
         _mat43_ui()                                 # 1.0.0.4.3: Malzeme Penceresi ve Yapı Planı
         from ui.v1039_cave import install as _cave_ui
@@ -1866,19 +1933,28 @@ class WildForgeApp(App):
         if gs.game is not None:
             gs.relayout()
 
+    def glass_state(self):
+        """1.0.0.4.3: cam etkisi (tema, güç, görüntü kalitesi)."""
+        from ui import v1043_glass as G
+        G.set_state(self.settings.get("ui_theme37") == "liquid" or self.settings.get("ui_glass") == "on",
+                    float(self.settings.get("glass_power", 0.7)), self.settings.get("quality", "high"))
+        G.sync_taps()
+
     def set_setting(self, key, value):
         self.settings[key] = value
+        if key in ("ui_theme37", "ui_glass", "glass_power", "quality"):
+            self.glass_state()
         if key == "texture_pack" and value != getattr(self.sprites, "requested", None):
             self.sprites.load(value)                     # doku paketi hemen değişir (menüde de)
             gs_ = self.game_screen
             gs_.view.chunk_tex = {}
             gs_._inv_version = -1
-        if key in ("ui_theme37", "ui_mode37"):          # v1.0.0.3.7: ekranlar yeni tema/modla yeniden kurulur
+        if key in ("ui_theme37", "ui_mode37", "ui_glass"):          # v1.0.0.3.7: ekranlar yeni tema/modla yeniden kurulur
             from ui.sprites import set_ui_theme37, ui_theme
             from ui.theme import theme_state, retheme
             old_ = theme_state(self.sprites)
-            if set_ui_theme37(self.settings.get("ui_theme37", "klasik"),
-                              self.settings.get("ui_mode37", "klasik")) != getattr(self, "_theme_built", "klasik"):
+            if set_ui_theme37(self.settings.get("ui_theme37", "liquid"),
+                              self.settings.get("ui_mode37", "klasik"), self.settings.get("ui_glass") == "on") != getattr(self, "_theme_built", "klasik"):
                 self._theme_built = ui_theme()
                 self.sprites.reload_ui()
                 retheme(self.game_screen, old_, self.sprites)    # 1.0.0.4: oyun ekranı da hemen yeni temaya geçer

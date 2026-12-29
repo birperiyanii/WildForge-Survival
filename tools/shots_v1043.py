@@ -48,6 +48,158 @@ def _edit(s):
     yield (None, s.close_all, 0.5)
 
 
+@scene("cam")
+def _cam(s):
+    md = os.environ.get("WF_MODE", "klasik")
+
+    def a():
+        s.set_setting("ui_mode37", md)
+        s.set_setting("ui_theme37", os.environ.get("WF_THEME", "liquid"))
+        g = s.world("infinite", seed=12345)
+        give(g, ("wood", 64), ("stone", 40), ("iron_ingot", 12), ("copper_sword", 1), ("bread", 5), ("torch", 9))
+    yield (None, a, 3.0)
+    yield ("cam_hud_" + md, lambda: s.game_screen.game.messages.clear(), 0.6)
+    yield ("cam_canta_" + md, lambda: s.game_screen._open_bag(), 1.2)
+
+    def cr():
+        from ui.panels import CraftPanel
+        s.game_screen.panel.dismiss()
+        s.game_screen.open_panel(CraftPanel(s.game_screen))
+    if md == "klasik" or os.environ.get("WF_ALL"):
+        yield ("cam_uretim_" + md, cr, 1.5)
+        yield (None, lambda: s.game_screen.panel.dismiss(), 0.5)
+        yield ("cam_menu_" + md, lambda: s.goto("menu"), 1.5)
+
+
+class _T(object):
+    """Elle dokunma: pencere üstünde parmak hareketi."""
+
+    def __init__(self, x, y):
+        from kivy.input.providers.mouse import MouseMotionEvent
+        from kivy.core.window import Window
+        W, H = Window.size
+        self.W, self.H = float(W), float(H)
+        self.t = MouseMotionEvent("m", "s%d" % id(self), [x / W, y / H, "left"], is_touch=True, type_id="touch")
+
+    def go(self, kind, x, y):
+        from kivy.base import EventLoop
+        self.t.move([x / self.W, y / self.H, "left"])
+        EventLoop.post_dispatch_input(kind, self.t)
+
+
+BAG = [("wood", 64), ("pine_wood", 32), ("stone", 64), ("iron_ingot", 24), ("copper_ingot", 18), ("coal", 41),
+       ("emerald_sword", 1), ("diamond_pickaxe", 1), ("star_helmet", 1), ("gold_chest", 1), ("bread", 7), ("cooked_meat", 12),
+       ("berry", 23), ("apple", 9), ("bandage", 5), ("health_potion", 3), ("torch", 1), ("torch", 1), ("rope", 14),
+       ("leather", 22), ("cloth", 16), ("amethyst", 11), ("ruby", 6), ("sapphire", 8), ("birch_wood", 20),
+       ("workbench", 1), ("anvil", 1), ("leather_satchel", 1), ("arrow", 40), ("fishing_rod", 1), ("seed_wheat", 15),
+       ("clay", 30), ("scroll_charged_strikes", 1), ("grimoire_lightning", 1), ("bucket_mix_hr", 1), ("glass", 10), ("feather", 19), ("bone", 13), ("honey", 4)]
+
+
+def fill(g):
+    from game.items import ITEMS
+    for i in range(g.inventory.size):
+        g.inventory.slots[i] = None
+    miss = []
+    for k, n in BAG:
+        if k not in ITEMS:
+            miss.append(k)
+            continue
+        g.inventory.add(k, n)
+    print("eksik:", miss)
+    g.inventory._changed()
+
+
+@scene("env")
+def _env(s):
+    md = os.environ.get("WF_MODE", "klasik")
+    gs = s.game_screen
+
+    def a():
+        s.set_setting("ui_mode37", md)
+        s.set_setting("ui_theme37", os.environ.get("WF_THEME", "liquid"))
+        g = s.world("infinite", seed=12345)
+        fill(g)
+        g.kit_put(6, "sword")
+    yield (None, a, 3.0)
+
+    def bag(nm):
+        s.set_setting("inv_names", nm)
+        if gs.panel is not None:
+            gs.panel.dismiss()
+        gs.game.messages.clear()
+        gs.open_panel(__import__("ui.panels", fromlist=["x"]).InventoryPanel(gs, names=nm))
+    yield ("env_ad_" + md, lambda: bag(True), 1.3)
+
+    def sel():
+        gs.panel.sel = 2
+        gs.panel.refresh()
+    yield ("env_ad_sec_" + md, sel, 0.4)
+    yield (None, lambda: gs.panel.dismiss(), 0.4)
+
+    def b2():
+        bag(False)
+        sel()
+    yield ("env_kart_" + md, b2, 1.3)
+    yield ("env_kit_" + md, lambda: gs.panel._open_kit(), 1.0)
+    yield (None, lambda: gs.panel.dismiss(), 0.6)
+    yield ("env_ekip_" + md, lambda: gs.panel._open_equipment(), 1.0)
+    yield (None, lambda: gs.panel.dismiss(), 0.6)
+    q = {}
+
+    def press(i):
+        p = gs.panel
+        v = next(z for z in p.slots if z.index == i)
+        x, y = v.to_window(*v.center)
+        q["t"] = _T(x, y)
+        q["t"].go("begin", x, y)
+        q["xy"] = (x, y)
+    yield (None, lambda: gs.game.inventory.swap(9, 12), 0.1)
+    yield ("env_liste_" + md, lambda: press(9), 1.0)
+
+    def up():
+        q["t"].go("end", *q["xy"])
+    yield (None, up, 0.2)
+
+    def close():
+        from kivy.core.window import Window
+        from ui.v1043_slots import StackMenu
+        for w in list(Window.children):
+            if isinstance(w, StackMenu):
+                w._ask()
+    yield ("env_miktar_" + md, close, 0.5)
+
+    def half():
+        from kivy.core.window import Window
+        from ui.v1043_slots import StackMenu
+        for w in list(Window.children):
+            if isinstance(w, StackMenu):
+                w._part(w.q)
+    yield (None, half, 0.6)
+    yield (None, lambda: press(9), 0.1)
+
+    def drag():
+        v = next(z for z in gs.panel.slots if z.index == 58)
+        x, y = v.to_window(*v.center)
+        q["t"].go("update", (x + q["xy"][0]) / 2, (y + q["xy"][1]) / 2)
+        q["t"].go("update", x, y)
+        q["xy"] = (x, y)
+    yield ("env_surukle_" + md, drag, 0.3)
+    yield (None, up, 0.4)
+    yield (None, lambda: print("58:", gs.game.inventory.slots[58], "9:", gs.game.inventory.slots[9]), 0.1)
+
+    def kese():
+        i = next(i for i, z in enumerate(gs.game.inventory.slots) if z and z[0] == "leather_satchel")
+        gs.panel.sel = i
+        gs.panel._use()
+        for k in (10, 11, 12):
+            gs.panel._from_bag(gs.panel.pslots[k])
+    yield ("env_kese_" + md, kese, 1.0)
+    yield (None, lambda: gs.panel.dismiss(), 0.5)
+    yield ("env_uretim_" + md, lambda: gs.panel._open_craft(), 1.2)
+    yield (None, lambda: gs.panel.dismiss(), 0.5)
+    yield (None, lambda: print("üstteki:", type(gs.panel).__name__), 0.1)
+
+
 @scene("duzen")
 def _lay(s):                                    # fovscene
     yield (None, lambda: s.world("infinite", seed=12345), 1.5)

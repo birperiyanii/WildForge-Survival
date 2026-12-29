@@ -113,6 +113,7 @@ class VehiclePanel(BasePanel):
     Altta ortalı küçük düğmeler: Çantayı Aç, İn, Topla."""
 
     BAG_COLS = 6
+    STORE_CAP = "Depo (%dx%d)"
     BTN_W = 108
     spec = None
     FUEL_FULL = 120.0                   # çubuk: 2 dk ve üstü dolu görünür
@@ -155,7 +156,7 @@ class VehiclePanel(BasePanel):
         body.add_widget(left)
         body.add_widget(_Line())
         right = BoxLayout(orientation="vertical", spacing=dp(3))
-        right.add_widget(self._cap("Depo (%dx%d)" % (self.cols, self.cols)))
+        right.add_widget(self._cap(self.STORE_CAP % (self.cols, self.cols)))
         self.sgrid = GridLayout(cols=self.cols, spacing=dp(4), size_hint=(None, None))
         right.add_widget(self.sgrid)
         right.add_widget(Widget())

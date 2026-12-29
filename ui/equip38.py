@@ -44,13 +44,15 @@ class LookView(Widget):
 
 
 class EquipmentWindow(BasePanel):
+    OVER43 = True                          # 1.0.0.4.3: envanterin üstüne açılır, sağda durur
     DW, DH = 660.0, 556.0
     SLOT, PITCH, X0, Y0, ROWP = 62, 74, 24, 62, 96
 
     def __init__(self, screen, **kw):
         from kivy.core.window import Window as _W
         from .theme import ui_k
-        h = min(_W.height * 0.86, _W.width * 0.62 * self.DH / self.DW) * ui_k()
+        h = min(_W.height * 0.86, _W.width * 0.54 * self.DH / self.DW) * ui_k()
+        kw.setdefault("pos_hint", {"right": 0.985, "center_y": 0.5})
         kw.setdefault("size_hint", (None, None))
         kw.setdefault("size", (h * self.DW / self.DH, h))
         super().__init__(screen, **kw)
@@ -136,10 +138,23 @@ class EquipmentWindow(BasePanel):
     def _back(self):
         from .panels import InventoryPanel
         scr = self.screen
+        if getattr(self, "under43", None) is not None:
+            return self.dismiss()
         self.dismiss()
         Clock.schedule_once(lambda dt: scr.open_panel(InventoryPanel(scr)), 0.05)
 
     def _tap(self, k):
+        u = getattr(self, "under43", None)                 # 1.0.0.4.3: envanterde seçili eşya bu yuvaya kuşanılır
+        i = getattr(u, "sel", None)
+        if i is not None and self.game.inventory.slots[i]:
+            it = self.game.inventory.slots[i][0]
+            if self.game.equip_slot_for(it, k) is None:
+                self.game.msg("%s bu yuvaya takılamaz." % ITEMS[it]["name"], 1.8)
+            else:
+                self.game.equip(i, k)
+            u.sel = None
+            u.refresh()
+            return self.refresh()
         self.sel = None if self.sel == k else k
         self.refresh()
 

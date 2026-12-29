@@ -42,10 +42,10 @@ def _f(c):
     return (c[0] / 255.0, c[1] / 255.0, c[2] / 255.0, 1)
 
 
-def apply_palette(theme=None, mode=None):
+def apply_palette(theme=None, mode=None, glass=False):
     """v1.0.0.3.7: seçili tema ve modun yazı renklerini uygular (dokular assets/themes/t37_*)."""
     from ui.v1037_palette import palette, DEFAULT_THEME, DEFAULT_MODE, text_on, PERITICK
-    if theme == PERITICK:                     # özgün görünüm: özgün yazı renkleri, tema boyaması yok
+    if theme == PERITICK and not glass:       # özgün görünüm: özgün yazı renkleri, tema boyaması yok
         PAL.clear()
         PAL["peritick"] = True
         for col, v in ((CREAM, (1, 0.96, 0.86, 1)), (MUTED, (0.86, 0.78, 0.62, 1)), (GOLD, (0.98, 0.84, 0.42, 1)),
@@ -56,7 +56,7 @@ def apply_palette(theme=None, mode=None):
         set_regular_font(True)
         return PAL
     set_regular_font(False)
-    p = palette(theme or DEFAULT_THEME, mode or DEFAULT_MODE)
+    p = palette(theme or DEFAULT_THEME, mode or DEFAULT_MODE, glass)
     PAL.clear()
     PAL.update(p)
     CREAM[:] = _f(p["txt"])
@@ -259,6 +259,11 @@ def title(text, size=26, **kw):
                  outline_color=(0.16, 0.08, 0.03, 1), **kw)
 
 
+def _glass_disc():
+    from ui.v1043_glass import Disc
+    return Disc()
+
+
 class IconButton(ButtonBehavior, Widget):
     """İkonlu düğme. kind: round (yuvarlak), act (büyük yuvarlak), square (kare), wood (yatay ahşap)."""
     held = BooleanProperty(False)
@@ -290,6 +295,7 @@ class IconButton(ButtonBehavior, Widget):
                 self._bg = BorderImage(source=ui_path(self.BG[kind][0]), border=(12, 12, 12, 12),
                                        display_border=[dp(9)] * 4)
             else:
+                self._disc = _glass_disc()           # 1.0.0.4.3: yuvarlak cam düğmenin merceği
                 self._bg = Rectangle(source=ui_path(self.BG[kind][0]))
             self._icc = Color(1, 1, 1, 1)
             self._ic = Rectangle(source=ui_path("ui_ic_" + icon) if icon else None)
@@ -359,6 +365,8 @@ class IconButton(ButtonBehavior, Widget):
     def _lay(self, *a):
         self._bg.pos, self._bg.size = self.pos, self.size
         w, h = self.size
+        if getattr(self, "_disc", None) is not None:
+            self._disc.set(self.x, self.y, w, h)
         show = self.show if (self.icon and self.text) else "both"
         self.lbl.opacity = 0 if show == "icon" else 1
         self._icc.a = 0 if show == "text" else 1

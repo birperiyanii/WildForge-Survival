@@ -422,6 +422,9 @@ class DpadJoystick(Joystick):
         super().__init__(**kw)
         self.canvas.clear()
         with self.canvas:
+            from ui.v1043_glass import Disc             # 1.0.0.4.3: cam temada çubuğun merceği
+            Color(1, 1, 1, 0.9)
+            self._disc = Disc()
             self._c_base = Color(1, 1, 1, 0.8)
             self.base = Rectangle(source=ui_path("ui_joy_base"))
             self._arrows_c = Color(0.9, 0.86, 0.74, 0.75)
@@ -488,6 +491,7 @@ class DpadJoystick(Joystick):
     def _place(self, cx, cy):
         super()._place(cx, cy)
         r = self.radius
+        self._disc.set(cx - r, cy - r, 2 * r, 2 * r)
         a, b = (r * 0.5, r * 0.3) if self.dpad else (r * 0.72, r * 0.16)    # yön tuşlarında oklar büyük
         pts = [((0, 1)), ((0, -1)), ((1, 0)), ((-1, 0))]
         for t, (dx, dy) in zip(self._tri, pts):

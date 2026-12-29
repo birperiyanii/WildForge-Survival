@@ -340,7 +340,8 @@ class CraftBrowser(BoxLayout):
         self.btn_count_down = flat_button("−", style="green", size_hint_x=0.26)   # referans: yeşil −/+
         self.count_label = Label(text="1x", color=TEXT_LIGHT, bold=True, size_hint_x=0.48)
         with self.count_label.canvas.before:
-            Color(0.16, 0.09, 0.04, 0.9)
+            from ui.v1043_glass import is_glass
+            Color(*((0, 0, 0, 0.32) if is_glass() else (0.16, 0.09, 0.04, 0.9)))
             self._cnt_bg = Rectangle()
         self.count_label.bind(pos=lambda w, v: setattr(self._cnt_bg, "pos", (w.x + dp(3), w.y)),
                               size=lambda w, v: setattr(self._cnt_bg, "size", (w.width - dp(6), w.height)))

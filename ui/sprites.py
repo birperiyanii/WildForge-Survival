@@ -98,15 +98,16 @@ def set_ui_theme(theme):
     return _THEME or "klasik"
 
 
-def set_ui_theme37(theme, mode):
+def set_ui_theme37(theme, mode, glass=False):
     """v1.0.0.3.7: tema + mod (t37_<tema>_<mod>) dokuları ve yazı renkleri birlikte uygulanır."""
-    from ui.v1037_palette import theme_dir, THEMES, MODES, DEFAULT_THEME, DEFAULT_MODE
+    from ui.v1037_palette import theme_dir, THEMES, MODES, DEFAULT_THEME, DEFAULT_MODE, LIQUID
     theme = theme if theme in dict(THEMES) else DEFAULT_THEME
     mode = mode if mode in dict(MODES) else DEFAULT_MODE
-    set_ui_theme(theme_dir(theme, mode))
+    glass = bool(glass) or theme == LIQUID                 # 1.0.0.4.3: Liquid Glass ve öteki temaların cam sürümü
+    set_ui_theme(theme_dir(theme, mode, glass))
     try:
         from ui.theme import apply_palette
-        apply_palette(theme, mode)
+        apply_palette(theme, mode, glass)
     except Exception:
         pass
     return ui_theme()
@@ -407,8 +408,8 @@ def _theme_file(name):
 
 def _load_ui(name):
     tex = CoreImage(ui_path(name)).texture
-    tex.mag_filter = "nearest"
-    tex.min_filter = "nearest"
+    glass = (_THEME or "").startswith("c43_") and name not in _UI_OVERRIDE and not name.startswith("ui_ic_")
+    tex.mag_filter = tex.min_filter = "linear" if glass else "nearest"      # 1.0.0.4.3: cam görselleri yumuşak kenarlı
     return tex
 
 

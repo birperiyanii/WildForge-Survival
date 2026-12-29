@@ -45,7 +45,7 @@ from .v1035 import V1035Mixin              # v1.0.0.3.5: v1.0.0 Final / v1.0.1 s
 
 STRUCT_HITS = {"wood_wall": 3, "wood_floor": 2, "wood_door": 3, "stone_wall": 6, "chest": 3, "campfire": 2}
 HOTBAR = 9            # v0.3.2: 9 yuvalı hızlı erişim çubuğu
-INV_SIZE = HOTBAR + 36  # + 6×6 çanta
+INV_SIZE = HOTBAR + 54  # 1.0.0.4.3 (kullanıcı): 6×9 envanter; eski kayıttaki eşyalar aynı yuvada kalır
 
 
 def parse_seed(seed):

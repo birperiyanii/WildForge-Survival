@@ -123,6 +123,8 @@ class MenuBackground(Widget):
 def menu_layer(screen, sprites, shade=0.35):
     root = FloatLayout()
     root.add_widget(MenuBackground(sprites, shade))
+    from ui.v1043_glass import tap_widget
+    root.add_widget(tap_widget())                    # 1.0.0.4.3: cam pencerelerin arkasındaki görüntü
     screen.add_widget(root)
     return root
 
@@ -1338,6 +1340,9 @@ class OptionsPanel(SidePanel):
             app.set_setting("texture_pack", pack_name(split_pack(app.settings.get("texture_pack"))[0], v))
         add(self._grid_choice("Arayüz teması", "ui_theme37", UI_THEMES, "layout", 4,
                               app.settings.get("ui_theme37", "klasik"), lambda v: app.set_setting("ui_theme37", v)))
+        add(self._grid_choice("Temanın cam sürümü", "ui_glass", [("on", "Açık"), ("off", "Kapalı")], "sparkle2", 2,
+                              app.settings.get("ui_glass", "off"), lambda v: app.set_setting("ui_glass", v)))
+        add(self._slider("Cam etkisi", "glass_power", 0.0, 1.0, "sparkle", lambda v: "%%%d" % round(v * 100), live=False))
         add(self._grid_choice("Tema modu", "ui_mode37", UI_MODES, "sun", 3,
                               app.settings.get("ui_mode37", "klasik"), lambda v: app.set_setting("ui_mode37", v)))
         add(self._grid_choice("Hazır doku seti", "combo", [(c[0], c[1]) for c in COMBOS],

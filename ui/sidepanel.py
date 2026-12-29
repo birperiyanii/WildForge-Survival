@@ -28,8 +28,21 @@ def close_button(on_close, size=CLOSE_SIZE):
     """Bütün pencerelerde aynı küçük kırmızı Kapat düğmesi (X)."""
     b = IconButton("close", "Kapat", kind="red", size_hint=(None, None), size=(dp(size), dp(size)))
     b.set_show("icon")
-    b.bind(on_release=lambda *a: on_close())
+    b.bind(on_release=lambda *a: leave(on_close))
     return b
+
+
+EXITING = False
+
+
+def leave(fn):
+    """1.0.0.4.3 (kullanıcı): çarpı ve geri tuşu bir önceki pencereye döner. fn çalışırken kapanan pencere 'çıkış' sayılır."""
+    global EXITING
+    EXITING = True
+    try:
+        fn()
+    finally:
+        EXITING = False
 
 
 def search_input(hint="Ara…", on_text=None, **kw):

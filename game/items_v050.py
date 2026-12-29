@@ -144,8 +144,8 @@ def register():
                         ("wool_scarf", "Yün Atkı", "Karakter görünümünde atkı açılır.")):
         _reg_item(k, {"name": nm, "cat": "other", "stack": 1, "desc": desc, "value": 12, "cosmetic_item": True})
     _reg_item("leather_satchel", {"name": "Deri Kese", "cat": "accessory", "slot": "bag", "stack": 1,
-                                  "durability": 100, "bag_slots": 24,
-                                  "desc": "Kuşanıldığında sahibine bağlı 4×6 özel eşya bölmesi açar.", "value": 18})
+                                  "durability": 100, "bag_slots": 36,
+                                  "desc": "Envanterde taşınan 6×6 ek depo. Kullan: içini açar. İstersen Kese yuvasına da kuşanılır.", "value": 18})
     # v1.0.0.3.4: Uyku Tulumu (ekipman). Hareketsiz kalınca derin uykuyu 7 kez daha sağlar.
     _reg_item("sleeping_bag", {"name": "Uyku Tulumu", "cat": "accessory", "slot": "sleepbag", "stack": 1,
                                "sleep_charges": 7, "durability": 7,

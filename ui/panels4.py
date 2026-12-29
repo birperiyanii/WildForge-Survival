@@ -754,6 +754,8 @@ class PetsPanel(BasePanel):
             sv.bind(on_release=lambda w, k=i: (g.pet_pack_take(a, k), self.refresh()))
             pg.add_widget(sv)
         self.detail.add_widget(pg)
+        pv, iv = list(pg.children)[::-1], []
+        self._packs43 = (a, pv, iv)
         self.detail.add_widget(Label(text="Senin çantan (dokun = hayvana ver)", size_hint_y=None, height=dp(22),
                                      color=GOLD_TXT))
         ig = GridLayout(cols=9, spacing=dp(3))
@@ -762,6 +764,7 @@ class PetsPanel(BasePanel):
             sv.set(s)
             sv.bind(on_release=lambda w, k=i: (g.pet_pack_give(a, k), self.refresh()))
             ig.add_widget(sv)
+            iv.append(sv)
         self.detail.add_widget(ig)
         b = flat_button("Geri", style="wood", size_hint_y=None, height=dp(40))
         b.bind(on_release=lambda *x: self._mode("main"))

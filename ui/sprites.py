@@ -458,6 +458,12 @@ def _hd_names():
 from game.v1043.mech_data import DEV as MECH43  # noqa: E402
 
 
+from game.nature import TREE_KINDS as TREE_SET  # noqa: E402
+from game.v1043.woods_data import SAPLINGS as _SAPS  # noqa: E402
+
+SAP43 = {iid: k for k, (iid, _n) in _SAPS.items()}     # fidan -> ağacı
+
+
 class Sprites:
     def __init__(self, pack="klasik"):
         self.tex = {}
@@ -575,6 +581,25 @@ class Sprites:
         on = d.get("sig") if k == "electric_fence" else d.get("on")
         return (T.get(n + "_on") if on else None) or T.get(n) or T["rock"]
 
+    season43 = "summer"                               # oyun ekranı her karede güncel mevsimi yazar
+
+    def tree_texture(self, obj, k):
+        """Ağacın duruma göre çizimi; doku paketinde o hâl yoksa sade çizimine düşer."""
+        T, d = self.tex, obj.get("data") or {}
+        if k == "stump":
+            return T.get("stump_%s" % d["was"]) or T["stump"] if d.get("was") else T["stump"]
+        n = k
+        if k in SAP43:
+            if not d.get("mid"):
+                return T.get(k) or T["rock"]
+            n = SAP43[k]
+            if n + "_mid" not in T:
+                return T.get(k) or T["rock"]
+            n += "_mid"
+        elif obj["state"] == "bare" and k + "_bare" in T:
+            n = k + "_bare"
+        return T.get("%s_%s" % (n, self.season43)) or T.get(n) or T["rock"]
+
     def obj_texture(self, obj, t=0.0):
         k = obj["kind"]
         if k.startswith("v_"):                       # v0.4.0 köy yapıları: görsel adı nesne verisinde
@@ -587,8 +612,8 @@ class Sprites:
             return self.tex.get(spr) or self.tex["rock"]
         if k in MECH43:                                   # 1.0.0.4.3 devre parçaları: yön, açık/kapalı
             return self.mech_texture(obj, t)
-        if obj["state"] == "bare" and k.endswith("_tree43"):      # 1.0.0.4.3: meyvesi toplanmış ağaç
-            return self.tex.get(k + "_bare") or self.tex[k]
+        if k in TREE_SET or k in SAP43 or k == "stump":           # 1.0.0.4.3: mevsim, orta boy, kütük, toplanmış meyve
+            return self.tree_texture(obj, k)
         if k == "dig_site":                          # v0.5.0: kazıldıkça derinleşir
             lv = obj["data"].get("layer", 0)
             return self.tex["dig_site_%d" % min(2, lv)] if lv else self.tex["dig_site"]

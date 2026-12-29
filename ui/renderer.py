@@ -313,6 +313,8 @@ class WorldView(Widget):
 
     # ------------------------------------------------------------------ çizim
     def render(self):
+        if self.game is not None:                     # 1.0.0.4.3: ağaçların mevsim görünüşü
+            self.sprites.season43 = self.game.season
         g = self.game
         if g is None:
             return

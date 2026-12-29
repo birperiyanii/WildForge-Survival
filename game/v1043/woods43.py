@@ -10,6 +10,7 @@ from .blocks_data import STONES31
 from .woods_data import NEW_WOODS, NEW_TREES, SAPLINGS, FURNITURE, OWN_WOOD
 
 SAP_CHANCE = 0.35                      # kesilen ağacın fidan bırakma olasılığı (Fidancı büyüsü artırır)
+MID_AT = 0.5                           # sürenin yarısında fidan orta boy ağaç olur (kullanıcı 2026-12-29 23:31)
 SAP_TREE = {iid: k for k, (iid, _n) in SAPLINGS.items()}
 STONES = {                             # taş kayası: (eşya, ad, vuruş, {biyom: oran})
     "granite_rock": ("granite", "Granit Kaya", 9, {"rocky_mountains": 0.02, "red_canyon": 0.022}),
@@ -157,6 +158,7 @@ def install(Game):
             t = getattr(self, "_now43", 0.0)
             o["data"]["t0"] = round(t, 1)
             self.schedule(t, grow_time(SAP_TREE[kind]), o["id"], "sap43")
+            self.schedule(t, grow_time(SAP_TREE[kind]) * MID_AT, o["id"], "mid43")
         return o
     World.place = place
     _upd = World.update_regrowth
@@ -165,6 +167,16 @@ def install(Game):
         self._now43 = now
         due = [e for e in self.regrow if e[2] == "sap43" and e[0] <= now]
         grown = []
+        for e in [e for e in self.regrow if e[2] == "mid43" and e[0] <= now]:
+            self.regrow.remove(e)
+            o = self.objects.get(e[1])
+            if o is None or o["kind"] not in SAP_TREE:
+                continue
+            if occupied(o["tx"], o["ty"]):                    # üstünde duran varken gövde oluşmaz
+                self.regrow.append([now + 5.0, e[1], "mid43"])
+                continue
+            o["data"]["mid"] = 1
+            self.mark_changed(o)
         if due:
             self.regrow = [e for e in self.regrow if e not in due]
             for e in due:
@@ -181,6 +193,13 @@ def install(Game):
                 grown.append(o)
         return grown + (_upd(self, now, occupied) or [])
     World.update_regrowth = update_regrowth
+    _blk = World.obj_blocks
+
+    def obj_blocks(self, obj):
+        if obj["kind"] in SAP_TREE:
+            return bool((obj.get("data") or {}).get("mid"))       # orta boy ağacın gövdesi yolu kapatır
+        return _blk(self, obj)
+    World.obj_blocks = obj_blocks
     # mobilya eşyası kendi odunuyla kurulur
     _ps = Game.place_selected
 
@@ -216,7 +235,7 @@ def install(Game):
     def _interact_object(self, obj):
         k = obj["kind"]
         if k in SAP_TREE:
-            left = next((e[0] for e in self.world.regrow if e[1] == obj["id"]), None)
+            left = next((e[0] for e in self.world.regrow if e[1] == obj["id"] and e[2] == "sap43"), None)
             if self._try_demolish_sap(obj):
                 return None
             self.msg("%s: %s" % (ITEMS[k]["name"], "büyümesine %d dakika var." % max(1, round((left - self.play_time) / 60.0))

@@ -1067,6 +1067,67 @@ def _yatak(s):
     yield ("yatak", b, 2.0)
 
 
+@scene("mevsim")
+def _mevsim(s):
+    """Dört mevsimde orman: bütün ağaçlar, üst sırada orta boy fidanlar ve kütükler."""
+    gs = s.game_screen
+    yield (None, lambda: (s.set_setting("ui_theme37", "liquid"), s.world("infinite", seed=12345)), 2.0)
+
+    def b():
+        from game.v1043 import walls43 as W43
+        from game.biomes import GRASS
+        g = gs.game
+        w = g.world
+        g.time = 0.5
+        px, py = int(g.player.x // 32), int(g.player.y // 32)
+        for y in range(py - 16, py + 17):
+            for x in range(px - 22, px + 23):
+                o = w.obj_at(x, y)
+                if o:
+                    w.remove_object(o)
+                w.set_tile(x, y, GRASS)
+        g.animals.animals[:] = []
+
+        def P(k, x, y, m, rot=0):
+            o = w.place(k, px + x, py + y, rot)
+            o["data"]["wood"] = m
+        from game.v1043.woods_data import SAPLINGS
+        ks = list(SAPLINGS)
+        for i, m in enumerate(ks[:36]):
+            x, y = -11 + (i % 12) * 2, -4 + (i // 12) * 3
+            w.place("stump" if False else SAPLINGS[m][0], px + x, py + y)
+            o = w.obj_at(px + x, py + y)
+            if i % 5 == 1:
+                o["data"]["mid"] = 1
+                continue
+            o["data"] = {}
+            w.change_kind(o, m)
+            if i % 7 == 3:
+                o["data"]["was"] = m
+                w.change_kind(o, "stump")
+        if os.environ.get("WF_NOHUD"):
+            from ui.renderer import WorldView
+
+            def hide(q):
+                for c in q.children:
+                    if isinstance(c, WorldView):
+                        continue
+                    if any(isinstance(z, WorldView) for z in c.walk(restrict=True)):
+                        hide(c)
+                    else:
+                        c.opacity = 0
+            hide(gs)
+            g.messages[:] = []
+            for q in gs.walk():
+                if isinstance(q, WorldView) and hasattr(q, "_draw_player"):
+                    q._draw_player = lambda *_a, **_k: None
+        g.player.x, g.player.y = (px + .4) * 32, (py - .41) * 32
+    yield (None, b, 1.0)
+    from game import seasons as SE
+    for i, q in enumerate(("spring", "summer", "autumn", "winter")):
+        yield ("mevsim_" + q, lambda i=i: gs.game.rules.__setitem__("season_offset", i * SE.SEASON_DAYS), 1.0)
+
+
 @scene("odun26")
 def _odun26(s):
     """26 odunun küçük evleri (WF_PART: altışar): duvar, köşe, kapı, pencere, zemin, mobilya."""

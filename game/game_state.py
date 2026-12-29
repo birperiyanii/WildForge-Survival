@@ -1236,6 +1236,7 @@ class Game(ActorMixin, CombatV110, CombatMixin, BossMixin, UndergroundMixin, Pet
                 if obj["hp"] <= 0:
                     self.drop_items({"linden_wood": 4, "leaves": 1}, cx, cy)    # 1.0.0.4.3: Ihlamur; v1.0.0.3.7: lif değil yaprak
                     w.change_kind(obj, "stump")
+                    obj["data"]["was"] = "tree"                 # 1.0.0.4.3: kütüğü kendi odununun renginde
                     w.schedule(now, REGROW["tree"], obj["id"], "tree")
                     self.sound("fall")
                     self.fx("dust", cx, cy + 4, 1.3)

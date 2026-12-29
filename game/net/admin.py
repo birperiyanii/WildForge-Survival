@@ -59,7 +59,8 @@ class AdminHost:
 
     def option(self, key):
         from ..modes import CUSTOM_DEFAULTS
-        return self.g.options.get(key, CUSTOM_DEFAULTS.get(key))
+        d = "mild" if key == "diseases" else CUSTOM_DEFAULTS.get(key)
+        return self.g.options.get(key, d)
 
     def options(self):
         return {k: self.option(k) for k in option_keys(self.g.mode)}

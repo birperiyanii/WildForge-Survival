@@ -230,7 +230,8 @@ def install(Game):
     # ------------------------------------------------ inşa
     def build_rotate(self):
         if self.build is not None:
-            n = len(CORNERS) if self.build.get("piece") == CORNER else 2
+            from .ruins43 import is_corner
+            n = len(CORNERS) if is_corner(self.build.get("piece")) else 2
             self.build["rot"] = (int(self.build["rot"]) + 1) % n
     Game.build_rotate = build_rotate
     _bs = Game.build_select

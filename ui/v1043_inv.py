@@ -123,7 +123,6 @@ class DesignPanel(BasePanel):
     """Tasarım koordinatlı pencere: öğeler DW x DH alanında tanımlanır, pencereye tek ölçekle sığar."""
     DW, DH = 1070.0, 690.0
     FRAC = (0.96, 0.955)
-    RIGHT = False                                  # sağa yaslı (altındaki envanter solda görünür)
 
     def __init__(self, screen, **kw):
         from kivy.core.window import Window as _W
@@ -131,8 +130,7 @@ class DesignPanel(BasePanel):
         h = min(_W.height * self.FRAC[1], _W.width * self.FRAC[0] * self.DH / self.DW) * min(1.0, ui_k())
         kw.setdefault("size_hint", (None, None))
         kw.setdefault("size", (h * self.DW / self.DH, h))
-        if self.RIGHT:
-            kw.setdefault("pos_hint", {"right": 0.985, "center_y": 0.5})
+        kw.setdefault("pos_hint", {"center_x": 0.5, "center_y": 0.5})     # her pencere tam ortada (22:35)
         super().__init__(screen, **kw)
         self.remove_widget(self.root_box)
         self.root_box = BoxLayout()
@@ -440,7 +438,6 @@ class DetailCard(DesignPanel):
     DW, DH = 330.0, 650.0
     FRAC = (0.4, 0.93)
     OVER43 = True
-    RIGHT = True
 
     def __init__(self, screen, inv, **kw):
         super().__init__(screen, auto_dismiss=True, **kw)
@@ -497,34 +494,59 @@ class DetailCard(DesignPanel):
 
 
 class KitWindow(DesignPanel):
-    """Alet ve İhtiyaç: 18 yuva (3 sıra x 6), adları altta. Envanterdeki eşyayı seçip yuvaya dokun ya da sürükle."""
-    DW, DH = 560.0, 420.0
-    FRAC = (0.44, 0.62)
+    """Alet ve İhtiyaç: 6 sütun x 4 satır, adları altta (kullanıcı 2026-12-29 22:36-22:40). Envanterdeki eşyayı seçip yuvaya
+    dokun ya da sürükle. Araç kutusuna dokununca altta Kullan ve Çantaya Al çıkar."""
+    DW, DH = 600.0, 596.0
+    FRAC = (0.62, 0.9)
     OVER43 = True
-    RIGHT = True
 
     def __init__(self, screen, **kw):
         super().__init__(screen, **kw)
         from game.v1038_kit import KIT
         self.sel = None
-        self.put(Label(text="Alet ve İhtiyaç", bold=True, color=GOLD_TXT, halign="center", valign="middle"), (90, 12, 380, 42), 25)
-        self.close_at(502, 10)
+        self.put(Label(text="Alet ve İhtiyaç", bold=True, color=GOLD_TXT, halign="center", valign="middle"), (90, 12, 420, 42), 25)
+        self.close_at(542, 10)
         self.eq_slots = {}
         for i, (k, nm) in enumerate(KIT):
             r, c = divmod(i, 6)
-            x, y = 24 + c * 87, 66 + r * 112
+            x, y = 30 + c * 93, 64 + r * 117
             sv = SlotView(screen.sprites)
             sv.eq = "kit:" + k
             sv.bind(on_release=lambda w: self._tap(w.eq[4:]))
             self.put(sv, (x, y, 76, 76))
-            self.put(Label(text=nm, color=SOFT, halign="center", valign="middle"), (x - 5, y + 77, 86, 22), 15)
+            self.put(Label(text=nm, color=SOFT, halign="center", valign="top"), (x - 7, y + 79, 90, 38), 14)
             self.eq_slots[k] = sv
+        self.info = self.put(Label(text="", color=SOFT, halign="left", valign="middle", shorten=True), (30, 540, 230, 40), 17)
+        self.b_use = self.btn("Kullan", (270, 540, 140, 40), self._use, "green", 17)
+        self.b_take = self.btn("Çantaya Al", (420, 540, 150, 40), self._take, "wood", 17)
         self.start()
 
     def drag_groups(self):
         return (KitGroup(self, list(self.eq_slots.values())),)
 
+    def _use(self):
+        k = self.sel
+        if k is None or not self.game.kit_get(k):
+            return
+        if self.game.do43("kituse43", k) or getattr(self.game, "is_client", False):
+            self.sel = None
+            for p in (self, getattr(self, "under43", None)):       # araç kurulurken pencereler kapanır
+                if p is not None:
+                    p.dismiss()
+            return
+        self.refresh()
+
+    def _take(self):
+        if self.sel is not None:
+            self.game.kit_take(self.sel)
+            self.sel = None
+        u = getattr(self, "under43", None)
+        if u is not None:
+            u.refresh()
+        self.refresh()
+
     def _tap(self, k):
+        from game.v1038_kit import KIT_NAMES, USE_KEYS
         g = self.game
         u = getattr(self, "under43", None)
         i = getattr(u, "sel", None)
@@ -532,10 +554,12 @@ class KitWindow(DesignPanel):
             g.kit_put(i, k)
             u.sel = None
         elif g.kit_get(k):
-            g.kit_take(k)
+            if k in USE_KEYS:
+                self.sel = None if self.sel == k else k
+            else:
+                g.kit_take(k)
         else:
-            from game.v1038_kit import KIT_NAMES
-            g.msg("%s yuvası boş: envanterden uygun bir eşyayı buraya sürükle." % KIT_NAMES[k], 2)
+            g.msg("%s kutusu boş: envanterden uygun bir eşyayı buraya sürükle." % KIT_NAMES[k], 2)
         if u is not None:
             u.refresh()
         self.refresh()
@@ -545,9 +569,15 @@ class KitWindow(DesignPanel):
         u = getattr(self, "under43", None)
         i = getattr(u, "sel", None)
         s = g.inventory.slots[i] if i is not None else None
-        tgt = g.kit_slot_for(s[0]) if s else None
+        tgt = g.kit_slot_for(s[0]) if s else self.sel
+        if self.sel is not None and not g.kit_get(self.sel):
+            self.sel = None
         for k, sv in self.eq_slots.items():
             sv.set(g.kit_get(k), selected=(k == tgt))
+        on = self.sel is not None
+        self.info.text = ITEMS[g.kit_get(self.sel)[0]]["name"] if on else ""
+        for b in (self.b_use, self.b_take):
+            b.opacity, b.disabled = float(on), not on
 
 
 class KesePanel(VehiclePanel):

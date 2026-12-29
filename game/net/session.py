@@ -1101,7 +1101,7 @@ class HostSession(AdminHost):
                 elif piece in ITEMS:
                     g.build_toggle(True)
                     g.build_select(piece)
-                    g.build["rot"] = max(0, rot) % (17 if piece == "wood_corner" else 2)
+                    g.build["rot"] = max(0, rot) % (17 if ITEMS[piece].get("rb43") == "corner" or piece == "wood_corner" else 2)
                     g.build["wood"] = getattr(self.guest, "bmat43", None)      # 1.0.0.4.3: misafirin seçtiği malzeme
                     if g.build_set_cursor(tx, ty):
                         g.build_confirm()

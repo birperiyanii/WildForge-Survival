@@ -7,7 +7,7 @@ CAMPS = {
     "meadow": ("Çoban Kampı", "yurt", ("stew", "roll", "barrel", "flag"), {"wool": 2, "bread": 2}),
     "dense_forest": ("İzci Kampı", "root", ("stew", "rack", "log", "lamp"), {"arrow": 10, "leather": 2}),
     "autumn_forest": ("Yaprak Toplayıcı Kampı", "canvas", ("stew", "barrel", "log", "roll"), {"mushroom": 4, "berry": 5}),
-    "desert": ("Kervan Konağı", "awning", ("barrel", "roll", "table", "flag"), {"clean_water": 2, "coin": 15}),
+    "desert": ("Kervan Konağı", "awning", ("barrel", "roll", "table", "flag"), {"boiled_water": 2, "coin": 15}),
     "snowy_forest": ("Kürk Avcısı Kampı", "teepee", ("stew", "rack", "log", "roll"), {"leather": 3, "hide": 2}),
     "snowy_mountains": ("Zirve Kampı", "igloo", ("flag", "pack", "scope", "roll"), {"rope": 3, "cooked_meat": 2}),
     "swamp": ("Kurbağacı Kampı", "stilt", ("lamp", "fish", "barrel", "stew"), {"raw_fish": 2, "healing_herb": 2}),
@@ -19,7 +19,7 @@ CAMPS = {
     "mushroom_forest": ("Mantar Toplayıcı Evi", "shroom", ("barrel", "stew", "log", "lamp"), {"mushroom": 6, "glow_mushroom": 2}),
     "ancient_forest": ("Bilge Kovuğu", "root", ("table", "lamp", "stew", "roll"), {"healing_herb": 3, "ancient_coin": 2}),
     "luminous_forest": ("Işık Avcısı Kampı", "cryst", ("lamp", "scope", "roll", "table"), {"crystal_shard": 3, "torch": 3}),
-    "ashlands": ("Kül Yolcusu Kampı", "mine", ("barrel", "pack", "roll", "tools"), {"coal": 6, "clean_water": 1}),
+    "ashlands": ("Kül Yolcusu Kampı", "mine", ("barrel", "pack", "roll", "tools"), {"coal": 6, "boiled_water": 1}),
     "blossom_valley": ("Ressam Kampı", "bell", ("table", "log", "stew", "flag"), {"flower": 5, "honey": 1}),
     "red_canyon": ("Kanyon Akıncı Kampı", "teepee", ("tools", "flag", "stew", "barrel"), {"gunpowder": 2, "copper_ingot": 2}),
     "coral_shores": ("Kazazede Barınağı", "boat", ("fish", "log", "barrel", "stew"), {"raw_fish": 3, "rope": 2}),
@@ -29,7 +29,7 @@ CAMPS = {
     "starfall_fields": ("Yıldız Gözlem Kampı", "bell", ("scope", "table", "lamp", "roll"), {"crystal_shard": 2, "coin": 20}),
     # ---- 1. kat
     "root_cave": ("Kök Kazıcı Kampı", "root", ("tools", "lamp", "barrel", "roll"), {"wood": 6, "fiber": 6}),
-    "seep_pools": ("Suyolcu Kampı", "hammock", ("lamp", "barrel", "fish", "pack"), {"clean_water": 3, "copper_ore": 3}),
+    "seep_pools": ("Suyolcu Kampı", "hammock", ("lamp", "barrel", "fish", "pack"), {"boiled_water": 3, "copper_ore": 3}),
     "bug_nests": ("Böcekbilimci Kampı", "dome", ("table", "lamp", "barrel", "pack"), {"antidote": 1, "torch": 3}),
     "clay_tunnels": ("Çömlekçi Kampı", "hut", ("barrel", "stew", "tools", "lamp"), {"clay": 8, "pottery_shard": 2}),
     "underground_garden": ("Gizli Bahçıvan Kampı", "canvas", ("barrel", "log", "lamp", "stew"), {"seed_pouch": 2, "healing_herb": 2}),
@@ -78,7 +78,7 @@ DOES = dict([(k, "dinlen") for k in SHELTERS] + [("k_roll", "dinlen"), ("k_log",
             ("k_tools", "erzak43"), ("k_table", "harita"), ("k_scope", "harita")])
 HINT = {"kazan43": "Karnını doyur", "kamp43": "Sandığı aç", "erzak43": "İçine bak"}
 SOFT = ("k_roll",)
-SMALL = {"k_barrel": (("clean_water", 1, 2), ("bread", 1, 2), ("berry", 2, 5)), "k_pack": (("bandage", 1, 2), ("coin", 3, 12), ("rope", 1, 2)),
+SMALL = {"k_barrel": (("boiled_water", 1, 2), ("bread", 1, 2), ("berry", 2, 5)), "k_pack": (("bandage", 1, 2), ("coin", 3, 12), ("rope", 1, 2)),
          "k_rack": (("leather", 1, 2), ("hide", 1, 2)), "k_fish": (("cooked_fish", 1, 2),),
          "k_tools": (("iron_ingot", 1, 1), ("copper_ingot", 1, 2), ("torch", 1, 3))}
 LOOT = (("rope", 1, 3), ("torch", 2, 5), ("bandage", 1, 3), ("cooked_meat", 1, 3), ("coin", 8, 25), ("arrow", 4, 10))

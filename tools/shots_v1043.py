@@ -257,6 +257,63 @@ def _mz(s):
     yield ("mz_bitti", lambda: gs.planbar43._go(), 0.7)
 
 
+@scene("kutu")
+def _kutu(s):
+    """Alet ve İhtiyaç 6x4, Ekipman ve Ayrıntı: ekranın ortasında."""
+    gs = s.game_screen
+
+    def a():
+        s.set_setting("ui_theme37", os.environ.get("WF_THEME", "liquid"))
+        s.world("infinite", seed=12345)
+        clear(gs.game)
+    yield (None, a, 2.0)
+
+    def b():
+        from game.v1038_kit import KIT_INDEX
+        g = gs.game
+        for k, it, n in (("sword", "iron_sword", 1), ("pickaxe", "gold_pickaxe", 1), ("axe", "iron_axe", 1), ("shovel", "copper_shovel", 1),
+                         ("sickle", "copper_sickle", 1), ("halberd", "amethyst_halberd", 1), ("rod", "fishing_rod", 1),
+                         ("spear", "copper_spear", 1), ("hammer", "iron_hammer", 1), ("food", "cooked_meat", 8), ("food2", "bread", 5),
+                         ("water", "boiled_water", 4), ("light", "torch", 6), ("bandage", "bandage", 5), ("ammo", "arrow", 24),
+                         ("link", "link_tool", 1), ("harvester", "veh_harvester", 1), ("drill", "veh_drill", 1), ("raft", "raft", 1),
+                         ("balloon", "veh_balloon", 1)):
+            from game.items import ITEMS
+            if it in ITEMS:
+                g.kit.slots[KIT_INDEX[k]] = [it, n]
+            else:
+                print("YOK", it)
+        for k, n in (("bread", 9), ("iron_ingot", 20), ("rope", 12), ("cooked_meat", 3)):
+            g.inventory.add(k, n)
+        g.messages.clear()
+        gs._open_bag()
+    yield (None, b, 0.8)
+
+    def c():
+        from ui.v1043_inv import KitWindow
+        gs.open_over(KitWindow(gs))
+    yield ("kutu_alet", c, 0.9)
+
+    def d():
+        gs.panel._tap("balloon")
+    yield ("kutu_arac", d, 0.6)
+
+    def e():
+        from ui.equip38 import EquipmentWindow
+        gs.panel.dismiss()
+        gs.open_over(EquipmentWindow(gs))
+    yield ("kutu_ekipman", e, 1.0)
+
+    def f():
+        gs.panel.dismiss()
+    yield (None, f, 0.6)
+
+    def h():
+        gs.panel.sel = 1
+        gs.panel.refresh()
+        gs.panel._detail()
+    yield ("kutu_ayrinti", h, 0.9)
+
+
 @scene("sandik")
 def _sandik(s):
     gs = s.game_screen
@@ -496,6 +553,70 @@ def _kamp(s):
             M.assign_maps(g)
         gs._open_bag()
     yield ("harita_env", har, 1.2)
+
+
+@scene("arazi")
+def _arazi(s):
+    """Göl kıyısı ve tepeler: WF_AT='dx,dy;dx,dy'."""
+    gs = s.game_screen
+
+    def a():
+        s.set_setting("ui_theme37", "liquid")
+        if os.environ.get("WF_PACK"):
+            s.set_setting("texture_pack", os.environ["WF_PACK"])
+        s.world("infinite", seed=12345)
+    yield (None, a, 2.0)
+    home = []
+    for i, q in enumerate(os.environ.get("WF_AT", "100,60;-180,-120;-200,60").split(";")):
+        dx, dy = map(int, q.split(","))
+
+        def b(dx=dx, dy=dy):
+            g = gs.game
+            if not home:
+                home[:] = [int(g.player.x // 32), int(g.player.y // 32)]
+            g.time = 0.5
+            g.player.x, g.player.y = (home[0] + dx) * 32 + 16, (home[1] + dy) * 32 + 16
+            g.animals.animals[:] = []
+            g.messages[:] = []
+        yield (None, b, 2.5)
+        yield ("arazi_%s%d" % (os.environ.get("WF_TAG", ""), i), b, 0.5)
+
+
+@scene("kalinti")
+def _kalinti(s):
+    """Doğal yapılar: WF_BIOME=biyom,biyom · WF_YAPI=house,tower,maze."""
+    gs = s.game_screen
+    from game.v1042 import sites as S
+
+    def a():
+        s.set_setting("ui_theme37", "liquid")
+        if os.environ.get("WF_PACK"):
+            s.set_setting("texture_pack", os.environ["WF_PACK"])
+        s.world("infinite", seed=12345)
+    yield (None, a, 2.0)
+    done = set()
+
+    def go(want, seen):
+        g = gs.game
+        w = g.world
+        for r in range(0, 26):
+            for cy in range(-r, r + 1):
+                for cx in range(-r, r + 1):
+                    if max(abs(cx), abs(cy)) != r:
+                        continue
+                    p = S.plan(w, "struct", cx, cy)
+                    if p and p["id"] not in seen and not p.get("water") and \
+                            sum(v[0] in ("wall", "wall_low") for v in p["obj"].values()) > 12:
+                        seen.add(p["id"])
+                        g.time = 0.5
+                        g.player.x, g.player.y = p["c"][0] * 32 + 16, (p["c"][1] - 1) * 32
+                        g.animals.animals[:] = []
+                        g.messages[:] = []
+                        print("yapı", p["b"], p["name"], p["c"])
+                        return
+    for i in range(int(os.environ.get("WF_N", "3"))):
+        yield (None, lambda: go(None, done), 3.0)
+        yield ("kalinti_%s%d" % (os.environ.get("WF_TAG", ""), i), lambda: None, 0.3)
 
 
 @scene("duvar")

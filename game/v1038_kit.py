@@ -1,10 +1,8 @@
 """v1.0.0.3.8 envanter ve ekipman yeniden düzeni (kullanıcı isteği ve onaylı taslaklar, 2026-12-23).
 
-Envanterin eskiden ekipmana ayrılan 9x2 alanı artık "Alet ve İhtiyaç" yuvalarıdır:
-- 1. sıra (9): Balta, Kazma, Kürek, Olta, Kılıç, Yay, Mızrak, Orak, Çekiç. Hızlı erişimde tutmadan, gerektiğinde
-  kendiliğinden kullanılır (ağaca vurunca balta, kayaya kazma, canlıya kılıç/mızrak ...).
-- 2. sıra (9): Yemek, Su, Bandaj, Bandaj, Sikke, Asa, Cephane x3. Yemek ve su ihtiyaç düşünce kendiliğinden
-  kullanılır; bandaj kesik varken kendiliğinden sarılır. Sikke ve cephane her yerde sayılır (ticaret, ok).
+"Alet ve İhtiyaç" kutuları (1.0.0.4.3: 6x4). Aletler hızlı erişimde tutmadan, gerektiğinde kendiliğinden kullanılır (ağaca
+balta, kayaya kazma, canlıya kılıç/mızrak/teber); yemek, su ve bandaj ihtiyaç olunca; sikke ve cephane her yerde sayılır.
+Bağlantı Aleti kutudayken kabloları göstermez. Araçlar kutusundan Kullan ile kurulur.
 Ekipman (zırh, takı ...) ayrı 5x5 pencereye taşındı (18 eski yuva + 7 yedek yuva).
 Saf Python: Kivy gerektirmez."""
 
@@ -12,13 +10,19 @@ from .items import ITEMS
 from .inventory import Inventory
 from .nature import NATURE
 
+# 1.0.0.4.3 (kullanıcı 2026-12-29 22:36-22:40): 6 sütun x 4 satır, bu sırayla
 KIT = (
-    ("axe", "Balta"), ("pickaxe", "Kazma"), ("shovel", "Kürek"), ("rod", "Olta"), ("sword", "Kılıç"),
-    ("bow", "Yay"), ("spear", "Mızrak"), ("sickle", "Orak"), ("hammer", "Çekiç"),
-    ("food", "Yemek"), ("water", "Su"), ("bandage1", "Bandaj"), ("bandage2", "Bandaj"), ("coin", "Sikke"),
-    ("staff", "Asa"), ("ammo1", "Cephane"), ("ammo2", "Cephane"), ("light", "Işık"),
+    ("sword", "Kılıç"), ("pickaxe", "Kazma"), ("axe", "Balta"), ("shovel", "Kürek"), ("sickle", "Orak"), ("halberd", "Teber"),
+    ("rod", "Olta"), ("bow", "Yay"), ("spear", "Mızrak"), ("hammer", "Çekiç"), ("staff", "Asa"), ("food", "Yemek"),
+    ("food2", "Yemek"), ("water", "Su"), ("water2", "Su"), ("coin", "Sikke"), ("light", "Işık"), ("bandage", "Bandaj"),
+    ("ammo", "Cephane"), ("link", "Bağlantı Aleti"), ("harvester", "Ağaç Biçer"), ("drill", "Matkaplı Kazıcı"), ("raft", "Sal"),
+    ("balloon", "Uçan Balon"),
 )
-# v1.0.0.3.9 (kullanıcı: "3 tane cephane var bir tanesi meşale veya fener konumlandırılabilecek"): son yuva Işık
+OLD_KEYS = ("axe", "pickaxe", "shovel", "rod", "sword", "bow", "spear", "sickle", "hammer", "food", "water", "bandage1",
+            "bandage2", "coin", "staff", "ammo1", "ammo2", "light")          # 1.0.0.4.2 ve öncesinin kayıt sırası
+OLD_TO = {"bandage1": "bandage", "bandage2": "bandage", "ammo1": "ammo", "ammo2": "ammo"}
+VEHICLES = {"veh_harvester": "harvester", "veh_drill": "drill", "veh_balloon": "balloon"}
+USE_KEYS = ("harvester", "drill", "raft", "balloon")         # kutusundan Kullan ile kurulur / indirilir
 KIT_KEYS = tuple(k for k, _ in KIT)
 KIT_NAMES = dict(KIT)
 KIT_INDEX = {k: i for i, k in enumerate(KIT_KEYS)}
@@ -35,6 +39,14 @@ def kind_of(it):
     d = ITEMS.get(it)
     if not d:
         return None
+    if it in VEHICLES:
+        return VEHICLES[it]
+    if it == "raft" or it.startswith("raft__"):
+        return "raft"
+    if it == "link_tool":
+        return "link"
+    if d.get("sub") == "halberd":
+        return "halberd"
     cat, sub, tool, use = d.get("cat"), d.get("sub"), d.get("tool"), d.get("use")
     if tool == "light":
         return "light"                                   # v1.0.0.3.9 meşale / fener
@@ -81,29 +93,34 @@ def accepts(key, it):
 class KitMixin:
     def _kit_init(self, data=None):
         self.kit = Inventory(len(KIT_KEYS))
-        if data:
-            self.kit.load_list(list(data) + [None] * (len(KIT_KEYS) - len(data)))
-            self._kit_fix_old()
+        self._kit_spill = []
+        if isinstance(data, dict):                         # 1.0.0.4.3 kaydı
+            rows = list(data.get("s") or [])[:len(KIT_KEYS)]
+            self.kit.load_list(rows + [None] * (len(KIT_KEYS) - len(rows)))
+        elif data:
+            self._kit_old(data)
         self._kit_link()
         self._kit_t = 0.0
 
-    def _kit_fix_old(self):
-        """v1.0.0.3.9: eski kayıtta 3. cephane yuvasındaki eşya (artık Işık yuvası) boş cephane yuvasına ya da çantaya."""
-        i = KIT_INDEX["light"]
-        s = self.kit.slots[i]
-        if not s or accepts("light", s[0]):
-            return
-        self.kit.slots[i] = None
-        for k in ("ammo1", "ammo2"):
-            j = KIT_INDEX[k]
-            t = self.kit.slots[j]
-            if t is None and accepts(k, s[0]):
-                self.kit.slots[j] = s
-                return
-            if t and t[0] == s[0] and len(t) < 3 and len(s) < 3:
+    def _kit_old(self, data):
+        """1.0.0.4.2 ve öncesi: 18 kutunun eşyası yeni yerine; kalkan kutulardakiler çantaya (yer yoksa ayağının dibine)."""
+        tmp = Inventory(len(OLD_KEYS))
+        rows = list(data)[:len(OLD_KEYS)]
+        tmp.load_list(rows + [None] * (len(OLD_KEYS) - len(rows)))
+        spill = []
+        for k, s in zip(OLD_KEYS, tmp.slots):
+            if not s:
+                continue
+            k = OLD_TO.get(k, k)
+            i = KIT_INDEX[k]
+            t = self.kit.slots[i]
+            if accepts(k, s[0]) and t is None:
+                self.kit.slots[i] = s
+            elif t and t[0] == s[0] and len(t) < 3 and len(s) < 3 and t[1] + s[1] <= ITEMS[s[0]].get("stack", 1):
                 t[1] += s[1]
-                return
-        self._kit_spill = getattr(self, "_kit_spill", []) + [s]
+            else:
+                spill.append(s)
+        self._kit_spill = spill
 
     def _kit_link(self):
         inv = getattr(self, "inventory", None)
@@ -116,6 +133,12 @@ class KitMixin:
                 left = inv.add(s[0], s[1], s[2] if len(s) > 2 else None, s[3] if len(s) > 3 else None)
                 if left:
                     self._kit_spill.append([s[0], left] + list(s[2:]))
+            w = getattr(self, "world", None)
+            if self._kit_spill and w is not None and self.player is not None and hasattr(self, "kit43_ready"):
+                for s in self._kit_spill:
+                    w.spawn_drop(list(s), self.player.x, self.player.y, delay=2.0)
+                self._kit_spill = []
+                self.msg("Çantan dolu: eski kutundaki eşya yanına bırakıldı.", 4)
 
     def kit_get(self, key):
         return self.kit.slots[KIT_INDEX[key]]
@@ -221,7 +244,7 @@ class KitMixin:
     def _kit_pick(self, need):
         """Gerekene uyan, kullanılabilir (dayanıklılığı biten değil) yuva."""
         keys = {"axe": ("axe",), "pickaxe": ("pickaxe",), "shovel": ("shovel",), "sickle": ("sickle",),
-                "melee": ("sword", "spear")}.get(need, ())
+                "melee": ("sword", "spear", "halberd")}.get(need, ())
         for k in keys:
             s = self.kit.slots[KIT_INDEX[k]]
             if s and (len(s) < 3 or s[2] > 0):
@@ -262,20 +285,30 @@ class KitMixin:
         if self.dead or not self.rules.get("needs", True) or getattr(self, "is_client", False):
             return
         p = self.player
-        if p.hunger < AUTO_EAT_BELOW and self.kit.slots[KIT_INDEX["food"]]:
-            self._with_kit_item("food", self.eat, self.hotbar_index)
-        if p.thirst < AUTO_EAT_BELOW and self.kit.slots[KIT_INDEX["water"]]:
-            self._with_kit_item("water", self.eat, self.hotbar_index)
+        for low, keys, nm in ((p.hunger < AUTO_EAT_BELOW, ("food", "food2"), "Yemek"),
+                              (p.thirst < AUTO_EAT_BELOW, ("water", "water2"), "Su")):
+            k = next((q for q in keys if self.kit.slots[KIT_INDEX[q]]), None) if low else None
+            if k is not None:
+                self._with_kit_item(k, self.eat, self.hotbar_index)
+                if not any(self.kit.slots[KIT_INDEX[q]] for q in keys):       # 1.0.0.4.3: bittiği söylenir
+                    self.msg("%s kutun boşaldı. Alet ve İhtiyaç'a yenisini koy." % nm, 4)
         conds = getattr(self.health, "conditions", {})
         if "cut" in conds and not conds["cut"].get("treated"):
-            for k in ("bandage1", "bandage2"):
+            for k in ("bandage",):
                 s = self.kit.slots[KIT_INDEX[k]]
                 if s and s[0] == "bandage":
                     self._with_kit_item(k, self.eat, self.hotbar_index)
                     break
 
+    def kit_use(self, key):
+        """Araç kutusu: içindeki araç bugünkü kuralla kurulur ya da suya indirilir; deposu ve yakıtı eşyasında durur."""
+        if key not in USE_KEYS or not self.kit.slots[KIT_INDEX[key]] or self.dead:
+            return False
+        self._with_kit_item(key, self.use_selected)
+        return True
+
     def kit_dump(self):
-        return self.kit.to_list()
+        return {"s": self.kit.to_list()}
 
 
 def install(Game):
@@ -304,6 +337,7 @@ def install(Game):
         if hasattr(self, "kit"):
             self._kit_link()
         orig_update(self, dt, mx, my, run)
+        self.kit43_ready = True
         if hasattr(self, "kit") and not self.dead:
             self._kit_tick(min(dt, 0.1))
 

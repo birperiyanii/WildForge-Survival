@@ -297,6 +297,9 @@ LIQ_MIX_GRP = {"vital": 0.93, "mana": 0.93, "energy": 0.93, "satiety": 0.93, "sh
 LIQ_DEPTH_GAIN = {"vital": 1.75, "mana": 1.75, "energy": 1.75, "satiety": 1.75, "shadow": 1.75}   # küçük göletler: derin öz belirgin
 
 
+LAST_MASK = None
+
+
 def _liquid_gradient(world, x0, y0, n, tpx, buf, tiles, name_at):
     """Sıvı piksellerinde derinliği karo merkezleri arasında yumuşatır, üçte birlik basamaklarla tonlar. Hangi pikselin
     sıvı olduğunu, sıvı karolarını tek renkli işaretle değiştirip aynı organik kıyı geçişiyle yeniden dizerek bulur
@@ -328,6 +331,8 @@ def _liquid_gradient(world, x0, y0, n, tpx, buf, tiles, name_at):
         mask = chunk_rows(x0, y0, n, tpx, mt, name_at)
     finally:
         _tb._wcache = saved
+    global LAST_MASK
+    LAST_MASK = ((x0, y0, n, tpx), mask)    # 1.0.0.4.3: yükseklik çizimi su piksellerini buradan tanır
     out = bytearray(buf)
     row = n * tpx * 4
     b = LIQ_BLOCK
@@ -344,8 +349,11 @@ def _liquid_gradient(world, x0, y0, n, tpx, buf, tiles, name_at):
         for px in range(0, size, b):
             o = py * row + px * 4
             g_ = _MARK_GRP.get((mask[o], mask[o + 1], mask[o + 2]))
-            if g_ is None:
-                continue
+            if g_ is None:                      # 1.0.0.4.3: bloğun yalnız bir köşesi sudaysa da tonlansın (kıyıda koyu nokta)
+                for q in (o + (b - 1) * 4, o + (b - 1) * row, o + (b - 1) * (row + 4)):
+                    g_ = g_ or _MARK_GRP.get((mask[q], mask[q + 1], mask[q + 2]))
+                if g_ is None:
+                    continue
             u_ = x0 + (px + b / 2.0) / tpx - 0.5
             i = int(u_ // 1)
             fx = u_ - i

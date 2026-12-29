@@ -211,6 +211,38 @@ class BuildBar(FloatLayout):
         self._sig = None
         self.bind(pos=self._lay, size=self._lay)
 
+    # ------------------------------------------------------------------ 1.0.0.4.3 kalıntı parçaları
+    def _own43(self):
+        """Çantadaki kalıntı parçaları çubuğun başında durur; bitince kalkar."""
+        from game.v1043.ruins43 import RB
+        g = self._game()
+        cur = g.build["piece"] if g.build else None
+        own = list(dict.fromkeys(s[0] for s in g.inventory.slots if s and s[0] in RB))
+        if cur in RB and cur not in own:
+            own.append(cur)
+        if own == self.__dict__.get("_own", []):
+            return False
+        for it in self.__dict__.get("_own", []):
+            if it not in own:
+                self.row.remove_widget(self.slots.pop(it))
+                self.row.remove_widget(self.names.pop(it))
+        for it in own:
+            if it not in self.slots:
+                t = PieceTile(self.screen.app.sprites, it, size_hint=(None, None))
+                t.bind(on_release=self._pick)
+                nm = Label(text=ITEMS[it]["name"], color=CREAM, halign="center", valign="middle", shorten=True, size_hint=(None, None))
+                self.row.add_widget(t)
+                self.row.add_widget(nm)
+                self.slots[it], self.names[it] = t, nm
+        self._own = own
+        return True
+
+    def pick43(self, it):
+        self._game().build_select(it)
+        self._sig = None
+        self.update()
+        self.sv.scroll_x = 0.0
+
     # ------------------------------------------------------------------ yerleşim
     def resize(self, step):
         app = self.screen.app
@@ -263,7 +295,7 @@ class BuildBar(FloatLayout):
         place(self.sv, 20, 64, DW - 40, 118)
         tw, gap = 86, 18
         self.row.width = (len(self.slots) * (tw + gap) + 4) * k
-        for i, it in enumerate(BUILD_PIECES):
+        for i, it in enumerate(self.__dict__.get("_own", []) + list(BUILD_PIECES)):
             t, nm = self.slots[it], self.names[it]
             t.k = k
             t.size = (tw * k, 78 * k)
@@ -319,6 +351,7 @@ class BuildBar(FloatLayout):
                b.get("wood"))
         if sig != self._sig:
             self._sig = sig
+            self._own43()
             total = 0
             for it, s in self.slots.items():
                 n = self.placeable(it)
@@ -352,11 +385,12 @@ class BuildBar(FloatLayout):
                                          "Üretilebilir: [b]%d[/b]   [color=e8c070]%s[/color]" % (
                                              getattr(self, "_total", 0), ITEMS[it]["name"]))
         extra = []
-        if it == "wood_wall":
+        from game.v1043.ruins43 import wall_like
+        if wall_like(it) == "wall":
             extra.append("Dikey" if b["rot"] % 2 else "Yatay")
-        elif it == "wood_corner":
+        elif wall_like(it) == "corner":
             from game.v1043 import walls43 as W43
-            extra.append(W43.NAMES[W43.variant(it, b["rot"])])
+            extra.append(W43.NAMES[W43.variant("wood_corner", b["rot"])])
         if g.build_uses_wood(it):
             w_ = g.build_wood()
             extra.append("Malzeme: %s" % ("Otomatik" if w_ is None else ITEMS[w_]["name"]))

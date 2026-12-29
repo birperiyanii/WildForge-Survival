@@ -44,7 +44,7 @@ class LookView(Widget):
 
 
 class EquipmentWindow(BasePanel):
-    OVER43 = True                          # 1.0.0.4.3: envanterin üstüne açılır, sağda durur
+    OVER43 = True                          # 1.0.0.4.3: envanterin üstüne, ekranın tam ortasına açılır
     DW, DH = 660.0, 556.0
     SLOT, PITCH, X0, Y0, ROWP = 62, 74, 24, 62, 96
 
@@ -52,7 +52,7 @@ class EquipmentWindow(BasePanel):
         from kivy.core.window import Window as _W
         from .theme import ui_k
         h = min(_W.height * 0.86, _W.width * 0.54 * self.DH / self.DW) * ui_k()
-        kw.setdefault("pos_hint", {"right": 0.985, "center_y": 0.5})
+        kw.setdefault("pos_hint", {"center_x": 0.5, "center_y": 0.5})
         kw.setdefault("size_hint", (None, None))
         kw.setdefault("size", (h * self.DW / self.DH, h))
         super().__init__(screen, **kw)

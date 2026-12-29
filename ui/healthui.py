@@ -165,6 +165,9 @@ class HealthPanel(RefPanel):
         for d in h.derived():
             conds.append((DERIVED[d], ""))
         put(text_label("Sağlık Durumu & Etkiler"), (131, 492, 400, 30), 20)
+        nt = g.heal_note43() if hasattr(g, "heal_note43") else None        # 1.0.0.4.3: can neden yenilenmiyor
+        if nt:
+            put(text_label(nt[0], color=GREEN_T if nt[1] else SUB_W, halign="right", bold=False), (380, 492, 525, 30), 17)
         if not conds:
             put(Icon("check"), (64, 501, 52, 52))
             put(text_label("Hiçbir rahatsızlığın yok.", color=GREEN_T), (131, 525, 268, 34), 23)

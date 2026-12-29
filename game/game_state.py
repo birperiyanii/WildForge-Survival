@@ -73,6 +73,7 @@ class Game(ActorMixin, CombatV110, CombatMixin, BossMixin, UndergroundMixin, Pet
         self.seed = parse_seed(seed)
         self.mode = mode if mode in MODES else "infinite"
         self.options = dict(options or {})
+        self.options.setdefault("diseases", "none")            # 1.0.0.4.3: yeni dünyada hastalık ve yara kapalı (kayıt kendi ayarını yükler)
         self._set_mods(mods)
         self.rules = rules_for(self.mode, self.options)
         self.world_name = name or "Dünya %d" % (self.seed % 10000)
@@ -659,17 +660,18 @@ class Game(ActorMixin, CombatV110, CombatMixin, BossMixin, UndergroundMixin, Pet
                 self._warned.discard(key)
 
     def _heal43(self, p, dt):
-        """1.0.0.4.3 (kullanıcı 2026-12-29 01:10-01:11): açlık ve susuzluk %95'in üstündeyse can yenilenmeye başlar ve
-        dolana kadar sürer; hastalık, yara ya da enerji durdurmaz. Dolan her kalp (10 can) 1,5 açlık simgesi (15) ve
-        1 su simgesi (10) azaltır."""
-        if p.health >= p.max_health or p.health <= 0 or not self.rules.get("natural_regen", True):
-            p.healing43 = False
-            return
-        if p.hunger > C.REGEN_THRESHOLD and p.thirst > C.REGEN_THRESHOLD:
-            p.healing43 = True
-        elif min(p.hunger, p.thirst) <= C.HEAL_FLOOR:
-            p.healing43 = False
-        if not getattr(p, "healing43", False):
+        """1.0.0.4.3 (kullanıcı 2026-12-29 01:11, 22:44-22:45): açlık en az 5 bar ve su en az 3 bar ise can yenilenir; biri altına
+        inince durur. Açık olan hastalık, yara ya da enerji durdurmaz; kırmızı gaz ve lanet durdurur. Dolan her kalp (10 can)
+        1,5 açlık barı (15) ve 1 su barı (10) azaltır."""
+        bl = self.heal_block43()
+        if self.__dict__.get("_gas43") and bl != "gas":  # gazdan çıkınca hemen: kalan kanama geciktirmez (22:44)
+            st = getattr(self, "st110", None)
+            if st is not None and st.has("bleed"):
+                st.remove("bleed")
+        self._gas43 = bl == "gas"
+        p.healing43 = bl is None and 0 < p.health < p.max_health and bool(self.rules.get("natural_regen", True)) and \
+            p.hunger >= C.HEAL_HUNGER and p.thirst >= C.HEAL_THIRST
+        if not p.healing43:
             return
         rate = C.HEAL_RATE * self.trait("regen") * (3 if self.sitting else 1) + (0.3 if self.warm else 0.0)
         gain = min(p.max_health - p.health, rate * dt)
@@ -677,6 +679,40 @@ class Game(ActorMixin, CombatV110, CombatMixin, BossMixin, UndergroundMixin, Pet
         if self.rules.get("needs", True):
             p.hunger = max(0.0, p.hunger - gain * 1.5)
             p.thirst = max(0.0, p.thirst - gain)
+
+    def heal_block43(self):
+        """Yenilenmeyi durduran etki: "gas" (kırmızı gazın içinde), "curse" (lanetli) ya da None."""
+        if (self.__dict__.get("_fl") or {}).get("hp_cap") is not None:
+            return "gas"
+        st = getattr(self, "st110", None)
+        return "curse" if st is not None and st.has("curse") else None
+
+    def heal_note43(self):
+        """Sağlık Durumu'ndaki satır: (yazı, iyi mi) ya da None (can tam)."""
+        p = self.player
+        if p.health >= p.max_health or p.health <= 0:
+            return None
+        if not self.rules.get("needs", True):
+            return "Canın yenileniyor.", True
+        if not self.rules.get("natural_regen", True):
+            return "Bu dünyada can kendiliğinden yenilenmez.", False
+        b = self.heal_block43()
+        if b:
+            return ("Kırmızı gazın içindesin, can yenilenmiyor." if b == "gas" else "Lanetlisin, can yenilenmiyor."), False
+        low = [n for n, v, k in (("açlık", p.hunger, C.HEAL_HUNGER), ("su", p.thirst, C.HEAL_THIRST)) if v < k]
+        if not low:
+            return "Canın yenileniyor.", True
+        t = {"açlık": "Can için açlık en az 5 bar olmalı.", "su": "Can için su en az 3 bar olmalı."}[low[0]] if len(low) == 1 else \
+            "Can için en az 5 bar açlık ve 3 bar su olmalı."
+        kit = getattr(self, "kit", None)
+        if kit is not None:
+            from .v1038_kit import KIT_KEYS, kind_of
+            have = {kind_of(q[0]) for q in kit.slots if q}
+            no = [n for n, k in (("Yemek", "food"), ("Su", "water")) if k not in have and k in {x.rstrip("0123456789") for x in KIT_KEYS} and
+                  (n == "Su" and "su" in low or n == "Yemek" and "açlık" in low)]
+            if no:
+                t += " %s kutun boş." % " ve ".join(no)
+        return t, False
 
     def _process_damage(self):
         p = self.player

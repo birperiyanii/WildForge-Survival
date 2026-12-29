@@ -232,48 +232,67 @@ def _joined(w, tx, ty):
         return False
     if o["kind"] == "wood_wall":
         v = o["data"].get("v")
-        return v is None or "u" in ARMS[v]
+        return (2 if o["data"].get("lo") else 1) if v is None or "u" in ARMS[v] else 0
     return o["kind"] == "block_wall" or o["kind"] in LINE and line_of(w, o) in ("v", "w", "e")
 
 
-def draw_piece(r, pool, tx, ty, v, j, rgba, shake, mat):
-    """Tek duvar parçası: kollar (yatay, sonra dikey) ve kendi birleşim çizimi. v: çizim adı, j: çizginin karodaki yeri."""
+def draw_piece(r, pool, tx, ty, v, j, rgba, shake, mat, low=False):
+    """Tek duvar parçası: kollar (yatay, sonra dikey) ve kendi birleşim çizimi. v: çizim adı, j: çizginin karodaki yeri.
+    low: Yıkık Duvar; aynı duvarın alçak ve kopuk kenarlı hâli."""
     w = r.game.world
     S = tset(r.sprites, mat)
     x0, y0, a = tx * T + shake, ty * T, ARMS[v]
     x, y = x0 + POS[j[0]] * T, y0 + POS[j[1]] * T
-    lone = v in ("h", "v")
+    lone, g, z = v in ("h", "v"), F, 0.0                      # g: yüzün boyu, z: kapağın alçalması
+    if low:
+        from .v1043_ruins import LOW, low_set
+        S, g, z = low_set(S), F - LOW, LOW
 
     def face(xa, xb, yy, el=False, er=False):
         if xb - xa < 1:
             return
-        pool.draw(S["face"], xa, yy - H - F, xb - xa, F, rgba)
+        pool.draw(S["face"], xa, yy - H - F, xb - xa, g, rgba)
         if el:
-            _part(pool, S["face_l"], xa, yy - H - F, 0.0, rgba)
+            _part(pool, S["face_l"], xa, yy - H - F, 0.0, rgba, g)
         if er:
-            _part(pool, S["face_r"], xb - 12, yy - H - F, 1.0, rgba)
+            _part(pool, S["face_r"], xb - 12, yy - H - F, 1.0, rgba, g)
     d, u, l, q = "d" in a, "u" in a, "l" in a, "r" in a
     if v == "h":
-        face(x0, x0 + T, y)
-        pool.draw(S["cap_h"], x0, y - H, T, 2 * H, rgba)
+        nl, nr = (_wallish(w, tx - 1, ty, "r"), _wallish(w, tx + 1, ty, "l")) if j[1] == "c" else (True, True)
+        face(x0, x0 + T, y, not nl, not nr)
+        pool.draw(S["cap_h"], x0, y - H - z, T, 2 * H, rgba)
         return
     if l:
         face(x0, x - H if d else x + H, y, False, not q and not d)
-        pool.draw(S["cap_h"], x0, y - H, max(0.0, x - x0), 2 * H, rgba) if x - x0 > 0 else None
+        pool.draw(S["cap_h"], x0, y - H - z, max(0.0, x - x0), 2 * H, rgba) if x - x0 > 0 else None
     if q:
         face(x + H if d else x - H, x0 + T, y, not l and not d, False)
-        pool.draw(S["cap_h"], x, y - H, x0 + T - x, 2 * H, rgba) if x0 + T - x > 0 else None
+        pool.draw(S["cap_h"], x, y - H - z, x0 + T - x, 2 * H, rgba) if x0 + T - x > 0 else None
     if not (d or lone) and not (l and x - x0 > 0 or q and x0 + T - x > 0):
         face(x - H, x + H, y, not l, not q)                   # kolu karonun dışına taşan köşe
     if u and y0 + T - y > 0:
-        pool.draw(S["cap_v"], x - H, y, 2 * H, y0 + T - y, rgba)
+        pool.draw(S["cap_v"], x - H, y - z, 2 * H, y0 + T - y, rgba)
     if d:
-        if not _joined(w, tx, ty):
+        n = _joined(w, tx, ty)
+        if not n:
             face(x - H, x + H, y0 + H, True, True)
+        elif not low and n == 2:                              # altındaki parça yıkık: aradaki boy farkı görünür
+            pool.draw(S["face"], x - H, y0 - 14.0, 2 * H, 14.0, rgba)
         if y - y0 > 0:
-            pool.draw(S["cap_v"], x - H, y0, 2 * H, y - y0, rgba)
+            pool.draw(S["cap_v"], x - H, y0 - z, 2 * H, y - y0, rgba)
     if v != "v":
-        pool.draw(S[v], x - H, y - H, 2 * H, 2 * H, rgba)
+        pool.draw(S[v], x - H, y - H - z, 2 * H, 2 * H, rgba)
+
+
+def _wallish(w, tx, ty, arm):
+    """Yandaki karoda bu yöne uzanan duvar, kapı ya da pencere var mı (yoksa duvarın ucu köşe taşıyla biter)."""
+    o = w.obj_at(tx, ty)
+    if o is None:
+        return False
+    if o["kind"] == "wood_wall":
+        v = o["data"].get("v")
+        return v is None or arm in ARMS[v]
+    return o["kind"] in LINE or o["kind"] == "block_wall"
 
 
 def draw(r, pool, tx, ty, side, rot, rgba, shake, mat):
@@ -368,14 +387,14 @@ def draw(r, pool, tx, ty, side, rot, rgba, shake, mat):
         joint(cx, cy, n)
 
 
-def _part(pool, tex, x, y, u, rgba):
+def _part(pool, tex, x, y, u, rgba, h=F):
     """Köşe taşlı yüzün yalnız uçtaki 12 pikseli."""
     key = ("part", id(tex), u)
     q = _C.get(key)
     if q is None:
         w = max(1, tex.width * 6 // 16)
         q = _C[key] = tex.get_region(0 if u == 0.0 else tex.width - w, 0, w, tex.height)
-    pool.draw(q, x, y, 12, F, rgba)
+    pool.draw(q, x, y, 12, h, rgba)
 
 
 OFF = {"s": (0, -6.0 - 34.0 + 0), "n": (0, T - 40.0), "w": (-T / 2.0, 0), "e": (T / 2.0, 0), "h": (0, T / 2.0 - 40.0 + 0), "v": (0, 0)}
@@ -397,7 +416,7 @@ def install():
         o = self.game.world.obj_at(tx, ty)
         d = o["data"] if o is not None and o["kind"] == "wood_wall" else {}
         if d.get("v"):
-            return draw_piece(self, pool, tx, ty, d["v"], d["j"], rgba, shake, mat)
+            return draw_piece(self, pool, tx, ty, d["v"], d["j"], rgba, shake, mat, bool(d.get("lo")))
         draw(self, pool, tx, ty, side, rot, rgba, shake, mat)
     R.WorldView._draw_wall = _draw_wall
     _gh = R.WorldView._ghost

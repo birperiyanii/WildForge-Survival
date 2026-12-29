@@ -4,7 +4,7 @@ from ..items import ITEMS
 from ..net.sync43 import command
 from ..v1038_kit import KIT_INDEX, kind_of
 
-WHAT = {"food": (("food",), "Yiyecek yok."), "water": (("water",), "İçecek yok."), "bandage": (("bandage1", "bandage2"), "Bandaj yok.")}
+WHAT = {"food": (("food", "food2"), "Yiyecek yok."), "water": (("water", "water2"), "İçecek yok."), "bandage": (("bandage",), "Bandaj yok.")}
 
 
 @command("quick43")
@@ -30,3 +30,9 @@ def quick(g, what):
         return False
     g.eat(best[1])
     return True
+
+
+@command("kituse43")
+def kit_use(g, key):
+    """Alet ve İhtiyaç'taki aracı kutusundan kurar."""
+    return g.kit_use(str(key))

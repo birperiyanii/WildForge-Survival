@@ -339,7 +339,7 @@ def install_auto_eat(Game):
     def _kit_tick(self, dt):
         old = K.AUTO_EAT_BELOW
         try:
-            K.AUTO_EAT_BELOW = float(min(self.auto_eat_at(), 94))
+            K.AUTO_EAT_BELOW = float(min(self.auto_eat_at(), C.FULL_LEVEL))      # 1.0.0.4.3: üstünde yemek zaten reddedilir
         except Exception:
             K.AUTO_EAT_BELOW = float(AUTO_EAT_DEFAULT)
         try:

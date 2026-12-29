@@ -337,6 +337,8 @@ class Health:
         self.contamination = max(0.0, self.contamination - dt * 0.08)
         # Durumların ilerleyişi
         rest = 3.0 if sitting else 1.0
+        for cid in [c for c in self.conditions if _CL.factor(g, c) <= 0]:
+            self.remove(cid)                          # 1.0.0.4.3: ayardan kapatılan hastalık hemen kalkar
         for cid in list(self.conditions):
             st = self.conditions[cid]
             st["age"] += dt
@@ -367,7 +369,9 @@ class Health:
         if not getattr(g, "running", False):
             self.stamina = min(cap, self.stamina + regen * dt)
         # Sağlık kaybı
-        if e["drain"] > 0:
+        if e["drain"] > 0 and getattr(p, "healing43", False) and not g.heal_block43():
+            pass                                      # 1.0.0.4.3: yenilenme sürerken yara ve hastalık can azaltmaz
+        elif e["drain"] > 0:
             p.health -= e["drain"] * dt
             worst = None
             for cid in self.conditions:

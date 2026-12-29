@@ -1032,6 +1032,10 @@ class GameScreen(Screen):
         """v0.4.0: oyun mantığının istediği pencereler (NPC konuşması, evcil hayvan, köy, ticaret)."""
         kind, arg = g.ui_request
         g.ui_request = None
+        if kind == "build43":                                 # 1.0.0.4.3: eldeki kalıntı parçası inşa çubuğunda konur
+            self.toggle_build(True)
+            self.build_bar.pick43(arg)
+            return
         from ui.v1037 import ui_request as _ui1037          # v1.0.0.3.7 yerleşim / topluluk pencereleri
         if _ui1037(self, kind, arg):
             return
@@ -1748,6 +1752,8 @@ class WildForgeApp(App):
         from ui.v1043_blocks import install as _blk43_ui
         _blk43_ui()
         _wal43_ui()                                 # 1.0.0.4.3: 22 blok, desenler, 20 odun, yeni parçalar
+        from ui.v1043_ruins import install as _rui43_ui     # 1.0.0.4.3 kalıntı blokları
+        _rui43_ui()
         from ui.v1043_inv import install as _inv43_ui
         _inv43_ui()                                 # 1.0.0.4.3: 6x9 envanter, kese, bütün pencerelerde sürükleme
         from ui.v1043_glass import install_late as _glass_late

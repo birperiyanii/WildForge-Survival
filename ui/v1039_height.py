@@ -8,7 +8,9 @@ Kurallar (onaylı örnekten):
   kuyular örnekteki gibi okunur ve nesneler/karakter yerinde kalır.
 * Yüz bantları kazı kuralındaki malzemeden: 0 üstü ve 0→-1 toprak (kumda kum, taşla yükseltilmişte taş), -1→-2 kil,
   daha aşağısı taş.
-* Doğal 1 seviye fark yumuşak rampa (çizgisiz, zeminin koyulaşan hâli); 2 ve üstü duvar (Yeni Tarz'da koyu dış çizgi,
+* 1.0.0.4.3 (kullanıcı 2026-12-29 22:31, cihaz fotoğrafı): doğal arazi artık sürekli yamaç (_slope); karo karo gölge
+  şeridi ve açık kenar çizgisi yalnız oyuncunun kazdığı/yükselttiği basamaklarda. Su pikselinin üstüne hiçbiri binmez.
+* Kazılmış/yükseltilmişte 2 ve üstü fark duvar (Yeni Tarz'da koyu dış çizgi,
   Klasik'te üst kenarda koyu çizgi). Kazılmış/yükseltilmiş 1 seviye basamak bantlı, Yeni Tarz'da altında koyu çizgi.
 * Işık sol üstten: yüksek karo doğu ve güney komşusuna gölge düşer (gölge karonun sol/üst kenarında). Yeni Tarz'da
   yüksek karonun kuzey ve batı kenarı açık çizgi. Kazılmış (0 altı) tabanlar derinleştikçe koyu, çimenli tepeler
@@ -215,35 +217,45 @@ def stamp(world, buf, x0, y0, n, tpx, name_at, yeni, tiles=None):
     light = _tbl(1.22, 26)                       # Yeni Tarz açık kenar
     dline = solid(OUTL) * tpx
     kline = solid(KL_LINE) * tpx
-    # 1) ton: kazılmış tabanlar koyu, çimenli tepeler açık (aynı tonlu karolar satır satır birlikte)
+    # 1) 1.0.0.4.3 yumuşak yamaç: 3×3 komşu yüksekliğinden sürekli yüzey; ton ve ışık karo sınırında kesilmez
+    over = ter.over
+
+    def hard(ax, ay, bx, by):
+        """Oyuncunun kazdığı/yükselttiği basamak: çizgili ve bantlı. Doğal arazi hiçbir zaman basamak değil."""
+        if (ax, ay) not in over and (bx, by) not in over:
+            return False
+        ha, hb = hv(ax, ay), hv(bx, by)
+        if ha is None or hb is None or ha == hb:
+            return False
+        return abs(ha - hb) >= 2 or nm(ax, ay) in DUG_N or nm(bx, by) in DUG_N
     for ly in range(n):
         ty = y0 + ly
-        runs = []
         for lx in range(n):
             tx = x0 + lx
             h = hv(tx, ty)
-            k = None
-            if h and tile_at(tx, ty) not in LIQUID_TILES:
-                if h < 0:
-                    k = DARK.get(h, 0.6)
-                elif nm(tx, ty) in VEG_N:
-                    k = 1.0 + 0.07 * h
-            if runs and runs[-1][2] == k and runs[-1][1] == lx:
-                runs[-1][1] = lx + 1
-            else:
-                runs.append([lx, lx + 1, k])
-        for a, b, k in runs:
-            if k is None:
+            if h is None or tile_at(tx, ty) in LIQUID_TILES:
                 continue
-            tbl = _tbl(k)
-            L = (b - a) * tpx * 4
-            for r in range(tpx):
-                q = (ly * tpx + r) * rowb + a * tpx * 4
-                seg = out[q:q + L]
-                al = seg[3::4]
-                seg = seg.translate(tbl)
-                seg[3::4] = al
-                out[q:q + L] = seg
+            nb = []
+            for dy in (-1, 0, 1):
+                for dx in (-1, 0, 1):
+                    v = hv(tx + dx, ty + dy)
+                    if v is None or (over and v != h and (hard(tx, ty, tx + dx, ty + dy))):
+                        v = h
+                    nb.append(v)
+            veg = nm(tx, ty) in VEG_N
+            if not any(nb) or (not veg and min(nb) == max(nb) > 0):
+                continue
+            base = ly * tpx * rowb + lx * tpx * 4
+            for r0, r1, c0, c1, k in _slope(tuple(nb), veg, tpx):
+                tbl = _tbl(k)
+                for r in range(r0, r1):
+                    q = base + r * rowb + c0 * 4
+                    e = q + (c1 - c0) * 4
+                    seg = out[q:e]
+                    al = seg[3::4]
+                    seg = seg.translate(tbl)
+                    seg[3::4] = al
+                    out[q:e] = seg
     # 2) karo karo: gölge, yüz, çizgiler (örnekteki sıra: gölge, kenar çizgileri, yüz)
     for ly in range(n):
         ty = y0 + ly
@@ -253,7 +265,14 @@ def stamp(world, buf, x0, y0, n, tpx, name_at, yeni, tiles=None):
             if h is None:
                 continue
             hs, hn, hw, he, hnw = hv(tx, ty - 1), hv(tx, ty + 1), hv(tx - 1, ty), hv(tx + 1, ty), hv(tx - 1, ty + 1)
-            if all(v is None or v == h for v in (hs, hn, hw, he, hnw)):
+            if not over:
+                continue
+            hs = hs if hard(tx, ty, tx, ty - 1) else None           # doğal yamaç yukarıda çizildi
+            hn = hn if hard(tx, ty, tx, ty + 1) else None
+            hw = hw if hard(tx, ty, tx - 1, ty) else None
+            he = he if hard(tx, ty, tx + 1, ty) else None
+            hnw = hnw if hard(tx, ty, tx - 1, ty + 1) else None
+            if hs is None and hn is None and hw is None and he is None and hnw is None:
                 continue
             liq = tile_at(tx, ty) in LIQUID_TILES
             name = nm(tx, ty)
@@ -341,7 +360,75 @@ def stamp(world, buf, x0, y0, n, tpx, name_at, yeni, tiles=None):
                     elif not soft and dn_b:
                         for q_ in range(one):               # basamağın alt çizgisi
                             put_row(lx, ly, tpx - dn_b + q_, solid(NEW_PAL[_mat(h + 1, n_name, sandy)][0]) * tpx)
+    _keep_liquid(buf, out, x0, y0, n, tpx, tile_at, LIQUID_TILES)
     return bytes(out)
+
+
+_SLOPES = {}
+
+
+def _slope(nb, veg, tpx):
+    """3×3 yükseklikten (güneybatıdan kuzeydoğuya) karonun ışık/gölge lekeleri: [(satır0, satır1, sütun0, sütun1, k)].
+    İkinci derece B-spline: komşu karolarla değer de eğim de birleşir; bu yüzden karo sınırında çizgi oluşmaz."""
+    key = (nb, veg, tpx)
+    out = _SLOPES.get(key)
+    if out is not None:
+        return out
+    if len(_SLOPES) > 6000:
+        _SLOPES.clear()
+    ws = []
+    for i in range(ART):
+        t = (i + 0.5) / ART
+        ws.append(((0.5 * (1 - t) ** 2, 0.75 - (t - 0.5) ** 2, 0.5 * t * t), (t - 1, 1 - 2 * t, t)))
+    edge = [int(round(i * tpx / float(ART))) for i in range(ART + 1)]
+    out = []
+    for j in range(ART):
+        wy, dy = ws[j]
+        run = None
+        for i in range(ART):
+            wx, dx = ws[i]
+            v = gx = gy = 0.0
+            for b in range(3):
+                row = nb[b * 3:b * 3 + 3]
+                a = row[0] * wx[0] + row[1] * wx[1] + row[2] * wx[2]
+                v += a * wy[b]
+                gy += a * dy[b]
+                gx += (row[0] * dx[0] + row[1] * dx[1] + row[2] * dx[2]) * wy[b]
+            k = 1.0 + 0.095 * v if v < 0 else (1.0 + 0.06 * v if veg else 1.0)
+            s = 0.5 * gx - 0.85 * gy                      # ışık kuzeybatıdan: güneye ve doğuya inen yamaç gölgede
+            k += (0.12 if s > 0 else 0.34) * s
+            k = round(max(0.5, min(1.3, k)) / 0.035) * 0.035
+            if run is not None and run[4] == k:
+                run[3] = edge[i + 1]
+            else:
+                run = [edge[j], edge[j + 1], edge[i], edge[i + 1], k]
+                out.append(run)
+    out = _SLOPES[key] = [tuple(q) for q in out if q[1] > q[0] and q[3] > q[2] and abs(q[4] - 1) > 0.012]
+    return out
+
+
+def _keep_liquid(buf, out, x0, y0, n, tpx, tile_at, liquids):
+    """Kıyının kıvrımında komşu karoya taşan su pikselleri: üstünde gölge, yamaç ya da çizgi kalmaz."""
+    from . import sprites as S
+    m = S.LAST_MASK
+    if not m or m[0] != (x0, y0, n, tpx):
+        return
+    mask, marks = m[1], S._MARK_GRP
+    marks = {bytes(c) for c in marks}
+    row = n * tpx * 4
+    for ly in range(n):
+        for lx in range(n):
+            tx, ty = x0 + lx, y0 + ly
+            if not any(tile_at(tx + a, ty + b) in liquids for a in (-1, 0, 1) for b in (-1, 0, 1)):
+                continue
+            for r in range(tpx):
+                q = (ly * tpx + r) * row + lx * tpx * 4
+                e = q + tpx * 4
+                if out[q:e] == buf[q:e]:
+                    continue
+                for p in range(q, e, 4):
+                    if bytes(mask[p:p + 3]) in marks:
+                        out[p:p + 4] = buf[p:p + 4]
 
 
 def _soft(k, yeni):
@@ -359,6 +446,7 @@ def install():
     _lg = S._liquid_gradient
 
     def _liquid_gradient(world, x0, y0, n, tpx, buf, tiles, name_at):
+        S.LAST_MASK = None
         buf = _lg(world, x0, y0, n, tpx, buf, tiles, name_at)     # sıvı tonları + zemin detayları önce
         try:
             pk = (S._PACK or "klasik").split("_")[0]

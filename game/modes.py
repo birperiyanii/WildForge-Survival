@@ -208,9 +208,11 @@ V1034 = (
 )
 # v1.0.0.3.6 (cihaz testi): hastalıklar Özelleştir'den seçilir. Zehirlenme hastalık sayılmaz (zehirli canlı,
 # zehirli su, gaz), bu ayardan etkilenmez.
-DISEASE_OPTS = (("off", "Kapalı"), ("mild", "Hafif"), ("on", "Tam"))
+# 1.0.0.4.3 (kullanıcı 2026-12-29 22:42-22:43): yeni dünyada kapalı gelir ve yaraları da kapsar ("none"). Eski kayıttaki "off"
+# yalnız hastalıkları kapatır, ayarı olmayan eski kayıt Hafif sayılır.
+DISEASE_OPTS = (("none", "Kapalı"), ("mild", "Hafif"), ("on", "Tam"))
 V1036 = (
-    ("diseases", "Hastalıklar", DISEASE_OPTS, "mild"),
+    ("diseases", "Hastalıklar ve yaralar", DISEASE_OPTS, "none"),
 )
 # v0.6.0 PDF: ayrı açlık ve susuzluk hızları, özel dünya olayları anahtarı (her modda; anlamsız olduğu modda gizli)
 SPEED3 = (("slow", "Yavaş"), ("normal", "Normal"), ("fast", "Hızlı"))
@@ -442,7 +444,7 @@ def rules_for(mode, overrides=None):
     r["temp_mult"] *= {"mild": 0.6, "harsh": 1.4}.get(o.get("temp_effects"), 1.0)
     r["hazard_mult"] *= {"mild": 0.6, "harsh": 1.5}.get(o.get("hazards"), 1.0)
     r["boss_mult"] *= {"easy": 0.75, "hard": 1.35}.get(o.get("boss_diff"), 1.0)
-    r["diseases"] = o.get("diseases") if o.get("diseases") in ("off", "mild", "on") else "mild"
+    r["diseases"] = {"none": "off"}.get(o.get("diseases"), o.get("diseases") if o.get("diseases") in ("off", "mild", "on") else "mild")
     for k in ("fire_spread", "tnt", "mob_loot", "natural_regen", "sleep_skip", "instant_respawn",
               "friendly_fire", "keep_inventory", "corpse_recover"):
         if o.get(k) in ("on", "off"):
@@ -453,6 +455,8 @@ def rules_for(mode, overrides=None):
     if not r["t_temp"]:
         r["temp_mult"] = 0.0
     off = set(r.get("off_causes") or ())
+    if o.get("diseases") == "none":
+        off |= set(NORMAL_OFF)
     if not r["t_wounds"]:
         off |= {"cut", "infected_wound", "infection", "bruise", "trauma", "fx_bleed"}
     if not r["t_cave"]:

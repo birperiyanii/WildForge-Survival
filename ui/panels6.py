@@ -351,6 +351,9 @@ class WorldEditPanel(WoodModal):
         self.orig_mode = world.get("mode", "infinite")
         self.values = dict(CUSTOM_DEFAULTS)
         self.values.update(world.get("options") or {})
+        old_dis = (world.get("options") or {}).get("diseases", "mild")
+        self.values["diseases"] = "none" if old_dis == "off" else old_dis     # eski "Kapalı" burada Kapalı görünür
+        self._dis43 = (self.values["diseases"], old_dis)
         from game.modes import season_now               # hemen uygulananlar: bugünkü değerle başlar
         self.values.update(start_coins=0, start_time=None, start_season=season_now(world))
         self.first = dict(self.values)
@@ -536,6 +539,8 @@ class WorldEditPanel(WoodModal):
         kind, _ = mode_change_policy(self.orig_mode, self.mode)
         from game.modes import NOW_KEYS
         opts = {k: self.values[k] for k in self.KEYS if k not in NOW_KEYS}
+        if opts.get("diseases") == self._dis43[0]:               # dokunulmadıysa eski kaydın ayarı aynen kalır
+            opts["diseases"] = self._dis43[1]
         now = {k: self.values[k] for k in NOW_KEYS if k in self.KEYS and self.values[k] != self.first[k]}
         if self.KEYS:
             opts["cheats_on"] = self.values.get("cheats_on", "off")

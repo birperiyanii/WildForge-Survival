@@ -39,7 +39,7 @@ class MaterialMixin:
             return None
         opts = [None] + list(WOOD_GROUP)
         if self.build.get("piece") in MAT_PIECES:
-            opts += list(MATS)
+            opts += [m for m in MATS if not m.startswith("rk_")]
         cur = self.build.get("wood")
         self.build["wood"] = opts[(opts.index(cur) + 1) % len(opts)] if cur in opts else None
         return self.build["wood"]

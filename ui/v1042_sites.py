@@ -154,7 +154,7 @@ def draw_obj(r, pool, obj):
         y = obj["ty"] * TILE - 4 + math.sin(g.play_time * 1.3 + obj["tx"]) * 1.5
         draw_sunk(r, pool, k, d.get("b"), cx, y, g.play_time, d.get("open"))
         return
-    draw_piece(r, pool, k, d.get("b"), cx, obj["ty"] * TILE + 1, t=g.play_time)
+    draw_piece(r, pool, k, d.get("b"), cx, obj["ty"] * TILE + 1, t=g.play_time, flip=bool(d.get("fl")))
 
 
 def draw_sunk(r, pool, piece, b, cx, by, t, empty):
@@ -207,7 +207,7 @@ def draw_slabs(r, fp, tx0, tx1, ty0, ty1):
         k = 1.12
         q = (min(1, c[0] * k), min(1, c[1] * k), min(1, c[2] * k), 1)
         for (x, y), v in p["slab"].items():
-            if tx0 <= x < tx1 and ty0 <= y < ty1 and w.tile_at(x, y) in LAND_WALK:
+            if tx0 <= x < tx1 and ty0 <= y < ty1 and (x, y) not in w.slab43 and w.tile_at(x, y) in LAND_WALK:
                 fp.draw(tex[SLABS[v]], x * TILE, y * TILE, TILE, TILE, q)
 
 

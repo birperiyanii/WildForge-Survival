@@ -43,7 +43,7 @@ def tab_of(m):
 def all_mats():
     from ..woods import WOOD_GROUP
     from ..v1037 import materials as M
-    return list(WOOD_GROUP) + [m for m in M.MATS]
+    return list(WOOD_GROUP) + [m for m in M.MATS if not m.startswith("rk_")]
 
 
 def allowed(piece, mat):

@@ -30,7 +30,7 @@ class NameSlot(SlotView):
     """Adı içinde yazan geniş yuva: üstte simge, altta ad (sığmazsa iki satır), sağ üstte adet."""
 
     def __init__(self, sprites, index=0, **kw):
-        self.k = 1.0
+        self.k, self._long = 1.0, False
         super().__init__(sprites, index=index, **kw)
         self.name_lbl = Label(text="", bold=True, halign="center", valign="middle", color=CREAM, outline_width=1,
                               outline_color=(0, 0, 0, 1), line_height=0.86, size_hint=(None, None))
@@ -60,27 +60,34 @@ class NameSlot(SlotView):
         t = self._bg.texture
         b = min(t.size) * 0.3 if t is not None else BRD
         self._bg.border, self._bg.display_border = (b,) * 4, (20 * k,) * 4
-        s = 38 * k
-        self._icon.pos = (self.center_x - s / 2, self.top - s - 4 * k)
-        self._icon.size = (s, s)
         self._dur_layout()
         self.count_lbl.pos = (self.x, self.y)
         self.count_lbl.size = self.size
         self.count_lbl.text_size = (self.width - 10 * k, self.height - 4 * k)
         self.count_lbl.font_size = 17 * k
-        self.name_lbl.pos = (self.x + 5 * k, self.y + 2 * k)
-        self.name_lbl.size = (self.width - 10 * k, 30 * k)
+        self._place()
         self._fit_name()
+
+    def _place(self):
+        k = self.k
+        s = (26 if self._long else 38) * k
+        self._icon.pos = (self.center_x - s / 2, self.top - s - (3 if self._long else 4) * k)
+        self._icon.size = (s, s)
+        self.name_lbl.pos = (self.x + 5 * k, self.y + 2 * k)
+        self.name_lbl.size = (self.width - 10 * k, (42 if self._long else 30) * k)
+        self._dur_layout()
 
     def _dur_layout(self):
         k = self.k
         w = 44 * k
         self._rar.pos, self._rar.size = (self.x + 14 * k, self.top - 4 * k), (self.width - 28 * k, 2.5 * k)
-        self._durbg.pos, self._durbg.size = (self.center_x - w / 2, self.y + 32 * k), (w, 3 * k)
+        self._durbg.pos, self._durbg.size = (self.center_x - w / 2, self.y + (43 if self._long else 32) * k), (w, 3 * k)
         self._dur.pos, self._dur.size = self._durbg.pos, (w * self._dur_ratio, 3 * k)
 
     def _fit_name(self):
-        """Ad tek satıra sığıyorsa büyük, sığmıyorsa iki satır; çok uzun sözcükte yazı küçülür."""
+        """Ad tek satıra sığıyorsa büyük, sığmıyorsa iki satır; çok uzun adda simge küçülür, ad üç satır olur."""
+        self._long = False
+        self._place()
         l, k = self.name_lbl, self.k
         if not l.text:
             return
@@ -91,12 +98,15 @@ class NameSlot(SlotView):
         if l.texture_size[0] <= w:
             l.text_size = l.size
             return
-        for fs in (15, 14, 13, 12, 11, 10):
+        for fs, hh in ((15, 41), (14, 41), (14, 46), (13, 46), (12, 46)):
+            if hh > 31 and not self._long:
+                self._long = True
+                self._place()
             l.font_size = fs * k
             l.text_size = (w, None)
             l.texture_update()
             long = max(l._label.get_extents(q)[0] for q in l.text.split()) if l.text.split() else 0
-            if l.texture_size[1] <= 31 * k and long <= w:
+            if l.texture_size[1] <= hh * k and long <= w:
                 break
         l.text_size = l.size
 
@@ -349,11 +359,7 @@ class InventoryPanel(DesignPanel):
     def _detail(self):
         if self._need_sel():
             return
-        from ui.itemcard import ItemDetailPanel
-        g = self.game
-        slot = g.inventory.slots[self.sel]
-        k = g.equip_slot_for(slot[0])
-        ItemDetailPanel(self.screen, slot, (g.equipment.get(k) if k else None) or None).open()
+        self.screen.open_over(DetailCard(self.screen, self))
 
     def _sort(self, *a):
         self.game.inventory.sort(start=HOTBAR)
@@ -426,6 +432,64 @@ class InventoryPanel(DesignPanel):
         else:
             self.c_nm.text = self.c_sub.text = ""
             self.c_desc.text = t or "Bir eşyaya dokun: adı ve ne işe yaradığı burada görünür."
+
+
+class DetailCard(DesignPanel):
+    """Ayrıntı (kullanıcı 2026-12-29 21:52): envanterin sağında büyük simge, ad, tür ve adet, açıklama, değerler."""
+    DW, DH = 330.0, 650.0
+    FRAC = (0.4, 0.93)
+    OVER43 = True
+    RIGHT = True
+
+    def __init__(self, screen, inv, **kw):
+        super().__init__(screen, auto_dismiss=True, **kw)
+        self.bag = inv
+        T = lambda rect, fs, col, va="middle", **k: self.put(Label(text="", color=col, halign="center", valign=va, markup=True, **k),
+                                                             rect, fs)
+        self.ic = self.put(Image(fit_mode="contain"), (113, 26, 104, 104))
+        self.nm = T((18, 136, 294, 68), 27, GOLD_TXT, bold=True)
+        self.sub = T((18, 204, 294, 28), 17, SOFT)
+        self.desc = T((22, 242, 286, 276), 17, CREAM, "top")
+        self.close_at(272, 12)
+        self.b_drop = self.btn("Hepsini Bırak", (20, 528, 182, 46), lambda: self._do(lambda: inv._drop(999)))
+        self.b_del = self.btn("Sil", (212, 528, 98, 46), self._del, "red")
+        self.b_use = self.btn("Kullan", (20, 582, 290, 52), lambda: self._do(inv._use), "green", 23)
+        self.start()
+
+    def _slot(self):
+        i = self.bag.sel
+        return self.game.inventory.slots[i] if i is not None else None
+
+    def _do(self, fn):
+        """İşlem envanterindekiyle aynı; eşya bittiyse ya da başka pencere açıldıysa kart kapanır."""
+        s = self._slot()
+        if s and S.is_bag(s[0]) and fn == self.bag._use:
+            self.dismiss()
+            Clock.schedule_once(lambda dt: fn(), 0)
+            return
+        fn()
+        if self._slot() is None:
+            self.dismiss()
+        else:
+            self.refresh()
+
+    def _del(self):
+        self._do(self.bag._delete)
+
+    def refresh(self):
+        from ui.itemcard import stats_of
+        s = self._slot()
+        if not s:
+            return
+        d = ITEMS[s[0]]
+        self.ic.texture = self.screen.sprites.icon(s[0])
+        self.nm.text = d["name"]
+        q = ["×%d" % s[1]] if s[1] > 1 else []
+        self.sub.text = " · ".join([CATEGORY_NAMES.get(d["cat"], "")] + q)
+        rows = ["[color=f5dc9e]%s:[/color] [b]%s[/b]" % (nm, txt) for _k, nm, _v, txt, _u in stats_of(s)]
+        self.desc.text = d.get("desc", "") + ("\n\n" + "\n".join(rows[:7]) if rows else "")
+        self.b_del.text = "Emin misin?" if self.bag.confirm_del else "Sil"
+        self.b_use.text = "Aç" if S.is_bag(s[0]) else "Kullan"
 
 
 class KitWindow(DesignPanel):

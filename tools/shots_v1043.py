@@ -326,6 +326,34 @@ def _takvim(s):
     yield ("tak_90", c, 0.9)
 
 
+@scene("uzunad")
+def _uzunad(s):
+    gs = s.game_screen
+    yield (None, lambda: (s.set_setting("ui_theme37", "liquid"), s.world("infinite", seed=12345)), 2.0)
+
+    def b():
+        from game.items import ITEMS
+        g = gs.game
+        for k in sorted(ITEMS, key=lambda q: -len(ITEMS[q]["name"]))[:50]:
+            g.inventory.add(k, 1)
+        gs._open_bag()
+    yield ("uzunad", b, 1.0)
+
+    def c():
+        gs.game.inventory.slots[20] = ["bread", 7]
+        gs.panel.sel = 20
+        gs.panel._detail()
+    yield ("ayrinti_ekmek", c, 0.9)
+
+    def d():
+        gs.panel.dismiss()
+        gs.game.inventory.slots[21] = None
+        gs.game.inventory.add("m_iron_sword" if "m_iron_sword" in __import__("game.items", fromlist=["x"]).ITEMS else "iron_sword", 1)
+        gs.panel.sel = next(i for i, q in enumerate(gs.game.inventory.slots) if q and "sword" in q[0])
+        gs.panel._detail()
+    yield ("ayrinti_kilic", d, 0.9)
+
+
 @scene("tus")
 def _tus(s):
     gs = s.game_screen

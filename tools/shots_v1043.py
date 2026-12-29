@@ -200,6 +200,63 @@ def _env(s):
     yield (None, lambda: print("üstteki:", type(gs.panel).__name__), 0.1)
 
 
+@scene("malzeme")
+def _mz(s):
+    gs = s.game_screen
+
+    def a():
+        from game.items import ITEMS
+        s.set_setting("ui_theme37", os.environ.get("WF_THEME", "liquid"))
+        g = s.world("infinite", seed=12345)
+        clear(g, 9, tile=None)
+        for k, n in (("pine_wood", 40), ("birch_wood", 22), ("wood", 64), ("stone", 64), ("blk_snow", 30), ("blk_glass", 12),
+                     ("granite", 20), ("sandstone", 18), ("plate_iron", 9), ("blk_honey", 6), ("stone_carved", 14), ("cherry_wood", 11)):
+            if k in ITEMS:
+                g.inventory.add(k, n)
+            else:
+                print("yok", k)
+        g.recent43 = ["pine_wood", "stone", "blk_glass"]
+        w, px, py = g.world, int(g.player.x // 32), int(g.player.y // 32)
+        for x in range(4):
+            for y in range(3):
+                w.place("wood_floor", px + 2 + x, py + 1 + y)["data"]["wood"] = "pine_wood"
+                if (x in (0, 3) or y == 2) and not (x == 1 and y == 0):
+                    w.place("block_wall", px + 2 + x, py + 1 + y)["data"]["wood"] = "stone"
+    yield (None, a, 2.0)
+    yield (None, lambda: gs.toggle_build(True), 0.5)
+    yield ("mz_cubuk", lambda: None, 0.5)
+    yield ("mz_odun", lambda: gs.build_bar._open_mats(), 1.0)
+    yield ("mz_tas", lambda: gs.panel._tab("tas"), 0.7)
+    yield ("mz_blok", lambda: gs.panel._tab("blok"), 0.7)
+    yield (None, lambda: gs.panel.dismiss(), 0.5)
+
+    def plan():
+        from ui.v1043_mats import start_mode
+        gs.toggle_build(False)
+        start_mode(gs, "save", None)
+        g = gs.game
+        px, py = int(g.player.x // 32), int(g.player.y // 32)
+        gs.plan43["a"], gs.plan43["b"] = (px + 1, py), (px + 6, py + 4)
+    yield ("mz_sec", plan, 0.7)
+
+    def save():
+        from ui.v1043_mats import PlanPanel, stop_mode
+        g = gs.game
+        px, py = int(g.player.x // 32), int(g.player.y // 32)
+        stop_mode(gs)
+        g.do43("plan_save", px + 1, py, px + 6, py + 4)
+        gs.open_panel(PlanPanel(gs))
+    yield ("mz_plan", save, 1.0)
+
+    def put():
+        g = gs.game
+        gs.panel._put()
+        px, py = int(g.player.x // 32), int(g.player.y // 32)
+        gs.plan43["at"] = (px - 6, py - 1)
+    yield ("mz_kur", put, 0.7)
+    yield ("mz_bitti", lambda: gs.planbar43._go(), 0.7)
+
+
 @scene("duzen")
 def _lay(s):                                    # fovscene
     yield (None, lambda: s.world("infinite", seed=12345), 1.5)

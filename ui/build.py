@@ -184,7 +184,8 @@ class BuildBar(FloatLayout):
         self.b_exit = BarButton("build", "İnşa", kind="red")
         self.b_exit.bind(on_release=lambda *a: self.screen.toggle_build(False))
         self.b_mat = BarButton("leaf", "Malzeme")                    # v1.0.0: odun türü (Oto, Odun, Çam, ...)
-        self.b_mat.bind(on_release=lambda *a: (self._game().build_cycle_wood(), setattr(self, "_sig", None)))
+        self._mat_uid = self.b_mat.fbind(
+            "on_release", lambda *a: (self._game().build_cycle_wood(), setattr(self, "_sig", None)))
         self.b_small = BarButton("zoomout", "Küçült")                 # v1.0.0: çubuk yerinde boyutlanır
         self.b_small.bind(on_release=lambda *a: self.resize(-1))
         self.b_big = BarButton("zoomin", "Büyüt")

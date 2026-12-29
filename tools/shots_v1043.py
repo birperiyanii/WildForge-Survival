@@ -498,6 +498,100 @@ def _kamp(s):
     yield ("harita_env", har, 1.2)
 
 
+@scene("duvar")
+def _duvar(s):
+    gs = s.game_screen
+
+    def a():
+        s.set_setting("ui_theme37", "liquid")
+        if os.environ.get("WF_PACK"):
+            s.set_setting("texture_pack", os.environ["WF_PACK"])
+        s.world("infinite", seed=12345)
+    yield (None, a, 2.0)
+
+    def b():
+        from game.biomes import GRASS
+        g = gs.game
+        g.time = 0.5
+        w = g.world
+        px, py = int(g.player.x // 32), int(g.player.y // 32)
+        clear(g, 16, GRASS)
+        for y in range(py - 16, py + 17):
+            for x in range(px - 22, px + 23):
+                o = w.obj_at(x, y)
+                if o:
+                    w.remove_object(o)
+                w.set_tile(x, y, GRASS)
+        g.animals.animals[:] = []
+
+        def P(k, x, y, m=None, **d):
+            o = w.place(k, px + x, py + y)
+            if o is None:
+                print("KONMADI", k, x, y)
+                return None
+            o["data"].update(d)
+            if m:
+                o["data"]["wood"] = m
+            return o
+
+        from game.v1043 import walls43 as W43
+
+        def wall(x, y, v, m):
+            c = v in W43.CORNERS
+            o = w.place(W43.CORNER if c else "wood_wall", px + x, py + y, W43.CORNERS.index(v) if c else int(v == "v"))
+            if m:
+                o["data"]["wood"] = m
+
+        def room(x0, y0, W, H, m, floor, door=True, win=False):
+            for y in range(H if floor else 0):
+                for x in range(W):
+                    P("wood_floor", x0 + x, y0 + y)
+            for x in range(W):
+                for y in range(H):
+                    if not (x in (0, W - 1) or y in (0, H - 1)):
+                        continue
+                    if door and y == 0 and x == W // 2:
+                        P("wood_door", x0 + x, y0 + y)
+                    elif win and y == 0 and x == 1 or win and x == W - 1 and y == 2:
+                        P("wood_window", x0 + x, y0 + y, m)
+                    else:
+                        k = ("b" if y == 0 else "t" if y == H - 1 else "") + ("l" if x == 0 else "r" if x == W - 1 else "")
+                        wall(x0 + x, y0 + y, k if len(k) == 2 else "v" if k in "lr" else "h", m)
+        room(-9, 0, 5, 5, None, True, win=True)
+        room(-3, 0, 5, 5, "stone_brick", False, win=True)
+        room(3, 0, 5, 5, os.environ.get("WF_MAT", "brick"), True)
+        room(-9, -6, 4, 4, "cherry_wood", False, door=False)
+        for x, y, v in ((-4, -2, "tl"), (-3, -2, "h"), (-2, -2, "t_down"), (-1, -2, "h"), (0, -2, "tr"), (-4, -3, "v"), (-2, -3, "v"),
+                        (0, -3, "v"), (-4, -4, "t_right"), (-3, -4, "h"), (-2, -4, "cross"), (-1, -4, "h"), (0, -4, "t_left"),
+                        (-4, -5, "v"), (-2, -5, "v"), (0, -5, "v"), (-4, -6, "bl"), (-3, -6, "h"), (-2, -6, "t_up"), (-1, -6, "h"), (0, -6, "br"),
+                        (2, -2, "end_l"), (3, -2, "end_r"), (5, -2, "end_t"), (5, -3, "end_b")):
+            wall(x, y, v, "stone")
+        # L biçimli oda: iç köşe
+        for x in range(4):
+            for y in range(3):
+                if not (x > 1 and y > 1):
+                    P("wood_floor", 2 + x, -7 + y)
+        for x, y, v in ((2, -7, "bl"), (3, -7, "h"), (4, -7, "h"), (5, -7, "br"), (5, -6, "tr"), (4, -6, "h"), (3, -5, "tr"), (2, -5, "tl"), (2, -6, "v"), (4, -5, "bl_in")):
+            wall(x, y, v, "plate_iron")
+        if os.environ.get("WF_NOHUD"):
+            from ui.renderer import WorldView
+
+
+            def hide(q):
+                for c in q.children:
+                    if isinstance(c, WorldView):
+                        continue
+                    if any(isinstance(z, WorldView) for z in c.walk(restrict=True)):
+                        hide(c)
+                    else:
+                        c.opacity = 0
+            hide(gs)
+            g.messages[:] = []
+        g.player.x, g.player.y = (px - .3) * 32, (py - .6) * 32
+        g.settings_zoom = 1
+    yield ("duvar_" + os.environ.get("WF_TAG", "once"), b, 2.0)
+
+
 @scene("uzunad")
 def _uzunad(s):
     gs = s.game_screen

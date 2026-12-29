@@ -30,7 +30,13 @@ def capture(g, x0, y0, x1, y1):
                     continue
                 d = o.get("data") or {}
                 side = d.get("side") if o["kind"] == "wood_wall" else None
-                out.append([x - x0, y - y0, o["kind"], d.get("wood"), int(o.get("rot", 0) or 0), side])
+                kind, rot = o["kind"], int(o.get("rot", 0) or 0)
+                if kind == "wood_wall" and d.get("v"):            # Köşe Duvar çizimini ve yerini korur
+                    from .walls43 import CORNER, CORNERS
+                    if d["v"] in CORNERS:
+                        kind, rot = CORNER, CORNERS.index(d["v"])
+                    side = "j" + "".join(d["j"])
+                out.append([x - x0, y - y0, kind, d.get("wood"), rot, side])
     return out
 
 
@@ -163,7 +169,10 @@ def put(g, i, tx, ty):
                 else:
                     g.inventory.remove(it, q)
         kind = ITEMS[piece]["place"]
-        if kind == "wood_wall":
+        if side and str(side).startswith("j"):
+            o = w.place(kind, x, y, rot)
+            o["data"]["j"] = [side[1], side[2]]
+        elif kind == "wood_wall" and side:
             o = w.place(kind, x, y, rot, side=side)
             o["data"].pop("auto", None)
             o["data"]["manual"] = True

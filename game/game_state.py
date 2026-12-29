@@ -2104,26 +2104,10 @@ class Game(ActorMixin, CombatV110, CombatMixin, BossMixin, UndergroundMixin, Pet
                 self._remove_exact("wood", n)
             else:
                 self.inventory.remove(it, n)
-        if kind == "wood_wall":
-            side, lone = self.placement_wall_side(tx, ty, rot)
-            old_w = self.world.obj_at(tx, ty)
-            if old_w is not None and old_w["kind"] == "wood_wall":
-                o = old_w                              # v1.0.0.3.5: aynı karonun başka kenarına duvar eklenir
-                o["data"]["side"] = self._merge_sides(self.world.wall_side(old_w), side)
-                o["data"].pop("auto", None)
-                o["data"]["manual"] = True
-                self.world.mark_changed(o)
-            else:
-                o = self.world.place(kind, tx, ty, rot, side=side)
-                # v1.0.0.3.5 (kullanıcı: duvarlar her köşeye stabil yerleşmiyor): kenar yerleştirildiği anda sabitlenir;
-                # sonradan zemin eklenip kaldırılınca duvar yerinden kaymaz.
-                o["data"].pop("auto", None)
-                o["data"]["manual"] = True
-        else:
-            self.world.place(kind, tx, ty, rot)
+        self.world.place(kind, tx, ty, rot)                         # 1.0.0.4.3: duvar yalnız düz, köşeler ayrı parça (walls43)
         if wood or self.rules["creative"] and self.build_wood():
             o_ = self.world.obj_at(tx, ty) or self.world.floor_at(tx, ty) or self.world.roof_at(tx, ty)
-            if o_ is not None and o_["kind"] == kind:
+            if o_ is not None and (o_["kind"] == kind or kind == "wood_corner" and o_["kind"] == "wood_wall"):
                 o_["data"]["wood"] = self.build_wood()          # v1.0.0: odun türü görünüşe yansır
         self.note_build(kind, tx, ty)
         if not any(e[2].startswith("İlk yapı") for e in self.journal["events"]):

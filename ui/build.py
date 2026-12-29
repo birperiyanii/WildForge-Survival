@@ -353,11 +353,10 @@ class BuildBar(FloatLayout):
                                              getattr(self, "_total", 0), ITEMS[it]["name"]))
         extra = []
         if it == "wood_wall":
-            sd = g.WALL_SIDES[b["rot"] % len(g.WALL_SIDES)] if b["rot"] else None
-            if sd is None and prev:
-                extra.append("Duvar: Otomatik (%s)" % g.wall_side_name(g.placement_wall_side(prev[1], prev[2], 0)[0]))
-            else:
-                extra.append("Duvar: %s" % g.wall_side_name(sd))
+            extra.append("Dikey" if b["rot"] % 2 else "Yatay")
+        elif it == "wood_corner":
+            from game.v1043 import walls43 as W43
+            extra.append(W43.NAMES[W43.variant(it, b["rot"])])
         if g.build_uses_wood(it):
             w_ = g.build_wood()
             extra.append("Malzeme: %s" % ("Otomatik" if w_ is None else ITEMS[w_]["name"]))

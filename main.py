@@ -1744,8 +1744,10 @@ class WildForgeApp(App):
         _veh_ui()                                   # v1.0.0.3.7: binilen araçların çizimi
         from ui.v1039_blocks import install as _blk_ui
         _blk_ui()                                   # 1.0.0.3.9: yapı bloğu çeşitlerinin çizimi
+        from ui.v1043_walls import install as _wal43_ui
         from ui.v1043_blocks import install as _blk43_ui
-        _blk43_ui()                                 # 1.0.0.4.3: 22 blok, desenler, 20 odun, yeni parçalar
+        _blk43_ui()
+        _wal43_ui()                                 # 1.0.0.4.3: 22 blok, desenler, 20 odun, yeni parçalar
         from ui.v1043_inv import install as _inv43_ui
         _inv43_ui()                                 # 1.0.0.4.3: 6x9 envanter, kese, bütün pencerelerde sürükleme
         from ui.v1043_glass import install_late as _glass_late

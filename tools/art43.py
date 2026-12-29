@@ -1,5 +1,5 @@
 """1.0.0.4.3 eşya ikonları: onaylı 16×16 tarz (koyu dış hat, 5 ton, ışık sağ üstten). Biçimler kodla çizilir;
-her madenin kendi kenar, kabza ve süs biçimi vardır, yalnız renk değiştirilmez."""
+98 parçada her sütunun tek biçimi vardır (piece); özel silahlar ayrı çizilir."""
 import math
 import os
 
@@ -595,6 +595,14 @@ def flame_whip():
     ic.put(9, 9, "gold", 3)
     ic.put(10, 9, "gold", 4)
     ic.put(9, 8, "ruby", 2)
+    return ic
+
+
+def piece(m, p):
+    """98 parça: her parçanın tek biçimi var, madene göre yalnız renk değişir (kullanıcı 2026-12-29)."""
+    ic = PIECES[p]("iron")
+    mp = dict(zip(R["iron"], R[m]))
+    ic.p = {k: mp.get(c, c) for k, c in ic.p.items()}
     return ic
 
 

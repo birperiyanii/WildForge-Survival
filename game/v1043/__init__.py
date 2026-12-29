@@ -2,6 +2,7 @@
 
 
 def install(Game):
-    from . import metals, fight43
+    from . import metals, fight43, enchant
     metals.install(Game)
     fight43.install(Game)
+    enchant.install(Game)

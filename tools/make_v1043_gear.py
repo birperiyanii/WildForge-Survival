@@ -85,9 +85,9 @@ def small():
 def main():
     ids = []
     for m in A.METALS:
-        for p, fn in A.PIECES.items():
+        for p in A.PIECES:
             iid = "%s_%s" % (m, p)
-            fn(m).img().save(os.path.join(SPR, "icon_%s.png" % iid), optimize=True)
+            A.piece(m, p).img().save(os.path.join(SPR, "icon_%s.png" % iid), optimize=True)
             ids.append(iid)
     for iid, fn in A.SPECIAL.items():
         fn().img().save(os.path.join(SPR, "icon_%s.png" % iid), optimize=True)
@@ -127,7 +127,7 @@ def main():
             ic = M40.load("icon_%s_%s" % (m, part))
             r = [A.R[m][k] for k in (0, 1, 2, 3)]
             r = [A.R[m][1], A.R[m][2], A.R[m][3], A.R[m][4]] if part == "helmet" else r
-            acc = A.R[A.TRIM[m]][3]
+            acc = A.R[A.TRIM["iron"]][3]
             for di, d in enumerate(M40.DIRS):
                 for f in range(3):
                     if part == "helmet":

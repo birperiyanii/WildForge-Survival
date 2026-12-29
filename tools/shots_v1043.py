@@ -454,6 +454,50 @@ def _mekanizma(s):
     yield ("mek_dunya", b, 2.6)
 
 
+@scene("kamp")
+def _kamp(s):
+    gs = s.game_screen
+
+    def a():
+        s.set_setting("ui_theme37", os.environ.get("WF_THEME", "liquid"))
+        s.world("infinite", seed=int(os.environ.get("WF_SEED", "5")))
+    yield (None, a, 2.0)
+    from game.v1042 import sites as S
+
+    def go(b, d):
+        def f():
+            g = gs.game
+            g.time = 0.5
+            if d:
+                g.depth = d
+                g.world = g.get_layer(d)
+            w = g.world
+            q = next(q for r in range(40) for cy in range(-r, r + 1) for cx in range(-r, r + 1) if max(abs(cx), abs(cy)) == r
+                     for q in (S.plan(w, "camp43", cx, cy),) if q and q["b"] == b)
+            g.player.x, g.player.y = (q["c"][0] + 0.5) * 32, (q["c"][1] + 0.4) * 32
+            w.ensure_chunks(g.player.x, g.player.y, budget=99)
+            g.animals.animals[:] = []
+            g.player.dir = "up"
+        return f
+    for b, d in (("snowy_forest", 0), ("desert", 0), ("mushroom_caverns", 1), ("spider_webs", 3)):
+        try:
+            yield ("kamp_" + b, go(b, d), 2.4)
+        except StopIteration:
+            print("yok", b)
+
+    def har():
+        g = gs.game
+        g.depth = 0
+        g.world = g.get_layer(0)
+        for i, k in enumerate(("treasure_map", "temple_map", "ore_map", "site_map43", "site_map43", "site_map43")):
+            g.inventory.slots[i] = [k, 1]
+        from game.v1043 import maps43 as M
+        for _ in range(3):
+            M.assign_maps(g)
+        gs._open_bag()
+    yield ("harita_env", har, 1.2)
+
+
 @scene("uzunad")
 def _uzunad(s):
     gs = s.game_screen

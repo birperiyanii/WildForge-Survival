@@ -11,6 +11,7 @@ from kivy.uix.floatlayout import FloatLayout
 from kivy.uix.image import Image
 from kivy.uix.label import Label
 
+from game.v1043.maps43 import map_title
 from game.game_state import HOTBAR
 from game.items import CATEGORY_NAMES, ITEMS
 from game.v1043 import slots43 as S
@@ -112,7 +113,7 @@ class NameSlot(SlotView):
 
     def set(self, slot, selected=False, highlight=False):
         super().set(slot, selected, highlight)
-        t = ITEMS[slot[0]]["name"] if slot else ""
+        t = map_title(slot) if slot else ""
         if t != self.name_lbl.text:
             self.name_lbl.text = t
             self._fit_name()
@@ -417,13 +418,13 @@ class InventoryPanel(DesignPanel):
         d = ITEMS[s[0]] if s else None
         t = self.status.text
         if not self.card:
-            self.bar_lbl.text = t or ("[b][color=ffe08a]%s[/color][/b]%s  %s" % (d["name"], " ×%d" % s[1] if s[1] > 1 else "", d.get("desc", ""))
+            self.bar_lbl.text = t or ("[b][color=ffe08a]%s[/color][/b]%s  %s" % (map_title(s), " ×%d" % s[1] if s[1] > 1 else "", d.get("desc", ""))
                                       if d else "Hızlı erişim çubuğu")
             return
         self.c_ic.opacity = 1 if d else 0
         if d:
             self.c_ic.texture = self.screen.sprites.icon(s[0])
-            self.c_nm.text = d["name"]
+            self.c_nm.text = map_title(s)
             q = ["×%d" % s[1]] if s[1] > 1 else []
             if len(s) > 2 and d.get("durability"):
                 q.append("%d/%d" % (s[2], d["durability"]))
@@ -483,7 +484,7 @@ class DetailCard(DesignPanel):
             return
         d = ITEMS[s[0]]
         self.ic.texture = self.screen.sprites.icon(s[0])
-        self.nm.text = d["name"]
+        self.nm.text = map_title(s)
         q = ["×%d" % s[1]] if s[1] > 1 else []
         self.sub.text = " · ".join([CATEGORY_NAMES.get(d["cat"], "")] + q)
         rows = ["[color=f5dc9e]%s:[/color] [b]%s[/b]" % (nm, txt) for _k, nm, _v, txt, _u in stats_of(s)]

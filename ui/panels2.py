@@ -69,6 +69,7 @@ def chunk_map_pixels(world, cx, cy, colors=None):
 
 MARKER_COLORS = {"cave_entrance": (0.75, 0.55, 0.3, 1), "mine_entrance": (0.85, 0.62, 0.3, 1), "cave_hole": (0.55, 0.4, 0.8, 1), "cave_up": (0.6, 0.85, 0.5, 1),
                  "ore": (0.4, 0.9, 1, 1), "chest": (1, 0.85, 0.3, 1), "secret": (1, 0.5, 0.9, 1),
+                 "map43": (1.0, 0.86, 0.45, 1), "treasure43": (1.0, 0.35, 0.3, 1), "vein43": (0.4, 0.9, 1, 1),
                  "custom": (1, 1, 1, 1)}
 CUSTOM_MARKER_COLORS = ((1.0, 1.0, 1.0, 1), (1.0, 0.3, 0.25, 1), (0.3, 0.75, 1.0, 1),
                         (0.35, 0.95, 0.45, 1), (1.0, 0.75, 0.2, 1), (0.85, 0.45, 1.0, 1))
@@ -374,7 +375,7 @@ class MapPanel(RefPanel):
                   "teleport": "dash", "cave_hole": "warn", "cave_up": "sprout", "ore": "pickaxe",
                   "chest": "chest", "secret": "key", "sefer": "flag", "skull": "skull", "custom": "pin", "camp": "flag",
                   "village": "house", "quest": "quest", "pet": "paw", "npc": "person", "player": "person",
-                  "boss": "skull", "boss_done": "skull", "wild_camp": "fire", "spawn": "pin", "bed": "bed",
+                  "boss": "skull", "boss_done": "skull", "wild_camp": "fire", "map43": "map", "treasure43": "chest", "vein43": "pickaxe", "spawn": "pin", "bed": "bed",
                   "build": "build"}           # v1.0.0.3.8: boss ve kamp işaretleri de simgeli
 
     def _layers(self):

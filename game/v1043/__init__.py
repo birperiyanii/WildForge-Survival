@@ -2,7 +2,7 @@
 
 
 def install(Game):
-    from . import metals, fight43, enchant, woods43, blocks43, travel43, plans43, slots43, quick43, chests43, calendar43, farm43, moon43, mech43
+    from . import metals, fight43, enchant, woods43, blocks43, travel43, plans43, slots43, quick43, chests43, calendar43, farm43, moon43, mech43, maps43
     from ..net import sync43
     sync43.install(Game)
     metals.install(Game)
@@ -17,3 +17,4 @@ def install(Game):
     farm43.install(Game)
     moon43.install(Game)
     mech43.install(Game)
+    maps43.install(Game)

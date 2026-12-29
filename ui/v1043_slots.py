@@ -14,6 +14,7 @@ from kivy.uix.modalview import ModalView
 from kivy.uix.scrollview import ScrollView
 from kivy.uix.widget import Widget
 
+from game.v1043.maps43 import map_title
 from game.items import ITEMS, stack_size
 from game.v1043 import slots43 as S
 
@@ -368,7 +369,7 @@ def add_name_line(panel, box, hint="Taşımak için sürükle. Adını görmek i
 def name_line(panel, s):
     lb = getattr(panel, "name43", None)
     if lb is not None and s:
-        lb.text = ITEMS[s[0]]["name"] + ("  ×%d" % s[1] if s[1] > 1 else "")
+        lb.text = map_title(s) + ("  ×%d" % s[1] if s[1] > 1 else "")
 
 
 def attach(cls):

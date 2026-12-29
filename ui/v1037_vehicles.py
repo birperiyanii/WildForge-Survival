@@ -174,6 +174,8 @@ class VehiclePanel(BasePanel):
         self.rcol = right
         body.add_widget(right)
         rb.add_widget(body)
+        from .v1043_slots import add_name_line
+        add_name_line(self, rb)
         bot = BoxLayout(size_hint_y=None, height=dp(34), spacing=dp(10))
         bot.add_widget(Widget())
         btns = (("Çantayı Aç", "wood", self._open_bag), ("İn", "green", self._leave), ("Topla", "red", self._pick))
@@ -228,7 +230,7 @@ class VehiclePanel(BasePanel):
         W, H = Window.size
         sp_ = dp(4)
         fuel = self.v["fuel"]
-        fixed_h = dp(8 + 10 + 34 + 4 + 20 + 3 + 3 + 4 + 34) + (dp(3 + 34) if fuel else 0)
+        fixed_h = dp(8 + 10 + 34 + 4 + 20 + 3 + 3 + 4 + 34 + 32) + (dp(3 + 34) if fuel else 0)
         rows = self.cols + (1 if fuel else 0)
         by_h = (H * 0.9 - fixed_h - self.cols * sp_) / rows
         by_w = (W * 0.86 - dp(32 + 6 + 9 + 6)) / (self.BAG_COLS + self.cols) - sp_
@@ -251,7 +253,7 @@ class VehiclePanel(BasePanel):
             self.frow.height = s
         body_h = dp(20 + 3) + gh + ((dp(3) + s) if fuel else 0)
         self.width = min(W * 0.96, self.lcol.width + self.rcol.width + dp(6 + 9 + 6 + 32))
-        self.height = min(H * 0.96, body_h + dp(8 + 10 + 34 + 4 + 4 + 34 + 6))
+        self.height = min(H * 0.96, body_h + dp(8 + 10 + 34 + 4 + 4 + 34 + 6 + 32))
 
     # --------------------------------------------------------------- işlemler: dokununca öbür tarafa
     def _from_bag(self, s):

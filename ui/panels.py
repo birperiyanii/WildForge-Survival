@@ -139,6 +139,8 @@ class ChestPanel(BasePanel):
                 b = flat_button("Şifreyi değiştir", style="wood")
                 b.bind(on_release=lambda *a: screen.open_over(_lock43()(screen, chest["id"], "set")))
                 extra = (Widget(), b, Widget())
+        from .v1043_slots import add_name_line
+        add_name_line(self, self.root_box)
         self.root_box.add_widget(self.close_row(extra))
         self.pslots, self.cslots = [], []
         for i in range(self.game.inventory.size):

@@ -356,6 +356,21 @@ def refresh_all(panel):
         p = under(p)
 
 
+def add_name_line(panel, box, hint="Adını görmek için bir eşyaya dokun."):
+    """Pencerenin altına dokunulan eşyanın adını yazan satır (kullanıcı 2026-12-29 21:53: kese, sandık, araç)."""
+    lb = Label(text=hint, markup=True, bold=True, font_size=sp(17), size_hint_y=None, height=dp(28), halign="center",
+               valign="middle", color=(1, 0.95, 0.82, 1), outline_width=1, outline_color=(0, 0, 0, 1), shorten=True)
+    lb.bind(size=lambda l, z: setattr(l, "text_size", z))
+    box.add_widget(lb)
+    panel.name43 = lb
+
+
+def name_line(panel, s):
+    lb = getattr(panel, "name43", None)
+    if lb is not None and s:
+        lb.text = ITEMS[s[0]]["name"] + ("  ×%d" % s[1] if s[1] > 1 else "")
+
+
 def attach(cls):
     """Pencere sınıfına sürükleme ve basılı tutma ekler."""
     if cls.__dict__.get("_drag43"):
@@ -369,6 +384,7 @@ def attach(cls):
         h = hit(self, t.x, t.y)
         if h is not None and h[0].slot(h[0].index(h[1])):
             self._d43 = Drag(self, t, *h)
+            name_line(self, h[0].slot(h[0].index(h[1])))
         if not self.collide_point(t.x, t.y) and under(self) is not None and h is not None:
             t.ud["under43"] = h[1]                      # alttaki pencerenin yuvasına dokunuldu
             return True

@@ -354,6 +354,42 @@ def _uzunad(s):
     yield ("ayrinti_kilic", d, 0.9)
 
 
+@scene("altad")
+def _altad(s):
+    gs = s.game_screen
+    yield (None, lambda: (s.set_setting("ui_theme37", "liquid"), s.world("infinite", seed=12345)), 2.0)
+
+    def b():
+        from ui.v1043_slots import name_line
+        g = gs.game
+        (x, y) = g.front_tile()
+        clear(g)
+        for k, n in (("bread", 9), ("iron_ingot", 20), ("scroll_lightning" if 0 else "rope", 12)):
+            g.inventory.add(k, n)
+        g.inventory.add("backpack" if 0 else "leather_bag", 1) if "leather_bag" in __import__("game.items", fromlist=["x"]).ITEMS else None
+        g.world.place("chest", x, y)
+        o = g.world.obj_at(x, y)
+        o["data"]["items"][:2] = [["bread", 5], ["amethyst", 4]]
+        g.open_chest = o
+    yield (None, b, 0.8)
+
+    def n():
+        from ui.v1043_slots import name_line
+        name_line(gs.panel, ["amethyst", 4])
+    yield ("alt_sandik", n, 0.3)
+
+    def k():
+        gs.panel.dismiss()
+        from game.items import ITEMS
+        g = gs.game
+        bag = next(q for q in ITEMS if ITEMS[q].get("bag_slots") == 36)
+        g.inventory.slots[12] = [bag, 1, 100]
+        from ui.v1043_inv import KesePanel
+        gs.open_panel(KesePanel(gs, 12))
+    yield (None, k, 0.9)
+    yield ("alt_kese", n, 0.3)
+
+
 @scene("tus")
 def _tus(s):
     gs = s.game_screen

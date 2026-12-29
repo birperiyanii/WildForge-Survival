@@ -374,12 +374,44 @@ def make():
         for d in (SPR, YT):
             im.save(os.path.join(d, iid + ".png"))
         ids.append(iid)
-    wood = _open(os.path.join(SPR, "icon_pine_wood.png"))
-    for w, v in WD.NEW_WOODS.items():
-        if w != "bamboo":
-            recolor(wood, list(v[4]), "sat").save(os.path.join(SPR, "icon_%s.png" % w))
-            ids.append(w)
+    ids += wood_icons()
     return ids
+
+
+def wood_icons():
+    """20 odunun simgesi, mobilya ve yapı parçasının paletinden (kullanıcı kuralı: renk malzemeye yakın)."""
+    import game.game_state  # noqa: F401
+    from game.v1039.blocks import WOOD_PAL
+    base = _open(os.path.join(ROOT, "tools", "base43", "wood_log.png")).convert("RGBA")
+    lum = lambda p: 0.3 * p[0] + 0.59 * p[1] + 0.11 * p[2]
+    px = [p for p in base.getdata() if p[3] > 128 and lum(p) > 48]
+    lo, hi = min(map(lum, px)), max(map(lum, px))
+    out = []
+    bm = _open(os.path.join(ROOT, "tools", "base43", "bamboo.png")).convert("RGBA")      # bambu: yalnız yeşili tona çeker
+    q, pal = bm.load(), WOOD_PAL["bamboo"][1]
+    for y in range(bm.height):
+        for x in range(bm.width):
+            p = q[x, y]
+            if p[3] > 128 and lum(p) > 48:
+                q[x, y] = tuple(pal[3 if lum(p) > 170 else 2 if lum(p) > 120 else 1 if lum(p) > 80 else 0]) + (255,)
+    bm.save(os.path.join(SPR, "icon_bamboo.png"))
+    for w, (_n, pal) in WOOD_PAL.items():
+        if w == "bamboo":
+            continue
+        im = base.copy()
+        q = im.load()
+        for y in range(im.height):
+            for x in range(im.width):
+                p = q[x, y]
+                if p[3] <= 128 or lum(p) <= 48:
+                    continue
+                t = ((lum(p) - lo) / (hi - lo)) ** 0.85 * 3
+                i = min(2, int(t))
+                f = t - i
+                q[x, y] = tuple(int(round(pal[i][c] * (1 - f) + pal[i + 1][c] * f)) for c in range(3)) + (255,)
+        im.save(os.path.join(SPR, "icon_%s.png" % w))
+        out.append(w)
+    return out
 
 
 if __name__ == "__main__":

@@ -30,6 +30,38 @@ def clear(g, r=6, tile=None):
                 w.set_tile(x, y, tile)
 
 
+@scene("can")
+def _hp(s):
+    st = {}
+
+    def a():
+        from game.entities import Animal
+        g = st["g"] = s.world("infinite", seed=12345)
+        clear(g)
+        p = g.player
+        for i, (k, dx, dy, h) in enumerate((("wolf", -150, 30, .8), ("bear", 140, 60, .55), ("cave_spider", -70, -90, 1.0),
+                                            ("jaguar", 60, -80, .3), ("rabbit", 10, 90, 1.0), ("crocodile", -210, -70, .65))):
+            an = Animal(k, p.x + dx, p.y + dy, __import__("random").Random(1))
+            an.hp = an.spec["hp"] * h
+            an.angry = 5.0 if k == "bear" else 0.0
+            g.animals.animals.append(an)
+        g.update = lambda *a, **k: None
+        g.__dict__["msgs"] = []
+
+    def boss(bid, dx):
+        def f():
+            from game.bosses import Boss
+            g = st["g"]
+            g.animals.animals[:] = []
+            b = Boss(bid, g.player.x + dx, g.player.y + 30)
+            b.hp = b.max_hp * 0.68
+            g.bosses[:] = [b]
+        return f
+    yield ("can-canlilar", a, 1.5)
+    for b in ("stone_golem", "spider_queen", "ember_wyrm", "element_warden"):
+        yield ("can-" + b, boss(b, 130), 0.8)
+
+
 @scene("buyu")
 def _ench(s):
     st = {}

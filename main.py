@@ -141,13 +141,9 @@ class GameScreen(Screen):
         self.boss_lbl = Label(text="", font_size=sp(14), bold=True, markup=True, outline_width=2,
                               outline_color=(0, 0, 0, 1), size_hint_y=None, height=dp(20))
         self.boss_bar.add_widget(self.boss_lbl)
-        self.boss_hp = Widget(size_hint_y=None, height=dp(12))
+        from ui.v1043_hp import BossBar
+        self.boss_hp = BossBar()                       # 1.0.0.4.3: her boss'un kendi çubuğu
         self.boss_bar.add_widget(self.boss_hp)
-        with self.boss_hp.canvas:
-            Color(0.1, 0.05, 0.05, 0.9)
-            self._bhp_bg = Rectangle()
-            Color(0.85, 0.15, 0.2, 1)
-            self._bhp = Rectangle()
         root.add_widget(self.boss_bar)
         # düzenlenebilir denetimler (Üret düğmesi yok: üretim çantanın içinden)
         from ui.i18n import t as _t
@@ -269,8 +265,9 @@ class GameScreen(Screen):
         st_h = 0.306 * H * STAT_K
         self.stats.size = (0.52 * H * STAT_K, st_h)
         self.stats.pos = (m, H - m - st_h)
-        self.boss_bar.size = (W * 0.4, dp(40))
-        self.boss_bar.pos = (W * 0.3, H * 0.74)
+        bh = min(W * 0.32 / 5.0, H * 0.13)             # çerçeve oranı 160×32
+        self.boss_bar.size = (W * 0.32, bh + dp(20))
+        self.boss_bar.pos = (W * 0.3, H * 0.74)              # sağdaki tarih kutusuna değmez
         self.fps_lbl.pos = (W / 2 - dp(40), H - dp(20))
         self.apply_layout(self.layout)
 
@@ -1301,10 +1298,7 @@ class GameScreen(Screen):
             from game.bosses import BOSSES
             self.boss_bar.opacity = 1
             self.boss_lbl.text = "%s  [size=12sp]%d. aşama[/size]" % (BOSSES[boss.bid]["name"], boss.phase + 1)
-            w = self.boss_hp
-            self._bhp_bg.pos, self._bhp_bg.size = w.pos, w.size
-            self._bhp.pos = w.pos
-            self._bhp.size = (w.width * max(0, boss.hp) / boss.max_hp, w.height)
+            self.boss_hp.show(self.app.sprites, boss.bid, max(0, boss.hp) / float(boss.max_hp or 1))
         else:
             self.boss_bar.opacity = 0
         if g.depth > 0:

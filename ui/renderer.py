@@ -559,6 +559,7 @@ class WorldView(Widget):
                 rr = (a.radius + 22) if a.spec.get("style") == "heavy" else 72
                 xp.draw(circ, a.x - rr, a.y - rr, rr * 2, rr * 2, (1, 0.2, 0.1, 0.5 - a.windup * 0.4))
         from .v1040_gear import draw_shot as _shot24, draw_over as _over24
+        from .v1043_hp import draw_small as _small_hp
         for pr in getattr(g, "projectiles", []):
             if _shot24(self, xp, pr):                         # 1.0.0.4: ok, büyü, alan ve diyar silahları
                 continue
@@ -567,6 +568,7 @@ class WorldView(Widget):
                 w_, h_ = tex.width * PS / self._dk(tex), tex.height * PS / self._dk(tex)
                 xp.draw(tex, pr["x"] - w_ / 2, pr["y"] - h_ / 2, w_, h_, (1, 1, 1, 1), flip=pr["vx"] < 0)
         _over24(self, xp)
+        _small_hp(self, xp)
         for x, y, _, _, life, col in (g.particles if self.show_effects else ()):
             xp.draw(sp.white, x - 1.5, y - 1.5, 3, 3, (col[0], col[1], col[2], min(1, life * 3)))
         for kind, x, y, t, sc in (getattr(g, "fx_anims", ()) if self.show_effects else ()):  # kare animasyonlu efektler
@@ -1349,7 +1351,7 @@ class WorldView(Widget):
     def _draw_boss(self, pool, b):
         f = int(b.anim * 3) % 2
         tex = self.sprites.tex.get("%s_%d" % ({"stone_golem": "boss_golem", "spider_queen": "boss_spider",
-                                               "ember_wyrm": "boss_wyrm"}[b.bid], f))
+                                               "ember_wyrm": "boss_wyrm", "element_warden": "boss_warden"}.get(b.bid, b.bid), f))
         if tex is None:
             return
         rgba = (1, 0.55, 0.55, 1) if b.hurt > 0 else (1, 1, 1, 1)

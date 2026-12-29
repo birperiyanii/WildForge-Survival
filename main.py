@@ -1660,6 +1660,10 @@ class WildForgeApp(App):
         _veh_ui()                                   # v1.0.0.3.7: binilen araçların çizimi
         from ui.v1039_blocks import install as _blk_ui
         _blk_ui()                                   # 1.0.0.3.9: yapı bloğu çeşitlerinin çizimi
+        from ui.v1043_blocks import install as _blk43_ui
+        _blk43_ui()                                 # 1.0.0.4.3: 22 blok, desenler, 20 odun, yeni parçalar
+        from ui.v1043_mats import install as _mat43_ui
+        _mat43_ui()                                 # 1.0.0.4.3: Malzeme Penceresi ve Yapı Planı
         from ui.v1039_cave import install as _cave_ui
         _cave_ui()                                  # 1.0.0.3.9: maden katı biyomlarının zeminleri
         from ui.v1039_ground import install as _gd_ui

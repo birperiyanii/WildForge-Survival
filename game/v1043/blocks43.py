@@ -150,6 +150,21 @@ def install(Game):
 
     def _demolish(self, obj):
         mat = (obj.get("data") or {}).get("wood")
+        from .woods43 import FURNITURE, fur_id
+        if obj["kind"] in FURNITURE and mat and mat != "wood":        # mobilya kendi odunuyla geri gelir
+            iid = fur_id(obj["kind"], mat)
+            have = self.inventory.count(obj["kind"])
+            r = _dem(self, obj)
+            if r and self.inventory.count(obj["kind"]) > have:
+                self.inventory.remove(obj["kind"], 1)
+                if self.inventory.add(iid, 1):
+                    self.world.spawn_drop([iid, 1], self.player.x, self.player.y, delay=0.4)
+            else:
+                for d in self.world.drops[::-1]:
+                    if d["item"] == obj["kind"]:
+                        d["item"] = iid
+                        break
+            return r
         r_ = self.recipe_by_id.get(obj["kind"])
         if mat is None or mat == "wood" or r_ is None or "wood" not in r_["needs"] or obj["kind"] in GS.STORAGE:
             return _dem(self, obj)

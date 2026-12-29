@@ -1102,6 +1102,7 @@ class HostSession(AdminHost):
                     g.build_toggle(True)
                     g.build_select(piece)
                     g.build["rot"] = rot % 2
+                    g.build["wood"] = getattr(self.guest, "bmat43", None)      # 1.0.0.4.3: misafirin seçtiği malzeme
                     if g.build_set_cursor(tx, ty):
                         g.build_confirm()
                     g.build = None

@@ -168,6 +168,21 @@ def install(Game):
                 grown.append(o)
         return grown + (_upd(self, now, occupied) or [])
     World.update_regrowth = update_regrowth
+    # mobilya eşyası kendi odunuyla kurulur
+    _ps = Game.place_selected
+
+    def place_selected(self):
+        it = self.selected_item()
+        w = ITEMS.get(it or "", {}).get("fur_wood")
+        prev = self.placement_preview() if w else None
+        r = _ps(self)
+        if r and w and prev:
+            o = self.world.obj_at(prev[1], prev[2])
+            if o is not None and o["kind"] == ITEMS[it]["fur"]:
+                o["data"]["wood"] = w
+                self.world.mark_changed(o)
+        return r
+    Game.place_selected = place_selected
     # yeni gezilen maden bölümlerinde katın yapı taşı
     _cg = CaveLayer.gen_object_kind
 

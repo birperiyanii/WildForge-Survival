@@ -477,6 +477,9 @@ class ClientGame(Client40Mixin, ClientV110Mixin, Game):
         if self.build is None:
             return False
         tx, ty = self.build_target()
+        if self.build.get("wood") != getattr(self, "_bmat43", None):
+            self._bmat43 = self.build.get("wood")
+            self.do43("bmat", self._bmat43)
         return self._rpc("build", self.build["piece"], int(tx), int(ty), int(self.build["rot"]))
 
     def build_remove(self):

@@ -12,7 +12,7 @@ import random
 
 from ..config import TILE
 from ..inventory import Inventory
-from ..items import ITEMS
+from ..items import ITEMS, tool_base
 from ..world import derive_seed
 from . import sefer_data as D
 from . import sefer_map as M
@@ -97,7 +97,7 @@ def fits(b, t):
 def pick_tier(g):
     """Oyuncuların ve Depo'nun en iyi kazması (1 taş, 2 bronz, 3 çelik)."""
     best = 1
-    names = {"bronze_pickaxe": 2, "steel_pickaxe": 3}
+    names = {"copper_pickaxe": 2, "iron_pickaxe": 3, "gold_pickaxe": 4, "diamond_pickaxe": 5}
     invs = [g.actor_state(a, "inventory").slots for a in g.all_actors()] + [g.sefer["depo"]]
     kits = [getattr(g.actor_state(a, "kit"), "slots", []) for a in g.all_actors()] if hasattr(g, "kit") else []
     for sl in invs + kits:
@@ -133,7 +133,7 @@ def make_offer(g, oid, t, b, diff, rng):
     elif t == "kaynak":
         tier = ORE_TIER.get(ore, 1)
         if tier > pick_tier(g):
-            ore = rng.choice(("copper_ore", "tin_ore", "coal") if pick_tier(g) < 2 else ("iron_ore", "silver_ore"))
+            ore = rng.choice(("copper_ore", "coal") if pick_tier(g) < 2 else ("iron_ore", "silver_ore"))
         n = (10, 12, 14, 16)[lv] if ORES[ore]["drop"][1] > 1 else (4, 5, 7, 9)[lv]
         for i in range(3):
             sites.append(["v%d" % i, "vein", {"o": ore, "k": (5, 5, 5, 6)[lv] if ORES[ore]["drop"][1] > 1 else (3, 3, 4, 4)[lv],
@@ -177,7 +177,7 @@ def make_offer(g, oid, t, b, diff, rng):
     for k in rng.sample(pool, 2 if lv else rng.choice((1, 2))):
         d = {"k": k, "p": 0, "s": "x_" + k}
         if k == "maden":
-            gem = rng.choice(("amethyst", "silver_ore", "gold_ore") if pick_tier(g) >= 2 else ("copper_ore", "tin_ore"))
+            gem = rng.choice(("amethyst", "silver_ore", "gold_ore") if pick_tier(g) >= 2 else ("copper_ore", "coal"))
             if pick_tier(g) >= 3:
                 gem = rng.choice(("diamond", "emerald", "ruby", "sapphire"))
             d["i"] = GEM_RAW.get(gem, gem)
@@ -1137,7 +1137,7 @@ def t_dig(g, o, p):
     if act(g) is None or d.get("on"):
         g.msg("Burası kazıldı.", 1.4)
         return None
-    pw = 3 if g.selected_item() == "brush" else 2 if g.selected_item() == "shovel" else 1
+    pw = 3 if g.selected_item() == "brush" else 2 if tool_base(g.selected_item()) == "shovel" else 1
     o["hp"] -= pw
     g.player.action_cd = 0.45
     g.health.spend(1.5)

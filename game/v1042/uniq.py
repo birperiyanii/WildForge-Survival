@@ -36,7 +36,7 @@ UNIQ = {
 }
 PASSIVE = {k for k, v in UNIQ.items() if v[2] == 0}
 SIPS = 3
-SMELT = {"copper_ore": ("copper_ingot", 2), "tin_ore": ("tin_ingot", 2), "iron_ore": ("iron_ingot", 2),
+SMELT = {"copper_ore": ("copper_ingot", 2), "iron_ore": ("iron_ingot", 2),
          "silver_ore": ("silver_ingot", 2), "gold_ore": ("gold_ingot", 2)}
 
 

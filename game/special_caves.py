@@ -336,9 +336,9 @@ def region_features(seed, depth, rx, ry, ctype=None):
 
 def _rare_ore(depth, ctype, h):
     by_type = {"crystal": ["crystal_ore", "amethyst"], "ice": ["sapphire", "silver_ore"],
-               "lava": ["ruby", "obsidian"], "ruins": ["gold_ore", "emerald"], "deep_dark": ["diamond", "amethyst"],
+               "lava": ["ruby", "gold_ore"], "ruins": ["gold_ore", "emerald"], "deep_dark": ["diamond", "amethyst"],
                "lake": ["silver_ore", "emerald"], "mushroom": ["emerald", "amethyst"]}
-    by_depth = {1: ["copper_ore", "tin_ore", "coal"], 2: ["iron_ore", "silver_ore"], 3: ["silver_ore", "gold_ore"],
+    by_depth = {1: ["copper_ore", "coal"], 2: ["iron_ore", "silver_ore"], 3: ["silver_ore", "gold_ore"],
                 4: ["gold_ore", "emerald", "ruby"], 5: ["diamond", "sapphire"]}
     opts = by_type.get(ctype) if depth >= 3 else None
     opts = opts or by_depth.get(depth, ["iron_ore"])

@@ -39,7 +39,7 @@ RUNES = {
               "desc": "Silaha ışık hasarı, karanlığa ek hasar; zırha ışık direnci."},
     "dark": {"name": "Karanlık Rünü", "fits": ("weapon", "armor", "shield"), "elem": "dark",
              "w": {"el": (3, 5, 8), "leech": (0.03, 0.05, 0.08)}, "a": {"res_dark": (0.08, 0.12, 0.18)},
-             "mat": {"obsidian": 2, "ash": 1}, "desc": "Silaha karanlık hasarı ve can emme; zırha karanlık direnci."},
+             "mat": {"amethyst": 1, "ash": 1}, "desc": "Silaha karanlık hasarı ve can emme; zırha karanlık direnci."},
     "crystal": {"name": "Kristal Rünü", "fits": ("weapon", "armor", "shield"), "elem": "crystal",
                 "w": {"el": (3, 5, 8), "crit": (0.02, 0.03, 0.05)}, "a": {"res_crystal": (0.08, 0.12, 0.18),
                                                                            "spell_power": (0.03, 0.05, 0.08)},

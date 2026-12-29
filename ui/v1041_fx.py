@@ -1,8 +1,7 @@
-"""1.0.0.4.1 görünüm: sıcak bölgenin kızgın zemini ve ısı titremesi, canlı madenlerin parıltısı, ekrandaki durum yazısı."""
+"""1.0.0.4.1 görünüm: sıcak bölgenin kızgın zemini ve ısı titremesi, sıcak bölge ışığı."""
 import math
 
 from game.v1041.hotzone import zones_near
-from game.v1041.living import KINDS, REACT, level, mult
 
 TILE = 32
 
@@ -47,22 +46,6 @@ def draw_air(r, op, tx0, tx1, ty0, ty1):
                     else:
                         q = 10 + 14 * ph
                         op.draw(sp.puff, ex - q / 2, ey, q, q, (1.0, 0.75, 0.55, 0.16 * k * (1 - ph)))
-    if low:
-        return
-    for oid in list(w.glows):                                    # etkin cevherin çevresinde uçuşan zerreler
-        o = w.objects.get(oid)
-        if o is None or o["kind"] not in REACT or not level(o):
-            continue
-        tx, ty = o["tx"], o["ty"]
-        if not (tx0 - 1 <= tx <= tx1 and ty0 - 1 <= ty <= ty1):
-            continue
-        c = KINDS[o["kind"]]["col"]
-        for i in range(3 + 2 * level(o)):
-            ph = (t * 0.6 + i * 0.291 + _h(tx, ty) * 0.01) % 1.0
-            x = (tx + 0.5) * TILE + math.sin(i * 2.4 + t * 0.9) * 13
-            y = ty * TILE + 6 + ph * 34
-            op.draw(white, round(x / 2) * 2, round(y / 2) * 2, 2 + (i % 2) * 2, 2 + (i % 2) * 2,
-                    (min(1.0, c[0] + 0.15), min(1.0, c[1] + 0.15), min(1.0, c[2] + 0.15), 1.0 - ph))
 
 
 def lights(g):
@@ -73,20 +56,3 @@ def lights(g):
     tx, ty = int(p.x // TILE), int(p.y // TILE)
     return [((z[0] + 0.5) * TILE, (z[1] + 0.5) * TILE, z[2] * TILE * 0.9)
             for z in zones_near(g.world, tx - 24, ty - 16, tx + 24, ty + 16)]
-
-
-def living_hint(g, obj):
-    """Önündeki canlı madenin durumu: kaç kat vereceği ya da nasıl canlanacağı."""
-    from game.ores import TIER_NAMES
-    k = obj["kind"]
-    d = KINDS[k]
-    if g.best_pickaxe_tier() < d["tier"] and not g.rules.get("creative"):
-        return "[color=ff9a88]En az %s gerekli[/color]" % TIER_NAMES[d["tier"]]
-    if k == "toxic_ore":
-        return "[color=b8f070]Zehirli gaz yayıyor: Gaz Maskesi tak[/color]"
-    n = mult(k, level(obj))
-    if n > 1:
-        return "[color=a8f0a0]%d kat kristal[/color]" % n
-    return "[color=ffd27a]%s[/color]" % {"living_heat": "Yanına ateş yakınca 3 kat verir",
-                                         "living_water": "Üstüne su dökünce 3 kat verir",
-                                         "living_energy": "Yakınında enerji kaynağı olunca 4 kata çıkar"}[k]

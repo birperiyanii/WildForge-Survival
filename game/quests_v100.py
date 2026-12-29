@@ -13,7 +13,7 @@ import math
 # koleksiyon setleri: kimlik -> (ad, parçalar)
 COLLECTIONS = {
     "gems": ("Değerli Taşlar", ("ruby", "sapphire", "emerald", "amethyst", "diamond")),
-    "ores": ("Maden Cevherleri", ("copper_ore", "tin_ore", "iron_ore", "silver_ore", "gold_ore", "crystal_ore")),
+    "ores": ("Maden Cevherleri", ("copper_ore", "iron_ore", "silver_ore", "gold_ore", "crystal_ore")),
     "forage": ("Orman Hazinesi", ("berry", "mushroom", "acorn", "flower", "moss", "glow_mushroom")),
     "relics": ("Antik Emanetler", ("ancient_coin", "relic", "pottery_shard", "old_pottery", "stone_idol",
                                    "inscribed_tablet")),

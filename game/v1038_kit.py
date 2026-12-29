@@ -42,11 +42,11 @@ def kind_of(it):
         return "axe"
     if tool == "pickaxe":
         return "pickaxe"
-    if use == "dig" or "shovel" in it:
+    if use == "dig" or d.get("base") == "shovel":
         return "shovel"
     if use == "fish":
         return "rod"
-    if "sickle" in it:
+    if d.get("base") == "sickle":
         return "sickle"
     if cat == "weapon" and sub in MELEE_SUBS:
         return "sword"

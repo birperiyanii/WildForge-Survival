@@ -20,7 +20,7 @@ SCHOOLS = {
     "water": {"name": "Su Büyüsü", "icon": "drop", "gem": "winter_berry", "desc": "Geri itme, ıslatma, şifa."},
     "nature": {"name": "Doğa Büyüsü", "icon": "leaf", "gem": "emerald", "desc": "Bağlama, diken, yenilenme."},
     "light": {"name": "Işık Büyüsü", "icon": "sun", "gem": "diamond", "desc": "Şifa, arınma, karanlığa karşı."},
-    "dark": {"name": "Karanlık Büyüsü", "icon": "skull", "gem": "obsidian", "desc": "Zayıflatma, emme, lanet."},
+    "dark": {"name": "Karanlık Büyüsü", "icon": "skull", "gem": "amethyst", "desc": "Zayıflatma, emme, lanet."},
     "crystal": {"name": "Kristal Büyüsü", "icon": "sparkle", "gem": "crystal_shard", "desc": "Güçlü mermi, yansıtma."},
 }
 SCHOOL_ORDER = tuple(SCHOOLS)

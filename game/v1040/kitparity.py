@@ -10,7 +10,7 @@ devrilmiş ağaç, kaktüs ve maden desteğinde seçilmiyor, elle kırılıyordu
 * Kürek: düz zemini her boş basışta kazmasın diye yine elde tutulur. Oyuncunun yaptığı yapılar da alet eldeyken
   yıkılır (yemliği, vitrini kullanmak isterken kırılmasınlar)."""
 
-from ..items import ITEMS
+from ..items import ITEMS, tool_base
 
 AXE_TYPES = ("tree", "log", "cactus")
 PICK_TYPES = ("rock", "ore", "crystal")
@@ -39,7 +39,7 @@ def install(Game):
             return None
         if ter.h(tx, ty) <= -2 and ter.h(tx, ty) < ter.natural(tx, ty) and self._front_free(tx, ty):
             return "pickaxe"
-        if self.selected_item() == "shovel" and ter.h(tx, ty) >= 0 and self._front_free(tx, ty) and \
+        if tool_base(self.selected_item()) == "shovel" and ter.h(tx, ty) >= 0 and self._front_free(tx, ty) and \
                 "%d,%d" % (tx, ty) not in self._g39()["roots"] and self._tree_near(tx, ty) is not None:
             return "axe"
         return None

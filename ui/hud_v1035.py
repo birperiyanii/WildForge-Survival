@@ -233,7 +233,7 @@ def target_line(g):
     except Exception:
         ob = None
     if ob:
-        from game.items import ITEMS
+        from game.items import ITEMS, tool_base
         from game.nature import NATURE
         k = ob["kind"]
         if k.startswith("s42_"):                                  # 1.0.0.4.2 yapı parçası: adı ve ne işe yaradığı
@@ -254,9 +254,8 @@ def target_line(g):
             nd = ORES.get(KIND_ORE.get(k), {}).get("tier", 1)
             if g.best_pickaxe_tier() < nd and not g.rules.get("creative"):
                 return "%s  ·  [color=ff9a88]En az %s gerekli[/color]" % (nm, TIER_NAMES[nd])
-        if nm and spec.get("type") == "living":                   # 1.0.0.4.1: canlı madenin durumu ve kaç kat vereceği
-            from ui.v1041_fx import living_hint
-            return "%s  ·  %s" % (nm, living_hint(g, ob))
+            if k == "ore_uranium":
+                return "%s  ·  [color=b8f070]Zehirli gaz yayıyor: Gaz Maskesi tak[/color]" % nm
         if nm:
             hp = ob.get("hp")
             tool = tool_hint(k, spec)
@@ -277,9 +276,9 @@ def target_line(g):
             if q[2] == "raise":
                 return "Yükseltilecek yer  ·  [color=a8f0a0]seviye %d → %d[/color]" % (lv, lv + 1)
             it_ = g.selected_item()
-            why = ("Taş katman: Kazma gerekir" if it_ == "shovel" and lv <= -2 and g._front_free(q[0], q[1]) else
-                   "Ağaç kökü var: önce baltayla kes" if it_ == "shovel" and g._front_free(q[0], q[1]) else
-                   "Burası kazılamaz" if it_ == "shovel" else "Burası yükseltilemez")
+            why = ("Taş katman: Kazma gerekir" if tool_base(it_) == "shovel" and lv <= -2 and g._front_free(q[0], q[1]) else
+                   "Ağaç kökü var: önce baltayla kes" if tool_base(it_) == "shovel" and g._front_free(q[0], q[1]) else
+                   "Burası kazılamaz" if tool_base(it_) == "shovel" else "Burası yükseltilemez")
             return "[color=ff9a88]%s[/color]" % why
     except Exception:
         pass

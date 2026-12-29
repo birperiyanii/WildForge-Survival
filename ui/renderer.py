@@ -1257,7 +1257,8 @@ class WorldView(Widget):
             if tool_tex is not None:
                 tx = p.x + fx * (8 + swing * 6)
                 ty = p.y + 4 + fy * (2 + swing * 4)
-                pool.draw(tool_tex, round(tx - 12), round(ty), 24, 24, (1, 1, 1, 1), flip=(p.dir == "left"))
+                pool.draw(tool_tex, round(tx - 12), round(ty), 24, 24, (1, 1, 1, 1),
+                          flip=(p.dir == "left") != bool(_IT[it].get("metal43")))   # 1.0.0.4.3 ikonları sola bakar
         if p.dir == "up":
             tool()
         lift24 = 0.0                                    # zırh katmanı gövdeyle birlikte yükselir / batar

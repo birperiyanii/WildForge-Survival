@@ -45,7 +45,7 @@ BOSSES = {
         "shrine": "golem_altar", "where": "Antik Yeraltı'ndaki gizli odalarda bir sunak",
         "summon": {"ancient_coin": 3}, "respawn_days": 2,
         "loot_first": {"golem_core": 1, "relic": 1, "stone_brick": 8}, "recipes_first": ["w_golem_hammer"],
-        "loot": {"stone_brick": 6, "gold_ore": 3, "ancient_coin": 4}, "gear_drop": ("steel_hammer", 3),
+        "loot": {"stone_brick": 6, "gold_ore": 3, "ancient_coin": 4}, "gear_drop": ("gold_hammer", 3),
     },
     "spider_queen": {
         "name": "Kraliçe Örümcek", "hp": 300, "armor": 2, "radius": 22, "speed": 68, "sprite": "boss_spider",
@@ -56,7 +56,7 @@ BOSSES = {
         "shrine": "spider_nest", "where": "Derin Mağaralar'daki örümcek yuvaları (yuvaya vur)",
         "summon": {}, "respawn_days": 3,
         "loot_first": {"venom_gland": 1, "spider_silk": 3}, "recipes_first": ["w_venom_dagger", "w_composite_bow"],
-        "loot": {"spider_silk": 2, "fiber": 6}, "gear_drop": ("silver_dagger", 3),
+        "loot": {"spider_silk": 2, "fiber": 6}, "gear_drop": ("gold_dual_daggers", 3),
     },
     "ember_wyrm": {
         "name": "Kor Yılanı", "hp": 520, "armor": 4, "radius": 28, "speed": 55, "sprite": "boss_wyrm",
@@ -67,7 +67,7 @@ BOSSES = {
         "shrine": "fire_shrine", "where": "Volkanik Bölge'deki ateş sunakları",
         "summon": {"crystal_shard": 2}, "respawn_days": 3,
         "loot_first": {"wyrm_scale": 3, "ruby": 2}, "recipes_first": ["a_wyrm_scale_chest", "w_star_staff"],
-        "loot": {"obsidian": 4, "ruby": 1, "wyrm_scale": 1}, "gear_drop": ("crystal_sword", 4),
+        "loot": {"obsidian": 4, "ruby": 1, "wyrm_scale": 1}, "gear_drop": ("diamond_sword", 4),
     },
 }
 SHRINE_BOSS = {b["shrine"]: bid for bid, b in BOSSES.items()}

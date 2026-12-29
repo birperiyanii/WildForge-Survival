@@ -18,7 +18,7 @@ BLANK = "blank_spellbook"
 BLANK_RECIPE = {"cloth": 2, "leather": 1}
 WRITE_STATION = "arcane_desk"
 MASTER_STONES = {"fire": "ruby", "ice": "diamond", "water": "sapphire", "nature": "emerald",
-                 "lightning": "gold_ingot", "light": "starstone", "dark": "obsidian"}
+                 "lightning": "gold_ingot", "light": "starstone", "dark": "amethyst"}
 MASTER_TIME = 8.0
 
 

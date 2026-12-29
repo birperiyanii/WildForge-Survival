@@ -12,7 +12,7 @@ from .health import Health
 from .biomes import WORLD_SETTINGS, BIOMES, TILE_INFO, MARSH, WATER, DEEP, ICE, LAVA
 from .modes import MODES, rules_for
 from .inventory import Inventory
-from .items import ITEMS, name as item_name, is_consumable
+from .items import ITEMS, name as item_name, is_consumable, tool_base
 from .recipes import RECIPES, RECIPE_BY_ID, STATIONS, MAX_QUEUE
 from .mods import validate_world_mods, recipes_for_world
 from .world import World, OBJ_SPECS, REGROW, STRUCTURES, STORAGE, BUSH_KINDS
@@ -1343,6 +1343,7 @@ class Game(ActorMixin, CombatV110, CombatMixin, BossMixin, UndergroundMixin, Pet
             from .world import STORAGE
             if o_ is not None and o_["kind"] in STORAGE:
                 return "interact"                 # v1.0.0.3.6 tek düğme: anahtar eldeyken sandığa dokunmak onu açar
+        it = tool_base(it)                        # 1.0.0.4.3: 7 madenin küreği, çapası, orağı
         if it in ("shovel", "brush"):
             o_ = self.find_target_object()
             if o_ is not None and o_["kind"] in ("display_case", "display_shelf", "aquarium", "pedestal", "terrarium") \
@@ -2339,6 +2340,7 @@ class Game(ActorMixin, CombatV110, CombatMixin, BossMixin, UndergroundMixin, Pet
     def _use_v050(self, it, info):
         """Kullan: tarım araçları, tohum, gübre, kazı araçları, kamp seti, sal/tekne, sergi, kozmetik eşya."""
         idx = self.hotbar_index
+        it, tid = tool_base(it), it
         f = self.front_farmland()
         obj = self.find_target_object()
         if obj is not None and obj["kind"] in DISPLAYS and info["cat"] not in ("placeable",) and \
@@ -2369,7 +2371,7 @@ class Game(ActorMixin, CombatV110, CombatMixin, BossMixin, UndergroundMixin, Pet
             return self.water_crop_at(f, idx)
         if it == "sickle":
             if f is not None and f["data"].get("crop"):
-                if self.harvest(f, "sickle") and f["data"].get("g", 0) < 1.0:
+                if self.harvest(f, tid) and f["data"].get("g", 0) < 1.0:
                     self._wear(idx)
                 return True
             return False
@@ -2405,7 +2407,7 @@ class Game(ActorMixin, CombatV110, CombatMixin, BossMixin, UndergroundMixin, Pet
     def _interact_v050(self, obj):
         k = obj["kind"]
         if k == "dig_site":
-            t = self.selected_item()
+            t = tool_base(self.selected_item())
             return self.dig_site(obj, t if t in ("shovel", "brush") else None)
         if k in DISPLAYS and not self._demolish_tool():
             return self.display_take(obj)
@@ -2676,3 +2678,6 @@ _install_v1041(Game)
 # 1.0.0.4.2: Kayıp Tapınaklar (game/v1042)
 from .v1042 import install as _install_v1042  # noqa: E402
 _install_v1042(Game)
+# 1.0.0.4.3: Dişli ve Yol (game/v1043)
+from .v1043 import install as _install_v1043  # noqa: E402
+_install_v1043(Game)

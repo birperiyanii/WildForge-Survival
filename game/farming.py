@@ -13,7 +13,7 @@ sık ürün verir."""
 from .config import TILE, DAY_LENGTH
 from .biomes import (GRASS, FOREST, MEADOW, LEAVES, MOSS, SNOW, DRY, MUD, MARSH, JUNGLE, SAND, DUNE, ASH, MYCEL,
                      DIRT_FLOOR, ROCKY, BASALT)
-from .items import ITEMS
+from .items import ITEMS, tool_base
 
 # toprak verimi
 SOIL = {MEADOW: 1.2, GRASS: 1.0, FOREST: 1.0, LEAVES: 1.05, MOSS: 1.0, JUNGLE: 1.15, MUD: 1.15, DRY: 0.8,
@@ -233,7 +233,7 @@ class FarmMixin:
             self.msg(st + ((" · " + ", ".join(extra)) if extra else ""), 3)
             return True
         item, lo, hi = c["yield"]
-        n = self.rng.randint(lo, hi) + (1 if tool == "sickle" else 0) + (1 if d.get("f", 0) > 0 else 0)
+        n = self.rng.randint(lo, hi) + (1 + ITEMS[tool].get("yield", 0) if tool_base(tool) == "sickle" else 0) + (1 if d.get("f", 0) > 0 else 0)
         if d.get("sick"):
             n = max(1, n // 2)
         gn = d.get("gn") or {}

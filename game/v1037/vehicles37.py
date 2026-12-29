@@ -78,8 +78,6 @@ def fuel_value(it):
         return 0.0
     if it == "coal":
         return COAL_FUEL
-    if it == "heat_crystal":                    # 1.0.0.4.1 Köz Kristali: kömürden 3 kat uzun yanar
-        return COAL_FUEL * 3
     if it == "bucket_energy":
         return YELLOW_FUEL
     if it == "wood" or ITEMS.get(it, {}).get("wood"):

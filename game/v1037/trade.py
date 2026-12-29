@@ -68,7 +68,7 @@ MERCHANTS = {
     "animal": ("Hayvan Tüccarı", ["saddle", "pet_treat", "feeder", "water_trough"]),
     "ore": ("Maden Tüccarı", ["iron_ore", "copper_ore", "coal", "iron_ingot", "silver_ore"]),
     "alchemy": ("Simya Ürünleri Tüccarı", ["health_potion", "antidote", "herbal_remedy", "stamina_tonic"]),
-    "arms": ("Silah ve Zırh Tüccarı", ["spear", "wood_shield", "arrow", "bronze_ingot", "steel_ingot"]),
+    "arms": ("Silah ve Zırh Tüccarı", ["spear", "wood_shield", "arrow", "copper_ingot", "iron_ingot"]),
     "antique": ("Koleksiyon ve Antika Tüccarı", ["ancient_coin", "relic", "flower_pot"]),
     "caravan_lead": ("Kervan Lideri", ["rope", "cloth", "leather"]),
 }

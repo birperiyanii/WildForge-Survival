@@ -32,7 +32,7 @@ MATERIAL_PATH = {"bronze": "steel", "steel": "crystal", "silver": "crystal", "cr
                  "iron": "steel"}
 INFUSE_COST = {"fire": {"ruby": 1}, "ice": {"sapphire": 1}, "lightning": {"gold_ingot": 2},
                "water": {"bowl_water": 2, "moss": 1}, "nature": {"emerald": 1}, "light": {"diamond": 1},
-               "dark": {"obsidian": 3}, "crystal": {"crystal_shard": 3}}
+               "dark": {"amethyst": 2}, "crystal": {"crystal_shard": 3}}
 WEAPON_SPECIALS = {   # özel özellik havuzu: tür -> [(id, ad, açıklama)]
     "blade": [("bleed_edge", "Kanatan Kenar", "Vuruşlar %20 kanatır."), ("swift", "Çevik", "-%10 bekleme, +%5 kritik.")],
     "pierce": [("armor_break", "Zırh Kıran", "+4 zırh delme."), ("lunge", "Atılgan", "+12 erişim.")],

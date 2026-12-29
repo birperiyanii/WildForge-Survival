@@ -17,6 +17,15 @@ _reg = {}
 SET_ROW = {g["armor"]["id"]: j for j, g in enumerate(D.GEAR.values())}
 WPN_ROW = {w["id"]: j for j, w in enumerate(w for g in D.GEAR.values() for w in g["weapons"])}
 MIN_ROW = {k: j for j, k in enumerate(MINIONS)}
+# 1.0.0.4.3: 7 maden silahı ve özel silahlar (tools/make_v1043_gear.py) → satır, vuruş biçimi, element
+METALS43 = ("copper", "iron", "gold", "amethyst", "diamond", "emerald", "star")
+_SPEC43 = {"copper_hook_spear": "spear", "iron_flail": "chain", "gold_dual_daggers": "dual_daggers",
+           "amethyst_scythe": "scythe", "diamond_war_axe": "war_axe", "emerald_bow": "bow", "star_heavy_sword": "heavy_sword",
+           "scattergun": "blaster", "flame_whip": "chain"}
+ARMS43 = {m + "_" + p: t for m in METALS43 for p, t in (("sword", "sword"), ("halberd", "war_axe"), ("hammer", "hammer"))}
+ARMS43.update(_SPEC43)
+ROW43 = {k: j for j, k in enumerate(ARMS43)}
+EL43 = {"flame_whip": "fire", "emerald_bow": "nature"}
 DIRS = {"down": 0, "up": 1, "left": 2, "right": 3}
 PROJ = {"bow": "arrow", "crossbow": "bolt", "sling": "stone", "blaster": "ball", "staff": "orb", "orb": "orb"}
 DUR = {"dagger": 0.2, "dual_daggers": 0.24, "claws": 0.22, "hammer": 0.36, "heavy_sword": 0.32, "two_hand_axe": 0.34,
@@ -56,11 +65,13 @@ def armor_layer(r, pool, slot, slot_item, p, f, rgba, x, by):
     """Diyar zırhının katmanını çizer; bu setlerden değilse False (eski çizim sürer)."""
     from game.items import ITEMS
     k = ITEMS.get(slot_item[0], {}).get("set_key")
-    row = SET_ROW.get(k)
+    row, sheet = SET_ROW.get(k), "armor24"
     if row is None:
-        return False
+        if k not in METALS43:
+            return False
+        row, sheet = METALS43.index(k), "armor43"
     part = {"head": 0, "chest": 1, "legs": 2}[slot]
-    t = cell("armor24", part * 12 + DIRS.get(p.dir, 0) * 3 + (f if part else 0), row, 16, 28)
+    t = cell(sheet, part * 12 + DIRS.get(p.dir, 0) * 3 + (f if part else 0), row, 16, 28)
     from .v1037_liquids import tint, _meta_dye
     dye = _meta_dye(slot_item)
     pool.draw(t, round((x - 16) / PS) * PS, by, 32, 56, tint(rgba, dye) if dye else rgba)
@@ -73,7 +84,20 @@ def anim_of(g, remote=False):
     it = g.selected_item()
     w = RG.WEAPONS.get(it)
     if w is None:
-        return None
+        ty = ARMS43.get(it)
+        if ty is None:
+            return None
+        t = getattr(g, "attack_anim", 0.0)
+        if not remote:
+            s0 = getattr(g, "_anim43", None)
+            if t > 0 and (s0 is None or t > s0[1]):
+                s0 = g._anim43 = [g.play_time, t]
+            elif s0 is not None:
+                s0[1] = t
+            k = (g.play_time - s0[0]) / DUR.get(ty, 0.28) if s0 else 1.0
+        else:
+            k = 1.0 - t / 0.18 if t > 0 else 1.0
+        return (it, {"id": it, "type": ty, "el": EL43.get(it)}, k) if 0 <= k < 1 else None
     a = getattr(g, "anim24", None)
     if a:
         d = DUR.get(a[0], 0.28)
@@ -87,7 +111,7 @@ def anim_of(g, remote=False):
 
 
 def _arm(pool, it, x, y, ang, a=1.0, size=44, rgb=(1, 1, 1)):
-    t = cell("arms24", ang % 16, WPN_ROW[it], 24, 24)
+    t = cell("arms43", ang % 16, ROW43[it], 24, 24) if it in ROW43 else cell("arms24", ang % 16, WPN_ROW[it], 24, 24)
     pool.draw(t, round(x - size / 2), round(y - size / 2), size, size, (rgb[0], rgb[1], rgb[2], a))
 
 

@@ -182,6 +182,11 @@ def name(item_id):
     return ITEMS[item_id]["name"]
 
 
+def tool_base(it):
+    """1.0.0.4.3: maden küreği/çapası/orağı → temel alet adı (shovel, hoe, sickle); öteki eşyalar aynen."""
+    return ITEMS.get(it, {}).get("base", it)
+
+
 def stack_size(item_id):
     return ITEMS[item_id].get("stack", 1)
 

@@ -24,7 +24,7 @@ def dig_target(g):
     """(tx, ty, tür, seviye) ya da None. tür: 'dig' kazılır, 'raise' yükseltilir, 'no' burada olmaz."""
     from ..v1039.ground import DIG_TOOLS_SHOVEL, RAISE_ITEMS
     from ..v1039.terrain import HMAX, HMIN
-    from ..items import ITEMS
+    from ..items import ITEMS, tool_base
     if g.dead or g.build is not None or getattr(g, "ghost", False):
         return None
     it = g.selected_item()
@@ -37,7 +37,7 @@ def dig_target(g):
             return q[0], q[1], "dig", t_.h(*q)
     if not it:
         return None
-    shovel = it in DIG_TOOLS_SHOVEL
+    shovel = tool_base(it) in DIG_TOOLS_SHOVEL
     pick = ITEMS.get(it, {}).get("tool") == "pickaxe"
     if not (shovel or pick or it in RAISE_ITEMS) or g.busy39():
         return None

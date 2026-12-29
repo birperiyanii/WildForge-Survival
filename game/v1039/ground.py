@@ -7,7 +7,7 @@
   biyoma göre cevher (damarlar komşu karolara yayılır, kazdıkça parça parça açılır). Çanta doluysa yere düşer.
   Sert zemin aleti daha çok yıpratır; toprak, kum, kil ve taşın sesleri ayrı.
 * Kazı engelleri: ağaç dibinde kök (baltayla kesilir, Kök verir; kökü kesilen ağaç 1 gün sonra devrilir); değerli
-  damarlar (gümüş, altın, taşlar) en az Bronz Kazma ister; sıkışık damar yandan kazılır.
+  damarlar (gümüş, altın, taşlar) kendi kazmasını ister (ores.ORE_TIER); sıkışık damar yandan kazılır.
 * Yükseltme: elde Toprak, Kum, Kil, Çakıl ya da Taş → önündeki karo bir seviye yükselir (en çok +4). Yanlış kazılan
   çukur aynı yolla doldurulur; doğal seviyeye dönen karo eski görünümüne döner.
 * Hareket: 1 seviye fark rampadır (yokuş yukarı %20 yavaş); 2 ve üstüne çıkılmaz; aşağı inen düşer (2 seviye hafif,
@@ -24,7 +24,8 @@ import math
 
 from .. import config as C
 from ..config import TILE
-from ..items import ITEMS
+from ..items import ITEMS, tool_base
+from ..ores import ORE_TIER, TIER_NAMES
 from ..world import derive_seed, fbm, hash2
 from .terrain import Terrain, HMIN, HMAX
 
@@ -33,21 +34,21 @@ RAISE_ITEMS = {"dirt": "soil", "sand": "sand", "clay": "soil", "gravel": "stone"
 CLIMB_KINDS = ("ladder", "pit_rope")
 SUPPORT_KIND = "support_beam"
 SLOPE_KINDS = ("ladder", "support_beam", "pit_rope", "cave_hole", "cave_up")
-HEAVY_ITEMS = ("stone", "iron_ore", "copper_ore", "tin_ore", "gold_ore", "silver_ore", "iron_ingot", "copper_ingot",
+HEAVY_ITEMS = ("stone", "iron_ore", "copper_ore", "gold_ore", "silver_ore", "iron_ingot", "copper_ingot",
                "gold_ingot", "steel_ingot", "gravel")
 FALL_DMG = {2: 8.0, 3: 22.0, 4: 38.0}
 HITS = {"soil": 2, "sand": 1, "clay": 3, "stone": 4, "ore": 5}
 SOUND = {"soil": "dig_soil", "sand": "dig_sand", "clay": "dig_clay", "stone": "dig_stone", "ore": "dig_stone"}
 ORE_BAND = {
-    -3: (("coal", 40), ("copper_ore", 30), ("tin_ore", 20), ("iron_ore", 10)),
+    -3: (("coal", 45), ("copper_ore", 45), ("iron_ore", 10)),
     -4: (("iron_ore", 34), ("coal", 22), ("silver_ore", 18), ("gold_ore", 12), ("amethyst", 8), ("ruby", 3),
          ("emerald", 3)),
 }
 BIOME_ORE = {"desert": ("gold_ore", "copper_ore"), "red_canyon": ("gold_ore", "copper_ore"),
              "snowy_mountains": ("silver_ore",), "snowy_forest": ("silver_ore",), "tundra": ("silver_ore",),
-             "volcanic": ("obsidian",), "ashlands": ("obsidian",), "jungle": ("emerald",),
+             "jungle": ("emerald",),
              "crystal_meadow": ("amethyst",)}
-HARD_ORES = ("silver_ore", "gold_ore", "amethyst", "ruby", "emerald", "obsidian")
+HARD_ORES = ("silver_ore", "gold_ore", "amethyst", "ruby", "emerald")
 PACKED_ORES = ("gold_ore", "amethyst", "ruby", "emerald")
 POND_LOOT = (("ancient_coin", 2), ("pottery_shard", 2), ("old_pottery", 1), ("relic", 1))
 POND_MAX = 60
@@ -253,7 +254,7 @@ class GroundMixin:
             return self._rope_action(tx, ty)
         if it in RAISE_ITEMS:
             return self._raise(tx, ty, it)
-        if it in DIG_TOOLS_SHOVEL:
+        if tool_base(it) in DIG_TOOLS_SHOVEL:
             return self._dig(tx, ty, "shovel")
         if info.get("tool") == "pickaxe" and t.h(tx, ty) <= -2:
             return self._dig(tx, ty, "pickaxe")
@@ -294,8 +295,8 @@ class GroundMixin:
         target = lvl - 1
         if mat == "ore":
             tier = self.pickaxe_tier() if hasattr(self, "pickaxe_tier") else 1
-            if out in HARD_ORES and tier < 2:
-                self.msg("Bu damar çok sert: en az Bronz Kazma gerekli.", 2.5)
+            if out in HARD_ORES and tier < ORE_TIER.get(out, 2):
+                self.msg("Bu damar çok sert: en az %s gerekli." % TIER_NAMES[ORE_TIER.get(out, 2)], 2.5)
                 p.action_cd = 0.5
                 return True
             if out in PACKED_ORES and not any(t.h(x, y) <= target for x, y in t.neighbors(tx, ty)):
@@ -305,10 +306,11 @@ class GroundMixin:
         if tool == "pickaxe":
             power, slot = self._tool_power("pickaxe")
         else:
-            power, slot = 1, next((i for i, s in enumerate(self.inventory.slots)
-                                   if s and s[0] == "shovel" and i == self.hotbar_index), None)
+            slot = next((i for i, s in enumerate(self.inventory.slots)
+                         if s and tool_base(s[0]) == "shovel" and i == self.hotbar_index), None)
+            power = ITEMS[self.inventory.slots[slot][0]].get("tpow", 1) if slot is not None else 1      # 1.0.0.4.3
         need = HITS[mat]
-        hp = ex.setdefault("hp", {}).get(key, need) - max(1, power if mat in ("stone", "ore") else 1)
+        hp = ex.setdefault("hp", {}).get(key, need) - max(1, power if tool == "shovel" or mat in ("stone", "ore") else 1)
         cx, cy = (tx + 0.5) * TILE, (ty + 0.5) * TILE
         self.health.spend(2.5 if mat in ("stone", "ore") else 1.5)
         if slot is not None and self.inventory.slots[slot] and len(self.inventory.slots[slot]) > 2:

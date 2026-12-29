@@ -266,7 +266,7 @@ class GlassBorder(_BI):
             _BI.display_border.__set__(self, v)
 
 
-_RECT = KG.Rectangle
+_RECT, _LINE = KG.Rectangle, KG.Line
 _SOFT = []
 
 
@@ -330,6 +330,36 @@ def soft_rect(**kw):
     return SoftRect(**kw)
 
 
+class SoftLine(_LINE):
+    """Dikdörtgen çerçeve çizgisi: cam temada köşeleri kutusuyla aynı yumuşaklıkta."""
+
+    def __init__(self, **kw):
+        self._box43 = None
+        super().__init__(**kw)
+
+    @property
+    def rectangle(self):
+        return self._box43
+
+    @rectangle.setter
+    def rectangle(self, v):
+        import weakref
+        if self.__dict__.get("_box43") is None:
+            _SOFT.append(weakref.ref(self))
+        self._box43 = tuple(v)
+        self.refit()
+
+    def refit(self):
+        v = self._box43
+        if not v:
+            return
+        r = min(dp(10), v[2] / 2.0, v[3] / 2.0) if STATE["on"] and len(v) >= 4 else 0
+        if r > 1:
+            _LINE.rounded_rectangle.__set__(self, (v[0], v[1], v[2], v[3], r, 8))
+        else:
+            _LINE.rectangle.__set__(self, v)
+
+
 WORLD = ("renderer", "v1040_biome_area", "v1039_build_area", "v1040_waves", "v1043_hp", "v1043_blocks", "v1039_blocks",
          "v1040_walls", "sprites", "v1040_gear", "v1039_height")
 
@@ -341,6 +371,8 @@ def install_late():
         m = sys.modules.get("ui." + n)
         if m is not None and getattr(m, "Rectangle", None) is soft_rect:
             m.Rectangle = _RECT
+        if m is not None and getattr(m, "Line", None) is SoftLine:
+            m.Line = _LINE
 
 
 class Disc(object):
@@ -388,6 +420,7 @@ def install_early():
         return
     KG.BorderImage = GlassBorder
     KG.Rectangle = soft_rect
+    KG.Line = SoftLine
     from kivy.factory import Factory
     Factory.unregister("BorderImage")
     Factory.register("BorderImage", cls=GlassBorder)

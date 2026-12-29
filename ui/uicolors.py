@@ -86,8 +86,13 @@ def matrix(theme=None):
 
 def tc(rgba, theme=None):
     """Klasik temaya göre yazılmış rengi (0..1, 3 ya da 4 bileşen) seçili temaya çevirir."""
-    m = matrix(theme)
     a = rgba[3] if len(rgba) > 3 else 1.0
+    if theme is None:
+        from ui.v1043_glass import is_glass
+        if is_glass():                                     # 1.0.0.4.3 cam: koyu zemin saydam, çerçeve ışıklı ince çizgi
+            v = max(rgba[0], rgba[1], rgba[2])
+            return (0.05, 0.07, 0.1, 0.34 * a) if v < 0.34 else (1.0, 1.0, 1.0, (0.18 + 0.25 * v) * a)
+    m = matrix(theme)
     if m is None:
         return (rgba[0], rgba[1], rgba[2], a)
     x = (rgba[0], rgba[1], rgba[2], 1.0)

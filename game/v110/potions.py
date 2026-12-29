@@ -6,12 +6,21 @@ Denge kuralları:
   * Zehirlilik: 40 sn içinde 4. iksir mide bulantısı verir (10 sn yavaşlama, yeni iksir içilemez).
     Zehirlilik her sn 1 azalır; her iksir 10 ekler, 30 üstü bulantı."""
 
+def _mana(n):
+    return {"glow_mushroom": n, "amethyst": n, "wooden_bowl": n}
+
+
 NEW_POTIONS = {
-    "mana_potion": {"name": "Mana İksiri", "mana": 80, "needs": {"glow_mushroom": 1, "amethyst": 1, "wooden_bowl": 1},
-                    "desc": "Anında 80 mana. 15 sn mana bekleme süresi.", "mana_cd": 15},
-    "greater_mana_potion": {"name": "Büyük Mana İksiri", "mana": 180,
-                            "needs": {"refined_crystal": 1, "glow_mushroom": 2, "wooden_bowl": 1},
-                            "desc": "Anında 180 mana. 25 sn mana bekleme süresi.", "mana_cd": 25},
+    # 1.0.0.4.3 (kullanıcı 2026-12-29 23:12): dört mana iksiri
+    "small_mana_potion": {"name": "Küçük Mana İksiri", "mana": 30, "needs": _mana(1),
+                          "desc": "Anında 30 mana. 10 sn mana bekleme süresi.", "mana_cd": 10},
+    "mana_potion": {"name": "Orta Mana İksiri", "mana": 60, "needs": _mana(2),
+                    "desc": "Anında 60 mana. 15 sn mana bekleme süresi.", "mana_cd": 15},
+    "greater_mana_potion": {"name": "Büyük Mana İksiri", "mana": 120,
+                            "needs": _mana(4),
+                            "desc": "Anında 120 mana. 25 sn mana bekleme süresi.", "mana_cd": 25},
+    "mana_barrel": {"name": "Fıçı Mana İksiri", "mana": 180, "needs": _mana(6),
+                    "desc": "Anında 180 mana. 35 sn mana bekleme süresi.", "mana_cd": 35},
     "greater_health_potion": {"name": "Büyük Sağlık İksiri", "heal": 80,
                               "needs": {"health_potion": 1, "herbal_remedy": 1, "flower": 2},
                               "desc": "Anında 80 sağlık. 30 sn içinde yeniden içilemez.", "cooldown": 30},

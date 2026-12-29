@@ -676,6 +676,55 @@ def _kalinti(s):
         yield ("kalinti_%s%d" % (os.environ.get("WF_TAG", ""), i), lambda: None, 0.3)
 
 
+@scene("hayvan")
+def _hayvan(s):
+    """Evcil Hayvanlar penceresinin iki düzeni: tek hayvan ve çok hayvan."""
+    gs = s.game_screen
+    from ui.v1043_pets import PetsWindow, PetRelease, PetGear, PetBag, PetName
+    from game.entities import Animal, SPECS
+    from game.ecosystem import eco
+
+    def a():
+        s.set_setting("ui_theme37", os.environ.get("WF_THEME", "liquid"))
+        s.world("infinite", seed=12345)
+        clear(gs.game)
+        gs.game.time = 0.5
+    yield (None, a, 2.0)
+
+    def add(kinds):
+        g = gs.game
+        for i, k in enumerate(kinds):
+            q = Animal(k, g.player.x - 200 + i * 9, g.player.y + 90, g.rng)
+            g.animals.eco_new(q)
+            q.age = "adult"
+            g.make_pet(q)
+            q.pet["loyalty"] = 30 + (i * 17) % 70
+            q.hunger, q.thirst, q.energy = 80 - (i * 13) % 60, 90 - (i * 7) % 50, 95 - (i * 11) % 70
+            g.animals.animals.append(q)
+
+    def op(lay, k=None):
+        gs.close_all43()
+        g = gs.game
+        f = next((q.uid for q in g.all_pets() if q.kind == k), None)
+        gs.open_panel(PetsWindow(gs, focus=f, layout=lay))
+    yield (None, lambda: add(["wolf"]), 0.3)
+    for l in ("liste", "kare"):
+        yield (None, lambda l=l: op(l), 1.0)
+        yield ("hayvan_%s_tek" % l, lambda: None, 0.2)
+    many = [k for k in SPECS if eco(k).get("cmds")]
+    yield (None, lambda: add((many * 4)[:29]), 0.5)
+    for l in ("liste", "kare"):
+        yield (None, lambda l=l: op(l, "horse"), 1.0)
+        yield ("hayvan_%s_cok" % l, lambda: None, 0.2)
+
+    def over(c):
+        op("liste", "horse")
+        gs.open_over(c(gs, gs.panel.sel))
+    for c in (PetRelease, PetGear, PetBag, PetName):
+        yield (None, lambda c=c: over(c), 1.0)
+        yield ("hayvan_" + c.__name__, lambda: None, 0.2)
+
+
 def hide_hud(gs):
     from ui.renderer import WorldView
 

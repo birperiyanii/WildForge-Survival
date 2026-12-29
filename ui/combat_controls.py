@@ -191,7 +191,7 @@ class CombatControls(FloatLayout):
         if low_hp:
             order += ["greater_health_potion", "health_potion"]
         if low_mp:
-            order += ["greater_mana_potion", "mana_potion"]
+            order += ["mana_barrel", "greater_mana_potion", "mana_potion", "small_mana_potion"]
         slots = g.inventory.slots
         for pid in order:
             for i, s in enumerate(slots):

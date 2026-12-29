@@ -180,12 +180,21 @@ class HealthTests(unittest.TestCase):
         self.assertEqual(g3.player.max_mana, 200.0)
 
     def test_mana_potions(self):
+        from game.equipment import POTIONS
+        from game.recipes import RECIPES
         from game.items import ITEMS
-        from game.v110 import potions as P
-        d = next(v for v in vars(P).values() if isinstance(v, dict) and "mana_potion" in v)
-        self.assertEqual((d["mana_potion"]["mana"], d["greater_mana_potion"]["mana"]), (80, 180))
-        self.assertIn("80", ITEMS["mana_potion"]["desc"])
-        self.assertIn("180", ITEMS["greater_mana_potion"]["desc"])
+        for k, nm, n, m in (("small_mana_potion", "Küçük", 30, 1), ("mana_potion", "Orta", 60, 2),
+                            ("greater_mana_potion", "Büyük", 120, 4), ("mana_barrel", "Fıçı", 180, 6)):
+            r = [q for q in RECIPES if q["out"] == k]
+            self.assertEqual([q["needs"] for q in r], [{"glow_mushroom": m, "amethyst": m, "wooden_bowl": m}])
+            g = world()
+            g.player.mana = 0
+            self.assertEqual(ITEMS[k]["name"], nm + " Mana İksiri")
+            self.assertEqual(POTIONS[k]["mana"], n)
+            self.assertIn(str(n), ITEMS[k]["desc"])
+            g.inventory.slots[0] = [k, 1]
+            g.use_slot(0)
+            self.assertAlmostEqual(g.player.mana, n, delta=1)
 
 
 if __name__ == "__main__":

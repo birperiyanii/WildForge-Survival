@@ -219,6 +219,9 @@ def base(m, seed=1):
         for y in (4, 11):
             for x in range(N):
                 t.c(x, y, (146, 60, 40) if x % 3 else (188, 92, 58)); t.c(x, y + 1, (96, 40, 30))
+    elif m in BD.STONES31:
+        import stone31
+        stone31.draw(t, m, voronoi)
     elif m in ("granite", "diorite", "andesite"):
         t.fill(lambda x, y: 1.7)
         k = {"granite": (26, 24, 14), "diorite": (22, 26, 18), "andesite": (18, 16, 8)}[m]
@@ -249,6 +252,25 @@ def base(m, seed=1):
 
 
 def pattern(m, p):
+    """Kesilmiş taş: 31 kayada taşın kendi dokusu (damar, benek, bant) kesimin içinden görünür."""
+    t = _pattern(m, p)
+    if m in BD.STONES31 and p != "cracked":
+        b = base(m)
+        mean = sum(map(sum, b.v)) / 256.0
+        k = {"polished": 0.55, "bricks": 0.5, "tiles": 0.45, "carved": 0.25}[p]
+        for y in range(N):
+            for x in range(N):
+                v = t.v[y][x]
+                if v < 0.5 or v > 2.95 and p != "bricks":
+                    continue
+                t.v[y][x] = max(0.55, v + (b.v[y][x] - mean) * k)
+                if (x, y) in b.over and p != "carved":
+                    f = 0.8 + 0.12 * min(v, 3.0)
+                    t.over[(x, y)] = tuple(min(255, int(c * f)) for c in b.over[(x, y)][:3])
+    return t
+
+
+def _pattern(m, p):
     t = T(sum(ord(c) * (i + 5) for i, c in enumerate(m + p)))
     if p == "polished":
         t.fill(lambda x, y: 1.9 + (0.6 if (x + y) in range(8, 12) else 0.4 if (x + y) in (14, 15) else 0))

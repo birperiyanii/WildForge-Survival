@@ -6,6 +6,7 @@
 * 6 mobilya 26 odundan, Marangoz Tezgâhı'nda; her odun ayrı ürün, etkisi Meşe olanla aynı."""
 
 from ..items import ITEMS
+from .blocks_data import STONES31
 from .woods_data import NEW_WOODS, NEW_TREES, SAPLINGS, FURNITURE, OWN_WOOD
 
 SAP_CHANCE = 0.35                      # kesilen ağacın fidan bırakma olasılığı (Fidancı büyüsü artırır)
@@ -15,7 +16,13 @@ STONES = {                             # taş kayası: (eşya, ad, vuruş, {biyo
     "diorite_rock": ("diorite", "Diorit Kaya", 9, {"snowy_mountains": 0.022, "tundra": 0.014}),
     "andesite_rock": ("andesite", "Andezit Kaya", 10, {"volcanic": 0.022, "ashlands": 0.02}),
 }
-CAVE_STONE = {1: "granite_rock", 2: "granite_rock", 3: "diorite_rock", 4: "andesite_rock", 5: "andesite_rock"}
+CAVE_STONE = {1: ["granite_rock"], 2: ["granite_rock"], 3: ["diorite_rock"], 4: ["andesite_rock"], 5: ["andesite_rock"]}
+# 31 gerçek kaya: her biri iki yüzey biyomunda ve kendi maden katında; aynı yerde aynı taş kümelenir
+STONES.update({k + "_rock": (k, v[0] + (" Kaya" if not v[0].endswith("taşı") else " Kayası"), int(4 + v[2] * 2.2), {b: 0.014 * n for b, n in v[5].items()})
+               for k, v in STONES31.items()})
+for _k, _v in STONES31.items():
+    for _d in _v[6]:
+        CAVE_STONE[_d].append(_k + "_rock")
 STATION = "carpenter"
 
 
@@ -96,7 +103,7 @@ def register():
             add.setdefault(bid, []).append((k, p, soil | ({ROCKY} if k == "sequoia" else set())))
     for k, (_i, _n, _h, bs) in STONES.items():
         for bid, p in bs.items():
-            add.setdefault(bid, []).append((k, p, {ROCKY, SNOW, DRY, BASALT, ASH, CLIFF, SAND}))
+            add.setdefault(bid, []).append((k, p, {ROCKY, SNOW, DRY, BASALT, ASH, CLIFF, SAND, MYCEL}))
     for bid, rows in add.items():
         b = BIOMES[bid]
         f = {t: list(r) for t, r in (b.get("flora13") or b["flora"]).items()}
@@ -198,8 +205,9 @@ def install(Game):
             from ..biomes import CAVE_WALL, ANCIENT_WALL, SECRET_WALL, WATER, DEEP, LAVA, RUBBLE
             if tile not in (CAVE_WALL, ANCIENT_WALL, SECRET_WALL, WATER, DEEP, LAVA, RUBBLE):
                 from ..world import hash2
-                if hash2(self.c_obj + 43, tx, ty) < 0.007:
-                    return CAVE_STONE.get(min(5, self.depth))
+                if hash2(self.c_obj + 43, tx, ty) < 0.009:
+                    ls = CAVE_STONE[max(1, min(5, self.depth))]
+                    return ls[int(hash2(self.c_obj + 44, tx // 12, ty // 12) * len(ls)) % len(ls)]
         return k
     CaveLayer.gen_object_kind = gen_object_kind
     # kesilen ağaç fidan bırakır

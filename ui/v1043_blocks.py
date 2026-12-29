@@ -49,6 +49,25 @@ def skin(texd, name, mat):
     return out
 
 
+def soft_skin(tex, wood):
+    """Yatak ve hayvan yatağı: tahta odunun renginde, örtü ve minder o odunun kumaş renginde (Meşe'de de)."""
+    key = (id(tex), "y:%s" % (wood or "wood"))
+    hit = _CACHE.get(key)
+    if hit is None:
+        px = K.recolor_cloth(V39.up_pixels(tex), wood or "wood")
+        if wood not in (None, "wood") and wood in WOOD_PAL:
+            w = K.recolor_wood(V39.up_pixels(tex), list(WOOD_PAL[wood][1]))
+            b = V39.up_pixels(tex)
+            for i in range(0, len(b), 4):                       # tahta pikselleri: örtü sayılmayan ve boyanan
+                if w[i:i + 3] != b[i:i + 3] and not K._cloth_px(b[i], b[i + 1], b[i + 2]):
+                    px[i:i + 3] = w[i:i + 3]
+        hit = _CACHE[key] = _mk(px, tex.size, tex)
+    return hit
+
+
+SOFT = ("bed", "pet_bed")
+
+
 def wood_skin(tex, wood):
     """Mobilya ve yeni parçalar: yalnız ahşap pikseller o odunun rengine boyanır."""
     if wood in (None, "wood") or wood not in WOOD_PAL:
@@ -148,6 +167,8 @@ def install():
         if k in NEWP and k != B43.GATE:
             return new_piece(self.tex, k, m)
         tex = _ot(self, obj, t)
+        if k in SOFT and tex is not None:
+            return soft_skin(tex, m)
         if k in FURNITURE and m and tex is not None:
             return wood_skin(tex, m)
         if k == BLOCK and is43(m):

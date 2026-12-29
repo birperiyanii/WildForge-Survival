@@ -953,6 +953,120 @@ def _duvar(s):
     yield ("duvar_" + os.environ.get("WF_TAG", "once"), b, 2.0)
 
 
+@scene("tas31")
+def _tas31(s):
+    """31 taşın küçük evleri (WF_PART: altışar): duvar, köşe, pencere, zemin, çit, sütun, basamak."""
+    gs = s.game_screen
+    yield (None, lambda: (s.set_setting("ui_theme37", "liquid"), s.world("infinite", seed=12345)), 2.0)
+
+    def b():
+        from game.v1043 import walls43 as W43
+        from game.biomes import GRASS
+        g = gs.game
+        w = g.world
+        g.time = 0.5
+        px, py = int(g.player.x // 32), int(g.player.y // 32)
+        for y in range(py - 16, py + 17):
+            for x in range(px - 22, px + 23):
+                o = w.obj_at(x, y)
+                if o:
+                    w.remove_object(o)
+                w.set_tile(x, y, GRASS)
+        g.animals.animals[:] = []
+
+        def P(k, x, y, m, rot=0):
+            o = w.place(k, px + x, py + y, rot)
+            o["data"]["wood"] = m
+        from game.v1043.blocks_data import STONES31
+        ms = list(STONES31)[int(os.environ.get("WF_PART", "0")) * 6:][:6]
+        for n, m in enumerate(ms):
+            x0, y0 = -9 + (n % 3) * 6, 1 - (n // 3) * 6
+            for x in range(4):
+                for y in range(4):
+                    P("wood_floor", x0 + x, y0 + y, m)
+                    if 0 < x < 3 and 0 < y < 3:
+                        continue
+                    k = ("b" if y == 0 else "t" if y == 3 else "") + ("l" if x == 0 else "r" if x == 3 else "")
+                    if (x, y) == (1, 0):
+                        P("wood_door", x0 + x, y0 + y, "wood")
+                    elif (x, y) == (2, 0):
+                        P("wood_window", x0 + x, y0 + y, m)
+                    elif len(k) == 2:
+                        P(W43.CORNER, x0 + x, y0 + y, m, W43.CORNERS.index(k))
+                    else:
+                        P("wood_wall", x0 + x, y0 + y, m, int(k in "lr"))
+            for k, x, y in (("wood_step", 1, 1), ("wood_fence", 4, 0), ("wood_pillar", 4, 2)):
+                P(k, x0 + x, y0 + y, m)
+        if os.environ.get("WF_NOHUD"):
+            from ui.renderer import WorldView
+
+            def hide(q):
+                for c in q.children:
+                    if isinstance(c, WorldView):
+                        continue
+                    if any(isinstance(z, WorldView) for z in c.walk(restrict=True)):
+                        hide(c)
+                    else:
+                        c.opacity = 0
+            hide(gs)
+            g.messages[:] = []
+            for q in gs.walk():
+                if isinstance(q, WorldView) and hasattr(q, "_draw_player"):
+                    q._draw_player = lambda *_a, **_k: None
+        g.player.x, g.player.y = (px + .4) * 32, (py - .41) * 32
+    n = int(os.environ.get("WF_PART", "0"))
+    yield ("tas31_%d" % n, b, 2.0)
+
+
+@scene("yatak")
+def _yatak(s):
+    """Yatak ve hayvan yatağı: 32 odun yan yana, örtü ve minder odunun kumaş renginde."""
+    gs = s.game_screen
+    yield (None, lambda: (s.set_setting("ui_theme37", "liquid"), s.world("infinite", seed=12345)), 2.0)
+
+    def b():
+        from game.v1043 import walls43 as W43
+        from game.biomes import GRASS
+        g = gs.game
+        w = g.world
+        g.time = 0.5
+        px, py = int(g.player.x // 32), int(g.player.y // 32)
+        for y in range(py - 16, py + 17):
+            for x in range(px - 22, px + 23):
+                o = w.obj_at(x, y)
+                if o:
+                    w.remove_object(o)
+                w.set_tile(x, y, GRASS)
+        g.animals.animals[:] = []
+
+        def P(k, x, y, m, rot=0):
+            o = w.place(k, px + x, py + y, rot)
+            o["data"]["wood"] = m
+        from game.v1039.blocks import WOOD_PAL
+        for i, m in enumerate(WOOD_PAL):
+            x, y = -13 + (i % 8) * 3, 5 - (i // 8) * 3
+            P("bed", x, y, m, i % 2)
+            P("pet_bed", x + 1, y, m)
+        if os.environ.get("WF_NOHUD"):
+            from ui.renderer import WorldView
+
+            def hide(q):
+                for c in q.children:
+                    if isinstance(c, WorldView):
+                        continue
+                    if any(isinstance(z, WorldView) for z in c.walk(restrict=True)):
+                        hide(c)
+                    else:
+                        c.opacity = 0
+            hide(gs)
+            g.messages[:] = []
+            for q in gs.walk():
+                if isinstance(q, WorldView) and hasattr(q, "_draw_player"):
+                    q._draw_player = lambda *_a, **_k: None
+        g.player.x, g.player.y = (px + .4) * 32, (py - .41) * 32
+    yield ("yatak", b, 2.0)
+
+
 @scene("odun26")
 def _odun26(s):
     """26 odunun küçük evleri (WF_PART: altışar): duvar, köşe, kapı, pencere, zemin, mobilya."""

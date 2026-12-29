@@ -190,7 +190,7 @@ def beeswax():
 
 def rocks():
     """Granit, diorit ve andezit kayaları: bugünkü kayanın biçimi, taşın kendi renkleri ve benekleri."""
-    from game.v1043.blocks_data import MAT
+    from game.v1043.blocks_data import MAT, STONES31
     SP = {"granite": ((90, 48, 46), (236, 200, 186)), "diorite": ((54, 56, 62), (250, 250, 250)), "andesite": ((48, 52, 56), (176, 186, 186))}
     for d in (SPR, YT):
         b = Image.open(os.path.join(d, "rock.png")).convert("RGBA")
@@ -209,6 +209,17 @@ def rocks():
             for q in r.sample(px, len(px) // 6):
                 im.putpixel(q, sp[r.random() < 0.45] + (255,))
             im.save(os.path.join(d, k + "_rock.png"))
+        for k in STONES31:                                      # 31 kaya: aynı biçim, taşın kendi dokusu
+            tile = Image.open(os.path.join(SPR, "mat43_%s.png" % k)).convert("RGBA")
+            im = b.copy()
+            px = [(x, y) for y in range(im.height) for x in range(im.width)
+                  if im.getpixel((x, y))[3] > 200 and sum(im.getpixel((x, y))[:3]) > 170]
+            vs = [sum(im.getpixel(q)[:3]) for q in px]
+            lo, span = min(vs), max(1, max(vs) - min(vs))
+            for q, v in zip(px, vs):
+                f = 0.62 + 0.52 * (v - lo) / span
+                im.putpixel(q, tuple(min(255, int(c * f)) for c in tile.getpixel((q[0] % 16, q[1] % 16))[:3]) + (255,))
+            im.save(os.path.join(d, k + "_rock.png"))
 
 
 def main():
@@ -216,7 +227,7 @@ def main():
     import make_v1039_blocks as B9
     from game.v1043 import metals, woods_data as D, blocks_data as BD  # noqa: F401
     from game.v1039.blocks import WOOD_PAL
-    from game.v1043.skin43 import recolor_wood
+    from game.v1043.skin43 import recolor_wood, recolor_cloth, _cloth_px
     MINE = set(D.FURNITURE) | {"wood_window", "wood_pillar", "wood_step", "garden_gate"}
     out, world = {}, {}
     world["wood_window"], world["wood_pillar"], world["wood_step"] = window(), pillar(), step()
@@ -236,6 +247,9 @@ def main():
         pals[w] = [tuple(c) for c in v[4]]
     n = 0
     base = {k: Image.open(os.path.join(SPR, "icon_%s.png" % k)).convert("RGBA") for k in list(D.FURNITURE) + ["raft", "boat"]}
+    for k in ("bed", "pet_bed"):                                # özgün mavi/mor örnek: tools/base43
+        base[k] = Image.open(os.path.join(ROOT, "tools", "base43", "icon_%s.png" % k)).convert("RGBA")
+        Image.frombytes("RGBA", base[k].size, bytes(recolor_cloth(base[k].tobytes(), "wood"))).save(os.path.join(SPR, "icon_%s.png" % k))
     pieces = {p: B9.base_icon(p) for p in B9.WOOD_PIECES}
     pieces.update({k: out[k] for k in ("wood_window", "wood_pillar", "wood_step", "garden_gate")})
     corner = Image.open(os.path.join(SPR, "icon_wood_corner.png")).convert("RGBA")
@@ -246,7 +260,15 @@ def main():
         B9.recolor(corner, list(pal or B9.STONE_ICON_PAL[m]), "all").save(os.path.join(SPR, "icon_wood_corner__%s.png" % m))
     for w, pal in pals.items():
         for k, im in list(base.items()) + list(pieces.items()):
-            if k in MINE:                                       # minder, battaniye ve cam kendi renginde kalır
+            if k in ("bed", "pet_bed"):                         # örtü ve minder odunun kumaş renginde
+                o_ = im.tobytes()
+                q = recolor_cloth(o_, w)
+                z = recolor_wood(o_, pal)
+                for i in range(0, len(o_), 4):
+                    if z[i:i + 3] != o_[i:i + 3] and not _cloth_px(o_[i], o_[i + 1], o_[i + 2]):
+                        q[i:i + 3] = z[i:i + 3]
+                r = Image.frombytes("RGBA", im.size, bytes(q))
+            elif k in MINE:                                     # minder, battaniye ve cam kendi renginde kalır
                 r = Image.frombytes("RGBA", im.size, bytes(recolor_wood(im.tobytes(), pal)))
             else:
                 r = B9.recolor(im, pal, "sat")

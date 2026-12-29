@@ -38,7 +38,7 @@ def compose(name, base, w, h, tile, tw, th, alpha=1.0, top_first=True):
                 continue
             r, g, b = base[i], base[i + 1], base[i + 2]
             v = 0.3 * r + 0.59 * g + 0.11 * b
-            if (wood and not _wood_px(r, g, b)) or (not wood and v < 40 and name not in FLAT and name not in WALLISH):
+            if (wood and not _wood_px(r, g, b)) or (not wood and v < 40 and not (r > 55 and g < 26) and name not in FLAT and name not in WALLISH):
                 continue
             cells.append((i, x, yt, v))
             vals.append(v)
@@ -74,6 +74,52 @@ def alpha_of(mat):
     from .blocks_data import variants
     v = variants().get(mat)
     return SEE.get(v[1] if v else mat, 1.0)
+
+
+# yatak örtüsü ve hayvan yatağı minderi: her odunun kendi renk ailesinden, tahtadan açık ya da koyu (kullanıcı 2026-12-29 23:40)
+CLOTH = {
+    "wood": (230, 158, 74), "pine_wood": (192, 112, 54), "palm_wood": (126, 122, 32), "jungle_wood": (204, 116, 56),
+    "swamp_wood": (166, 166, 90), "maple_wood": (238, 122, 132), "birch_wood": (200, 154, 88), "beech_wood": (142, 68, 48),
+    "dry_wood": (82, 86, 96), "acacia_wood": (170, 58, 14), "baobab_wood": (124, 54, 74), "cherry_wood": (176, 38, 84),
+    "mangrove_wood": (216, 88, 68), "pale_oak_wood": (108, 120, 162), "bamboo": (62, 126, 44), "willow_wood": (70, 110, 58),
+    "sequoia_wood": (244, 184, 118), "ash_wood": (146, 142, 160), "shroom_wood": (202, 72, 64), "moon_wood": (44, 60, 160),
+    "linden_wood": (132, 144, 34), "giant_oak_wood": (210, 144, 184), "orange_maple_wood": (222, 98, 16),
+    "spruce_wood": (50, 82, 124), "fir_wood": (134, 212, 188), "giant_shroom_wood": (253, 180, 160),
+    "jacaranda_wood": (216, 174, 255), "lilac_wood": (128, 80, 184), "bougain_wood": (255, 174, 224),
+    "eucalyptus_wood": (10, 104, 130), "jade_wood": (170, 242, 180), "night_wood": (108, 136, 234),
+}
+
+
+def cloth_pal(wood):
+    c = CLOTH.get(wood)
+    return c and [tuple(int(v * 0.56) for v in c), c, tuple(int(v + (255 - v) * 0.4) for v in c)]
+
+
+def _cloth_px(r, g, b):
+    """Mavi ya da mor kumaş, Doğal paketteki kırmızı minder (yastık, tahta ve dış çizgi değil)."""
+    if r > 150 and g < 90 and abs(g - b) < 14:
+        return True
+    return b > r + 22 and b >= g + 12 and max(r, g, b) > 60
+
+
+def recolor_cloth(base, wood):
+    """Yalnız örtü ve minder pikselleri; tahta dahil geri kalan aynen kalır."""
+    pal = cloth_pal(wood)
+    out = bytearray(base)
+    if pal is None:
+        return out
+    ids = [i for i in range(0, len(base), 4) if base[i + 3] and _cloth_px(base[i], base[i + 1], base[i + 2])]
+    if not ids:
+        return out
+    vs = [0.3 * base[i] + 0.59 * base[i + 1] + 0.11 * base[i + 2] for i in ids]
+    mid = max(set(int(v) for v in vs), key=[int(v) for v in vs].count)
+    lo, hi = min(vs), max(vs)
+    for i, v in zip(ids, vs):
+        a, b, f = (pal[0], pal[1], (v - lo) / max(1.0, mid - lo)) if v < mid else (pal[1], pal[2], (v - mid) / max(1.0, hi - mid))
+        f = max(0.0, min(1.0, f))
+        for c in range(3):
+            out[i + c] = int(a[c] * (1 - f) + b[c] * f)
+    return out
 
 
 def recolor_wood(base, pal, lo_h=0.035):

@@ -68,7 +68,7 @@ CATEGORIES = (                      # (id, ad) — PDF'teki yaratıcı envanter 
 
 
 def _items_in(cat):
-    return sorted((i for i in ITEMS if not i.startswith("any_") and item_category(i) == cat),
+    return sorted((i for i in ITEMS if not i.startswith("any_") and not ITEMS[i].get("hidden") and item_category(i) == cat),
                   key=lambda i: ITEMS[i]["name"])
 
 

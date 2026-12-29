@@ -785,6 +785,28 @@ def use_item(g, it):
     return False
 
 
+ROOM_R = 3                                              # kendisi ortada 7x7 kare
+
+
+def room_air(g):
+    """(ısınıyor, serinliyor): Yakut Soba / Serinletici yalnız 7x7 karede ve yalnız kendi kapalı odasında etkilidir."""
+    w, p = g.world, g.player
+    tx, ty = int(p.x // TILE), int(p.y // TILE)
+    found = []
+    for y in range(ty - ROOM_R, ty + ROOM_R + 1):
+        for x in range(tx - ROOM_R, tx + ROOM_R + 1):
+            o = w.obj_at(x, y)
+            if o is not None and o["kind"] in ("ruby_stove", "cooler43") and powered(o):
+                found.append((o["kind"], x, y))
+    if not found:
+        return False, False
+    closed, tiles = w.enclosed(tx, ty)
+    if not closed:
+        return False, False
+    kinds = {k for k, x, y in found if (x, y) in tiles}
+    return "ruby_stove" in kinds, "cooler43" in kinds
+
+
 def blastproof(o):
     return o["kind"] in ("safe43", "blast_door") or str((o.get("data") or {}).get("wood") or "").startswith("obsidian")
 
@@ -894,12 +916,11 @@ def install(Game):
     _st = Game.update_status
 
     def update_status(self):
-        o = self.near_kind("ruby_stove", 4.0)
         _st(self)
-        if o is not None and powered(o):
+        hot, cold = room_air(self)
+        if hot:
             self.warm = True
-        c = self.near_kind("cooler43", 5.0)
-        self.player.cool43 = bool(c is not None and powered(c))
+        self.player.cool43 = cold
     Game.update_status = update_status
     _te = Game.season_temp
 

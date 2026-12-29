@@ -127,15 +127,86 @@ def register():
             add("rn_" + k, NATURE[k]["name"], "n:" + k, None, bool(NATURE[k].get("block")), "Doğal yapılardan sökülen parça.")
 
 
+# parça -> (malzemeler, istasyon, adet). "S" biyomun temel taşı, "T" biyomun rengini veren malzeme; istasyon t: Taş Kesme
+# Tezgâhı, m: Marangoz Tezgâhı (kullanıcı 2026-12-29 23:07: "Hepsi böyle olsun" + aynı mantık bütün yapı parçalarında)
+_T, _M = "t", "m"
+RECIPE = {
+    "wall": ({"S": 4, "T": 1}, _T, 4), "corner": ({"S": 4, "T": 1}, _T, 4), "low": ({"S": 2, "T": 1}, _T, 4),
+    "floor": ({"S": 2, "T": 1}, _T, 4),
+    "pillar": ({"S": 4, "T": 1}, _T, 2), "pillar_low": ({"S": 2, "T": 1}, _T, 2), "rubble": ({"S": 2, "T": 1}, _T, 2),
+    "pot": ({"clay": 2, "T": 1}, _T, 2), "pots": ({"clay": 4, "T": 1}, _T, 2), "crate": ({"wood": 4}, _M, 1),
+    "bone": ({"bone": 2}, _T, 1), "lantern": ({"iron_ingot": 1, "torch": 1, "T": 1}, _T, 2),
+    "rune": ({"S": 6, "T": 2}, _T, 1), "stump": ({"wood": 4, "T": 1}, _M, 1), "bigtree": ({"wood": 14, "T": 2}, _M, 1),
+    "shroomlet": ({"mushroom": 2, "T": 1}, _M, 2), "rootarch": ({"wood": 8, "T": 2}, _M, 1),
+    "tent": ({"wood": 4, "cloth": 3, "T": 1}, _M, 1), "firepit": ({"S": 4, "T": 1}, _T, 1),
+    "well": ({"S": 8, "rope": 1, "T": 1}, _T, 1), "statue": ({"S": 8, "T": 1}, _T, 1),
+    "hive": ({"wood": 4, "honey": 2, "T": 1}, _M, 1), "flower": ({"flower": 2, "T": 1}, _M, 2),
+    "bloom": ({"flower": 4, "leaves": 4, "T": 1}, _M, 1), "flags": ({"wood": 2, "cloth": 2, "T": 1}, _M, 1),
+    "cart": ({"wood": 8, "iron_ingot": 1, "T": 1}, _M, 1), "sundial": ({"S": 5, "gold_ingot": 1, "T": 1}, _T, 1),
+    "vines": ({"fiber": 4, "T": 1}, _M, 2), "monolith": ({"S": 8, "T": 1}, _T, 1), "shelf": ({"wood": 6}, _M, 1),
+    "idol": ({"S": 3, "gold_ingot": 3, "T": 1}, _T, 1), "nest": ({"wood": 3, "feather": 3, "T": 1}, _M, 1),
+    "skull": ({"bone": 8, "T": 1}, _T, 1), "totem": ({"wood": 8, "T": 2}, _M, 1), "grave": ({"S": 3, "T": 1}, _T, 1),
+    "arch": ({"S": 10, "T": 1}, _T, 1), "leaf": ({"leaves": 3, "T": 1}, _M, 2),
+    "gears": ({"iron_ingot": 1, "gear": 2, "T": 1}, _T, 1), "bell": ({"copper_ingot": 4, "wood": 2, "T": 1}, _T, 1),
+    "obelisk": ({"S": 10, "T": 1}, _T, 1), "head": ({"S": 14, "T": 2}, _T, 1), "coffin": ({"S": 8, "T": 1}, _T, 1),
+    "fountain": ({"S": 10, "T": 1}, _T, 1), "ribs": ({"bone": 10, "T": 1}, _T, 1), "ice": ({"ice": 3, "T": 1}, _T, 1),
+    "spire": ({"S": 4, "T": 1}, _T, 1), "tusks": ({"bone": 6, "T": 1}, _T, 1), "altar": ({"S": 8, "gold_ingot": 1, "T": 1}, _T, 1),
+    "crystal": ({"crystal_shard": 3, "T": 1}, _T, 1), "cage": ({"iron_ingot": 4}, _T, 1), "kiln": ({"S": 6, "clay": 4, "T": 1}, _T, 1),
+    "boat": ({"wood": 6, "T": 1}, _M, 1), "dolmen": ({"S": 12, "T": 1}, _T, 1), "columns": ({"S": 6, "T": 1}, _T, 1),
+    "mound": ({"clay": 8, "T": 1}, _T, 1), "star": ({"S": 4, "stardust": 3, "T": 1}, _T, 1),
+    "ember": ({"S": 2, "coal": 2, "T": 1}, _T, 2), "geyser": ({"S": 6, "T": 2}, _T, 1),
+    "bigshroom": ({"shroom_wood": 6, "mushroom": 3, "T": 1}, _M, 1), "cocoon": ({"spider_silk": 5, "T": 1}, _M, 1),
+    "shell": ({"seashell": 6, "T": 1}, _T, 1), "throne": ({"S": 8, "gold_ingot": 1, "T": 1}, _T, 1),
+    "glow": ({"S": 3, "glow_mushroom": 2, "T": 1}, _T, 1), "orrery": ({"copper_ingot": 3, "gear": 2, "glass": 2, "T": 1}, _T, 1),
+    "lens": ({"glass": 4, "gold_ingot": 1, "S": 2, "T": 1}, _T, 1), "wreckship": ({"wood": 16, "cloth": 4, "T": 1}, _M, 1),
+    "coral": ({"coral": 3}, _T, 1), "clam": ({"seashell": 5, "T": 1}, _T, 1), "anchor": ({"iron_ingot": 5, "T": 1}, _T, 1),
+    "mooring": ({"wood": 3, "rope": 1}, _M, 1), "hourglass": ({"glass": 4, "sand": 4, "wood": 2, "T": 1}, _T, 1),
+    "salt": ({"salt": 3}, _T, 1), "fossil": ({"S": 4, "bone": 3, "T": 1}, _T, 1), "webpost": ({"wood": 2, "spider_silk": 2}, _M, 1),
+    "brazier": ({"iron_ingot": 2, "coal": 1, "T": 1}, _T, 1), "barkwall": ({"wood": 4, "T": 1}, _M, 4),
+    "stemwall": ({"shroom_wood": 4, "T": 1}, _M, 4), "rockwall": ({"S": 4, "T": 1}, _T, 4), "crystwall": ({"S": 3, "crystal_shard": 1, "T": 1}, _T, 4),
+    "k_lean": ({"wood": 6, "leaves": 4, "T": 1}, _M, 1), "k_stew": ({"iron_ingot": 3, "wood": 2, "T": 1}, _T, 1),
+    "k_log": ({"wood": 3}, _M, 1), "k_tools": ({"wood": 4, "iron_ingot": 1}, _M, 1), "k_pack": ({"leather": 3, "T": 1}, _M, 1),
+    "k_yurt": ({"wood": 6, "wool": 4, "T": 1}, _M, 1), "k_roll": ({"cloth": 2, "wool": 1, "T": 1}, _M, 1),
+    "k_barrel": ({"wood": 5, "iron_ingot": 1, "T": 1}, _M, 1), "k_flag": ({"wood": 1, "cloth": 1, "T": 1}, _M, 1),
+    "k_root": ({"wood": 10, "T": 2}, _M, 1), "k_rack": ({"wood": 3, "hide": 1, "T": 1}, _M, 1),
+    "k_lamp": ({"wood": 2, "torch": 1, "glass": 1, "T": 1}, _M, 1), "k_canvas": ({"wood": 4, "cloth": 4, "T": 1}, _M, 1),
+    "k_awning": ({"wood": 4, "cloth": 3, "T": 1}, _M, 1), "k_table": ({"wood": 5, "cloth": 1, "T": 1}, _M, 1),
+    "k_teepee": ({"wood": 5, "leather": 4, "T": 1}, _M, 1), "k_igloo": ({"snow": 12, "T": 2}, _T, 1),
+    "k_scope": ({"copper_ingot": 2, "glass": 2, "wood": 2, "T": 1}, _M, 1), "k_stilt": ({"wood": 12, "T": 1}, _M, 1),
+    "k_fish": ({"wood": 4, "rope": 1}, _M, 1), "k_rock": ({"S": 12, "T": 1}, _T, 1),
+    "k_hammock": ({"wood": 4, "rope": 2, "cloth": 2, "T": 1}, _M, 1), "k_hut": ({"wood": 8, "reed": 6, "T": 1}, _M, 1),
+    "k_bone": ({"bone": 8, "leather": 4, "T": 1}, _M, 1), "k_shroom": ({"shroom_wood": 10, "mushroom": 4, "T": 1}, _M, 1),
+    "k_cryst": ({"crystal_shard": 6, "cloth": 2, "T": 1}, _T, 1), "k_mine": ({"wood": 10, "S": 4, "T": 1}, _M, 1),
+    "k_bell": ({"wood": 4, "cloth": 5, "T": 1}, _M, 1), "k_boat": ({"wood": 10, "T": 1}, _M, 1),
+    "k_dome": ({"glass": 8, "iron_ingot": 2, "T": 1}, _T, 1), "k_wagon": ({"wood": 10, "cloth": 3, "iron_ingot": 1, "T": 1}, _M, 1),
+    "n:ancient_pillar": ({"stone": 6}, _T, 1), "n:ruin_statue": ({"stone": 8}, _T, 1), "n:mine_lantern": ({"iron_ingot": 1, "torch": 1}, _T, 1),
+    "n:mine_support": ({"wood": 4}, _M, 1), "n:adobe_ruin": ({"clay": 6, "sand": 2}, _T, 1), "n:sandstone_arch": ({"sandstone": 10}, _T, 1),
+    "n:inuksuk": ({"stone": 5}, _T, 1)}
+
+
 def recipe_of(it):
-    """(malzemeler, istasyon, adet): taş parçalar Taş Kesme Tezgâhı'nda, ahşap ve bezler Marangoz'da."""
+    """(malzemeler, istasyon, adet): taş parçalar Taş Kesme Tezgâhı'nda, ahşap ve bezler Marangoz Tezgâhı'nda."""
+    from .chests43 import CARP
     p, b = RB[it]
-    st, t = BASE.get(b, "stone"), TOUCH.get(b, "moss")
-    if p in ("wall", "corner"):
-        return {st: 4, t: 1}, "stonecutter", 4
-    if p in ("low", "floor"):
-        return {st: 2, t: 1}, "stonecutter", 4
-    return None
+    needs, st, n = RECIPE[p]
+    out = {}
+    for k, v in needs.items():
+        k = BASE.get(b, "stone") if k == "S" else TOUCH.get(b, "moss") if k == "T" else k
+        out[k] = out.get(k, 0) + v
+    return out, "stonecutter" if st == _T else CARP, n
+
+
+def register_recipes():
+    """Bütün yapı parçalarının tarifi. "grp": üretimde parça tek satırdır, biyomu içinden seçilir."""
+    from .. import equipment as EQ
+    if "rk_wall__green_forest" in EQ.RECIPE_BY_ID:
+        return
+    for it, (p, b) in RB.items():
+        needs, st, n = recipe_of(it)
+        r = EQ._reg_recipe(it, it, needs, st, 2.0 if n > 1 else 3.0, n)
+        r = r or EQ.RECIPE_BY_ID[it]
+        if b is not None and len(_BYP[p]) > 1:
+            r["grp"], r["grp_b"] = "rb:" + p, _bname(b)
 
 
 def item_for(p, b):
@@ -216,11 +287,33 @@ def tool_for(g, obj):
     return ()
 
 
+def locked(g, o):
+    """Tapınağın sağlam duvarı bulmaca çözülünce kırılır (kullanıcı 2026-12-29 23:08); hazine odasınınkiler kilidi de açılınca.
+    Bulmacası olmayan dev yapılarda hazine sandığı açılınca. Kırılabilir olunca "t" işareti kalkar."""
+    d = o["data"]
+    if not d.get("t"):
+        return False
+    from ..v1042 import mechanics as MC, sites as S
+    p = S.at(g.world, o["tx"], o["ty"])
+    if p is None:
+        return True
+    gold = [c for c, v in p["obj"].items() if v[0] == "goldchest"]
+    if p["kind"] == "temple":
+        if not MC.tst(g, p).get("solved"):
+            return True
+        if any(max(abs(o["tx"] - x), abs(o["ty"] - y)) <= 5 for x, y in gold) and MC.pieces(g, p, "tdoor_lock"):
+            return True
+    elif any((g.world.obj_at(*c) or {"data": {"open": 1}})["data"].get("open") is None for c in gold):
+        return True
+    d["t"] = 0
+    return False
+
+
 def breakable(g, o):
     """s42 parçası şu an kazma/baltayla kırılır mı (düzenek, sağlam duvar ve işi bitmemiş parça kırılmaz)."""
     from ..v1042 import sites as S
     p, d = o["kind"][4:], o["data"]
-    if d.get("t") or not blockable(p):
+    if locked(g, o) or not blockable(p):
         return False
     if d.get("pl"):
         return S.DOES.get(p) not in S.DAILY
@@ -286,6 +379,7 @@ def strike(g, o, p):
 # ====================================================================== oyun
 def install(Game):
     register()
+    register_recipes()
     from .. import game_state as GS, world as W
     from ..v1042 import sites as S
     from ..world import World
@@ -405,6 +499,14 @@ def install(Game):
     Game.place_selected = place_selected
 
     # ------------------------------------------------ kırma
+    _hint = S.hint
+
+    def hint(g, obj):
+        o = S.parent(g.world, obj)
+        if o is not None and o["data"].get("t"):
+            locked(g, o)                                          # bulmaca çözüldüyse "Kazma ile kırılır" yazar
+        return _hint(g, obj)
+    S.hint = hint
     _nature = Game._interact_nature
 
     def _interact_nature(self, obj, spec, cx, cy):
@@ -461,6 +563,12 @@ def install(Game):
     _sb = Game._site_break
 
     def _site_break(self, obj, k, cx, cy):
+        if obj["data"].get("t") and locked(self, obj):
+            tp = S.at(self.world, obj["tx"], obj["ty"])
+            self.msg("Bulmaca çözülmeden bu duvar kırılmaz." if tp is not None and tp["kind"] == "temple" else
+                     "Hazinesi bulunmadan bu duvar kırılmaz.", 1.8)
+            self.player.action_cd = 0.5
+            return None
         it = None if obj["data"].get("t") else piece_item(obj)
         keep = S.BREAK[k]
         if it is not None and k in SOFT_DROP:                     # taş yerine bloğun kendisi
@@ -588,6 +696,17 @@ def install(Game):
             return self._demolish_tool() is not None
         return _suit(self, need)
     Game._held_suits = _held_suits
+    _ns = Game.near_station
+
+    def near_station(self, station):
+        """Üretim listesi tazelenirken aynı istasyon bir kez aranır."""
+        c = self.__dict__.get("_ns43")
+        if c is None:
+            return _ns(self, station)
+        if station not in c:
+            c[station] = _ns(self, station)
+        return c[station]
+    Game.near_station = near_station
     _ctx = Game.context_action
 
     def context_action(self):

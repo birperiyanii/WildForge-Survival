@@ -32,6 +32,9 @@ STRUCT = {"wood_floor", "wood_wall", "wood_door", "wood_roof", "wood_fence", "st
           "garden_gate", "support_beam", "ladder"}
 from game.v1043.mech_data import DEV as _MECH43  # noqa: E402
 
+from game.v1043.ruins43 import RB as _RB43  # noqa: E402
+STRUCT |= {i for i, (p, _b) in _RB43.items() if p in ("wall", "corner", "low", "floor", "pillar", "pillar_low", "barkwall", "stemwall",
+                                                    "rockwall", "crystwall", "columns", "arch", "spire")}
 STRUCT |= {k for k, v in _MECH43.items() if v[5]["g"] != "home"} | {"blast_door", "beehive", "scarecrow"}
 CATS_FULL = (("all", "Tümü", "list"), ("tool", "Aletler", "pickaxe"), ("weapon", "Silah", "sword"),
              ("armor", "Zırh", "helmet"), ("accessory", "Aksesuar", "medal"), ("build", "Yapı", "house"),
@@ -221,6 +224,16 @@ class AltButton(ButtonBehavior, Widget):
             x += s
 
 
+def gkey(r):
+    """Listede tek satırda toplanan tarifler: aynı ürün ya da aynı yapı parçasının biyom çeşitleri."""
+    return r.get("grp") or r["out"]
+
+
+def row_name(r):
+    n = ITEMS[r["out"]]["name"]
+    return n[:-len(r["grp_b"]) - 3] if r.get("grp") else n
+
+
 class RecipeRow(ButtonBehavior, BoxLayout):
     def __init__(self, browser, r, status, **kw):
         k = getattr(browser, "row_k", None)
@@ -246,7 +259,7 @@ class RecipeRow(ButtonBehavior, BoxLayout):
                                                           have, n))
         more = "…" if len(r["needs"]) > 2 else ""
         col = BoxLayout(orientation="vertical", padding=(0, dp(2)))
-        nm = Label(text="[b]%s[/b]%s" % (info["name"], (" x%d" % r["n"]) if r["n"] > 1 else ""), markup=True,
+        nm = Label(text="[b]%s[/b]%s" % (row_name(r), (" x%d" % r["n"]) if r["n"] > 1 else ""), markup=True,
                    font_size=18 * k if k else sp(15), halign="left", valign="bottom", shorten=True,
                    color=TEXT_LIGHT if status == "ok" else (0.8, 0.76, 0.68, 1))
         nm.bind(size=lambda l, s_: setattr(l, "text_size", s_))
@@ -259,7 +272,7 @@ class RecipeRow(ButtonBehavior, BoxLayout):
 
     def add_alts(self, n):
         k = getattr(self.browser, "row_k", None)
-        self.add_widget(Label(text="%d tarif" % n, font_size=13 * k if k else sp(11), size_hint_x=None,
+        self.add_widget(Label(text="%d biyom" % n if self.r.get("grp") else "%d tarif" % n, font_size=13 * k if k else sp(11), size_hint_x=None,
                               width=56 * k if k else dp(48), color=(0.86, 0.8, 0.68, 1)))
 
     def _u(self, *a):
@@ -444,7 +457,10 @@ class CraftBrowser(BoxLayout):
         out = []
         order = {"ok": 0, "queue": 1, "materials": 2, "station": 3}
         status = self.status_of
+        g._ns43 = {}                                      # istasyon yakınlığı bu tazelemede bir kez aranır (2300 tarif)
         for r in g.recipes:
+            if self.station and r["station"] != self.station and not (self.station == "workbench" and not r["station"]):
+                continue
             st = status(r["id"])
             if st == "locked":
                 continue
@@ -462,17 +478,18 @@ class CraftBrowser(BoxLayout):
             if q and q not in name and not any(q in fold(ITEMS[i]["name"]) for i in r["needs"]):
                 continue
             out.append((order.get(st, 5), name, r, st))
+        g._ns43 = None
         out.sort(key=lambda x: (x[0], x[1]))
         # 1.0.0.4.3 (kullanıcı): her ürün listede tek satır; tarifleri ayrıntı kutusunda seçilir
         self.alts, one = {}, []
         for q_ in out:
-            a = self.alts.setdefault(q_[2]["out"], [])
+            a = self.alts.setdefault(gkey(q_[2]), [])
             a.append(q_[2]["id"])
             if len(a) == 1:
                 one.append(q_)
         if self.sel is not None:                          # seçili tarif satırın yüzü olur
             for i, (o_, n_, r_, s_) in enumerate(one):
-                if self.sel in self.alts[r_["out"]] and r_["id"] != self.sel:
+                if self.sel in self.alts[gkey(r_)] and r_["id"] != self.sel:
                     one[i] = next(q_ for q_ in out if q_[2]["id"] == self.sel)
         return one
 
@@ -496,8 +513,8 @@ class CraftBrowser(BoxLayout):
             row = RecipeRow(self, r, st)
             self.list.add_widget(row)
             self.rows[r["id"]] = row
-            if len(self.alts.get(r["out"], ())) > 1:
-                row.add_alts(len(self.alts[r["out"]]))
+            if len(self.alts.get(gkey(r), ())) > 1:
+                row.add_alts(len(self.alts[gkey(r)]))
         if not rs:
             msg = "Sonuç yok. Aramayı ya da sekmeyi değiştir."
             g = self.game
@@ -527,7 +544,7 @@ class CraftBrowser(BoxLayout):
 
     def _detail(self):
         for k, row in self.rows.items():
-            row.mark(k == self.sel or self.sel in self.alts.get(row.r["out"], ()))
+            row.mark(k == self.sel or self.sel in self.alts.get(gkey(row.r), ()))
         g = self.game
         self.d_needs.clear_widgets()
         self._alt_row()
@@ -587,10 +604,17 @@ class CraftBrowser(BoxLayout):
         box.clear_widgets()
         self.alt_btns = {}
         r = self.game.recipe_by_id.get(self.sel) if self.sel else None
-        ids = self.alts.get(r["out"], []) if r else []
+        ids = self.alts.get(gkey(r), []) if r else []
         k = getattr(self, "row_k", None)
         box.height = 0 if len(ids) < 2 else (40 * k if k else dp(34)) * (1 if len(ids) <= 3 else 2)
         if len(ids) < 2:
+            return
+        if r.get("grp"):                                 # yapı parçası: tarif yerine biyom seçilir
+            box.height, box.cols = 40 * k if k else dp(34), 1
+            b = flat_button("Biyom: %s" % r["grp_b"], style="green", font_size=16 * k if k else sp(13))
+            b.bind(on_release=lambda *a: self._pick_biome(ids))
+            box.add_widget(b)
+            self.alt_btns["biome"] = b
             return
         box.cols = 3 if len(ids) > 3 else len(ids)
         for rid in sorted(ids):
@@ -599,6 +623,10 @@ class CraftBrowser(BoxLayout):
             b.bind(on_release=lambda *a, i=rid: self.select(i))
             box.add_widget(b)
             self.alt_btns[rid] = b
+
+    def _pick_biome(self, ids):
+        from .v1043_biomepick import BiomePick
+        self.panel.screen.open_over(BiomePick(self.panel.screen, self, ids))
 
     def _set_count(self, count):
         self.craft_count = max(1, min(MAX_QUEUE, int(count)))

@@ -179,6 +179,14 @@ class HealthTests(unittest.TestCase):
         g3 = Game.from_save(json.loads(json.dumps(g2.to_save())))
         self.assertEqual(g3.player.max_mana, 200.0)
 
+    def test_mana_potions(self):
+        from game.items import ITEMS
+        from game.v110 import potions as P
+        d = next(v for v in vars(P).values() if isinstance(v, dict) and "mana_potion" in v)
+        self.assertEqual((d["mana_potion"]["mana"], d["greater_mana_potion"]["mana"]), (80, 180))
+        self.assertIn("80", ITEMS["mana_potion"]["desc"])
+        self.assertIn("180", ITEMS["greater_mana_potion"]["desc"])
+
 
 if __name__ == "__main__":
     unittest.main()

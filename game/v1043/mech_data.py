@@ -50,8 +50,8 @@ DEV = {
     "sprinkler43": ("Otomatik Sulayıcı", "2 kare çevresindeki tarlaları sular. Boruyla susuz kalmaz; borusuzsa kaseyle doldur.",
                     {"sapphire": 1, "copper_ingot": 2, "gear": 1}, M, 1, {"g": "water"}),
     # ---- ev
-    "ruby_stove": ("Yakut Soba", "Yakıtsız ısıtır.", {"ruby": 2, "iron_ingot": 3, "stone": 4}, M, 1, {"g": "home", "block": 1}),
-    "cooler43": ("Serinletici", "Sıcakta evi serinletir.", {"sapphire": 2, "iron_ingot": 2, "gear": 1}, M, 1, {"g": "home", "block": 1}),
+    "ruby_stove": ("Yakut Soba", "Yakıtsız ısıtır: 7x7 kare, kapalı oda.", {"ruby": 2, "iron_ingot": 3, "stone": 4}, M, 1, {"g": "home", "block": 1}),
+    "cooler43": ("Serinletici", "Sıcakta serinletir: 7x7 kare, kapalı oda.", {"sapphire": 2, "iron_ingot": 2, "gear": 1}, M, 1, {"g": "home", "block": 1}),
     "icebox43": ("Buzluk", "16 yuva. İçindeki yiyecek bozulmaz.", {"sapphire": 2, "iron_ingot": 2, "wood": 4}, M, 1, {"g": "home", "block": 1, "slots": 16}),
     "safe43": ("Kasa", "16 yuva. Yalnız kuran açar ve söker, patlama kırmaz.", {"obsidian": 6, "iron_ingot": 3, "gear": 1}, M, 1,
                {"g": "home", "block": 1, "slots": 16}),

@@ -7,11 +7,11 @@ Denge kuralları:
     Zehirlilik her sn 1 azalır; her iksir 10 ekler, 30 üstü bulantı."""
 
 NEW_POTIONS = {
-    "mana_potion": {"name": "Mana İksiri", "mana": 40, "needs": {"glow_mushroom": 1, "amethyst": 1, "wooden_bowl": 1},
-                    "desc": "Anında 40 mana. 15 sn mana bekleme süresi.", "mana_cd": 15},
-    "greater_mana_potion": {"name": "Büyük Mana İksiri", "mana": 90,
+    "mana_potion": {"name": "Mana İksiri", "mana": 80, "needs": {"glow_mushroom": 1, "amethyst": 1, "wooden_bowl": 1},
+                    "desc": "Anında 80 mana. 15 sn mana bekleme süresi.", "mana_cd": 15},
+    "greater_mana_potion": {"name": "Büyük Mana İksiri", "mana": 180,
                             "needs": {"refined_crystal": 1, "glow_mushroom": 2, "wooden_bowl": 1},
-                            "desc": "Anında 90 mana. 25 sn mana bekleme süresi.", "mana_cd": 25},
+                            "desc": "Anında 180 mana. 25 sn mana bekleme süresi.", "mana_cd": 25},
     "greater_health_potion": {"name": "Büyük Sağlık İksiri", "heal": 80,
                               "needs": {"health_potion": 1, "herbal_remedy": 1, "flower": 2},
                               "desc": "Anında 80 sağlık. 30 sn içinde yeniden içilemez.", "cooldown": 30},

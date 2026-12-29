@@ -3,3 +3,5 @@
 tests.test_v1037_ui
 # Bu sürümün testleri
 tests.test_v1043_health
+tests.test_v1043_home
+tests.test_v1043_ruins

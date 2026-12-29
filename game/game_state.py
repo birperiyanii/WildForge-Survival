@@ -955,11 +955,7 @@ class Game(ActorMixin, CombatV110, CombatMixin, BossMixin, UndergroundMixin, Pet
                     self.animal_product_ready(pet):
                 self.collect_product(pet)          # v0.5.0: hazır çiftlik ürünü önce toplanır
                 p.action_cd = 0.4
-                return
-            if pet is not None and pet.pet and pet.uid != self.mount:
-                self.ui_request = ("pet", pet.uid)
-                p.action_cd = 0.4
-                return
+                return                             # 1.0.0.4.3: pencere yalnız Evcil Hayvanlar tuşuyla açılır
         if self.try_weapon_attack():
             return
         dmg, reach = self._weapon_damage()
@@ -1372,8 +1368,9 @@ class Game(ActorMixin, CombatV110, CombatMixin, BossMixin, UndergroundMixin, Pet
             return "interact"                     # konuş / olta / tekne / binek: eylem tuşunun kendi görevi
         fx, fy = self.front_point(20)
         pa_ = self.animals.nearest_to_point(fx, fy, 30, pets=True)
-        if pa_ is not None and pa_.pet and pa_.uid != self.mount:
-            return "interact"                     # v1.0.0.3.6 tek düğme: evcil hayvan önündeyse penceresi / ürünü
+        if pa_ is not None and pa_.pet and pa_.uid != self.mount and pa_.kind in FARM_ANIMALS and \
+                self.animal_product_ready(pa_):
+            return "interact"                     # hazır süt, yün, yumurta: elle toplanır (1.0.0.4.3: pencere açılmaz)
         f = self.front_farmland()
         if f is not None and f["data"].get("crop"):
             if it in ("watering_can", "compost", "manure", "pruning_shears", "bowl_water", "boiled_water"):

@@ -28,6 +28,8 @@ def register():
     STATIONS[CARP] = {"name": nm, "object": CARP, "range": 2.5}
     EQ.STATION_DEFS.setdefault(CARP, (nm, desc))
     EQ._reg_item(CARP, {"name": nm, "cat": "placeable", "stack": 2, "place": CARP, "sub": "station", "desc": desc})
+    if "explorer_compass" not in EQ.RECIPE_BY_ID:             # Kâşif'in başlangıç eşyası; artık herkes üretebilir
+        EQ._reg_recipe("explorer_compass", "explorer_compass", {"iron_ingot": 2, "gold_ingot": 1, "glass": 1}, "workbench", 4.0)
     EQ._reg_recipe("st_" + CARP, CARP, {"wood": 8, "iron_ingot": 2, "rope": 1}, "workbench", 4.0)
     for r in RECIPES:
         o = r["out"]

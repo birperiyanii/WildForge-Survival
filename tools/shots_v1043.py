@@ -30,6 +30,24 @@ def clear(g, r=6, tile=None):
                 w.set_tile(x, y, tile)
 
 
+@scene("dunya")
+def _edit(s):
+    def edit():
+        import main
+        from ui.panels6 import WorldEditPanel
+        wid = s.store.new_id("Yeşil Vadi")
+        s.store.save(wid, main.Game(seed=4242, name="Yeşil Vadi").to_save())
+        w = next(w for w in s.store.list() if w["id"] == wid)
+        s.ep = WorldEditPanel(s, w, lambda *a: None)
+        s.ep.open()
+    yield (None, lambda: s.world("infinite", seed=12345), 1.0)
+    yield ("dunya_kapali", edit, 1.2)
+    yield (None, lambda: s.ep.cheat_btns[True].dispatch("on_release"), 0.5)
+    yield ("dunya_acik", lambda: s.ep.cat_btns["rules"].dispatch("on_release"), 0.8)
+    yield ("dunya_hile", lambda: s.ep.cat_btns["cheats"].dispatch("on_release"), 0.8)
+    yield (None, s.close_all, 0.5)
+
+
 @scene("can")
 def _hp(s):
     st = {}

@@ -523,13 +523,24 @@ def mode_change_policy(old, new):
     return "inplace", ""
 
 
+# 1.0.0.4.3 (kullanıcı, 2026-12-29 01:06): kayıtlı dünyada da bütün oynanış ayarları değişir; önce o dünyada hileler
+# açılır (dünya hilesiz oluşturulmuş olsa bile). Dünyanın üretimini ya da yalnız ilk anını belirleyenler START_ONLY.
+START_ONLY = ("resources", "start_kit", "start_coins", "start_time", "start_season", "map_reveal")
+
+
 def edit_keys_for_world(mode):
-    """Kayıtlı dünyada düzenlenebilen ayarlar: Acımasız hiçbiri, Kıyamet yalnız Geceler."""
+    """Kayıtlı dünyada düzenlenebilen ayarlar (hileler açıkken): Acımasız hiçbiri, öteki modlarda hepsi."""
     if mode == "brutal":
         return ()
-    if mode == "apocalypse":
-        return ("nights",)
-    return edit_keys_for(mode)
+    m = mode if mode != "custom" else "infinite"
+    return tuple(k for k in options_for_mode(m) if k not in START_ONLY and k != "cheats_on")
+
+
+def edit_cats_for_world(mode):
+    """[(kimlik, ad, anahtarlar)] : Oynanış Ayarları penceresindeki sekmelerin aynısı."""
+    ok = set(edit_keys_for_world(mode))
+    out = [(cid, nm, tuple(k for k in keys if k in ok)) for cid, nm, keys in CATEGORIES]
+    return [c for c in out if c[2]]
 
 
 def validate_save(data):

@@ -355,8 +355,8 @@ class WorldEditPanel(WoodModal):
         self.root_box.add_widget(self.title_row)
         body = BoxLayout(spacing=dp(10))                 # v1.0.0.3.7 (kullanıcı): mod düğmeleri solda, içerik sağda
         right = BoxLayout(orientation="vertical", spacing=dp(6))
-        top = BoxLayout(size_hint_y=None, height=dp(96), spacing=dp(12))
-        cover = Widget(size_hint_x=None, width=dp(150))
+        top = BoxLayout(size_hint_y=None, height=dp(64), spacing=dp(10))     # 1.0.0.4.3: ayarlara yer açıldı
+        cover = Widget(size_hint_x=None, width=dp(104) if world.get("cover") else 0)
         if world.get("cover"):
             from kivy.core.image import Image as CoreImage
             try:
@@ -370,18 +370,23 @@ class WorldEditPanel(WoodModal):
             except Exception:
                 pass
         top.add_widget(cover)
-        col = BoxLayout(orientation="vertical", spacing=dp(4))
-        col.add_widget(Label(text="Dünyanın adı", color=GOLD, bold=True, font_size=sp(15), size_hint_y=None,
-                             height=dp(22), halign="left", text_size=(dp(400), None)))
-        self.name_in = TextInput(text=world["name"], multiline=False, font_size=sp(17), size_hint_y=None,
-                                 height=dp(46), padding=(dp(12), dp(11)), background_normal=ui_path("ui_input"),
+        col = BoxLayout(orientation="vertical", spacing=dp(2))
+        nrow = BoxLayout(size_hint_y=None, height=dp(42), spacing=dp(8))
+        nl = Label(text="Dünyanın adı", color=GOLD, bold=True, font_size=sp(15), size_hint_x=0.3, halign="left",
+                   valign="middle")
+        nl.bind(size=lambda l, s_: setattr(l, "text_size", s_))
+        nrow.add_widget(nl)
+        self.name_in = TextInput(text=world["name"], multiline=False, font_size=sp(17),
+                                 padding=(dp(12), dp(9)), background_normal=ui_path("ui_input"),
                                  background_active=ui_path("ui_input"), border=(12, 12, 12, 12),
                                  foreground_color=(0.96, 0.91, 0.8, 1), cursor_color=(1, 0.85, 0.4, 1))
-        col.add_widget(self.name_in)
+        nrow.add_widget(self.name_in)
+        col.add_widget(nrow)
         self.seed_lbl = Label(text="Seed: [b]%s[/b]  ·  Mod: %s" % (world.get("seed"),
-                                                                   MODES.get(self.orig_mode, {}).get("name", "?")),
-                              markup=True, color=CREAM, font_size=sp(14), size_hint_y=None, height=dp(22),
-                              halign="left")
+                                                                   MODES.get(self.orig_mode, {}).get(
+                                                                       "name", "?").replace(" Hayatta Kalma", "")),
+                              markup=True, color=CREAM, font_size=sp(13), size_hint_y=None, height=dp(20),
+                              halign="left", shorten=True)
         self.seed_lbl.bind(size=lambda l, s_: setattr(l, "text_size", s_))
         col.add_widget(self.seed_lbl)
         top.add_widget(col)
@@ -397,6 +402,10 @@ class WorldEditPanel(WoodModal):
         for m, b in self.mode_btns.items():
             b.restyle("green" if m == self.mode else "wood")
         self.KEYS = edit_keys_for_world(self.orig_mode)
+        self.cheat_row = BoxLayout(size_hint_y=None, height=dp(36), spacing=dp(6))
+        self.cat_row = BoxLayout(size_hint_y=None, height=dp(40), spacing=dp(5))
+        right.add_widget(self.cheat_row)
+        right.add_widget(self.cat_row)
         self.sv = ScrollView(do_scroll_x=False, bar_width=dp(4))
         self._fill_keys()
         right.add_widget(self.sv)
@@ -433,10 +442,55 @@ class WorldEditPanel(WoodModal):
                 self.on_done()
         BackupPanel(self.app, self.world, done).open()
 
+    def cheats(self):
+        return self.values.get("cheats_on") in ("on", True)
+
+    def _set_cheats(self, on):
+        self.values["cheats_on"] = "on" if on else "off"
+        self.msg.text = "" if on else "Ayarları değiştirmek için önce hileleri aç."
+        self._fill_keys()
+
+    def _set_cat(self, cid):
+        self.cat = cid
+        self._fill_keys()
+
     def _fill_keys(self):
+        """1.0.0.4.3: üstte Hileler düğmesi, altında Oynanış Ayarları'nın sekmeleri; hileler kapalıyken ayarlar
+        görünür ama soluktur ve dokunulmaz."""
+        from game.modes import edit_cats_for_world, mode_change_policy
         self.sv.clear_widgets()
+        self.cheat_row.clear_widgets()
+        self.cat_row.clear_widgets()
+        self.cat_btns, self.cheat_btns = {}, {}
+        for r, h in ((self.cheat_row, 36), (self.cat_row, 36)):
+            r.height = dp(h) if self.KEYS else 0
         if self.KEYS:
-            self.sv.add_widget(option_rows(self.values, self.KEYS))
+            on = self.cheats()
+            lb = Label(text="Hileler", color=GOLD, bold=True, font_size=sp(15), size_hint_x=0.3, halign="left",
+                       valign="middle")
+            lb.bind(size=lambda l, s_: setattr(l, "text_size", s_))
+            self.cheat_row.add_widget(lb)
+            for v, nm in ((True, "Açık"), (False, "Kapalı")):
+                b = IconButton("", nm, kind="green" if v == on else "wood")
+                b.bind(on_release=lambda btn, vv=v: self._set_cheats(vv))
+                self.cheat_row.add_widget(b)
+                self.cheat_btns[v] = b
+            kind = mode_change_policy(self.orig_mode, self.mode)[0]
+            cats = edit_cats_for_world(self.orig_mode if kind == "copy" else self.mode)
+            if getattr(self, "cat", None) not in [c[0] for c in cats]:
+                self.cat = cats[0][0]
+            for cid, nm, keys in cats:
+                b = IconButton("", nm, kind="green" if cid == self.cat else "wood")
+                b.bind(on_release=lambda btn, c=cid: self._set_cat(c))
+                self.cat_row.add_widget(b)
+                self.cat_btns[cid] = b
+            keys = next(c[2] for c in cats if c[0] == self.cat)
+            rows = option_rows(self.values, keys)
+            rows.disabled = not on
+            rows.opacity = 1.0 if on else 0.45
+            self.rows = rows
+            self.sv.add_widget(rows)
+            self.sv.scroll_y = 1
         else:
             note = ("Acımasız dünyada yalnız ad değiştirilebilir." if self.orig_mode == "brutal"
                     else "Bu dünyada değiştirilebilecek ayar yok.")
@@ -476,6 +530,8 @@ class WorldEditPanel(WoodModal):
             return
         kind, _ = mode_change_policy(self.orig_mode, self.mode)
         opts = {k: self.values[k] for k in self.KEYS}
+        if self.KEYS:
+            opts["cheats_on"] = self.values.get("cheats_on", "off")
         if kind == "copy":                               # eski dünya kayıtlı kalır, yeni modda kopya açılır
             self.app.store.update(self.world["id"], name=name, options=opts)
             self.app.store.copy_world(self.world["id"], self.mode)

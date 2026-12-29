@@ -11,6 +11,7 @@ küçük ve ayrı değişikliklerle kalınır. İçerik:
 
 import math
 
+from . import config as _C
 from .config import TILE
 from . import liquids as L
 from .items import ITEMS
@@ -525,10 +526,10 @@ class V1036Mixin:
         if p is None:
             return
         sk = self.skill_rank("arcane") if hasattr(self, "skill_rank") else 0
-        p.max_mana = 100.0 + 20.0 * sk + self.stat("max_mana")
+        p.max_mana = _C.MANA_BASE + 20.0 * sk + self.stat("max_mana")
         regen = self.stat("mana_regen")
         if regen and p.mana < p.max_mana:
-            p.mana = min(p.max_mana, p.mana + 1.2 * regen)
+            p.mana = min(p.max_mana, p.mana + _C.MANA_REGEN * regen)
         p.mana = min(p.mana, p.max_mana)
         self.health.effects = self.health._effects()
 

@@ -21,7 +21,7 @@ from . import sites as S
 DEPO = 60
 MODE = "sefer"
 MAX_PLAYERS = 2
-CAMP_BOX = 8
+CAMP_BOX = 24          # 1.0.0.4.3: bütün sandıklar 4x6
 DIG_HP = 6                          # kazı yeri: elle 6, kürekle 3, fırçayla 2 vuruş
 FLAG_HP = 100.0
 WAVE_REST = 9.0
@@ -1699,7 +1699,7 @@ def install(Game):
     Game._drop_on_death, Game.respawn, Game.respawn_point = _drop_on_death, respawn, respawn_point
     Game.guest_respawn = guest_respawn
 
-    # ---- geçici kamp: sefer başına bir tane, 8 yuvalık sandık, tezgâh, onarım
+    # ---- geçici kamp: sefer başına bir tane, 24 yuvalık sandık, tezgâh, onarım
     _dc, _pc, _ns = Game.deploy_camp, Game.pack_camp, Game.near_station
 
     def deploy_camp(self):

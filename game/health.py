@@ -8,6 +8,7 @@ from .biomes import BIOMES, MARSH, WATER
 
 
 # Durum tanımları. dur=None -> tedavi edilene kadar sürer.
+from . import config as C
 from . import v1038_causes as _CL  # noqa: E402  v1.0.0.3.8 Hileler: ölüm sebepleri ve durumlar
 
 CONDITIONS = {
@@ -280,7 +281,7 @@ class Health:
             if self.conditions:
                 self.conditions.clear()
             self.effects = self._effects()
-            self.stamina = min(100.0, self.stamina + 6.0 * dt)
+            self.stamina = min(100.0, self.stamina + C.STAM_REST * dt)
             p.max_health = 100.0
             return
         self.rain = self._biome_rain(g)
@@ -364,7 +365,7 @@ class Health:
         self.effects = self._effects()
         e = self.effects
         # v0.3.2 dengesi: yürürken de dolar, dururken hızlı dolar (koşu ve eylemler harcar)
-        regen = (2.5 if moving else 7.0) * (2.0 if sitting else 1.0) * e["stamina"]
+        regen = (C.STAM_WALK if moving else C.STAM_REST) * (2.0 if sitting else 1.0) * e["stamina"]
         cap = 100.0 - 30.0 * min(1.0, _CL.factor(g, "malnutrition")) if "malnutrition" in self.derived() else 100.0
         if not getattr(g, "running", False):
             self.stamina = min(cap, self.stamina + regen * dt)

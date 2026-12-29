@@ -115,6 +115,48 @@ class HealthTests(unittest.TestCase):
         self.assertGreater(p.hunger, 74)
         self.assertGreater(p.thirst, 74)
 
+    def test_energy_and_mana_fill_times(self):
+        g = world()
+        h, p = g.health, g.player
+        for moving, sec in ((False, 8.0), (True, 22.2)):
+            h.stamina, t = 0.0, 0.0
+            while h.stamina < 100 and t < 60:
+                h.update(0.05, moving, False, True, False, False)
+                t += 0.05
+            self.assertAlmostEqual(t, sec, delta=0.6)
+        p.mana, t = 0.0, 0.0
+        while p.mana < p.max_mana and t < 90:
+            g._update_survival(0.05)
+            t += 0.05
+        self.assertEqual(p.max_mana, 200)
+        self.assertAlmostEqual(t, 45, delta=1.0)
+
+    def test_run_two_minutes(self):
+        """Dolu enerjiyle aralıksız koşu 2 dakika; yorulunca koş/yürü titremez."""
+        g = world()
+        p, h = g.player, g.health
+        x, y = p.x, p.y
+        h.stamina, p.hunger, p.thirst = 100.0, 100.0, 100.0
+        g._run_req, log = True, []
+        for i in range(int(150 / 0.05)):
+            if i % 20 == 0:
+                p.x, p.y = x, y
+            g._move_player(0.05, 1, 0)
+            h.update(0.05, True, False, True, False, False)
+            log.append(g.running)
+        first = log.index(False) * 0.05
+        self.assertAlmostEqual(first, 120, delta=2)
+        self.assertLess(sum(a != b for a, b in zip(log, log[1:])), 6)
+
+    def test_old_save_gets_more_mana(self):
+        g = world()
+        d = json.loads(json.dumps(g.to_save()))
+        d["mana"] = 60.0
+        g2 = Game.from_save(d)
+        self.assertEqual((g2.player.max_mana, g2.player.mana), (200.0, 60.0))
+        g3 = Game.from_save(json.loads(json.dumps(g2.to_save())))
+        self.assertEqual(g3.player.max_mana, 200.0)
+
 
 if __name__ == "__main__":
     unittest.main()

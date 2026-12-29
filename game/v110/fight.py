@@ -1413,7 +1413,7 @@ class CombatV110Mixin:
         p = self.player
         mr = self.stat("mana_regen")
         if mr and getattr(p, "mana", None) is not None and p.mana < p.max_mana:
-            p.mana = min(p.max_mana, p.mana + 1.2 * mr * dt)
+            p.mana = min(p.max_mana, p.mana + C.MANA_REGEN * mr * dt)
 
     def combat_world_tick(self, dt):
         super().combat_world_tick(dt)

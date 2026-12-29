@@ -1,16 +1,16 @@
 """1.0.0.4.3 Marangoz Tezgâhı ve üç özel sandık (kullanıcı kararları 2026-12-24 03:42-04:05). Saf Python.
 
 * Bütün ahşap işleri (yapı parçaları, kapı, mobilya, sandık, sal, tekne, ahşap araçlar) Marangoz Tezgâhı'nda yapılır.
-* Bağ Sandığı: 27 yuva, her oyuncunun kendi ortak deposu; hangi Bağ Sandığı açılırsa aynı eşyalar.
-* Heybe Sandığı: 27 yuva, sökülünce içindekilerle eşya olur; Heybe içine Heybe konmaz.
-* Kilit Sandığı: 27 yuva, 4 haneli şifre; kuran şifresiz açar, yalnız kuran sökebilir."""
+* Bağ Sandığı: 24 yuva, her oyuncunun kendi ortak deposu; hangi Bağ Sandığı açılırsa aynı eşyalar.
+* Heybe Sandığı: 24 yuva, sökülünce içindekilerle eşya olur; Heybe içine Heybe konmaz.
+* Kilit Sandığı: 24 yuva, 4 haneli şifre; kuran şifresiz açar, yalnız kuran sökebilir."""
 
 from ..items import ITEMS
 from ..net import sync43
 
 BOND, SADDLE, LOCK = "bond_chest", "saddle_chest", "lock_chest"
 KINDS = (BOND, SADDLE, LOCK)
-SLOTS = 27
+SLOTS = 24
 CARP = "carpenter"
 HOST = "@host"
 WOODWORK = {"wood_wall", "wood_door", "chest", "wood_roof", "bed", "table", "chair", "shelf", "wood_fence", "feeder",
@@ -34,12 +34,12 @@ def register():
         if r.get("station") == "workbench" and (o in WOODWORK or o.partition("__")[0] in WOODWORK):
             r["station"] = CARP
     for iid, name, desc, needs, extra in (
-            (BOND, "Bağ Sandığı", "27 yuva. Hangi Bağ Sandığı'nı açarsan aç, içinde aynı eşyaların durur. Her oyuncu kendi "
+            (BOND, "Bağ Sandığı", "24 yuva. Hangi Bağ Sandığı'nı açarsan aç, içinde aynı eşyaların durur. Her oyuncu kendi "
              "deposunu görür. Sökülünce içindekiler kaybolmaz.", {"wood": 6, "obsidian": 2, "amethyst": 2}, {"stack": 5}),
-            (SADDLE, "Heybe Sandığı", "27 yuva. Çekiçle sökünce içindekilerle birlikte çantana girer. Başka bir Heybe "
+            (SADDLE, "Heybe Sandığı", "24 yuva. Çekiçle sökünce içindekilerle birlikte çantana girer. Başka bir Heybe "
              "Sandığı'nın içine konmaz.", {"leather": 4, "rope": 2, "chest": 1, "amethyst": 1},
              {"stack": 1, "durability": 1, "nobar": True}),
-            (LOCK, "Kilit Sandığı", "27 yuva, 4 haneli şifre. Kuran kişi şifresiz açar, başkaları şifreyi girer. Yalnız kuran "
+            (LOCK, "Kilit Sandığı", "24 yuva, 4 haneli şifre. Kuran kişi şifresiz açar, başkaları şifreyi girer. Yalnız kuran "
              "kişi sökebilir.", {"chest": 1, "iron_ingot": 3, "amethyst": 1}, {"stack": 5})):
         EQ._reg_item(iid, dict({"name": name, "cat": "placeable", "place": iid, "desc": desc, "value": 40}, **extra))
         EQ._reg_recipe(iid, iid, needs, CARP, 4.0)

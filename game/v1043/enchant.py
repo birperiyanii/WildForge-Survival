@@ -654,8 +654,7 @@ def install(Game):
     def move_bonus(self):
         m = _mv(self)
         if self.mount is None and self.boat is None:
-            from ..world import TILE_INFO
-            from ..biomes import MARSH, MUD, SNOW, SAND
+            from ..biomes import TILE_INFO, MARSH, MUD, SNOW, SAND
             p = self.player
             t = self.world.tile_at(int(p.x // TILE), int(p.y // TILE))
             k = TILE_INFO.get(t, TILE_INFO[3])[3]

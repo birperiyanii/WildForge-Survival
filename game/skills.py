@@ -2,6 +2,8 @@
 puanı verir. Üç dal, her yetenek en çok 3 kademe. Etkiler oyunun mevcut çarpanlarına eklenir."""
 import math
 
+from . import config as C
+
 BRANCHES = (("survival", "Hayatta Kalma", "heart"), ("gather", "Toplama", "pickaxe"), ("combat", "Savaş", "sword"))
 SKILLS = {
     "hardy": {"b": "survival", "name": "Dayanıklı Beden", "desc": "Her kademe +10 en yüksek can."},
@@ -67,7 +69,7 @@ class SkillMixin:
             return
         gear = hasattr(self, "equipment")                    # v1.0.0.3.6 ekipman katkısı (kurulum bitince)
         p.max_health = 100.0 + 10.0 * self.skill_rank("hardy") + (self.stat("max_health") if gear else 0.0)
-        p.max_mana = 100.0 + 20.0 * self.skill_rank("arcane") + (self.stat("max_mana") if gear else 0.0)
+        p.max_mana = C.MANA_BASE + 20.0 * self.skill_rank("arcane") + (self.stat("max_mana") if gear else 0.0)
         p.health = min(p.health, p.max_health)
         p.mana = min(getattr(p, "mana", p.max_mana), p.max_mana)
 

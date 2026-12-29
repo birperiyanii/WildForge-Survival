@@ -128,7 +128,7 @@ ROTATABLE = {"wood_wall", "wood_door", "bed"}
 # v1.0.0.3.4: mobilyalar da döndürülebilir (yönü değişir, ayna görünüm)
 FLIP_ROTATABLE = {"table", "chair", "shelf", "chest", "workbench", "feeder", "water_trough", "pet_bed", "lamp"}
 ROTATABLE |= FLIP_ROTATABLE
-STORAGE = {"chest": 12, "shelf": 4}
+STORAGE = {"chest": 24, "shelf": 4}      # 1.0.0.4.3 (kullanıcı): sandık 4 sütun x 6 satır
 LAMP_LIGHT = 170.0
 
 # Yenilenme süreleri (sn, oyun süresi). Büyük kayalar yenilenmez.

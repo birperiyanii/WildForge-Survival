@@ -33,7 +33,7 @@ from game.items import ITEMS
 from game.modes import MODES
 from game.worlds import WorldStore
 from ui.hud import SlotView, panel_bg
-from ui.panels import InventoryPanel, CraftPanel, ChestPanel, PauseMenu, DeathPanel, CampfirePanel, HealthPanel
+from ui.panels import InventoryPanel, CraftPanel, PauseMenu, DeathPanel, CampfirePanel, HealthPanel
 from ui.panels2 import MapPanel, JournalPanel
 from ui.build import BuildBar
 from ui.renderer import WorldView
@@ -988,6 +988,7 @@ class GameScreen(Screen):
                 from ui.v1041_cargo import CargoPanel            # 1.0.0.4.1 yük platformu ve vagonu
                 self.open_panel(CargoPanel(self, g.open_chest))
             elif g.open_chest is not None:
+                from ui.v1043_inv import ChestPanel
                 self.open_panel(ChestPanel(self, g.open_chest))
             elif g.open_craft:
                 st = g.open_craft if isinstance(g.open_craft, str) else None

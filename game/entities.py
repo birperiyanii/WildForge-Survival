@@ -2,6 +2,7 @@
 
 import math
 
+from . import config as C
 from .config import PLAYER_RADIUS, TILE, SIM_RADIUS, DESPAWN_DIST
 from .biomes import LAND_WALK, WATER, DEEP, MARSH, MUD, LAVA
 
@@ -27,8 +28,8 @@ class Player:
         self.health = 100.0
         self.hunger = 100.0
         self.thirst = 100.0
-        self.max_mana = 100.0         # v1.0.0.3.4 mana: büyülü asa ve parşömenler harcar, kendiliğinden dolar
-        self.mana = 100.0
+        self.max_mana = C.MANA_BASE         # v1.0.0.3.4 mana: büyülü asa ve parşömenler harcar, kendiliğinden dolar
+        self.mana = C.MANA_BASE
         self.action_cd = 0.0
         self.invuln = 0.0
         self.hurt_flash = 0.0

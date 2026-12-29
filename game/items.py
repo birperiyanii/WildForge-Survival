@@ -163,7 +163,7 @@ ITEMS = {
     "wood_door": {"name": "Basit Kapı", "cat": "placeable", "stack": 10,
                   "place": "wood_door", "desc": "Açılıp kapanabilir."},
     "chest":    {"name": "Sandık", "cat": "placeable", "stack": 5,
-                 "place": "chest", "desc": "12 yuvalık depolama."},
+                 "place": "chest", "desc": "24 yuvalık depolama."},
 }
 
 CATEGORY_NAMES = {

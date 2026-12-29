@@ -1,11 +1,14 @@
 """v1.1.0 mana erişimi. Oyunda TEK mana vardır: v1.0.0.3.4'te eklenen player.mana / player.max_mana (HUD'daki mana
-barı, 1.2/sn yenilenme game_state içinde). Büyü sistemi bu küçük arayüz üzerinden okur ve harcar:
+barı, 45 sn'de dolar, config.MANA_REGEN; yenilenme game_state içinde). Büyü sistemi bu küçük arayüz üzerinden okur ve harcar:
 
     get() -> float      max() -> float      spend(n) -> bool      give(n)      refund(n)      regen(dt, mult)
 
 Ek yenilenme (ekipman, iksir, rün: stat("mana_regen")) CombatV110Mixin.combat_player_tick içinde aynı alana
 eklenir. En yüksek mana: v1.0.0.3.4 apply_skills (100 + Büyü Kabı) + ekipman stat("mana_max") (bkz. apply_skills
 sarmalayıcısı, v110/__init__.py)."""
+
+
+from .. import config as C
 
 
 class PlayerMana:
@@ -37,4 +40,4 @@ class PlayerMana:
     refund = give
 
     def regen(self, dt, mult=1.0):
-        self.give(1.2 * mult * dt)
+        self.give(C.MANA_REGEN * mult * dt)

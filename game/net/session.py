@@ -1503,7 +1503,7 @@ class ClientSession:
                 self._seq += 1
                 p = g.player
                 c.send({"t": "input", "x": round(p.x, 1), "y": round(p.y, 1), "fx": round(p.facing[0], 3),
-                        "fy": round(p.facing[1], 3), "dir": p.dir, "mv": bool(p.moving), "run": bool(run),
+                        "fy": round(p.facing[1], 3), "dir": p.dir, "mv": bool(p.moving), "run": bool(run and getattr(g, "running", run)),
                         "held": bool(held), "hb": g.hotbar_index, "blk": bool(blocking), "seq": self._seq})
             g.flush_local_changes()
         self._t_ping -= dt

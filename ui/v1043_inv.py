@@ -580,6 +580,56 @@ class KitWindow(DesignPanel):
             b.opacity, b.disabled = float(on), not on
 
 
+class ChestPanel(DesignPanel):
+    """Sandık (kullanıcı 2026-12-29 22:30: 4 sütun x 6 satır): solda envanter ve hızlı erişim, sağda sandık; kaydırma yok."""
+    DW, DH = 1001.0, 640.0
+
+    def __init__(self, screen, chest, **kw):
+        super().__init__(screen, **kw)
+        g = self.game
+        self.chest = chest
+        self.chest_inv = g.chest_inventory(chest)
+        name = ITEMS[chest["kind"]]["name"]
+        n, c, p = self.chest_inv.size, 66, 71
+        self.put(Label(text=name, bold=True, color=GOLD_TXT, halign="center", valign="middle"), (150, 8, 701, 44), 25)
+        self.close_at(945, 10)
+        cap = lambda t, r: self.put(Label(text=t, bold=True, halign="center", valign="middle"), r, 17)
+        cap("Envanterin", (24, 54, 634, 26))
+        cap("%s (%d yuva)" % (name, n), (698, 54, 279, 26))
+        self.pslots, self.cslots = [], []
+        for i in range(g.inventory.size):
+            if i < HOTBAR:
+                x, y = 24 + i * p, 84 + 6 * p + 8
+            else:
+                r, q = divmod(i - HOTBAR, 9)
+                x, y = 24 + q * p, 84 + r * p
+            self.pslots.append(self.put(SlotView(screen.sprites, index=i), (x, y, c, c)))
+        k = min(1.0, 6.0 / max(1, (n + 3) // 4))
+        for i in range(n):
+            r, q = divmod(i, 4)
+            self.cslots.append(self.put(SlotView(screen.sprites, index=i), (698 + q * p, 84 + r * p * k, c, c * k)))
+        if chest["kind"] == "lock_chest":
+            from game.v1043.chests43 import is_owner
+            if is_owner(g, chest):
+                from ui.panels import _lock43
+                self.btn("Şifreyi değiştir", (728, 528, 219, 46), lambda: screen.open_over(_lock43()(screen, chest["id"], "set")),
+                         "wood", 17)
+        self.name43 = self.put(Label(text="Taşımak için sürükle. Adını görmek için dokun.", markup=True, bold=True, halign="center",
+                                     valign="middle", color=(1, 0.95, 0.82, 1), shorten=True), (24, 592, 953, 34), 18)
+        self.bind(on_dismiss=lambda *a: self._save())
+        self.start()
+
+    def _save(self):
+        self.game.store_chest(self.chest, self.chest_inv)
+        self.game.open_chest = None
+
+    def refresh(self):
+        for s in self.pslots:
+            s.set(self.game.inventory.slots[s.index])
+        for s in self.cslots:
+            s.set(self.chest_inv.slots[s.index])
+
+
 class KesePanel(VehiclePanel):
     """Kesenin içi: solda Çanta, sağda Kese; araç deposuyla aynı düzen. ref: envanter yuvası ya da -1 (kuşanılmış)."""
 
@@ -709,7 +759,8 @@ def install():
     """Sürüklemeyi bütün eşya kutulu pencerelere bağlar."""
     from . import equip38, panels, panels4, v1042_sefer
     VehiclePanel.drag_groups = _vehicle_groups
-    panels.ChestPanel.drag_groups = _chest_groups
+    panels.ChestPanel = ChestPanel
+    ChestPanel.drag_groups = _chest_groups
     E = equip38.EquipmentWindow
     E.drag_groups = lambda self: (EquipGroup(self, list(self.slots.values())),)
     panels4.PetsPanel.drag_groups = _pet_groups
@@ -719,5 +770,5 @@ def install():
         if isinstance(c, type) and "do" in c.__dict__ and "build_tab" in c.__dict__:
             c.drag_groups = _sefer_groups
             attach(c)
-    for c in (InventoryPanel, KitWindow, VehiclePanel, panels.ChestPanel, E):
+    for c in (InventoryPanel, KitWindow, VehiclePanel, ChestPanel, E):
         attach(c)

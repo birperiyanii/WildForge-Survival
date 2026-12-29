@@ -508,7 +508,7 @@ class CombatMixin:
                 self.msg("İksirin etkisi geçti.", 1.5)
         regen = self.stat("stamina_regen")
         if regen > 0:
-            self.health.stamina = min(100.0, self.health.stamina + 4.0 * regen * dt)
+            self.health.stamina = min(100.0, self.health.stamina + 7.0 * regen * dt)
 
     def combat_world_tick(self, dt):
         for a in self.animals.animals:                        # zehirli hançer: süreli hasar

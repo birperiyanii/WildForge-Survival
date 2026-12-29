@@ -537,12 +537,15 @@ class Game(ActorMixin, CombatV110, CombatMixin, BossMixin, UndergroundMixin, Pet
             self.fishing = None
             self.msg("Balık kaçtı (hareket ettin).", 1.5)
         h = self.health
-        self.running = bool(getattr(self, "_run_req", False)) and (mounted or (h.stamina > 8 and
-                                                                                 "tired" not in h.derived()))
+        if h.stamina < 15:
+            self.winded43 = True
+        elif h.stamina >= C.RUN_AGAIN:
+            self.winded43 = False
+        self.running = bool(getattr(self, "_run_req", False)) and (mounted or not getattr(self, "winded43", False))
         if self.running:
             speed *= 1.45                     # koşma: tam itilmiş joystick
             if not mounted:
-                h.spend(3.0 * dt)             # binekteyken bineğin enerjisi harcanır
+                h.spend((C.RUN_COST if self.boat is None else 3.0) * dt)             # binekteyken bineğin enerjisi harcanır
         if self.boat is not None:
             speed = C.PLAYER_SPEED * self.boat_speed() * (1.3 if self.running else 1.0)
             coll = self.boat_collides
@@ -626,7 +629,7 @@ class Game(ActorMixin, CombatV110, CombatMixin, BossMixin, UndergroundMixin, Pet
         p = self.player
         e = self.health.effects
         if getattr(p, "mana", None) is not None and p.mana < p.max_mana:
-            p.mana = min(p.max_mana, p.mana + 1.2 * dt)   # v1.0.0.3.4 mana yenilenmesi
+            p.mana = min(p.max_mana, p.mana + C.MANA_REGEN * dt)   # v1.0.0.3.4 mana yenilenmesi
         if not self.rules["needs"]:
             p.hunger = p.thirst = 100.0   # Barışçıl / Yaratıcı: ihtiyaç baskısı yok
             if p.health < p.max_health:
@@ -1777,8 +1780,10 @@ class Game(ActorMixin, CombatV110, CombatMixin, BossMixin, UndergroundMixin, Pet
 
     # ================================================================ sandık
     def chest_inventory(self, obj):
-        inv = Inventory(STORAGE.get(obj["kind"], 12))
-        inv.load_list(obj["data"].get("items", []))
+        rows = obj["data"].get("items", [])
+        full = max([i + 1 for i, s in enumerate(rows) if s] or [0])
+        inv = Inventory(max(STORAGE.get(obj["kind"], 24), full))       # yuva sayısı azalsa da eşya kaybolmaz
+        inv.load_list(rows)
         return inv
 
     def store_chest(self, obj, inv):
@@ -2536,7 +2541,7 @@ class Game(ActorMixin, CombatV110, CombatMixin, BossMixin, UndergroundMixin, Pet
             "mods": self.mods,
             "tutorial": self.tutorial.to_save(),
             "deep_sleep": dict(self.deep_sleep),
-            "mana": round(getattr(self.player, "mana", 100.0), 2),
+            "mana": round(getattr(self.player, "mana", C.MANA_BASE), 2),
             "skills": self.skills_save(),
             "world_name": self.world_name,
             "journal": self.journal_dump(),
@@ -2604,7 +2609,7 @@ class Game(ActorMixin, CombatV110, CombatMixin, BossMixin, UndergroundMixin, Pet
         g.player = Player(*g.world.spawn_px)
         g.player.load(data["player"])
         g.skills_load(data.get("skills"))                   # v1.0.0.3.4 yetenekler ve mana
-        g.player.mana = min(g.player.max_mana, float(data.get("mana", 100.0)))
+        g.player.mana = min(g.player.max_mana, float(data.get("mana", C.MANA_BASE)))
         g.world.ensure_chunks(g.player.x, g.player.y, C.CHUNK_LOAD_R, C.CHUNK_KEEP_R, budget=99)
         g.inventory = Inventory(INV_SIZE)
         g.inventory.load_list(data.get("inventory", []))

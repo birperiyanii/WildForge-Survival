@@ -44,7 +44,8 @@ _C = {}
 # ====================================================================== renk ve doku
 def _px(tex):
     w, h = tex.size
-    b = tex.pixels
+    from .v1039_blocks import up_pixels
+    b = up_pixels(tex)
     return [[tuple(b[((h - 1 - y) * w + x) * 4 + c] for c in range(4)) for x in range(w)] for y in range(h)]
 
 

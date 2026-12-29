@@ -16,6 +16,16 @@ _SP = [None]
 OBJ_KINDS = ("chest", "raft", "boat", BLOCK, "wood_door", "wood_fence", "wood_roof", "wood_floor")
 
 
+def up_pixels(tex):
+    """Dokunun pikselleri, ilk satır altta. Dosyadan yüklenen doku bellekte ters durur (tex_coords çevrik); Kivy'nin pixels'i
+    ham belleği verdiğinden boyanan kopyalar baş aşağı çıkıyordu (1.0.0.4.3)."""
+    b, tc = tex.pixels, tex.tex_coords
+    if tc[1] <= tc[5]:
+        return b
+    n = tex.width * 4
+    return b"".join(b[i:i + n] for i in range(len(b) - n, -1, -n))
+
+
 def _lum(r, g, b):
     return 0.3 * r + 0.59 * g + 0.11 * b
 
@@ -35,7 +45,7 @@ def recolor_tex(tex, pal, stone=False):
     hit = _CACHE.get(key)
     if hit is not None:
         return hit
-    px = bytearray(tex.pixels)
+    px = bytearray(up_pixels(tex))
     n = len(px) // 4
     idx = [i for i in range(n) if _mask(px[4 * i], px[4 * i + 1], px[4 * i + 2], px[4 * i + 3], stone)]
     if idx:

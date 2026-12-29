@@ -187,6 +187,21 @@ def install():
     def sp_icon(self, item_id):
         return icon(self, item_id) if item_id in RU.RB else _ic(self, item_id)
     S.Sprites.icon = sp_icon
+    _do = R.WorldView._draw_obj
+
+    def _draw_obj(self, pool, obj):
+        """Çatlak Duvar yanındaki kalıntı duvarla aynı çizilir, üstünde çatlak görünür."""
+        if obj["kind"] != "s42_wall_fake" or obj["data"].get("t"):
+            return _do(self, pool, obj)
+        import math
+        tx, ty = obj["tx"], obj["ty"]
+        sh = self.game.hit_fx.get(obj["id"], 0)
+        VW.draw_piece(self, pool, tx, ty, "h", ("c", "c"), (1, 1, 1, 1), math.sin(sh * 90) * 2 if sh else 0.0,
+                      RU.MAT + (obj["data"].get("b") or "forgotten_ruins"))
+        x, y = tx * TILE + 12, ty * TILE - 6
+        for i, (dx, dy, h) in enumerate(((0, 14, 6), (2, 8, 7), (4, 4, 5), (2, 0, 5), (7, 10, 5), (9, 13, 5))):
+            pool.draw(self.sprites.white, x + dx, y + dy, 2, h, (0.12, 0.08, 0.08, 0.95))
+    R.WorldView._draw_obj = _draw_obj
     _gh = R.WorldView._ghost
 
     def ghost(self, pool, kind, tx, ty, ok, *a, **k):

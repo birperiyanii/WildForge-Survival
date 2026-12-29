@@ -43,7 +43,7 @@ def skin(texd, name, mat):
     if tile is None or base is None:
         return None
     w, h = base.size
-    out = _mk(K.compose(name, base.pixels, w, h, tile.pixels, tile.width, tile.height, K.alpha_of(mat), top_first=False),
+    out = _mk(K.compose(name, V39.up_pixels(base), w, h, V39.up_pixels(tile), tile.width, tile.height, K.alpha_of(mat), top_first=False),
               base.size, base)
     _CACHE[key] = out
     return out
@@ -56,7 +56,7 @@ def wood_skin(tex, wood):
     key = (id(tex), wood)
     hit = _CACHE.get(key)
     if hit is None:
-        hit = _CACHE[key] = _mk(K.recolor_wood(tex.pixels, list(WOOD_PAL[wood][1])), tex.size, tex)
+        hit = _CACHE[key] = _mk(K.recolor_wood(V39.up_pixels(tex), list(WOOD_PAL[wood][1])), tex.size, tex)
     return hit
 
 
@@ -69,7 +69,7 @@ def stone_new(texd, name, mat):
         base = texd.get(name)
         if tile is None or base is None:
             return base
-        hit = _CACHE[key] = _mk(K.compose(name, base.pixels, base.width, base.height, tile.pixels, tile.width, tile.height,
+        hit = _CACHE[key] = _mk(K.compose(name, V39.up_pixels(base), base.width, base.height, V39.up_pixels(tile), tile.width, tile.height,
                                           top_first=False), base.size, base)
     return hit
 
@@ -105,7 +105,7 @@ def piece_icon(sp, piece, mat):
         if ic is None or tile is None:
             return ic
         nm = piece if piece in K.WOODMASK else "icon"
-        hit = _ICONS[key] = _mk(K.compose(nm, ic.pixels, ic.width, ic.height, tile.pixels, tile.width, tile.height,
+        hit = _ICONS[key] = _mk(K.compose(nm, V39.up_pixels(ic), ic.width, ic.height, V39.up_pixels(tile), tile.width, tile.height,
                                           K.alpha_of(mat) if is43(mat) else 1.0, top_first=False), ic.size, ic)
     return hit
 

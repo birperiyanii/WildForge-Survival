@@ -660,18 +660,156 @@ def _kalinti(s):
                     if max(abs(cx), abs(cy)) != r:
                         continue
                     p = S.plan(w, "struct", cx, cy)
-                    if p and p["id"] not in seen and not p.get("water") and \
+                    if p and p["id"] not in seen and not p.get("water") and (want is None or p["b"] in want) and \
                             sum(v[0] in ("wall", "wall_low") for v in p["obj"].values()) > 12:
                         seen.add(p["id"])
                         g.time = 0.5
                         g.player.x, g.player.y = p["c"][0] * 32 + 16, (p["c"][1] - 1) * 32
                         g.animals.animals[:] = []
                         g.messages[:] = []
+                        if os.environ.get("WF_NOHUD"):
+                            hide_hud(gs)
                         print("yapı", p["b"], p["name"], p["c"])
                         return
     for i in range(int(os.environ.get("WF_N", "3"))):
-        yield (None, lambda: go(None, done), 3.0)
+        yield (None, lambda: go(os.environ["WF_BIOME"].split(",") if os.environ.get("WF_BIOME") else None, done), 3.0)
         yield ("kalinti_%s%d" % (os.environ.get("WF_TAG", ""), i), lambda: None, 0.3)
+
+
+def hide_hud(gs):
+    from ui.renderer import WorldView
+
+    def hide(q):
+        for c in q.children:
+            if isinstance(c, WorldView):
+                continue
+            if any(isinstance(z, WorldView) for z in c.walk(restrict=True)):
+                hide(c)
+            else:
+                c.opacity = 0
+    hide(gs)
+
+
+@scene("korn")
+def _korn(s):
+    """Doğal yapı blokları örneği: her parça büyük, ayrıca 16x16 simgeleri dosyaya."""
+    gs = s.game_screen
+    from game.v1043 import ruins43 as R, walls43 as W43
+
+    def a():
+        s.set_setting("ui_theme37", "liquid")
+        s.world("infinite", seed=12345)
+    yield (None, a, 2.0)
+
+    def put(it, x, y, rot=0):
+        g = gs.game
+        return g.world.place(it, int(g.player.x // 32) + x, int(g.player.y // 32) + y, rot)
+
+    def b():
+        from game.biomes import GRASS
+        g = gs.game
+        g.time = 0.5
+        w = g.world
+        px, py = int(g.player.x // 32), int(g.player.y // 32)
+        for y in range(py - 16, py + 17):
+            for x in range(px - 22, px + 23):
+                o = w.obj_at(x, y)
+                if o:
+                    w.remove_object(o)
+                w.set_tile(x, y, GRASS)
+        g.animals.animals[:] = []
+        g.messages[:] = []
+
+    yield (None, b, 1.0)
+
+    def clean():
+        g = gs.game
+        w = g.world
+        px, py = int(g.player.x // 32), int(g.player.y // 32)
+        for y in range(py - 12, py + 13):
+            for x in range(px - 16, px + 17):
+                o = w.obj_at(x, y)
+                if o:
+                    w.remove_object(o)
+        g.messages[:] = []
+
+    def c1():
+        from ui.renderer import WorldView
+        WorldView._draw_player = lambda *a, **k: None
+        B0 = "green_forest"
+        for i in range(17):
+            put("rk_corner__" + B0, -8 + (i % 9) * 2, 3 - (i // 9) * 3, i)
+        for i, (it, rot) in enumerate((("rk_wall__", 0), ("rk_wall__", 1), ("rk_low__", 0), ("rk_low__", 1), ("rk_floor__", 0),
+                                       ("rb_pillar__", 0), ("rb_rubble__", 0))):
+            put(it + B0, -8 + i * 2, -3, rot)
+
+    def room(b_, x0, y0, W, H, extra):
+        for y in range(H):
+            for x in range(W):
+                put("rk_floor__" + b_, x0 + x, y0 + y)
+        for x in range(W):
+            for y in range(H):
+                if not (x in (0, W - 1) or y in (0, H - 1)) or (y == 0 and x == W // 2):
+                    continue
+                k = ("b" if y == 0 else "t" if y == H - 1 else "") + ("l" if x == 0 else "r" if x == W - 1 else "")
+                low = (x, y) in ((1, H - 1), (W - 1, 1))
+                if len(k) == 2:
+                    put("rk_corner__" + b_, x0 + x, y0 + y, W43.CORNERS.index(k))
+                else:
+                    put(("rk_low__" if low else "rk_wall__") + b_, x0 + x, y0 + y, 1 if k in "lr" else 0)
+        for (p, x, y) in extra:
+            it = R.item_for(p, b_)
+            if it:
+                put(it, x0 + x, y0 + y)
+
+    def c2(rs):
+        clean()
+        for r_ in rs:
+            room(*r_)
+    hide = {}
+
+    def nohud():
+        if os.environ.get("WF_NOHUD"):
+            hide_hud(gs)
+
+    yield (None, nohud, 0.1)
+    yield ("korn_a", c1, 1.0)
+    yield ("korn_b", lambda: c2((("desert", -8, -2, 5, 5, (("obelisk", 1, 2), ("pots", 3, 2))),
+                                 ("snowy_forest", -2, -2, 5, 5, (("pillar", 1, 2), ("ice", 3, 2))),
+                                 ("fossil_gallery", 4, -2, 5, 5, (("fossil", 1, 2), ("bone", 3, 2))))), 1.0)
+    yield ("korn_c", lambda: c2((("coral_shores", -8, -2, 5, 5, (("coral", 1, 2), ("shell", 3, 2))),
+                                 ("magma_chambers", -2, -2, 5, 5, (("ember", 1, 2), ("pillar", 3, 2))),
+                                 ("crystal_caverns", 4, -2, 5, 5, (("crystal", 1, 2), ("rune", 3, 2))))), 1.0)
+
+    def icons():
+        from ui import v1043_ruins as U
+        from PIL import Image
+        os.makedirs("/tmp/s43/rk", exist_ok=True)
+        n = 0
+        for it in R.RB:
+            t = gs.app.sprites.tex.get("icon_" + it) or U.icon(gs.app.sprites, it)
+            if t is None:
+                print("SİMGE YOK", it)
+                continue
+            im = Image.frombytes("RGBA", t.size, t.pixels)
+            if t.tex_coords[1] < t.tex_coords[5]:
+                im = im.transpose(Image.FLIP_TOP_BOTTOM)
+            im.save("/tmp/s43/rk/%s.png" % it)
+            n += 1
+        print("simge", n)
+    yield (None, icons, 0.6)
+
+    def inv():
+        g = gs.game
+        for i, k in enumerate(("rk_low__desert", "rk_corner__desert", "rk_wall__desert", "rk_floor__desert", "rb_obelisk__desert",
+                               "wood_corner", "wood_wall")):
+            g.inventory.slots[9 + i] = [k, 5]
+        gs._open_bag()
+        sp = gs.app.sprites
+        for t, n in ((sp.icon("wood_low"), "ham"), (sp.icon("rk_low__desert"), "rk"), (sp.tex.get("wood_door"), "kapi"), (sp.icon("wood_corner"), "kose")):
+            px, (w_, h_) = t.pixels, t.size
+            print("DBG", n, type(t).__name__, t.tex_coords[:8], [sum(px[(y * w_ + x) * 4 + 3] > 0 for x in range(w_)) for y in (0, 1, 2, 3, h_ - 4, h_ - 3, h_ - 2, h_ - 1)])
+    yield ("korn_inv", inv, 1.0)
 
 
 @scene("duvar")

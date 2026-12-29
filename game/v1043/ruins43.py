@@ -32,6 +32,21 @@ PASSIVE = {"wood_wall", "wood_corner", "block_wall", "wood_fence", "wood_window"
            "day_sensor", "battery43", "star_lantern", "rug", "spike_trap", "road_tunnel"}
 WOODEN = {"wood_fence", "wood_pillar", "wood_step", "wood_window", "support_beam", "painting", "camp_flag", "scarecrow", "rug",
           "flower_pot", "wood_wall", "wood_corner", "block_wall"}
+# biyomun taşına rengini veren malzeme (tarif: taş + bundan 1); temel taş yazılmadıysa Taş
+TOUCH = {"green_forest": "moss", "meadow": "flower", "dense_forest": "fern_frond", "autumn_forest": "dry_leaves", "desert": "sand",
+         "snowy_forest": "snow", "snowy_mountains": "ice", "swamp": "swamp_leaf", "rocky_mountains": "gravel",
+         "tropical_forest": "broad_leaf", "savanna": "heat_leaf", "tundra": "lichen_tuft", "volcanic": "heatstone",
+         "mushroom_forest": "shroom_wood", "ancient_forest": "root", "luminous_forest": "glow_mushroom", "ashlands": "ash",
+         "blossom_valley": "poppy", "red_canyon": "clay", "coral_shores": "seashell", "deep_mire": "swamp_root",
+         "forgotten_ruins": "vine_strand", "waterfall_valley": "reed", "starfall_fields": "stardust", "root_cave": "cave_root",
+         "seep_pools": "clay", "bug_nests": "slime_gel", "clay_tunnels": "clay", "underground_garden": "moss", "coal_seams": "coal",
+         "stalactite_forest": "gravel", "echo_canyon": "gravel", "salt_cave": "salt", "rust_gallery": "rust_dirt",
+         "fossil_gallery": "bone", "underground_river": "reed", "spider_webs": "spider_silk", "mist_corridor": "dusk_moss",
+         "silent_lake": "clay", "magma_chambers": "heatstone", "shadow_pits": "shadow_dirt", "bone_yard": "bone",
+         "acid_lakes": "poison_herb", "petrified_forest": "root", "star_well": "stardust", "obsidian_keep": "obsidian",
+         "molten_core": "heatstone", "diamond_cliffs": "glass", "ancient_vent": "ash", "crystal_caverns": "crystal_shard",
+         "frozen_caverns": "ice", "mushroom_caverns": "glow_mushroom"}
+BASE = {"desert": "sandstone", "red_canyon": "sandstone", "savanna": "sandstone"}
 RB = {}                              # eşya -> (parça, biyom ya da None)
 _BYP = {}                            # parça -> [biyomlar]
 
@@ -110,6 +125,17 @@ def register():
     for k in NATIVE:
         if k in NATURE:
             add("rn_" + k, NATURE[k]["name"], "n:" + k, None, bool(NATURE[k].get("block")), "Doğal yapılardan sökülen parça.")
+
+
+def recipe_of(it):
+    """(malzemeler, istasyon, adet): taş parçalar Taş Kesme Tezgâhı'nda, ahşap ve bezler Marangoz'da."""
+    p, b = RB[it]
+    st, t = BASE.get(b, "stone"), TOUCH.get(b, "moss")
+    if p in ("wall", "corner"):
+        return {st: 4, t: 1}, "stonecutter", 4
+    if p in ("low", "floor"):
+        return {st: 2, t: 1}, "stonecutter", 4
+    return None
 
 
 def item_for(p, b):
@@ -296,7 +322,7 @@ def install(Game):
         d["v"] = "h"
         if v is None:
             return None
-        q = [int((p["obj"].get((c[0] + i, c[1] + j)) or ("",))[0] in ("wall", "wall_low", "pillar", "pillar_low"))
+        q = [int((p["obj"].get((c[0] + i, c[1] + j)) or ("",))[0] in ("wall", "wall_low", "wall_fake", "pillar", "pillar_low"))
              for i, j in ((-1, 0), (1, 0), (0, -1), (0, 1))]
         n = W43.MASK[tuple(q)]
         if n == "post":                                           # tek kalmış parça duvarının yönünü korur
@@ -420,6 +446,18 @@ def install(Game):
             return strike(self, obj, p)
         return _touch(self, obj)
     Game.site_touch = site_touch
+    from ..v1042 import mechanics as MC
+    _fk = MC.fake
+
+    def fake(g, o, p):
+        """Çatlak duvar yıkılınca bloğu da gelir (tapınak düzeneğindeki hariç)."""
+        r = _fk(g, o, p)
+        if g.world.objects.get(o["id"]) is None and not o["data"].get("t"):
+            give(g, item_for("wall", o["data"].get("b")), (o["tx"] + 0.5) * TILE, (o["ty"] + 0.5) * TILE)
+        return r
+    MC.fake = fake
+    if S.HANDLERS.get("wall_fake") is _fk:
+        S.HANDLERS["wall_fake"] = fake
     _sb = Game._site_break
 
     def _site_break(self, obj, k, cx, cy):

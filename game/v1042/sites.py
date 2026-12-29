@@ -353,7 +353,7 @@ def extras(rng, sk, lay):
             sk.obj[c] = ("tchest", {"tr": TRAPS[rng.randrange(5)]})
     if lay in ("house", "shelter") and rng.random() < 0.4:
         x = rng.choice((-2, 0, 2))
-        cells = [(x + i, 4 + j) for i, j in ((-1, 0), (1, 0), (-1, 1), (0, 1), (1, 1))]
+        cells = [(x + i, 4 + j) for i, j in ((-1, 0), (1, 0), (-1, 1), (0, 1), (1, 1), (-1, -1), (1, -1))]
         for q in cells + [(x, 4), (x, 3)]:
             sk.obj.pop(q, None)
         if not any(q in sk.block for q in cells + [(x, 4), (x, 3)]):

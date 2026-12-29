@@ -1,12 +1,12 @@
 """1.0.0.4.3 odunlar, ağaçlar ve fidanlar (veri: woods_data.py; kullanıcı kararları 2026-12-28 00:18-01:06).
 
-* 20 odun: 9 yeni tür de "Odun" grubundadır, sal/tekne/bütün yapı parçaları o odundan yapılır.
+* 26 odun: 15 yeni tür de "Odun" grubundadır, sal/tekne/bütün yapı parçaları o odundan yapılır.
 * 8 yeni ağaç yalnız ilk kez gezilen bölümlerde çıkar (biyom revizyonu 15); eski bölümler aynı kalır.
 * Her ağaç kesilince fidanını bırakabilir; fidan toprağa dikilir, ağacın kendi yenilenme süresinde büyür.
-* 6 mobilya 20 odundan, Marangoz Tezgâhı'nda; her odun ayrı ürün, etkisi Meşe olanla aynı."""
+* 6 mobilya 26 odundan, Marangoz Tezgâhı'nda; her odun ayrı ürün, etkisi Meşe olanla aynı."""
 
 from ..items import ITEMS
-from .woods_data import NEW_WOODS, NEW_TREES, SAPLINGS, FURNITURE
+from .woods_data import NEW_WOODS, NEW_TREES, SAPLINGS, FURNITURE, OWN_WOOD
 
 SAP_CHANCE = 0.35                      # kesilen ağacın fidan bırakma olasılığı (Fidancı büyüsü artırır)
 SAP_TREE = {iid: k for k, (iid, _n) in SAPLINGS.items()}
@@ -69,6 +69,12 @@ def register():
     for k, (name, hp, regrow, drops, _b) in NEW_TREES.items():
         NATURE[k] = {"name": name, "type": "tree", "hp": hp, "block": True, "regrow": regrow, "drops": dict(drops)}
         W.TREE_WOOD[k] = next(iter(drops))
+    # muz dışında her ağaç kendi odununu verir (kullanıcı 2026-12-29 23:19); öteki düşenler (palamut, mantar...) kalır
+    for k, (w, n) in OWN_WOOD.items():
+        W.TREE_WOOD[k] = w
+        if k in NATURE:
+            NATURE[k]["drops"] = dict({w: n}, **{i: c for i, c in NATURE[k]["drops"].items() if i != "wood" and not ITEMS[i].get("wood")})
+    ITEMS["wood"]["desc"] = "Meşe ağacının odunu. Tariflerde her odun türü kullanılabilir."
     NATURE["cherry_tree"]["bonus"] = {"cherry": (0.5, 2)}
     NATURE["moon_tree"]["light"] = 80
     WD.GLOW_KINDS.add("moon_tree") if isinstance(WD.GLOW_KINDS, set) else None

@@ -112,6 +112,8 @@ def install():
 
     def mat_tex(sp, name, obj):
         m = (obj.get("data") or {}).get("wood") if obj else None
+        if name == "floor_inner" and m in (None, "wood") and str(getattr(sp, "pack", "")).startswith("yenitarz"):
+            return recolor_tex(sp.tex[name], WOOD_PAL["wood"][1])       # 1.0.0.4.3: Meşe zemini de kendi odununun renginde
         if handled(m):
             t = mat_texture(sp.tex, name, m)
             if t is not None:

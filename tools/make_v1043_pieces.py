@@ -1,4 +1,4 @@
-"""1.0.0.4.3: Pencere, Sütun, Basamak ve Bahçe Kapısı dünya çizimleri ve ikonları; 20 odunda mobilya, sal, tekne ve yapı
+"""1.0.0.4.3: Pencere, Sütun, Basamak ve Bahçe Kapısı dünya çizimleri ve ikonları; 26 odunda mobilya, sal, tekne ve yapı
 parçası ikonları; reçine, balmumu; çerçeveli hayvan yatağı; granit, diorit, andezit kayaları.
 python tools/make_v1043_pieces.py [önizleme.png]"""
 import importlib.util as _u
@@ -238,6 +238,12 @@ def main():
     base = {k: Image.open(os.path.join(SPR, "icon_%s.png" % k)).convert("RGBA") for k in list(D.FURNITURE) + ["raft", "boat"]}
     pieces = {p: B9.base_icon(p) for p in B9.WOOD_PIECES}
     pieces.update({k: out[k] for k in ("wood_window", "wood_pillar", "wood_step", "garden_gate")})
+    corner = Image.open(os.path.join(SPR, "icon_wood_corner.png")).convert("RGBA")
+    pieces["wood_corner"] = corner
+    MINE.add("wood_corner")
+    from game.v1039.blocks import STONE_PAL
+    for m, (_n, _b, pal) in STONE_PAL.items():
+        B9.recolor(corner, list(pal or B9.STONE_ICON_PAL[m]), "all").save(os.path.join(SPR, "icon_wood_corner__%s.png" % m))
     for w, pal in pals.items():
         for k, im in list(base.items()) + list(pieces.items()):
             if k in MINE:                                       # minder, battaniye ve cam kendi renginde kalır

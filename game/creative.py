@@ -77,7 +77,7 @@ NATURE_KINDS = ("tree", "oak", "beech", "maple_red", "maple_orange", "birch_yell
                 "jungle_tree", "banana_tree", "swamp_tree", "dead_tree", "giant_mushroom", "bush", "tall_grass",
                 "fern", "flower_red", "flower_yellow", "flower_blue", "mushroom", "rock", "boulder", "pebble",
                 "cactus", "reeds", "lily", "crystal_cluster", "stalagmite", "fallen_log")
-NATURE_TR = {"tree": "Ağaç", "bush": "Çalı", "tall_grass": "Uzun Ot", "mushroom": "Mantar", "rock": "Kaya",
+NATURE_TR = {"tree": "Ihlamur Ağacı", "bush": "Çalı", "tall_grass": "Uzun Ot", "mushroom": "Mantar", "rock": "Kaya",
              "boulder": "Büyük Kaya", "pebble": "Çakıl"}
 
 

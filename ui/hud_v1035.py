@@ -257,7 +257,7 @@ def target_line(g):
             return _h42(g, ob)
         spec = NATURE.get(k) or {}
         nm = spec.get("name") or (ITEMS.get(k) or {}).get("name") or \
-            {"rock": "Kaya", "boulder": "Büyük Kaya", "tree": "Ağaç", "bush": "Çalı", "pebble": "Çakıl"}.get(k, "")
+            {"rock": "Kaya", "boulder": "Büyük Kaya", "tree": "Ihlamur Ağacı", "bush": "Çalı", "pebble": "Çakıl"}.get(k, "")
         from game.v1040.feedback import PORTAL_LABEL         # 1.0.0.4: ip / çukur / giriş: can değil ne yaptığı yazar
         if nm and k in PORTAL_LABEL:
             return "%s  ·  [color=ffd27a]%s[/color]" % (nm, PORTAL_LABEL[k])

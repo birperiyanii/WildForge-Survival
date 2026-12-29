@@ -84,7 +84,8 @@ def recolor_wood(base, pal, lo_h=0.035):
         if base[i + 3] == 0:
             continue
         r, g, b = base[i], base[i + 1], base[i + 2]
-        if b > 185 or not _wood_px(r, g, b) or (g - b) / float(max(1, r - min(r, g, b))) / 6.0 < lo_h:
+        leg = 60 <= r <= 90 and g <= 26 and b <= g          # bacak ve çerçevedeki koyu kızıl gölge de ahşaptır
+        if not leg and (b > 185 or not _wood_px(r, g, b) or (g - b) / float(max(1, r - min(r, g, b))) / 6.0 < lo_h):
             continue
         ids.append(i)
         vals.append(0.3 * r + 0.59 * g + 0.11 * b)

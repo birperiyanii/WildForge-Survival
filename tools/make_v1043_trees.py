@@ -374,12 +374,42 @@ def make():
         for d in (SPR, YT):
             im.save(os.path.join(d, iid + ".png"))
         ids.append(iid)
+    own_trunks()
     ids += wood_icons()
     return ids
 
 
+# her ağacın gövdesi kendi odununun renginde (Yeni Tarz; Klasik paket kendi çizimini korur)
+TRUNKS = ("tree", "oak", "giant_oak", "maple_red", "maple_orange", "pine_snow", "fir_snow", "small_pine", "giant_mushroom",
+          "beech", "dead_tree", "palm", "swamp_tree", "jungle_tree", "acacia", "baobab")
+EXTRA = {"acacia": {(40, 24, 16): 0, (58, 35, 23): 0, (74, 44, 27): 1, (76, 49, 31): 1, (107, 65, 39): 2},
+         "baobab": {(58, 44, 38): 0, (76, 49, 31): 0, (92, 74, 64): 1, (106, 80, 64): 1, (138, 106, 84): 2, (139, 90, 53): 2,
+                    (168, 136, 108): 3}}
+
+
+def own_trunks():
+    import game.game_state  # noqa: F401
+    from game.v1039.blocks import WOOD_PAL
+    from game.woods import TREE_WOOD
+    STEM = [(150, 140, 126), (196, 186, 168), (226, 218, 200), (246, 240, 226)]
+    for k in TRUNKS:
+        im = _open(os.path.join(ROOT, "tools", "base43", k + ".png"))
+        pal = [tuple(c) for c in WOOD_PAL[TREE_WOOD.get(k, "wood")][1]]
+        m = {}
+        for b in ((STEM,) if k == "giant_mushroom" else (GREY_BARK, BARK)):
+            m.update({tuple(a): c for a, c in zip(b, pal)})
+        m.update({a: pal[i] for a, i in EXTRA.get(k, {}).items()})
+        q = im.load()
+        y0 = 20 if k == "giant_mushroom" else 0             # mantarda yalnız gövde: şapkadaki benekler beyaz kalır
+        for y in range(y0, im.height):
+            for x in range(im.width):
+                if q[x, y][3] == 255 and q[x, y][:3] in m:
+                    q[x, y] = m[q[x, y][:3]] + (255,)
+        im.save(os.path.join(YT, k + ".png"))
+
+
 def wood_icons():
-    """20 odunun simgesi, mobilya ve yapı parçasının paletinden (kullanıcı kuralı: renk malzemeye yakın)."""
+    """26 odunun simgesi, mobilya ve yapı parçasının paletinden (kullanıcı kuralı: renk malzemeye yakın)."""
     import game.game_state  # noqa: F401
     from game.v1039.blocks import WOOD_PAL
     base = _open(os.path.join(ROOT, "tools", "base43", "wood_log.png")).convert("RGBA")

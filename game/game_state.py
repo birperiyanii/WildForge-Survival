@@ -1234,7 +1234,7 @@ class Game(ActorMixin, CombatV110, CombatMixin, BossMixin, UndergroundMixin, Pet
                 self.burst(cx, cy + 30, (0.2, 0.5, 0.2), 2)
                 self.sound("chop")
                 if obj["hp"] <= 0:
-                    self.drop_items({"wood": 4, "leaves": 1}, cx, cy)      # v1.0.0.3.7: lif değil yaprak
+                    self.drop_items({"linden_wood": 4, "leaves": 1}, cx, cy)    # 1.0.0.4.3: Ihlamur; v1.0.0.3.7: lif değil yaprak
                     w.change_kind(obj, "stump")
                     w.schedule(now, REGROW["tree"], obj["id"], "tree")
                     self.sound("fall")
@@ -1243,7 +1243,8 @@ class Game(ActorMixin, CombatV110, CombatMixin, BossMixin, UndergroundMixin, Pet
             if self._hit_resource(obj, "axe", True, ""):
                 self.sound("chop")
                 if obj["hp"] <= 0:
-                    self.drop_items({"wood": 1}, cx, cy)
+                    from .woods import TREE_WOOD
+                    self.drop_items({TREE_WOOD.get((obj.get("data") or {}).get("was", "tree"), "wood"): 1}, cx, cy)
                     w.remove_object(obj)   # kütük sökülürse ağaç geri gelmez
                     self.fx("dust", cx, cy, 0.8)
         elif k in ("rock", "boulder"):
@@ -2379,7 +2380,7 @@ class Game(ActorMixin, CombatV110, CombatMixin, BossMixin, UndergroundMixin, Pet
         if obj is not None and obj["kind"] in DISPLAYS and info["cat"] not in ("placeable",) and \
                 it not in ("hoe", "watering_can", "sickle", "pruning_shears", "shovel", "brush"):
             return self.display_put(obj, idx)
-        if obj is not None and obj["kind"] in ("raft", "boat") and it == "wood":
+        if obj is not None and obj["kind"] in ("raft", "boat") and (it == "wood" or info.get("wood")):
             return self.repair_boat(obj, idx)
         if it == "hoe":
             if f is not None:
@@ -2451,7 +2452,7 @@ class Game(ActorMixin, CombatV110, CombatMixin, BossMixin, UndergroundMixin, Pet
             self.use_bed(obj)
             return True
         if k in ("raft", "boat"):
-            if self.selected_item() == "wood":
+            if ITEMS.get(self.selected_item() or "", {}).get("wood") or self.selected_item() == "wood":
                 return self.repair_boat(obj, self.hotbar_index)
             if self._demolish_tool():
                 self.world.remove_object(obj)

@@ -3,7 +3,7 @@
 
 Duvar çizgileri karo köşelerinde birleşen kısa parçalardır. Her birleşim noktasının (dört dış köşe, dört iç köşe, dört T, +,
 dört uç, tek direk) kendi 6×6 çizimi vardır; hiçbiri ötekinin döndürülmüşü değildir. Renkler duvarın kendi malzemesinden
-alınır, böylece 20 odun, 7 taş ve bütün blok malzemelerinde aynı düzen çalışır. Kapı, pencere ve sütun duvarın çizgisine oturur."""
+alınır, böylece 26 odun, 7 taş ve bütün blok malzemelerinde aynı düzen çalışır. Kapı, pencere ve sütun duvarın çizgisine oturur."""
 
 from game.config import TILE
 from game.v1043.walls43 import ARMS, CORNER, LINE, MASK, POS, line_of, snap, variant

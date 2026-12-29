@@ -1,13 +1,13 @@
-"""1.0.0.4.3 odunlar: 20 odun türü (11 + 9 yeni), 27 ağaç ve fidanları. Kivy'siz veri; çizim araçları da okur."""
+"""1.0.0.4.3 odunlar: 26 odun türü (11 + 15 yeni), 27 ağaç ve fidanları. Kivy'siz veri; çizim araçları da okur."""
 
 # yeni odun -> (kısa ad, eşya adı, açıklama, fiyat, koyudan açığa 4 ton)
 NEW_WOODS = {
     "cherry_wood": ("Kiraz", "Kiraz Odunu", "Kiraz ağacının pembemsi, düzgün damarlı odunu.", 3,
-                    [(120, 58, 62), (172, 96, 98), (210, 138, 134), (238, 184, 176)]),
+                    [(134, 58, 80), (190, 98, 122), (226, 144, 162), (246, 192, 204)]),
     "mangrove_wood": ("Mangrov", "Mangrov Odunu", "Suda çürümeyen koyu kızıl odun.", 3,
-                      [(66, 22, 22), (104, 36, 34), (140, 54, 46), (176, 84, 66)]),
+                      [(48, 14, 18), (78, 24, 28), (110, 40, 38), (146, 68, 58)]),
     "pale_oak_wood": ("Soluk Meşe", "Soluk Meşe Odunu", "Harabelerde yetişen, kemik rengi sert odun.", 3,
-                      [(138, 130, 128), (182, 174, 170), (212, 206, 200), (238, 234, 228)]),
+                      [(130, 132, 146), (176, 180, 194), (208, 212, 224), (236, 240, 248)]),
     "bamboo": ("Bambu", None, None, 1, [(74, 104, 36), (120, 152, 56), (162, 190, 82), (206, 224, 128)]),
     "willow_wood": ("Söğüt", "Söğüt Odunu", "Su kenarının gri yeşil, esnek odunu.", 2,
                     [(74, 84, 62), (108, 120, 88), (142, 154, 116), (178, 188, 148)]),
@@ -16,10 +16,27 @@ NEW_WOODS = {
     "ash_wood": ("Kül Ağacı", "Kül Ağacı Odunu", "Kül diyarının kömür karası odunu.", 3,
                  [(24, 22, 28), (44, 42, 50), (66, 64, 74), (98, 96, 108)]),
     "shroom_wood": ("Mantar", "Mantar Odunu", "Dev mantarın krem kırmızı, hafif gövdesi.", 2,
-                    [(150, 84, 72), (204, 148, 126), (234, 196, 168), (250, 228, 204)]),
+                    [(150, 84, 72), (210, 146, 130), (240, 194, 176), (252, 226, 210)]),
     "moon_wood": ("Ay Ağacı", "Ay Ağacı Odunu", "Mavi odun; geceleri hafifçe parlar.", 4,
                   [(40, 58, 116), (66, 98, 168), (104, 146, 212), (166, 206, 246)]),
+    # 2026-12-29 23:19 (kullanıcı: "Hepsinin odunu olsun"): bugünkü altı ağacın kendi odunu
+    "linden_wood": ("Ihlamur", "Ihlamur Odunu", "Ihlamurun sarı yeşil, yumuşak odunu.", 1,
+                    [(120, 120, 44), (174, 172, 74), (212, 208, 112), (238, 236, 166)]),
+    "giant_oak_wood": ("Dev Meşe", "Dev Meşe Odunu", "Yüzlerce yıllık dev meşenin mor kahve odunu.", 3,
+                       [(44, 26, 40), (78, 48, 68), (110, 72, 94), (146, 104, 126)]),
+    "orange_maple_wood": ("Turuncu Akçaağaç", "Turuncu Akçaağaç Odunu", "Güneş sarısı, parlak odun.", 3,
+                          [(150, 96, 0), (208, 146, 6), (242, 186, 30), (255, 220, 96)]),
+    "spruce_wood": ("Ladin", "Ladin Odunu", "Karlı ladinin buz mavisi gri odunu.", 2,
+                    [(62, 76, 90), (94, 114, 132), (130, 152, 170), (172, 192, 206)]),
+    "fir_wood": ("Köknar", "Köknar Odunu", "Karlı köknarın deniz yeşili, reçineli odunu.", 2,
+                 [(18, 62, 58), (34, 98, 90), (62, 136, 124), (110, 176, 160)]),
+    "giant_shroom_wood": ("Dev Mantar", "Dev Mantar Odunu", "Dev mantarın şapkası gibi kırmızı, hafif gövdesi.", 2,
+                          [(122, 20, 22), (178, 38, 36), (220, 68, 56), (244, 122, 98)]),
 }
+# bugünkü ağaç -> (kendi odunu, düşen adet). Meşe, Kızıl Akçaağaç ve öteki ağaçlar değişmez.
+OWN_WOOD = {"tree": ("linden_wood", 4), "giant_oak": ("giant_oak_wood", 14), "maple_orange": ("orange_maple_wood", 4),
+            "pine_snow": ("spruce_wood", 5), "fir_snow": ("fir_wood", 5), "giant_mushroom": ("giant_shroom_wood", 4),
+            "small_pine": ("pine_wood", 3)}
 
 # ağaç -> (ad, vuruş, yeniden çıkma sn, düşen, {biyom: oran})
 NEW_TREES = {
@@ -36,7 +53,7 @@ NEW_TREES = {
 }
 # ağaç -> (fidan eşyası, ad). Her ağaç türünün fidanı var; dev mantarlarda spor.
 SAPLINGS = {
-    "oak": ("sapling_oak", "Meşe Fidanı"), "tree": ("sapling_tree", "Ağaç Fidanı"),
+    "oak": ("sapling_oak", "Meşe Fidanı"), "tree": ("sapling_tree", "Ihlamur Fidanı"),
     "beech": ("sapling_beech", "Kayın Fidanı"),
     "maple_red": ("sapling_maple_red", "Kızıl Akçaağaç Fidanı"),
     "maple_orange": ("sapling_maple_orange", "Turuncu Akçaağaç Fidanı"),

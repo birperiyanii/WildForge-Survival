@@ -126,12 +126,18 @@ class CraftPanel(RefPanel):
             extra.append(("Usta Asa Büyüsü", lambda *a: self._master_staff()))
         if self.station == "arcane_desk":                     # 1.0.0.3.9 kitaba büyü yazma
             extra.append(("Kitaba Büyü Yaz", lambda *a: self._write_book()))
+            extra.append(("Büyü Bas", lambda *a: self._enchant()))      # 1.0.0.4.3
         self.btn_extra = None
-        for i, (txt, fn) in enumerate(extra[-1:]):
-            rect = (898, 588, 240, 36) if self.sobj is None else (898, 648, 240, 36)
+        two = self.station == "arcane_desk"                       # 1.0.0.4.3: iki iş yan yana
+        for i, (txt, fn) in enumerate(extra[-2:] if two else extra[-1:]):
+            y_ = 588 if self.sobj is None else 648
+            rect = (898 + i * 122, y_, 118, 36) if two else (898, y_, 240, 36)
+            txt = {"Kitaba Büyü Yaz": "Kitap Yaz"}.get(txt, txt) if two else txt
             eb = put(PButton("green", "anvil" if self.station not in ("staff_bench", "arcane_desk") else "sparkle", txt,
-                             18, 26), rect)
+                             18 if not two else 16, 26 if not two else 20), rect)
             eb.bind(on_release=fn)
+            if two:
+                self.__dict__.setdefault("btns_extra", []).append(eb)
             self.btn_extra = eb
         self.btn_close = self.put_close()
         self.btn_make = b.btn_make
@@ -344,6 +350,10 @@ class CraftPanel(RefPanel):
     def _write_book(self):
         from .v1039_books import SpellWritePanel
         SpellWritePanel(self.screen).open()
+
+    def _enchant(self):
+        from .v1043_ench import EnchantPanel
+        EnchantPanel(self.screen).open()
 
     def _master_staff(self):
         from .staffui import MasterStaffPanel

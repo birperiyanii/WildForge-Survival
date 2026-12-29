@@ -1650,7 +1650,7 @@ class CombatV110Mixin:
         if not (0 <= k < len(rl)):
             return False
         if not self._station_ok("crystal_table") or not self._pay({"refined_crystal": 1}):
-            self.msg("Sökmek için Kristal İşleme Masası ve 1 Arıtılmış Kristal gerekli.", 2.0)
+            self.msg("Sökmek için Kristal İşleme Masası ve 1 Efsun Taşı gerekli.", 2.0)
             return False
         rid = rl.pop(k)
         if self.inventory.add(rid, 1):

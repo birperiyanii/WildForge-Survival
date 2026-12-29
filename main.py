@@ -347,7 +347,7 @@ class GameScreen(Screen):
                 w.center = (cx * W, cy * H)
                 self._clamp(w, W, H)
                 self.hint.center_x = w.center_x
-                self.hint.y = w.top + dp(2)
+                self.hint.y = w.top + dp(6) + max(dp(7), 0.017 * self.height)      # 1.0.0.4.3: büyü XP çubuğunun üstünde
                 show(k, w)
                 continue
             if k == "buildbar":                             # v1.0.0: inşa çubuğunun yeri ve boyutu

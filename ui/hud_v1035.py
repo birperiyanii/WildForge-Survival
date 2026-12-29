@@ -125,6 +125,7 @@ class HudExtras:
             if w is not None and w.parent is not None and w.opacity > 0 and not w.disabled and w.width > 4:
                 avoid.append((w.x, w.y, w.width, w.height))
         hb = getattr(sc, "controls", {}).get("hotbar")
+        self._mxp_lay(hb, H, visible)
         floor = (hb.top if hb is not None else H * 0.14)
         self.combat.arrange(avoid, floor, top_y=min(getattr(sc, "coord_plate", sc.minimap).y, sc.minimap.y) - dp(6))
         self.combat.opacity = 1 if visible else 0
@@ -136,9 +137,24 @@ class HudExtras:
             w.disabled = not on
         self.update(self.screen.game, force=True)
 
+    def _mxp_lay(self, hb, H, visible):
+        """1.0.0.4.3 büyü XP çubuğu: hızlı erişimin hemen üstünde, onunla birlikte taşınır."""
+        b = self.__dict__.get("mxp")
+        if b is None:
+            from ui.v1043_ench import MagicXpBar
+            b = self.mxp = MagicXpBar(size_hint=(None, None))
+            self.combat.parent.add_widget(b)
+        on = visible and hb is not None and hb.width > 10 and hb.opacity > 0
+        b.opacity = 1 if on else 0
+        if on:
+            b.size = (hb.width * 0.94, max(dp(7), 0.017 * H))
+            b.pos = (hb.x + hb.width * 0.03, hb.top + dp(3))
+
     def update(self, g, force=False):
         if g is None:
             return
+        if self.__dict__.get("mxp") is not None:
+            self.mxp.set(g.magic_xp())
         self._t += 1
         if not force and self._t % 4:
             return

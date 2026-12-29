@@ -81,6 +81,7 @@ SWAP = {
     "tin_ore": ("silver_ore", 1, 1), "tin_ingot": ("silver_ingot", 1, 1), "bronze_ingot": ("silver_ingot", 1, 1),
     "heat_crystal": ("coal", 3, 1), "water_crystal": ("sapphire", 1, 2), "spark_crystal": ("uranium", 1, 1),
     "toxic_crystal": ("uranium", 1, 1), "obsidian_arrow": ("amethyst_arrow", 1, 1),
+    "water_lily": ("lotus_flower", 1, 1),
 }
 KIND_SWAP = {"ore_tin_ore": "ore_copper_ore", "ore_obsidian": "obsidian_rock", "living_heat": "ore_coal",
              "living_water": "ore_sapphire", "living_energy": "ore_uranium", "toxic_ore": "ore_uranium"}
@@ -311,12 +312,54 @@ def register():
     _extra_guns()
     for k in ("tin_ore", "tin_ingot", "bronze_ingot"):
         ITEMS.pop(k, None)
+    for r in ("palm_raft", "jungle_canoe"):              # aynı malzemeli çift tarifler
+        _drop(r)
+    from ..nature import NATURE                          # iki ayrı kayıt olan Nilüfer Çiçeği tek eşya
+    for sp in NATURE.values():
+        for key in ("drops", "bonus"):
+            if "water_lily" in (sp.get(key) or {}):
+                sp[key] = {("lotus_flower" if k == "water_lily" else k): v for k, v in sp[key].items()}
+    for r in RECIPES:
+        if "water_lily" in r["needs"]:
+            r["needs"]["lotus_flower"] = r["needs"].get("lotus_flower", 0) + r["needs"].pop("water_lily")
+    ITEMS.pop("water_lily", None)
+    _rewire()
     for sid in ("ice_set", "crystal_set", "fire_set"):
         A.SET_BONUSES[sid]["old43"] = True
     A.SET_BONUSES["nature_set"].update(name="Tam Zümrüt Seti")
     A.SET_BONUSES["star_set43"] = {"name": "Tam Yıldız Seti", "kind": "items", "match": ("star",), "tiers": {
         3: {"spell_power": 0.06}, 5: {"spell_power": 0.12, "res_phys": 0.06}}, "desc": "Büyü gücü ve dayanıklılık."}
     return gone
+
+
+def _rewire():
+    """Kalkan malzemeyi anan tablolar (tamir, rün, bitki, diyar ekipmanı) yeni malzemeye bağlanır."""
+    from ..v110 import runes as R
+    from .. import v1036 as V36
+    from ..v1040 import gear24 as G24
+    sw = dict(NEED_SWAP, water_lily="lotus_flower")
+
+    def fix(o):
+        if isinstance(o, dict):
+            for k in list(o):
+                if k in sw:
+                    o[sw[k]] = o.get(sw[k], 0) + o.pop(k)
+                else:
+                    fix(o[k])
+        elif isinstance(o, (list, tuple)):
+            for q in o:
+                fix(q)
+    for i in ITEMS.values():
+        if i.get("repair"):
+            i["repair"] = dict(i["repair"])
+            fix(i["repair"])
+        if "water_lily" in (i.get("group") or ()):
+            i["group"] = type(i["group"])(x for x in i["group"] if x != "water_lily")
+    fix(R.RUNES)
+    fix(G24.GEAR)
+    fix(EQ.SHIELDS)
+    pl = V36.PLANT_PRODUCTS
+    pl["lily"] = ("lotus_flower",) + tuple(pl["lily"][1:])
 
 
 def _extra_guns():

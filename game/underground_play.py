@@ -299,6 +299,8 @@ class UndergroundMixin:
             for i, (it, n) in enumerate(loot.items()):
                 if i < 12 and it in ITEMS:
                     items[i] = [it, n] + ([ITEMS[it]["durability"]] if ITEMS[it].get("durability") else [])
+            from .v1043.enchant import chest_gear
+            chest_gear(items, self.depth or 1, self.rng)               # 1.0.0.4.3: büyülü ya da lanetli eşya
             data["items"] = items
             data["loot_done"] = True
             self.world.mark_changed(obj)

@@ -178,6 +178,30 @@ class IconTab(ButtonBehavior, Widget):
         self.lbl.font_size = fs if fs else max(sp(10), min(sp(13), self.width / 6.0))
 
 
+class AltButton(ButtonBehavior, Widget):
+    """Tarif seçme düğmesi: malzemelerin simgeleri yan yana."""
+
+    def __init__(self, sprites, needs, on, ok, **kw):
+        super().__init__(**kw)
+        from kivy.graphics import BorderImage
+        with self.canvas:
+            Color(1, 1, 1, 1)
+            self._bg = BorderImage(source=ui_path("ui_btn" if on else "ui_btn_wood"), border=(12, 12, 12, 12),
+                                   display_border=[dp(6)] * 4)
+            Color(1, 1, 1, 1 if ok else 0.6)
+            self._ic = [Rectangle(texture=sprites.icon(i)) for i in needs]
+        self.bind(pos=self._lay, size=self._lay)
+
+    def _lay(self, *a):
+        self._bg.pos, self._bg.size = self.pos, self.size
+        n = len(self._ic)
+        s = min(self.height * 0.68, (self.width - dp(8)) / max(1, n))
+        x = self.center_x - s * n / 2.0
+        for r in self._ic:
+            r.size, r.pos = (s, s), (x, self.center_y - s / 2.0)
+            x += s
+
+
 class RecipeRow(ButtonBehavior, BoxLayout):
     def __init__(self, browser, r, status, **kw):
         k = getattr(browser, "row_k", None)
@@ -213,6 +237,11 @@ class RecipeRow(ButtonBehavior, BoxLayout):
         col.add_widget(nm)
         col.add_widget(sb)
         self.add_widget(col)
+
+    def add_alts(self, n):
+        k = getattr(self.browser, "row_k", None)
+        self.add_widget(Label(text="%d tarif" % n, font_size=13 * k if k else sp(11), size_hint_x=None,
+                              width=56 * k if k else dp(48), color=(0.86, 0.8, 0.68, 1)))
 
     def _u(self, *a):
         self._bgr.pos, self._bgr.size = self.pos, self.size
@@ -290,6 +319,9 @@ class CraftBrowser(BoxLayout):
                             valign="top", size_hint_y=None, height=dp(48))
         self.d_desc.bind(size=lambda l, s_: setattr(l, "text_size", s_))
         dbox.add_widget(self.d_desc)
+        self.alts, self.alt_btns = {}, {}
+        self.alt_box = GridLayout(cols=3, spacing=dp(4), size_hint_y=None, height=0)
+        dbox.add_widget(self.alt_box)
         self.d_needs = GridLayout(cols=1, spacing=dp(2), size_hint_y=None)
         self.d_needs.bind(minimum_height=self.d_needs.setter("height"))
         dbox.add_widget(self.d_needs)
@@ -411,7 +443,18 @@ class CraftBrowser(BoxLayout):
                 continue
             out.append((order.get(st, 5), name, r, st))
         out.sort(key=lambda x: (x[0], x[1]))
-        return out
+        # 1.0.0.4.3 (kullanıcı): her ürün listede tek satır; tarifleri ayrıntı kutusunda seçilir
+        self.alts, one = {}, []
+        for q_ in out:
+            a = self.alts.setdefault(q_[2]["out"], [])
+            a.append(q_[2]["id"])
+            if len(a) == 1:
+                one.append(q_)
+        if self.sel is not None:                          # seçili tarif satırın yüzü olur
+            for i, (o_, n_, r_, s_) in enumerate(one):
+                if self.sel in self.alts[r_["out"]] and r_["id"] != self.sel:
+                    one[i] = next(q_ for q_ in out if q_[2]["id"] == self.sel)
+        return one
 
     def refresh(self):
         for k, t in self.tabs.items():
@@ -433,6 +476,8 @@ class CraftBrowser(BoxLayout):
             row = RecipeRow(self, r, st)
             self.list.add_widget(row)
             self.rows[r["id"]] = row
+            if len(self.alts.get(r["out"], ())) > 1:
+                row.add_alts(len(self.alts[r["out"]]))
         if not rs:
             msg = "Sonuç yok. Aramayı ya da sekmeyi değiştir."
             g = self.game
@@ -452,7 +497,7 @@ class CraftBrowser(BoxLayout):
         self._select_first(rs)
 
     def _select_first(self, rs):
-        if self.sel not in self.rows:
+        if self.sel not in self.rows and not any(self.sel in a for a in self.alts.values()):
             self.sel = rs[0][2]["id"] if rs else None
         self._detail()
 
@@ -462,9 +507,10 @@ class CraftBrowser(BoxLayout):
 
     def _detail(self):
         for k, row in self.rows.items():
-            row.mark(k == self.sel)
+            row.mark(k == self.sel or self.sel in self.alts.get(row.r["out"], ()))
         g = self.game
         self.d_needs.clear_widgets()
+        self._alt_row()
         if self.sel is None:
             self.d_title.text = ""
             self.d_desc.text = ""
@@ -514,6 +560,25 @@ class CraftBrowser(BoxLayout):
         self.btn_count_down.disabled = self.craft_count <= 1
         self.btn_count_up.disabled = (self.craft_count >= MAX_QUEUE
                                       or self.queue_len() + self.craft_count >= MAX_QUEUE)
+
+    def _alt_row(self):
+        """Aynı ürünün tarifleri: her düğmede o tarifin malzeme simgeleri; seçili olan yeşil."""
+        box = self.alt_box
+        box.clear_widgets()
+        self.alt_btns = {}
+        r = self.game.recipe_by_id.get(self.sel) if self.sel else None
+        ids = self.alts.get(r["out"], []) if r else []
+        k = getattr(self, "row_k", None)
+        box.height = 0 if len(ids) < 2 else (40 * k if k else dp(34)) * (1 if len(ids) <= 3 else 2)
+        if len(ids) < 2:
+            return
+        box.cols = 3 if len(ids) > 3 else len(ids)
+        for rid in sorted(ids):
+            b = AltButton(self.sprites, list(self.game.recipe_by_id[rid]["needs"])[:3], rid == self.sel,
+                          self.status_of(rid) == "ok")
+            b.bind(on_release=lambda *a, i=rid: self.select(i))
+            box.add_widget(b)
+            self.alt_btns[rid] = b
 
     def _set_count(self, count):
         self.craft_count = max(1, min(MAX_QUEUE, int(count)))

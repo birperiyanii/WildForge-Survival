@@ -274,7 +274,7 @@ def install(Game):
             s[3]["storage"] = st + [None] * (int(value(eid, lv)) - len(st))
         self.inventory._changed()
         self._v110_dirty()
-        self.sound("magic" if False else "zap")
+        self.sound("zap")
         if hasattr(self, "fx"):
             self.fx("magic", self.player.x, self.player.y, 1.4)
         self.msg("%s: %s %s basıldı." % (ITEMS[s[0]]["name"], E[eid][0], ROMAN[lv] if E[eid][1] > 1 else ""), 2.5)
@@ -865,6 +865,29 @@ def install(Game):
     Game._v110_new_guest, Game.guest_dump = _v110_new_guest, guest_dump
 
 
+def _net():
+    from ..net import sync43 as N
+
+    @N.command("ench")
+    def ench(g, k, i, eid):
+        if k == "eq" and i in g.equipment or k == "inv" and 0 <= int(i) < g.inventory.size or \
+                k == "kit" and 0 <= int(i) < len(g.kit.slots):
+            return g.enchant((k, i if k == "eq" else int(i)), eid)
+        return False
+
+    def read(g):
+        q = g.magic_xp()
+        return [q["lv"], round(q["xp"], 1)]
+
+    def write(g, v):
+        if v:
+            g.mxp = {"lv": int(v[0]), "xp": float(v[1])}
+    N.state("mxp", read, write)
+
+
+_net()
+
+
 def loot_enchant(iid, rng, p=0.35, curse=0.10):
     """Sandıktan çıkan eşyaya basılı gelen büyü ve lanet: meta ya da None."""
     if kind_of(iid) is None:
@@ -885,3 +908,16 @@ def loot_enchant(iid, rng, p=0.35, curse=0.10):
     if "secret_pocket" in e:
         m["storage"] = [None] * int(value("secret_pocket", e["secret_pocket"]))
     return m
+
+
+def chest_gear(items, depth, rng, p=0.35):
+    """Yeraltı ve tapınak sandığına, derinliğe uygun madenden büyülü (ara sıra lanetli) bir eşya koyar."""
+    if None not in items or rng.random() > p:
+        return
+    from .metals import ORDER, PIECES
+    i = min(len(ORDER) - 1, max(0, int(depth) - 1 + rng.randrange(2)))
+    iid = "%s_%s" % (ORDER[i], rng.choice(list(PIECES)))
+    m = loot_enchant(iid, rng, 1.0)
+    if m:
+        dur = m.get("md") or ITEMS[iid]["durability"]
+        items[items.index(None)] = [iid, 1, int(dur * rng.uniform(0.5, 1.0)), m]

@@ -1,0 +1,67 @@
+"""1.0.0.4.3 ekran görüntüleri. Kullanım: xvfb-run -s "-screen 0 1560x720x24" python tools/shots_v1043.py (WF_ONLY=buyu,...)"""
+import os
+import sys
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, ROOT)
+sys.path.insert(0, os.path.join(ROOT, "tools"))
+os.environ.setdefault("WF_SHOT_OUT", os.path.join(ROOT, "shots_v1043"))
+import shots_v1040 as T  # noqa: E402
+
+T.SC.clear()
+scene = T.scene
+
+
+def give(g, *rows):
+    for r in rows:
+        i, n = r if isinstance(r, tuple) else (r, 1)
+        g.inventory.add(i, n)
+
+
+def clear(g, r=6, tile=None):
+    """Oyuncunun çevresini boşaltır."""
+    w, px, py = g.world, int(g.player.x // 32), int(g.player.y // 32)
+    for y in range(py - r, py + r + 1):
+        for x in range(px - r, px + r + 1):
+            o = w.objects.get(w.tile_obj.get((x, y)))
+            if o:
+                w.remove_object(o)
+            if tile is not None:
+                w.set_tile(x, y, tile)
+
+
+@scene("buyu")
+def _ench(s):
+    st = {}
+
+    def a():
+        g = st["g"] = s.world("infinite", seed=12345)
+        g.inventory.slots = [None] * g.inventory.size
+        give(g, "iron_sword", "diamond_halberd", "gold_pickaxe", "emerald_bow", "amethyst_boots", "star_heavy_sword", "copper_shovel",
+             ("refined_crystal", 14), "fishing_rod", "iron_chest", "gold_helmet")
+        p = g.player
+        tx, ty = int(p.x // 32) + 1, int(p.y // 32)
+        clear(g)
+        g.world.place("arcane_desk", tx, ty)
+        g.mxp = {"lv": 23, "xp": 30.0}
+        g.enchant(("inv", 0), "keen_edge")
+        g.enchant(("inv", 0), "keen_edge")
+        g.enchant(("inv", 0), "half_moon")
+        g.mxp = {"lv": 23, "xp": 40.0}
+
+    def b():
+        from ui.v1043_ench import EnchantPanel
+        EnchantPanel(s.game_screen).open()
+
+    def c():
+        from ui.craftpanel import CraftPanel
+        CraftPanel(s.game_screen, "arcane_desk").open()
+    yield ("buyu_hud", a, 3.0)
+    yield ("buyu_masa", c, 1.2)
+    yield (None, s.close_all, 0.5)
+    yield ("buyu_pencere", b, 1.2)
+    yield (None, s.close_all, 0.5)
+
+
+if __name__ == "__main__":
+    T.Shots().run()

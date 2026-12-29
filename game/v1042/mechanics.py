@@ -450,6 +450,8 @@ def trap_chest(g, o, p):
             out[i] = out.get(i, 0) + n
         for i, (it, n) in enumerate(list(out.items())[:12]):
             items[i] = [it, n] + ([ITEMS[it]["durability"]] if ITEMS[it].get("durability") else [])
+        from ..v1043.enchant import chest_gear
+        chest_gear(items, (getattr(g, "depth", 0) or 1) + 1, g.rng, 0.6)
         d["items"], d["loot_done"] = items, True
         g.world.mark_changed(o)
     g.open_chest = o

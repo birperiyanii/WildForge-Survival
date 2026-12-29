@@ -293,7 +293,7 @@ def _yigin(s):
     do("geri", esc, ["PauseMenu"])
     do("topluluk", lambda: gs.panel.btn_community.dispatch("on_release"), ["CommunityPanel", "PauseMenu"])
     do("geri", esc, ["PauseMenu"])
-    do("hayvan", lambda: gs.panel.btn_pets.dispatch("on_release"), ["PetsPanel", "PauseMenu"])
+    do("hayvan", lambda: gs.panel.btn_pets.dispatch("on_release"), ["PetsWindow", "PauseMenu"])
     do("geri", esc, ["PauseMenu"])
     do("hile", lambda: gs.panel._cheats(), ["CheatsPanel", "PauseMenu"])
     do("geri", esc, ["PauseMenu"])
@@ -678,7 +678,7 @@ def _kalinti(s):
 
 @scene("hayvan")
 def _hayvan(s):
-    """Evcil Hayvanlar penceresinin iki düzeni: tek hayvan ve çok hayvan."""
+    """Evcil Hayvanlar penceresinin kareleri: tek hayvan ve çok hayvan."""
     gs = s.game_screen
     from ui.v1043_pets import PetsWindow, PetRelease, PetGear, PetBag, PetName
     from game.entities import Animal, SPECS
@@ -702,23 +702,21 @@ def _hayvan(s):
             q.hunger, q.thirst, q.energy = 80 - (i * 13) % 60, 90 - (i * 7) % 50, 95 - (i * 11) % 70
             g.animals.animals.append(q)
 
-    def op(lay, k=None):
+    def op(k=None):
         gs.close_all43()
         g = gs.game
         f = next((q.uid for q in g.all_pets() if q.kind == k), None)
-        gs.open_panel(PetsWindow(gs, focus=f, layout=lay))
+        gs.open_panel(PetsWindow(gs, focus=f))
     yield (None, lambda: add(["wolf"]), 0.3)
-    for l in ("liste", "kare"):
-        yield (None, lambda l=l: op(l), 1.0)
-        yield ("hayvan_%s_tek" % l, lambda: None, 0.2)
+    yield (None, op, 1.0)
+    yield ("hayvan_tek", lambda: None, 0.2)
     many = [k for k in SPECS if eco(k).get("cmds")]
     yield (None, lambda: add((many * 4)[:29]), 0.5)
-    for l in ("liste", "kare"):
-        yield (None, lambda l=l: op(l, "horse"), 1.0)
-        yield ("hayvan_%s_cok" % l, lambda: None, 0.2)
+    yield (None, lambda: op("horse"), 1.0)
+    yield ("hayvan_cok", lambda: None, 0.2)
 
     def over(c):
-        op("liste", "horse")
+        op("horse")
         gs.open_over(c(gs, gs.panel.sel))
     for c in (PetRelease, PetGear, PetBag, PetName):
         yield (None, lambda c=c: over(c), 1.0)

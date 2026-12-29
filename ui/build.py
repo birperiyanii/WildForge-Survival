@@ -26,6 +26,17 @@ SIZE_SCALE = {"xsmall": 0.65, "small": 0.8, "normal": 1.0, "large": 1.2, "xlarge
 SIZE_ORDER = ("xsmall", "small", "normal", "large", "xlarge")
 
 
+def _remove_name(t):
+    """Kaldırılacak parçanın adı: yapıdan gelen parça kendi adıyla (Eski Köşe Duvar...), köşe parçası Köşe Duvar diye yazılır."""
+    from game.v1043 import ruins43, walls43
+    if t.get("slab43"):
+        return ruins43.WALLS["floor"]
+    it = ruins43.piece_item(t)
+    if it is None and t["kind"] == "wood_wall" and (t.get("data") or {}).get("v") in walls43.CORNERS:
+        it = walls43.CORNER
+    return ITEMS[it or t["kind"]]["name"]
+
+
 class BarButton(ButtonBehavior, Widget):
     """Sağ üstteki kare düğmeler. Gösterim: icon / both / text (Ayarlar > İnşa düğmeleri)."""
     text = StringProperty("")
@@ -374,7 +385,7 @@ class BuildBar(FloatLayout):
             t = g.build_remove_target()
             self.sel_lbl.text = adapt_markup("[color=ff9a88]Kaldırma modu[/color]")
             self.info.text = ("Kaldırılacak: [b]%s[/b] · Vur / Topla ile kaldır (parça iade edilir)" %
-                              ITEMS[t["kind"]]["name"]) if t else "Kaldırmak istediğin yapıya dokun."
+                              _remove_name(t)) if t else "Kaldırmak istediğin yapıya dokun."
             return
         prev = g.build_preview()
         it = b["piece"]

@@ -1072,13 +1072,14 @@ class GameScreen(Screen):
             from ui.v1042_sefer import request as _sf42
             _sf42(self, arg)
             return
-        from ui.panels4 import DialoguePanel, PetsPanel, VillagePanel, TradePanel
+        from ui.panels4 import DialoguePanel, VillagePanel, TradePanel
+        from ui.v1043_pets import PetsWindow
         if kind == "talk" and arg in g.npcs:
             self.open_panel(DialoguePanel(self, g.npcs[arg]))
         elif kind == "trade" and arg in g.npcs:
             self.open_panel(TradePanel(self, g.npcs[arg]))
         elif kind == "pet":
-            self.open_panel(PetsPanel(self, focus=arg))
+            self.open_panel(PetsWindow(self, focus=arg))
         elif kind == "village" and arg in g.vstates:
             self.open_panel(VillagePanel(self, arg))
         elif kind == "crane" and arg in g.world.objects:          # v1.0.0.3.5 vinç
@@ -1165,8 +1166,8 @@ class GameScreen(Screen):
 
     def open_pets(self):
         if self.game is not None and not getattr(self.game, "is_client", False):
-            from ui.panels4 import PetsPanel
-            self.open_panel(PetsPanel(self))
+            from ui.v1043_pets import PetsWindow
+            self.open_panel(PetsWindow(self))
 
     def _mp_ended(self, why):
         """Misafir: Host kapandı ya da bağlantı geri gelmedi. v0.5.1 Host devri: misafir isterse dünyanın

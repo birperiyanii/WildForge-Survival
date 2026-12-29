@@ -409,8 +409,8 @@ class V1038Shots(autoshot.ShotApp):
                 if a is None:
                     return
                 g.make_pet(a)
-                from ui.panels4 import PetsPanel
-                gs.open_panel(PetsPanel(gs))
+                from ui.v1043_pets import PetsWindow
+                gs.open_panel(PetsWindow(gs))
             yield ("pets_panel" + sfx, pet_open, 1.2)
             yield ("pets_release_confirm" + sfx, lambda: gs.panel.btn_release.dispatch("on_release"), 0.8)
             yield ("pets_released" + sfx, lambda: gs.panel.btn_release.dispatch("on_release")

@@ -734,16 +734,6 @@ class ChestGroup(Group):
         return False if dst is not self and self._bad(dst.slot(j)) else None
 
 
-def _pet_groups(self):
-    q = getattr(self, "_packs43", None)
-    if q is None:
-        return ()
-    a, pv, iv = q
-    g = self.game
-    return (TapGroup(self, pv, lambda: a.pet["pack"], lambda i: g.pet_pack_take(a, i)),
-            TapGroup(self, iv, lambda: g.inventory.slots, lambda i: g.pet_pack_give(a, i)))
-
-
 def _sefer_groups(self):
     v = getattr(self, "slots", None)
     if not isinstance(v, dict) or "put" not in v:
@@ -755,14 +745,13 @@ def _sefer_groups(self):
 
 def install():
     """Sürüklemeyi bütün eşya kutulu pencerelere bağlar."""
-    from . import equip38, panels, panels4, v1042_sefer
+    from . import equip38, panels, v1042_sefer, v1043_pets
     VehiclePanel.drag_groups = _vehicle_groups
     panels.ChestPanel = ChestPanel
     ChestPanel.drag_groups = _chest_groups
     E = equip38.EquipmentWindow
     E.drag_groups = lambda self: (EquipGroup(self, list(self.slots.values())),)
-    panels4.PetsPanel.drag_groups = _pet_groups
-    attach(panels4.PetsPanel)
+    v1043_pets.install()
     for n in dir(v1042_sefer):
         c = getattr(v1042_sefer, n)
         if isinstance(c, type) and "do" in c.__dict__ and "build_tab" in c.__dict__:

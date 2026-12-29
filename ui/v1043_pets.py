@@ -1,5 +1,5 @@
-"""1.0.0.4.3 Evcil Hayvanlar penceresi (kullanıcı 2026-12-29 22:47: düzeni yenilensin). Tasarım koordinatlı, ortada, cam temaya
-uygun. İki düzen örneği: "liste" (solda satır satır liste) ve "kare" (solda simge kareleri). İşlevler eskisiyle aynı."""
+"""1.0.0.4.3 Evcil Hayvanlar penceresi (kullanıcı 2026-12-29 22:47 düzeni yenilensin, 23:16 "Kareler ve liste olmalı"): solda
+hayvan kareleri, ortada seçili hayvanın büyük paneli, sağda bakım, komut, yetenek ve eşya düğmeleri. İşlevler eskisiyle aynı."""
 
 from kivy.clock import Clock
 from kivy.graphics import Color, Rectangle
@@ -38,23 +38,20 @@ def fr(g, a, i):
 
 
 class PetCell(ButtonBehavior, Widget):
-    """Listede bir hayvan. row: geniş satır (ad, tür, sağlık çizgisi); değilse kare (simge, altında ad)."""
+    """Bir hayvanın karesi: simge, altında ad ve sağlık çizgisi."""
 
-    def __init__(self, panel, a, row, **kw):
+    def __init__(self, panel, a, **kw):
         super().__init__(size_hint=(None, None), **kw)
-        self.panel, self.a, self.row = panel, a, row
+        self.panel, self.a = panel, a
         self.bg = flat_button("", style="wood", size_hint=(None, None))
         self.bg.disabled = False
         self.bg.on_touch_down = lambda t: False
         self.add_widget(self.bg)
         self.ic = Image(texture=pet_tex(panel.screen.sprites, a), fit_mode="contain", size_hint=(None, None))
         self.add_widget(self.ic)
-        self.nm = Label(bold=True, color=CREAM, halign="left" if row else "center", valign="middle", shorten=True,
+        self.nm = Label(bold=True, color=CREAM, halign="center", valign="middle", shorten=True,
                         shorten_from="right", size_hint=(None, None), outline_width=1, outline_color=(0, 0, 0, 1))
         self.add_widget(self.nm)
-        self.kd = Label(color=SOFT, halign="left", valign="middle", shorten=True, shorten_from="right", size_hint=(None, None))
-        if row:
-            self.add_widget(self.kd)
         with self.canvas.after:
             Color(0, 0, 0, 0.45)
             self._hb = Rectangle()
@@ -65,7 +62,6 @@ class PetCell(ButtonBehavior, Widget):
     def update(self, on):
         g = self.panel.game
         self.nm.text = self.a.pet["name"]
-        self.kd.text = "%s · %s" % (self.a.spec["name"], g.pet_status(self.a).split(" · ")[0])
         n = "ui_btn" if on else "ui_btn_wood"
         self.bg.background_normal = self.bg.background_down = ui_path(n)
         self._f = fr(g, self.a, 0)
@@ -75,19 +71,11 @@ class PetCell(ButtonBehavior, Widget):
         k = self.panel._k
         x, y, w, h = self.x, self.y, self.width, self.height
         self.bg.pos, self.bg.size = self.pos, self.size
-        if self.row:
-            self.ic.pos, self.ic.size = (x + 10 * k, y + 9 * k), (54 * k, h - 18 * k)
-            tx, tw = x + 74 * k, w - 88 * k
-            self.nm.pos, self.nm.size = (tx, y + h - 34 * k), (tw, 26 * k)
-            self.kd.pos, self.kd.size = (tx, y + 19 * k), (tw, 20 * k)
-            self.nm.font_size, self.kd.font_size = 18 * k, 14 * k
-            bx, by, bw, bh = tx, y + 11 * k, tw, 5 * k
-        else:
-            self.ic.pos, self.ic.size = (x + 10 * k, y + 32 * k), (w - 20 * k, h - 40 * k)
-            self.nm.pos, self.nm.size = (x + 4 * k, y + 13 * k), (w - 8 * k, 20 * k)
-            self.nm.font_size = 14.5 * k
-            bx, by, bw, bh = x + 10 * k, y + 8 * k, w - 20 * k, 4 * k
-        self.nm.text_size, self.kd.text_size = self.nm.size, self.kd.size
+        self.ic.pos, self.ic.size = (x + 10 * k, y + 32 * k), (w - 20 * k, h - 40 * k)
+        self.nm.pos, self.nm.size = (x + 4 * k, y + 13 * k), (w - 8 * k, 20 * k)
+        self.nm.font_size = 14.5 * k
+        bx, by, bw, bh = x + 10 * k, y + 8 * k, w - 20 * k, 4 * k
+        self.nm.text_size = self.nm.size
         self._hb.pos, self._hb.size = (bx, by), (bw, bh)
         self._hp.pos, self._hp.size = (bx, by), (bw * getattr(self, "_f", 1.0), bh)
 
@@ -96,58 +84,43 @@ class PetCell(ButtonBehavior, Widget):
 
 
 class PetsWindow(DesignPanel):
-    DW, DH = 1240.0, 690.0
-    LAYOUT = "liste"
+    DW, DH = 1340.0, 690.0
+    COLS = 4
 
-    def __init__(self, screen, focus=None, layout=None, **kw):
+    def __init__(self, screen, focus=None, **kw):
         super().__init__(screen, **kw)
-        self.lay = layout or self.LAYOUT
         g = self.game
         pets = g.all_pets()
         self.sel = next((a for a in pets if a.uid == focus), pets[0] if pets else None)
-        L = self.lay == "liste"
-        self.put(Label(text="Evcil Hayvanlar", bold=True, color=GOLD_TXT, halign="center", valign="middle"), (300, 10, 640, 44), 27)
-        self.close_at(1182, 10)
-        self.n_lbl = self.put(Label(text="", color=SOFT, halign="left", valign="middle"), (28, 14, 260, 36), 17)
+        self.put(Label(text="Evcil Hayvanlar", bold=True, color=GOLD_TXT, halign="center", valign="middle"), (350, 10, 640, 44), 27)
+        self.close_at(1282, 10)
+        self.n_lbl = self.put(Label(text="", color=SOFT, halign="left", valign="middle"), (28, 14, 300, 36), 17)
         from .pause import Box
-        # sol: liste
-        lw = 316 if L else 452
+        # sol: kareler
+        lw = 448
         self.put(Box("ui_panel_dark", border=12, disp=9), (20, 60, lw, 610))
         self.sv = self.put(ScrollView(do_scroll_x=False, bar_width=dp(4)), (30, 70, lw - 20, 590))
-        self.grid = GridLayout(cols=1 if L else 4, size_hint_y=None)
+        self.grid = GridLayout(cols=self.COLS, size_hint_y=None)
         self.grid.bind(minimum_height=self.grid.setter("height"))
         self.sv.add_widget(self.grid)
-        self.cw, self.ch = (lw - 28, 72) if L else ((lw - 20 - 3 * 7) / 4.0 - 1.5, 104)
+        self.cw, self.ch = (lw - 20 - (self.COLS - 1) * 7) / float(self.COLS) - 1.5, 112
         self.cells = []
-        self.empty = self.put(Label(text="", markup=True, color=CREAM, halign="center", valign="middle"), (380, 120, 820, 420), 19)
-        # hayvanın kartı
+        self.empty = self.put(Label(text="", markup=True, color=CREAM, halign="center", valign="middle"), (500, 120, 800, 420), 19)
+        # orta: hayvanın paneli
         T = lambda r, fs, col=CREAM, al="left", va="middle", **k: self.put(Label(text="", color=col, halign=al, valign=va, markup=True, **k), r, fs)
-        self.card = []
         n0 = len(self.items)
-        if L:
-            x, w = 346, 380
-            self.put(Box("ui_panel_dark", border=12, disp=9), (x, 60, w, 610))
-            self.ic = self.put(Image(fit_mode="contain"), (x + 95, 72, 190, 150))
-            self.nm = T((x + 14, 224, w - 28, 38), 27, GOLD_TXT, "center", bold=True)
-            self.kd = T((x + 14, 262, w - 28, 26), 17, SOFT, "center")
-            self.st = T((x + 14, 288, w - 28, 26), 17, CREAM, "center")
-            self.bars = [self._bar(i, x + 22, 326 + i * 32, 92, 240) for i in range(5)]
-            self.tr = T((x + 18, 492, w - 36, 92), 15.5, CREAM, "center", "top")
-            self.b_name = self.btn("Yeniden Adlandır", (x + 18, 612, 168, 44), self._rename, fs=16)
-            self.b_rel = self.btn("Sahiplikten Çık", (x + 194, 612, 168, 44), self._ask_release, "red", 16)
-            self.ax, self.aw = 738, 482
-        else:
-            x, w = 484, 736
-            self.put(Box("ui_panel_dark", border=12, disp=9), (x, 60, w, 236))
-            self.ic = self.put(Image(fit_mode="contain"), (x + 14, 74, 200, 160))
-            self.b_name = self.btn("Yeniden Adlandır", (x + 24, 242, 180, 42), self._rename, fs=16)
-            self.nm = T((x + 230, 68, 490, 38), 27, GOLD_TXT, bold=True)
-            self.kd = T((x + 230, 106, 490, 24), 17, SOFT)
-            self.st = T((x + 230, 130, 490, 24), 17)
-            self.bars = [self._bar(i, x + 230 + (i % 2) * 248, 162 + (i // 2) * 30, 72, 160) for i in range(5)]
-            self.tr = T((x + 230, 250, 490, 40), 14.5, SOFT, "left", "top")
-            self.b_rel = self.btn("Sahiplikten Çık", (x + w - 190, 626, 180, 42), self._ask_release, "red", 16)
-            self.ax, self.aw = 484, 736
+        x, w = 478, 372
+        self.put(Box("ui_panel_dark", border=12, disp=9), (x, 60, w, 610))
+        self.ic = self.put(Image(fit_mode="contain"), (x + 91, 72, 190, 150))
+        self.nm = T((x + 14, 224, w - 28, 38), 27, GOLD_TXT, "center", bold=True)
+        self.kd = T((x + 14, 262, w - 28, 26), 17, SOFT, "center")
+        self.st = T((x + 14, 288, w - 28, 26), 17, CREAM, "center")
+        self.bars = [self._bar(i, x + 18, 326 + i * 32, 92, 236) for i in range(5)]
+        self.tr = T((x + 16, 492, w - 32, 106), 15.5, CREAM, "center", "top")
+        self.b_name = self.btn("Yeniden Adlandır", (x + 14, 612, 168, 46), self._rename, fs=16)
+        self.b_rel = self.btn("Sahiplikten Çık", (x + 190, 612, 168, 46), self._ask_release, "red", 16)
+        # sağ: düğmeler
+        self.ax, self.aw = 862, 458
         self.fixed = [q[0] for q in self.items[n0:]]
         self.dyn = []
         self._build_list()
@@ -163,7 +136,7 @@ class PetsWindow(DesignPanel):
 
     def _build_list(self):
         self.grid.clear_widgets()
-        self.cells = [PetCell(self, a, self.lay == "liste") for a in self.game.all_pets()]
+        self.cells = [PetCell(self, a) for a in self.game.all_pets()]
         for c in self.cells:
             self.grid.add_widget(c)
         self._fit()
@@ -178,7 +151,7 @@ class PetsWindow(DesignPanel):
     def _head(self, text, y):
         self.dyn.append(self.put(Label(text=text, bold=True, color=GOLD_TXT, halign="left", valign="middle"), (self.ax + 4, y, 300, 26), 18))
 
-    def _row(self, bs, y, cols, h=46, gap=8):
+    def _row(self, bs, y, cols, h=50, gap=8):
         """[(yazı, işlev, renk)] → düğmeler; dönüş: sıradaki y."""
         w = (self.aw - (cols - 1) * gap) / float(cols)
         for i, (t, fn, style) in enumerate(bs):
@@ -210,19 +183,11 @@ class PetsWindow(DesignPanel):
         gear = [("Aksesuar (%d)" % len(a.pet.get("gear", {})), self._gear, "wood"), ("Ev burası", act(g.pet_set_home, a), "wood")]
         if e["pack"]:
             gear.insert(0, ("Çanta (%d)" % e["pack"], self._bag, "wood"))
-        L = self.lay == "liste"
-        cols = 3 if L else 5
-        y = 62 if L else 304
+        y = 60
         for nm, bs in (("Bakım", care), ("Komutlar", cmds), ("Yetenekler", abil), ("Eşya ve yuva", gear)):
-            if not bs:
-                continue
-            if not L and nm == "Eşya ve yuva" and abil:
-                continue
-            if not L and nm == "Yetenekler":
-                nm, bs = "Yetenek, eşya ve yuva", abil + gear
-            self._head(nm, y)
-            y = self._row(bs, y + 28, cols, 46 if L else 40) + (6 if L else 0)
-        self.items.sort(key=lambda q: q[0] is self.b_rel)
+            if bs:
+                self._head(nm, y)
+                y = self._row(bs, y + 28, 3) + 6
         self._fit()
 
     # ------------------------------------------------------------------ içerik

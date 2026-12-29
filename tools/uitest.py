@@ -3151,7 +3151,7 @@ class Tester(main.WildForgeApp):
         yield from self.T(gs.btn_pets)
         yield 0.8
         pp = modal()
-        self.ok("Evcil hayvan tuşu > yönetim penceresi", pp is not None and pp.__class__.__name__ == "PetsPanel")
+        self.ok("Evcil hayvan tuşu > yönetim penceresi", pp is not None and pp.__class__.__name__ == "PetsWindow")
         if pp is not None:
             pp._select(rab)
             yield 0.3
@@ -3250,7 +3250,7 @@ class Tester(main.WildForgeApp):
         yield from self.T(gs.btn_act)
         yield 0.7
         pp = modal()
-        self.ok("Evcil hayvana eylem tuşu > pencere", pp is not None and pp.__class__.__name__ == "PetsPanel"
+        self.ok("Evcil hayvana eylem tuşu > pencere", pp is not None and pp.__class__.__name__ == "PetsWindow"
                 and pp.sel is rab)
         yield from close_modal()
         yield 0.5
@@ -3271,7 +3271,7 @@ class Tester(main.WildForgeApp):
         if pm is not None:
             yield from self.T(find(pm, text="Evcil Hayvanlar") or find(pm, text="Hayvanlar"))   # 3.7: kısa ad
             yield 0.9
-            self.ok("Duraklat > Evcil Hayvanlar", modal() is not None and modal().__class__.__name__ == "PetsPanel")
+            self.ok("Duraklat > Evcil Hayvanlar", modal() is not None and modal().__class__.__name__ == "PetsWindow")
             yield from close_modal()
             yield 0.5
         self.ok("v0.4.0 pencereleri kapandı", modal() is None and gs.panel is None)
@@ -3845,7 +3845,7 @@ class Tester(main.WildForgeApp):
         gs.open_pets()
         yield 0.8
         pm = modal()
-        self.ok("v1.0.0 Evcil Hayvanlar penceresi", pm is not None and pm.__class__.__name__ == "PetsPanel")
+        self.ok("v1.0.0 Evcil Hayvanlar penceresi", pm is not None and pm.__class__.__name__ == "PetsWindow")
         if pm is not None:
             pm._select(a)
             yield 0.4

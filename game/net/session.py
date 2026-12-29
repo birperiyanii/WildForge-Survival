@@ -1206,7 +1206,7 @@ class HostSession(AdminHost):
             self._last_inv = None
             return
         with g.acting(a):
-            if not self._near(chest, 3.5):
+            if not self._near(chest, 4.5 if chest["kind"] in ("minecart", "cargo_wagon") else 3.5):
                 return
             inv = g.inventory
             cinv = g.chest_inventory(chest)
@@ -1291,7 +1291,8 @@ class HostSession(AdminHost):
             me["ui"] = ui
         # dünya geneli
         px, py = p.x, p.y
-        rx, ry = VIEW_W * TILE, VIEW_H * TILE
+        vw, vh = getattr(self.guest, "view43", None) or (VIEW_W, VIEW_H)         # 1.0.0.4.3: misafirin görüş alanı
+        rx, ry = vw * TILE, vh * TILE
         an = [anim_row(x) for x in g.animals.animals if x.alive and abs(x.x - px) < rx and abs(x.y - py) < ry]
         dr = [[i, d["item"], d["n"], round(d["x"], 1), round(d["y"], 1)] for i, d in enumerate(g.world.drops)
               if abs(d["x"] - px) < rx and abs(d["y"] - py) < ry][:80]
@@ -1328,8 +1329,9 @@ class HostSession(AdminHost):
         p = self.guest.state["player"]
         ptx, pty = int(p.x // TILE), int(p.y // TILE)
         put = {}
-        cx0, cx1 = (ptx - VIEW_W) >> 4, (ptx + VIEW_W) >> 4
-        cy0, cy1 = (pty - VIEW_H) >> 4, (pty + VIEW_H) >> 4
+        vw, vh = getattr(self.guest, "view43", None) or (VIEW_W, VIEW_H)
+        cx0, cx1 = (ptx - vw) >> 4, (ptx + vw) >> 4
+        cy0, cy1 = (pty - vh) >> 4, (pty + vh) >> 4
         layer = getattr(g, "depth", 0)
         for cy in range(cy0, cy1 + 1):
             for cx in range(cx0, cx1 + 1):

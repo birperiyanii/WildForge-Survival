@@ -19,13 +19,13 @@ from ui.theme import HUD_CREAM as CREAM, IconButton, outline_rect   # HUD yazıl
 
 # v1.0.0.3.6: Kullan/Savun/Kaçın düğmeleri yok (tek eylem düğmesi), Günlük duraklatma menüsünde
 EDITABLE = ("joy", "act", "hotbar", "msg", "pause",
-            "minimap", "coords", "mp", "clock", "chat", "pets", "creative", "buildbar", "cond")
+            "minimap", "coords", "mp", "clock", "chat", "pets", "creative", "buildbar", "cond", "bossbar")
 EDIT_NAMES = {"joy": "Hareket", "act": "Vur / Topla", "use": "Kullan", "block": "Savun", "dodge": "Kaçın",
               "build": "İnşa Et", "bag": "Çanta", "hotbar": "Hızlı erişim + Çanta", "msg": "Mesaj kutusu",
               "equip": "Ekipman", "journal": "Günlük", "pause": "Duraklat", "minimap": "Mini harita",
               "coords": "Koordinatlar", "mp": "Çok oyunculu", "clock": "Gün / saat / biyom", "chat": "Sohbet",
               "pets": "Evcil hayvanlar", "stats": "Göstergeler", "creative": "Yaratıcı menü",
-              "buildbar": "İnşa çubuğu", "cond": "Sağlık durumu", "target": "Hedef bilgisi",
+              "buildbar": "İnşa çubuğu", "cond": "Sağlık durumu", "bossbar": "Boss can barı", "target": "Hedef bilgisi",
               "quest": "Köy görevleri", "run": "Koş"}
 HIDEABLE = ("msg", "pause", "minimap", "coords", "mp", "clock", "chat", "pets", "creative",
             "hotbar", "act", "stats", "cond", "target", "quest",
@@ -35,7 +35,7 @@ BASE_SIZE = {"joy": 0.34, "act": 0.27, "use": 0.185, "block": 0.155, "dodge": 0.
 BOX_SIZE = {"msg": (0.95, 0.14), "equip": (0.25, 0.085), "journal": (0.25, 0.085), "pause": (0.085, 0.085),
             "minimap": (0.3, 0.3), "coords": (0.27, 0.058), "mp": (0.5, 0.075), "clock": (0.34, 0.105),
             "chat": (0.1, 0.1), "pets": (0.1, 0.1), "creative": (0.1, 0.1),
-            "cond": (0.26, 0.04875),
+            "cond": (0.26, 0.04875), "bossbar": (0.57, 0.142),      # 1.0.0.4.3: boss barı taşınır ve boyutlanır
             "target": (0.9, 0.05), "quest": (0.46, 0.068)}     # v1.0.0.3.8 (cihaz notu): ortadaki hedef yazısı taşınır, boyutlanır, gizlenir   # v1.0.0.3.7: sağlık durumu düğmesi göstergelerden ayrı   # (genişlik, yükseklik), yükseklik biriminde
 HOTBAR_N = 9
 
@@ -92,6 +92,7 @@ def default_layout(W, H, left=False):
     put("clock", W - m - mm - 0.012 * h - cw / 2, H - m - bh - 0.012 * h - ch / 2)
     put("mp", m + BOX_SIZE["mp"][0] * h / 2, H - 0.43 * h)
     put("msg", W / 2, 0.66 * h)
+    put("bossbar", W * 0.46, 0.807 * h)
     put("pets", m + 0.065 * h, H - 0.545 * h)
     put("creative", x - 0.17 * h, H - m - 0.05 * h)     # üst sırada, sohbet düğmesinin solunda
     from ui.build import bar_base                       # v1.0.0: inşa çubuğu düzenlenebilir (yer + boyut)

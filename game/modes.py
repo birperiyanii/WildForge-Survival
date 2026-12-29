@@ -432,7 +432,8 @@ def rules_for(mode, overrides=None):
     r["weather_mult"] = {"low": 0.5, "high": 1.6}.get(o.get("weather_freq"), 1.0)
     r["seasons"] = o.get("seasons") != "off"
     from .seasons import SEASON_DAYS                                   # v1.0.0 başlangıç mevsimi
-    r["season_offset"] = SEASON_DAYS * {"summer": 1, "autumn": 2, "winter": 3}.get(o.get("start_season"), 0)
+    r["season_offset"] = SEASON_DAYS * {"summer": 1, "autumn": 2, "winter": 3}.get(o.get("start_season"), 0) + \
+        int(o.get("season_shift", 0) or 0)                             # 1.0.0.4.3: kayıtlı dünyada değiştirilen mevsim
     r["tame_mult"] = {"slow": 0.6, "fast": 1.7}.get(o.get("tame_speed"), 1.0)
     r["day_cycle"] = o.get("day_cycle") != "off"
     r["time_speed"] = {"slow": 0.6, "fast": 1.6}.get(o.get("time_speed"), 1.0)
@@ -525,7 +526,42 @@ def mode_change_policy(old, new):
 
 # 1.0.0.4.3 (kullanıcı, 2026-12-29 01:06): kayıtlı dünyada da bütün oynanış ayarları değişir; önce o dünyada hileler
 # açılır (dünya hilesiz oluşturulmuş olsa bile). Dünyanın üretimini ya da yalnız ilk anını belirleyenler START_ONLY.
-START_ONLY = ("resources", "start_kit", "start_coins", "start_time", "start_season", "map_reveal")
+# 2026-12-29 21:10 (kullanıcı): yalnız Başlangıç seti ve Kaynaklar listede olmaz; sikke, saat, mevsim ve harita listede
+# durur ve oyuncu değiştirdiyse kaydedince hemen uygulanır (WorldStore.update → apply_now).
+START_ONLY = ("resources", "start_kit")
+NOW_KEYS = ("start_coins", "start_time", "start_season", "map_reveal")
+NOW_NAMES = {"start_coins": "Sikke ekle", "start_time": "Saat", "start_season": "Mevsim", "map_reveal": "Harita"}
+SEASON_IDX = {"spring": 0, "summer": 1, "autumn": 2, "winter": 3}
+
+
+REVEAL_R = {"near": 4, "wide": 10}
+
+
+def season_now(world):
+    """Kayıtlı dünyanın bugünkü mevsimi (dünya özeti: day, options)."""
+    from .seasons import season_of_day
+    o = world.get("options") or {}
+    off = rules_for(world.get("mode", "infinite"), o).get("season_offset", 0)
+    return season_of_day((int(world.get("day", 1)) if o.get("seasons") != "off" else 1) + off)
+
+
+def apply_now(data, changed):
+    """Kayıtlı dünyada değiştirilen "hemen uygulanan" ayarları kayda işler (sikke ve harita oyuna girince:
+    deliver_due)."""
+    o = data["options"]
+    if changed.get("start_time") in START_TIMES:
+        data["time"] = START_TIMES[changed["start_time"]]
+    if changed.get("start_coins"):
+        o["coins_due"] = int(o.get("coins_due", 0) or 0) + int(changed["start_coins"])
+    if changed.get("start_season") in SEASON_IDX:
+        from .seasons import SEASON_DAYS
+        base = SEASON_DAYS * SEASON_IDX.get(o.get("start_season"), 0)
+        day = int(data.get("day", 1)) if o.get("seasons") != "off" else 1
+        want = SEASON_DAYS * SEASON_IDX[changed["start_season"]]
+        o["season_shift"] = (want - (day - 1) - base) % (SEASON_DAYS * 4)        # o mevsimin ilk günü
+    if changed.get("map_reveal") in REVEAL_R:
+        o["reveal_due"] = REVEAL_R[changed["map_reveal"]]
+    o["start_coins"] = 0
 
 
 def edit_keys_for_world(mode):

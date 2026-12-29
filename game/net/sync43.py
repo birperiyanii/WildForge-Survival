@@ -56,6 +56,11 @@ def state_for(g, sess, a, last, put, out):
             put("x43" + k, v)
 
 
+def allowed(g, perm):
+    """Host bu izni misafire açmış mı (Host'un kendisi ve tek oyunculu için her zaman evet)."""
+    return g._cur_actor is g.host_actor or bool(g.__dict__.get("_perms43", {}).get(perm, True))
+
+
 def host_rpc(g, sess, name, conv):
     if len(conv[1]) > MAX:
         return
@@ -63,6 +68,7 @@ def host_rpc(g, sess, name, conv):
         args = json.loads(conv[1])
     except ValueError:
         return
+    g._perms43 = sess.perms
     try:
         run(g, conv[0], args)
     except (TypeError, ValueError, KeyError, IndexError, AttributeError):       # bozuk istek oyunu düşürmez
@@ -85,3 +91,14 @@ def install(Game):
     def do43(self, name, *a):
         return run(self, name, list(a))
     Game.do43 = do43
+
+
+@command("view43")
+def _view43(g, w, h):
+    """Misafirin ekranına sığan yarı alan (karo): Host o genişlikte dünya ve canlı gönderir."""
+    from .. import config as C
+    w, h = max(30, min(64, int(w))), max(20, min(40, int(h)))
+    g._cur_actor.view43 = (w, h)
+    C.GUEST_LOAD_R = max(getattr(C, "GUEST_LOAD_R", 0), (max(w, h) + 15) // 16)
+    C.CHUNK_LOAD_R = max(C.CHUNK_LOAD_R, C.GUEST_LOAD_R)
+    C.CHUNK_KEEP_R = C.CHUNK_LOAD_R + 1

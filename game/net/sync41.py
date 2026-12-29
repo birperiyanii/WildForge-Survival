@@ -138,7 +138,7 @@ def host_rpc(g, sess, name, conv):
     a = sess.guest
     if name.startswith("cargo_"):
         o = g.world.objects.get(conv[0])
-        if o is None or o["kind"] not in ("cargo_platform", "cargo_wagon") or not sess._near(o, 3.5) or \
+        if o is None or o["kind"] not in ("cargo_platform", "cargo_wagon", "minecart") or not sess._near(o, 4.5) or \
                 not sess.perms["chest"]:
             return
         if name == "cargo_load":

@@ -139,7 +139,7 @@ class GameScreen(Screen):
         # boss çubuğu
         self.boss_bar = BoxLayout(orientation="vertical", size_hint=(None, None), opacity=0)
         self.boss_lbl = Label(text="", font_size=sp(14), bold=True, markup=True, outline_width=2,
-                              outline_color=(0, 0, 0, 1), size_hint_y=None, height=dp(20))
+                              outline_color=(0, 0, 0, 1), size_hint_y=None, height=dp(18))
         self.boss_bar.add_widget(self.boss_lbl)
         from ui.v1043_hp import BossBar
         self.boss_hp = BossBar()                       # 1.0.0.4.3: her boss'un kendi çubuğu
@@ -191,7 +191,7 @@ class GameScreen(Screen):
                          "pause": self.btn_pause, "minimap": self.minimap, "coords": self.coord_plate,
                          "mp": self.mp_plate, "clock": self.clock_plate, "chat": self.btn_chat,
                          "pets": self.btn_pets, "creative": self.btn_creative, "buildbar": self.build_ghost,
-                         "cond": self.cond_btn}
+                         "cond": self.cond_btn, "bossbar": self.boss_bar}
         for k in ("act", "use", "block", "dodge", "run", "hotbar"):
             root.add_widget(self.controls[k])
         self.hint = Label(text="", font_size=sp(12), size_hint=(None, None), size=(dp(460), dp(20)),
@@ -265,9 +265,6 @@ class GameScreen(Screen):
         st_h = 0.306 * H * STAT_K
         self.stats.size = (0.52 * H * STAT_K, st_h)
         self.stats.pos = (m, H - m - st_h)
-        bh = min(W * 0.32 / 5.0, H * 0.13)             # çerçeve oranı 160×32
-        self.boss_bar.size = (W * 0.32, bh + dp(20))
-        self.boss_bar.pos = (W * 0.3, H * 0.74)              # sağdaki tarih kutusuna değmez
         self.fps_lbl.pos = (W / 2 - dp(40), H - dp(20))
         self.apply_layout(self.layout)
 
@@ -346,6 +343,20 @@ class GameScreen(Screen):
                 self.hint.center_x = w.center_x
                 self.hint.y = w.top + dp(6) + max(dp(7), 0.017 * self.height)      # 1.0.0.4.3: büyü XP çubuğunun üstünde
                 show(k, w)
+                continue
+            if k == "bossbar":                              # 1.0.0.4.3 (kullanıcı): boss can barının yeri ve boyutu
+                bw, bh = BOX_SIZE[k]
+                w.size = (bw * H * sc * ui, bh * H * sc * ui)
+                self.boss_lbl.height = w.height * 0.2
+                self.boss_lbl.font_size = w.height * 0.19
+                w.center = (cx * W, cy * H)
+                self._clamp(w, W, H)
+                if self.edit is not None:                   # düzenleyicide örnek bar görünür
+                    w.opacity = 1
+                    self.boss_lbl.text = "Boss can barı"
+                    self.boss_hp.show(self.app.sprites, "stone_golem", 0.7)
+                else:
+                    w.opacity = 0
                 continue
             if k == "buildbar":                             # v1.0.0: inşa çubuğunun yeri ve boyutu
                 from ui.build import bar_rect
@@ -541,7 +552,8 @@ class GameScreen(Screen):
         if self.game is not None:
             self.game.beta_magnet = "magnet" in beta
         r = max(1, min(5, int(s.get("chunk_radius", 2))))          # v0.5.1 chunk mesafesi
-        C.CHUNK_LOAD_R, C.CHUNK_KEEP_R = r, r + 1
+        C.BASE_LOAD_R = r
+        self.view.sync_load_radius()
         if getattr(self, "_ev", None) is not None and self.app.sm.current == "game":
             self._ev.cancel()
             self._ev = Clock.schedule_interval(self.tick, self.tick_interval())
@@ -754,6 +766,9 @@ class GameScreen(Screen):
         from ui.v1037_vehicles import open_vehicle_panel
         if self.game is not None and open_vehicle_panel(self):
             return
+        if self.game is not None and getattr(self.game, "ride", None):      # 1.0.0.4.3: Maden Arabası ve Yük Vagonu
+            self.game.do43("ride_box", -1)
+            return
         self.open_panel(InventoryPanel(self))
 
     def _cond_tap(self):
@@ -904,7 +919,7 @@ class GameScreen(Screen):
                     self.open_panel(DeathPanel(self))
             elif g.open_campfire is not None:
                 self.open_panel(CampfirePanel(self, g.open_campfire))
-            elif g.open_chest is not None and g.open_chest["kind"] in ("cargo_platform", "cargo_wagon"):
+            elif g.open_chest is not None and g.open_chest["kind"] in ("cargo_platform", "cargo_wagon", "minecart"):
                 from ui.v1041_cargo import CargoPanel            # 1.0.0.4.1 yük platformu ve vagonu
                 self.open_panel(CargoPanel(self, g.open_chest))
             elif g.open_chest is not None:
@@ -1189,12 +1204,16 @@ class GameScreen(Screen):
                 label = "Çek!" if g.fishing.get("state") == "bite" else "Oltayı Çek"
             elif getattr(g, "boat", None) is not None:
                 label = "Karaya İn"
+            elif getattr(g, "ride", None):               # 1.0.0.4.3: Maden Arabası ve Yük Vagonu
+                label = "İn"
+                if self.btn_act.icon != "hand":
+                    self.btn_act.icon = "hand"
             elif g.front_farmland() is not None and g.front_farmland()["data"].get("crop"):
                 label = "Hasat"
             else:
                 ob = g.find_target_object()
                 k_ = ob["kind"] if ob else None
-                lb = {"dig_site": "Kaz", "raft": "Bin", "boat": "Bin", "camp_flag": "Kampı Topla",
+                lb = {"dig_site": "Kaz", "raft": "Bin", "boat": "Bin", "minecart": "Bin", "cargo_wagon": "Bin", "camp_flag": "Kampı Topla",
                       "tent": "Uyu", "bedroll": "Uyu", "display_case": "Al", "display_shelf": "Al",
                       "aquarium": "Al", "pedestal": "Al"}.get(k_)
                 if lb and not (lb == "Al" and not ob["data"].get("item")):
@@ -1297,10 +1316,11 @@ class GameScreen(Screen):
         if boss:
             from game.bosses import BOSSES
             self.boss_bar.opacity = 1
-            self.boss_lbl.text = "%s  [size=12sp]%d. aşama[/size]" % (BOSSES[boss.bid]["name"], boss.phase + 1)
+            self.boss_lbl.text = "%s  [size=%d]%d. aşama[/size]" % (
+                BOSSES[boss.bid]["name"], self.boss_lbl.font_size * 0.8, boss.phase + 1)
             self.boss_hp.show(self.app.sprites, boss.bid, max(0, boss.hp) / float(boss.max_hp or 1))
         else:
-            self.boss_bar.opacity = 0
+            self.boss_bar.opacity = 1 if self.edit is not None else 0
         if g.depth > 0:
             from game.biomes import GAS_FLOOR
             if g.world.tile_at(int(g.player.x // 32), int(g.player.y // 32)) == GAS_FLOOR:

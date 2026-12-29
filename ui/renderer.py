@@ -245,10 +245,31 @@ class WorldView(Widget):
         self.zoom = max(0.5, round(z * PS) / PS)
         self.chunk_tex = {} if getattr(self, "_last_zoom", None) not in (None, self.zoom) else self.chunk_tex
         self._last_zoom = self.zoom
+        self.sync_load_radius()
         self.bg.size = self.size
         self.bright_rect.size = self.size
         self.dark_rect.size = self.size
         self.flash_rect.size = self.size
+
+    def view_tiles(self):
+        """Ekrana sığan yarı genişlik ve yükseklik (karo)."""
+        return int(self.width / self.zoom / TILE / 2.0) + 2, int(self.height / self.zoom / TILE / 2.0) + 3
+
+    def sync_load_radius(self):
+        """1.0.0.4.3: görüş alanı 3x'e kadar açılır; ekranda görünen bütün bölüm yüklü tutulur. Misafir, gördüğü
+        genişliği Host'a bildirir."""
+        from game import config as C
+        if self.width < 200:
+            return
+        w, h = self.view_tiles()
+        need = (max(w, h) + 15) // 16
+        base = getattr(C, "BASE_LOAD_R", 2)
+        C.CHUNK_LOAD_R = max(base, need, getattr(C, "GUEST_LOAD_R", 0))
+        C.CHUNK_KEEP_R = C.CHUNK_LOAD_R + 1
+        g = getattr(self, "game", None)
+        if g is not None and getattr(g, "is_client", False) and self.__dict__.get("_sent_view") != (id(g), w, h):
+            self._sent_view = (id(g), w, h)
+            g.do43("view43", w, h)
 
     show_weather = True          # v1.0.0.3.4 Erişilebilirlik: hava durumunu gizle
     show_effects = True          # v1.0.0.3.4 Erişilebilirlik: oyun içi efektler (parçacık, kare efektleri)
@@ -343,7 +364,7 @@ class WorldView(Widget):
         fp = self.floor_pool
         fp.begin()
         drawables = []   # (sıralama y'si, çizim fonksiyonu argümanları)
-        liquid_fx = self.quality != "low"
+        liquid_fx = self.quality != "low" and vw < 1900          # uzak görüşte sıvı ayrıntısı kapanır (telefon akıcılığı)
         from game.liquids import LIQUID_TILES as _LQ
         from game.biomes import GAS_FLOOR as _GAS, RUBBLE as _RUB
         gas_tiles = []
@@ -441,7 +462,8 @@ class WorldView(Widget):
             elif kind == 4:
                 self._draw_player(op, ent, remote=True)
                 if getattr(ent, "cart", None):                      # 1.0.0.4.1: öteki oyuncu maden arabasında
-                    self._put(op, sp.tex["minecart"], ent.x, ent.y - 14)
+                    co = w.objects.get(ent.cart)
+                    self._put(op, self._ride_tex(co), ent.x, ent.y - 14)
             elif kind == 5:
                 self._draw_npc(op, ent)
             elif kind == 7:
@@ -459,7 +481,7 @@ class WorldView(Widget):
             else:
                 self._draw_player(op, ent)
                 if riding:      # araba önde: oyuncu içinde oturuyor gibi
-                    self._put(op, sp.tex["minecart"], ent.x, ent.y - 14)
+                    self._put(op, self._ride_tex(w.objects.get(riding)), ent.x, ent.y - 14)
         self._draw_caravans(op)                                  # v1.0.0.3.7 kervanlar
         from .v1042_sites import draw_over as _dov42, draw_prism as _dpr42
         _dov42(self, op, tx0, tx1, ty0, ty1)
@@ -831,6 +853,12 @@ class WorldView(Widget):
         ys = [c[1] for c in foot]
         self._put(pool, tex, (min(xs) + max(xs) + 1) / 2.0 * TILE, min(ys) * TILE + 2,
                   (0.5, 1, 0.5, 0.6) if ok else (1, 0.45, 0.45, 0.6))
+
+    def _ride_tex(self, obj):
+        """1.0.0.4.3: binilen Maden Arabası ya da Yük Vagonu."""
+        if obj is not None and obj["kind"] == "cargo_wagon":
+            return self.sprites.obj_texture(obj)
+        return self.sprites.tex["minecart"]
 
     def _draw_caravans(self, pool):
         g = self.game

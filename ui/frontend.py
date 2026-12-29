@@ -1142,7 +1142,7 @@ class OptionsPanel(SidePanel):
                 qbtns[q] = b
             add(setting_row("Görüntü kalitesi", row, "quality"))
             add(self._slider("Parlaklık", "brightness", 0.6, 1.4, "sun", fmt=lambda v: "%%%d" % (v * 100)))
-            add(self._slider("Görüş alanı (FOV)", "fov", 0.75, 1.5, "fov", fmt=lambda v: "%.2fx" % v))
+            add(self._slider("Görüş alanı (FOV)", "fov", 0.75, 3.0, "fov", fmt=lambda v: "%.2fx" % v))
             # v1.0.0.3.8 (cihaz testi hatası 9): FPS sınırı, chunk mesafesi ve FPS göstergesi yalnız Performans'ta
             add(self._toggle("Oyun içi efektler", "effects", "sparkle2"))
             add(self._toggle("Hava durumunu göster", "show_weather", "cloud"))

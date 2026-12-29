@@ -48,6 +48,59 @@ def _edit(s):
     yield (None, s.close_all, 0.5)
 
 
+@scene("duzen")
+def _lay(s):                                    # fovscene
+    yield (None, lambda: s.world("infinite", seed=12345), 1.5)
+    yield (None, lambda: s.set_setting("fov", 3.0), 5.0)
+    yield ("fov3", lambda: None, 0.5)
+    yield (None, lambda: s.set_setting("fov", 1.0), 1.0)
+    yield ("duzen_boss", lambda: s.game_screen.edit_layout(), 1.0)
+
+
+@scene("vagon")
+def _vagon(s):
+    def a():
+        from game import biomes as B
+        g = s.world("infinite", seed=12345)
+        w, p = g.world, g.player
+        tx, ty = int(p.x // 32) - 3, int(p.y // 32)
+        for y in range(ty - 3, ty + 4):
+            for x in range(tx - 3, tx + 12):
+                o = w.obj_at(x, y)
+                if o:
+                    w.remove_object(o)
+        for i in range(9):
+            w.set_tile(tx + i, ty, B.GRASS)
+            w.place("rail", tx + i, ty)
+        for i in range(2):
+            v = w.place("cargo_wagon", tx + i, ty)
+            v["data"]["items"][:3] = [["iron_ore", 20], ["stone", 64], ["coal", 30]]
+        c = w.place("minecart", tx + 2, ty)
+        c["data"]["items"][:2] = [["iron_ore", 40], ["amethyst", 5]]
+        g.start_ride(c)
+        for i in range(14):
+            g._update_ride(0.05, 1, 0)
+    yield (None, a, 2.0)
+    yield ("vagon_binis", lambda: None, 0.3)
+    yield ("vagon_pencere", lambda: s.game_screen._open_bag(), 1.2)
+
+
+@scene("cikis")
+def _cikis(s):
+    def a():
+        from game.v1043 import travel43 as T
+        g = s.world("infinite", seed=12345)
+        pts = T.portals_in(g.surface, 0, -200, -200, 200, 200)
+        g.change_depth(1, *pts[0])
+        q = pts[4]
+        g.player.x, g.player.y = (q[0] + 1.5) * 32, (q[1] + .5) * 32
+        g.world.ensure_chunks(g.player.x, g.player.y, 2, 3, 99)
+        T.link_exits(g, 9)
+        g._scan_markers()
+    yield (None, a, 2.0)
+    yield ("cikis", lambda: None, 0.3)
+
+
 @scene("can")
 def _hp(s):
     st = {}

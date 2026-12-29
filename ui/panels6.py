@@ -46,7 +46,7 @@ class WoodModal(ModalView):
         self.add_widget(self.root_box)
 
 
-def option_rows(values, keys=None, on_change=None):
+def option_rows(values, keys=None, on_change=None, names=None):
     """Seçenek satırları (ALL_OPTIONS); values sözlüğü yerinde değişir. Çok seçenekli satırlar (biyomlar)
     birkaç satıra sarılır."""
     grid = GridLayout(cols=1, spacing=dp(6), size_hint_y=None)
@@ -54,7 +54,8 @@ def option_rows(values, keys=None, on_change=None):
     btns = {}
     by_key = {o[0]: o for o in ALL_OPTIONS}
     order = [by_key[k] for k in keys if k in by_key] if keys is not None else list(ALL_OPTIONS)
-    for key, name, opts, default in order:                 # verilen sırayla (özel dünya ayarları önce)
+    for key, name, opts, default in order:
+        name = (names or {}).get(key, name)                # verilen sırayla (özel dünya ayarları önce)
         many = len(opts) > 5                                 # v1.0.0.3.8: 5 kademeli satırlar tek sırada
         cols = 4 if many else len(opts)
         nrows = (len(opts) + cols - 1) // cols
@@ -350,6 +351,9 @@ class WorldEditPanel(WoodModal):
         self.orig_mode = world.get("mode", "infinite")
         self.values = dict(CUSTOM_DEFAULTS)
         self.values.update(world.get("options") or {})
+        from game.modes import season_now               # hemen uygulananlar: bugünkü değerle başlar
+        self.values.update(start_coins=0, start_time=None, start_season=season_now(world))
+        self.first = dict(self.values)
         from .sidepanel import title_row, side_tabs
         self.title_row = title_row("Dünyayı Düzenle", self.dismiss)   # v1.0.0.3.7: Kapat sağ üstte
         self.root_box.add_widget(self.title_row)
@@ -485,7 +489,8 @@ class WorldEditPanel(WoodModal):
                 self.cat_row.add_widget(b)
                 self.cat_btns[cid] = b
             keys = next(c[2] for c in cats if c[0] == self.cat)
-            rows = option_rows(self.values, keys)
+            from game.modes import NOW_NAMES
+            rows = option_rows(self.values, keys, names=NOW_NAMES)
             rows.disabled = not on
             rows.opacity = 1.0 if on else 0.45
             self.rows = rows
@@ -529,14 +534,16 @@ class WorldEditPanel(WoodModal):
             self.msg.text = "Ad boş olamaz."
             return
         kind, _ = mode_change_policy(self.orig_mode, self.mode)
-        opts = {k: self.values[k] for k in self.KEYS}
+        from game.modes import NOW_KEYS
+        opts = {k: self.values[k] for k in self.KEYS if k not in NOW_KEYS}
+        now = {k: self.values[k] for k in NOW_KEYS if k in self.KEYS and self.values[k] != self.first[k]}
         if self.KEYS:
             opts["cheats_on"] = self.values.get("cheats_on", "off")
         if kind == "copy":                               # eski dünya kayıtlı kalır, yeni modda kopya açılır
-            self.app.store.update(self.world["id"], name=name, options=opts)
+            self.app.store.update(self.world["id"], name=name, options=opts, now=now)
             self.app.store.copy_world(self.world["id"], self.mode)
         else:
-            self.app.store.update(self.world["id"], name=name, options=opts, mode=self.mode)
+            self.app.store.update(self.world["id"], name=name, options=opts, mode=self.mode, now=now)
         self.dismiss()
         self.on_done()
 

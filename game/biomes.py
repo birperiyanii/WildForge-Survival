@@ -21,7 +21,8 @@ eski kayıtların keşfedilmiş alanları, üstündeki yapılar ve değişiklikl
 WORLD_SETTINGS = {"size": "infinite", "distribution": "natural",
                   "variety": "regional", "rare_frequency": "balanced"}
 
-BIOME_REV = 14         # v1.0.0.3.7 (14): gerçek dünya ekosistemi (akasya, baobab, termit tepesi, saguaro, bambu, İnuksuk...). v1.0.0.3.6 (13): renkli sıvı göletleri. (12) v1.0.0.3.6: yeni bitkiler, nadir bitkiler, krater, vadi/dağ göletleri, zehirli göller, çöl bataklığı.
+BIOME_REV = 15         # 1.0.0.4.3 (15): 8 yeni ağaç, granit, diorit, andezit (game/v1043/woods43.py)
+# v1.0.0.3.7 (14): gerçek dünya ekosistemi (akasya, baobab, termit tepesi, saguaro, bambu, İnuksuk...). v1.0.0.3.6 (13): renkli sıvı göletleri. (12) v1.0.0.3.6: yeni bitkiler, nadir bitkiler, krater, vadi/dağ göletleri, zehirli göller, çöl bataklığı.
 # v1.0.0.3.5 (11): yeni chunk'larda yapılar arası en az 16 karo. v1.0.0.3.4 (10): yeni chunk'larda daha çok mağara girişi. bu sürümde açık olan en yüksek revizyon (9: v0.5.1 Savan, Tundra, 10 özel biyom)
 START_BIOME = "green_forest"
 RARE_GATE = 0.66       # Balanced: özel biyomlar yalnızca nadirlik gürültüsü bu eşiğin üstündeyken aday olur
@@ -526,7 +527,7 @@ def realized(biome_id, rev=BIOME_REV):
 def flora_pick(biome_id, tile, r, rev=BIOME_REV):
     """r ∈ [0,1) için biyom+zemine göre doğal nesne (yoksa None). rev ≥ 12: v1.0.0.3.6 bitki tablosu."""
     b = BIOMES[biome_id]
-    lst = (b.get("_flora_cum13") if rev >= 14 else None) or (b.get("_flora_cum11") if rev >= 12 else None) \
+    lst = (b.get("_flora_cum43") if rev >= 15 else None) or (b.get("_flora_cum13") if rev >= 14 else None) or (b.get("_flora_cum11") if rev >= 12 else None) \
         or b["_flora_cum"]
     lst = lst.get(tile)
     if not lst:

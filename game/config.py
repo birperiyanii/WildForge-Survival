@@ -32,6 +32,8 @@ IDLE_NEEDS_MULT = 0.5
 STARVE_DAMAGE = 0.8            # can/sn, açlık 0 iken
 DEHYDRATE_DAMAGE = 1.1         # can/sn, susuzluk 0 iken
 REGEN_RATE = 0.35              # can/sn, tok ve susuz değilken
+HEAL_RATE = 0.7               # 1.0.0.4.3 can/sn (15 sn = 1 kalp); ihtiyaçlar %95 üstündeyken başlar, can dolana kadar sürer
+HEAL_FLOOR = 20.0             # açlık ya da su buraya inerse yenilenme durur
 REGEN_THRESHOLD = 95             # v1.0.0.3.8 (kullanıcı): açlık, susuzluk ve enerji 95'in üstündeyse can dolar
 DRINK_AMOUNT = 25
 

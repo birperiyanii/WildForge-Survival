@@ -15,8 +15,9 @@ class CargoPanel(VehiclePanel):
 
     def __init__(self, screen, obj, **kw):
         self.cargo = obj
-        self.spec = {"name": "Yük Platformu" if obj["kind"] == PLATFORM else "Yük Vagonu", "fuel": False,
-                     "store": SLOTS[obj["kind"]]}
+        from game.items import ITEMS
+        from game.world import STORAGE
+        self.spec = {"name": ITEMS[obj["kind"]]["name"], "fuel": False, "store": STORAGE[obj["kind"]]}
         super().__init__(screen, **kw)
         g = self.game
         g.open_chest = obj
@@ -26,10 +27,32 @@ class CargoPanel(VehiclePanel):
             ev = Clock.schedule_interval(lambda dt: self.refresh(), 0.4)
             self.bind(on_dismiss=lambda *a: ev.cancel())
 
+    def _fit(self, *a):
+        super()._fit(*a)
+        bs = list(self.btns.values())
+        from kivy.metrics import dp
+        w = (self.width - dp(32) - dp(10) * (len(bs) + 1)) / max(1, len(bs))      # düğmeler pencereye sığar
+        for b in bs:
+            b.width = min(dp(self.BTN_W), w)
+
     def _store_obj(self):
         return self.cargo
 
     def _buttons(self, btns):
+        g = self.game
+        if getattr(g, "ride", None) and self.cargo["kind"] != PLATFORM:       # 1.0.0.4.3: binilen araçta
+            self.BTN_W = 100
+            out = [("Çantayı Aç", "wood", self._open_bag), ("Yükle", "green", self._load)]
+            if self.cargo["kind"] != "minecart" and g.cargo_link(self.cargo) is not None:
+                out.append(("Platforma Aktar", "wood", self._move))
+            boxes = [g.ride["oid"]] + list(g.ride.get("cars") or ())
+            for i, oid in enumerate(boxes):
+                if oid != self.cargo["id"]:
+                    out.append(("Araç" if i == 0 else "Vagon %d" % i, "wood", lambda i=i: self._box(i - 1)))
+            out.append(("İn", "green", lambda: self._ride_do("ride_leave")))
+            if self.cargo["id"] == boxes[0]:
+                out.append(("Topla", "red", lambda: self._ride_do("ride_pick")))
+            return out
         out = [("Cevher Yükle", "green", self._load)]
         if self.game.cargo_link(self.cargo) is not None:
             out.append(("Vagonu Boşalt" if self.cargo["kind"] == PLATFORM else "Platforma Aktar", "wood", self._move))
@@ -41,6 +64,16 @@ class CargoPanel(VehiclePanel):
         g = self.game
         g.open_chest = self.cargo
         g.store_chest(self.cargo, inv)
+
+    def _box(self, i):
+        scr, g = self.screen, self.game
+        self.dismiss()
+        g.do43("ride_box", i)
+
+    def _ride_do(self, name):
+        g = self.game
+        self.dismiss()
+        g.do43(name)
 
     def _load(self):
         self.game.cargo_load(self.cargo)

@@ -649,16 +649,7 @@ class Game(ActorMixin, CombatV110, CombatMixin, BossMixin, UndergroundMixin, Pet
         if p.thirst <= 0:
             p.health -= C.DEHYDRATE_DAMAGE * dt * _cause_f(self, "thirst")
             p.last_damage = "Susuzluk"
-        h_ = getattr(self, "health", None)
-        stam = getattr(h_, "stamina", 100.0) if h_ is not None else 100.0
-        if p.hunger > C.REGEN_THRESHOLD and p.thirst > C.REGEN_THRESHOLD and stam > C.REGEN_THRESHOLD:
-            rate = C.REGEN_RATE * e["regen"] * self.trait("regen")
-            if self.sitting:
-                rate *= 3
-            if self.warm:
-                rate += 0.3
-            if e["regen"] > 0 and self.rules.get("natural_regen", True):
-                p.health = min(p.max_health, p.health + rate * dt)
+        self._heal43(p, dt)
         for key, val, text in (("hunger", p.hunger, "Çok acıktın! Bir şeyler ye."),
                                ("thirst", p.thirst, "Çok susadın! Su iç.")):
             if val < 20 and key not in self._warned:
@@ -666,6 +657,26 @@ class Game(ActorMixin, CombatV110, CombatMixin, BossMixin, UndergroundMixin, Pet
                 self.msg(text, 4)
             elif val > 30:
                 self._warned.discard(key)
+
+    def _heal43(self, p, dt):
+        """1.0.0.4.3 (kullanıcı 2026-12-29 01:10-01:11): açlık ve susuzluk %95'in üstündeyse can yenilenmeye başlar ve
+        dolana kadar sürer; hastalık, yara ya da enerji durdurmaz. Dolan her kalp (10 can) 1,5 açlık simgesi (15) ve
+        1 su simgesi (10) azaltır."""
+        if p.health >= p.max_health or p.health <= 0 or not self.rules.get("natural_regen", True):
+            p.healing43 = False
+            return
+        if p.hunger > C.REGEN_THRESHOLD and p.thirst > C.REGEN_THRESHOLD:
+            p.healing43 = True
+        elif min(p.hunger, p.thirst) <= C.HEAL_FLOOR:
+            p.healing43 = False
+        if not getattr(p, "healing43", False):
+            return
+        rate = C.HEAL_RATE * self.trait("regen") * (3 if self.sitting else 1) + (0.3 if self.warm else 0.0)
+        gain = min(p.max_health - p.health, rate * dt)
+        p.health += gain
+        if self.rules.get("needs", True):
+            p.hunger = max(0.0, p.hunger - gain * 1.5)
+            p.thirst = max(0.0, p.thirst - gain)
 
     def _process_damage(self):
         p = self.player
@@ -1169,7 +1180,7 @@ class Game(ActorMixin, CombatV110, CombatMixin, BossMixin, UndergroundMixin, Pet
             return
         if self._try_demolish(obj):
             return
-        if k == "minecart":
+        if k in ("minecart", "cargo_wagon"):                 # 1.0.0.4.3: Yük Vagonu'na da binilir
             self.start_ride(obj)
             return
         if k == "crane":                                    # v1.0.0.3.5: vinç seçenekleri

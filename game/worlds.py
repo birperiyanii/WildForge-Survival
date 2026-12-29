@@ -82,7 +82,8 @@ class WorldStore:
     def cover_path(self, wid):
         return os.path.join(self.dir, wid + ".png")
 
-    def update(self, wid, name=None, options=None, mode=None):
+    def update(self, wid, name=None, options=None, mode=None, now=None):
+        """now: oyuncunun değiştirdiği, hemen uygulanan ayarlar (modes.NOW_KEYS)."""
         data = self.load(wid)
         if data is None:
             return False
@@ -93,9 +94,14 @@ class WorldStore:
             if mode in MODES and mode_change_policy(data.get("mode", "infinite"), mode)[0] == "inplace":
                 data["mode"] = mode                       # kopya gerektiren ya da yasak değişim burada yapılmaz
         if options is not None:
+            from .modes import NOW_KEYS, apply_now
             o = dict(data.get("options") or {})
+            now = {k: v for k, v in (now or {}).items() if k in NOW_KEYS} \
+                if options.get("cheats_on") in ("on", True) else {}
             o.update(options)
             data["options"] = o
+            if now:
+                apply_now(data, now)
         write_save(self.path(wid), data)
         return True
 

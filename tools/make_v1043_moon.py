@@ -97,16 +97,17 @@ def mist_fox(f):
     return im
 
 
+OWL = {"n": "26306a", "b": "3c4c96", "B": "5a70be", "l": "8ea6e8", "w": "eef4ff", "y": "ffd84a", "k": "1a1a2c", "o": "f0a040", "s": "fff6b0"}
+OWL_ROWS = (
+    "bb........bb|bbb......bbb|bbBbbbbbbBbb|bBwwwBBwwwBb|bwyywllwyywb|bwykwllwkywb|bBwwwoowwwBb|.bBBloolBBb.|bblwlllwlllb|bnblslwllsbn|bnlllwllllbn"
+    "|bnblwlllwlbn|.nblllwllln.|..nbbllbbn..|...nbbbbn...|....o..o....",
+    "bb........bb|bbb......bbb|bbBbbbbbbBbb|bBwwwBBwwwBb|bwyywllwyywb|bwykwllwkywb|bBwwwoowwwBb|.bBBloolBBb.|.blwlllwllb.|nbblslwllsbn|nnlllwlllbnn"
+    "|bnblwlllwlnb|nnblllwllbnn|n.nbbllbbn.n|...nbbbbn...|...oo..oo...")
+
+
 def night_owl(f):
-    im = pad(ramp(base("owl", f), ("2c3a78", "40549e", "6a84cc", "a8c0f0", "f0f6ff"), 40), 1, 1, 1, 1)
-    n = 0
-    for y in range(im.height):
-        for x in range(im.width):
-            p = im.getpixel((x, y))
-            if p[3] > 200 and (x * 7 + y * 11) % 17 == 3 and p[2] > 120 and n < 6:
-                dots(im, [(x, y)], "fff6b0")
-                n += 1
-    return im
+    """Cepheden baykuş: iri sarı gözler, kulak tüyleri, yıldızlı göğüs."""
+    return art(OWL_ROWS[f], (18, 18), {k: h(v) for k, v in OWL.items()})
 
 
 RES = {

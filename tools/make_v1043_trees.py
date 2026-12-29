@@ -415,6 +415,8 @@ def night_tree():
 TREES = {f.__name__: f for f in (cherry_tree, mangrove_tree, pale_oak, willow_tree, sequoia, ash_tree, shroom_tree,
                                  moon_tree, bamboo, pine_snow, fir_snow, jacaranda_tree, lilac_tree, bougain_tree, eucalyptus_tree,
                                  jade_tree, night_tree)}
+from mantar43 import SHROOMS, sporu  # noqa: E402
+TREES.update(SHROOMS)
 # fidan: (biçim, yaprak paleti, gövde paleti)
 B0 = BARK
 SAP = {
@@ -444,6 +446,8 @@ SAP = {
 
 def sapling(kind):
     """16×16 fidan: altta küçük toprak topu, üstte ağacın kendi biçiminde sürgün."""
+    if kind in SHROOMS:
+        return sporu(kind)
     form, P, B = SAP[kind]
     c = C(16, 16)
     G = [(66, 42, 32), (98, 64, 44), (132, 90, 60)]
@@ -714,7 +718,7 @@ if __name__ == "__main__":
         a = im.resize((im.width * S, im.height * S), 0)
         W.paste(a, (x, 372 - a.height), a)
         x += a.width + 6
-    for i, k in enumerate(SAP):
+    for i, k in enumerate(list(SAP) + list(SHROOMS)):
         a = sapling(k).resize((80, 80), 0)
         W.paste(a, (6 + (i % 16) * 92, 400 + (i // 16) * 90), a)
     for i, w in enumerate(WD.NEW_WOODS):

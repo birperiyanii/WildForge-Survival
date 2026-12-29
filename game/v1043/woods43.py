@@ -1,9 +1,9 @@
 """1.0.0.4.3 odunlar, ağaçlar ve fidanlar (veri: woods_data.py; kullanıcı kararları 2026-12-28 00:18-01:06).
 
-* 26 odun: 15 yeni tür de "Odun" grubundadır, sal/tekne/bütün yapı parçaları o odundan yapılır.
+* 44 odun: yeni tür de "Odun" grubundadır, sal/tekne/bütün yapı parçaları o odundan yapılır.
 * 8 yeni ağaç yalnız ilk kez gezilen bölümlerde çıkar (biyom revizyonu 15); eski bölümler aynı kalır.
 * Her ağaç kesilince fidanını bırakabilir; fidan toprağa dikilir, ağacın kendi yenilenme süresinde büyür.
-* 6 mobilya 26 odundan, Marangoz Tezgâhı'nda; her odun ayrı ürün, etkisi Meşe olanla aynı."""
+* 6 mobilya 44 odundan, Marangoz Tezgâhı'nda; her odun ayrı ürün, etkisi Meşe olanla aynı."""
 
 from ..items import ITEMS
 from .blocks_data import STONES31
@@ -25,6 +25,7 @@ for _k, _v in STONES31.items():
     for _d in _v[6]:
         CAVE_STONE[_d].append(_k + "_rock")
 STATION = "carpenter"
+GLOW_TREES = ("moon_tree", "glow_shroom")
 
 
 def fur_id(base, wood):
@@ -84,8 +85,9 @@ def register():
             NATURE[k]["drops"] = dict({w: n}, **{i: c for i, c in NATURE[k]["drops"].items() if i != "wood" and not ITEMS[i].get("wood")})
     ITEMS["wood"]["desc"] = "Meşe ağacının odunu. Tariflerde her odun türü kullanılabilir."
     NATURE["cherry_tree"]["bonus"] = {"cherry": (0.5, 2)}
-    NATURE["moon_tree"]["light"] = 80
-    WD.GLOW_KINDS.add("moon_tree") if isinstance(WD.GLOW_KINDS, set) else None
+    for k in GLOW_TREES:
+        NATURE[k]["light"] = 80
+        WD.GLOW_KINDS.add(k)
     for k, (iid, name, hp, _b) in STONES.items():
         NATURE[k] = {"name": name, "type": "rock", "hp": hp, "block": True, "drops": {iid: 3}}
     for k in list(NEW_TREES) + list(STONES):
@@ -188,7 +190,7 @@ def install(Game):
                     continue
                 o["data"] = {}
                 self.change_kind(o, SAP_TREE[o["kind"]])
-                if o["kind"] == "moon_tree":
+                if o["kind"] in GLOW_TREES:
                     self.glows.add(o["id"])
                 grown.append(o)
         return grown + (_upd(self, now, occupied) or [])

@@ -1,4 +1,4 @@
-"""1.0.0.4.3: 32 ağaç, 32 ayrı odun ve her odundan bütün yapılar (kullanıcı 2026-12-29 23:19)."""
+"""1.0.0.4.3: 44 ağaç, 44 ayrı odun ve her odundan bütün yapılar (kullanıcı 2026-12-29 23:19)."""
 import itertools
 import os
 import unittest
@@ -17,7 +17,7 @@ def wood_of(kind):
     return [i for i in NATURE[kind]["drops"] if i in WOOD_PAL]
 
 
-class Woods32(unittest.TestCase):
+class Woods44(unittest.TestCase):
     def test_each_tree_has_its_own_wood(self):
         from game.v1043.woods_data import SAPLINGS
         trees = [k for k in SAPLINGS if not k.endswith("43") and k not in ("banana_tree", "tree")]
@@ -27,8 +27,8 @@ class Woods32(unittest.TestCase):
             self.assertEqual(len(w), 1, k)
             got[k] = w[0]
         got["tree"] = "linden_wood"
-        self.assertEqual(len(got), 32)
-        self.assertEqual(len(set(got.values())), 32)
+        self.assertEqual(len(got), 44)
+        self.assertEqual(len(set(got.values())), 44)
         self.assertEqual(set(got.values()), set(WOOD_PAL))
 
     def test_pieces_and_icons(self):
@@ -80,7 +80,7 @@ class Woods32(unittest.TestCase):
         g = Game(seed=5)
         w, x, y = g.world, int(g.player.x // 32) + 6, int(g.player.y // 32) + 6
         from game.biomes import GRASS
-        for k in ("jade_tree", "pine_snow", "apple_tree43"):
+        for k in ("jade_tree", "pine_snow", "apple_tree43", "glow_shroom"):
             o = w.obj_at(x, y)
             if o:
                 w.remove_object(o)
@@ -94,6 +94,10 @@ class Woods32(unittest.TestCase):
             self.assertTrue(o["data"].get("mid") and w.obj_blocks(o) and o["kind"] == SAPLINGS[k][0])
             w.update_regrowth(end + 1, lambda *_a: False)
             self.assertEqual((o["kind"], o["data"].get("mid")), (k, None))
+
+    def test_flint_names(self):
+        """Ateş yakan alet Çakmak, taş Çakmaktaşı: aynı adda iki eşya kalmadı."""
+        self.assertEqual((ITEMS["start_flint"]["name"], ITEMS["flint"]["name"]), ("Çakmak", "Çakmaktaşı"))
 
     def test_stones31(self):
         """31 kaya: eşya, kaya, 5 desen, simge ve karo; her biri iki yüzey biyomunda ve bir maden katında."""
@@ -113,7 +117,7 @@ class Woods32(unittest.TestCase):
                     self.assertTrue(any(r["out"] == i for r in g.recipes), i)
 
     def test_plain_tree_and_stump(self):
-        for kind, wood in (("tree", "linden_wood"), ("giant_oak", "giant_oak_wood"), ("fir_snow", "fir_wood"), ("small_pine", "pine_wood")):
+        for kind, wood in (("tree", "linden_wood"), ("giant_oak", "giant_oak_wood"), ("fir_snow", "fir_wood"), ("small_pine", "pine_wood"), ("tier_shroom", "tier_wood")):
             got = self._cut(kind)
             self.assertTrue(got, kind)
             self.assertEqual(set(got), {wood}, kind)

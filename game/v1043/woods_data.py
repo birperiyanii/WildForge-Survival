@@ -1,4 +1,4 @@
-"""1.0.0.4.3 odunlar: 26  ve fidanları. Kivy'siz veri; çizim araçları da okur."""
+"""1.0.0.4.3 44 odun, ağaçları ve fidanları. Kivy'siz veri; çizim araçları da okur."""
 
 # yeni odun -> (kısa ad, eşya adı, açıklama, fiyat, koyudan açığa 4 ton)
 NEW_WOODS = {
@@ -45,6 +45,31 @@ NEW_WOODS = {
                   [(4, 90, 40), (12, 138, 62), (46, 186, 92), (122, 228, 152)]),
     "night_wood": ("Gece Ağacı", "Gece Ağacı Odunu", "Gece ağacının lacivert odunu.", 4,
                    [(10, 12, 48), (20, 26, 82), (36, 48, 124), (66, 84, 170)]),
+    # 2026-12-29 23:48 (kullanıcı: "12'si de eklensin", "Kendi odunu olsun"): 12 mantar ağacı
+    "bolet_wood": ("Kestane Kubbe", "Kestane Kubbe Odunu", "Kestane Kubbe mantarının zeytin sarısı, etli gövdesi.", 3,
+                   [(62, 50, 8), (92, 78, 14), (122, 104, 22), (166, 146, 58)]),
+    "umbrella_wood": ("Mor Şemsiye", "Mor Şemsiye Odunu", "Mor Şemsiye mantarının eflatun, ince gövdesi.", 3,
+                      [(76, 42, 88), (110, 66, 124), (146, 94, 162), (188, 142, 202)]),
+    "cone_wood": ("Mavi Külah", "Mavi Külah Odunu", "Mavi Külah mantarının parlak mavi gövdesi.", 3,
+                  [(6, 50, 126), (10, 78, 178), (20, 108, 226), (98, 164, 250)]),
+    "funnel_wood": ("Sarı Huni", "Sarı Huni Odunu", "Sarı Huni mantarının limon sarısı gövdesi.", 3,
+                    [(150, 134, 8), (204, 188, 20), (246, 232, 44), (255, 248, 150)]),
+    "glowcap_wood": ("Işıltılı Turkuaz", "Işıltılı Turkuaz Odunu", "Işıltılı Turkuaz mantarının nane yeşili gövdesi.", 4,
+                     [(8, 128, 100), (18, 184, 144), (36, 236, 186), (164, 255, 226)]),
+    "veil_wood": ("Dantel Etek", "Dantel Etek Odunu", "Dantel Etek mantarının süt yeşili, narin gövdesi.", 3,
+                  [(108, 160, 112), (148, 204, 150), (186, 240, 186), (224, 255, 222)]),
+    "tier_wood": ("Üç Katlı", "Üç Katlı Mantar Odunu", "Üç Katlı mantarın ahududu pembesi gövdesi.", 3,
+                  [(120, 8, 48), (182, 18, 78), (238, 36, 108), (255, 122, 168)]),
+    "bracket_wood": ("Raf Mantarı", "Raf Mantarı Odunu", "Raf mantarının turuncu, sert gövdesi.", 3,
+                     [(130, 44, 4), (188, 70, 8), (240, 98, 18), (255, 156, 88)]),
+    "swan_wood": ("Kuğu Boyun", "Kuğu Boyun Odunu", "Kuğu Boyun mantarının çimen yeşili, esnek gövdesi.", 3,
+                  [(44, 98, 6), (70, 144, 12), (98, 190, 22), (160, 230, 90)]),
+    "coralcap_wood": ("Mercan Dal", "Mercan Dal Odunu", "Mercan Dal mantarının somon pembesi, dallı gövdesi.", 3,
+                      [(156, 52, 50), (208, 84, 80), (252, 120, 112), (255, 180, 170)]),
+    "cluster_wood": ("İnce Küme", "İnce Küme Odunu", "İnce Küme mantarının kar beyazı, ince gövdeleri.", 3,
+                     [(168, 176, 190), (212, 218, 228), (248, 250, 255), (255, 255, 255)]),
+    "ink_wood": ("Mürekkep Şapka", "Mürekkep Şapka Odunu", "Mürekkep Şapka mantarının mürekkep karası gövdesi.", 4,
+                 [(14, 8, 22), (22, 16, 32), (32, 24, 44), (74, 60, 96)]),
 }
 # bugünkü ağaç -> (kendi odunu, düşen adet). Meşe, Kızıl Akçaağaç ve öteki ağaçlar değişmez.
 OWN_WOOD = {"tree": ("linden_wood", 4), "giant_oak": ("giant_oak_wood", 14), "maple_orange": ("orange_maple_wood", 4),
@@ -69,6 +94,18 @@ NEW_TREES = {
     "eucalyptus_tree": ("Okaliptüs", 8, 800.0, {"eucalyptus_wood": 5, "leaves": 1}, {"savanna": 0.008, "waterfall_valley": 0.012}),
     "jade_tree": ("Yeşim Ağacı", 9, 900.0, {"jade_wood": 4, "leaves": 1}, {"tropical_forest": 0.012, "ancient_forest": 0.006}),
     "night_tree": ("Gece Ağacı", 7, 900.0, {"night_wood": 4, "leaves": 1}, {"starfall_fields": 0.016, "luminous_forest": 0.006}),
+    "bolet_shroom": ("Kestane Kubbe Mantarı", 7, 750.0, {"bolet_wood": 5, "mushroom": 2}, {"mushroom_forest": 0.006, "autumn_forest": 0.008}),
+    "umbrella_shroom": ("Mor Şemsiye Mantarı", 6, 700.0, {"umbrella_wood": 4, "mushroom": 2}, {"mushroom_forest": 0.006, "ancient_forest": 0.008}),
+    "cone_shroom": ("Mavi Külah Mantarı", 6, 700.0, {"cone_wood": 4, "mushroom": 2}, {"mushroom_forest": 0.006, "snowy_forest": 0.006}),
+    "funnel_shroom": ("Sarı Huni Mantarı", 6, 700.0, {"funnel_wood": 4, "mushroom": 2}, {"mushroom_forest": 0.006, "meadow": 0.004}),
+    "glow_shroom": ("Işıltılı Turkuaz Mantarı", 7, 800.0, {"glowcap_wood": 4, "glow_mushroom": 2}, {"mushroom_forest": 0.006, "luminous_forest": 0.01}),
+    "veil_shroom": ("Dantel Etek Mantarı", 6, 700.0, {"veil_wood": 4, "mushroom": 2}, {"mushroom_forest": 0.006, "tropical_forest": 0.008}),
+    "tier_shroom": ("Üç Katlı Mantar", 7, 750.0, {"tier_wood": 5, "mushroom": 2}, {"mushroom_forest": 0.006, "blossom_valley": 0.006}),
+    "bracket_shroom": ("Raf Mantarı Ağacı", 8, 800.0, {"bracket_wood": 5, "mushroom": 2}, {"mushroom_forest": 0.006, "dense_forest": 0.008}),
+    "swan_shroom": ("Kuğu Boyun Mantarı", 6, 700.0, {"swan_wood": 4, "mushroom": 2}, {"mushroom_forest": 0.006, "swamp": 0.01}),
+    "coral_shroom": ("Mercan Dal Mantarı", 6, 700.0, {"coralcap_wood": 4, "mushroom": 2}, {"mushroom_forest": 0.006, "waterfall_valley": 0.008}),
+    "cluster_shroom": ("İnce Küme Mantarı", 5, 650.0, {"cluster_wood": 4, "mushroom": 3}, {"mushroom_forest": 0.006, "forgotten_ruins": 0.01}),
+    "ink_shroom": ("Mürekkep Şapka Mantarı", 7, 800.0, {"ink_wood": 4, "mushroom": 1}, {"mushroom_forest": 0.006, "deep_mire": 0.012}),
 }
 # ağaç -> (fidan eşyası, ad). Her ağaç türünün fidanı var; dev mantarlarda spor.
 SAPLINGS = {
@@ -90,6 +127,12 @@ SAPLINGS = {
     "jacaranda_tree": ("sapling_jacaranda", "Jakaranda Fidanı"), "lilac_tree": ("sapling_lilac", "Leylak Fidanı"),
     "bougain_tree": ("sapling_bougain", "Begonvil Fidanı"), "eucalyptus_tree": ("sapling_eucalyptus", "Okaliptüs Fidanı"),
     "jade_tree": ("sapling_jade", "Yeşim Ağacı Fidanı"), "night_tree": ("sapling_night", "Gece Ağacı Fidanı"),
+    "bolet_shroom": ("sapling_bolet", "Kestane Kubbe Sporu"), "umbrella_shroom": ("sapling_umbrella", "Mor Şemsiye Sporu"),
+    "cone_shroom": ("sapling_cone", "Mavi Külah Sporu"), "funnel_shroom": ("sapling_funnel", "Sarı Huni Sporu"),
+    "glow_shroom": ("sapling_glowcap", "Işıltılı Turkuaz Sporu"), "veil_shroom": ("sapling_veil", "Dantel Etek Sporu"),
+    "tier_shroom": ("sapling_tier", "Üç Katlı Mantar Sporu"), "bracket_shroom": ("sapling_bracket", "Raf Mantarı Sporu"),
+    "swan_shroom": ("sapling_swan", "Kuğu Boyun Sporu"), "coral_shroom": ("sapling_coralcap", "Mercan Dal Sporu"),
+    "cluster_shroom": ("sapling_cluster", "İnce Küme Sporu"), "ink_shroom": ("sapling_ink", "Mürekkep Şapka Sporu"),
 }
 FURNITURE = {"table": "%s Masası", "chair": "%s Sandalyesi", "bed": "%s Yatağı", "shelf": "%s Rafı",
              "display_shelf": "%s Sergi Rafı", "pet_bed": "%s Hayvan Yatağı"}

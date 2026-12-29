@@ -38,7 +38,7 @@ START = (
     ("start_seeds", "Tohum Kesesi", "3 tohum", "Rastgele 3 farklı ekinin birer tohumu.", ()),
     ("start_canteen", "Matara", "bir kez dolu", "İçi su dolu matara. Bitince kamp ateşinde yeniden doldurulur.",
      (("full_canteen", 1),)),
-    ("start_flint", "Çakmaktaşı", "3 ateş", "Önüne odunsuz kamp ateşi yakar. 3 kez kullanılır.",
+    ("start_flint", "Çakmak", "3 ateş", "Önüne odunsuz kamp ateşi yakar. 3 kez kullanılır.",
      (("start_flint", 1),)),
     ("stone_knife", "Taş Bıçak", "çabuk aşınır", "Küçük, hızlı bir bıçak. 45 vuruşta kırılır.",
      (("stone_knife", 1),)),
@@ -71,7 +71,7 @@ def register():
     if "start_flint" in ITEMS:
         return
     R = _reg_item
-    R("start_flint", {"name": "Çakmaktaşı", "cat": "tool", "stack": 1, "durability": 3, "hold": True, "use": "p42",
+    R("start_flint", {"name": "Çakmak", "cat": "tool", "stack": 1, "durability": 3, "hold": True, "use": "p42",
                       "value": 6, "desc": "Kullan: önündeki boş yere odunsuz kamp ateşi yakar, sönmüş ateşi yeniden yakar."})
     R("stone_knife", {"name": "Taş Bıçak", "cat": "weapon", "sub": "dagger", "hold": True, "damage": 3.2,
                       "durability": 45, "rarity": 0, "value": 6, "material": "stone", "cd": 0.35, "stack": 1,
@@ -128,7 +128,7 @@ def chosen(look):
 
 # ---------------------------------------------------------------- kullanım
 def use_item(self, it):
-    """Çakmaktaşı, Çadır Bezi, Harita Parçası."""
+    """Çakmak, Çadır Bezi, Harita Parçası."""
     from ..items import ITEMS
     w, p, i = self.world, self.player, self.hotbar_index
     tx, ty = self.front_tile()

@@ -87,6 +87,9 @@ CLOTH = {
     "spruce_wood": (50, 82, 124), "fir_wood": (134, 212, 188), "giant_shroom_wood": (253, 180, 160),
     "jacaranda_wood": (216, 174, 255), "lilac_wood": (128, 80, 184), "bougain_wood": (255, 174, 224),
     "eucalyptus_wood": (10, 104, 130), "jade_wood": (170, 242, 180), "night_wood": (108, 136, 234),
+    "bolet_wood": (214, 190, 96), "umbrella_wood": (222, 186, 240), "cone_wood": (156, 206, 255), "funnel_wood": (186, 150, 0),
+    "glowcap_wood": (6, 112, 92), "veil_wood": (84, 156, 100), "tier_wood": (255, 170, 200), "bracket_wood": (255, 196, 140),
+    "swan_wood": (206, 246, 140), "coralcap_wood": (178, 48, 58), "cluster_wood": (150, 178, 214), "ink_wood": (142, 112, 184),
 }
 
 

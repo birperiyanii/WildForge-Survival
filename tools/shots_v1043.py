@@ -1157,7 +1157,7 @@ def _odun26(s):
         for m in WOOD_PAL:                                      # Köşe Duvar simgeleri oyunda boyanır: onay resmi için kaydet
             t = piece_icon(s.sprites if hasattr(s, "sprites") else gs.sprites, "wood_corner", m)
             t.save(os.path.join(os.environ.get("WF_SHOT_OUT", "/tmp"), "kose_%s.png" % m), flipped=True)
-        ms = list(WOOD_PAL)[int(os.environ.get("WF_PART", "0")) * 6:][:6]
+        ms = list(WOOD_PAL)[int(os.environ.get("WF_FROM", 0)) + int(os.environ.get("WF_PART", "0")) * 6:][:6]
         for n, m in enumerate(ms):
             x0, y0 = -9 + (n % 3) * 6, 1 - (n // 3) * 6
             for x in range(4):
@@ -1195,6 +1195,42 @@ def _odun26(s):
         g.player.x, g.player.y = (px + .4) * 32, (py - .41) * 32
     n = int(os.environ.get("WF_PART", "0"))
     yield ("odun26_%d" % n, b, 2.0)
+
+
+@scene("mantarorman")
+def _mantarorman(s):
+    """Mantar Ormanı'nın kendisi: yeni mantar ağaçları kendiliğinden çıkmış."""
+    gs = s.game_screen
+    yield (None, lambda: (s.set_setting("ui_theme37", "liquid"), s.world("infinite", seed=12345)), 2.0)
+
+    def b():
+        g = gs.game
+        w = g.world
+        g.time = 0.5
+        best = None
+        from game.v1043.woods_data import NEW_TREES
+        px, py = int(g.player.x // 32), int(g.player.y // 32)
+        spots = [(px + dx, py + dy) for r in range(0, 1400, 40) for dx in range(-r, r + 1, 40) for dy in ((-r, r) if abs(dx) < r else range(-r, r + 1, 40))
+                 if w.biome_at(px + dx, py + dy) == "mushroom_forest"][:60]
+        for x, y in spots:
+            ks = set()
+            for cx in range((x - 10) >> 4, ((x + 10) >> 4) + 1):
+                for cy in range((y - 5) >> 4, ((y + 5) >> 4) + 1):
+                    w.load_chunk(cx, cy)
+            for ty in range(y - 5, y + 6):
+                for tx in range(x - 10, x + 11):
+                    o = w.obj_at(tx, ty)
+                    if o and o["kind"].endswith("_shroom"):
+                        ks.add(o["kind"])
+            if best is None or len(ks) > best[0]:
+                best = (len(ks), x, y)
+        print("MANTAR", len(spots), best)
+        g.player.x, g.player.y = (best[1] + .5) * 32, (best[2] + .5) * 32
+        g.animals.animals[:] = []
+        w.ensure_chunks(g.player.x, g.player.y, 2, 3, 99)
+    yield (None, b, 3.0)
+    yield (None, lambda: None, 3.0)
+    yield ("mantarorman", lambda: gs.game.messages.__setitem__(slice(None), []), 1.0)
 
 
 @scene("uzunad")

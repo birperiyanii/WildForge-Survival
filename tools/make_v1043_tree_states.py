@@ -62,6 +62,18 @@ S = {
     "ash_tree": ("buds", (255, 190, 80), (206, 74, 28), "frost"),
     "giant_mushroom": ("cap", None, [(96, 34, 20), (134, 52, 28), (172, 80, 42), (204, 116, 66), (232, 164, 112)], "frost"),
     "shroom_tree": ("cap", None, [(96, 46, 34), (134, 70, 48), (172, 100, 68), (206, 138, 98), (234, 184, 146)], "frost"),
+    "bolet_shroom": ("cap", None, [(62, 24, 14), (98, 40, 22), (140, 60, 32), (182, 92, 52), (222, 146, 98)], "frost"),
+    "umbrella_shroom": ("cap", None, [(74, 22, 54), (112, 36, 82), (156, 62, 116), (196, 104, 152), (232, 168, 204)], "frost"),
+    "cone_shroom": ("cap", None, [(34, 38, 80), (54, 60, 118), (84, 92, 156), (128, 138, 192), (192, 200, 228)], "frost"),
+    "funnel_shroom": ("cap", None, [(120, 46, 6), (166, 72, 12), (208, 108, 28), (236, 150, 64), (252, 204, 134)], "frost"),
+    "glow_shroom": ("cap", None, [(20, 62, 92), (32, 96, 130), (56, 138, 170), (110, 184, 206), (196, 232, 240)], "frost"),
+    "veil_shroom": ("cap", None, [(78, 50, 32), (118, 78, 48), (160, 112, 72), (198, 152, 108), (232, 200, 162)], "frost"),
+    "tier_shroom": ("cap", None, [(96, 20, 26), (140, 36, 34), (188, 64, 48), (224, 108, 78), (248, 176, 140)], "frost"),
+    "bracket_shroom": ("cap", None, [(108, 34, 8), (156, 56, 14), (200, 88, 28), (232, 136, 62), (250, 196, 136)], "frost"),
+    "swan_shroom": ("cap", None, [(74, 72, 16), (112, 108, 26), (156, 148, 42), (198, 188, 76), (232, 224, 140)], "frost"),
+    "coral_shroom": ("cap", None, [(130, 44, 30), (180, 72, 44), (222, 110, 70), (246, 158, 114), (255, 212, 176)], "frost"),
+    "cluster_shroom": ("cap", None, [(138, 100, 54), (178, 134, 78), (212, 170, 112), (236, 204, 154), (252, 234, 200)], "frost"),
+    "ink_shroom": ("cap", None, [(30, 16, 14), (52, 30, 28), (82, 52, 48), (126, 92, 84), (188, 160, 150)], "frost"),
 }
 SEASONS = ("spring", "autumn", "winter")
 FRUIT = {"apple_tree43": (200, 40, 50), "lemon_tree43": (245, 210, 60), "orange_tree43": (240, 140, 40), "olive_tree43": (70, 80, 40)}
@@ -283,7 +295,7 @@ def season(im, kind, s, seed):
         if s == "spring":
             return tint(im, kind, 1.08, (14, 14, 14))
         if s == "autumn":
-            white = {p for p in leaf if min(px[p][:3]) > 190}
+            white = {p for p in leaf if min(px[p][:3]) > (246 if kind == "cluster_shroom" else 190)}
             return recolor(im, kind, au, white)
         o = im.copy()
         snow_top(o, leaf, seed, 2)

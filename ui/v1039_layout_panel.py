@@ -332,10 +332,14 @@ def attach(editor):
     """LayoutEditor'a paneli ekler; editor.info panelin 'Seçili' yazısı, editor.bar panelin kendisi olur."""
     actions = [[("Küçült", lambda *a: editor._scale(0.9), "wood"),          # Seçili satırının sağında
                 ("Büyüt", lambda *a: editor._scale(1.1), "wood")],
-               [("Gizle/Göster", lambda *a: editor._toggle_hidden(), "wood"),
+               [("Tuş ekle", lambda *a: _keys(editor), "green"),
+                ("Gizle/Göster", lambda *a: editor._toggle_hidden(), "wood"),
                 ("Sıfırla", lambda *a: editor._reset(), "wood"),
                 ("Vazgeç", lambda *a: editor._done(False), "wood"),
                 ("Kaydet", lambda *a: editor._done(True), "green")]]
+    def _keys(ed):
+        from ui.v1043_keys import AddKeys
+        ed.keys43 = AddKeys(ed)
     app = getattr(getattr(editor, "screen", None), "app", None)
     prefs = (getattr(app, "settings", None) or {}).get(SETTING)
     panel = LayoutPanel(editor, actions, prefs)

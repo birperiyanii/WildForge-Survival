@@ -257,6 +257,29 @@ def _mz(s):
     yield ("mz_bitti", lambda: gs.planbar43._go(), 0.7)
 
 
+@scene("tus")
+def _tus(s):
+    gs = s.game_screen
+
+    def a():
+        s.set_setting("ui_theme37", os.environ.get("WF_THEME", "liquid"))
+        s.set_setting("hud_added", [])
+        s.world("infinite", seed=12345)
+    yield (None, a, 2.0)
+    yield (None, lambda: gs.edit_layout(), 0.8)
+
+    def add():
+        from ui.v1043_keys import AddKeys
+        s.k = AddKeys(gs.edit)
+        for k in ("use", "x_map", "x_eat", "x_drink", "x_craft"):
+            s.k._tap(k)
+    yield ("tus_liste", add, 1.0)
+    yield ("tus_duzen", lambda: s.k.m.dismiss(), 0.8)
+    yield (None, lambda: gs.edit._done(True), 0.6)
+    yield ("tus_oyun", lambda: gs.game.messages.clear(), 0.6)
+    yield (None, lambda: s.set_setting("hud_added", []), 0.3)
+
+
 @scene("duzen")
 def _lay(s):                                    # fovscene
     yield (None, lambda: s.world("infinite", seed=12345), 1.5)

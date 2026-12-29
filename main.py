@@ -199,6 +199,8 @@ class GameScreen(Screen):
                          "cond": self.cond_btn, "bossbar": self.boss_bar}
         for k in ("act", "use", "block", "dodge", "run", "hotbar"):
             root.add_widget(self.controls[k])
+        from ui.v1043_keys import make as _keys43
+        self.controls.update(_keys43(self, root))      # 1.0.0.4.3 Tuş ekle: istenen kısayol tuşları
         self.hint = Label(text="", font_size=sp(12), size_hint=(None, None), size=(dp(460), dp(20)),
                           outline_width=2, outline_color=(0, 0, 0, 1))
         root.add_widget(self.hint)
@@ -236,6 +238,10 @@ class GameScreen(Screen):
         # gizlenebilir.
         if self.app.settings.get("button_mode", "single") != "split":
             h |= {"use", "dodge", "block"}
+        from ui.v1043_keys import absent, added
+        h = (h - set(added(self.app.settings))) | absent(self) | (self.user_hidden() & set(added(self.app.settings)))
+        if self.app.settings.get("input_mode") == "kbm":
+            h |= {"use", "block", "dodge"}
         if getattr(self, "session", None) is None:
             h |= {"mp", "chat"}                      # tek oyunculu: çok oyunculu öğeleri yok
         if not self.app.settings.get("show_coords", True):
@@ -298,7 +304,8 @@ class GameScreen(Screen):
             return
         bs = self.app.settings.get("button_scale", 1.0) * self.app.settings.get("ui_scale", 1.0)
         ts = self.app.settings.get("text_scale", 1.0)
-        hidden = self.hidden_keys() if self.edit is None else set()
+        from ui.v1043_keys import absent
+        hidden = self.hidden_keys() if self.edit is None else absent(self)
         g_ = getattr(self, "game", None)
         if self.edit is None and g_ is not None and (getattr(g_, "rules", None) or {}).get("creative") and \
                 not g_.rules.get("creative_survival"):

@@ -26,12 +26,15 @@ EDIT_NAMES = {"joy": "Hareket", "act": "Vur / Topla", "use": "Kullan", "block": 
               "coords": "Koordinatlar", "mp": "Çok oyunculu", "clock": "Gün / saat / biyom", "chat": "Sohbet",
               "pets": "Evcil hayvanlar", "stats": "Göstergeler", "creative": "Yaratıcı menü",
               "buildbar": "İnşa çubuğu", "cond": "Sağlık durumu", "bossbar": "Boss can barı", "target": "Hedef bilgisi",
-              "quest": "Köy görevleri", "run": "Koş"}
+              "quest": "Köy görevleri", "run": "Koş", "x_build": "İnşa kısayolu", "x_craft": "Üretim kısayolu",
+              "x_map": "Harita kısayolu", "x_bag": "Çanta kısayolu", "x_journal": "Günlük kısayolu", "x_eat": "Ye", "x_drink": "İç",
+              "x_band": "Bandaj"}
+X_KEYS = ("x_build", "x_craft", "x_map", "x_bag", "x_journal", "x_eat", "x_drink", "x_band")      # 1.0.0.4.3 Tuş ekle
 HIDEABLE = ("msg", "pause", "minimap", "coords", "mp", "clock", "chat", "pets", "creative",
             "hotbar", "act", "stats", "cond", "target", "quest",
             "use", "block", "dodge", "run")     # v0.4.1: yön çubuğu dışında hepsi
 BASE_SIZE = {"joy": 0.34, "act": 0.27, "use": 0.185, "block": 0.155, "dodge": 0.155, "run": 0.135,
-             "build": 0.135, "bag": 0.135}       # ekran yüksekliğinin kesri (kare/yuvarlak)
+             "build": 0.135, "bag": 0.135, **{k: 0.125 for k in X_KEYS}}       # ekran yüksekliğinin kesri (kare/yuvarlak)
 BOX_SIZE = {"msg": (0.95, 0.14), "equip": (0.25, 0.085), "journal": (0.25, 0.085), "pause": (0.085, 0.085),
             "minimap": (0.3, 0.3), "coords": (0.27, 0.058), "mp": (0.5, 0.075), "clock": (0.34, 0.105),
             "chat": (0.1, 0.1), "pets": (0.1, 0.1), "creative": (0.1, 0.1),
@@ -93,6 +96,8 @@ def default_layout(W, H, left=False):
     put("mp", m + BOX_SIZE["mp"][0] * h / 2, H - 0.43 * h)
     put("msg", W / 2, 0.66 * h)
     put("bossbar", W * 0.46, 0.807 * h)
+    from ui.v1043_keys import spots
+    L.update(spots(W, h))
     put("pets", m + 0.065 * h, H - 0.545 * h)
     put("creative", x - 0.17 * h, H - m - 0.05 * h)     # üst sırada, sohbet düğmesinin solunda
     from ui.build import bar_base                       # v1.0.0: inşa çubuğu düzenlenebilir (yer + boyut)
@@ -599,6 +604,8 @@ class LayoutEditor(FloatLayout):
         Clock.schedule_once(lambda dt: self._sync(), 0)
 
     def _sync(self):
+        from ui.v1043_keys import absent
+        gone = absent(self.screen)
         for k, (m, c) in self.marks.items():
             w = self.widgets[k]
             if k == "joy":
@@ -608,6 +615,10 @@ class LayoutEditor(FloatLayout):
             else:
                 m.pos, m.size = w.pos, w.size
             hidden = k in self.screen.user_hidden()
+            if k in gone:                                # 1.0.0.4.3: eklenmemiş tuş düzenleyicide de yok
+                m.pos, m.size = (-9999, -9999), (0, 0)
+                w.opacity = 0
+                continue
             w.opacity = 0.3 if hidden else 1.0           # düzenleyicide gizli öğe soluk görünür
             c.rgba = (0.4, 1, 0.4, 1) if k == self.sel else ((1, 0.35, 0.3, 0.9) if hidden else (1, 0.85, 0.3, 0.9))
         self._place_bar()
@@ -688,6 +699,13 @@ class LayoutEditor(FloatLayout):
     def _toggle_hidden(self):
         if self.sel is None:
             self.info.text = "Önce gizlemek/göstermek istediğin öğeye dokun."
+            return
+        if self.sel in X_KEYS:                           # 1.0.0.4.3: eklenen kısayol kaldırılır
+            from ui.v1043_keys import toggle
+            toggle(self.screen, self.sel)
+            self.sel = None
+            self.screen.apply_layout(self.layout)
+            Clock.schedule_once(lambda dt: self._sync(), 0)
             return
         if self.sel not in HIDEABLE:
             self.info.text = "%s gizlenemez (oyunu oynanamaz hale getirir)." % EDIT_NAMES[self.sel]

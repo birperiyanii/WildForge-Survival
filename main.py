@@ -1407,6 +1407,14 @@ class GameScreen(Screen):
                         if self.btn_act.icon != ic_:
                             self.btn_act.icon = ic_
             if label == "Vur / Topla" and not (self.app.settings.get("button_mode") == "split"):
+                from game.guard import safe as _safe           # 1.0.0.4.4: düğme ne olacağını yazar (Aç, Bas, Çevir, Dinlen, Sök...)
+                from game.v1044.touch44 import label as _lb44
+                q44 = _safe("eylem yazısı", _lb44, g)
+                if q44:
+                    label = q44[0]
+                    if self.btn_act.icon != q44[1]:
+                        self.btn_act.icon = q44[1]
+            if label == "Vur / Topla" and not (self.app.settings.get("button_mode") == "split"):
                 ctx = getattr(self, "_ctx", "attack")         # v1.0.0.3.4 tek eylem düğmesi
                 label = g.CTX_LABELS.get(ctx, "Vur")
                 ic = g.CTX_ICONS.get(ctx, "sword")

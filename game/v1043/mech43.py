@@ -870,7 +870,8 @@ def install(Game):
     _io = Game._interact_object
 
     def _interact_object(self, obj):
-        if (obj["kind"] in DEV) and not self._demolish_tool():
+        if (obj["kind"] in DEV) and (not self._demolish_tool() or obj["kind"] in ("lever43", "button43") and
+                                     ITEMS[self._demolish_tool()].get("sub") != "hammer"):
             if tap(self, obj):
                 return None
         elif obj["kind"] == "safe43":

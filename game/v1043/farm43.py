@@ -476,12 +476,12 @@ def install(Game):
 
     def _interact_object(self, obj):
         k = obj["kind"]
-        if k in FRUIT_TREES and tool_base(self.selected_item()) != "axe":
+        if k in FRUIT_TREES and ITEMS.get(self.selected_item() or "", {}).get("tool") != "axe":
             return pick_fruit(self, obj)
-        if k == "beehive" and tool_base(self.selected_item()) not in ("axe", "hammer"):
+        if k == "beehive" and ITEMS.get(self.selected_item() or "", {}).get("sub") != "hammer":
             return take_honey(self, obj)
-        if k == "scarecrow" and tool_base(self.selected_item()) not in ("axe", "hammer"):
-            self.msg("Korkuluk %d kare çevresini koruyor. Sökmek için çekicini eline al." % FD.SCARE_R, 2.2)
+        if k == "scarecrow" and self._demolish_tool() is None:
+            self.msg("Korkuluk %d kare çevresini kuşlardan koruyor. Sökmek için baltanı ya da çekicini eline al." % FD.SCARE_R, 2.2)
             return None
         grass = k == "tall_grass"
         r = _io(self, obj)

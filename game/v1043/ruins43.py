@@ -28,8 +28,8 @@ NATIVE = {"ancient_pillar": ("pickaxe", 14), "ruin_statue": ("pickaxe", 14), "mi
           "mine_support": ("axe", 4), "adobe_ruin": ("pickaxe", 16), "sandstone_arch": ("pickaxe", 22), "inuksuk": ("pickaxe", 12)}
 # elle kullanılmayan yapılar: takılı kazma/balta bunları kırar (kullanılanlar tek dokunuşla kırılmasın diye burada yok)
 PASSIVE = {"wood_wall", "wood_corner", "block_wall", "wood_fence", "wood_window", "wood_pillar", "wood_step", "support_beam",
-           "flower_pot", "painting", "camp_flag", "scarecrow", "electric_fence", "water_pipe", "sprinkler43", "beam_sensor",
-           "day_sensor", "battery43", "star_lantern", "rug", "spike_trap", "road_tunnel"}
+           "flower_pot", "painting", "camp_flag", "scarecrow", "electric_fence", "water_pipe",
+           "battery43", "star_lantern", "rug", "spike_trap", "road_tunnel"}          # 1.0.0.4.4: dokununca iş gören sensör ve sulayıcı çıktı
 WOODEN = {"wood_fence", "wood_pillar", "wood_step", "wood_window", "support_beam", "painting", "camp_flag", "scarecrow", "rug",
           "flower_pot", "wood_wall", "wood_corner", "block_wall"}
 # biyomun taşına rengini veren malzeme (tarif: taş + bundan 1); temel taş yazılmadıysa Taş

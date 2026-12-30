@@ -287,7 +287,126 @@ def scen_biomes(app, gs):
             COUNT[0] += 1
 
 
-SC = {"objs": scen_objs, "items": scen_items, "mobs": scen_mobs, "biomes": scen_biomes}
+def scen_tablo(app, gs):
+    """Etkileşim tablosu: düğmenin adı, dokununca olan, boş elle ve aletle kırma."""
+    import json
+    import re
+    new = json.load(open(os.environ.get("MK_LIST", "/tmp/new_objs.json")))
+    seen, ks = set(), []
+    for k in new:
+        if re.match(r"ev_|sapling_", k):
+            continue
+        q = k
+        if re.match(r"r[bk]_", k):
+            q = re.sub(r"^(r[bk])_.*?_?([a-z0-9]+)$", r"\\1_\\2", k)
+        elif re.search(r"_(rock|boulder|shroom|tree)$", k):
+            q = k.rsplit("_", 1)[-1]
+        if q in seen:
+            continue
+        seen.add(q)
+        ks.append(k)
+    out = open("/tmp/mk/tablo_%d.tsv" % I, "w")
+    log = []
+    om = gs.game.msg
+
+    def grab(g):
+        def msg(t, *a, **kw):
+            log.append(str(t))
+            return type(g).msg(g, t, *a, **kw)
+        g.msg = msg
+
+    def press(g):
+        c = att(g.context_action)
+        att(g.use_selected if c == "use" else g.interact)
+        return c
+
+    TOOLS = [["iron_axe", 1, 9999], ["iron_pickaxe", 1, 9999], ["iron_shovel", 1, 9999], ["iron_hammer", 1, 9999]]
+    from game.v1038_kit import KIT_INDEX
+    AD = "el balta kazma kürek çekiç takılı".split()
+    for k in ks[I::N]:
+        g = gs.game
+        grab(g)
+        NOW[0] = k
+        closeall(gs)
+        clear(g)
+        heal(g)
+        inv = g.inventory
+        for i in range(len(inv.slots)):
+            inv.slots[i] = None
+        g.hotbar_index = 0
+        x, y = around(g)
+        face(g)
+        w = g.world
+        w.drops[:] = []
+
+        def put():
+            o = att(lambda: w.place(k, x + 1, y))
+            return o if isinstance(o, dict) else (w.obj_at(x + 1, y) or w.floor_at(x + 1, y))
+        o = put()
+        if o is None:
+            out.write("%s\tKONAMADI\n" % k)
+            continue
+        COUNT[0] += 1
+        for _ in range(8):
+            yield
+        lab, ic = gs.btn_act.text, gs.btn_act.icon
+        n0 = len(log)
+        snap = json.dumps([o.get("state"), o["data"], o.get("hp")], default=str, sort_keys=True)
+        ctx = press(g)
+        yield
+        yield
+        yield
+        win = "+".join("%s" % type(m).__name__ for m in modals())
+        ch = json.dumps([o.get("state"), o["data"], o.get("hp")], default=str, sort_keys=True) != snap
+        gone = o["id"] not in w.objects
+        r1 = "pencere:" + win if win else ""
+        m1 = " / ".join(log[n0:])
+        closeall(gs)
+        res = []
+        for t in (None, 0, 1, 2, 3, 4):                         # boş el, balta, kazma, kürek, çekiç, ekipmana takılı
+            if o["id"] not in w.objects:
+                w.drops[:] = []
+                for i in range(len(inv.slots)):
+                    inv.slots[i] = None
+                q = w.obj_at(x + 1, y)
+                if q is not None:
+                    w.remove_object(q)
+                o = put()
+                if o is None:
+                    break
+            inv.slots[0] = list(TOOLS[t]) if t is not None and t < 4 else None
+            for q_, z_ in (("axe", 0), ("pickaxe", 1), ("shovel", 2)):
+                g.kit.slots[KIT_INDEX[q_]] = list(TOOLS[z_]) if t == 4 else None
+            inv._changed()
+            for _ in range(4):
+                yield
+            lt = gs.btn_act.text
+            n1 = len(log)
+            c = 0
+            for c in range(1, 41):
+                heal(g)
+                face(g)
+                press(g)
+                closeall(gs)
+                if o["id"] not in w.objects:
+                    break
+                g.player.action_cd = 0
+            ok = o["id"] not in w.objects
+            d = {}
+            for q in w.drops:
+                d[q["item"]] = d.get(q["item"], 0) + q["n"]
+            for s_ in inv.slots:
+                if s_ and s_[0] not in ("iron_axe", "iron_pickaxe", "iron_shovel", "iron_hammer"):
+                    d[s_[0]] = d.get(s_[0], 0) + s_[1]
+            res.append(("%s[%s]:%dx %s" % (AD[0 if t is None else t + 1], lt, c, d)) if ok else
+                       "%s[%s]:- %s" % (AD[0 if t is None else t + 1], lt, (log[n1:] or [""])[0][:70]))
+            yield
+        out.write("\t".join([k, ITEMS.get(k, {}).get("name", "?"), "%s(%s,%s)" % (lab, ic, ctx), r1 or ("GİTTİ" if gone else "değişti" if ch else "-"),
+                             m1[:200], " | ".join(res)]) + "\n")
+        out.flush()
+
+
+SC = {"tablo": scen_tablo, "objs": scen_objs, "items": scen_items, "mobs": scen_mobs, "biomes": scen_biomes}
 
 
 class App(main.WildForgeApp):

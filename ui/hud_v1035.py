@@ -264,6 +264,10 @@ def target_line(g):
         if k.startswith("ev_"):                                   # 1.0.0.4.3 Tarım ve Doğa
             from .v1043_ever import hint as _h43
             return _h43(g, ob)
+        from game.v1043.mech_data import DEV as _D43
+        if k in _D43:                                             # 1.0.0.4.4: devre parçasının durumu
+            from game.v1044.touch44 import hint as _h44
+            return _h44(g, ob)
         spec = NATURE.get(k) or {}
         nm = spec.get("name") or (ITEMS.get(k) or {}).get("name") or \
             {"rock": "Kaya", "boulder": "Büyük Kaya", "tree": "Ihlamur Ağacı", "bush": "Çalı", "pebble": "Çakıl"}.get(k, "")

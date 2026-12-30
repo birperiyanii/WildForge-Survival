@@ -360,6 +360,7 @@ class CharacterPanel(ModalView):
                          background_color=(0, 0, 0, 0), overlay_color=(0, 0, 0, 0.5), **kw)
         self.screen = screen
         self.game = screen.game
+        self.done44 = False
         self.saved = copy.deepcopy(self.game.look)          # Kapat: değişiklikler geri alınır
         root = FloatLayout()
         with root.canvas.before:
@@ -684,9 +685,7 @@ class CharacterPanel(ModalView):
 
     def save_and_play(self):
         g = self.game
-        from game.v1042.persona import chosen
-        if not chosen(g.look):                             # ikisi seçilmeden açılmaz
-            return
+        self.done44 = True
         if isinstance(g, LookProfile):
             g.save()
         elif not getattr(g, "start_item_given", False):
@@ -715,15 +714,10 @@ class CharacterPanel(ModalView):
         self.armor_btn.restyle("green" if look.get("armor", True) else "wood")
         self.info.text = ("Kilitli görünüm: %d. Başarımlar ve üretilen kıyafetler (hasır şapka, kâşif ceketi, "
                           "yün atkı) yenilerini açar." % locked) if locked else "Bütün görünümler açık."
-        from game.v1042.persona import chosen
-        tr = TRAITS.get(look.get("trait"))
-        ok = chosen(look)
-        self.trait_lbl.text = "%s: %s" % (tr[0], tr[2]) if ok else \
-            "İkisi de seçilmeden \"Kaydet ve Oyna\" açılmaz."
+        tr = TRAITS.get(look.get("trait"))                 # 1.0.0.4.4 (kullanıcı): ikisi de isteğe bağlı
+        self.trait_lbl.text = "%s: %s" % (tr[0], tr[2]) if tr else "Kişilik seçmedin: bonus yok, yine de oynayabilirsin."
         self.btn_trait.redraw()
         self.btn_start.redraw()
-        self.btn_save.opacity = 1.0 if ok else 0.45
-        self.btn_save.disabled = not ok
         self.name_box.text = self.user_name() or "Oyuncu"
         self.preview.redraw()
         if picker and self.target:

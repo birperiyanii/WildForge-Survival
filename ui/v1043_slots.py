@@ -248,6 +248,15 @@ def hit(panel, x, y):
     return find(under(panel), x, y)
 
 
+LIVE = []                                          # ekranda gölgesi olan sürükleme (en çok bir tane)
+
+
+def drop_all():
+    """1.0.0.4.4: yarıda kalan sürüklemenin gölgesi ekranda kalmasın (ikinci parmak, kapanan pencere, çağrı gelmesi)."""
+    for d in list(LIVE):
+        d.clear()
+
+
 class Drag(object):
     def __init__(self, panel, t, gr, v):
         self.panel, self.uid, self.gr, self.v, self.i = panel, t.uid, gr, v, gr.index(v)
@@ -298,10 +307,41 @@ class Drag(object):
                        outline_color=(0, 0, 0, 1), size=(s, s), halign="right", valign="bottom", text_size=(s, s))
             gh.add_widget(lb)
             gh.bind(pos=lambda w, p: setattr(lb, "pos", p))
-        Window.add_widget(gh)
+        drop_all()
         self.ghost = gh
         self.old = self.v._iconc.a
         self.v._iconc.a = 0.3
+        LIVE.append(self)
+        Window.add_widget(gh)
+        self.watch = Clock.schedule_interval(self._watch, 0.25)
+
+    def _watch(self, dt):
+        """Dokunma bittiyse ya da pencere kapandıysa gölge silinir."""
+        from kivy.base import EventLoop
+        if self not in LIVE:
+            return False
+        if self.panel.get_root_window() is None or (self.t not in EventLoop.touches and not getattr(self.t, "fake43", False)):
+            self.dead = True
+            self.clear()
+            return False
+
+    def clear(self):
+        """Gölgeyi ve işaretleri kaldırır; kaç kez çağrılırsa çağrılsın zararsızdır."""
+        self.ev.cancel()
+        if self in LIVE:
+            LIVE.remove(self)
+        if not self.on:
+            return
+        self.on = False
+        self.watch.cancel()
+        gh, self.ghost = self.ghost, None
+        if gh is not None and gh.parent is not None:
+            gh.parent.remove_widget(gh)
+        try:
+            self._mark(False)
+        finally:
+            self.mark = None
+            self.v._iconc.a = self.old
 
     def move(self, t):
         d = abs(t.x - self.x) + abs(t.y - self.y)
@@ -335,17 +375,16 @@ class Drag(object):
 
     def end(self, t):
         self.ev.cancel()
-        if self.on:
-            self._mark(False)
-            Window.remove_widget(self.ghost)
-            self.v._iconc.a = self.old
+        was = self.on
+        self.clear()
+        if was:
             h = hit(self.panel, t.x, t.y)
             ok = bool(h) and h[1] is not self.v and transfer(self.gr, self.i, h[0], h[0].index(h[1]))
             scr = self.panel.screen
             if ok:
                 scr.app.play("place")
             refresh_all(self.panel)
-        return self.on or self.menu
+        return was or self.menu
 
 
 def refresh_all(panel):
@@ -379,6 +418,11 @@ def attach(cls):
     down, move, up = cls.on_touch_down, cls.on_touch_move, cls.on_touch_up
 
     def on_touch_down(self, t):
+        d = getattr(self, "_d43", None)
+        if d is not None and d.on and d in LIVE:
+            return True                                 # sürüklerken ikinci parmak: ilk sürükleme bozulmaz
+        if d is not None:
+            d.clear()
         self._d43 = None
         if getattr(t, "is_mouse_scrolling", False):
             return down(self, t)

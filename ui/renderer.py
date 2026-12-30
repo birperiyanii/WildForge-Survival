@@ -3,6 +3,7 @@ karanlığı düşük çözünürlüklü bir ışık maskesi dokusu ile çizilir
 
 import math
 
+from game.guard import oops, safe
 from kivy.core.text import Label as CoreLabel
 from kivy.graphics import (Color, Rectangle, PushMatrix, PopMatrix, Scale,
                            Translate, InstructionGroup)
@@ -356,7 +357,7 @@ class WorldView(Widget):
             if not had_dirty:
                 self._wave_stale = set(self.chunk_tex)
                 stale.update(self.chunk_tex)       # set_tile dışından değişiklik: hepsi sırayla yenilenir
-        self._draw_terrain(w, vw, vh)
+        safe("zemin", self._draw_terrain, w, vw, vh)
         tx0, tx1 = int(self.cam_x // TILE) - 1, int((self.cam_x + vw) // TILE) + 2
         ptx, pty = int(p.x // TILE), int(p.y // TILE)
         under_roof = w.roof_at(ptx, pty) is not None
@@ -374,7 +375,7 @@ class WorldView(Widget):
         from .v1040_powder import draw_trail as _dtr
         _dtr(self, fp)                                   # 1.0.0.4: birikintide açılan oluk
         from .v1042_sites import draw_slabs as _ds42, draw_roofs as _dr42
-        _ds42(self, fp, tx0, tx1, ty0, ty1)              # 1.0.0.4.2: yapıların taş döşemesi
+        safe("döşeme", _ds42, self, fp, tx0, tx1, ty0, ty1)              # 1.0.0.4.2: yapıların taş döşemesi
         lt = g.play_time
         for ty in range(ty0, ty1):
             for tx in range(tx0, tx1):
@@ -460,42 +461,45 @@ class WorldView(Widget):
         boats = {q.boat for q in getattr(g, "remote_players", {}).values() if q.boat} | \
             {q.cart for q in getattr(g, "remote_players", {}).values() if getattr(q, "cart", None)}
         for _, kind, ent in drawables:
-            if kind == 0:
-                if ent["id"] == riding or ent["id"] == getattr(g, "boat", None) or ent["id"] in boats:
-                    continue                 # binilen araba/tekne oyuncuyla birlikte çizilir
-                self._draw_obj(op, ent)
-            elif kind == 1:
-                self._draw_animal(op, ent)
-            elif kind == 3:
-                self._draw_boss(op, ent)
-            elif kind == 4:
-                self._draw_player(op, ent, remote=True)
-                if getattr(ent, "cart", None):                      # 1.0.0.4.1: öteki oyuncu maden arabasında
-                    co = w.objects.get(ent.cart)
-                    self._put(op, self._ride_tex(co), ent.x, ent.y - 14)
-            elif kind == 5:
-                self._draw_npc(op, ent)
-            elif kind == 7:
-                self._draw_crop(op, ent)
-            elif kind == 9:
-                from .v1040_gear import draw_minion
-                draw_minion(self, op, ent)
-            elif kind == 8:
-                from .v1040_walls import pile_tex
-                self._put(op, pile_tex(sp, *ent), (ent[0] + 0.5) * TILE, ent[1] * TILE)
-            elif kind == 6:
-                ct = sp.tex.get("carcass")
-                if ct is not None:
-                    self._put(op, ct, ent[0], ent[1] - 6, (1, 1, 1, min(1.0, ent[3] / 10.0)))
-            else:
-                self._draw_player(op, ent)
-                if riding:      # araba önde: oyuncu içinde oturuyor gibi
-                    self._put(op, self._ride_tex(w.objects.get(riding)), ent.x, ent.y - 14)
-        self._draw_caravans(op)                                  # v1.0.0.3.7 kervanlar
+            try:                                     # 1.0.0.4.4: çizilemeyen tek nesne kareyi durdurmasın
+                if kind == 0:
+                    if ent["id"] == riding or ent["id"] == getattr(g, "boat", None) or ent["id"] in boats:
+                        continue                 # binilen araba/tekne oyuncuyla birlikte çizilir
+                    self._draw_obj(op, ent)
+                elif kind == 1:
+                    self._draw_animal(op, ent)
+                elif kind == 3:
+                    self._draw_boss(op, ent)
+                elif kind == 4:
+                    self._draw_player(op, ent, remote=True)
+                    if getattr(ent, "cart", None):                      # 1.0.0.4.1: öteki oyuncu maden arabasında
+                        co = w.objects.get(ent.cart)
+                        self._put(op, self._ride_tex(co), ent.x, ent.y - 14)
+                elif kind == 5:
+                    self._draw_npc(op, ent)
+                elif kind == 7:
+                    self._draw_crop(op, ent)
+                elif kind == 9:
+                    from .v1040_gear import draw_minion
+                    draw_minion(self, op, ent)
+                elif kind == 8:
+                    from .v1040_walls import pile_tex
+                    self._put(op, pile_tex(sp, *ent), (ent[0] + 0.5) * TILE, ent[1] * TILE)
+                elif kind == 6:
+                    ct = sp.tex.get("carcass")
+                    if ct is not None:
+                        self._put(op, ct, ent[0], ent[1] - 6, (1, 1, 1, min(1.0, ent[3] / 10.0)))
+                else:
+                    self._draw_player(op, ent)
+                    if riding:      # araba önde: oyuncu içinde oturuyor gibi
+                        self._put(op, self._ride_tex(w.objects.get(riding)), ent.x, ent.y - 14)
+            except Exception:
+                oops("çizim:%s" % (ent.get("kind") if isinstance(ent, dict) else kind))
+        safe("kervan", self._draw_caravans, op)                                  # v1.0.0.3.7 kervanlar
         from .v1042_sites import draw_over as _dov42, draw_prism as _dpr42
-        _dov42(self, op, tx0, tx1, ty0, ty1)
-        _dpr42(self, op, tx0, tx1, ty0, ty1)
-        _dr42(self, op, tx0, tx1, ty0, ty1)                       # 1.0.0.4.2 büyük yapıların çatısı
+        safe("yapı üstü", _dov42, self, op, tx0, tx1, ty0, ty1)
+        safe("prizma", _dpr42, self, op, tx0, tx1, ty0, ty1)
+        safe("yapı çatısı", _dr42, self, op, tx0, tx1, ty0, ty1)                       # 1.0.0.4.2 büyük yapıların çatısı
         # Çatılar (içerideyken saydam)
         for ty in range(ty0, ty1):
             for tx in range(tx0, tx1):
@@ -529,9 +533,9 @@ class WorldView(Widget):
             for (ax, ay, aw, ah) in ((x0, y0, n, 2), (x0, y0 + n - 2, n, 2), (x0, y0, 2, n), (x0 + n - 2, y0, 2, n)):
                 op.draw(sp.white, ax, ay, aw, ah, (0.4, 0.9, 1, 0.9))
         from .v1040_sky import draw_ground as _dgr
-        _dgr(self, op, tx0, tx1, ty0, ty1)                   # 1.0.0.4: kızgın krater ve düşecek yer
+        safe("krater", _dgr, self, op, tx0, tx1, ty0, ty1)                   # 1.0.0.4: kızgın krater ve düşecek yer
         from .v1041_fx import draw_air as _da41
-        _da41(self, op, tx0, tx1, ty0, ty1)                  # 1.0.0.4.1: sıcak bölge ve canlı maden parıltısı
+        safe("sıcak bölge", _da41, self, op, tx0, tx1, ty0, ty1)                  # 1.0.0.4.1: sıcak bölge ve canlı maden parıltısı
         if not g.dead:
             from .v1040_feel import draw_target as _dtg
             _dtg(self, op)                               # 1.0.0.4: kazılacak / yükseltilecek karo işareti
@@ -556,7 +560,7 @@ class WorldView(Widget):
             if getattr(g, "s_place", None):                     # v1.0.0.3.7 yerleşim yapısı önizlemesi
                 self._settle_ghost(op)
         from .v1043_mech import draw_over as _dm43
-        _dm43(self, op)                                           # 1.0.0.4.3: bağ çizgileri, ışın, su damlaları
+        safe("mekanizma", _dm43, self, op)                                           # 1.0.0.4.3: bağ çizgileri, ışın, su damlaları
         op.end()
 
         # 3) Efektler: yerdeki eşyalar, parçacıklar, yüzen yazılar
@@ -615,17 +619,17 @@ class WorldView(Widget):
                 xp.draw(tex, x - sz / 2, y - sz * 0.35, sz, sz, (1, 1, 1, max(0.0, a_)))
         from .v1040_feel import draw_portal_arrows as _dpa, draw_pickups as _dpk
         from .v1040_sky import draw_sky as _dsk
-        _dsk(self, xp)                                    # 1.0.0.4: ateş topu, krater kıvılcımı
-        _dpk(self, xp)                                    # 1.0.0.4: çantaya giren kazı malzemesi
-        _dpa(self, xp, tx0, tx1, ty0, ty1)                # 1.0.0.4: ip ve çukurun üstünde yön oku
+        safe("gökyüzü", _dsk, self, xp)                                    # 1.0.0.4: ateş topu, krater kıvılcımı
+        safe("toplama", _dpk, self, xp)                                    # 1.0.0.4: çantaya giren kazı malzemesi
+        safe("yön oku", _dpa, self, xp, tx0, tx1, ty0, ty1)                # 1.0.0.4: ip ve çukurun üstünde yön oku
         for x, y, text, ttl in g.floaters:
             tex = self._text_tex(text)
             tw, th = tex.width / 2 / self._dk(tex), tex.height / 2 / self._dk(tex)
             xp.draw(tex, x - tw / 2, y, tw, th, (1, 1, 1, min(1, ttl * 2)))
         xp.end()
 
-        self._draw_darkness(g)
-        self._draw_rain(g)
+        safe("karanlık", self._draw_darkness, g)
+        safe("yağmur", self._draw_rain, g)
         # v1.0.0.3.8 (cihaz notu): sürekli etkilerde (kanama vb.) kızarma hafif ve yumuşak geçişli
         tgt = p.hurt_flash * (0.22 if getattr(p, "hurt_soft", False) else 0.8)
         cur = self.flash_color.a

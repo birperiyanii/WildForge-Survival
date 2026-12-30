@@ -388,7 +388,7 @@ class CombatMixin:
             self.msg("Asa için manan yetersiz.", 1.5)
             p.action_cd = 0.4
             return True
-        if cost and self.health.stamina < cost:
+        if cost and self.health.stamina < cost * C.ACT_COST:
             self.msg("Asa için enerjin yetersiz.", 1.5)
             p.action_cd = 0.4
             return True
@@ -467,7 +467,7 @@ class CombatMixin:
         p = self.player
         if self.dodge_cd > 0 or self.dead or self.ride:
             return False
-        if self.health.stamina < DODGE_COST and self.rules["needs"]:
+        if self.health.stamina < DODGE_COST * C.ACT_COST and self.rules["needs"]:
             self.msg("Kaçınmak için enerjin yok.", 1.2)
             return False
         L = math.hypot(mx, my)

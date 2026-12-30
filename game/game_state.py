@@ -5,6 +5,7 @@ import math
 import random
 
 from . import config as C
+from .guard import safe
 from .config import TILE
 from .entities import Player, AnimalManager, SPECS
 from .ecosystem import hunted_dump, hunted_load
@@ -359,72 +360,72 @@ class Game(ActorMixin, CombatV110, CombatMixin, BossMixin, UndergroundMixin, Pet
         p.hurt_flash = max(0.0, p.hurt_flash - dt)
         self._run_req = run
         if self.ride:
-            self._update_ride(dt, mx, my)
+            safe("_update_ride", self._update_ride, dt, mx, my)
         elif self.world.tile_at(int(p.x // TILE), int(p.y // TILE)) == ICE:
-            self._move_on_ice(dt, mx, my)
+            safe("_move_on_ice", self._move_on_ice, dt, mx, my)
         else:
             self._slide = [0.0, 0.0]
-            self._move_player(dt, mx, my)
+            safe("_move_player", self._move_player, dt, mx, my)
         self._chunk_t = float(getattr(self, "_chunk_t", 0.0) or 0.0) - dt
         # Yakın 3×3 her kare garanti; dış halka 0.1 sn'de en fazla bir chunk (ana döngüyü bloke etmez)
         budget = 0
         if self._chunk_t <= 0:
             self._chunk_t = 0.1
             budget = 1
-        self.world.ensure_chunks(p.x, p.y, C.CHUNK_LOAD_R, C.CHUNK_KEEP_R, budget=budget)
-        self.explore_bonus()                                          # v1.0.0.1 Kâşif kişiliği
+        safe("harita", self.world.ensure_chunks, p.x, p.y, C.CHUNK_LOAD_R, C.CHUNK_KEEP_R, budget=budget)
+        safe("explore_bonus", self.explore_bonus)                                          # v1.0.0.1 Kâşif kişiliği
         if self.interact_held and p.action_cd <= 0 and self.open_chest is None:
-            self.interact()
+            safe("interact", self.interact)
         if not getattr(self, "ghost", False):
-            self._update_survival(dt)
-        self.animals.update(dt)
-        self.update_villages(dt)
+            safe("_update_survival", self._update_survival, dt)
+        safe("animals.update", self.animals.update, dt)
+        safe("update_villages", self.update_villages, dt)
         if self.pet_store:
             self._store_t = getattr(self, "_store_t", 0.0) + dt
             if self._store_t >= 1.0:
-                self.store_pets_tick(self._store_t)
+                safe("store_pets_tick", self.store_pets_tick, self._store_t)
                 self._store_t = 0.0
         if self.fishing:
-            self._update_fishing(dt)
-        self.update_farming(dt)
-        self.update_progress(dt)
+            safe("_update_fishing", self._update_fishing, dt)
+        safe("update_farming", self.update_farming, dt)
+        safe("update_progress", self.update_progress, dt)
         if self.boat is not None:
-            self.boat_moved(dt)
-        self._process_damage()
-        self.health.update(dt, p.moving, bool(self.sitting), self.shelter["sheltered"], self.warm,
+            safe("boat_moved", self.boat_moved, dt)
+        safe("_process_damage", self._process_damage)
+        safe("sağlık", self.health.update, dt, p.moving, bool(self.sitting), self.shelter["sheltered"], self.warm,
                            self._near_water)
-        self.world.update_campfires(dt)
-        self.update_crafting(dt)
-        self.world.update_drops(dt)
-        self._pickup_drops(dt)
+        safe("world.update_campfires", self.world.update_campfires, dt)
+        safe("update_crafting", self.update_crafting, dt)
+        safe("world.update_drops", self.world.update_drops, dt)
+        safe("_pickup_drops", self._pickup_drops, dt)
         self._regrow_t -= dt
         if self._regrow_t <= 0:
             self._regrow_t = 1.0
-            self.world.update_regrowth(self.play_time, self._tile_occupied)
-            self.update_status()
-            self.update_journal()
-            self.update_seasons()
-            self.update_wildfire(1.0)                 # v1.0.0 orman yangını ve toparlanma
-            self._v050_second()
-            self._scan_markers()
-            self.v1035_second()                       # v1.0.0.3.5 kirlilik, harita noktaları, mağaralar
-        self._update_fx(dt)
-        self.update_tnt(dt)                           # v1.0.0.3.4 TNT fitili
-        self._lava_check(dt)
-        self._zone_check(dt)
-        self._update_underground(dt)
-        self.update_combat(dt)
+            safe("world.update_regrowth", self.world.update_regrowth, self.play_time, self._tile_occupied)
+            safe("update_status", self.update_status)
+            safe("update_journal", self.update_journal)
+            safe("update_seasons", self.update_seasons)
+            safe("update_wildfire", self.update_wildfire, 1.0)                 # v1.0.0 orman yangını ve toparlanma
+            safe("_v050_second", self._v050_second)
+            safe("_scan_markers", self._scan_markers)
+            safe("v1035_second", self.v1035_second)                       # v1.0.0.3.5 kirlilik, harita noktaları, mağaralar
+        safe("_update_fx", self._update_fx, dt)
+        safe("update_tnt", self.update_tnt, dt)                           # v1.0.0.3.4 TNT fitili
+        safe("_lava_check", self._lava_check, dt)
+        safe("_zone_check", self._zone_check, dt)
+        safe("_update_underground", self._update_underground, dt)
+        safe("update_combat", self.update_combat, dt)
         if self.bosses and self.guests:          # boss en yakın oyuncuyu hedefler
             b = self.bosses[0]
             with self.acting(self.nearest_actor(b.x, b.y)):
-                self.update_bosses(dt)
+                safe("update_bosses", self.update_bosses, dt)
         else:
-            self.update_bosses(dt)
-        self._update_mechanics(dt)
+            safe("update_bosses", self.update_bosses, dt)
+        safe("_update_mechanics", self._update_mechanics, dt)
         if p.health <= 0:
-            self._die()
+            safe("_die", self._die)
         if self.guests:
-            self.update_guests(dt)
+            safe("update_guests", self.update_guests, dt)
 
     def _update_mechanics(self, dt):
         """v0.3.0 basit mekanik: tuzaklar, basınç plakası, kendiliğinden açılan kilitli kapı."""
@@ -557,7 +558,7 @@ class Game(ActorMixin, CombatV110, CombatMixin, BossMixin, UndergroundMixin, Pet
         if self.running:
             speed *= 1.45                     # koşma: tam itilmiş joystick
             if not mounted:
-                h.spend((C.RUN_COST if self.boat is None else 3.0) * dt)             # binekteyken bineğin enerjisi harcanır
+                h.spend_run(C.RUN_COST * dt) if self.boat is None else h.spend(3.0 * dt)             # binekteyken bineğin enerjisi harcanır
         if self.boat is not None:
             speed = C.PLAYER_SPEED * self.boat_speed() * (1.3 if self.running else 1.0)
             coll = self.boat_collides
@@ -2731,3 +2732,6 @@ _install_v1042(Game)
 # 1.0.0.4.3: Dişli ve Yol (game/v1043)
 from .v1043 import install as _install_v1043  # noqa: E402
 _install_v1043(Game)
+# 1.0.0.4.4: Kuşatma (game/v1044)
+from .v1044 import install as _install_v1044  # noqa: E402
+_install_v1044(Game)

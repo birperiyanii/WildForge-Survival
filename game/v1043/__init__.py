@@ -22,6 +22,8 @@ def install(Game):
     ruins43.install(Game)
     piles43.install(Game)
     dyes43.install(Game)
+    from ..v1044 import handcraft
+    handcraft.register()
     easy43.install(Game)
     bigrocks43.install(Game)
     ever_hooks.install(Game)

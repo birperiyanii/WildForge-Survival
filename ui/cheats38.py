@@ -31,10 +31,12 @@ class CheatsPanel(SidePanel):
         if key == "general":
             from game.modes import CHEAT_KEYS
             names = {"keep_inventory": "Envanteri koru", "corpse_recover": "Cesetten eşyaları geri alma"}
-            on = [names.get(k, k) for k in CHEAT_KEYS if (g.options or {}).get(k) in ("on", True)]
+            names["ground_edit"] = "Zemini kazma ve yükseltme"
+            on = [names.get(k, k) for k in CHEAT_KEYS + ("ground_edit",) if (g.options or {}).get(k) in ("on", True)]
             add(note("Bu dünyada hileler açık. Açık hileler: [b]%s[/b]." % (", ".join(on) or "yok")))
             add(note("Soldaki bölümlerden her ölüm sebebi ve durum için bir kademe seç: [b]Kapalı[/b] hiç etki "
                      "etmez, [b]Hafif[/b] yarı, [b]Normal[/b] şimdiki gibi, [b]Zor[/b] 1,5 kat, [b]Ölümcül[/b] 2 kat."))
+            add(self._ground_row())
             if g.mode == "creative" or g.rules.get("creative"):
                 b = IconButton("hammer", "Yaratıcı Araçlar", kind="green", size_hint_y=None, height=dp(48))
                 b.bind(on_release=lambda *a: self._creative_tools())
@@ -48,6 +50,33 @@ class CheatsPanel(SidePanel):
         for rid, name, grp in CL.ROWS:
             if grp == key and rid not in (g.rules.get("off_causes") or ()):
                 add(self._row(rid, name))
+
+    def _ground_row(self):
+        """1.0.0.4.4 (kullanıcı): zemini kazmak ve yüzeye zemin bloğu eklemek kapalı gelir, buradan açılır."""
+        from game.v1044 import ground44 as GE
+        g = self.game
+        name = "Zemini kazma ve yükseltme"
+        row = BoxLayout(size_hint_y=None, height=dp(48), spacing=dp(5))
+        row.search_text = name + " kürek toprak blok"
+        lb = Label(text=name, color=CREAM, bold=True, font_size=sp(14), halign="left", valign="middle")
+        lb.bind(size=lambda l, s_: setattr(l, "text_size", s_))
+        row.add_widget(lb)
+        self.ground_btns = {}
+
+        def pick(v):
+            if getattr(g, "is_client", False):
+                g.msg("Bunu yalnız dünyanın sahibi değiştirebilir.", 2)
+                return
+            GE.set_on(g, v)
+            for q, b in self.ground_btns.items():
+                b.restyle("green" if q == GE.on(g) else "wood")
+            g.msg("Zemini kazma ve yükseltme %s." % ("açık" if GE.on(g) else "kapalı"), 1.8)
+        for v, t in ((False, "Kapalı"), (True, "Açık")):
+            b = IconButton("", t, kind="green" if v == GE.on(g) else "wood", size_hint_x=None, width=dp(104))
+            b.bind(on_release=lambda btn, v=v: pick(v))
+            row.add_widget(b)
+            self.ground_btns[v] = b
+        return row
 
     def _row(self, rid, name):
         row = BoxLayout(size_hint_y=None, height=dp(48), spacing=dp(5))

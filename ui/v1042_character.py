@@ -88,7 +88,7 @@ class PickCard(ButtonBehavior, Widget):
                         color=ink((0.36, 0.22, 0.11, 1)), shorten=True)
         for w in (self.img, self.nm, self.sb):
             self.add_widget(w)
-        self.bind(pos=self.redraw, size=self.redraw, on_release=lambda *a: win.focus_on(v))
+        self.bind(pos=self.redraw, size=self.redraw, on_release=lambda *a: win.focus_on(None if win.cur == v else v))
 
     def redraw(self, *a):
         sel = self.win.cur == self.v
@@ -121,20 +121,20 @@ class PickPanel(ModalView):
         k = self.k = panel.k
         super().__init__(size_hint=(None, None), size=(self.W * k, self.H * k), auto_dismiss=False, background="",
                          background_color=(0, 0, 0, 0), overlay_color=(0, 0, 0, 0.55), **kw)
+        from .sidepanel import close_button
         from .theme import IconButton, TITLE_FONT
         self.panel, self.kind = panel, kind
         opts = order(kind)
-        self.cur = panel.game.look.get(kind) if panel.game.look.get(kind) in opts else opts[0]
+        self.cur = panel.game.look.get(kind) if panel.game.look.get(kind) in opts else None
         root = self.fl = FloatLayout()
         with root.canvas.before:
             Color(1, 1, 1, 1)
             fr = BorderImage(source=ui_path("ui_panel_wood"), border=(24, 24, 24, 24), display_border=[24 * k] * 4)
         root.bind(pos=lambda w, v: setattr(fr, "pos", w.pos), size=lambda w, v: setattr(fr, "size", w.size))
         self.add_widget(root)
-        self.put(Label(text="Kişilik Seç (1)" if kind == "trait" else "Başlangıç Eşyası Seç (1)", font_name=TITLE_FONT,
+        self.put(Label(text="Kişilik Seç" if kind == "trait" else "Başlangıç Eşyası Seç", font_name=TITLE_FONT,
                        font_size=30 * k, color=CREAM, outline_width=2, outline_color=(0.2, 0.1, 0.04, 1)), 200, 14, 600, 46)
-        self.btn_close = self.put(IconButton("", "X", kind="red"), 936, 14, 46, 46)
-        self.btn_close.bind(on_release=lambda *a: self.dismiss())
+        self.btn_close = self.put(close_button(self.dismiss), 936, 14, 46, 46)
         cols = 5 if kind == "trait" else 4
         cw = (self.W - 46 - (cols - 1) * 8) / float(cols)
         self.cards = {}
@@ -164,12 +164,14 @@ class PickPanel(ModalView):
 
     def focus_on(self, v):
         self.cur = v
-        self.d_name.text = pick_name(self.kind, v)
-        self.d_text.text = pick_desc(self.kind, v)
+        self.d_name.text = pick_name(self.kind, v) if v else "Seçim yok"
+        self.d_text.text = pick_desc(self.kind, v) if v else ("Kişilik seçmeden de oynayabilirsin, bonusun olmaz." if self.kind == "trait"
+                                                              else "Eşya seçmeden de oynayabilirsin, başlangıç eşyası verilmez.")
+        self.btn_ok.text = "Seç" if v else "Boş Bırak"
         for c in self.cards.values():
             c.redraw()
 
     def choose(self):
-        self.panel.game.look[self.kind] = self.cur
+        self.panel.game.look[self.kind] = self.cur or ""
         self.dismiss()
         self.panel.refresh(picker=False)

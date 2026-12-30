@@ -29,6 +29,7 @@ from kivy.uix.widget import Widget
 
 from game import config as C
 from game.game_state import Game, HOTBAR
+from game.guard import oops, safe
 from game.items import ITEMS
 from game.modes import MODES
 from game.worlds import WorldStore
@@ -649,7 +650,13 @@ class GameScreen(Screen):
         self.keys.clear()
         self._chain43(panel)
         panel.bind(on_dismiss=self._panel_closed)
-        panel.open()
+        try:
+            panel.open()
+        except Exception:                          # açılırken hata veren pencere oyunu durdurmasın
+            self.panel = None
+            if panel.parent is not None:
+                panel.parent.remove_widget(panel)
+            raise
         self.app.play("open")
         self.app.play_ui("open")
 
@@ -961,9 +968,9 @@ class GameScreen(Screen):
                 return
         elif self.panel is not None:
             if sess is not None:
-                g.update(dt, 0.0, 0.0)      # çok oyunculu: dünya Host'ta panel açıkken de işler
+                safe("dünya", g.update, dt, 0.0, 0.0)      # çok oyunculu: dünya Host'ta panel açıkken de işler
             else:
-                g.update_crafting(dt)       # panel açıkken dünya durur ama üretim sürer
+                safe("üretim", g.update_crafting, dt)       # panel açıkken dünya durur ama üretim sürer
         else:
             self._update_context(dt)
             mx, my, run, held, blk = self._controls()
@@ -980,7 +987,7 @@ class GameScreen(Screen):
                 held = False
             g.interact_held = held
             g.set_blocking(blk)
-            g.update(dt, mx, my, run=run)
+            safe("dünya", g.update, dt, mx, my, run=run)
             if g.rules.get("creative"):
                 self._creative_bar_sync()
             from ui.v1037 import sync as _sync1037           # v1.0.0.3.7 yapı yerleştirme çubuğu
@@ -1010,26 +1017,14 @@ class GameScreen(Screen):
                         g.msg(g.corpse_note, 4)
                 else:
                     self.open_panel(DeathPanel(self))
-            elif g.open_campfire is not None:
-                self.open_panel(CampfirePanel(self, g.open_campfire))
-            elif g.open_chest is not None and g.open_chest["kind"] in ("cargo_platform", "cargo_wagon", "minecart"):
-                from ui.v1041_cargo import CargoPanel            # 1.0.0.4.1 yük platformu ve vagonu
-                self.open_panel(CargoPanel(self, g.open_chest))
-            elif g.open_chest is not None:
-                from ui.v1043_inv import ChestPanel
+            else:
                 try:
-                    self.open_panel(ChestPanel(self, g.open_chest))
+                    self._open_requested(g)
                 except Exception:                                # 1.0.0.4.4: pencere kurulamazsa istek düşer, oyun donmaz
-                    import traceback
-                    self.app.log_crash(traceback.format_exc())
-                    g.open_chest = None
-                    g.msg("Bu sandık açılamadı.", 3)
-            elif g.open_craft:
-                st = g.open_craft if isinstance(g.open_craft, str) else None
-                g.open_craft = False
-                self.open_panel(CraftPanel(self, station=st))
-            elif getattr(g, "ui_request", None):
-                self._ui_request(g)
+                    oops("pencere")
+                    g.open_chest = g.open_campfire = g.ui_request = None
+                    g.open_craft = False
+                    g.msg("Bu pencere açılamadı, hata kaydedildi.", 3)
             self.autosave_t += dt
             if g.want_save and not g.dead:                       # 1.0.0.4.2: seferde her adım güvenceye alınır
                 g.want_save = False
@@ -1051,8 +1046,51 @@ class GameScreen(Screen):
             self.app.ambience(g)                       # v1.0.0.3.4 ambiyans + müzik
             from game.audio_map import volume_for
             g.ambient_muted = volume_for(self.app.settings, "ambient_day") <= 0   # PDF ortam/canlı sesleri
-        self.view.render()
-        self._update_hud()
+        self._panel_watch(dt)
+        try:
+            self.view.render()
+        except Exception:                              # yarım kalan kare: kullanılmayan çizimler temizlenir, takılı görüntü kalmaz
+            oops("görüntü")
+            for q in (self.view.floor_pool, self.view.obj_pool, self.view.fx_pool):
+                q.end()
+        safe("göstergeler", self._update_hud)
+
+    def _open_requested(self, g):
+        """Oyun mantığının açılmasını istediği pencere."""
+        if g.open_campfire is not None:
+            self.open_panel(CampfirePanel(self, g.open_campfire))
+        elif g.open_chest is not None and g.open_chest["kind"] in ("cargo_platform", "cargo_wagon", "minecart"):
+            from ui.v1041_cargo import CargoPanel            # 1.0.0.4.1 yük platformu ve vagonu
+            self.open_panel(CargoPanel(self, g.open_chest))
+        elif g.open_chest is not None:
+            from ui.v1043_inv import ChestPanel
+            self.open_panel(ChestPanel(self, g.open_chest))
+        elif g.open_craft:
+            st = g.open_craft if isinstance(g.open_craft, str) else None
+            g.open_craft = False
+            self.open_panel(CraftPanel(self, station=st))
+        elif getattr(g, "ui_request", None):
+            self._ui_request(g)
+
+    def _panel_watch(self, dt):
+        """1.0.0.4.4: pencere açık sayılıyor ama ekranda yoksa dünya durmuş kalıyordu (donma). Yarım saniyede bırakılır."""
+        p = self.panel
+        if p is None or p.get_root_window() is not None:
+            self._pw_t = 0.0
+            return
+        self._pw_t = getattr(self, "_pw_t", 0.0) + dt
+        if self._pw_t < 0.5:
+            return
+        self._pw_t = 0.0
+        self.app.log_crash("[pencere] ekranda olmayan pencere bırakıldı: %s" % type(p).__name__)
+        q = getattr(p, "under43", None)
+        while q is not None and q.get_root_window() is None:
+            q = getattr(q, "under43", None)
+        self.panel = q
+        g = self.game
+        if q is None and g is not None:
+            g.open_chest = g.open_campfire = None
+            g.open_craft = False
 
     def _clock_tap(self, w, touch):
         if self.edit is not None or self.game is None or self.panel is not None or not w.opacity or \
@@ -1627,7 +1665,10 @@ class GameScreen(Screen):
             self.write_cover()
             if not quiet:
                 self.game.msg("Oyun kaydedildi.")
-        except OSError as e:
+        except Exception as e:                       # 1.0.0.4.4: kayıt hatası her karede yinelenip oyunu dondurmasın
+            self.autosave_t = 0.0
+            if not isinstance(e, OSError):
+                oops("kayıt")
             self.game.msg("Kayıt başarısız: %s" % e, 4)
 
     def write_cover(self):
@@ -1738,16 +1779,18 @@ class WildForgeApp(App):
             pass
         if self.settings.get("texture_pack") == "yeni":     # v1.0.0: Yeni paketi kaldırıldı
             self.settings["texture_pack"] = "dogal"
-        if self.settings.get("glass_power", 0.7) <= 0.01:   # eski "Cam etkisi %0": artık kendi kapatma düğmesi var
-            self.settings.update(glass_power=0.7, glass_on=False)
         if not self.settings.get("look_v1044"):     # 1.0.0.4.4 (kullanıcı): arayüz boyutu %90; elle değiştirilmiş boyut kalır
             self.settings["look_v1044"] = True
+            if self.settings.get("glass_power", 0.7) <= 0.01:   # eski "Cam etkisi %0" bir kez: artık kendi kapatma düğmesi var
+                self.settings.update(glass_power=0.7, glass_on=False)
             if abs(float(self.settings.get("ui_scale") or 1.0) - 1.0) < 0.001:
                 self.settings["ui_scale"] = 0.9
         apply_ui_scale(self.settings.get("ui_scale", 0.9), self.settings.get("text_scale", 1.0))
         from ui.i18n import set_lang
         set_lang(self.settings.get("language", "tr"))
         ExceptionManager.add_handler(CrashGuard(self))
+        from game import guard
+        guard.SINK[0] = self.log_crash
         self.store = WorldStore(self.user_data_dir)
         from game.mods import ModStore
         self.mod_store = ModStore(self.user_data_dir)
@@ -2271,9 +2314,7 @@ class CrashGuard(ExceptionHandler):
         import traceback
         if isinstance(inst, (KeyboardInterrupt, SystemExit)):
             return ExceptionManager.RAISE
-        self.n += 1
-        if self.n > 200:                 # sonsuz hata döngüsü: bırak
-            return ExceptionManager.RAISE
+        self.n += 1                      # 1.0.0.4.4: 200 hatadan sonra oyunu kapatma kuralı kalktı (yineleyen hata _rescue'da çözülür)
         tb = traceback.format_exc()
         self._rescue(tb)
         if self.n <= 20:

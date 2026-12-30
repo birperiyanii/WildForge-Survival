@@ -87,6 +87,8 @@ def hint(g, o):
             return ""
         k, d = o["kind"], o["data"]
     y = lambda a, b: "%s  ·  [color=ffd27a]%s[/color]" % (a, b)
+    if (k in ("ev_bld", "ev_sign") and d.get("b") not in D.BUILD) or (k in ("ev_gate", "ev_gate2") and d.get("a") not in D.AREAS):
+        return ""
     if k == "ev_bld":
         return y(D.BUILD[d["b"]][0], "Seviye %d" % d.get("l", 1))
     if k == "ev_sign":

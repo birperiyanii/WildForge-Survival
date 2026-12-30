@@ -68,11 +68,12 @@ def install(Game):
     orig_update = Game.update
 
     def update(self, dt, mx=0.0, my=0.0, run=False):
+        from .guard import safe
         if creative(self):
-            keep_full(self)
+            safe("yaratıcı", keep_full, self)
         orig_update(self, dt, mx, my, run)
         if creative(self):
-            keep_full(self)
+            safe("yaratıcı", keep_full, self)
     Game.update = update
 
     orig_mit = Game.mitigate_damage

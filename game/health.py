@@ -216,8 +216,20 @@ class Health:
             self.game.msg("Mide riski arttı (%d/%d). Suyu kaynatmayı dene." %
                           (self.contamination, lim), 2.5)
 
+    def spend_run(self, amount):
+        """Koşma: enerjiyi RUN_COST kadar harcar; açlık ve susuzluk 1.0.0.4.3'teki hızında kalır."""
+        self._run44 = True
+        try:
+            self.spend(amount)
+        finally:
+            self._run44 = False
+
     def spend(self, amount):
-        self.stamina = max(0.0, self.stamina - amount)
+        from . import config as _C0
+        run = getattr(self, "_run44", False)
+        self.stamina = max(0.0, self.stamina - (amount if run else amount * _C0.ACT_COST))
+        if run:
+            amount *= 0.5
         g = self.game                                  # v1.0.0.3.6: çaba acıktırır ve susatır
         p = getattr(g, "player", None)
         rules = getattr(g, "rules", None) or {}

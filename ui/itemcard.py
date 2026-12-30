@@ -124,8 +124,8 @@ class ItemDetailPanel(ModalView):
             color=TITLE_TXT, font_size=sp(22), halign="left", valign="middle")
         nm.bind(size=lambda l, s: setattr(l, "text_size", s))
         head.add_widget(nm)
-        close = IconButton("close", "", kind="red", size_hint=(None, None), size=(dp(46), dp(46)))
-        close.bind(on_release=lambda *a: self.dismiss())
+        from .sidepanel import close_button
+        close = close_button(self.dismiss, 46)
         head.add_widget(close)
         root.add_widget(head)
         if d.get("desc"):

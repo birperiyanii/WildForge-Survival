@@ -335,7 +335,8 @@ def install(Game):
 
     def update(self, dt, mx=0.0, my=0.0, run=False):
         if hasattr(self, "kit"):
-            self._kit_link()
+            from .guard import safe
+            safe("alet yuvaları", self._kit_link)
         orig_update(self, dt, mx, my, run)
         self.kit43_ready = True
         if hasattr(self, "kit") and not self.dead:

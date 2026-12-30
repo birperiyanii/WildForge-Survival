@@ -82,11 +82,31 @@ class _Pass(object):
                 _RECT(texture=src, pos=(dx, dy), size=(w, h))
 
 
+class _Mix(object):
+    """İki komşu bulanıklık düzeyinin karışımı: kaydırıcı basamak atlamadan ilerler."""
+
+    def __init__(self, a, b):
+        self.fbo = Fbo(size=(int(a.width), int(a.height)), with_stencilbuffer=False, noadd=True)
+        self.tex = self.fbo.texture
+        self.tex.min_filter = self.tex.mag_filter = "linear"
+        self.tex.wrap = "clamp_to_edge"
+        with self.fbo:
+            Color(1, 1, 1, 1)
+            _RECT(texture=a, pos=(0, 0), size=self.fbo.size)
+            self.col = Color(1, 1, 1, 0)
+            _RECT(texture=b, pos=(0, 0), size=self.fbo.size)
+
+    def draw(self, f):
+        self.col.a = f
+        self.fbo.ask_update()
+        self.fbo.draw()
+
+
 class Shot(object):
     """Ekranın kopyası ve gittikçe bulanıklaşan küçükleri. levels[0] net, levels[4] en bulanık."""
 
     def __init__(self):
-        self.size, self.levels, self.passes, self.at = (0, 0), None, (), -9.0
+        self.size, self.levels, self.passes, self.at, self.mixes = (0, 0), None, (), -9.0, {}
 
     def ensure(self):
         from kivy.core.window import Window
@@ -102,6 +122,7 @@ class Shot(object):
         c = _Pass(b.tex, sz(12), 1.2)
         d = _Pass(c.tex, sz(12), 1.6)
         self.size, self.passes, self.levels, self.at = (W, H), (a, b, c, d), (cap, a.tex, b.tex, c.tex, d.tex), -9.0
+        self.mixes = {}
 
     def grab(self, now):
         from kivy.graphics.opengl import glBindTexture, glCopyTexSubImage2D, glGetIntegerv, GL_TEXTURE_2D, GL_TEXTURE_BINDING_2D
@@ -113,6 +134,9 @@ class Shot(object):
             for p in self.passes[:blur_need()]:
                 p.fbo.ask_update()
                 p.fbo.draw()
+            i, f = split_level(blur_level())
+            if f and i in self.mixes:
+                self.mixes[i].draw(f)
         finally:
             glBindTexture(GL_TEXTURE_2D, old)            # Kivy kendi bağladığını sanıyor: geri konur
         self.at = now
@@ -125,6 +149,13 @@ def blur_level():
     return 4.0 * STATE["blur"]
 
 
+def split_level(lv):
+    """(alt düzey, üst düzeyin payı); pay 0 ise karışım gerekmez."""
+    i = min(4, int(lv + 0.0005))
+    f = lv - i
+    return (i, f) if i < 4 and f > 0.01 else (i, 0.0)
+
+
 def blur_need():
     """Kaç bulanıklık adımı çizilsin."""
     return max(int(math.ceil(blur_level() - 0.001)), 3 if STATE["hud"] else 0)
@@ -133,8 +164,14 @@ def blur_need():
 def shot_tex(which):
     s = SHOTS[which]
     s.ensure()
-    lv = int(round(blur_level()))
-    return s.levels[max(3, lv) if which == "hud" else lv]
+    if which == "hud":
+        return s.levels[max(3, int(round(blur_level())))]
+    i, f = split_level(blur_level())
+    if not f:
+        return s.levels[i]
+    if i not in s.mixes:
+        s.mixes[i] = _Mix(s.levels[i], s.levels[i + 1])
+    return s.mixes[i].tex
 
 
 class Tap(object):
@@ -241,14 +278,14 @@ def tint_tex(which):
         a = 0.66
     else:
         a = 0.46 * (1.0 - min(1.0, STATE["blur"] * 1.6))
-    a = int(a * 40) * 6
+    a = int(a * 240)
     c = tuple(int(v * 0.55) for v in STATE["tint"][:3])
     return _pixels(("t", c, a), lambda: bytes(c + (a,)) * 4, (2, 2)) if a else None
 
 
 def sheen_tex():
     """Kenardan içeri sönen ışık; cam etkisiyle artar."""
-    k = int(round(STATE["power"] * 20))
+    k = int(round(STATE["power"] * 100))
     if k <= 0 or STATE["mat"]:
         return None
     n = 32
@@ -258,7 +295,7 @@ def sheen_tex():
         for i in range(n):
             t = i / float(n - 1)
             v = math.exp(-((t - 0.10) / 0.10) ** 2) * 0.55 + (1 - t) ** 3 * 0.30
-            out += bytes((255, 255, 255, int(255 * min(1.0, v * k / 20.0))))
+            out += bytes((255, 255, 255, int(255 * min(1.0, v * k / 100.0))))
         return bytes(out) * 2
     return _pixels(("s", k), make, (n, 2))
 

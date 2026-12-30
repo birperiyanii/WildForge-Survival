@@ -1,26 +1,27 @@
 """1.0.0.4.3 yerden toplanan kaynaklar (kullanıcı 2026-12-30 04:17-04:23, resim 44 ve 44b onaylı).
 
-13 kaynak, küçük ve büyük boy. Elle toplanır; doğru aletle daha çok ve daha az vuruşla. Küçüğü 1, büyüğü 3 oyun gününde
+13 kaynak, küçük ve büyük boy. 1.0.0.4.4 (kullanıcı 2026-12-30 "Yalnız kürekle" + "Kendi aletiyle"): elle toplanmaz; toprak,
+kum, kar gibi yığınlar kürekle, buz ve yıldız tozu kazmayla, reçine, kök ve kovan baltayla. Alet elde ya da takılı olsun yeter. Küçüğü 1, büyüğü 3 oyun gününde
 yeniden çıkar. Yalnız ilk kez gezilen bölümlerde çıkar (öteki 1.0.0.4.3 bitkileri gibi)."""
 
 from ..items import ITEMS, tool_base
 
 DAY = 1440.0
-# kaynak: (ad, eşyalar, alet, elle (küçük, büyük), aletle (küçük, büyük), elle olur mu)
+# kaynak: (ad, eşyalar, alet, aletle (küçük, büyük))
 PILES = {
-    "dirt": ("Toprak Yığını", ("dirt",), "shovel", (2, 5), (3, 8), True),
-    "sand": ("Kum Yığını", ("sand",), "shovel", (2, 5), (3, 8), True),
-    "snow": ("Kar Yığını", ("snow",), "shovel", (2, 5), (3, 8), True),
-    "ice": ("Buz Kütlesi", ("ice",), "pickaxe", (3, 8), (3, 8), False),
-    "mud": ("Çamur Yığını", ("mud",), "shovel", (2, 5), (3, 8), True),
-    "clay": ("Kil Yığını", ("clay",), "shovel", (2, 5), (3, 8), True),
-    "gravel": ("Çakıl Yığını", ("gravel",), "shovel", (2, 5), (3, 8), True),
-    "rust_dirt": ("Paslı Toprak Yığını", ("rust_dirt",), "shovel", (2, 5), (3, 8), True),
-    "resin": ("Reçine Topağı", ("resin",), "axe", (1, 3), (2, 5), True),
-    "shadow_dirt": ("Gölge Toprağı Yığını", ("shadow_dirt",), "shovel", (2, 5), (3, 8), True),
-    "stardust": ("Yıldız Tozu Yığını", ("stardust",), "shovel", (1, 3), (2, 5), True),
-    "root": ("Kök Yumağı", ("root",), "axe", (2, 5), (3, 8), True),
-    "wild_hive": ("Yabani Arı Kovanı", ("honey", "beeswax"), None, (1, 3), (1, 3), True),
+    "dirt": ("Toprak Yığını", ("dirt",), "shovel", (3, 8)),
+    "sand": ("Kum Yığını", ("sand",), "shovel", (3, 8)),
+    "snow": ("Kar Yığını", ("snow",), "shovel", (3, 8)),
+    "ice": ("Buz Kütlesi", ("ice",), "pickaxe", (3, 8)),
+    "mud": ("Çamur Yığını", ("mud",), "shovel", (3, 8)),
+    "clay": ("Kil Yığını", ("clay",), "shovel", (3, 8)),
+    "gravel": ("Çakıl Yığını", ("gravel",), "shovel", (3, 8)),
+    "rust_dirt": ("Paslı Toprak Yığını", ("rust_dirt",), "shovel", (3, 8)),
+    "resin": ("Reçine Topağı", ("resin",), "axe", (2, 5)),
+    "shadow_dirt": ("Gölge Toprağı Yığını", ("shadow_dirt",), "shovel", (3, 8)),
+    "stardust": ("Yıldız Tozu Yığını", ("stardust",), "pickaxe", (2, 5)),
+    "root": ("Kök Yumağı", ("root",), "axe", (3, 8)),
+    "wild_hive": ("Yabani Arı Kovanı", ("honey", "beeswax"), "axe", (1, 3)),
 }
 TOOL_TR = {"shovel": "kürek", "pickaxe": "kazma", "axe": "balta"}
 BIG = 0.24                             # büyük boyun payı
@@ -63,9 +64,12 @@ def is_pile(kind):
 def hint(kind):
     """HUD: neyle toplandığı."""
     n = PILES[KINDS[kind][0]]
-    if not n[5]:
-        return "%s ile kırılır" % TOOL_TR[n[2]].capitalize()
-    return "Elle toplanır" + (", %s daha çok verir" % TOOL_TR[n[2]] if n[2] else "")
+    return "%s ile %s" % (TOOL_TR[n[2]].capitalize(), "kırılır" if KINDS[kind][0] == "ice" else "toplanır")
+
+
+def need(kind):
+    """Bu yığının istediği alet."""
+    return PILES[KINDS[kind][0]][2]
 
 
 def register():
@@ -80,9 +84,9 @@ def register():
         EQ._reg_item("mud", {"name": "Çamur", "cat": "resource", "stack": 50, "material": True, "value": 1,
                              "desc": "Bataklıktan ve göl kenarından. Çamur Tuğlası yapılır."})
     for k, (src, big) in KINDS.items():
-        nm, items, tool, hand, _t, _h = PILES[src]
+        nm, items, tool, much = PILES[src]
         NATURE[k] = {"name": ("Büyük " if big else "") + nm, "type": "pile43", "hp": 6 if big else 2, "block": big,
-                     "regrow": DAY * (3 if big else 1), "drops": {i: hand[big] for i in items}}
+                     "regrow": DAY * (3 if big else 1), "drops": {i: much[big] for i in items}}
         WD.OBJ_SPECS.setdefault(k, {"hp": NATURE[k]["hp"], "block": big})
         WD.REGROW.setdefault(k, NATURE[k]["regrow"])
     CR.NATURE_KINDS = tuple(CR.NATURE_KINDS) + tuple(KINDS)
@@ -155,23 +159,23 @@ def install(Game):
         if k not in KINDS:
             return _in(self, obj, spec, cx, cy)
         src, big = KINDS[k]
-        nm, items, tool, hand, much, byhand = PILES[src]
-        good = False
+        nm, items, tool, much = PILES[src]
         hp = obj["hp"]
-        if tool == "shovel":
-            it = self.selected_item()
-            good = bool(it) and tool_base(it) == "shovel"
-            if good and not self.rules.get("creative"):
-                obj["hp"] -= 2 + ITEMS[it].get("tpow", 1)
-                self.health.spend(1.0)
-                self.add_xp(0.4)
-                self._wear(self.hotbar_index)
-            elif not self._hit_resource(obj, "-", True, ""):
-                return None
-        else:
-            good = bool(tool) and self._tool_power(tool)[1] is not None
-            if not self._hit_resource(obj, tool or "-", byhand, "Buzu kırmak için kazma gerekli."):
-                return None
+        it = self.selected_item()
+        held = bool(it) and (tool_base(it) == "shovel" if tool == "shovel" else self._tool_power(tool)[1] is not None)
+        if self.rules.get("creative") and not held:
+            obj["hp"] = 0
+        elif not held:
+            self.msg("%s gerekli: %s yalnız %s ile toplanır." % (TOOL_TR[tool].capitalize(), nm, TOOL_TR[tool]), 1.8)
+            self.player.action_cd = 0.5
+            return None
+        elif tool == "shovel":
+            obj["hp"] -= 2 + ITEMS[it].get("tpow", 1)
+            self.health.spend(1.0)
+            self.add_xp(0.4)
+            self._wear(self.hotbar_index)
+        elif not self._hit_resource(obj, tool, False, ""):
+            return None
         self.hit_fx[obj["id"]] = 0.15
         self.world.mark_changed(obj)
         self.player.action_cd = max(getattr(self.player, "action_cd", 0) or 0, 0.3)
@@ -180,7 +184,7 @@ def install(Game):
                    "dig_sand" if src in ("sand", "snow", "stardust") else "dig_clay" if src in ("mud", "clay") else "dig_soil")
         if obj["hp"] > 0:
             return None
-        n = (much if good else hand)[big]
+        n = much[big]
         got = self._roll({"type": "pile43", "drops": {i: n for i in items}})
         self.drop_items(got, cx, cy)
         self.world.remove_object(obj)
@@ -188,6 +192,15 @@ def install(Game):
         self.fx("dust", cx, cy, 1.2 if big else 0.8)
         return hp
     Game._interact_nature = _interact_nature
+
+    _kn = Game._kit_need
+
+    def _kit_need(self):                                      # takılı alet de olur (elde olması gerekmez)
+        o = self.find_target_object() if self.player is not None else None
+        if o is not None and o["kind"] in KINDS:
+            return need(o["kind"])
+        return _kn(self)
+    Game._kit_need = _kit_need
 
     # ------------------------------------------------------------ Kömür Bloğu ateşte 4 kömür eder
     _cf = Game.campfire_action

@@ -103,7 +103,9 @@ def register():
     add = {}
     for k, (_n, _h, _r, _d, bs) in NEW_TREES.items():
         for bid, p in bs.items():
-            add.setdefault(bid, []).append((k, p, soil | ({ROCKY} if k == "sequoia" else set())))
+            # 1.0.0.4.4 (kullanıcı): mangrov yalnız bataklıklarda; Mercan Kıyıları'ndaki yerini palmiye alır (öteki nesneler kaymasın)
+            kk = "palm" if k == "mangrove_tree" and bid not in ("swamp", "deep_mire") else k
+            add.setdefault(bid, []).append((kk, p, soil | ({ROCKY} if k == "sequoia" else set())))
     for k, (_i, _n, _h, bs) in STONES.items():
         for bid, p in bs.items():
             add.setdefault(bid, []).append((k, p, {ROCKY, SNOW, DRY, BASALT, ASH, CLIFF, SAND, MYCEL}))

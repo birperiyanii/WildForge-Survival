@@ -838,14 +838,13 @@ class EnterScreen(Screen):
         return True
 
     def _need_character(self, go):
-        """1.0.0.4.2 (kullanıcı): 1 kişilik ve 1 başlangıç eşyası seçilmeden oyuna başlanamaz; eksikse Karakter ekranı
-        açılır, "Kaydet ve Oyna" deyince kaldığı yerden sürer. True: seçim eksikti."""
-        from game.v1042.persona import chosen
-        if chosen(self.app.settings.get("look")):
+        """1.0.0.4.4 (kullanıcı): kişilik ve başlangıç eşyası seçmek zorunlu değil. Karakterini hiç kaydetmemiş olana Karakter
+        ekranı bir kez açılır, "Kaydet ve Oyna" deyince kaldığı yerden sürer. True: ekran açıldı."""
+        if self.app.settings.get("look"):
             return False
         from .panels5 import CharacterPanel, ProfileScreen
         p = CharacterPanel(ProfileScreen(self.app))
-        p.bind(on_dismiss=lambda *a: go() if chosen(self.app.settings.get("look")) else None)
+        p.bind(on_dismiss=lambda *a: go() if p.done44 else None)
         self.char_panel = p
         p.open()
         return True
@@ -1409,7 +1408,7 @@ class OptionsPanel(SidePanel):
         app = self.app
         fmt = lambda v: "%%%d" % round(v * 100)
         val = Label(text=fmt(app.settings[key]), size_hint_x=None, width=dp(58), color=GOLD, bold=True)
-        sl = WoodSlider(min=0.05, max=1.0, value=max(0.05, app.settings[key]))
+        sl = WoodSlider(min=0.0, max=1.0, value=max(0.0, min(1.0, app.settings[key])))
         b = IconButton("", "", size_hint_x=None, width=dp(96), kind="wood")
 
         def show():

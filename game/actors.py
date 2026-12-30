@@ -254,7 +254,7 @@ class ActorMixin:
             self.interact()
         if self.running and self.player.moving and self.mount is None and getattr(self, "veh", None) is None \
                 and self.rules.get("needs", True) and not self.ride:
-            self.health.spend((C.RUN_COST if self.boat is None else 3.0) * dt)      # 1.0.0.4.3: misafirin koşusunu Host sayar
+            self.health.spend_run(C.RUN_COST * dt) if self.boat is None else self.health.spend(3.0 * dt)      # 1.0.0.4.3: misafirin koşusunu Host sayar
         self._update_survival(dt)
         self._process_damage()
         self.health.update(dt, p.moving, bool(self.sitting), self.shelter.get("sheltered", False), self.warm,

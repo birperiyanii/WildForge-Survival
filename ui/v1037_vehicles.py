@@ -31,7 +31,9 @@ def install():
         o = getattr(g, "veh", None)
         if o is None:
             return _dp(self, pool, p, remote)
-        tex = self.sprites.tex.get(o["kind"])
+        from .v1037_liquids import dyed_body, new_dye
+        col = new_dye(o)
+        tex = dyed_body(self.sprites.tex.get(o["kind"]), col)
         if tex is None:
             return _dp(self, pool, p, remote)
         if o["kind"] == "veh_balloon":
@@ -50,7 +52,7 @@ def install():
                 _dp(self, pool, p, remote)
             finally:
                 p.y = sy
-            front = self.sprites.tex.get("veh_balloon_front")
+            front = dyed_body(self.sprites.tex.get("veh_balloon_front"), col)
             if front is not None:
                 self._put(pool, front, p.x, by, (1, 1, 1, 1))
             return

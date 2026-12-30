@@ -47,19 +47,20 @@ def grey_tex(tex):
     g_ = _GREY.get(k)
     if g_ is not None:
         return g_
-    from kivy.graphics.texture import Texture
+    from . import v1039_blocks as V39
     try:
-        px = bytearray(tex.pixels)
+        px = bytearray(V39.up_pixels(tex))               # alt satır önce: doğrudan tex.pixels görüntüyü ters çevirirdi
     except Exception:
         return tex
+    top = sorted(px[i] * 0.3 + px[i + 1] * 0.59 + px[i + 2] * 0.11 for i in range(0, len(px), 4) if px[i + 3] > 40)
+    hi = max(40.0, top[int(len(top) * 0.96)]) if top else 255.0      # en açık yeri beyaza çek, dokusu kalsın
+    tab = [255.0 * min(1.0, v / hi) ** 0.62 for v in range(256)]
     for i in range(0, len(px), 4):
         if px[i + 3]:
-            lum = px[i] * 0.3 + px[i + 1] * 0.59 + px[i + 2] * 0.11
-            v = min(255, int(lum * 1.25 + 40))
+            v = min(255, int(tab[int(px[i] * 0.3 + px[i + 1] * 0.59 + px[i + 2] * 0.11)]))
             px[i] = px[i + 1] = px[i + 2] = v
-    t = Texture.create(size=tex.size, colorfmt="rgba")
-    t.blit_buffer(bytes(px), colorfmt="rgba", bufferfmt="ubyte")
-    t.min_filter = t.mag_filter = "nearest"
+    from .v1043_blocks import _mk
+    t = _mk(px, tex.size, tex)
     _GREY[k] = (t, tex)                       # kaynak doku da saklanır (id yeniden kullanılmasın)
     return _GREY[k]
 
@@ -67,6 +68,67 @@ def grey_tex(tex):
 def _grey(tex):
     r = grey_tex(tex)
     return r[0] if isinstance(r, tuple) else r
+
+
+def dyed_body(tex, grp):
+    """Boyalı araç: yalnız renkli gövde boyanır; metal, tekerlek ve dış çizgi kalır."""
+    from game.v1043 import dye_data as DD
+    if tex is None or grp not in DD.DYES:
+        return tex
+    k = (id(tex), grp)
+    hit = _GREY.get(k)
+    if hit is not None:
+        return hit
+    from . import v1039_blocks as V39
+    base = V39.up_pixels(tex)
+    out = bytearray(base)
+    c = DD.DYES[grp][1]
+    ids = []
+    for i in range(0, len(base), 4):
+        r, g, b = base[i], base[i + 1], base[i + 2]
+        if base[i + 3] < 40 or max(r, g, b) < 56:
+            continue
+        if max(r, g, b) - min(r, g, b) > 0.17 * max(r, g, b) + 4:
+            ids.append(i)
+    if ids:
+        lum = [0.3 * base[i] + 0.59 * base[i + 1] + 0.11 * base[i + 2] for i in ids]
+        hi = max(1.0, sorted(lum)[int(len(lum) * 0.8)])
+        for i, v in zip(ids, lum):
+            f = v / hi
+            for j in range(3):
+                out[i + j] = int(min(255, c[j] * f if f <= 1 else c[j] + (255 - c[j]) * min(1.0, (f - 1) * 1.2)))
+    from .v1043_blocks import _mk
+    hit = _GREY[k] = _mk(out, tex.size, tex)
+    return hit
+
+
+_NECK = {}
+
+
+def neck(tex):
+    """Hayvan dokusunda (sağa bakar) boyun: (sütun, üst kenarın alttan yüksekliği, tasma boyu) doku pikseliyle."""
+    k = id(tex)
+    if k not in _NECK:
+        from . import v1039_blocks as V39
+        px, w, h = V39.up_pixels(tex), tex.width, tex.height
+        x = int(w * 0.69)
+        best, run = (0, 0), 0
+        for y in range(h + 1):
+            if y < h and px[(y * w + x) * 4 + 3] > 90:
+                run += 1
+            else:
+                if run >= best[1]:
+                    best = (y, run)                 # en uzun dolu bölüm: gövde ile boyun (boynuz değil)
+                run = 0
+        _NECK[k] = (x + 0.5, best[0] - 1, max(2.0, min(best[1] * 0.62, h * 0.3)), tex)
+    return _NECK[k][:3]
+
+
+def new_dye(o):
+    """Bu nesnenin 1.0.0.4.3 boyası (eski boya ya da boyasızsa None)."""
+    from game.v1043.dye_data import DYES
+    d = ((o or {}).get("data") or {}).get("dye")
+    return d if d in DYES else None
 
 
 def _meta_dye(slot):
@@ -115,6 +177,16 @@ def install():
         if not d:
             return _dob(self, pool, obj)
         sp_ = self.sprites
+        if new_dye(obj):                             # araç gövdesi ya da yatak örtüsü; üstüne renk çarpılmaz
+            if obj["kind"] == "bed":                 # örtüyü v1043_blocks.soft_skin boyar
+                return _dob(self, pool, obj)
+            t0 = sp_.obj_texture
+            sp_.obj_texture = lambda o, t, _ot=t0: dyed_body(_ot(o, t), d)
+            obj = dict(obj, data={k: v for k, v in obj["data"].items() if k != "dye"})
+            try:
+                return _dob(self, pool, obj)
+            finally:
+                del sp_.obj_texture
         ot = sp_.obj_texture
         sp_.obj_texture = lambda o, t, _ot=ot: _grey(_ot(o, t))
         try:
@@ -127,7 +199,7 @@ def install():
     def wood_tint(obj):
         rgba = _wt(obj)
         d = (obj.get("data") or {}).get("dye") if isinstance(obj, dict) else None
-        return tint(rgba, d) if d else rgba
+        return tint(rgba, d) if d and not new_dye(obj) else rgba
     R.wood_tint = wood_tint
     # --- buhar: yoğun beyaz bulut; fırlatılan şişe
     _dgz = R.WorldView._draw_gas_zones
@@ -170,6 +242,7 @@ def draw_bombs(renderer, pool):
 def open_dye_panel(screen, dye_slot):
     from .panels import BasePanel, title_label
     from .hud import SlotView, TEXT_LIGHT, flat_button
+    from game.v1043.dyes43 import dyeable_item, item_dye, plaster, DYES
     g = screen.game
     s = g.inventory.slots[dye_slot]
     if not s:
@@ -177,22 +250,31 @@ def open_dye_panel(screen, dye_slot):
     grp = ITEMS[s[0]].get("dye")
 
     class DyePanel(BasePanel):
+        wash = False
+
         def __init__(self, **kw):
             kw.setdefault("size_hint", (0.8, 0.86))
             super().__init__(screen, **kw)
             self.corner_close()
             self.root_box.add_widget(title_label("Boyama · %s Boya" % Q.group_name(grp)))
-            self.info = Label(text="Boyamak istediğin eşyaya ya da giydiğin kıyafete dokun. Her boyama 1 boya "
-                                   "harcar.", font_size=sp(14), color=TEXT_LIGHT, size_hint_y=None, height=dp(40),
-                              halign="center")
+            top = BoxLayout(size_hint_y=None, height=dp(46), spacing=dp(10))
+            self.info = Label(text="", font_size=sp(14), color=TEXT_LIGHT, halign="center", valign="middle")
             self.info.bind(size=lambda l_, s_: setattr(l_, "text_size", s_))
-            self.root_box.add_widget(self.info)
+            top.add_widget(self.info)
+            self.btn_wash = flat_button("Boyayı Çıkar", style="blue", size_hint_x=None, width=dp(150), on_release=self._mode)
+            top.add_widget(self.btn_wash)
+            self.root_box.add_widget(top)
             sv = ScrollView()
             self.box = GridLayout(cols=1, spacing=dp(8), size_hint_y=None)
             self.box.bind(minimum_height=self.box.setter("height"))
             sv.add_widget(self.box)
             self.root_box.add_widget(sv)
             self.btns = {}
+            self.refresh()
+
+        def _mode(self, *a):
+            self.wash = not self.wash
+            self.btn_wash.text = "Boyamaya Dön" if self.wash else "Boyayı Çıkar"
             self.refresh()
 
         def _row(self, title, items):
@@ -210,22 +292,34 @@ def open_dye_panel(screen, dye_slot):
                 gl.add_widget(sv_)
             self.box.add_widget(gl)
 
-        def refresh(self):
+        def _left(self):
+            return sum(q[1] for q in g.inventory.slots if q and q[0] == "dye_" + grp)
+
+        def refresh(self, *a):
             self.box.clear_widgets()
             self.btns = {}
-            inv = [(("inv", i), it) for i, it in enumerate(g.inventory.slots)
-                   if it and i != dye_slot and ITEMS[it[0]].get("stack", 1) <= 1 and not ITEMS[it[0]].get("liquid")]
-            eq = [(("eq", k), it) for k, it in g.equipment.items() if it]
-            self._row("Giydiklerin", eq)
-            self._row("Çantandaki eşyalar", inv)
-            if not inv and not eq:
-                self.box.add_widget(Label(text="Boyanacak eşya yok.", size_hint_y=None, height=dp(30)))
+            ok = (lambda it: bool(item_dye(it))) if self.wash else (lambda it: item_dye(it) != grp)
+            inv = [(("inv", i), it) for i, it in enumerate(g.inventory.slots) if it and not ITEMS[it[0]].get("dye") and ok(it)]
+            self._row("Giydiklerin", [(("eq", k), it) for k, it in g.equipment.items() if it and ok(it)])
+            self._row("Sıva Blokları", [q for q in inv if plaster(q[1][0])])
+            self._row("Çantandaki eşyalar", [q for q in inv if not plaster(q[1][0]) and dyeable_item(q[1][0])])
+            if not self.btns:
+                self.box.add_widget(Label(text="Boyası çıkarılacak eşya yok." if self.wash else "Boyanacak eşya yok.",
+                                          size_hint_y=None, height=dp(30)))
+            n = g.inventory.count("bucket_water")
+            self.info.text = ("Dokunduğun eşyanın boyası çıkar. Bir kova su bir eşyaya ya da 8 Sıva Bloğu'na yeter. Su kovan: %d" % n) \
+                if self.wash else ("Dokunduğun eşya boyanır. 1 boya bir eşyaya ya da 8 Sıva Bloğu'na yeter. Kalan boya: %d" % self._left())
 
         def _dye(self, where):
-            if g.dye_item(dye_slot, where):
-                it = g.inventory.slots[where[1]] if where[0] == "inv" else g.equipment.get(where[1])
-                self.info.text = "%s boyandı." % ITEMS[it[0]]["name"]
-            if not g.inventory.slots[dye_slot] or not ITEMS[g.inventory.slots[dye_slot][0]].get("dye"):
+            i = next((i for i, q in enumerate(g.inventory.slots) if q and q[0] == "dye_" + grp), -1)
+            if not self.wash and i < 0:
+                self.dismiss()
+                return
+            g.do43("dye43", -1 if self.wash else i, where[0], where[1])
+            if getattr(g, "is_client", False):
+                from kivy.clock import Clock
+                Clock.schedule_once(self.refresh, 0.35)
+            elif not self.wash and not self._left():
                 self.dismiss()
                 return
             self.refresh()

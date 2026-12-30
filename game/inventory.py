@@ -65,7 +65,7 @@ class Inventory:
             for s in self.slots:
                 if n <= 0:
                     break
-                if s and s[0] == item_id and s[1] < st:
+                if s and s[0] == item_id and s[1] < st and len(s) < 4:
                     take = min(st - s[1], n)
                     s[1] += take
                     n -= take
@@ -75,7 +75,7 @@ class Inventory:
             if s is None:
                 take = min(st, n)
                 if maxd is None:
-                    self.slots[i] = [item_id, take]
+                    self.slots[i] = [item_id, take] if not meta or st > 1 else [item_id, 1, dur or 0, dict(meta)]   # boyalı araç, tasma
                 else:
                     md = meta.get("md", maxd) if meta else maxd
                     self.slots[i] = [item_id, 1, md if dur is None else dur] + ([dict(meta)] if meta else [])

@@ -49,6 +49,26 @@ def skin(texd, name, mat):
     return out
 
 
+def dyed_cloth(tex, wood, color):
+    """Boyalı yatak: örtü boyanın renginde, tahta kendi odununda."""
+    from game.v1043.dye_data import DYES
+    key = (id(tex), "d:%s:%s" % (wood, color))
+    hit = _CACHE.get(key)
+    if hit is None:
+        raw = V39.up_pixels(tex)
+        out = bytearray(V39.up_pixels(soft_skin(tex, wood)))
+        c = DYES[color][1]
+        ids = [i for i in range(0, len(raw), 4) if raw[i + 3] and K._cloth_px(raw[i], raw[i + 1], raw[i + 2])]
+        lum = [0.3 * raw[i] + 0.59 * raw[i + 1] + 0.11 * raw[i + 2] for i in ids]
+        mid = max(1.0, sorted(lum)[int(len(lum) * 0.6)]) if lum else 1.0
+        for i, v in zip(ids, lum):
+            f = v / mid
+            for j in range(3):
+                out[i + j] = int(min(255, c[j] * max(0.5, f) if f <= 1 else c[j] + (255 - c[j]) * min(1.0, (f - 1) * 1.4)))
+        hit = _CACHE[key] = _mk(out, tex.size, tex)
+    return hit
+
+
 def soft_skin(tex, wood):
     """Yatak ve hayvan yatağı: tahta odunun renginde, örtü ve minder o odunun kumaş renginde (Meşe'de de)."""
     key = (id(tex), "y:%s" % (wood or "wood"))
@@ -168,7 +188,9 @@ def install():
             return new_piece(self.tex, k, m)
         tex = _ot(self, obj, t)
         if k in SOFT and tex is not None:
-            return soft_skin(tex, m)
+            from .v1037_liquids import new_dye
+            c = new_dye(obj) if k == "bed" else None
+            return dyed_cloth(tex, m, c) if c else soft_skin(tex, m)
         if k in FURNITURE and m and tex is not None:
             return wood_skin(tex, m)
         if k == BLOCK and is43(m):

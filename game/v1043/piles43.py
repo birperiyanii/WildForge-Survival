@@ -33,21 +33,24 @@ SURFACE = {
     "green_forest": [("dirt", 0.008, "GRASS FOREST")], "meadow": [("dirt", 0.007, "GRASS MEADOW"), ("wild_hive", 0.0016, "GRASS MEADOW")],
     "dense_forest": [("dirt", 0.007, "MOSS FOREST")], "autumn_forest": [("dirt", 0.007, "LEAVES GRASS")],
     "tropical_forest": [("sand", 0.02, "SAND"), ("dirt", 0.005, "JUNGLE GRASS")],
-    "desert": [("sand", 0.012, "SAND DUNE")], "savanna": [("sand", 0.014, "SAND DRY")],
+    "desert": [("sand", 0.012, "SAND DUNE")], "savanna": [("sand", 0.014, "SAND DRY"), ("dirt", 0.006, "GRASS")],
     "coral_shores": [("sand", 0.014, "SAND")], "red_canyon": [("rust_dirt", 0.011, "DRY ROCKY"), ("sand", 0.012, "SAND")],
     "snowy_forest": [("snow", 0.012, "SNOW")], "snowy_mountains": [("snow", 0.01, "SNOW"), ("ice", 0.008, "SNOW ICE CLIFF")],
     "tundra": [("snow", 0.012, "SNOW"), ("ice", 0.006, "SNOW ICE")],
     "swamp": [("mud", 0.018, "MUD"), ("clay", 0.01, "MUD")], "deep_mire": [("mud", 0.022, "MUD")],
-    "rocky_mountains": [("gravel", 0.014, "ROCKY GRASS")], "waterfall_valley": [("gravel", 0.012, "ROCKY GRASS")],
+    "rocky_mountains": [("gravel", 0.014, "ROCKY GRASS")], "waterfall_valley": [("gravel", 0.012, "ROCKY GRASS"), ("dirt", 0.006, "GRASS FOREST")],
     "blossom_valley": [("dirt", 0.006, "GRASS MEADOW"), ("wild_hive", 0.0018, "GRASS MEADOW")],
-    "ancient_forest": [("root", 0.011, "MOSS FOREST")], "forgotten_ruins": [("dirt", 0.006, "GRASS")],
-    "starfall_fields": [("stardust", 0.008, "GRASS MEADOW")],
+    "ancient_forest": [("root", 0.011, "MOSS FOREST"), ("dirt", 0.006, "MOSS FOREST")], "forgotten_ruins": [("dirt", 0.006, "GRASS")],
+    "starfall_fields": [("stardust", 0.008, "GRASS MEADOW"), ("dirt", 0.005, "GRASS MEADOW")],
+    # Toprak Yığını: toprak ya da çim zeminli bütün biyomlar (kullanıcı 2026-12-30 04:37)
+    "mushroom_forest": [("dirt", 0.007, "MYCEL")], "luminous_forest": [("dirt", 0.006, "MYCEL MOSS")],
 }
 # maden: biyom -> [(kaynak, olasılık)] ; bütün yürünür zeminlerde
 CAVE = {
-    "clay_tunnels": [("clay", 0.02)], "frozen_caverns": [("ice", 0.02)], "stalactite_forest": [("gravel", 0.016)],
+    "clay_tunnels": [("clay", 0.02), ("dirt", 0.01)], "frozen_caverns": [("ice", 0.02)], "stalactite_forest": [("gravel", 0.016)],
     "rust_gallery": [("rust_dirt", 0.02)], "shadow_pits": [("shadow_dirt", 0.02)], "star_well": [("stardust", 0.015)],
-    "root_cave": [("root", 0.018)], "petrified_forest": [("root", 0.012)],
+    "root_cave": [("root", 0.018), ("dirt", 0.012)], "underground_garden": [("dirt", 0.014)], "bug_nests": [("dirt", 0.012)],
+    "cave_1": [("dirt", 0.01)], "petrified_forest": [("root", 0.012)],
 }
 RESIN_TREES = ("pine_snow", "fir_snow", "small_pine")
 RESIN_P, SHORE_P = 0.05, 0.03

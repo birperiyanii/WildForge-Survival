@@ -6,7 +6,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from make_v1043_farm import art, save  # noqa: E402
-from game.v1043.dyes43 import DYES, VAT  # noqa: E402
+from game.v1043.dye_data import DYES, VAT  # noqa: E402
 
 
 def ramp(c):

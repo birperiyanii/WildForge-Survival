@@ -6,6 +6,8 @@ import os
 import random
 import sys
 
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
 from PIL import Image
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -219,6 +221,15 @@ def base(m, seed=1):
         for y in (4, 11):
             for x in range(N):
                 t.c(x, y, (146, 60, 40) if x % 3 else (188, 92, 58)); t.c(x, y + 1, (96, 40, 30))
+    elif m.startswith("blk_plaster"):                         # düz sıva: belli belirsiz mala izleri, yumuşak kenar
+        t = T(4343)                                           # 16 renkte aynı doku
+        t.fill(lambda x, y: 2.0)
+        for x, y, n in ((2, 3, 5), (9, 5, 4), (4, 9, 6), (11, 12, 3), (1, 13, 4)):
+            for i in range(n):
+                t.set(x + i, y - (i > n // 2), 2.45)
+                t.set(x + i, y + 1 - (i > n // 2), 1.6)
+        for i in range(N):
+            t.set(i, 0, 2.7); t.set(0, i, 2.5); t.set(i, 15, 0.9); t.set(15, i, 1.1)
     elif m == "blk_mud":
         mortar(t, 8, 5, 0.0, 2.6); noise(t, 16, -0.6)
         for x, y in ((3, 2), (11, 2), (6, 7), (14, 8), (2, 12), (10, 13)):

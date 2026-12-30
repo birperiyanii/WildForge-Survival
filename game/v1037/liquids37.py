@@ -80,7 +80,7 @@ def group_name(grp):
         a, b = MIXES[grp]
         return "%s-%s" % (COLOR_NAME[a], COLOR_NAME[b])
     if grp not in COLOR_NAME:
-        from ..v1043.dyes43 import DYES
+        from ..v1043.dye_data import DYES
         if grp in DYES:
             return DYES[grp][0]
     return COLOR_NAME.get(grp, grp)

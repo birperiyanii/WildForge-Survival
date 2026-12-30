@@ -101,7 +101,9 @@ class MaterialPanel(DesignPanel):
 
     def mats(self, tab):
         from game.v1043.blocks43 import all_mats, allowed, tab_of
-        ms = [m for m in all_mats() if tab_of(m) == tab and allowed(self.piece, m)]
+        from game.v1043.dyes43 import color_of
+        ms = [m for m in all_mats() if tab_of(m) == tab and allowed(self.piece, m)
+              and (not color_of(m) or _own(self.game, m) or self.game.rules.get("creative"))]        # boyalı sıva yalnız varsa
         order = {m: i for i, m in enumerate(ms)}
         return sorted(ms, key=lambda m: (0 if _own(self.game, m) else 1, order[m]))
 

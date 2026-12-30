@@ -378,6 +378,12 @@ class ClientGame(Client40Mixin, ClientV110Mixin, Game):
         return self._rpc("interact")
 
     def use_selected(self):
+        from ..v1043 import dyes43 as D
+        col = ITEMS.get(self.selected_item() or "", {}).get("dye")
+        if col and D.target(self, lambda q: D.paintable(q) and D.dye_of(q) != col) is None and \
+                D.pet_near(self, lambda p: p.get("collar_dye") != col) is None:
+            self.__dict__["_dye_panel"] = self.hotbar_index          # boyama penceresi misafirin ekranında açılır
+            return True
         return self._rpc("use_selected")
 
     def craft(self, rid, count=1):

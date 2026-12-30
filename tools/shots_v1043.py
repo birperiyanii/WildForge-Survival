@@ -1744,55 +1744,162 @@ def _yiginlar(s):
 
 @scene("boya")
 def _boya(s):
-    """16 boya: Yün Blok, duvar, yatak; giyilen kıyafet; Boya Kazanı'nın penceresi."""
+    """16 renk Sıva, yatak örtüsü, araçlar, tasma, kıyafet; küçük Sıva evi; boyama ve Boya Kazanı pencereleri."""
     gs = s.game_screen
     yield (None, lambda: (s.set_setting("ui_theme37", "liquid"), s.world("infinite", seed=12345)), 2.0)
-    from game.v1043.dyes43 import DYES
+    from game.v1043.dye_data import DYES
     from game.items import ITEMS
 
-    def a():
+    def field():
+        from game.biomes import GRASS
         g = gs.game
         w = g.world
-        clear(g, 14)
-        from game.biomes import GRASS
         g.time = 0.5
         g.animals.animals[:] = []
         px, py = int(g.player.x // 32), int(g.player.y // 32)
-        for y in range(py - 12, py + 13):
-            for x in range(px - 16, px + 17):
+        for y in range(py - 14, py + 15):
+            for x in range(px - 20, px + 21):
+                for f in (w.obj_at, w.floor_at, w.roof_at):
+                    if f(x, y):
+                        w.remove_object(f(x, y))
                 w.set_tile(x, y, GRASS)
+        g.player.x, g.player.y = (px + .5) * 32, (py + .5) * 32
+        g.messages[:] = []
+        return g, w, px, py
+
+    def a():
+        g, w, px, py = field()
         for i, k in enumerate(DYES):
-            x, y = px - 8 + (i % 8) * 2, py + 4 - (i // 8) * 5
-            for kind, dy, m in (("block_wall", 0, "blk_wool"), ("wood_wall", -1, "wood"), ("bed", -2, "wood")):
-                o = w.place(kind, x, y + dy)
-                o["data"]["dye"] = k
-                if m != "wood":
-                    o["data"]["wood"] = m
-        w.place("dye_vat", px + 8, py)
+            x, y = px - 8 + (i % 8) * 2, py + 5 - (i // 8) * 5
+            for kind, dy in (("block_wall", 0), ("wood_wall", -1), ("wood_floor", -2)):
+                w.place(kind, x, y + dy)["data"]["wood"] = "blk_plaster_" + k
         _hide(gs)
-        g.player.x, g.player.y = (px + .5) * 32, (py + 9.5) * 32
-        g.player.x, g.player.y = (px + .5) * 32, (py + .6) * 32
-    yield ("boya_dunya", a, 1.5)
+        g.player.y -= 9 * 32
+        gs.cam_lock = None
+        g.player.y += 9 * 32
+    yield ("boya_siva", a, 1.2)
+
+    def bed():
+        g, w, px, py = field()
+        for i, k in enumerate(DYES):
+            w.place("bed", px - 8 + (i % 8) * 2, py + 3 - (i // 8) * 4)["data"]["dye"] = k
+    yield ("boya_yatak", bed, .8)
+
+    def house():
+        from game.v1043 import walls43 as W43
+        g, w, px, py = field()
+
+        def P(k, x, y, m, rot=0):
+            w.place(k, px + x, py + y, rot)["data"]["wood"] = m
+        for n, (wl, fl, cr) in enumerate((("", "", ""), ("_sky", "_white", "_navy"), ("_orange", "_yellow", "_maroon"))):
+            x0, y0 = -9 + n * 6, -1
+            for x in range(4):
+                for y in range(4):
+                    P("wood_floor", x0 + x, y0 + y, "blk_plaster" + fl)
+                    if 0 < x < 3 and 0 < y < 3:
+                        continue
+                    k = ("b" if y == 0 else "t" if y == 3 else "") + ("l" if x == 0 else "r" if x == 3 else "")
+                    if (x, y) == (1, 0):
+                        P("wood_door", x0 + x, y0 + y, "wood")
+                    elif (x, y) == (2, 0):
+                        P("wood_window", x0 + x, y0 + y, "blk_plaster" + wl)
+                    elif len(k) == 2:
+                        P(W43.CORNER, x0 + x, y0 + y, "blk_plaster" + cr, W43.CORNERS.index(k))
+                    else:
+                        P("wood_wall", x0 + x, y0 + y, "blk_plaster" + wl, int(k in "lr"))
+            for k, x, y in (("wood_step", 1, 1), ("wood_fence", 4, 0), ("wood_pillar", 4, 2)):
+                P(k, x0 + x, y0 + y, "blk_plaster" + cr)
+    yield ("boya_ev", house, 1.0)
+
+    def veh():
+        g, w, px, py = field()
+        rows = (("raft", "red"), ("boat", "blue"), ("veh_canoe", "lime"), ("veh_sled", "purple"), ("veh_drill", "teal"), ("veh_harvester", "orange"),
+                ("minecart", "yellow"), ("veh_balloon", "pink"))
+        for i, (k, c) in enumerate(rows):
+            for d in (0, 1):
+                o = w.place(k, px - 9 + (i % 4) * 5 + d * 2, py + 2 - (i // 4) * 5)
+                if d:
+                    o["data"]["dye"] = c
+    yield ("boya_arac", veh, .8)
+
+    def collar():
+        g, w, px, py = field()
+        for i, k in enumerate(DYES):
+            from game.entities import Animal
+            a_ = Animal("wolf" if i % 2 else "deer", (px - 8 + (i % 8) * 2.2) * 32, (py + 2 - (i // 8) * 3) * 32, g.rng)
+            g.animals.animals.append(a_)
+            a_.pet = {"name": " ", "gear": {"collar": "pet_collar"}, "collar_dye": k, "cmd": "stay", "loyalty": 80}
+    yield ("boya_tasma", collar, .3)
     for k in DYES:
         def b(k=k):
             g = gs.game
+            if k == "red":
+                field()
             for sl, it in (("chest", "leather_chest"), ("legs", "leather_pants"), ("pants", "leather_pants")):
                 if it in ITEMS and sl in g.equipment:
                     g.equipment[sl] = [it, 1, 100, {"dye": k}]
             g.player.facing = (0, -1)
+            g.player.dir = "down"
+            g.messages[:] = []
         yield ("boyagiy_" + k, b, .35)
+
+    def give():
+        g = gs.game
+        for i, (it, n) in enumerate((("poppy", 5), ("buttercup", 3), ("cornflower", 2), ("moss", 4), ("berry", 6), ("coal", 8), ("bone", 3),
+                                     ("dirt", 9), ("dye_red", 14), ("dye_white", 4), ("blk_plaster", 20), ("blk_plaster_blue", 12),
+                                     ("bucket_water", 1), ("iron_sword", 1), ("pet_collar", 1), ("veh_sled", 1))):
+            g.inventory.slots[i] = [it, n] if ITEMS[it].get("durability") is None else [it, 1, 100]
+        g.inventory._changed()
 
     def c():
         g = gs.game
-        for o in list(g.world.objects.values()):
-            if o["kind"] == "dye_vat":
-                g.player.x, g.player.y = (o["tx"] - .6) * 32, (o["ty"] + .5) * 32
-                g._interact_object(o)
-        for i, (it, n) in enumerate((("poppy", 5), ("buttercup", 3), ("cornflower", 2), ("moss", 4), ("berry", 6), ("coal", 8), ("bone", 3),
-                                     ("dirt", 9), ("dye_red", 4), ("dye_white", 4))):
-            g.inventory.slots[i] = [it, n]
-        g.inventory._changed()
+        give()
+        px, py = int(g.player.x // 32), int(g.player.y // 32)
+        o = g.world.place("dye_vat", px + 1, py)
+        g._interact_object(o)
     yield ("boya_pencere", c, 1.5)
+
+    def d():
+        g = gs.game
+        gs.panel.dismiss()
+        w = g.world
+        px, py = int(g.player.x // 32), int(g.player.y // 32)
+        g.player.facing = (1, 0)
+        out = []
+        for kind, data in (("wood_wall", {"wood": "blk_plaster"}), ("wood_wall", {"wood": "wood"}), ("bed", {}), ("veh_sled", {}), ("wood_floor", {"wood": "blk_plaster"})):
+            for f in (w.obj_at, w.floor_at):
+                if f(px + 1, py):
+                    w.remove_object(f(px + 1, py))
+            o = w.place(kind, px + 1, py)
+            o["data"].update(data)
+            g.use_dye(next(i for i, q_ in enumerate(g.inventory.slots) if q_ and q_[0] == "dye_red"))
+            q = dict(o["data"])
+            g.__dict__.pop("_dye_panel", None)
+            r = g.wash_front(12)
+            out.append((kind, {k: q.get(k) for k in ("wood", "dye")}, "yıka", r, {k: o["data"].get(k) for k in ("wood", "dye")}))
+            g.inventory.slots[12] = ["bucket_water", 1]
+        print("DBG", out, g.inventory.slots[8])
+        for f in (w.obj_at, w.floor_at):
+            if f(px + 1, py):
+                w.remove_object(f(px + 1, py))
+    yield (None, d, .8)
+    yield ("boya_boyama", lambda: gs.game.use_dye(8), 1.2)
+
+    def e():
+        g = gs.game
+        p = gs.panel
+        n = g.inventory.slots[8][1]
+        for i, s_ in enumerate(g.inventory.slots):
+            if s_ and s_[0] in ("blk_plaster", "iron_sword", "veh_sled"):
+                g.do43("dye43", 8, "inv", i)
+        print("DBG", n, g.inventory.slots[8:22])
+        p._mode()
+        i = next(i for i, q in enumerate(g.inventory.slots) if q and q[0] == "blk_plaster_blue")
+        g.do43("dye43", -1, "inv", i)
+        print("DBG yıka", g.inventory.slots[8:22])
+        g.inventory.slots[12] = ["bucket_water", 1]
+        p.refresh()
+    yield ("boya_yika", e, 1.0)
 
 
 def _hide(gs):

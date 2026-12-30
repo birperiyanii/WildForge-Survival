@@ -227,6 +227,8 @@ def _veh_row(g):
         return None
     d = v["data"]
     out = {"kind": v["kind"], "air": bool(g._veh_air), "items": d.get("items")}
+    if d.get("dye"):
+        out["dye"] = d["dye"]
     if "fuel_t" in d:
         out["fuel"], out["fuel_t"] = d.get("fuel"), int(d["fuel_t"] + 0.99)
     return out
@@ -441,7 +443,7 @@ class Client40Mixin(X43.Client43Mixin, X42.Client42Mixin, X41.Client41Mixin):
         if "veh" in x:
             v = x["veh"]
             if isinstance(v, dict):
-                self.veh = self._veh_fix({"kind": v["kind"], "data": {k: v[k] for k in ("items", "fuel", "fuel_t") if k in v}})
+                self.veh = self._veh_fix({"kind": v["kind"], "data": {k: v[k] for k in ("items", "fuel", "fuel_t", "dye") if k in v}})
                 self._veh_air = bool(v.get("air"))
                 self._veh_land = 0.0
             else:

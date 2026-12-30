@@ -130,17 +130,18 @@ class RemoteAvatar:
             if self.anim24 is None or t0 - self.anim24[1] > 0.13:         # aynı vuruş yeniden başlamasın
                 self.anim24 = (str(an[0]), t0)
         v = d.get("veh")
-        self.veh = {"kind": str(v[0]), "data": {}} if isinstance(v, list) else None
+        self.veh = {"kind": str(v[0]), "data": {"dye": str(v[2])} if len(v) > 2 else {}} if isinstance(v, list) else None
         self._veh_air = bool(v and v[1])
         b = d.get("boat")
         self.boat, self.boat_kind = (b[0], str(b[1])) if isinstance(b, list) else (None, "")
+        self.boat_dye = str(b[2]) if isinstance(b, list) and len(b) > 2 else None
         c = d.get("ride")
         self.cart = c if isinstance(c, str) else None
         self.hidden = bool(d.get("hid"))
         self.sleeping = bool(d.get("slp"))
 
     def boat_obj(self):
-        return {"kind": self.boat_kind} if self.boat else None
+        return {"kind": self.boat_kind, "data": {"dye": getattr(self, "boat_dye", None)}} if self.boat else None
 
     def update(self, dt):
         self.play_time += dt
@@ -164,10 +165,10 @@ def avatar_state(g, actor):
         if an and 0 <= g.play_time - an[1] < 0.2:
             ex["an"] = [an[0], round(g.play_time - an[1], 2)]
         if g.veh is not None:
-            ex["veh"] = [g.veh["kind"], 1 if g._veh_air else 0]
+            ex["veh"] = [g.veh["kind"], 1 if g._veh_air else 0] + [q for q in (g.veh["data"].get("dye"),) if q]
         bo = g.boat_obj() if g.boat is not None else None
         if bo is not None:
-            ex["boat"] = [bo["id"], bo["kind"]]
+            ex["boat"] = [bo["id"], bo["kind"]] + [q for q in ((bo.get("data") or {}).get("dye"),) if q]
         if g.ride:
             ex["ride"] = g.ride["oid"]                 # 1.0.0.4.1: maden arabasında
         if g.g24 and g.g24["stealth"] > 0:

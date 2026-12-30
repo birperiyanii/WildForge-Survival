@@ -867,7 +867,8 @@ class WorldView(Widget):
         """1.0.0.4.3: binilen Maden Arabası ya da Yük Vagonu."""
         if obj is not None and obj["kind"] == "cargo_wagon":
             return self.sprites.obj_texture(obj)
-        return self.sprites.tex["minecart"]
+        from .v1037_liquids import dyed_body, new_dye
+        return dyed_body(self.sprites.tex["minecart"], new_dye(obj))
 
     def _draw_caravans(self, pool):
         g = self.game
@@ -1215,6 +1216,19 @@ class WorldView(Widget):
                     iid = gear.get(slot)
                     if iid:
                         col = GEAR[iid].get("color", (0.55, 0.33, 0.18))
+                        if slot == "collar" and pet.get("collar_dye"):
+                            from game.v1043.dyes43 import rgb
+                            col = rgb(pet["collar_dye"]) or col
+                        if slot == "collar":                   # 1.0.0.4.3: tasma boyunda durur (sırtta değil)
+                            from .v1037_liquids import neck
+                            nx, ny, nh = neck(tex)
+                            k = PS * sc / self._dk(tex)
+                            wd = 3 * k * self._dk(tex) / 2
+                            bx = a.x + (nx - tex.width / 2.0) * k * (-1 if a.face_left else 1) - wd / 2
+                            by = a.y - a.radius * sc - 3 - lift
+                            pool.draw(self.sprites.white, bx, by + (ny - nh) * k, wd, nh * k, tuple(v * 0.72 for v in col) + (1,))
+                            pool.draw(self.sprites.white, bx, by + (ny - nh * 0.55) * k, wd, nh * k * 0.55, col + (1,))
+                            continue
                         pool.draw(self.sprites.white, a.x - 5, a.y + h_ * (0.42 - k_), 10, 3, col + (1,))
             p = self.game.player
             if (a.x - p.x) ** 2 + (a.y - p.y) ** 2 < 220 * 220:
@@ -1325,7 +1339,8 @@ class WorldView(Widget):
         mnt = None if remote else (g.mounted_pet() if hasattr(g, "mounted_pet") else None)
         bt = g.boat_obj() if getattr(g, "boat", None) else None
         if bt is not None:                     # v0.5.0 sal/tekne: araç altta, oyuncu içinde
-            btex = self.sprites.tex[bt["kind"]]
+            from .v1037_liquids import dyed_body, new_dye
+            btex = dyed_body((self.sprites.obj_texture(bt) if bt.get("tx") is not None else None) or self.sprites.tex[bt["kind"]], new_dye(bt))
             bob = round(math.sin(g.play_time * 2.4) * 1.0) * PS
             self._put(pool, btex, p.x, p.y - 14 + bob, (1, 1, 1, 1), flip=(p.dir == "left"))
             self._draw_body(pool, p, f, tex, rgba, p.y - p.radius + 2 + bob, remote)

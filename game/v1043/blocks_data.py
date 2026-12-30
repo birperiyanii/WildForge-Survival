@@ -22,7 +22,7 @@ MAT = {
     "blk_glass": ("Cam Blok", "Cam", "blok", 0.6, [(120, 176, 196), (160, 210, 226), (200, 234, 244), (240, 252, 255)],
                   {"glass": 2}, 1, "Saydam. Işığı geçirir."),
     "blk_wool": ("Yün Blok", "Yün", "blok", 0.8, [(186, 180, 172), (214, 210, 202), (234, 231, 224), (250, 248, 244)],
-                 {"wool": 4}, 1, "Boyalarla istediğin renge boyanır."),
+                 {"wool": 4}, 1, "Yumuşak, bembeyaz blok."),
     "blk_coral": ("Mercan Bloğu", "Mercan", "blok", 1.2, [(168, 52, 72), (218, 86, 96), (246, 130, 124), (255, 184, 168)],
                   {"coral": 4}, 1, "Canlı renkli mercandan blok."),
     "blk_bone": ("Kemik Bloğu", "Kemik", "blok", 1.6, [(150, 134, 108), (198, 184, 152), (228, 218, 190), (248, 243, 224)],
@@ -125,6 +125,15 @@ STONES31 = {
     "breccia": ("Breş", "tortul", 2.1, [(84, 56, 44), (134, 94, 74), (178, 134, 108), (218, 182, 154)],
                 "Köşeli, renkli iri parçalardan oluşan taş.", {"red_canyon": 1, "mushroom_forest": 1}, (2,)),
 }
+try:                                                            # Sıva Bloğu: boyanabilen tek yapı bloğu (2026-12-30 04:33)
+    from .dye_data import DYES, PLASTER, tones
+except ImportError:                                             # çizim araçları bu dosyayı paketsiz okur
+    from game.v1043.dye_data import DYES, PLASTER, tones
+MAT[PLASTER] = ("Sıva Bloğu", "Sıva", "tas", 1.8, [(196, 196, 194), (226, 226, 222), (244, 244, 240), (255, 255, 253)],
+                {"sand": 2, "clay": 1, "gypsum": 1}, 4, "Düz beyaz. Boyayla 16 renge boyanır, su kovasıyla temizlenir.")
+for _k, _v in DYES.items():
+    MAT["%s_%s" % (PLASTER, _k)] = ("%s Sıva Bloğu" % _v[0], "%s Sıva" % _v[0], "tas", 1.8, tones(_v[1]), None, 0,
+                                    "Boyanmış sıva. Su kovasıyla boyası çıkar.")
 for _k, _v in STONES31.items():
     MAT[_k] = (_v[0], _v[0], "tas", _v[2], _v[3], None, 0, _v[4] + " Kazmayla çıkarılır.")
 METALS = {

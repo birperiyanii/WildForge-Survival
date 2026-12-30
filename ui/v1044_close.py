@@ -47,7 +47,7 @@ class CloseButton(ButtonBehavior, Widget):
         self._g = InstructionGroup()
         self.canvas.add(self._g)
         self._win = None
-        self._t = Clock.create_trigger(self._draw, 0)
+        self._t = Clock.create_trigger(self._draw, -1)      # aynı karede: pencere ilk karede çarpısız görünmesin
         self.bind(pos=self._t, size=self._t, state=self._t, parent=self._hook)
         self.bind(on_release=lambda *a: on_close())
 

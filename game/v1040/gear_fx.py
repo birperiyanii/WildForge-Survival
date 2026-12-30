@@ -986,7 +986,7 @@ def install(Game):
 
     def _loot_animal(self, a):
         _loot(self, a)
-        if not self.rules.get("mob_loot", True) or getattr(a, "age", "") == "baby":
+        if not self.rules.get("mob_loot", True) or getattr(a, "age", "") == "baby" or getattr(a, "part43", False):
             return
         w = getattr(self, "surface", self.world)
         b = None

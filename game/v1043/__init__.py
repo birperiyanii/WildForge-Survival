@@ -2,7 +2,7 @@
 
 
 def install(Game):
-    from . import metals, fight43, enchant, woods43, blocks43, travel43, plans43, slots43, quick43, chests43, calendar43, farm43, moon43, mech43, maps43, walls43, ruins43, piles43, dyes43, easy43, bigrocks43, look43, ever_hooks
+    from . import metals, fight43, enchant, woods43, blocks43, travel43, plans43, slots43, quick43, chests43, calendar43, farm43, moon43, mech43, maps43, walls43, ruins43, piles43, dyes43, easy43, bigrocks43, look43, ever_hooks, ooze43
     from ..net import sync43
     sync43.install(Game)
     metals.install(Game)
@@ -25,3 +25,4 @@ def install(Game):
     easy43.install(Game)
     bigrocks43.install(Game)
     ever_hooks.install(Game)
+    ooze43.install(Game)

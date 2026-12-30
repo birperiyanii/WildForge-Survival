@@ -59,6 +59,28 @@ class Guest(unittest.TestCase):
         self.c.do43("dye43", -1, "inv", 1)
         self.wait(lambda: DY.item_dye(self.c.inventory.slots[1]) is None)
 
+    def test_open_machine(self):
+        """Misafir Otomatik Dokuma Tezgâhı'nı pencereden ve dokunarak kullanır; balçığı kendi biyomunun görünüşüyle görür."""
+        from game.entities import Animal
+        from game.v1043.modeview import build
+        o = self.g.world.place("ev_loomm", self.x, self.y - 2)
+        self.bag(["wool", 3])
+        self.wait(lambda: self.c.world.obj_at(self.x, self.y - 2) and self.c.inventory.count("wool") == 3)
+        self.c.do43("mv", "ever", "mput", o["id"], "wool")
+        self.wait(lambda: o["data"].get("n") == 1)
+        self.wait(lambda: self.c.world.obj_at(self.x, self.y - 2)["data"].get("n") == 1)
+        self.assertEqual(build(self.g, "ever", "makine:" + o["id"])["title"], "Otomatik Dokuma Tezgâhı")
+        o["data"]["t0"] -= 400
+        self.g.world.mark_changed(o)
+        self.c.do43("mv", "ever", "mtake", o["id"])
+        self.wait(lambda: self.count("cloth") == 2)
+        with self.g.acting(self.a):
+            a = Animal("ooze_mid", self.g.player.x + 60, self.g.player.y, self.g.rng)
+            self.g.animals.eco_new(a, variant="desert")
+            a.keep = True
+            self.g.animals.animals.append(a)
+        self.wait(lambda: any(q.kind == "ooze_mid" and q.spec["name"] == "Çöl Peltesi" for q in self.c.animals.animals))
+
     def test_dye_placed(self):
         self.g.world.place("bed", self.x, self.y - 2)
         self.bag(["dye_green", 1])

@@ -2359,6 +2359,170 @@ def _ciftlik2(s):
     yield ("cm_sohbet", talk, 1.5)
     yield (None, s.close_all, .5)
 
+@scene("acik")
+def _acik(s):
+    """Tarım ve Doğa'dan normal oyuna açılanlar."""
+    gs = s.game_screen
+
+    def a():
+        s.set_setting("ui_theme37", os.environ.get("WF_THEME", "liquid"))
+        s.world("infinite", seed=12345)
+    yield (None, a, 2.0)
+
+    def b():
+        from game.biomes import GRASS, WATER
+        g = gs.game
+        g.time, w = 0.45, g.world
+        px, py = int(g.player.x // 32), int(g.player.y // 32)
+        clear(g, 14, GRASS)
+        for i in range(6):
+            for j in range(3):
+                w.set_tile(px + 6 + i, py - 5 + j, WATER)
+        for x0, k, r in ((-9, "ev_sprinkler1", 1), (-4, "ev_sprinkler2", 1), (2, "ev_sprinkler3", 2)):
+            for x in range(-r, r + 1):
+                for y in range(-r, r + 1):
+                    if x or y:
+                        f = w.place("farmland", px + x0 + x, py - 3 + y)
+                        f["data"].update({"soil": GRASS, "crop": ("carrot", "tomato", "wheat")[(x + y) % 3], "g": .7, "w": -1, "f": 0, "sick": False, "t": g.play_time})
+            w.place(k, px + x0, py - 3)
+        o = w.place("ev_barrel", px - 3, py + 1)
+        o["data"].update({"in": "apple", "n": 1, "q": 0, "t0": g.play_time - 300, "dur": 1200})
+        s.o1 = o
+        w.place("ev_loomm", px - 1, py + 1)
+        o = w.place("ev_loomm", px + 1, py + 1)
+        o["data"].update({"in": "wool", "n": 1, "q": 0, "t0": g.play_time - 400, "dur": 300})
+        w.place("loom", px + 3, py + 1)
+        g.animals.animals[:] = []
+        for i, (k, v, x, y) in enumerate((("duck", None, 5, 0), ("duck", "white", 7, 0), ("duck", None, 8, 2), ("goat", None, -7, 1), ("goat", "brown", -5, 2),
+                                          ("chicken", None, 5, 3), ("cow", None, -9, 3), ("sheep", None, -4, 4))):
+            an = g.animals.spawn_at(k, px + x, py + y, 0)
+            if an:
+                an.age, an.variant = "adult", v
+        give(g, ("wool", 4), ("cotton", 6), ("apple", 3), ("slime_gel", 12), ("iron_ingot", 3))
+        g.messages.clear()
+    yield ("acik_dunya", b, 0.5)
+
+    def c():
+        gs.game.world.objects[s.o1["id"]]["data"].clear()
+        from ui.v1043_view import open_view
+        open_view(gs, "ever", "makine:" + s.o1["id"])
+    yield ("acik_makine", c, 1.0)
+
+    def d():
+        gs.panel.dismiss()
+        o = gs.game.world.place("ev_loomm", int(gs.game.player.x // 32), int(gs.game.player.y // 32) + 1)
+        from ui.v1043_view import open_view
+        open_view(gs, "ever", "makine:" + o["id"])
+    yield ("acik_tezgah", d, 1.0)
+
+    def e():
+        gs.panel.dismiss()
+        g = gs.game
+        w, px, py = g.world, int(g.player.x // 32), int(g.player.y // 32)
+        for i, k in enumerate(("carpenter", "cooking_pot", "oven", "kitchen_bench", "ember_grill", "campfire")):
+            w.place(k, px - 2 + i % 5, py - 1 - i // 5)
+        from ui.panels import CraftPanel
+        gs.open_panel(CraftPanel(gs, "cooking_pot"))
+    yield ("acik_ocak", e, 1.5)
+
+    def f():
+        gs.panel.dismiss()
+        from ui.panels import CraftPanel
+        gs.open_panel(CraftPanel(gs, "carpenter"))
+    yield ("acik_marangoz", f, 1.5)
+
+@scene("balcik")
+def _balcik(s):
+    """Balçık yaratıkları: üç tür, biyomlarıyla."""
+    gs = s.game_screen
+
+    def a():
+        s.set_setting("ui_theme37", os.environ.get("WF_THEME", "liquid"))
+        s.world("infinite", seed=12345)
+    yield (None, a, 2.0)
+
+    def b():
+        from game.biomes import GRASS
+        from game.entities import Animal
+        g = gs.game
+        g.time = .45
+        px, py = int(g.player.x // 32), int(g.player.y // 32)
+        clear(g, 14, GRASS)
+        g.animals.animals[:] = []
+        g.rules["hostile"] = True
+        for j, bio in enumerate(("green_forest", "desert", "snowy_forest", "swamp", "volcanic", "silent_lake")):
+            for i, k in enumerate(("ooze_lopur", "ooze_tekgoz", "ooze_obur")):
+                an = Animal(k, g.player.x - 250 + i * 60 + (j % 3) * 190, g.player.y + (70 if j < 3 else -60), g.rng)
+                g.animals.eco_new(an, variant=bio)
+                an.age, an.vx, an.vy = "adult", 40 if (i + j) % 2 else 0, 0
+                g.animals.animals.append(an)
+        g.messages.clear()
+        g.update = lambda *a, **k: None                              # dursun: sıçrama anı görünsün
+        g.play_time += .1
+    yield ("balcik_dunya", b, 0.5)
+
+@scene("balcik2")
+def _balcik2(s):
+    """Pelte'nin bölünmesi, madendeki balçıklar ve Günlük."""
+    gs = s.game_screen
+
+    def a():
+        s.set_setting("ui_theme37", os.environ.get("WF_THEME", "liquid"))
+        s.world("infinite", seed=12345)
+    yield (None, a, 2.0)
+
+    def b():
+        from game.biomes import GRASS, SAND
+        from game.entities import Animal
+        from game.v1043 import ooze43 as Z
+        g = gs.game
+        g.time = .45
+        px, py = int(g.player.x // 32), int(g.player.y // 32)
+        clear(g, 16, SAND)
+        g.world.set_tile(px, py + 5, GRASS)
+        g.animals.animals[:] = []
+        g.world.drops[:] = [] if isinstance(g.world.drops, list) else g.world.drops
+        x, y = g.player.x, g.player.y
+
+        def add(k, dx, dy, v="desert"):
+            an = Animal(k, x + dx, y + dy, g.rng)
+            g.animals.eco_new(an, variant=v)
+            an.age, an.vx = "adult", 0
+            g.animals.animals.append(an)
+            return an
+        add("ooze_big", -150, 62)
+        m = add("ooze_big", -58, 62)
+        g.animals.hit(m, 99)
+        m = add("ooze_big", 95, 62)
+        g.animals.hit(m, 99)
+        for q in [q for q in g.animals.animals if q.alive and q.kind == "ooze_mid" and q.x > x]:
+            q.x += 22 if q.x > x + 95 else -22
+            g.animals.hit(q, 99)
+        for i, k in enumerate(Z.KINDS):
+            add(k, -110 + i * 110, -78)
+        g.animals.animals[:] = [q for q in g.animals.animals if q.alive]
+        for q in g.animals.animals:
+            q.hurt = 0
+        g.messages.clear()
+        g.update = lambda *a, **k: None
+    yield ("balcik_bolunme", b, 0.5)
+
+    def j():
+        from ui.journal import JournalPanel
+        g = gs.game
+        for k in ("ooze_lopur", "ooze_tekgoz", "ooze_obur", "ooze_big", "ooze_mid", "ooze_small", "duck", "goat"):
+            g.journal["creatures"][k] = 1
+        p = JournalPanel(gs)
+        gs.open_panel(p)
+        s.jp = p
+    yield (None, j, 1.0)
+
+    def t():
+        s.jp.tab = "creatures"
+        s.jp._fill()
+    yield (None, t, 1.0)
+    yield ("balcik_gunluk", lambda: setattr(s.jp.sv, "scroll_y", 0), 1.0)
+
 
 if __name__ == "__main__":
     T.Shots().run()

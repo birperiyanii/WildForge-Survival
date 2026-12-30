@@ -351,11 +351,11 @@ class CombatMixin:
             a.x, a.y = nx, ny
 
     def _loot_animal(self, a):
-        self.msg("%s avlandı." % SPECS[a.kind]["name"], 1.8)
-        drops = dict(SPECS[a.kind]["drops"])
-        for k, n in SPECS[a.kind].get("bonus", {}).items():
+        self.msg("%s avlandı." % a.spec["name"], 1.8)
+        drops = dict(a.spec["drops"])
+        for k, n in a.spec.get("bonus", {}).items():
             drops[k] = drops.get(k, 0) + n
-        if SPECS[a.kind].get("hide") and self.rng.random() < SPECS[a.kind]["hide"]:
+        if a.spec.get("hide") and self.rng.random() < a.spec["hide"]:
             drops["hide"] = drops.get("hide", 0) + 1
         if a.age == "baby":
             drops = {k: 1 for k in drops if k == "raw_meat"}

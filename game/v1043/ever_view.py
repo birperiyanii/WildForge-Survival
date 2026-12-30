@@ -33,6 +33,9 @@ def npc_ic(key):
 @view(K)
 def _view(g, tab, sel=None):
     kind, _q, arg = (tab or "ciftlik").partition(":")
+    if g.mode != E.MODE:                                     # normal oyun: yalnız makine penceresi, defter yok
+        title, rows = pg_machine(g, arg if kind == "makine" else "", sel)
+        return {"title": title, "tabs": [[tab, title, "gear"]], "tab": tab, "rows": rows}
     fn = PAGES.get(kind, PAGES["ciftlik"])
     title, rows = fn(g, arg, sel)
     side = TABS if kind in {t[0] for t in TABS} else [[tab, title, SIDE_IC.get(kind, "house")], ["ciftlik", "Çiftlik Defteri", "book"]]
@@ -408,7 +411,8 @@ def pg_machine(g, oid, sel):
         return "Makine", [p("Makine kaldırılmış.")]
     q, d = D.MACH[o["kind"]], o["data"]
     l = d.get("lv", 0)
-    r = [row("[b]%s[/b]  %d. seviye\n%s\nBir seferde %d ürün" % (q[0], l + 1, q[4], D.MACH_CAP[l]), "item:" + o["kind"])]
+    farm = g.mode == E.MODE                                  # yükseltme yalnız modda (kullanıcı: "Yükseltme olmasın")
+    r = [row("[b]%s[/b]%s\n%s\nBir seferde %d ürün" % (nm(o["kind"]), "  %d. seviye" % (l + 1) if farm else "", q[4], D.MACH_CAP[l]), "item:" + o["kind"])]
     if d.get("n"):
         t = E.recipe(o["kind"], d["in"])
         v = min(1.0, (g.play_time - d["t0"]) / max(1.0, d["dur"]))
@@ -421,11 +425,11 @@ def pg_machine(g, oid, sel):
             r.append(row("[b]%s[/b]  %d tane\n%d %s, %d saat" % (nm(i), g.inventory.count(i), t[1], nm(t[0]), t[2]), "item:" + i, [b("Koy", "hand", "mput", oid, i, k="green")]))
         if not ls:
             r.append(p("Çantanda bu makineye uygun bir şey yok."))
-    if l < 2:
+    if farm and l < 2:
         c, mats = D.MACH_UP[l + 1]
         r.append(row("Yükselt: %%%d daha hızlı, %d ürün\n[color=c8d8a0]%s[/color]" % (round(D.MACH_SPEED[l + 1] * 100 - 100), D.MACH_CAP[l + 1], cost(c, mats)), None,
                      [b("Yükselt", "hammer", "mup", oid)]))
-    return q[0], r
+    return nm(o["kind"]), r
 
 
 def pg_lift(g, arg, sel):
@@ -444,10 +448,10 @@ PAGES = {"ciftlik": pg_farm, "yapilar": pg_builds, "hayvanlar": pg_live, "hayvan
 
 
 # ---------------------------------------------------------------------------------------- istekler
-def _a(name):
+def _a(name, every=False):
     def d(fn):
         def run(g, *args):
-            if not E.on(g):
+            if not E.on(g) and not (every and g.mode != E.MODE and not getattr(g, "is_client", False)):
                 return None
             try:
                 return fn(g, *args)
@@ -533,12 +537,12 @@ def _perk(g, k, i):
     return "Yetenek seçildi: %s" % (D.SKILLS[k][2] + D.SKILLS[k][3])[i][0]
 
 
-@_a("mput")
+@_a("mput", True)
 def _mput(g, oid, i):
     return E.m_load(g, g.world.objects[oid], i)
 
 
-@_a("mtake")
+@_a("mtake", True)
 def _mtake(g, oid):
     o = g.world.objects[oid]
     if E.m_ready(g, o):
@@ -557,7 +561,7 @@ def _mup(g, oid):
     o["data"]["lv"] = l + 1
     E._dirty(g, o)
     g.sound("build")
-    return "%s %d. seviye oldu." % (D.MACH[o["kind"]][0], l + 2)
+    return "%s %d. seviye oldu." % (nm(o["kind"]), l + 2)
 
 
 @_a("lift")

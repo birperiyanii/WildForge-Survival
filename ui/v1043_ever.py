@@ -95,7 +95,7 @@ def hint(g, o):
         from game.v1043.ever_hooks import gate_text
         return y(D.AREAS[d["a"]][0], gate_text(d["a"]).split(": ", 1)[1])
     if k in D.MACH:
-        return y(D.MACH[k][0], ("Ürünü al" if E.m_ready(g, o) else E.m_left(g, o)) if d.get("n") else "Malzemeyi eline alıp dokun")
+        return y(ITEMS[k]["name"], ("Ürünü al" if E.m_ready(g, o) else E.m_left(g, o)) if d.get("n") else "Malzemeyi eline alıp dokun")
     if k == "ev_bin":
         return y("Satış Kutusu", "İçindekiler gece satılır")
     if k == "ev_lift":

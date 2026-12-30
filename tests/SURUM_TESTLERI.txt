@@ -9,6 +9,7 @@ tests.test_v1043_woods26
 tests.test_v1043_easy
 tests.test_v1043_mods
 tests.test_v1043_farm
+tests.test_v1043_open
 tests.test_v1043_mech
 tests.test_v1043_systems
 tests.test_v1043_mp

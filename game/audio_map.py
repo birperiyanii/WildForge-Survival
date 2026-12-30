@@ -53,9 +53,9 @@ def channel_of(name):
         return CHANNEL_OF[name]
     if name.startswith("amb_"):                           # v0.4–0.6 PDF: canlı sesleri dost/düşman, gerisi ortam
         low = name[4:]
-        if low in ("wolf", "bear", "boar", "snake", "croc", "jaguar", "mosquito", "vulture"):
+        if low in ("wolf", "bear", "boar", "snake", "croc", "jaguar", "mosquito", "vulture", "slosh"):
             return "hostile"
-        if low in ("bat", "bee", "beetle", "camel", "chicken", "cicada", "clockwork", "cow", "cricket", "crow", "deer",
+        if low in ("bat", "bee", "beetle", "camel", "chicken", "cicada", "clockwork", "cow", "cricket", "crow", "deer", "duck",
                    "eagle", "fox", "frog", "glowbug", "goat", "heron", "horse", "monkey", "owl", "parrot", "sheep",
                    "squeak", "toad"):
             return "friendly"

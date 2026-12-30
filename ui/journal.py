@@ -15,7 +15,7 @@ from kivy.uix.scrollview import ScrollView
 from kivy.uix.widget import Widget
 
 from game.biomes import BIOMES
-from game.entities import SPECS
+from game.entities import SPECS as ALL_SPECS
 from game.items import ITEMS, CATEGORY_ORDER
 from .craftui import search_input
 from .hud import flat_button, panel_bg, TEXT_LIGHT
@@ -129,7 +129,7 @@ class Card(BoxLayout):
                                         height=dp(20), color=TEXT_LIGHT if found else (0.7, 0.66, 0.6, 1),
                                         halign="center", valign="middle"), 0.55))
         self.add_widget(fit_label(Label(text=sub if found else "Keşfedilmedi", font_size=sp(12), size_hint_y=None,
-                                        height=dp(16), color=SUB if found else (0.6, 0.56, 0.5, 1), markup=True,
+                                        height=dp(30 if found and len(sub) > 20 else 16), color=SUB if found else (0.6, 0.56, 0.5, 1), markup=True,
                                         halign="center", valign="middle"), 0.55))
 
     def _u(self, *a):
@@ -588,7 +588,9 @@ class JournalPanel(RefPanel):
         from game.ecosystem import eco
         j = self.game.journal
         sp_ = self.screen.sprites
-        n = len(j["creatures"])
+        from game.v1043.ever43 import MODE as _FM               # 1.0.0.4.3: moda özgü canlılar yalnız o modda listelenir
+        SPECS = {k: s for k, s in ALL_SPECS.items() if self.game.mode == _FM or not k.startswith("ev_")}
+        n = sum(1 for k in j["creatures"] if k in SPECS)
         filt = Filter((("all", "Tümü"), ("passive", "Pasif"), ("neutral", "Nötr"), ("aggressive", "Agresif")),
                       self.filt, self._pickf)
         self._bar("paw", "Görülen canlılar: [b]%d / %d[/b] tür  (%%%d)" % (n, len(SPECS), 100 * n // len(SPECS)),
@@ -600,7 +602,7 @@ class JournalPanel(RefPanel):
                 continue
             found = kind in j["creatures"]
             from game.v1040.temper import WORDS, mode              # 1.0.0.4: kim ne zaman saldırır
-            sub = "%s · %s" % (WORDS[mode(kind)], {"full": "Evcil", "trust": "Güven", None: "Yabani"}[e_["tame"]])
+            sub = "%s%s%s" % (WORDS[mode(kind)], " · " if len(WORDS[mode(kind)]) < 13 else "\n", {"full": "Evcil", "trust": "Güven", None: "Yabani"}[e_["tame"]])
             grid.add_widget(Card(sp_.tex.get("%s_0" % kind), spec["name"], sub, found, thumb_col=(70, 110, 60),
                                  gold=True, height=dp(140)))
         self.sv.add_widget(grid)

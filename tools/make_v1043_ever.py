@@ -194,6 +194,10 @@ def livestock():
         v, f = r.split("_")
         if v in ("white", "star", "cream", "pied", "cloud", "pink"):
             out(c, "ev_l_%s_%s" % (kind, f))
+    # normal oyunda doğada gezenler: Yeşilbaş ile Ak Ördek, Ak ile Kahve Keçi
+    for f in (0, 1):
+        for a, b in (("duck_%d", "duck@green_%d"), ("duck@white_%d", "duck@white_%d"), ("goat_%d", "goat@white_%d"), ("goat@brown_%d", "goat@brown_%d")):
+            out(L[b % f], a % f)
     return ["ev_l_" + k for k in L]
 
 

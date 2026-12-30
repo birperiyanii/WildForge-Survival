@@ -176,6 +176,8 @@ def xp(g, s, n):
 
 
 def m_speed(g):
+    if getattr(g, "ever", None) is None:                    # normal oyun: atölye ve ustalık yok
+        return 1.0
     v = (1.0, 1.15, 1.3)[g.ever["b"].get("shed", 0)]
     return v * (1.15 if perk(g, "craft", 0) else 1.0)
 
@@ -640,7 +642,7 @@ def m_load(g, o, item=None):
     d = o["data"]
     kind = o["kind"]
     if d.get("n"):
-        return "%s çalışıyor: %s." % (D.MACH[kind][0], m_left(g, o))
+        return "%s çalışıyor: %s." % (ITEMS[kind]["name"], m_left(g, o))
     if item is None:
         s = g.inventory.slots[g.hotbar_index]
         item = s[0] if s else None
@@ -691,16 +693,19 @@ def m_left(g, o):
 def m_take(g, o):
     d = o["data"]
     r = recipe(o["kind"], d["in"])
-    q = min(3, d.get("q", 0) + (1 if perk(g, "craft", 3) else 0))
+    ev = getattr(g, "ever", None) is not None
+    q = min(3, d.get("q", 0) + (1 if ev and perk(g, "craft", 3) else 0))
     out, k = r[0], r[1] * d["n"]
     give_q(g, out, k, 0 if out.startswith("seed_") else q, (o["tx"] + .5) * TILE, (o["ty"] + .5) * TILE)
-    count(g, "made", k)
-    xp(g, "craft", 4 * d["n"])
+    n = d["n"]
     for x in ("in", "n", "q", "t0", "dur"):
         d.pop(x, None)
     _dirty(g, o)
     g.sound("pickup")
-    check(g)
+    if ev:
+        count(g, "made", k)
+        xp(g, "craft", 4 * n)
+        check(g)
 
 
 def machines(g):

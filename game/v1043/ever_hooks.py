@@ -10,6 +10,7 @@ from . import ever_data as D
 from . import ever_people as P
 from . import ever_map as M
 from . import ever43 as E
+from . import open43 as O43
 
 STATIC = ("ev_bld", "ev_blk", "ev_sign", "ev_gate", "ev_gate2", "ev_bin", "ev_glass", "ev_lift")
 FRUITS = ("strawberry", "blueberry", "grape", "watermelon", "melon", "raspberry", "pineapple", "apple", "lemon", "orange", "olive", "cherry",
@@ -144,13 +145,14 @@ def mode_tables(farm):
     for v in ITEMS.values():
         if v.get("ever"):
             v["hidden"] = not farm
-
-
-def ev_recipe(rid):
-    return rid.startswith("ev_")
+    O43.tables(farm)
 
 
 # ====================================================================== küçük işler
+def farm_mode(g):
+    return getattr(g, "mode", None) == E.MODE
+
+
 def zone_here(g):
     p = g.player
     return M.zone(int(p.x // TILE), int(p.y // TILE))
@@ -285,6 +287,8 @@ def install(Game):
     from ..items import tool_base
     from ..net import sync43 as X
     register()
+    O43.register()
+    O43.install(Game)
     M.install()
     Animal.ev = None
     Animal.ev_it = ""
@@ -300,9 +304,8 @@ def install(Game):
         _sm(self, raw, off)
         farm = self.mode == E.MODE
         mode_tables(farm)
-        if not farm:
-            self.recipes = [r for r in self.recipes if not ev_recipe(r["id"])]
-            self.recipe_by_id = {k: r for k, r in self.recipe_by_id.items() if not ev_recipe(k)}
+        self.recipes = [r for r in self.recipes if O43.recipe_ok(r["id"], farm)]
+        self.recipe_by_id = {k: r for k, r in self.recipe_by_id.items() if O43.recipe_ok(k, farm)}
     Game._set_mods = _set_mods
     _gi = Game.__init__
 
@@ -384,7 +387,7 @@ def install(Game):
 
     def _interact_object(self, obj):
         k = obj["kind"]
-        if k.startswith("ev_") and on(self) and touch(self, obj):
+        if k.startswith("ev_") and (on(self) or not farm_mode(self) and (k in D.MACH or k in D.SPRINK)) and touch(self, obj):
             return None
         if not on(self):
             return _io(self, obj)
@@ -566,7 +569,7 @@ def install(Game):
 
     def fish_table(game, env, biome, bait=False):
         if not env.startswith("ev_"):
-            return _ft(game, env, biome, bait)
+            return [(f, w) for f, w in _ft(game, env, biome, bait) if O43.bites(game, f)]
         out = [(f, fish_fit(game, f, env) * (1.6 if bait and D.FISH_EV[f][2] else 1)) for f in D.FISH_EV]
         base = {"ev_river": ("trout", "perch"), "ev_lake": ("carp", "pike"), "ev_sea": ("sardine", "cod"), "ev_mine": ("crystal_fish",)}[env]
         return [t for t in out if t[1] > 0] + [(b, .4) for b in base]
@@ -613,7 +616,7 @@ def install(Game):
             if air:
                 return []
             return [q for q in D.MINE_MOBS[min(5, g.depth)] if q[0] != "ev_shell" or self.count("ev_shell") < 2] + [("ev_jelly_gold", .07)]
-        out = [(k, w) for k, w in _wt(self, biome, air) if k not in DAY_OUT and SPECS[k]["ai"] not in ("predator", "defensive", "hunter")]
+        out = [(k, w) for k, w in _wt(self, biome, air) if k not in DAY_OUT and k not in O43.LIVE and SPECS[k]["ai"] not in ("predator", "defensive", "hunter")]
         h, n = g.time * 24, g.is_night()
         ext = []
         if biome in ("green_forest", "ancient_forest"):

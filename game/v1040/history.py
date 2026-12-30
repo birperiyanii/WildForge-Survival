@@ -149,6 +149,8 @@ VERSIONS = (
         "Kolay Yolculuk ile Tarım ve Doğa modları; Karakter ekranında Kadın / Erkek, yeni saç ve kıyafetler.",
         "44 odun, 31 gerçek taş, 6 yeni ağaç ve 12 mantar ağacı; ağaçlar dört mevsimde değişir.",
         "Dünyadaki bütün yapıların blokları kırınca gelir ve üretilir; Köşe Duvar, Sıva Bloğu ve 16 boya.",
+        "Löpür, Tekgöz, Obur ve vurunca bölünen Pelte: 57 biyomun her birinde ayrı görünüş. Doğada Ördek ve Keçi.",
+        "Çiftlikten normal oyuna: Fıçı, Otomatik Dokuma Tezgâhı, üç fıskiye, 10 balık ve 9 yemek.",
         "Devreler ve otomasyon, gelişmiş çiftçilik, takvim, özel sandıklar, 52 kamp ve 4 çeşit harita.",
         "7 madenden 98 parça ekipman, 66 büyü basma ve dört Mana İksiri; mana 500'e kadar çıkar.",
         "Yeni çanta, üst üste açılan pencereler, cam temalar ve yeni Evcil Hayvanlar penceresi.",

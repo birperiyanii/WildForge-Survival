@@ -123,7 +123,7 @@ def entries(cat, query=""):
                 add("tile:%d" % t, nm, "tile", t)
         elif c == "creatures":
             for k in sorted(SPECS):
-                if k not in MOUNT_KINDS:
+                if k not in MOUNT_KINDS and not k.startswith("ev_"):       # Tarım ve Doğa'nın canlıları o moda özel
                     add("creature:" + k, SPECS[k].get("name", k), "creature", k)
         elif c == "mounts":
             for k in MOUNT_KINDS:

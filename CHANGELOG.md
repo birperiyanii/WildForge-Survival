@@ -7,6 +7,10 @@
 - **Ağaç ve taş:** 44 odun, 31 gerçek taş, 6 yeni ağaç, 12 mantar ağacı; mevsim görünüşü, orta boy ve kendi kütüğü.
 - **Yapı:** dünyadaki yapıların blokları kırınca gelir ve üretilir; Köşe Duvar, Sıva Bloğu, 16 boya, yeni bloklar, yapı planı.
 - **Doğa:** 13 yeni toplanır kaynak, taşların büyük kayaları, 52 kamp, 4 harita.
+- **Balçık yaratıkları:** Löpür, Tekgöz, Obur ve vurunca bölünen Pelte; 57 biyomun her birinde kendi rengi, izi ve gücü
+  var, Balçık düşürürler. Mantar Ormanı, Mantar Mağaraları, Şelale Vadisi, Yeraltı Bahçesi ve Sessiz Göl'de sakindirler.
+- **Çiftlikten normal oyuna:** Fıçı, Otomatik Dokuma Tezgâhı, Fıskiye, İyi Fıskiye, Usta Fıskiyesi, 10 balık, 9 yemek;
+  doğada Ördek (Ördek Yumurtası) ve Keçi (Keçi Sütü).
 - **Mekanizma ve çiftçilik:** devreler, Bağlantı Aleti, sulama, seralar, takvim, bozulma, özel sandıklar.
 - **Ekipman ve büyü:** 7 madenden 98 parça, 66 büyü basma, 4 Mana İksiri; temel mana 200, Büyü Kabı ile 500.
 - **Arayüz:** yeni çanta, sürükle bırak, üst üste pencereler, 4x6 sandık, 6x4 Alet ve İhtiyaç, cam temalar, boss can barları.

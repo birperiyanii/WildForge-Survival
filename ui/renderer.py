@@ -1181,6 +1181,11 @@ class WorldView(Widget):
             return
         moving = abs(a.vx) + abs(a.vy) > 1
         f = int(a.anim * 2) % 2 if moving or a.ambient else 0
+        up43 = None
+        if a.spec.get("hop"):                                   # 1.0.0.4.3 balçıklar zıplayarak ilerler
+            from game.v1043.ooze43 import hop as _hop43
+            up43 = _hop43(a, self.game.play_time) if moving else None
+            f = 0 if up43 is None else 1
         if a.state in ("graze", "eat", "drink") and int(a.anim * 2 + a.timer * 3) % 2:
             f = 1                                          # beslenme: baş aşağı/yukarı
         tex = self._animal_tex(a, f)
@@ -1204,6 +1209,9 @@ class WorldView(Widget):
         lift = 0
         if a.state in ("sleep", "rest", "sit", "ko") and not moving:
             lift = 2                                       # yatıyor: biraz alçak
+        if up43 is not None:
+            lift = -math.sin(up43 * math.pi) * 9
+            pool.draw(self.sprites.shadow, a.x - a.radius, a.y - a.radius * sc - 3, a.radius * 2, a.radius * .6, (1, 1, 1, .45))
         from .v1040_powder import sink_px, cover            # 1.0.0.4 Tozlu Kar: canlı boyuna göre batar
         snk = sink_px(self.game.world, a.x, a.y, tex.height * PS * sc / self._dk(tex))
         if snk:

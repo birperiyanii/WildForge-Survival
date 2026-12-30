@@ -754,6 +754,8 @@ def install(Game):
 
     def _loot_animal(self, a):
         r = _loot(self, a)
+        if getattr(a, "part43", False):                          # bölünen balçığın parçası: deneyimi zinciri başlatan verir
+            return r
         hp = (getattr(a, "spec", None) or {}).get("hp", 10)
         self.add_magic_xp(min(12.0, 1.0 + float(hp) / 14.0))
         return r

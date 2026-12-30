@@ -319,6 +319,28 @@ class Tap(U.Tester):
         yield from self.crawl("Çiftlik hayvan", lambda: gs.open_panel(ViewPanel(gs, "ever", "hayvan:%d" % g.ever["an"][0]["i"])), setup=st)
         yield from self.crawl("Çiftlik kişi", lambda: gs.open_panel(ViewPanel(gs, "ever", "kisi:nalan")), setup=st)
 
+    def p_acik(self):
+        """Çiftlikten normal oyuna açılan makinelerin pencereleri ve Günlük'ün canlı sayfası."""
+        from ui.v1043_view import ViewPanel
+        gs = self.game_screen
+        g = self.world("infinite")
+        yield 3.0
+        x, y = int(g.player.x // 32), int(g.player.y // 32)
+        ob = {k: g.world.place(k, x + i, y - 2) for i, k in enumerate(("ev_barrel", "ev_loomm"))}
+
+        def st():
+            self.fill(("apple", 5), ("wool", 5), ("cotton", 5))
+            for o in ob.values():
+                for q in ("in", "n", "q", "t0", "dur"):
+                    o["data"].pop(q, None)
+
+        def done():
+            st()
+            ob["ev_loomm"]["data"].update({"in": "wool", "n": 1, "q": 0, "t0": g.play_time - 900, "dur": 300})
+        for k, o in ob.items():
+            yield from self.crawl("Makine %s" % k, lambda o=o: gs.open_panel(ViewPanel(gs, "ever", "makine:" + o["id"])), setup=st)
+        yield from self.crawl("Makine hazır", lambda: gs.open_panel(ViewPanel(gs, "ever", "makine:" + ob["ev_loomm"]["id"])), setup=done)
+
     def p_karakter(self):
         self.sm.current = "enter"
         yield 1.0

@@ -282,6 +282,67 @@ def _yeni(s):
     yield ("yeni_hile", lambda: s.game_screen.open_panel(CheatsPanel(s.game_screen)), .9)
 
 
+@scene("uretim")
+def _uretim(s):
+    """Çantadan açılan Üretim penceresi: bugünkü ve küçülen."""
+    from ui.craftpanel import CraftPanel
+    gs = s.game_screen
+
+    def bas(sc, zm):
+        s.set_setting("ui_theme37", os.environ.get("WF_THEMES", "klasik"))
+        s.set_setting("ui_scale", sc)
+        CraftPanel.ZOOM = zm
+        fill(s.world("infinite", seed=12345))
+    yield (None, lambda: bas(1.0, 1.0), 1.5)
+    yield (None, lambda: gs._open_bag(), .6)
+    yield ("uretim_eski", lambda: gs.panel._open_craft(), 1.2)
+    yield (None, lambda: bas(0.9, 0.94), 1.5)
+    yield (None, lambda: gs._open_bag(), .6)
+    yield ("uretim_yeni", lambda: gs.panel._open_craft(), 1.2)
+
+
+@scene("sis")
+def _sis(s):
+    """Görünür sis: sisli hava, Yoğun Sis bölgesi, fenerle, sisli biyom, gece."""
+    gs = s.game_screen
+    st = {}
+
+    def bas(w):
+        s.set_setting("ui_theme37", os.environ.get("WF_THEMES", "liquid"))
+        s.set_setting("ui_scale", 0.9)
+        fill(s.world("infinite", seed=12345))
+        g = gs.game
+        g.time = 0.33
+        g.weather_override = w
+        st["z"] = type(g).zone39
+    yield (None, lambda: bas("fog"), 2.0)
+    yield ("sis_hava", lambda: gs.view.__dict__.update(_fog44=[0.9, 1.15]), 2.0)
+
+    def bolge():
+        g = gs.game
+        g.weather_override = ""
+        type(g).zone39 = lambda self: "fog"
+    yield (None, bolge, 1.0)
+
+    def eski(on):
+        import game.v1039.zones as Z
+        import ui.v1044_fog as F
+        if on:
+            st["d"], st["l"] = Z.FOG_DARK, F.level
+            Z.FOG_DARK, F.level = 1.9, lambda *a: (0.0, 1.0)
+            gs.view.__dict__["_fog44"] = [0.0, 1.0]
+        else:
+            Z.FOG_DARK, F.level = st["d"], st["l"]
+    yield ("sis_eski", lambda: eski(True), 5.0)
+    yield (None, lambda: eski(False), 1.0)
+    yield ("sis_bolge", lambda: gs.view.__dict__.update(_fog44=[1.0, 0.92]), 2.0)
+    yield (None, lambda: setattr(type(gs.game), "_fog_cleared", lambda self: True), 1.0)
+    yield ("sis_fener", lambda: gs.view.__dict__.update(_fog44=[0.62, 1.5]), 2.0)
+
+    def bit():
+        type(gs.game).zone39 = st["z"]
+
+
 @scene("dugme")
 def _dugme(s):
     """Cam düğmeler ayrıntılı zeminin üstünde (kullanıcının fotoğrafındaki lekeler)."""

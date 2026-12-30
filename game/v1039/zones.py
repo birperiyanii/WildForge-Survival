@@ -161,7 +161,7 @@ def install(Game):
     def view_darkness(self):
         d = orig_vd(self)
         if self.zone39() == "fog":
-            add = FOG_DARK * (0.3 if self._fog_cleared() else 1.0)
+            add = FOG_DARK * 0.2 * (0.3 if self._fog_cleared() else 1.0)      # 1.0.0.4.4: sis karartmaz, beyaz pus çizilir
             d = min(0.92, d + add)
         return d
 

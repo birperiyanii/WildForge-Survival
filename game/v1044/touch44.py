@@ -135,7 +135,7 @@ def label(g):
         return ("Sök", "hammer") if tool_base(g.selected_item()) == "shovel" or tool else ("Bak", "eye")
     t = (NATURE.get(k) or {}).get("type")
     if k.endswith("_tree43"):
-        if tool is not None and ITEMS[tool].get("tool") == "axe":
+        if tool is not None and ITEMS[tool].get("tool") == "axe" or o.get("state") == "bare" and g._kit_pick("axe"):
             return ("Kes", "pickaxe")
         return ("Topla", "hand") if o.get("state") != "bare" else ("Bak", "eye")
     if k in R.PASSIVE:
@@ -335,12 +335,28 @@ def install(Game):
     def _kit_need(self):
         o = self.find_target_object() if self.player is not None else None
         if o is not None:
-            if o["kind"].endswith("_tree43"):                     # meyve bahçesi takılı baltayla kendiliğinden kesilmesin
-                return None
+            if o["kind"].endswith("_tree43"):
+                # meyve varken dokunuş yalnız meyveyi toplar; meyvesizken takılı balta keser (toplarken basılı tutulan
+                # düğme bırakılmadan kesmeye geçmez)
+                if o.get("state") != "bare":
+                    self._pick44 = o["id"]
+                    return None
+                if self.__dict__.get("_pick44") == o["id"] and 0 <= self.play_time - self.__dict__.get("_int44", -9.0) < 0.6:
+                    return None
+                self._pick44 = None
+                return "axe"
             if o["kind"] == "treasure_x43":
                 return "shovel"
         return _need(self)
     Game._kit_need = _kit_need
+
+    _int = Game.interact
+
+    def interact(self):
+        r = _int(self)
+        self._int44 = self.play_time
+        return r
+    Game.interact = interact
 
     _wa = Game.try_weapon_attack
 

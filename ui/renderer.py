@@ -1565,9 +1565,9 @@ class WorldView(Widget):
             return
         from .v1040_powder import draw_storm as _dst                # 1.0.0.4: tipi ve kum fırtınası
         _dst(self, rp, W, H, t, self.__dict__.get("_fx_last_dt", 1 / 60.0))
-        if fx["fog"] > 1.0:                                           # v0.5.0 sis olayı: görüş azalır
-            rp.draw(white, 0, 0, W, H, (0.82, 0.86, 0.86, min(0.45, 0.2 * (fx["fog"] - 1.0))))
-        if fx["fog"] > 0.01:
+        from .v1044_fog import draw as _fog44                         # 1.0.0.4.4: görünür sis (hava, bölge, biyom)
+        _fog44(self, g, rp, W, H, t, self._biome_weather_mix(g)["fog"])
+        if fx["fog"] > 0.01 and wid in ("sandstorm", "ashfall", "spores", "cloudy"):
             # v1.0.0.3.6: sis keskin kenarlı yatay şeritler değil; yumuşak, ağır ağır kayan bulut parçaları.
             # Şeritler farklı hızlarda kayıp üst üste binince ekran titriyordu.
             puff = getattr(self.sprites, "puff_steps", None) or self.sprites.puff

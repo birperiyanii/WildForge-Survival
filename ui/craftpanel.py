@@ -22,7 +22,14 @@ class CraftPanel(RefPanel):
     SIDE_TABS = False
     HEADER_TABS = True         # v1.0.0.3.8 (onaylı): ad sol üstte, kategoriler yanında; ≤3 kategoride düğme yok
 
+    ZOOM = 0.94                # 1.0.0.4.4: çantadan açılan Üretim penceresi biraz küçük; istasyon pencereleri aynı
+
     def __init__(self, screen, station=None, **kw):
+        if station is None:
+            from kivy.core.window import Window as _W
+            from .theme import ui_k
+            k0 = min(_W.width / self.REF_W, _W.height / self.REF_H) * ui_k() * self.ZOOM
+            kw.setdefault("size", (self.DW * k0, self.DH * k0))
         super().__init__(screen, **kw)
         put = self.put
         g = self.game

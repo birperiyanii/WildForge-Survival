@@ -1415,11 +1415,11 @@ class GameScreen(Screen):
                         ic_ = "pickaxe" if dt_[2] == "dig" else "hand"
                         if self.btn_act.icon != ic_:
                             self.btn_act.icon = ic_
-            if label == "Vur / Topla" and not (self.app.settings.get("button_mode") == "split"):
+            if label == "Vur / Topla":
                 from game.guard import safe as _safe           # 1.0.0.4.4: düğme ne olacağını yazar (Aç, Bas, Çevir, Dinlen, Sök...)
                 from game.v1044.touch44 import label as _lb44
                 q44 = _safe("eylem yazısı", _lb44, g)
-                if q44:
+                if q44 and not (q44[0] == "Yerleştir" and self.app.settings.get("button_mode") == "split"):
                     label = q44[0]
                     if self.btn_act.icon != q44[1]:
                         self.btn_act.icon = q44[1]
@@ -1488,6 +1488,10 @@ class GameScreen(Screen):
             tags.append("Arabada")
         if g.depth > 1 and g.hot_at41(g.player.x, g.player.y) > 0.05:          # 1.0.0.4.1
             tags.append("[color=ffb070]Sıcak bölge![/color]")
+        zn_ = g.zone39() if hasattr(g, "zone39") else None        # 1.0.0.4.4: içinde bulunulan bölge hep yazar (Yoğun Sis...)
+        if zn_:
+            from game.v1039.zones import ZONES as _ZN
+            tags.append("[color=dfe8f0]%s[/color]" % _ZN[zn_]["name"])
         mp_ = g.mounted_pet() if hasattr(g, "mounted_pet") else None
         if mp_ is not None:
             tags.append("[color=a8f0a0]%s · enerji %d[/color]" % (mp_.pet["name"], mp_.energy))

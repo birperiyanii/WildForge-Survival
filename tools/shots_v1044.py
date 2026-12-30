@@ -603,5 +603,15 @@ def _menu44(s):
     yield ("mod_oyunda", lambda: panel().show("mods"), 1.5)
 
 
+
+@scene("ad44")
+def _ad44(s):
+    """Oyun adının göründüğü yerler: ana menü, yükleme ekranı, Oyun Hakkında."""
+    yield (None, lambda: (s.set_setting("ui_scale", 0.9), s.goto("menu")), 4.0)
+    yield ("ad_menu", lambda: None, 1.0)
+    yield ("ad_hakkinda", lambda: s.goto("about"), 2.0)
+    yield ("ad_yukleme", lambda: s.goto("loading"), 2.0)
+
+
 if __name__ == "__main__":
     T.Shots().run()

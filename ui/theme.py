@@ -709,6 +709,8 @@ def theme_label(w):
         w._wf_darkbg = True
         return
     c = tuple(w.color)
+    if not _is_dark(c) and (getattr(w, "outline_width", 0) or 0) >= 1 and _is_dark(tuple(w.outline_color)) and _mid_theme():
+        return                                # orta gri zemin (Klasik): koyu hatlı açık yazı koyu yazıdan okunaklı
     if not _is_dark(c):
         w._wf_orig = c
         w.color = _darken_keep_hue(c)
@@ -830,6 +832,11 @@ def ink(light):
 def _light_theme():
     inner = PAL.get("inner")
     return bool(inner) and (inner[0] * 299 + inner[1] * 587 + inner[2] * 114) / 1000.0 > 150
+
+
+def _mid_theme():
+    inner = PAL.get("inner")
+    return bool(inner) and (inner[0] * 299 + inner[1] * 587 + inner[2] * 114) / 1000.0 < 190
 
 
 def theme_pass(*a):

@@ -577,27 +577,10 @@ def pixel_text(text, font_path, px, fill_top, fill_bot, border=K, shadow=True):
 
 
 def logo():
-    """1.0.0.3.9 Wildera Survival (kullanıcı seçimi 2026-12-23 "Zümrüt Orman"): yeşil-turkuaz harfler, taş şerit,
-    küçük yapraklar."""
-    head = pixel_text("Wildera", os.path.join(FONTS, "Bitter-ExtraBold.ttf"), 46, (170, 240, 150), (40, 140, 90))
-    sub = pixel_text("SURVIVAL", os.path.join(FONTS, "FiraSans-Bold.ttf"), 15, (236, 236, 228), (180, 176, 170))
-    W = head.width + 30
-    H = head.height + sub.height + 14
-    im = Image.new("RGBA", (W, H), T)
-    d = ImageDraw.Draw(im)
-    bw = sub.width + 40
-    bx, by = (W - bw) // 2, head.height - 4
-    d.rectangle((bx, by, bx + bw, by + sub.height + 4), fill=K)
-    d.rectangle((bx + 1, by + 1, bx + bw - 1, by + sub.height + 3), fill=(120, 116, 112, 255))
-    for x in range(bx + 3, bx + bw - 2, 7):
-        d.line((x, by + 2, x, by + sub.height + 2), fill=(100, 96, 92, 255))
-    im.alpha_composite(sub, ((W - sub.width) // 2, by + 3))
-    im.alpha_composite(head, ((W - head.width) // 2, 0))
-    for (x, y) in ((14, 18), (W - 16, 22), (W // 2 - 40, 6), (W // 2 + 30, 8)):
-        d.ellipse((x - 2, y - 1, x + 2, y + 1), fill=(90, 190, 80, 255))
-        d.point((x, y - 2), fill=(50, 120, 50, 255))
-    big = up(im, 4)
-    save(big, "logo", BR)
+    """1.0.0.4.4 (kullanıcı seçimi 2026-12-30: 4 numara, Doğa manzarası): harflerin içinde dağ, orman ve güneş."""
+    from make_logo44 import manzara
+    im = manzara()
+    save(up(im, 4), "logo", BR)
     return im
 
 

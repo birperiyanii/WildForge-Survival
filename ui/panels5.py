@@ -127,6 +127,7 @@ def draw_look(canvas, sprites, look, d, x, y, s, head_only=False, f=0):
 
 class Preview(StencilView):
     """Orman zemini + taş platform + 4 yön (ön, sağ, arka, sol)."""
+    _wf_own_colors = True                            # 1.0.0.4.4: çimen pencere kutusu sanılıp temaya boyanıyordu
 
     def __init__(self, panel, **kw):
         super().__init__(**kw)

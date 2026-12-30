@@ -573,7 +573,7 @@ class EnterScreen(Screen):
                   outline_width=1, outline_color=(0.2, 0.1, 0.03, 1)), (745, 150, 325, 36), 25, g)
         self.cards = {}
         # 1.0.0.4.3: 3 sütun, ekrana 3 satır sığar, fazlası kaydırılır (kart boyu değişmedi)
-        self.card_sv = put(CardScroll(), (650, 200, 522, 372), None, g)
+        self.card_sv = put(CardScroll(), (650, 200, 522, 546), None, g)       # 1.0.0.4.4 (kullanıcı): modlar pencerenin altına kadar
         for m in MODE_ORDER:
             c = ModeCard(MODE_ICON.get(m, "sparkle"), MODES[m]["name"])
             c.bind(on_release=lambda btn, mm=m: self._pick(mm, ask=True))
@@ -586,12 +586,12 @@ class EnterScreen(Screen):
         self.mode_desc = put(Label(text="", color=(0.92, 0.85, 0.75, 1), halign="left", valign="top",
                                    markup=True), (138, 416, 455, 150), 19, g)
         self.mode_desc._wrap = True                    # dar sütunda satır kaydırır (küçülmez)
-        self.status = put(Label(text="", color=CREAM, halign="center", valign="middle"), (115, 592, 1050, 40), 18, g)
+        self.status = put(Label(text="", color=CREAM, halign="center", valign="middle"), (115, 586, 500, 66), 18, g)
         # v1.0.0.3.8 (kullanıcı): sol alttaki Geri düğmesi kalktı (sağ üstteki Kapat ana menüye döner)
         self.back = None
-        self.opt_btn = put(PButton("amber", "gears", "Oynanış Ayarları", 27, 44), (115, 655, 337, 102), None, g)      # 1.0.0.4.4 (kullanıcı): sol altta
+        self.opt_btn = put(PButton("amber", "gears", "Oynanış Ayarları", 20, 32), (115, 666, 244, 80), None, g)      # 1.0.0.4.4 (kullanıcı): sol altta
         self.opt_btn.bind(on_release=lambda *a: self._options())
-        self.go = put(PButton("green", "sword", "Dünyayı Oluştur", 30, 44), (474, 655, 337, 102), None, g)
+        self.go = put(PButton("green", "sword", "Dünyayı Oluştur", 20, 32), (371, 666, 244, 80), None, g)
         self.go.bind(on_release=lambda *a: self._create())
         # ---- kayıtlı dünyalar
         self.saved = None

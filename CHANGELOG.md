@@ -1,5 +1,18 @@
 # Değişiklik Günlüğü
 
+## 1.0.0.4.3 — Dişli ve Yol
+- **Yeni modlar:** Kolay Yolculuk (büyü, hastalık ve sıcaklık yok, eşyalar ölünce kalır) ile Tarım ve Doğa (kasaba, çiftlik,
+  hayvanlar, festivaller; 2 kişiye kadar).
+- **Karakter:** Kadın / Erkek seçimi, 14 yeni saç, yeni üst ve alt giyim; köylüler biyom ve mesleğine göre giyinir.
+- **Ağaç ve taş:** 44 odun, 31 gerçek taş, 6 yeni ağaç, 12 mantar ağacı; mevsim görünüşü, orta boy ve kendi kütüğü.
+- **Yapı:** dünyadaki yapıların blokları kırınca gelir ve üretilir; Köşe Duvar, Sıva Bloğu, 16 boya, yeni bloklar, yapı planı.
+- **Doğa:** 13 yeni toplanır kaynak, taşların büyük kayaları, 52 kamp, 4 harita.
+- **Mekanizma ve çiftçilik:** devreler, Bağlantı Aleti, sulama, seralar, takvim, bozulma, özel sandıklar.
+- **Ekipman ve büyü:** 7 madenden 98 parça, 66 büyü basma, 4 Mana İksiri; temel mana 200, Büyü Kabı ile 500.
+- **Arayüz:** yeni çanta, sürükle bırak, üst üste pencereler, 4x6 sandık, 6x4 Alet ve İhtiyaç, cam temalar, boss can barları.
+- **Modlar:** dosyadan mod yükleme, yapay zekâ ile mod yapma anlatımı.
+- **Düzeltmeler:** can yenilenmesi (açlık 5, su 3 bar), koşu 2 dakika, enerji 8 saniyede dolar, takılı kazma ve balta kırar.
+
 ## 1.0.0.4.2.0 — Kayıp Tapınaklar
 - **Antik tapınaklar:** 8 tapınak, her birinde ayrı bulmaca, Tapınak Muhafızı ve anahtarla açılan hazine odası.
 - **Keşif:** 7 devasa doğal yapı, dalarak girilen 5 su altı alanı, tuzaklı sandıklar (5 tuzak, Tuzak Takımı ile sökülür),

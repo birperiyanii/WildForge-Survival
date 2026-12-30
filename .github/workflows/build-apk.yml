@@ -21,8 +21,8 @@ permissions:
 
 jobs:
   testler:
-    # Kullanıcı kuralı: 1.0.0.4.4'e kadar yalnız sürümde eklenen ve değişenler test edilir (tests/SURUM_TESTLERI.txt).
-    # 1.0.0.4.5'te tam paket geri gelir. APK bu işle aynı anda derlenir; yayın ikisini de bekler.
+    # Kullanıcı kuralı: 1.0.0.4.5'e kadar yalnız sürümde eklenen ve değişenler test edilir (tests/SURUM_TESTLERI.txt).
+    # 1.0.0.4.6'da tam paket geri gelir. APK bu işle aynı anda derlenir; yayın ikisini de bekler.
     runs-on: ubuntu-22.04
     timeout-minutes: 30
     permissions:

@@ -33,7 +33,7 @@ def new_game(seed=1234):
 
 class VersionTests(unittest.TestCase):
     def test_version(self):
-        self.assertEqual(C.VERSION, "1.0.0.4.2.0")   # her sürüm bir öncekinin üstünde
+        self.assertEqual(C.VERSION, "1.0.0.4.3")   # her sürüm bir öncekinin üstünde
 
     def test_apple_version(self):
         sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "packaging"))
@@ -268,11 +268,12 @@ class WallAndRockTests(unittest.TestCase):
                 if o:
                     g.world.remove_object(o)
         g.build = {"piece": "wood_wall", "rot": 0, "cursor": (tx, ty), "remove": False}
-        for dx, dy in ((-1.2, 0), (1.2, 0), (0, 1.2), (0, -1.2)):
-            p.x, p.y = (tx + 0.5 + dx) * TILE, (ty + 0.5 + dy) * TILE
-            g.build["cursor"] = (tx, ty)
+        # 1.0.0.4.3: duvar bir karoda tek parçadır, köşesi komşusuna bakarak kendiliğinden birleşir (game/v1043/walls43.py)
+        p.x, p.y = (tx - 0.7) * TILE, (ty + 0.5) * TILE
+        for c in ((tx, ty), (tx + 1, ty), (tx, ty + 1)):
+            g.build["cursor"] = c
             self.assertTrue(g.build_confirm())
-        self.assertEqual(sorted(g.world.wall_side(g.world.obj_at(tx, ty))), sorted("nswe"))
+        self.assertEqual({g.world.obj_at(*c)["kind"] for c in ((tx, ty), (tx + 1, ty), (tx, ty + 1))}, {"wood_wall"})
 
     def test_surface_cliff_mines(self):
         from game.biomes import CLIFF, ROCKY

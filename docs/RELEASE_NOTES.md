@@ -5,6 +5,9 @@ CHANGELOG.md'dedir; bu belge her sürümün özünü verir. Uygulama sürümleri
 PDF adları "PDF v…" diye yazıldı. Durum: 1.0.0.3.8 geliştiriliyor; `game/config.py` ve `buildozer.spec` hâlâ
 `1.0.0.3.7` (sayısal 10000307) gösteriyor.
 
+## 1.0.0.4.3 — Dişli ve Yol (dal `v1.0.0.4.3`)
+- Ayrıntı: `CHANGELOG.md`. Kolay Yolculuk, Tarım ve Doğa, 44 odun, 31 taş, mekanizmalar, büyü basma, cam temalar, mod yükleme.
+
 ## 1.0.0.4.2.0 — Kayıp Tapınaklar (dal `v1.0.0.4.2.0`)
 - Ayrıntı: `CHANGELOG.md`. Tapınaklar, tuzaklar, devasa yapılar, su altı, 416 biyom yapısı, Sefer Modu, Karakter ekranı,
   20 oynanış ayarı.

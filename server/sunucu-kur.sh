@@ -5,7 +5,7 @@
 set -e
 AD="${1:-Wildera Sunucusu}"
 SIFRE="${2:-}"
-SURUM="${3:-1.0.0.4.2.0}"
+SURUM="${3:-1.0.0.4.3}"
 YONETICI="${4:-}"
 PORT=47810
 ADRES="${WILDERA_ADRES:-https://github.com/birperiyanii/wildforge-survival/releases/download/v$SURUM/wildera-sunucu-$SURUM.zip}"

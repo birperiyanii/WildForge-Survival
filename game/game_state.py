@@ -766,6 +766,9 @@ class Game(ActorMixin, CombatV110, CombatMixin, BossMixin, UndergroundMixin, Pet
             reach = 160 if getattr(self, "beta_magnet", False) else 80        # v1.0.0.3.4 beta: güçlü mıknatıs
             if dist2 > reach * reach:
                 continue
+            if d["item"] not in ITEMS:               # 1.0.0.4.4: tanınmayan eşya yerde kalmasın
+                d["n"] = 0
+                continue
             if inv.space_for(d["item"]) <= 0 or ("dur" in d and inv.free_slots() == 0):
                 if dist2 < 26 * 26 and not d.get("warned"):
                     d["warned"] = True
@@ -2291,7 +2294,7 @@ class Game(ActorMixin, CombatV110, CombatMixin, BossMixin, UndergroundMixin, Pet
         d = obj["data"]
         vid = d.get("vid")
         if obj["kind"] == "v_block":
-            o = self.world.obj_at(*d["of"])
+            o = self.world.obj_at(*d["of"]) if d.get("of") else None
             if o is not None and o is not obj and o["kind"] != "v_block":
                 obj = o
         role = (obj["data"].get("role") or "")

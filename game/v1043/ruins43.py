@@ -211,6 +211,7 @@ def register_recipes():
 
 def item_for(p, b):
     """Parçanın eşyası; o biyomda kaydı yoksa rengi en yakın biyomunki."""
+    b = b or "green_forest"
     if p in WALLS:
         return "rk_%s__%s" % (p, b)
     if not blockable(p):

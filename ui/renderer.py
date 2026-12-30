@@ -995,7 +995,10 @@ class WorldView(Widget):
             return sp.tex["wall_v" if ((u or d) and not (l or r)) or (not (l or r or u or d) and rot == 1) else "wall_h"]
         if kind == "bed":
             return sp.tex["bed_v" if rot else "bed"]
-        return sp.tex[kind]
+        if kind == "rail":                           # 1.0.0.4.4: ray önizlemesi (tek adlı doku yok, oyunu durduruyordu)
+            return sp.tex["rail_h"]
+        t = sp.tex.get(kind)
+        return t if t is not None else sp.icon(kind)
 
     def _dk(self, tex):
         """Dokunun yoğunluğu (Gerçekçi pakette 3× ayrıntılı görseller aynı dünya boyunda çizilir)."""

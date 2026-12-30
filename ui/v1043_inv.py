@@ -140,8 +140,6 @@ class DesignPanel(BasePanel):
         self._k = 1.0
 
     def put(self, w, rect, fs=None):
-        from .theme import readable
-        readable(w)
         self.design.add_widget(w)
         self.items.append((w, rect, fs))
         return w

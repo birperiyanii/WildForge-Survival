@@ -64,10 +64,7 @@ class EquipmentWindow(BasePanel):
         self.add_widget(self.design)
         self.items = []
 
-        from .theme import readable
-
         def put(w, rect, fs=None):
-            readable(w)
             self.design.add_widget(w)
             self.items.append((w, rect, fs))
             return w

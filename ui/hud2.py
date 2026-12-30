@@ -43,7 +43,7 @@ BOX_SIZE = {"msg": (0.95, 0.14), "equip": (0.25, 0.085), "journal": (0.25, 0.085
             "chat": (0.1, 0.1), "pets": (0.1, 0.1), "creative": (0.1, 0.1),
             "cond": (0.26, 0.04875), "bossbar": (0.57, 0.142),      # 1.0.0.4.3: boss barı taşınır ve boyutlanır
             "target": (0.9, 0.05), "quest": (0.46, 0.068),
-            "tags": (0.42, 0.2), "status": (0.5, 0.07), "tinfo": (0.42, 0.11), "caps": (0.62, 0.2), "fps": (0.17, 0.045)}   # 1.0.0.4.4: sağdaki yazılar     # v1.0.0.3.8 (cihaz notu): ortadaki hedef yazısı taşınır, boyutlanır, gizlenir   # v1.0.0.3.7: sağlık durumu düğmesi göstergelerden ayrı   # (genişlik, yükseklik), yükseklik biriminde
+            "tags": (0.27, 0.2), "status": (0.5, 0.07), "tinfo": (0.42, 0.11), "caps": (0.62, 0.2), "fps": (0.17, 0.045)}   # 1.0.0.4.4: sağdaki yazılar     # v1.0.0.3.8 (cihaz notu): ortadaki hedef yazısı taşınır, boyutlanır, gizlenir   # v1.0.0.3.7: sağlık durumu düğmesi göstergelerden ayrı   # (genişlik, yükseklik), yükseklik biriminde
 HOTBAR_N = 9
 
 
@@ -101,7 +101,7 @@ def default_layout(W, H, left=False):
     put("msg", W / 2, 0.66 * h)
     put("bossbar", W * 0.46, 0.807 * h)
     # 1.0.0.4.4 (kullanıcı): sağdaki bilgi yazıları ve öbür sabit göstergeler de taşınır, boyutlanır
-    put("tags", W - 0.014 * h - 0.21 * h, 0.46 * h)
+    put("tags", W - 0.014 * h - 0.135 * h, 0.46 * h)
     put("tinfo", *((W * 0.46 - 0.5 * h, 0.772 * h) if W > 1.9 * h else (W / 2.0, 0.80 * h)))   # boss can barının soluna: üst üste binmez
     put("caps", W / 2.0, 0.31 * h)                    # hızlı erişimin üstünde, ortada (eskiden Vur düğmesinin altında kalıyordu)
     put("fps", W / 2.0, h * 0.975)

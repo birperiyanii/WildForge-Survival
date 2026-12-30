@@ -131,6 +131,12 @@ def _tus(s):
             gs.edit.sel = "dodge" if bm == "split" else "act"
             gs.edit._sync()
         yield ("tus_sec_" + bm, sec, .4)
+
+        def liste():
+            from ui.v1043_keys import AddKeys
+            w = AddKeys(gs.edit)
+            w.open() if hasattr(w, "open") else None
+        yield ("tus_liste_" + bm, liste, .6)
         yield (None, lambda: gs.edit._done(False), .4)
 
 
@@ -244,6 +250,58 @@ def _canta(s):
         n["k"] = k
     yield ("canta_ekipman", ek, .5)
     yield (None, lambda: (gs.panel._unequip(), print("GERI ekipman", gs.game.equipment[n["k"]])), .3)
+
+
+@scene("yeni")
+def _yeni(s):
+    """Yeni Dünya penceresi, kişilik penceresi (seçimsiz ve seçimli), Hileler, Oynanış Ayarları."""
+    from ui.panels5 import CharacterPanel, ProfileScreen
+    from ui.cheats38 import CheatsPanel
+    st = {}
+
+    def bas():
+        s.set_setting("ui_theme37", os.environ.get("WF_THEMES", "klasik"))
+        s.set_setting("look", None)
+        s.goto("enter")
+        s.sm.get_screen("enter").set_only("new")
+    yield ("yeni_dunya", bas, 1.2)
+
+    def kar():
+        st["p"] = CharacterPanel(ProfileScreen(s))
+        st["p"].open()
+    yield ("yeni_karakter", kar, 1.0)
+    yield ("yeni_kisilik", lambda: st["p"].open_pick("trait"), .8)
+
+    def pk():
+        from kivy.core.window import Window
+        return next(w for w in Window.children if type(w).__name__ == "PickPanel")
+    yield ("yeni_kisilik_sec", lambda: pk().focus_on("miner"), .5)
+    yield (None, lambda: (pk().focus_on(None), pk().choose(), print("KISILIK", repr(st["p"].game.look["trait"]))), .5)
+    yield (None, lambda: (st["p"].save_and_play(), print("BASLADI", st["p"].done44, s.sm.get_screen("enter")._need_character(lambda: 0))), .5)
+    yield (None, lambda: fill(s.world("infinite", seed=12345)), 2.0)
+    yield ("yeni_hile", lambda: s.game_screen.open_panel(CheatsPanel(s.game_screen)), .9)
+
+
+@scene("dugme")
+def _dugme(s):
+    """Cam düğmeler ayrıntılı zeminin üstünde (kullanıcının fotoğrafındaki lekeler)."""
+    def bas():
+        s.set_setting("ui_theme37", "liquid")
+        s.set_setting("button_style", "split")
+        fill(s.world("infinite", seed=12345))
+        g = s.game_screen.game
+        for k, v in (("glass_on", True), ("blur_on", True), ("ui_glass_lq", "on"), ("quality", "medium")):
+            s.set_setting(k, v)
+        g.player.x -= 420
+        g.player.y -= 60
+    yield (None, bas, 3.0)
+    for pw, bl in ((70, 0), (100, 0), (70, 50), (0, 0)):
+        def ayar(pw=pw, bl=bl):
+            s.set_setting("glass_power", pw / 100.0)
+            s.set_setting("glass_blur", bl / 100.0)
+            import ui.v1043_glass as G
+            print("CAM", {k: v for k, v in G.STATE.items() if not hasattr(v, "canvas")}, s.game_screen.btn_act.__class__.__mro__[:3])
+        yield ("dugme_%d_%d" % (pw, bl), ayar, .8)
 
 
 if __name__ == "__main__":

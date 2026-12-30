@@ -83,6 +83,12 @@ def _is_dark(c):
         return False
 
 
+def _light_theme():
+    """Pencere içi açık renk mi (Klasik, Gündüz, Parşömen)?"""
+    s = PAL.get("sub")
+    return bool(s) and (s[0] * 299 + s[1] * 587 + s[2] * 114) / 1000.0 > 125
+
+
 _LABEL_PATCHED = [False]
 
 
@@ -104,6 +110,8 @@ def patch_labels():
             elif getattr(lbl, "_wf_ow", None) and not _is_dark(lbl.color):
                 lbl.outline_width = lbl._wf_ow
                 lbl._wf_ow = None
+            elif not lbl.outline_width and not _is_dark(lbl.color) and _light_theme():
+                lbl.outline_width, lbl.outline_color = 1, (0, 0, 0, 1)      # 1.0.0.4.4: açık temada açık yazı okunsun
         finally:
             lbl._wf_busy = False
 
@@ -513,16 +521,6 @@ def setting_row(label, widget, icon=None, value_text=None, height=50):
     if value_text is not None:
         row.add_widget(value_text)
     return row
-
-
-def readable(lb):
-    """1.0.0.4.4: açık renkli yazı açık temada (Klasik, Gündüz) da okunsun: ince koyu kenar. Düğmelere dokunmaz."""
-    from kivy.uix.button import Button
-    if isinstance(lb, Label) and not isinstance(lb, Button) and not lb.outline_width:
-        r, g, b = lb.color[:3]
-        if r * 0.299 + g * 0.587 + b * 0.114 > 0.55:
-            lb.outline_width, lb.outline_color = 1, (0, 0, 0, 1)
-    return lb
 
 
 def outline_rect(widget, rgba=(1, 0.85, 0.3, 1), width=1.6):

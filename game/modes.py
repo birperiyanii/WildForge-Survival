@@ -93,7 +93,12 @@ MODES["easy"] = {
     "rules": {"off_causes": NORMAL_OFF, "keep_inventory": True, "enemy_hp": 0.5, "enemy_dmg": 0.5},
 }
 # 1.0.0.4.3 yönetim modları (ortak pencere: game/v1043/modeview.py); en fazla 2 oyuncu, kendi dünyaları
-MODE2 = ()                                       # kendi dünyası olan, en fazla 2 kişilik yönetim modları
+MODES["farm"] = {
+    "name": "Tarım ve Doğa",
+    "desc": "Küçük, bakımsız bir çiftlikle başla. Ekip biç, hayvan bak, Derebahçe halkıyla dost ol, şenliklere katıl ve kasabayı canlandır.",
+    "rules": {"world_events": False, "off_causes": NORMAL_OFF, "keep_inventory": True, "enemy_hp": 0.8, "enemy_dmg": 0.7},
+}
+MODE2 = ("farm",)                                       # kendi dünyası olan, en fazla 2 kişilik yönetim modları
 MODES["custom"] = {
     "name": "Özelleştirilmiş Dünya",
     "desc": "6 moddan en az birini seç (birden çoğunu birleştirebilirsin); biyomları, köyleri ve yapıları sen "
@@ -104,6 +109,8 @@ MODE_ORDER = ["easy", "infinite", "normal", "brutal", "peaceful", "apocalypse", 
 
 # v0.6.0 mod seçim ekranı bilgileri: temel özellikler, zorluk, ölüm kuralı, (varsa) uyarı
 MODE_INFO = {
+    "farm": {"features": "Çiftlik, 9 tür hayvan, 12 kasabalı, 8 şenlik, balıkçılık, 5 katlı maden, müze; en fazla 2 oyuncu",
+             "difficulty": "Kolay", "death": "Evinin önünde uyanırsın, eşyaların sende kalır."},
     "easy": {"features": "6 yüzey, 10 yer altı biyomu; üretim, inşa, tarım, balık, köyler. Büyü, hastalık ve sıcaklık yok",
              "difficulty": "Çok kolay", "death": "Yatağında ya da başlangıçta doğarsın, eşyaların sende kalır; neden öldüğün yazar."},
     "infinite": {"features": "İhtiyaçlar, üretim, inşa, tarım, balık, köyler, bosslar",

@@ -1070,6 +1070,10 @@ class GameScreen(Screen):
             from ui.v1043_lock import CodePanel
             self.open_panel(CodePanel(self, arg[0], arg[1]))
             return
+        if kind == "ever":                                  # 1.0.0.4.3 Tarım ve Doğa pencereleri
+            from ui.v1043_view import open_view
+            open_view(self, "ever", arg)
+            return
         if kind == "sefer":                                 # 1.0.0.4.2 Sefer Modu pencereleri
             from ui.v1042_sefer import request as _sf42
             _sf42(self, arg)

@@ -179,6 +179,10 @@ class DialoguePanel(BasePanel):
         if topic == "bye":
             self.dismiss()
             return
+        if topic.startswith("ev:shop:"):                  # 1.0.0.4.3 Tarım ve Doğa: kasabalının dükkânı
+            from .v1043_view import ViewPanel
+            swap_panel(self, lambda: ViewPanel(self.screen, "ever", "dukkan:" + topic[8:]))
+            return
         ask(self, "talk", self.npc, topic, done=lambda r: self._answer(*r))
 
     def _answer(self, text, opts):

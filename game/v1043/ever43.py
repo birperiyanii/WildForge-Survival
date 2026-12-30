@@ -19,6 +19,7 @@ MACHINES = tuple(D.MACH)
 DECOR = ("ev_d_garland", "ev_d_scare", "ev_d_lamp", "ev_d_fish", "ev_d_cup", "ev_d_snow")
 FRUIT, VEG, FLOWER, WILD = set(), set(), {"flower", "sunflower", "ev_pl_bell", "ev_pl_moon", "moonvine", "saffron"}, set()
 VALUE = {}
+CAT_K = {"veg": 3.0, "fruit": 3.0, "animal": 3.0, "made": 2.0, "fish": 2.0, "wild": 1.6, "ore": 0.5}      # satış fiyatı: değer x bu
 
 
 def on(g):
@@ -83,11 +84,7 @@ def price(g, i, q=0):
     if c is None:
         return 0
     from ..npcs import PRICE
-    v = float(VALUE.get(i) or max(ITEMS[i].get("value") or 1, PRICE.get(i, 0)))
-    if c in ("veg", "fruit") and i not in VALUE:
-        v *= 1.6
-    if c == "ore":
-        v *= 0.5
+    v = float(VALUE.get(i) or max(ITEMS[i].get("value") or 1, PRICE.get(i, 0))) * CAT_K.get(c, 1.0)
     v *= D.Q_MULT[q] * g.ever["mk"].get(c, 1.0)
     for s, k, cs, m in (("farm", 2, ("veg", "fruit"), 1.15), ("live", 2, ("animal",), 1.2), ("mine", 3, ("ore",), 1.2), ("fish", 2, ("fish",), 1.25),
                         ("craft", 2, ("made",), 1.25)):
@@ -206,6 +203,20 @@ def _gates(g):
                 w.remove_object(o)
             elif not opened and o is None:
                 w.place("ev_gate" if i == 1 else "ev_gate2", *c)["data"].update({"a": a, "v": 1 if a in ("gol", "koru", "bahce") else 0})
+
+
+def goal_line(g):
+    """Ekrandaki görev satırı: şenlik oyunu, yoksa bitmemiş ilk hedef."""
+    st = g.ever
+    r = (st.get("fest") or {}).get("run")
+    if r:
+        return "[color=ffe08a]%d / %d · %d sn[/color]" % (r["n"], GAME_N, max(0, int(r["t"])))
+    if st["stage"] < 5:
+        for k, n, t in D.GOALS[st["stage"] - 1]:
+            v = measure(g, k)
+            if v < n:
+                return "%s  %d/%d" % (t, v, n)
+    return "Çiftlik Defteri"
 
 
 def news(g, s):
@@ -800,7 +811,7 @@ def line(g, npc):
         return g.rng.choice(("\"Günaydın! Çayın masada.\"", "\"Tarlaya çıkmadan şapkanı al.\"", "\"Bu evi seninle güzel buluyorum.\"", "\"Akşam yıldızlara bakalım mı?\""))
     if r < .2:
         o, rel = P.LINKS[key]
-        return "\"%s benim %s. Ona da selam söyle.\"" % (P.PEOPLE[o]["name"], rel.replace("sı", "m").replace("si", "m") if False else rel)
+        return "\"%s ile aramız çok iyidir. Görürsen selam söyle.\"" % P.PEOPLE[o]["name"]
     if r < .4:
         k, v = max(g.ever["mk"].items(), key=lambda t: abs(t[1] - 1))
         return "\"Pazarda bugün %s %s, haberin olsun.\"" % (P.MARKET[k].lower(), "pahalı" if v > 1 else "ucuz")
@@ -818,7 +829,7 @@ def talk(g, npc, topic):
         first = key not in q["td"]
         text = line(g, npc)
         if first:
-            text = "\"Merhaba, ben %s. Demek eski çiftliğe sen taşındın. %s'ye hoş geldin!\"" % (p["name"], D.TOWN)
+            text = "\"Merhaba, ben %s. Demek eski çiftliğe sen taşındın. %s seni bekliyordu!\"" % (p["name"], D.TOWN)
             npc.d["met"] = True
         if q["td"].get(key) != g.day:
             q["td"][key] = g.day
@@ -848,7 +859,7 @@ def talk(g, npc, topic):
         text = deliver(g, key)
     elif topic == "ev:self":
         o, rel = P.LINKS[key]
-        text = "%s, %s. %s'ın %s. Doğum günü %s." % (PROF_TR(p["prof"]), p["pers"], P.PEOPLE[o]["name"], rel, bday_text(key))
+        text = "%s, %s. Yakını: %s (%s). Doğum günü %s." % (PROF_TR(p["prof"]), p["pers"], P.PEOPLE[o]["name"], rel, bday_text(key))
         kn = [ITEMS[i]["name"] for i in q["kn"].get(key, ()) if taste(key, i) >= 45]
         text += "\nSevdiklerinden bildiklerin: %s." % (", ".join(kn) if kn else "henüz yok")
     else:
@@ -862,7 +873,7 @@ def talk(g, npc, topic):
         opts.append(("Siparişi ver: %d %s" % (od["n"], ITEMS[od["i"]]["name"]), "ev:give"))
     opts += [("Sohbet et", "chat"), ("Onu tanı", "ev:self"), ("Hediye ver (seçili eşya)", "gift")]
     if p.get("shop"):
-        opts.append(("Dükkâna bak", "ev:shop"))
+        opts.append(("Dükkâna bak", "ev:shop:" + p["shop"]))
     opts.append(("Hoşça kal", "bye"))
     return text, opts
 
@@ -1396,7 +1407,7 @@ def new_day(g):
         news(g, "Yarın %s var." % fest_of(g, 1)[1])
     for k in P.PEOPLE:
         if bday(g, k):
-            news(g, "Bugün %s'in doğum günü." % P.PEOPLE[k]["name"] if False else "Bugün doğum günü olan: %s." % P.PEOPLE[k]["name"])
+            news(g, "Bugün doğum günü olan: %s." % P.PEOPLE[k]["name"])
     check(g)
 
 

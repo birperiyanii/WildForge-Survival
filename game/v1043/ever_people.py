@@ -163,18 +163,18 @@ STOCK = {                                     # her gün olan mallar (eşya, fiy
     "marangoz": (("wood", 3), ("stone", 3), ("rope", 8), ("glass", 10), ("wood_fence", 6), ("chest", 30)),
     "demirci": (("coal", 5), ("copper_ingot", 20), ("iron_ingot", 34), ("gear", 40), ("copper_ore", 8), ("iron_ore", 13)),
     "balikci": (("worm_bait", 4), ("fish_bait", 7), ("fishing_rod", 30), ("fine_rod", 160)),
-    "genel": (("torch", 6), ("cloth", 14), ("flour", 6), ("honey", 24), ("bandage", 14), ("wooden_bowl", 5), ("clay", 4)),
-    "han": (("bread", 18), ("tomato_soup", 26), ("shepherd_salad", 24), ("mint_tea", 16), ("boiled_water", 6)),
-    "sifa": (("bandage", 12), ("ev_vet", 40), ("health_potion", 60), ("antidote", 30), ("healing_herb", 14)),
+    "genel": (("torch", 6), ("cloth", 52), ("flour", 6), ("honey", 40), ("bandage", 14), ("wooden_bowl", 5), ("clay", 4)),
+    "han": (("bread", 34), ("tomato_soup", 26), ("shepherd_salad", 24), ("mint_tea", 16), ("boiled_water", 6)),
+    "sifa": (("bandage", 12), ("ev_vet", 40), ("health_potion", 60), ("antidote", 30), ("healing_herb", 24)),
     "hayvan": (("ev_hay", 2), ("ev_vet", 42)),
-    "terzi": (("cloth", 13), ("rope", 9), ("leather", 24), ("ev_ring", 1200)),
+    "terzi": (("cloth", 50), ("rope", 9), ("leather", 24), ("ev_ring", 1200)),
 }
 RARE = {                                      # günde bir tanesi (eşya, fiyat, adet)
-    "genel": (("saffron", 60, 2), ("ev_ant_flute", 160, 1), ("ev_his_key", 150, 1), ("gold_ingot", 130, 1), ("ev_book", 120, 1), ("lemon", 12, 6)),
+    "genel": (("saffron", 110, 2), ("ev_ant_flute", 160, 1), ("ev_his_key", 150, 1), ("gold_ingot", 130, 1), ("ev_book", 120, 1), ("lemon", 18, 6)),
     "demirci": (("steel_ingot", 90, 2), ("gold_ingot", 120, 1), ("amethyst", 110, 1)), "han": (("ev_book", 100, 1), ("apple_pie", 60, 2)),
     "tohum": (("sap_apple", 90, 1), ("sap_orange", 100, 1), ("seed_saffron", 40, 3), ("seed_star_melon", 70, 2)),
-    "marangoz": (("scarecrow", 45, 1), ("beehive", 120, 1), ("compost_bin", 40, 1)), "balikci": (("fish_dusk_tench", 40, 1), ("fish_fan_flounder", 24, 2)),
-    "sifa": (("greater_health_potion", 150, 1), ("mint", 10, 4)), "terzi": (("ev_fine_cloth", 110, 1), ("ev_angora", 40, 2)),
+    "marangoz": (("scarecrow", 45, 1), ("beehive", 120, 1), ("compost_bin", 40, 1)), "balikci": (("fish_dusk_tench", 56, 1), ("fish_fan_flounder", 30, 2)),
+    "sifa": (("greater_health_potion", 150, 1), ("mint", 28, 4)), "terzi": (("ev_fine_cloth", 145, 1), ("ev_angora", 66, 2)),
 }
 MARKET = {"veg": "Sebze", "fruit": "Meyve", "animal": "Hayvan ürünü", "made": "İşlenmiş", "fish": "Balık", "ore": "Maden", "wild": "Yabani"}
 # ---------------------------------------------------------------------------------------- Topluluk Merkezi odaları

@@ -29,7 +29,7 @@ ITEMS_EV = {
     "ev_duck_egg": ("Ördek Yumurtası", "food", 50, 7, 14, 4, "Ördek verir. Tavuk yumurtasından iri."),
     "ev_star_egg": ("Yıldız Yumurtası", "food", 50, 28, 22, 6, "Yıldız Tavuğu üç günde bir verir. Gece hafifçe parlar."),
     "ev_goat_milk": ("Keçi Sütü", "drink", 20, 9, 8, 26, "Keçiden sağılır. Keçi Peyniri olur."),
-    "ev_cloud_wool": ("Bulut Yünü", "resource", 50, 24, 0, 0, "Bulut Koyunu'ndan kırkılır. Tüy kadar hafif."),
+    "ev_cloud_wool": ("Bulut Yünü", "resource", 50, 45, 0, 0, "Bulut Koyunu'ndan kırkılır. Tüy kadar hafif."),
     "ev_angora": ("Tavşan Yünü", "resource", 50, 12, 0, 0, "Tüylü tavşandan taranır. İnce Kumaş olur."),
     "ev_truffle": ("Yer Mantarı", "food", 50, 30, 10, 2, "Domuz otlarken toprağın altından bulur."),
     "ev_hay": ("Kuru Ot", "resource", 99, 1, 0, 0, "Hayvan yemi. Otlaktan orakla biçilir ya da satın alınır."),

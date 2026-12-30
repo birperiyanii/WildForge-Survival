@@ -52,7 +52,7 @@ def road(x, y):
 def zone(x, y):
     """Karonun bölgesi ya da None (sırt)."""
     q = _w(x, y)
-    if -58 < y < 24 and abs(x - river_x(y)) < 7 + q * 0.4 and y > -30:
+    if -25 < y < 24 and abs(x - river_x(y)) < 7 + q * 0.4 and y > -25:
         return "nehir"
     if ((x - TOWN[0]) / 21.0) ** 2 + ((y - TOWN[1]) / 18.0) ** 2 < 1 + q * 0.02:
         return "kasaba"
@@ -60,11 +60,11 @@ def zone(x, y):
         return "ciftlik"
     if -40 + q < x < 30 + q and 20 + q * .4 <= y < 60 + q:
         return "orman"
-    if -78 + q < x < -34 + q * .5 and -14 + q * .5 < y < 40 + q:
+    if -78 + q < x < (-34 if y < 14 else -43.5) + q * .5 and -14 + q * .5 < y < 40 + q:
         return "gol"
     if -76 + q < x < -48 + q * .5 and 44 + q * .5 < y < 64 + q:
         return "koru"
-    if -76 + q < x < -28 + q * .5 and -56 + q < y < -17 + q * .3 and not (x > -34 and y > -18):
+    if -76 + q < x < -32 + q * .5 and -56 + q < y < -17 + q * .3:
         return "bahce"
     if -20 + q < x < 78 + q and -78 < y < -30 + q * .4:
         return "sahil"

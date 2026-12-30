@@ -723,6 +723,10 @@ class EnterScreen(Screen):
         warn = "\n[color=ff9a88]%s[/color]" % info["warn"] if info.get("warn") else ""
         self.desc_title.text = MODES[m]["name"]
         sm_ = summary(getattr(self, "options", {}))
+        on_ = [x["name"] for x in self.app.mod_store.world_mods() if x["id"] in self.options["mods_on"]] \
+            if getattr(self, "options", {}).get("mods_on") else []
+        if on_:
+            sm_ = ("" if sm_ == "Varsayılan ayarlar" else sm_ + " · ") + "Modlar: " + ", ".join(on_)
         self.mode_desc.text = "%s\n[b]Zorluk:[/b] %s  ·  [b]Ölüm:[/b] %s%s" % (
             MODES[m]["desc"], info.get("difficulty", ""), info.get("death", ""),
             warn + ("" if sm_ == "Varsayılan ayarlar" else "\n[color=a8d0f0]%s[/color]" % sm_))
@@ -870,6 +874,11 @@ class EnterScreen(Screen):
             opts.pop("extra_modes", None)                 # çoklu mod yalnız Özelleştirilmiş Dünya'da
             opts.pop("base_mode", None)
         self.name_in.text = self.seed_in.text = ""
+        if self.options.get("mods_on"):                   # 1.0.0.4.3: sonraki dünyada modlar yine kapalı başlar
+            from game.v1043.modfile43 import toggle
+            for m_ in self.app.mod_store.world_mods():
+                if m_["id"] in self.options["mods_on"]:
+                    toggle(self.options, m_, False)
         go = lambda: self.app.create_world(name, seed, mode, opts)      # noqa: E731
         st = self.app.settings
         if not st.get("tut_asked") and not self.app.store.list():
@@ -1147,8 +1156,8 @@ class OptionsPanel(SidePanel):
         elif key == "mods":
             add(note("Modlarla kendine özgü bir dünya kurabilirsin. Desteklenen türler: yeni canlı, yeni NPC, yeni "
                      "boss, doku paketi, arayüz paketi, davranış paketi ve kaynak paketi (eşya ve tarif). Modlar "
-                     "çalıştırılabilir kod içeremez; açık modlar yeni dünyalara uygulanır. Yeni güncellemeleri "
-                     "yayımlamadan önce burada deneyebilirsin."))
+                     "dosyadan yüklenir ya da yapay zekâya yazdırılır; çalıştırılabilir kod içeremez ve her dünyada "
+                     "ayrı açılır."))
             from game.mods import MOD_KINDS
             store = self.app.mod_store
             counts = {}

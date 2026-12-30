@@ -217,7 +217,7 @@ class Animal:
         self.grow = 0.0
         self.variant = None
         self.genes = None             # v1.0.0 kalıtsal özellikler (game/genetics.py)
-        self.size_k = 1.0
+        self.size_k = SPECS[kind].get("mod_size", 1.0)     # 1.0.0.4.3: mod canlısının boyu
         self.speed_k = 1.0
         self.glow = False
         self.mother = None
@@ -1003,7 +1003,7 @@ class AnimalManager(EcoMixin):
             from .genetics import _clamp
             a.genes = {k: _clamp(float(v)) for k, v in gn.items() if isinstance(v, (int, float))}
             a.speed_k *= a.genes.get("speed", 1.0)
-            a.size_k = 0.85 + 0.15 * a.genes.get("size", 1.0)
+            a.size_k = (0.85 + 0.15 * a.genes.get("size", 1.0)) * a.spec.get("mod_size", 1.0)
         a.age = d.get("age", "adult")
         a.grow = float(d.get("grow", 0))
         a.tame = float(d.get("tame", 0))

@@ -568,6 +568,12 @@ class Sprites:
                 self.ui[name] = tex
             else:
                 self.tex[name] = tex
+        self.add_mod_art(store.installed())
+
+    def add_mod_art(self, manifests):
+        """1.0.0.4.3: mod dosyasının içindeki çizimler (dünya açılırken o dünyanın modları için de çağrılır)."""
+        from .v1043_mods import apply_manifests
+        apply_manifests(self, manifests)
 
     def mech_texture(self, obj, t=0.0):
         k, d = obj["kind"], obj.get("data") or {}

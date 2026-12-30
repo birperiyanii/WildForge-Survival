@@ -574,6 +574,8 @@ class GameScreen(Screen):
 
     # ------------------------------------------------------------ yaşam döngüsü
     def start(self, game, world_id, session=None):
+        if getattr(game, "mods", None):                  # 1.0.0.4.3: kayıttaki modların kendi çizimleri
+            self.app.sprites.add_mod_art(game.mods.values())
         if self.game is not None and self.game.build is not None:
             self.toggle_build(False)
         old = getattr(self, "session", None)
@@ -2090,10 +2092,13 @@ class WildForgeApp(App):
         ModManagerPanel(self).open()
 
     def create_world(self, name, seed, mode, options=None):
+        from game.v1043.modfile43 import take
+        options, mod_ids = take(options)                 # 1.0.0.4.3: mod yalnız seçilen dünyada açık
+
         def gen():
             yield 0.1, "Dünya oluşturuluyor…"
             g = Game(seed=seed, mode=mode, name=name, options=options,
-                     mods=self.mod_store.enabled_manifests())
+                     mods=self.mod_store.manifests_for(mod_ids))
             yield 0.7, "Çevre hazırlanıyor…"
             wid = self.store.new_id(g.world_name)
             yield 0.85, "Kaydediliyor…"

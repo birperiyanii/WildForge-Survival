@@ -7,3 +7,4 @@ tests.test_v1043_home
 tests.test_v1043_ruins
 tests.test_v1043_woods26
 tests.test_v1043_easy
+tests.test_v1043_mods

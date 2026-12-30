@@ -122,6 +122,9 @@ def validate_manifest(raw, expected_id=None):
             raise ModError("Mod eşya kimliği geçersiz veya yineleniyor")
         item_ids.add(local_id)
         category = item.get("cat", "resource")
+        base = item.get("base") or None
+        if base is not None and (base not in ITEMS or ITEMS[base].get("cat") not in BASE_CATS):
+            raise ModError("Eşyanın örnek alındığı ekipman oyunda yok")
         if category not in ("resource", "material", "food", "other"):
             raise ModError("Bu mod API'si yalnızca kaynak, malzeme, yiyecek ve diğer türlerini destekler")
         stack = item.get("stack", 20)
@@ -141,10 +144,23 @@ def validate_manifest(raw, expected_id=None):
                 if not isinstance(amount, int) or isinstance(amount, bool) or not -100 <= amount <= 100:
                     raise ModError("Yiyecek etkileri -100 ile 100 arasında tam sayı olmalı")
                 definition[stat] = amount
+        if base:
+            definition["base"] = base
+            definition["mult"] = {k: _num((item.get("mult") or {}).get(k, 1.0), 0.25, 5, "Ekipman çarpanı")
+                                  for k in BASE_STATS if k in (item.get("mult") or {})}
+        definition.update(_look(item))
         safe_items.append(definition)
         icon = safe_items[-1]["icon"]
         if icon and icon not in declared_asset_paths:
             raise ModError("Eşya simgesi mod varlık listesinde bulunmalı")
+    def resolve_drop(value):
+        if value in ITEMS:
+            return value
+        if isinstance(value, str):
+            local = value[len(mod_id) + 1:] if value.startswith(mod_id + ":") else value
+            if local in item_ids:
+                return "%s:%s" % (mod_id, local)
+        return None
     recipes = raw.get("recipes", [])
     if not isinstance(recipes, list) or len(recipes) > MAX_RECIPES_PER_MOD:
         raise ModError("Tarif listesi geçersiz veya çok uzun")
@@ -209,7 +225,7 @@ def validate_manifest(raw, expected_id=None):
         if not isinstance(digest, str) or not re.fullmatch(r"[0-9a-f]{64}", digest):
             raise ModError("Mod görseli SHA-256 değeri geçersiz")
         safe_assets.append({"path": path, "sha256": digest})
-    extra = _validate_kind(raw, {a["path"] for a in safe_assets})
+    extra = _validate_kind(raw, {a["path"] for a in safe_assets}, resolve_drop)
     out = {"id": mod_id, "name": name, "version": version, "game_api": API_VERSION,
            "description": description, "items": safe_items, "recipes": normalized, "assets": safe_assets}
     out.update(extra)
@@ -220,6 +236,37 @@ def validate_manifest(raw, expected_id=None):
 MOD_KINDS = {"content": "Kaynak paketi", "resource": "Kaynak paketi", "texture": "Doku paketi",
              "ui": "Arayüz paketi", "creature": "Yeni canlı", "npc": "Yeni NPC", "boss": "Yeni boss",
              "behavior": "Davranış paketi"}
+# 1.0.0.4.3: eşya bir ekipmanı örnek alabilir; kendi 16x16 çizimi ya da oyundaki bir simgenin başka rengi olabilir.
+BASE_CATS = ("weapon", "tool", "armor", "accessory")
+BASE_STATS = ("damage", "defense", "durability", "power", "speed")
+PASSIVE_KINDS = ("texture", "ui")                 # görünüş paketleri dünyaya değil bütün oyuna uygulanır
+_HEX = re.compile(r"^#[0-9a-fA-F]{6}$")
+ART = 16
+
+
+def _look(row):
+    """{"look": oyundaki eşya, "color": "#rrggbb", "pixels": 16 satır, "palette": {harf: renk}} denetimi."""
+    out = {}
+    if row.get("look"):
+        if row["look"] not in ITEMS:
+            raise ModError("Simgesi örnek alınan eşya oyunda yok")
+        out["look"] = row["look"]
+    if row.get("color"):
+        if not isinstance(row["color"], str) or not _HEX.fullmatch(row["color"]):
+            raise ModError("Renk #rrggbb biçiminde olmalı")
+        out["color"] = row["color"].lower()
+    if row.get("pixels"):
+        px, pal = row["pixels"], row.get("palette")
+        if not isinstance(px, list) or len(px) != ART or any(not isinstance(q, str) or len(q) != ART for q in px):
+            raise ModError("Çizim 16 satır ve her satır 16 harf olmalı")
+        if not isinstance(pal, dict) or not 1 <= len(pal) <= 24 or any(
+                not isinstance(k, str) or len(k) != 1 or not isinstance(v, str) or not _HEX.fullmatch(v)
+                for k, v in pal.items()):
+            raise ModError("Çizimin renk listesi geçersiz")
+        out["pixels"], out["palette"] = list(px), {k: v.lower() for k, v in pal.items()}
+    return out
+
+
 _SPRITE = re.compile(r"^[a-z0-9_@]{1,48}$")
 BEHAVIOR_KEYS = {"aggro": (0.25, 3.0), "spawn": (0.25, 3.0), "flee": (0.25, 3.0)}
 
@@ -230,13 +277,108 @@ def _num(value, lo, hi, field):
     return float(value)
 
 
-def _validate_kind(raw, asset_paths):
-    """Türe özel alanları denetler. Kod çalıştıran alan kabul edilmez; yalnızca veri."""
+def _creatures(rows, asset_paths, boss_pack, drop):
+    from .entities import SPECS
+    from .biomes import BIOMES
+    if not isinstance(rows, list) or len(rows) > 16:
+        raise ModError("Canlı listesi geçersiz")
+    safe, seen = [], set()
+    for c in rows:
+        if not isinstance(c, dict):
+            raise ModError("Canlı tanımı geçersiz")
+        cid = c.get("id")
+        if not isinstance(cid, str) or not _LOCAL_RECIPE.fullmatch(cid) or cid in seen:
+            raise ModError("Canlı kimliği geçersiz veya yineleniyor")
+        seen.add(cid)
+        base = c.get("base")
+        boss = boss_pack or c.get("boss") is True
+        if base not in SPECS or SPECS[base].get("ai") == "ambient" and boss:
+            raise ModError("Canlının temel türü oyunda yok")
+        biomes = c.get("biomes", [])
+        if not isinstance(biomes, list) or not biomes or any(b not in BIOMES for b in biomes):
+            raise ModError("Canlının biyomları geçersiz")
+        row = {"id": cid, "name": _text(c.get("name"), "Canlı adı", 48, True), "base": base,
+               "biomes": list(biomes), "weight": _num(c.get("weight", 1.0), 0.05, 5, "Çıkma sıklığı"),
+               "hp": _num(c.get("hp", 1.0), 0.25, 10, "Can çarpanı"),
+               "speed": _num(c.get("speed", 1.0), 0.25, 3, "Hız çarpanı"),
+               "damage": _num(c.get("damage", 1.0), 0, 10, "Hasar çarpanı")}
+        if c.get("boss") is True:
+            row["boss"] = True
+        if c.get("size") is not None:
+            row["size"] = _num(c["size"], 0.5, 2.5, "Boy çarpanı")
+        if c.get("drops"):
+            d = {}
+            if not isinstance(c["drops"], dict) or len(c["drops"]) > 6:
+                raise ModError("Canlı ganimeti geçersiz")
+            for k, n in c["drops"].items():
+                it = drop(k)
+                if it is None or not isinstance(n, int) or isinstance(n, bool) or not 1 <= n <= 20:
+                    raise ModError("Canlı ganimeti geçersiz")
+                d[it] = n
+            row["drops"] = d
+        row.update({k: v for k, v in _look(c).items() if k == "color"})
+        spr = c.get("sprite")
+        if spr is not None:
+            if spr not in asset_paths:
+                raise ModError("Canlı görseli mod varlık listesinde bulunmalı")
+            row["sprite"] = spr
+        safe.append(row)
+    return safe
+
+
+def _npcs(rows):
+    from .npcs import PROFS
+    if not isinstance(rows, list) or len(rows) > 32:
+        raise ModError("NPC listesi geçersiz")
+    safe = []
+    for n in rows:
+        if not isinstance(n, dict) or n.get("prof") not in PROFS:
+            raise ModError("NPC mesleği oyunda yok")
+        safe.append({"name": _text(n.get("name"), "NPC adı", 32, True), "prof": n["prof"],
+                     "line": _text(n.get("line", ""), "NPC sözü", 160)})
+    return safe
+
+
+def _behavior(b):
+    if not isinstance(b, dict) or any(k not in BEHAVIOR_KEYS and k != "passive" for k in b):
+        raise ModError("Davranış ayarları geçersiz")
+    safe = {}
+    for k, (lo, hi) in BEHAVIOR_KEYS.items():
+        if k in b:
+            safe[k] = _num(b[k], lo, hi, k)
+    if "passive" in b:
+        if not isinstance(b["passive"], bool):
+            raise ModError("passive doğru/yanlış olmalı")
+        safe["passive"] = b["passive"]
+    return safe
+
+
+def rule_options():
+    """{ayar: (ad, seçenekler)}: modun değiştirebildiği oynanış ayarları (hileler ve dünya üretimi dışında hepsi)."""
+    from . import modes as M
+    ok = {k for cid, _n, keys in M.CATEGORIES if cid not in ("cheats", "survival") for k in keys} - {"mp_sleep"}
+    return {k: (n, o) for k, n, o, _d in M.ALL_OPTIONS if k in ok}
+
+
+def _rules(raw):
+    opts = rule_options()
+    if not isinstance(raw, dict) or len(raw) > len(opts):
+        raise ModError("Kural listesi geçersiz")
+    for k, v in raw.items():
+        if k not in opts or v not in [o[0] for o in opts[k][1]]:
+            raise ModError("Kural bilinmiyor ya da değeri geçersiz: %s" % str(k)[:40])
+    return dict(raw)
+
+
+def _validate_kind(raw, asset_paths, drop=lambda v: v if v in ITEMS else None):
+    """Türe özel alanları denetler. Kod çalıştıran alan kabul edilmez; yalnızca veri.
+    1.0.0.4.3: kaynak paketi (content) canlı, NPC, davranış ve kural değerlerini de birlikte taşıyabilir."""
     kind = raw.get("kind", "content")
     if kind not in MOD_KINDS:
         raise ModError("Mod türü bilinmiyor")
     out = {"kind": kind}
-    if kind in ("texture", "ui"):
+    mix = kind in ("content", "resource")
+    if kind in PASSIVE_KINDS:
         tex = raw.get("textures", [])
         if not isinstance(tex, list) or not tex or len(tex) > MAX_ASSETS:
             raise ModError("Doku listesi geçersiz")
@@ -253,64 +395,49 @@ def _validate_kind(raw, asset_paths):
                 raise ModError("Doku dosyası mod varlık listesinde bulunmalı")
             safe.append({"sprite": name, "path": t["path"]})
         out["textures"] = safe
-    elif kind in ("creature", "boss"):
-        from .entities import SPECS
-        from .biomes import BIOMES
-        rows = raw.get("creatures", [])
-        if not isinstance(rows, list) or not rows or len(rows) > 16:
+    if kind in ("creature", "boss") or mix and raw.get("creatures"):
+        out["creatures"] = _creatures(raw.get("creatures", []), asset_paths, kind == "boss", drop)
+        if not out["creatures"]:
             raise ModError("Canlı listesi geçersiz")
-        safe, seen = [], set()
-        for c in rows:
-            if not isinstance(c, dict):
-                raise ModError("Canlı tanımı geçersiz")
-            cid = c.get("id")
-            if not isinstance(cid, str) or not _LOCAL_RECIPE.fullmatch(cid) or cid in seen:
-                raise ModError("Canlı kimliği geçersiz veya yineleniyor")
-            seen.add(cid)
-            base = c.get("base")
-            if base not in SPECS or SPECS[base].get("ai") == "ambient" and kind == "boss":
-                raise ModError("Canlının temel türü oyunda yok")
-            biomes = c.get("biomes", [])
-            if not isinstance(biomes, list) or not biomes or any(b not in BIOMES for b in biomes):
-                raise ModError("Canlının biyomları geçersiz")
-            row = {"id": cid, "name": _text(c.get("name"), "Canlı adı", 48, True), "base": base,
-                   "biomes": list(biomes), "weight": _num(c.get("weight", 1.0), 0.05, 5, "Çıkma sıklığı"),
-                   "hp": _num(c.get("hp", 1.0), 0.25, 10, "Can çarpanı"),
-                   "speed": _num(c.get("speed", 1.0), 0.25, 3, "Hız çarpanı"),
-                   "damage": _num(c.get("damage", 1.0), 0, 10, "Hasar çarpanı")}
-            spr = c.get("sprite")
-            if spr is not None:
-                if spr not in asset_paths:
-                    raise ModError("Canlı görseli mod varlık listesinde bulunmalı")
-                row["sprite"] = spr
-            safe.append(row)
-        out["creatures"] = safe
-    elif kind == "npc":
-        from .npcs import PROFS
-        rows = raw.get("npcs", [])
-        if not isinstance(rows, list) or not rows or len(rows) > 32:
+    if kind == "npc" or mix and raw.get("npcs"):
+        out["npcs"] = _npcs(raw.get("npcs", []))
+        if not out["npcs"]:
             raise ModError("NPC listesi geçersiz")
-        safe = []
-        for n in rows:
-            if not isinstance(n, dict) or n.get("prof") not in PROFS:
-                raise ModError("NPC mesleği oyunda yok")
-            safe.append({"name": _text(n.get("name"), "NPC adı", 32, True), "prof": n["prof"],
-                         "line": _text(n.get("line", ""), "NPC sözü", 160)})
-        out["npcs"] = safe
-    elif kind == "behavior":
-        b = raw.get("behavior", {})
-        if not isinstance(b, dict) or not b or any(k not in BEHAVIOR_KEYS and k != "passive" for k in b):
+    if kind == "behavior" or mix and raw.get("behavior"):
+        out["behavior"] = _behavior(raw.get("behavior", {}))
+        if not out["behavior"]:
             raise ModError("Davranış ayarları geçersiz")
-        safe = {}
-        for k, (lo, hi) in BEHAVIOR_KEYS.items():
-            if k in b:
-                safe[k] = _num(b[k], lo, hi, k)
-        if "passive" in b:
-            if not isinstance(b["passive"], bool):
-                raise ModError("passive doğru/yanlış olmalı")
-            safe["passive"] = b["passive"]
-        out["behavior"] = safe
+    if kind not in PASSIVE_KINDS and raw.get("rules"):
+        out["rules"] = _rules(raw["rules"])
     return out
+
+
+def is_look_pack(manifest):
+    return manifest.get("kind") in PASSIVE_KINDS
+
+
+def item_data(mod_id, definition):
+    """Mod eşyasının oyundaki kaydı; örnek aldığı ekipman varsa onun özellikleri çarpanlarla değişir."""
+    skip = ("id", "base", "mult", "look", "color", "pixels", "palette", "icon")
+    data = {k: v for k, v in definition.items() if k not in skip}
+    if definition.get("icon"):
+        data["icon"] = definition["icon"]
+    if not definition.get("base"):
+        return data
+    import copy
+    d = copy.deepcopy(ITEMS[definition["base"]])
+    m = definition.get("mult") or {}
+    for stat in ("damage", "defense", "power"):
+        if stat in m and isinstance(d.get(stat), (int, float)):
+            d[stat] = round(d[stat] * m[stat], 2)
+    if "durability" in m and d.get("durability"):
+        d["durability"] = max(1, int(d["durability"] * m["durability"]))
+    if "speed" in m and d.get("cd"):
+        d["cd"] = round(max(0.12, d["cd"] / m["speed"]), 3)
+    d.update(name=data["name"], desc=data["desc"], value=max(d.get("value", 1), data["value"]))
+    d.pop("set_key", None)                              # hazır setlerin parçası sayılmaz
+    d["mod"] = mod_id
+    return d
 
 
 def validate_world_mods(raw):
@@ -570,11 +697,21 @@ class ModStore:
         enabled = self.enabled_ids()
         return {m["id"]: m for m in self.installed() if m["id"] in enabled}
 
+    def world_mods(self):
+        """1.0.0.4.3: dünya başına açılıp kapanan modlar (görünüş paketleri dışındakiler)."""
+        return [m for m in self.installed() if not is_look_pack(m)]
+
+    def manifests_for(self, ids):
+        ids = set(ids or ())
+        return {m["id"]: m for m in self.world_mods() if m["id"] in ids}
+
     def texture_overrides(self):
         """Açık doku ve arayüz paketlerinin (doku adı, PNG yolu) listesi; Sprites yüklerken uygular."""
         result = []
-        for mod_id, manifest in self.enabled_manifests().items():
-            for t in manifest.get("textures", ()):
+        on = self.enabled_ids()
+        for manifest in self.installed():
+            mod_id = manifest["id"]
+            for t in manifest.get("textures", ()) if mod_id in on else ():
                 path = os.path.join(self.installed_dir, mod_id, "assets", *t["path"].split("/"))
                 if os.path.isfile(path):
                     result.append((t["sprite"], path))
@@ -588,7 +725,8 @@ class ModStore:
 
     def item_icons(self):
         result = []
-        for mod_id, manifest in self.enabled_manifests().items():
+        for manifest in self.installed():
+            mod_id = manifest["id"]
             for item in manifest.get("items", ()):
                 icon = item.get("icon")
                 path = os.path.join(self.installed_dir, mod_id, "assets", *icon.split("/")) if icon else ""

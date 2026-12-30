@@ -14,7 +14,7 @@ from .modes import MODES, rules_for
 from .inventory import Inventory
 from .items import ITEMS, name as item_name, is_consumable, tool_base
 from .recipes import RECIPES, RECIPE_BY_ID, STATIONS, MAX_QUEUE
-from .mods import validate_world_mods, recipes_for_world
+from .mods import validate_world_mods, recipes_for_world, item_data
 from .world import World, OBJ_SPECS, REGROW, STRUCTURES, STORAGE, BUSH_KINDS
 from .nature import NATURE
 from .underground_play import UndergroundMixin
@@ -139,25 +139,26 @@ class Game(ActorMixin, CombatV110, CombatMixin, BossMixin, UndergroundMixin, Pet
             self.world.explored.update((x, y) for x in range(cx - rv, cx + rv + 1)
                                        for y in range(cy - rv, cy + rv + 1) if (x - cx) ** 2 + (y - cy) ** 2 <= rv * rv)
 
-    def _set_mods(self, raw):
+    def _set_mods(self, raw, off=()):
+        """off: 1.0.0.4.3, bu dünyada kapatılan modlar: eşyaları adıyla durur, tarifleri ve canlıları gelmez."""
         self.mods = validate_world_mods(raw)
+        self.mods_off = {m for m in (off or ()) if m in self.mods}
         # Mod eşya kimlikleri ad alanlıdır; farklı modlar veya eski kayıtlarla çakışmaz.
         for mod_id, manifest in self.mods.items():
             for definition in manifest.get("items", ()):
                 item_id = "%s:%s" % (mod_id, definition["id"])
-                existing = ITEMS.get(item_id)
-                data = {k: v for k, v in definition.items() if k != "id"}
-                if existing is not None and existing != data:
-                    raise ValueError("Mod eşyası kimliği çakışıyor: %s" % item_id)
-                ITEMS[item_id] = data
+                ITEMS[item_id] = item_data(mod_id, definition)      # aynı modun yeni sürümü eskisinin yerini alır
         self.recipes = list(RECIPES)
         self.recipe_by_id = dict(RECIPE_BY_ID)
-        for recipe in recipes_for_world(self.mods):
+        for recipe in recipes_for_world(self.active_mods()):
             if recipe["id"] in self.recipe_by_id:
                 raise ValueError("Mod tarif kimliği çakışıyor")
             self.recipes.append(recipe)
             self.recipe_by_id[recipe["id"]] = recipe
         self._apply_mod_kinds()
+
+    def active_mods(self):
+        return {k: m for k, m in self.mods.items() if k not in self.mods_off}
 
     def _apply_mod_kinds(self):
         """v1.0.0.3.4: canlı / boss / NPC / davranış modları. Canlılar oyundaki bir temel türden türetilir
@@ -169,27 +170,35 @@ class Game(ActorMixin, CombatV110, CombatMixin, BossMixin, UndergroundMixin, Pet
         self.mod_behavior = {}
         for mod_id, manifest in self.mods.items():
             kind = manifest.get("kind", "content")
+            on = mod_id not in self.mods_off            # kapalı modun doğmuş canlıları kalır, yenisi gelmez
             for c in manifest.get("creatures", ()):
+                boss = kind == "boss" or bool(c.get("boss"))
                 key = "%s:%s" % (mod_id, c["id"])
                 spec = copy.deepcopy(SPECS[c["base"]])
                 spec["name"] = c["name"]
-                spec["hp"] = max(1, round(spec["hp"] * c["hp"] * (5 if kind == "boss" else 1)))
+                spec["hp"] = max(1, round(spec["hp"] * c["hp"] * (5 if boss else 1)))
                 for sk in ("speed", "run"):
                     if sk in spec:
                         spec[sk] = spec[sk] * c["speed"]
                 if "damage" in spec:
-                    spec["damage"] = spec["damage"] * c["damage"] * (2 if kind == "boss" else 1)
+                    spec["damage"] = spec["damage"] * c["damage"] * (2 if boss else 1)
                 spec["sprite"] = c["base"]
                 spec["mod"] = mod_id
-                if kind == "boss":
+                if c.get("drops"):
+                    spec["drops"] = dict(c["drops"])
+                if c.get("size") or boss:
+                    spec["mod_size"] = c.get("size") or 1.5
+                if boss:
                     spec["mod_boss"] = True
                     spec["radius"] = int(spec["radius"] * 1.5)
                     if spec.get("ai") not in ("predator", "defensive"):
                         spec.update({"ai": "predator", "aggro_r": 170, "night_aggro_r": 260,
                                      "damage": max(6, spec.get("damage", 6)), "attack": c["name"]})
                 SPECS[key] = spec
-                for b in c["biomes"]:
-                    self.mod_fauna.setdefault(b, []).append((key, c["weight"] * (0.15 if kind == "boss" else 1)))
+                for b in c["biomes"] if on else ():
+                    self.mod_fauna.setdefault(b, []).append((key, c["weight"] * (0.15 if boss else 1)))
+            if not on:
+                continue
             self.mod_npcs.extend(manifest.get("npcs", ()))
             for k, v in manifest.get("behavior", {}).items():
                 if k == "passive":
@@ -2538,6 +2547,7 @@ class Game(ActorMixin, CombatV110, CombatMixin, BossMixin, UndergroundMixin, Pet
             "mode": self.mode,
             "options": self.options,
             "mods": self.mods,
+            "mods_off": sorted(self.mods_off),
             "tutorial": self.tutorial.to_save(),
             "deep_sleep": dict(self.deep_sleep),
             "mana": round(getattr(self.player, "mana", C.MANA_BASE), 2),
@@ -2589,7 +2599,7 @@ class Game(ActorMixin, CombatV110, CombatMixin, BossMixin, UndergroundMixin, Pet
         if g.mode not in MODES:
             g.mode = "infinite"          # v0.1.0 ve öncesi: "infinite_survival"
         g.options = dict(data.get("options", {}))
-        g._set_mods(data.get("mods", {}))
+        g._set_mods(data.get("mods", {}), data.get("mods_off"))
         from .tutorial import Tutorial
         g.tutorial = Tutorial(data.get("tutorial"))
         ds = data.get("deep_sleep") or {}

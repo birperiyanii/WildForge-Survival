@@ -7,18 +7,21 @@ from kivy.metrics import dp, sp
 from kivy.uix.boxlayout import BoxLayout
 from kivy.uix.label import Label
 
-from game.mods import ModError, example_mods, fetch_catalog, fetch_package
+from game.mods import ModError, example_mods, fetch_catalog, fetch_package, is_look_pack
+from game.v1043.modfile43 import describe
 from .hud import panel_bg
 from .sidepanel import SidePanel, note
 from .theme import IconButton, CREAM, MUTED
+from .v1043_mods import ModLoadMixin
 
 
-class ModManagerPanel(SidePanel):
+class ModManagerPanel(ModLoadMixin, SidePanel):
     """Browse HTTPS JSON catalogs, install data-only mods, and select new-world mods.
     v1.0.0.3.4: solda bölümler, sağda içerik; her modun açıklaması tam görünür; sağ üstte arama ve Kapat."""
     TITLE = "Modlar"
     TABS = (("installed", "Yüklü Modlar", "book"), ("catalog", "Katalog", "store"),
-            ("sources", "Kaynaklar", "web"), ("guide", "Kendi Modunu Yap", "hammer"))
+            ("sources", "Kaynaklar", "web"), ("ai", "Yapay Zekâ ile Yap", "sparkle"),
+            ("guide", "Kendi Modunu Yap", "hammer"))
 
     def __init__(self, app, **kwargs):
         self.app = app
@@ -36,6 +39,9 @@ class ModManagerPanel(SidePanel):
         return self.body
 
     def build_tab(self, key, add):
+        if key == "ai":                          # 1.0.0.4.3: kopyalanan prompt + yapıştır
+            self.build_ai(add)
+            return
         if key == "guide":                       # v1.0.0.3.5: oyuncuların kendi modlarını yapma rehberi
             from game.mod_guide import SECTIONS
             from kivy.uix.label import Label as L_
@@ -57,25 +63,26 @@ class ModManagerPanel(SidePanel):
         store = self.app.mod_store
         installed = {m["id"]: m for m in store.installed()}
         if key == "installed":
-            add(note("Modlar yeni eşyalar, tarifler ve PNG görselleri taşıyabilir; çalıştırılabilir kod içeremez. "
-                     "Açık modlar yeni oluşturulan dünyalara uygulanır."))
-            ex = IconButton("", "Örnek modları kur", kind="green", size_hint_y=None, height=dp(46))
+            add(self.load_row())
+            add(note("Yüklenen mod her dünyada kapalı gelir. İstediğin dünyada Oynanış Ayarları ya da Dünyayı Düzenle "
+                     "içindeki Modlar sekmesinden açarsın."))
+            ex = IconButton("", "Örnek modları kur", kind="wood", size_hint_y=None, height=dp(46))
             ex.bind(on_release=lambda *a: self._install_examples())
             add(ex)
             enabled = store.enabled_ids()
             for mod_id, manifest in installed.items():
                 selected = mod_id in enabled
-                state = "Yeni dünyalar için açık" if selected else "Yeni dünyalar için kapalı"
-                actions = [("Kapat" if selected else "Aç",
-                            lambda mid=mod_id, on=not selected: self._toggle(mid, on),
-                            "green" if selected else "wood"),
-                           ("Kaldır", lambda mid=mod_id: self._remove(mid), "red")]
+                actions = [("Kaldır", lambda mid=mod_id: self._remove(mid), "red")]
+                state = describe(manifest)
+                if is_look_pack(manifest):               # görünüş paketi bütün oyuna uygulanır
+                    state += " · Açık" if selected else " · Kapalı"
+                    actions.insert(0, ("Kapat" if selected else "Aç",
+                                       lambda mid=mod_id, on=not selected: self._toggle(mid, on),
+                                       "green" if selected else "wood"))
                 add(self._row("%s  v%s" % (manifest["name"], manifest["version"]),
-                              "%s\n%s · %d eşya · %d tarif" % (manifest.get("description") or "Açıklama yok.", state,
-                                                               len(manifest.get("items", ())),
-                                                               len(manifest["recipes"])), actions))
+                              "%s\n%s" % (manifest.get("description") or "Açıklama yok.", state), actions))
             if not installed:
-                add(note("Henüz yüklü mod yok. Örnek modları kurabilir ya da Katalog'dan indirebilirsin."))
+                add(note("Henüz yüklü mod yok. Dosyadan yükleyebilir, yapay zekâya yazdırabilir ya da örnekleri kurabilirsin."))
         elif key == "catalog":
             sync = IconButton("reload", "Kaynakları yenile", kind="wood", size_hint_y=None, height=dp(46))
             sync.bind(on_release=lambda *a: self._sync())
@@ -122,7 +129,7 @@ class ModManagerPanel(SidePanel):
                 if manifest["id"] not in installed_ids:
                     self.app.mod_store.install(manifest)
                     added += 1
-            self.status.text = ("%d örnek mod kuruldu. Denemek için modları Açıp yeni dünya oluştur."
+            self.status.text = ("%d örnek mod kuruldu. Dünya kurarken Modlar sekmesinden aç."
                                 % added if added else "Üç örnek mod zaten kurulu.")
         except ModError as exc:
             self.status.text = str(exc)
@@ -191,7 +198,7 @@ class ModManagerPanel(SidePanel):
             self.app.mod_store.set_enabled(mod_id, enabled)
             if getattr(self.app, "sprites", None):
                 self.app.sprites.load_mod_icons(self.app.mod_store)
-            self.status.text = "Değişiklik yeni dünyalara uygulanacak."
+            self.status.text = "Görünüş paketi açıldı." if enabled else "Görünüş paketi kapandı."
         except ModError as exc:
             self.status.text = str(exc)
         self.refresh()
@@ -207,7 +214,7 @@ class ModManagerPanel(SidePanel):
                 try:
                     package = fetch_package(manifest["package_url"])
                     result = self.app.mod_store.install_package(package)
-                    message = "%s v%s yüklendi; yeni dünyalar için Aç'a dokun." % (
+                    message = "%s v%s yüklendi. Dünya kurarken Modlar sekmesinden aç." % (
                         result["name"], result["version"])
                     error = None
                 except ModError as exc:
@@ -218,7 +225,7 @@ class ModManagerPanel(SidePanel):
             return
         try:
             self.app.mod_store.install(manifest)
-            self.status.text = "Mod yüklendi. Yeni dünyalarda kullanmak için Aç'a dokun."
+            self.status.text = "Mod yüklendi. Dünya kurarken Modlar sekmesinden aç."
         except ModError as exc:
             self.status.text = str(exc)
         self.refresh()

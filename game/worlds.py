@@ -57,7 +57,8 @@ class WorldStore:
                 "day": data.get("day", 1),
                 "seed": data.get("seed"),
                 "version": data.get("game_version", "?"),
-                "mods": sorted(data.get("mods", {}).keys()) if isinstance(data.get("mods", {}), dict) else [],
+                "mods": sorted(k for k in data.get("mods", {}) if k not in (data.get("mods_off") or ()))
+                if isinstance(data.get("mods", {}), dict) else [],
                 "saved": data.get("saved_at", os.path.getmtime(self.path(wid))),
                 "cover": self.cover_path(wid) if os.path.exists(self.cover_path(wid)) else None,
                 "options": dict(data.get("options") or {}),
@@ -82,7 +83,7 @@ class WorldStore:
     def cover_path(self, wid):
         return os.path.join(self.dir, wid + ".png")
 
-    def update(self, wid, name=None, options=None, mode=None, now=None):
+    def update(self, wid, name=None, options=None, mode=None, now=None, mods=None, mod_store=None):
         """now: oyuncunun değiştirdiği, hemen uygulanan ayarlar (modes.NOW_KEYS)."""
         data = self.load(wid)
         if data is None:
@@ -107,6 +108,9 @@ class WorldStore:
             data["options"] = o
             if now:
                 apply_now(data, now)
+        if mods is not None:                              # 1.0.0.4.3: bu dünyada açık modlar
+            from .v1043.modfile43 import apply_world
+            apply_world(data, mods, mod_store)
         write_save(self.path(wid), data)
         return True
 

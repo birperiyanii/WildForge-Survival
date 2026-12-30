@@ -287,8 +287,8 @@ def install(Game):
     install_world()
     _sm = Game._set_mods
 
-    def _set_mods(self, raw):
-        _sm(self, raw)
+    def _set_mods(self, raw, off=()):
+        _sm(self, raw, off)
         if not is_easy(self):
             return
         ban, rs, ids = forbidden()

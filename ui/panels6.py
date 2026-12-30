@@ -26,6 +26,7 @@ CAT_HELP = {
     "toggles": "Oyunun parçalarını tek tek açıp kapat. Açlık kapalıysa yemek yalnız can verir; Araçlar kapalıysa yalnız sal "
                "ve tekne kalır. Bosslar, Mevsim döngüsü ve Gün uzunluğu Dünya Kuralları'nda, Ateş yayılımı Oyun "
                "Kuralları'ndadır.",
+    "mods": "Yüklü modlar her dünyada kapalı gelir. Açtığın modun oyun kuralları buradaki öteki sekmelere de işlenir.",
     "cheats": "Hileler her dünyada kapalı başlar. [b]Hileler aktif[/b] açıksa aşağıdaki ayarlar uygulanır ve oyunda "
               "Duraklat menüsündeki Gerçeklik ile Hileler çalışır; kapalıysa hiçbiri uygulanmaz. Her ölüm sebebi ve "
               "durum için kademe: Kapalı, Hafif (yarı), Normal, Zor (1,5 kat), Ölümcül (2 kat). Acımasız modda hile yoktur.",
@@ -119,7 +120,7 @@ def summary(values):
     return " · ".join(parts) if parts else "Varsayılan ayarlar"
 
 
-CAT_ICONS = {"basic": "gears", "rules": "sun", "hard": "skull", "game": "flame", "cheats": "key", "toggles": "check",
+CAT_ICONS = {"basic": "gears", "rules": "sun", "hard": "skull", "game": "flame", "cheats": "key", "toggles": "check", "mods": "book",
              "start": "globe", "gen": "house", "mode": "target", "all": "gears"}
 
 
@@ -153,6 +154,8 @@ class WorldOptionsPanel(WoodModal):
         self.tail = []
         src = WORLDGEN_CATEGORIES if mode == "custom" else CATEGORIES
         self.cats = [c for c in src if options_for_mode(mode, c[0])] if mode else []
+        if self.cats and mode != "custom":               # 1.0.0.4.3: bu dünyada açılacak modlar
+            self.cats = self.cats + [("mods", "Modlar", ())]
         self.TABS = tuple((cid, cname, CAT_ICONS.get(cid, "gears")) for cid, cname, _ in self.cats) or \
             (("all", "Ayarlar", "gears"),)
         if mode == "custom":                            # oyun modu satırı (en az biri; çoklu seçimde kurallar birleşir)
@@ -239,7 +242,11 @@ class WorldOptionsPanel(WoodModal):
     def _fill(self, keys):
         self.sv_holder.clear_widgets()
         sv = ScrollView(do_scroll_x=False, bar_width=dp(4))       # her içerik değişiminde yeni ScrollView
-        self.rows = option_rows(self.values, keys)
+        if keys == "mods":
+            from .v1043_mods import mod_rows, store_of
+            self.rows = mod_rows(self.values, store_of(), set(self.keys))
+        else:
+            self.rows = option_rows(self.values, keys)
         self.all_btns.update(self.rows.btns)
         box = GridLayout(cols=1, spacing=dp(6), size_hint_y=None)  # mod, seed, ön ayar ve açıklama da kayar
         box.bind(minimum_height=box.setter("height"))
@@ -269,7 +276,7 @@ class WorldOptionsPanel(WoodModal):
         for p_, b in self.preset_btns.items():
             b.restyle("green" if p_ == self.preset else "wood")
         self.cat_help.text = CAT_HELP.get(cid, "")
-        self._fill(options_for_mode(self.mode, cid) if cid != "all" else list(self.keys))
+        self._fill("mods" if cid == "mods" else options_for_mode(self.mode, cid) if cid != "all" else list(self.keys))
 
     def show(self, key):                                # eski adla çağıranlar için
         self.show_cat(key if key in self.cat_btns or key == "all" else (self.cats[0][0] if self.cats else "all"))
@@ -330,6 +337,7 @@ class WorldOptionsPanel(WoodModal):
         for k in self.keys:
             d = CUSTOM_DEFAULTS[k]
             self.values[k] = list(d) if k in MULTI_KEYS else d
+        self.values["mods_on"], self.values["mods_prev"] = [], {}
         self.preset = None
         self.show_cat(getattr(self, "cat", self.cats[0][0] if self.cats else "all"))
 
@@ -356,6 +364,7 @@ class WorldEditPanel(WoodModal):
         self._dis43 = (self.values["diseases"], old_dis)
         from game.modes import season_now               # hemen uygulananlar: bugünkü değerle başlar
         self.values.update(start_coins=0, start_time=None, start_season=season_now(world))
+        self.values["mods_on"] = list(world.get("mods") or [])          # 1.0.0.4.3
         self.first = dict(self.values)
         from .sidepanel import title_row, side_tabs
         self.title_row = title_row("Dünyayı Düzenle", self.dismiss)   # v1.0.0.3.7: Kapat sağ üstte
@@ -484,7 +493,7 @@ class WorldEditPanel(WoodModal):
                 self.cheat_row.add_widget(b)
                 self.cheat_btns[v] = b
             kind = mode_change_policy(self.orig_mode, self.mode)[0]
-            cats = edit_cats_for_world(self.orig_mode if kind == "copy" else self.mode)
+            cats = edit_cats_for_world(self.orig_mode if kind == "copy" else self.mode) + [("mods", "Modlar", ())]
             if getattr(self, "cat", None) not in [c[0] for c in cats]:
                 self.cat = cats[0][0]
             for cid, nm, keys in cats:
@@ -494,7 +503,11 @@ class WorldEditPanel(WoodModal):
                 self.cat_btns[cid] = b
             keys = next(c[2] for c in cats if c[0] == self.cat)
             from game.modes import NOW_NAMES
-            rows = option_rows(self.values, keys, names=NOW_NAMES)
+            if self.cat == "mods":
+                from .v1043_mods import mod_rows, store_of
+                rows = mod_rows(self.values, store_of(self.app), set(self.KEYS))
+            else:
+                rows = option_rows(self.values, keys, names=NOW_NAMES)
             rows.disabled = not on
             rows.opacity = 1.0 if on else 0.45
             self.rows = rows
@@ -545,11 +558,14 @@ class WorldEditPanel(WoodModal):
         now = {k: self.values[k] for k in NOW_KEYS if k in self.KEYS and self.values[k] != self.first[k]}
         if self.KEYS:
             opts["cheats_on"] = self.values.get("cheats_on", "off")
+            opts["mods_prev"] = self.values.get("mods_prev") or {}
+        same = sorted(self.values["mods_on"]) == sorted(self.first["mods_on"])
+        mk = {} if same else {"mods": self.values["mods_on"], "mod_store": getattr(self.app, "mod_store", None)}
         if kind == "copy":                               # eski dünya kayıtlı kalır, yeni modda kopya açılır
-            self.app.store.update(self.world["id"], name=name, options=opts, now=now)
+            self.app.store.update(self.world["id"], name=name, options=opts, now=now, **mk)
             self.app.store.copy_world(self.world["id"], self.mode)
         else:
-            self.app.store.update(self.world["id"], name=name, options=opts, mode=self.mode, now=now)
+            self.app.store.update(self.world["id"], name=name, options=opts, mode=self.mode, now=now, **mk)
         self.dismiss()
         self.on_done()
 

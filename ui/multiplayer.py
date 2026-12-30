@@ -270,9 +270,6 @@ class MultiplayerScreen(Screen):
 
     def _host_new(self, mode, serve=False):
         from game.game_state import Game
-        if self.app.mod_store.enabled_manifests():
-            self.show("host", note="Yeni dünyalarda mod seçili. Çok oyunculu için Modlar bölümünde modları kapat.")
-            return
 
         def gen():
             yield 0.2, "Dünya oluşturuluyor…"

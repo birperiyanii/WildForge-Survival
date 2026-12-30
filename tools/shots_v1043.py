@@ -1591,5 +1591,115 @@ def _yaratici(s):
 
 
 
+@scene("modlar")
+def _modlar(s):
+    """Dosyadan / panodan mod yükleme, yapay zekâ sekmesi, dünya ayarlarında Modlar, modun oyundaki hâli."""
+    from game.v1043 import modfile43 as F
+    from ui.mod_manager import ModManagerPanel
+    gs = s.game_screen
+    st = {}
+    yield (None, lambda: s.set_setting("ui_theme37", os.environ.get("WF_THEME", "liquid")), .5)
+
+    def ai():
+        for m in list(s.mod_store.installed()):
+            s.mod_store.remove(m["id"])
+        st["p"] = ModManagerPanel(s)
+        st["p"].open()
+        st["p"].show("ai")
+    yield ("mod_ai", ai, 1.0)
+    yield ("mod_kopya", lambda: st["p"]._copy_prompt(), .4)
+    yield ("mod_hata", lambda: st["p"]._load_data(F._dump(F.EXAMPLE).replace("Demir Külçe", "Demir Küçe")), .4)
+    yield ("mod_yuklu", lambda: st["p"]._load_data("Buyur:\n```json\n" + F._dump(F.EXAMPLE) + "\n```"), .6)
+
+    def files():
+        import tempfile
+        d = tempfile.mkdtemp()
+        os.makedirs(os.path.join(d, "Eski modlar"))
+        open(os.path.join(d, "ates_meyvesi.json"), "w").write(F._dump(F.EXAMPLE))
+        open(os.path.join(d, "col_devesi.wfmod"), "w").write("x")
+        from ui.v1043_mods import FileModal
+        st["f"] = FileModal(st["p"]._load_data, st["p"]._say)
+        st["f"].open()
+        st["f"].go(d)
+    yield ("mod_dosya", files, .8)
+    yield (None, lambda: st["f"].pick(os.path.join(st["f"].path, "ates_meyvesi.json")), .5)
+    yield (None, lambda: st["p"].dismiss(), .5)
+    yield (None, lambda: (s.goto("enter"), s.enter.set_tab("new"), s.enter._pick("infinite")), 1.0)
+
+    def opt():
+        from ui.panels6 import WorldOptionsPanel
+        s.enter._options()
+        from kivy.core.window import Window
+        st["o"] = next(w for w in Window.children if isinstance(w, WorldOptionsPanel))
+        st["o"].show_cat("mods")
+    def dbg():
+        r = st["o"].rows
+        print("DBG", r.height, r.minimum_height, [(c.height, c.size, c.pos, [w.size for w in c.children]) for c in r.children], st["o"].scroll.scroll_y, r.parent.height, r.parent.minimum_height)
+    yield ("mod_sekme", opt, .8)
+    yield (None, dbg, .1)
+    mid = "ates_meyvesi_modu"
+    yield ("mod_ayar_acik", lambda: st["o"].rows.btns[mid][True].dispatch("on_release"), .4)
+    yield ("mod_ayar_kural", lambda: st["o"].show_cat("rules"), .5)
+    yield ("mod_menu", lambda: st["o"]._ok(), .6)
+
+    def world():
+        opts = dict(s.enter.options)
+        o, ids = F.take(opts)
+        from game.game_state import Game
+        g = Game(seed=77, options=o, mods=s.mod_store.manifests_for(ids))
+        st["wid"] = s.store.new_id("Mod Denemesi")
+        g.world_name = "Mod Denemesi"
+        gs.start(g, st["wid"])
+        s.sm.current = "game"
+        s.set_setting("tutorial", False)
+        p = g.player
+        give(g, (mid + ":ates_meyvesi", 6), (mid + ":alev_kilici", 1), ("iron_sword", 1), ("iron_ingot", 6), ("fang", 4))
+        from game.entities import Animal
+        for i, k in enumerate((mid + ":ates_kurdu", "wolf")):
+            a = Animal(k, p.x + 60 + 60 * i, p.y + 36, g.rng)
+            a.layer = 0
+            a.state, a.timer = "idle", 99
+            g.animals.animals.append(a)
+        g.messages.clear()
+    yield (None, world, 2.0)
+    yield ("mod_oyun", lambda: None, .2)
+    yield ("mod_canta", gs._open_bag, 1.0)
+
+    def craft():
+        s.close_all()
+        from ui.craftpanel import CraftPanel
+        p = CraftPanel(gs, station="weapon_bench")
+        gs.open_panel(p)
+        p.browser.select(next(r["id"] for r in gs.game.recipes if r.get("mod")))
+    yield ("mod_uretim", craft, 1.0)
+
+    def edit():
+        gs.save_game(quiet=True)
+        s.close_all()
+        s.goto("enter")
+        s.enter.set_tab("saved")
+        w = next(x for x in s.store.list() if x["id"] == st["wid"])
+        s.enter._edit(w)
+        from ui.panels6 import WorldEditPanel
+        from kivy.core.window import Window
+        st["e"] = next(x for x in Window.children if isinstance(x, WorldEditPanel))
+        st["e"]._set_cheats(True)
+        st["e"]._set_cat("mods")
+    yield (None, edit, 1.0)
+    yield ("mod_duzenle", lambda: print("DBG2", st["e"].rows.size, st["e"].rows.pos, [c.size for c in st["e"].rows.children], list(s.mod_store.world_mods())[0]["id"], st["e"].values["mods_on"], st["e"].sv.size), 1.0)
+
+    def off():
+        e = st["e"]
+        e.rows.btns[mid][False].dispatch("on_release")
+        print("KURAL", e.values["nights"])
+        e._save()
+        d = s.store.load(st["wid"])
+        print("KAPALI", d["mods_off"], d["options"].get("nights"), [x["mods"] for x in s.store.list() if x["id"] == st["wid"]])
+        from game.game_state import Game
+        g = Game.from_save(d)
+        print("TARIF", any(r.get("mod") for r in g.recipes), g.inventory.count(mid + ":ates_meyvesi"), g.mod_fauna)
+    yield (None, off, .5)
+
+
 if __name__ == "__main__":
     T.Shots().run()

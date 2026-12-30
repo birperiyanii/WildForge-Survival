@@ -425,6 +425,8 @@ class WorldView(Widget):
                 obj = w.obj_at(tx, ty)
                 if obj and (obj["tx"], obj["ty"]) == (tx, ty):     # v1.0.0.3.8: 2×2 nesne bir kez çizilir
                     drawables.append((ty * TILE, 0, obj))
+        from .v1043_ever import below as _bl43              # 1.0.0.4.3: ekranın altından taşan yüksek yapılar
+        _bl43(w, tx0, tx1, ty0, drawables)
         fp.end()
 
         mount_uid = getattr(g, "mount", None)
@@ -1026,6 +1028,10 @@ class WorldView(Widget):
             from .v1042_sites import draw_obj as _do42
             _do42(self, pool, obj)
             return
+        if obj["kind"].startswith("ev_"):                       # 1.0.0.4.3 Tarım ve Doğa
+            from .v1043_ever import draw_obj as _do43
+            _do43(self, pool, obj)
+            return
         sp = self.sprites
         g = self.game
         tex = sp.obj_texture(obj, g.play_time)
@@ -1210,6 +1216,9 @@ class WorldView(Widget):
             zt = self._text_tex("z", 11, (0.85, 0.9, 1, 1))
             bob = (self.game.play_time * 1.5 + a.uid) % 1.0
             pool.draw(zt, a.x + 6, top + bob * 8, zt.width / 2, zt.height / 2, (1, 1, 1, 1 - bob))
+        if a.kind.startswith("ev_l_"):                      # 1.0.0.4.3 çiftlik hayvanı: ürünü hazır / hasta
+            from .v1043_ever import ready_live as _rl43
+            _rl43(self, pool, a, top)
         if pet:
             gear = pet.get("gear")
             if gear:                                       # v1.0.0: fular / tasma görünür

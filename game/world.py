@@ -1375,6 +1375,8 @@ class World:
         self.layer_of(kind)[(tx, ty)] = oid
         if kind == "lamp":
             self.lamps.add(oid)
+        if kind in GLOW_KINDS:
+            self.glows.add(oid)
         return obj
 
     def is_rail(self, tx, ty):
@@ -1603,6 +1605,8 @@ class World:
             self.layer_of(kind)[key] = obj["id"]
             if kind == "lamp":
                 self.lamps.add(obj["id"])
+            if kind in GLOW_KINDS:
+                self.glows.add(obj["id"])
             if kind == "campfire" and obj["state"] == "lit":
                 self.lit_campfires.add(obj["id"])
         self.next_id = max(self.next_id, int(data.get("next_id", 1)))

@@ -16,7 +16,7 @@ SPAWN = (0, 9)
 HOLES = (MINE, (92, 38), (68, 58), (90, 54), (70, 36))
 MINE_C, MINE_R = (80, 47), 30
 QUEEN = (90, 58)                        # 5. kat: Ana Damla'nın uyuduğu yer
-GATES = {"gol": (-31, 0), "maden": (62, 25), "sahil": (0, -26), "bahce": (-24, -21), "koru": (-45, 52)}
+GATES = {"gol": (-31, 0), "maden": (62, 25), "sahil": (0, -26), "bahce": (-30, -21), "koru": (-45, 52)}
 # yollar: (x0, y0, x1, y1), 3 karo enli
 ROADS = ((0, 0, 50, 0), (0, 0, -44, 0), (0, 0, 0, 34), (0, 0, 0, -36), (62, 12, 62, 40), (62, 40, 74, 40), (74, 40, 74, 45), (0, 34, -30, 34),
          (-30, 34, -30, 52), (-30, 52, -60, 52), (0, -21, -44, -21), (62, -12, 62, -18))
@@ -26,6 +26,12 @@ BIOME = {"ciftlik": "meadow", "kasaba": "meadow", "nehir": "waterfall_valley", "
 NAMES = {"ciftlik": "Çiftliğin", "kasaba": D.TOWN, "nehir": "Söğüt Nehri", "orman": "Kuzey Ormanı"}
 NAMES.update({k: v[0] for k, v in D.AREAS.items()})
 SPOTS = {"meydan": (62, -3), "nehir": (45, 6), "sahil": (4, -40), "orman": (6, 30), "bahce": (-46, -24), "han": (56, 6)}
+
+
+def place_name(g):
+    if g.depth:
+        return "Maden  %d. kat" % g.depth
+    return NAMES.get(zone(int(g.player.x // 32), int(g.player.y // 32)), "Sırt")
 
 
 def on(w):
@@ -73,7 +79,7 @@ def zone(x, y):
     if road(x, y):                                     # sırtın içinden geçen yol, kapısının bölgesine aittir
         if y > 40 and x < -40:
             return "koru"
-        if x < -26:
+        if x < -29:
             return "gol" if y > -10 and y < 20 else "bahce" if y < -10 else "orman"
         return "maden" if y > 18 and x > 50 else "sahil" if y < -19 else "ciftlik"
     return None
@@ -362,6 +368,13 @@ def install():
         k = _lo(self, tx, ty, tile)
         if k in BAN:
             return None
+        h = W.hash2(self.seed & 0xFFFF, tx * 5 + 3, ty * 7 + 1)
+        if d == 3 and (k == "ore_amethyst" and h < .4 or k is None and h < .004):      # bütün müze taşları bu madenden çıkar
+            k = "ore_emerald"
+        elif d == 5 and (k == "ore_uranium" or k is None and h < .005):
+            k = "ore_ruby"
+        elif d == 4 and k is None and h < .002:
+            k = "ore_diamond"
         if cave_free(d, tx, ty) and k and W.OBJ_SPECS.get(k, {}).get("block") and W.hash2(self.seed & 0xFFFF, tx, ty) < .8:
             return None
         return k

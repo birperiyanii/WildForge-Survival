@@ -196,6 +196,16 @@ MUSEUM = {
     "tarih": ("Tarihî", ("ev_his_key", "ev_his_letter", "ev_his_bell")),
     "gizli": ("Gizli Eser", ("ev_sec_eye", "ev_sec_seed")),
 }
+MUS_HINT = {                                              # nerede bulunur (eksik parçanın yazısı)
+    "amethyst": "Madenin 3. ve 4. katında", "emerald": "Madenin 3. katında", "ruby": "Madenin 5. katında", "sapphire": "Madenin 5. katında",
+    "diamond": "Madenin 4. katında", "crystal_shard": "Madenin 3. ve 5. katındaki kristallerde", "starstone": "Madenin 5. katında, çok nadir",
+    "ev_fos_fern": "Madenin 1. ve 2. katında, taş kırarken", "ev_fos_shell": "Madenin 3. katında, göl ve sahilde", "ev_fos_tooth": "Madenin 4. katında",
+    "ancient_coin": "Çiftlikte ve madende, toprağı kazarken", "relic": "Madende ve Çiçek Bahçesi'nde", "pottery_shard": "Çiftlikte ve nehir boyunda",
+    "ev_ant_mask": "Madenin 2. katında, ormanda ve koruda", "ev_ant_flute": "Madenin 3. ve 5. katında, göl kıyısında",
+    "saffron": "Nalan'ın tohumundan yetişir", "ev_pl_bell": "Çiçek Bahçesi'nde", "ev_pl_moon": "Kadim Koru'da", "star_melon": "Yazın ve sonbaharda yetişir",
+    "moonvine": "20 parçada Aras tohumunu verir", "ev_his_key": "Çiftlikte gömülü", "ev_his_letter": "Ormanda ve Çiçek Bahçesi'nde gömülü", "ev_his_bell": "Sahilde gömülü",
+    "ev_sec_eye": "Kadim Koru'da gömülü", "ev_sec_seed": "Ana Damla'da ve 5. katta",
+}
 MUSEUM_GIFTS = {4: {"ev_book": 1}, 8: {"gold_ingot": 2}, 12: {}, 16: {"ev_sprinkler3": 2}, 20: {"seed_moonvine": 6}, 26: {"seed_star_melon": 10}, 31: {"ev_d_cup": 1, "coin": 2000}}
 # ---------------------------------------------------------------------------------------- 8 şenlik: ay -> (kimlik, ad, yarışma, oyun, açıklama)
 FESTS = {

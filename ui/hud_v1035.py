@@ -261,6 +261,9 @@ def target_line(g):
         if k.startswith("s42_"):                                  # 1.0.0.4.2 yapı parçası: adı ve ne işe yaradığı
             from game.v1042.sites import hint as _h42
             return _h42(g, ob)
+        if k.startswith("ev_"):                                   # 1.0.0.4.3 Tarım ve Doğa
+            from .v1043_ever import hint as _h43
+            return _h43(g, ob)
         spec = NATURE.get(k) or {}
         nm = spec.get("name") or (ITEMS.get(k) or {}).get("name") or \
             {"rock": "Kaya", "boulder": "Büyük Kaya", "tree": "Ihlamur Ağacı", "bush": "Çalı", "pebble": "Çakıl"}.get(k, "")

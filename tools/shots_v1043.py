@@ -2198,5 +2198,98 @@ def _gorunus(s):
     yield ("gor_ad", line, .3)
 
 
+@scene("ciftlik")
+def _ciftlik(s, only=os.environ.get("WF_PART", "")):
+    """Tarım ve Doğa: başlangıç, gelişmiş çiftlik, kasaba, pencereler, maden, şenlik."""
+    gs = s.game_screen
+    from game.v1043 import ever43 as E, ever_data as D, ever_map as M
+    from ui.v1043_view import ViewPanel
+    yield (None, lambda: s.set_setting("ui_theme37", "liquid"), .5)
+    if not only or "menu" in only:
+        yield (None, lambda: (s.goto("enter"), s.enter.set_tab("new")), 1.0)
+        yield ("cift_menu", lambda: s.enter._pick("farm"), 1.2)
+    s.set_setting("tutorial", False)
+
+    def w():
+        g = s.world("farm", seed=5)
+        g.messages.clear()
+    yield (None, w, 4.0)
+    yield ("cift_ilk", lambda: gs.game.messages.clear(), 1.0)
+
+    def tp(x, y, t=None):
+        def f():
+            g = gs.game
+            g.player.x, g.player.y = (x + .5) * 32, (y + .5) * 32
+            if t is not None:
+                g.time = t
+            g.messages.clear()
+        return f
+
+    def rich():
+        g = gs.game
+        g.creative = True
+        for k in D.BUILD:
+            for _ in range(len(D.BUILD[k][3])):
+                g.ever["b"][k] = len(D.BUILD[k][3]) if k not in ("house",) else 3
+        E.refresh_buildings(g)
+        g.ever["coin"] = 0
+        g.inventory.add("coin", 9000)
+        for k, vs in (("chicken", 3), ("duck", 2), ("cow", 2), ("sheep", 2), ("pig", 1), ("goat", 1), ("star_hen", 1), ("cloud_sheep", 1), ("rabbit", 1)):
+            for _ in range(vs):
+                E.add_animal(g, k, age=99)
+        for a in g.ever["an"]:
+            pass
+            a["r"] = 1 if a["i"] % 3 == 0 else None
+        from game.farming import CROPS
+        ks = ["star_melon", "moonvine", "carrot", "strawberry", "pumpkin", "corn"]
+        for i, k in enumerate(q for q in ks if q in CROPS):
+            for j in range(8):
+                x, y = 6 + j, -6 + i
+                o = g.world.obj_at(x, y)
+                if o:
+                    g.world.remove_object(o)
+                f = g.world.place("farmland", x, y)
+                f["data"].update({"soil": 21, "crop": k, "g": (.1, .4, .75, 1.0)[min(3, j // 2)], "w": g.play_time + 900, "f": 0, "sick": False, "t": g.play_time})
+        for i, k in enumerate(list(D.MACH) + list(D.SPRINK) + list(E.DECOR)):
+            x, y = -8 + (i % 9) * 2, 3 - (i // 9) * 3
+            o = g.world.obj_at(x, y)
+            if o:
+                g.world.remove_object(o)
+            o = g.world.place(k, x, y)
+            if k in D.MACH and i % 3:
+                r = next(iter(D.MACH[k][3]))
+                it = {"@fruit": "berry", "@veg": "carrot"}.get(r, r)
+                if not it.startswith("@"):
+                    o["data"].update({"in": it, "n": 1, "t0": g.play_time - (0 if i % 3 == 1 else 9999), "dur": 300, "lv": i % 3})
+        g.messages.clear()
+    yield (None, rich, 2.0)
+    yield ("cift_ev", tp(0, 7, .42), 4.0)
+    yield ("cift_tarla", tp(6, -1), 3.0)
+    yield ("cift_otlak", tp(-14, 6), 6.0)
+    yield ("cift_sera", tp(12, 8), 3.0)
+    yield ("cift_gece", tp(4, 2, .9), 3.0)
+    yield ("cift_kasaba", tp(62, -3, .45), 6.0)
+    yield ("cift_kasaba2", tp(50, 4), 4.0)
+    yield ("cift_kasaba3", tp(74, 4), 4.0)
+    yield ("cift_kapi", tp(-28, 0), 3.0)
+    yield ("cift_sahil", tp(4, -44), 4.0)
+    if only and "pen" not in only:
+        return
+
+    def pen(tab):
+        def f():
+            s.close_all()
+            gs.open_panel(ViewPanel(gs, "ever", tab))
+        return f
+    for t in ("ciftlik", "yapilar", "hayvanlar", "kasaba", "topluluk", "muze", "ustalik", "pano", "takvim", "satis", "dukkan:tohum", "dukkan:hayvan", "yapi:coop", "asansor", "senlik"):
+        yield ("cpen_" + t.replace(":", "_"), pen(t), 1.2)
+
+    def one(pre, ids):
+        return pen(pre + str(ids(gs.game)))
+    yield ("cpen_tek", lambda: one("hayvan:", lambda g: g.ever["an"][0]["i"])(), 1.2)
+    yield ("cpen_kisi", lambda: one("kisi:", lambda g: "nalan")(), 1.2)
+    yield (None, s.close_all, .5)
+
+
 if __name__ == "__main__":
     T.Shots().run()

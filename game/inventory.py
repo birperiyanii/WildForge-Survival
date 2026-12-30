@@ -3,7 +3,24 @@
 Yuva biçimi: [item_id, miktar] veya dayanıklı eşyalarda [item_id, 1, dayanıklılık] ya da
 v0.3.0 ekipmanlarında [item_id, 1, dayanıklılık, meta] (meta: nadirlik, seviye, nitelikler)."""
 
+import copy
+
 from .items import stack_size, ITEMS, max_durability
+
+
+def kind_of(s):
+    """1.0.0.4.3 yığın türü: 0 sıradan, 1-3 kaliteli ürün; None ise yığılmaz (alet, boyalı araç, dolu sandık...)."""
+    if len(s) < 3:
+        return 0
+    if len(s) == 4 and isinstance(s[3], dict) and len(s[3]) == 1 and s[3].get("q"):
+        return s[3]["q"]
+    return None
+
+
+def like(a, b):
+    """İki yuva aynı yığında birleşir mi?"""
+    k = kind_of(a)
+    return a[0] == b[0] and k is not None and k == kind_of(b)
 
 
 class Inventory:
@@ -38,7 +55,7 @@ class Inventory:
         for s in self.slots:
             if s is None:
                 space += st
-            elif s[0] == item_id:
+            elif s[0] == item_id and not kind_of(s):
                 space += st - s[1]
         return space
 
@@ -47,7 +64,7 @@ class Inventory:
         free = self.free_slots()
         for item_id, n in items.items():
             st = stack_size(item_id)
-            partial = sum(st - s[1] for s in self.slots if s and s[0] == item_id)
+            partial = sum(st - s[1] for s in self.slots if s and s[0] == item_id and not kind_of(s))
             rest = max(0, n - partial)
             free -= -(-rest // st)
             if free < 0:
@@ -61,11 +78,12 @@ class Inventory:
             return n
         maxd = max_durability(item_id)
         st = stack_size(item_id)
-        if maxd is None:
+        q = [item_id, n, 0, {"q": meta["q"]}] if maxd is None and st > 1 and meta and meta.get("q") else [item_id, n]
+        if maxd is None and (st > 1 or not meta):
             for s in self.slots:
                 if n <= 0:
                     break
-                if s and s[0] == item_id and s[1] < st and len(s) < 4:
+                if s and s[1] < st and (like(s, q) or len(q) < 3 and s[0] == item_id and len(s) == 3):
                     take = min(st - s[1], n)
                     s[1] += take
                     n -= take
@@ -74,7 +92,9 @@ class Inventory:
                 break
             if s is None:
                 take = min(st, n)
-                if maxd is None:
+                if len(q) > 2:
+                    self.slots[i] = [item_id, take, 0, dict(q[3])]
+                elif maxd is None:
                     self.slots[i] = [item_id, take] if not meta or st > 1 else [item_id, 1, dur or 0, dict(meta)]   # boyalı araç, tasma
                 else:
                     md = meta.get("md", maxd) if meta else maxd
@@ -104,7 +124,8 @@ class Inventory:
                     self._changed()
                     return True
         grp = _group(item_id) or (item_id,)
-        order = [i for i in range(self.size - 1, -1, -1) if self.slots[i] and self.slots[i][0] == item_id] + \
+        order = sorted((i for i in range(self.size - 1, -1, -1) if self.slots[i] and self.slots[i][0] == item_id),
+                       key=lambda i: kind_of(self.slots[i]) or 0) + \
             [i for i in range(self.size - 1, -1, -1) if self.slots[i] and self.slots[i][0] != item_id]
         for i in order:   # hızlı erişimi korumak için sondan; grupta önce tam eşleşen (ör. sıradan Odun) harcanır
             s = self.slots[i]
@@ -136,7 +157,7 @@ class Inventory:
         if a == b:
             return
         sa, sb = self.slots[a], self.slots[b]
-        if sa and sb and sa[0] == sb[0] and stack_size(sa[0]) > 1:
+        if sa and sb and like(sa, sb) and stack_size(sa[0]) > 1:
             st = stack_size(sa[0])
             move = min(st - sb[1], sa[1])
             sb[1] += move
@@ -171,7 +192,7 @@ class Inventory:
             if t is None:
                 half = s[1] // 2
                 s[1] -= half
-                self.slots[j] = [s[0], half]
+                self.slots[j] = [s[0], half] + copy.deepcopy(s[2:])
                 self._changed()
                 return j
         return None
@@ -182,12 +203,12 @@ class Inventory:
         items = [s for s in self.slots[start:] if s]
         merged = []
         for s in items:
-            if len(s) < 3:
+            if kind_of(s) is not None:
                 for m in merged:
-                    if m[0] == s[0] and len(m) < 3 and m[1] < stack_size(s[0]):
+                    if like(m, s) and m[1] < stack_size(s[0]):
                         take = min(stack_size(s[0]) - m[1], s[1])
                         m[1] += take
-                        s = [s[0], s[1] - take]
+                        s = [s[0], s[1] - take] + s[2:]
                         if s[1] <= 0:
                             break
                 if s[1] <= 0:
@@ -222,6 +243,8 @@ class Inventory:
             maxd = max_durability(s[0])
             if maxd is None:
                 self.slots[i] = [s[0], min(int(s[1]), stack_size(s[0]))]
+                if len(s) > 3 and isinstance(s[3], dict) and s[3] and (s[3].get("q") or stack_size(s[0]) == 1):
+                    self.slots[i] += [int(s[2] or 0), dict(s[3])]        # 1.0.0.4.3: ürün kalitesi, boyalı araç ve tasma
             else:
                 dur = int(s[2]) if len(s) > 2 else maxd   # v1 kayıtları: tam dayanıklılık
                 meta = dict(s[3]) if len(s) > 3 and isinstance(s[3], dict) else None

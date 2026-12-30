@@ -307,10 +307,19 @@ class SlotView(ButtonBehavior, FloatLayout):
             self._dur = Rectangle()
             self._rarc = Color(1, 1, 1, 0)        # v0.3.0: nadirlik şeridi
             self._rar = Rectangle()
+        with self.canvas.after:                   # 1.0.0.4.3: ürün kalitesi yıldızı
+            self._qc = Color(1, 1, 1, 0)
+            self._qr = Rectangle()
+            Color(1, 1, 1, 1)
         self.count_lbl = Label(font_size=sp(12), bold=True, halign="right", valign="bottom",
                                outline_width=2, outline_color=(0, 0, 0, 1))
         self.add_widget(self.count_lbl)
         self.bind(pos=self._layout, size=self._layout)
+        self.bind(pos=self._q_layout, size=self._q_layout)
+
+    def _q_layout(self, *a):
+        s = self.height * 0.3
+        self._qr.pos, self._qr.size = (self.x + s * 0.2, self.top - s * 1.2), (s, s)
 
     def _layout(self, *a):
         self._bg.pos, self._bg.size = self.pos, self.size
@@ -352,6 +361,10 @@ class SlotView(ButtonBehavior, FloatLayout):
             self._dur_ratio = 0
             self._durbgc.a = 0
             self._durc.a = 0
+        q = meta.get("q")
+        self._qc.a = 1 if q else 0
+        if q:
+            self._qr.texture = self.sprites.tex.get("ev_q%d" % q)
         self._dur_layout()
         if slot:
             self.item = slot[0]

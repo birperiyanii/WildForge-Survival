@@ -262,7 +262,7 @@ class EcologyMixin:
         """Gerçek dünya karşılığı olan bir biyoma ilk kez girildiğinde kısa bir not (kayıt başına bir kez)."""
         st = self.__dict__.setdefault("eco_seen", [])
         bid = getattr(self, "biome", None)
-        if not bid or bid in st:
+        if not bid or bid in st or getattr(self, "ever", None):     # Tarım ve Doğa: tek harita, bölge adları kendi yazar
             return
         st.append(bid)
         rw = REAL_WORLD.get(bid)

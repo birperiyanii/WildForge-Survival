@@ -175,6 +175,12 @@ FISH_EV = {
     "storm_blade": ("Fırtına Kılıcı", ("sea",), 3, (160, 260), ("summer",), None, "rain", 240, "Efsane. Yaz fırtınasında denizde."),
     "ember_cat": ("Kor Yayını", ("mine",), 3, (100, 170), None, None, None, 220, "Efsane. Madenin 4. katında."),
 }
+
+
+def where_fish(i):
+    return FISH_EV[i[5:]][8] if i.startswith("fish_") and i[5:] in FISH_EV else ""
+
+
 LEGEND = ("river_lord", "moon_carp", "storm_blade", "ember_cat")
 # ---------------------------------------------------------------------------------------- yaratıklar
 # kimlik: (ad, yapı ai, can, hız, koşu, yarıçap, hasar, görme, düşen, açıklama)
@@ -193,9 +199,9 @@ MOBS = {
     "ev_hopper": ("Yaprak Zıpzıpı", "prey", 3, 46, 130, 6, 0, 0, {"leaves": 2}, "Yalnız sonbaharda, yaprak öbeklerinde."),
 }
 JELLY = ("ev_jelly", "ev_jelly_ice", "ev_jelly_fire", "ev_jelly_gold", "ev_queen")
-MINE_MOBS = {1: (("ev_jelly", 3), ("ev_flit", 1.4)), 2: (("ev_jelly", 2.4), ("ev_flit", 2), ("ev_shell", .8)),
-             3: (("ev_jelly_ice", 3), ("ev_shell", 1.4), ("ev_flit", 1)), 4: (("ev_jelly_fire", 3), ("ev_shell", 1.2), ("ev_flit", 1)),
-             5: (("ev_shade", 3), ("ev_jelly_fire", 1.4), ("ev_shell", 1.4))}
+MINE_MOBS = {1: (("ev_jelly", 3), ("ev_flit", 1.4)), 2: (("ev_jelly", 2.4), ("ev_flit", 2), ("ev_shell", .3)),
+             3: (("ev_jelly_ice", 3), ("ev_shell", .4), ("ev_flit", 1)), 4: (("ev_jelly_fire", 3), ("ev_shell", .4), ("ev_flit", 1)),
+             5: (("ev_shade", 3), ("ev_jelly_fire", 1.4), ("ev_shell", .5))}
 # ---------------------------------------------------------------------------------------- ustalıklar
 SKILLS = {
     "farm": ("Tarım", "item:wheat", (("Bol Hasat", "Hasatta %20 ihtimalle bir ürün fazla"), ("Seçkin Tohum", "Kaliteli ürün şansı +%15")),

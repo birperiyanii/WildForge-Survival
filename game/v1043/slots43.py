@@ -2,12 +2,15 @@
 
 Bütün pencereler aynı kuralları kullanır: boş yuvaya taşı, aynı eşyayla birleştir, farklı eşyayla yer değiştir."""
 
+import copy
+
+from ..inventory import kind_of, like
 from ..items import ITEMS, stack_size
 from ..net.sync43 import command
 
 
 def plain(s):
-    return len(s) < 3
+    return kind_of(s) is not None
 
 
 def move(a, i, b, j, n=None):
@@ -22,9 +25,9 @@ def move(a, i, b, j, n=None):
         if n >= s[1]:
             b.slots[j], a.slots[i] = s, None
         else:
-            b.slots[j] = [s[0], n]
+            b.slots[j] = [s[0], n] + copy.deepcopy(s[2:])
             s[1] -= n
-    elif t[0] == s[0] and plain(s) and plain(t) and t[1] < stack_size(s[0]):
+    elif like(s, t) and t[1] < stack_size(s[0]):
         k = min(stack_size(s[0]) - t[1], n)
         t[1] += k
         s[1] -= k
@@ -49,7 +52,7 @@ def part(inv, i, n, first=0):
     order = [j for j in range(first, inv.size)] + list(range(0, first))
     for j in order:
         if inv.slots[j] is None:
-            inv.slots[j] = [s[0], n]
+            inv.slots[j] = [s[0], n] + copy.deepcopy(s[2:])
             s[1] -= n
             inv._changed()
             return j
@@ -64,7 +67,7 @@ def gather(inv, i):
     st, got = stack_size(s[0]), 0
     for j in range(inv.size - 1, -1, -1):
         t = inv.slots[j]
-        if j == i or not t or t[0] != s[0] or not plain(t) or s[1] >= st:
+        if j == i or not t or not like(s, t) or s[1] >= st:
             continue
         k = min(st - s[1], t[1])
         s[1] += k

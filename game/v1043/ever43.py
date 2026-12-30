@@ -365,6 +365,16 @@ def buy_animal(g, kind):
     return "%s çiftliğe geldi: %s." % (nm, a["n"])
 
 
+def live_of(g, a):
+    """Dünyadaki hayvanın çiftlik kaydı."""
+    i = getattr(a, "ev", None)
+    return by_id(g, i) if i is not None and getattr(g, "ever", None) else None
+
+
+def product(d):
+    return D.LIVE[d["k"]][3]
+
+
 def by_id(g, i):
     return next((a for a in g.ever["an"] if a["i"] == i), None)
 
@@ -1422,6 +1432,10 @@ def tick(g, dt):
     if st["day"] != g.day:
         new_day(g)
     sync_live(g)
+    if not g.depth and not g.is_night():                    # yırtıcılar gündüz ortada dolaşmaz
+        for a in g.animals.animals:
+            if a.ev is None and not a.pet and a.spec["ai"] in ("predator", "hunter"):
+                a.alive = False
     if g.depth > st["deep"]:
         st["deep"] = g.depth
         check(g)

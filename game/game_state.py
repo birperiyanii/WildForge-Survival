@@ -250,6 +250,9 @@ class Game(ActorMixin, CombatV110, CombatMixin, BossMixin, UndergroundMixin, Pet
         return 0.82
 
     def biome_name(self):
+        if getattr(self, "ever", None):                     # 1.0.0.4.3 Tarım ve Doğa: haritanın kendi yerleri
+            from .v1043.ever_map import place_name
+            return place_name(self)
         return BIOMES[self.biome]["name"]
 
     @property
@@ -2252,7 +2255,9 @@ class Game(ActorMixin, CombatV110, CombatMixin, BossMixin, UndergroundMixin, Pet
     def update_journal(self):
         p = self.player
         b = self.world.biome_at(int(p.x // TILE), int(p.y // TILE))
-        if BIOMES[b]["special"]:
+        if getattr(self, "ever", None):                     # 1.0.0.4.3 Tarım ve Doğa: bölgenin kendi adı
+            self._journal_mark("biomes", b, "Yeni yer keşfedildi: %s" % self.biome_name())
+        elif BIOMES[b]["special"]:
             if self._journal_mark("biomes", b, "Nadir bölge keşfedildi: %s" % BIOMES[b]["name"]):
                 self.msg("Nadir bir bölge buldun: %s!" % BIOMES[b]["name"], 4)
                 self.sound("craft")

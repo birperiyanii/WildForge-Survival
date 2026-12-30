@@ -133,8 +133,8 @@ def pg_animal(g, arg, sel):
          p("Ürünü %s, %s." % (nm(q[3]), "her gün" if q[4] == 1 else "%d günde bir" % q[4])),
          btns(b("Okşa", "heart", "pet", a["i"], k="green"), b("Topla", "hand", "take", a["i"]), b("Temizle", "sparkle", "brush", a["i"])),
          btns(b("İlaç ver", "herb", "heal", a["i"]), b("Yavrulat", "paw", "breed", a["i"]), b("Adını değiştir", "book", "ask", "name", "%s için yeni ad" % a["n"], a["n"])),
-         btns(b("Sat: %d Sikke" % sell_live_price(a), "coin", "sell", a["i"], k="red") if sel != "sat" else
-              b("Evet, %s satılsın" % a["n"], "coin", "sell2", a["i"], k="red"))]
+         btns(b("Sat: %d Sikke" % sell_live_price(a), "coin", "sel", "sat", k="red") if sel != "sat" else
+              b("Evet, %s satılsın" % a["n"], "coin", "sell", a["i"], k="red"))]
     g._ev_name = a["i"]
     return a["n"], r
 
@@ -213,7 +213,7 @@ def pg_museum(g, arg, sel):
             elif g.inventory.count(i):
                 r.append(row("%s\n%s" % (nm(i), ITEMS[i].get("desc", "")), "item:" + i, [b("Bağışla", "hand", "donate", i, k="green")]))
             else:
-                r.append(row("[color=b0a898]?  %s[/color]" % ITEMS[i].get("desc", ""), None))
+                r.append(row("[color=b0a898]?  %s[/color]" % (P.MUS_HINT.get(i) or D.where_fish(i)), None))
     return "Derebahçe Müzesi", r
 
 
@@ -499,9 +499,6 @@ def _name(g, s):
 @_a("sell")
 def _sell(g, i):
     a = E.by_id(g, i)
-    if a["b"] >= 0 and g.__dict__.get("_ev_sell") != (i, g.day):
-        g._ev_sell = (i, g.day)
-        return "%s gerçekten satılsın mı? Onaylamak için Sat'a yeniden bas." % a["n"]
     c = sell_live_price(a)
     g.ever["an"].remove(a)
     E.earn(g, c)

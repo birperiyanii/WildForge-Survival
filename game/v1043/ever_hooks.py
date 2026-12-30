@@ -93,6 +93,9 @@ def register():
     EQ._reg_recipe("ev_vet", "ev_vet", {"ev_drop": 2, "healing_herb": 1}, "cooking_pot", 2.0)
     for k in E.DECOR:
         W.OBJ_SPECS.setdefault(k, {"hp": 3, "block": k != "ev_d_garland"})
+        if k == "ev_d_lamp":
+            W.OBJ_SPECS[k]["light"] = 150
+            W.GLOW_KINDS.add(k)
         W.STRUCTURES.add(k)
     for k in STATIC:
         W.OBJ_SPECS.setdefault(k, {"hp": 999, "block": True})
@@ -609,7 +612,7 @@ def install(Game):
         if g.depth:
             if air:
                 return []
-            return list(D.MINE_MOBS[min(5, g.depth)]) + [("ev_jelly_gold", .07)]
+            return [q for q in D.MINE_MOBS[min(5, g.depth)] if q[0] != "ev_shell" or self.count("ev_shell") < 2] + [("ev_jelly_gold", .07)]
         out = [(k, w) for k, w in _wt(self, biome, air) if k not in DAY_OUT and SPECS[k]["ai"] not in ("predator", "defensive", "hunter")]
         h, n = g.time * 24, g.is_night()
         ext = []

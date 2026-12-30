@@ -97,9 +97,11 @@ def inside(p, x, y):
 
 
 class Rock:
-    def __init__(self, m, s=1.0):
-        self.m, self.s = m, s
-        self.w, self.h = round(W * s), round(H * s)
+    def __init__(self, m, size):
+        """size: bugünkü Büyük Kaya'nın ölçüsü (çerçeve dâhil); kaya bunu tam doldurur."""
+        self.m = m
+        self.w, self.h = size[0] - 2, size[1] - 2
+        self.sx, self.sy = self.w / 32.0, self.h / 27.0
         self.px, self.own = {}, {}          # (x, y): renk / kütle no
         self.r = random.Random(sum(map(ord, m)) * 7)
         self.tiles = [tile(m, i + 1) for i in range(4)]
@@ -113,7 +115,7 @@ class Rock:
     def paint(self, test, k, light, skew=0.0):
         for y in range(self.h):
             for x in range(self.w):
-                X, Y = (x + 0.5) / self.s, (y + 0.5) / self.s
+                X, Y = 1 + (x + 0.5) / self.sx, (y + 0.5) / self.sy
                 if test(X, Y):
                     self.put(x, y, k, light(X, Y), k * 5, int(k * 3 + X * skew))
 
@@ -150,7 +152,7 @@ class Rock:
 
     # ---- taşa özgü işaretler
     def dot(self, x, y, c, f=False):
-        q = (int(x * self.s), int(y * self.s))
+        q = (int((x - 1) * self.sx), int(y * self.sy))
         if q in self.px:
             self.px[q] = c
 
@@ -168,7 +170,7 @@ class Rock:
                 if (i in (0, w - 1) and j in (0, h - 1)) if not sharp else (i + j < 2 or i - j > w - 2 or (i + j > w + h - 4 and i > j)):
                     continue
                 cells.add((cx + i, cy + j))
-        cells = {(int(x * self.s), int(y * self.s)) for x, y in cells}
+        cells = {(int((x - 1) * self.sx), int(y * self.sy)) for x, y in cells}
         if not cells <= set(self.px):
             return False
         for x, y in cells:
@@ -282,8 +284,8 @@ def marks(k, m):
                 k.dot(x + a, y + b, (c, int(c * .92), int(c * .88)))
 
 
-def make(m, s=1.0):
-    k = Rock(m, s)
+def make(m, size=(30, 22)):
+    k = Rock(m, size)
     if m in DOME:
         k.masses(DOME[m], 0.03)
     elif m in LUMP:
@@ -327,7 +329,7 @@ def main():
     for m in kinds():
         a = make(m)
         a.save(os.path.join(YT, fname(m) + ".png"))
-        make(m, 0.88).save(os.path.join(SPR, fname(m) + ".png"))
+        make(m, (26, 20)).save(os.path.join(SPR, fname(m) + ".png"))
         ims.append((m, a))
     if len(sys.argv) > 1:
         S = 5

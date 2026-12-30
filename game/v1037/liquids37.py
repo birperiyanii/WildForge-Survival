@@ -79,6 +79,10 @@ def group_name(grp):
     if grp in MIXES:
         a, b = MIXES[grp]
         return "%s-%s" % (COLOR_NAME[a], COLOR_NAME[b])
+    if grp not in COLOR_NAME:
+        from ..v1043.dyes43 import DYES
+        if grp in DYES:
+            return DYES[grp][0]
     return COLOR_NAME.get(grp, grp)
 
 
@@ -159,12 +163,7 @@ def register():
         POTIONS[pid].update({"needs": dict(needs), "rid": "lq_potion_" + grp})
         from ..recipes import RECIPE_BY_ID
         RECIPE_BY_ID["lq_potion_" + grp]["back"] = {"bucket": 1}
-        did = "dye_" + grp
-        _reg_item(did, {"name": "%s Boya" % group_name(grp), "cat": "tool", "stack": 20, "use": "dye", "dye": grp,
-                        "value": 6, "desc": "Öndeki yapıyı boyar. Önünde yapı yoksa boyama penceresi açılır: "
-                                            "çantandaki eşyayı ya da giydiğin kıyafeti bu renge boyarsın."})
-        _reg_recipe("lq_dye_" + grp, did, {"bucket_" + grp: 1}, "loom", 4.0, n=4)
-        RECIPE_BY_ID["lq_dye_" + grp]["back"] = {"bucket": 1}
+        # boyalar 1.0.0.4.3'ten beri sıvıdan değil Boya Kazanı'nda yapılır (v1043/dyes43.py)
     # --- gölet bitkileri
     from ..nature import NATURE
     for grp, (iid, nm, kind, _src, _col) in PLANT_INFO.items():

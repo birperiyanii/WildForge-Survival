@@ -19,7 +19,7 @@ CAVES = {1: ("root_cave", "underground_garden"), 2: ("coal_seams", "stalactite_f
 VEINS = {1: (("coal", 0.5), ("copper_ore", 0.5)), 2: (("iron_ore", 0.9),), 3: (("gold_ore", 0.6),), 4: (("diamond", 0.36),),
          5: (("starstone", 0.26),)}
 ORES6 = ("coal", "copper_ore", "iron_ore", "gold_ore", "diamond", "starstone")
-STATIONS6 = ("workbench", "carpenter", "cooking_pot", "oven", "anvil", "kitchen_bench")
+STATIONS6 = ("workbench", "carpenter", "cooking_pot", "oven", "anvil", "kitchen_bench", "dye_vat")
 MAP = {"stonecutter": "workbench", "loom": "workbench", "mechanic": "workbench", "stove": "cooking_pot", "ember_grill": "cooking_pot",
        "water_filter43": "cooking_pot", "furnace": "oven", "weapon_bench": "anvil", "armor_bench": "anvil", "leather_bench": "anvil",
        "jewelry": "anvil", "alchemy": "kitchen_bench", "drying_rack": "kitchen_bench", "smoker": "kitchen_bench",
@@ -118,7 +118,7 @@ def forbidden():
     have = natural()
     ban = {o for o in ORES if o not in ORES6 and o != "obsidian"} | {"raw_" + g for g in ("amethyst", "emerald", "ruby", "sapphire")}
     ban |= {"crystal_shard", "refined_crystal", "tin_ore"} | set(PLANT.values())
-    ban |= {i for i in ITEMS if i.startswith(("bucket_", "potion_", "dye_")) and i != "bucket_water" and
+    ban |= {i for i in ITEMS if i.startswith(("bucket_", "potion_")) and i != "bucket_water" and
             i.split("_", 1)[1].split("_")[0] in ("mana", "energy", "satiety", "shadow", "vital", "mix")}
     ban |= {i for i, v in ITEMS.items() if magic_item(v) or "mana" in i.split("_") or v.get("rune")}
     ban |= {i for i in ITEMS if i in VEH or ITEMS[i].get("place") in VEH}

@@ -246,10 +246,23 @@ def install(Game):
             ids = self.lit43 = [o["id"] for o in self.objects.values()
                                 if base_mat((o.get("data") or {}).get("wood")) in LIT]
             self._lit43_n = self.next_id
-        for oid in ids:
-            o = self.objects.get(oid)
-            if o is not None:
-                yield (o["tx"] + 0.5) * TILE, (o["ty"] + 0.5) * TILE, LIT.get(base_mat((o.get("data") or {}).get("wood")), 130.0)
+            self._lit43_g = None
+        if self.__dict__.get("_lit43_g") is None:      # yan yana parlayan parçalar tek ışık sayılır (ışık sınırı dolmasın)
+            grp = {}
+            for oid in ids:
+                o = self.objects.get(oid)
+                if o is not None:
+                    m = base_mat((o.get("data") or {}).get("wood"))
+                    if m in LIT:
+                        grp.setdefault((m, o["tx"] // 3, o["ty"] // 3), []).append((o["tx"] + 0.5, o["ty"] + 0.5))
+            out = []
+            for (m, _a, _b), ps in grp.items():
+                cx, cy = sum(q[0] for q in ps) / len(ps), sum(q[1] for q in ps) / len(ps)
+                far = max(((q[0] - cx) ** 2 + (q[1] - cy) ** 2) ** 0.5 for q in ps)
+                out.append((cx * TILE, cy * TILE, LIT[m] + far * TILE))
+            self._lit43_g = (len(ids), out)
+        for q in self._lit43_g[1]:
+            yield q
     World.light_sources = light_sources
     _confirm = Game.build_confirm
 
@@ -257,6 +270,7 @@ def install(Game):
         r = _confirm(self)
         if r:
             self.world.__dict__.pop("lit43", None)
+            self.world.__dict__.pop("_lit43_g", None)
         return r
     Game.build_confirm = build_confirm
     _io = Game._interact_object

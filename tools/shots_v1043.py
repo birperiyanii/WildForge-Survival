@@ -964,7 +964,7 @@ def _tas31(s):
         from game.biomes import GRASS
         g = gs.game
         w = g.world
-        g.time = 0.5
+        g.time = float(os.environ.get("WF_TIME", "0.5"))
         px, py = int(g.player.x // 32), int(g.player.y // 32)
         for y in range(py - 16, py + 17):
             for x in range(px - 22, px + 23):
@@ -978,7 +978,7 @@ def _tas31(s):
             o = w.place(k, px + x, py + y, rot)
             o["data"]["wood"] = m
         from game.v1043.blocks_data import STONES31
-        ms = list(STONES31)[int(os.environ.get("WF_PART", "0")) * 6:][:6]
+        ms = (os.environ["WF_MATS"].split(",") if os.environ.get("WF_MATS") else list(STONES31))[int(os.environ.get("WF_PART", "0")) * 6:][:6]
         for n, m in enumerate(ms):
             x0, y0 = -9 + (n % 3) * 6, 1 - (n // 3) * 6
             for x in range(4):
@@ -1015,7 +1015,7 @@ def _tas31(s):
                     q._draw_player = lambda *_a, **_k: None
         g.player.x, g.player.y = (px + .4) * 32, (py - .41) * 32
     n = int(os.environ.get("WF_PART", "0"))
-    yield ("tas31_%d" % n, b, 2.0)
+    yield ("%s_%d" % (os.environ.get("WF_TAG", "tas31"), n), b, 2.0)
 
 
 @scene("yatak")
@@ -1699,6 +1699,115 @@ def _modlar(s):
         g = Game.from_save(d)
         print("TARIF", any(r.get("mod") for r in g.recipes), g.inventory.count(mid + ":ates_meyvesi"), g.mod_fauna)
     yield (None, off, .5)
+
+
+@scene("yiginlar")
+def _yiginlar(s):
+    """13 kaynak küçük/büyük yan yana; elle ve kürekle toplama denemesi."""
+    gs = s.game_screen
+    yield (None, lambda: (s.set_setting("ui_theme37", "liquid"), s.world("infinite", seed=12345)), 2.0)
+
+    def a():
+        from game.v1043 import piles43 as P
+        g = gs.game
+        w = g.world
+        clear(g, 12)
+        g.time = 0.5
+        g.animals.animals[:] = []
+        px, py = int(g.player.x // 32), int(g.player.y // 32)
+        for i, k in enumerate(P.PILES):
+            w.place("pile_" + k, px - 9 + (i % 7) * 3, py + 3 - (i // 7) * 6)
+            w.place("pile_%s_big" % k, px - 8 + (i % 7) * 3, py + 3 - (i // 7) * 6)
+
+        def hit(kind, item, n):
+            o = w.place(kind, px + 1, py)
+            g.player.x, g.player.y, g.player.facing = (px + .5) * 32, (py + .5) * 32, (1, 0)
+            g.inventory.slots[0] = [item, 1, 100] if item else None
+            g.hotbar_index = 0
+            w.drops[:] = []
+            c = 0
+            while w.obj_at(px + 1, py) is not None and c < 20:
+                g.player.action_cd = 0
+                g._interact_object(o)
+                c += 1
+            print("DBG", kind, item, "vuruş", c, [(d["item"], d["n"] if "n" in d else d.get("count")) for d in w.drops])
+            w.drops[:] = []
+        from game.items import ITEMS
+        for kind, item in (("pile_dirt", None), ("pile_dirt", "shovel"), ("pile_dirt_big", None), ("pile_dirt_big", "shovel"),
+                           ("pile_ice", None), ("pile_ice_big", "stone_pickaxe" if "stone_pickaxe" in ITEMS else "iron_pickaxe"),
+                           ("pile_resin_big", "stone_axe" if "stone_axe" in ITEMS else "iron_axe"), ("pile_wild_hive_big", None)):
+            hit(kind, item, 1)
+        if w.obj_at(px + 1, py):
+            w.remove_object(w.obj_at(px + 1, py))
+    yield ("yiginlar", a, 1.0)
+
+
+@scene("boya")
+def _boya(s):
+    """16 boya: Yün Blok, duvar, yatak; giyilen kıyafet; Boya Kazanı'nın penceresi."""
+    gs = s.game_screen
+    yield (None, lambda: (s.set_setting("ui_theme37", "liquid"), s.world("infinite", seed=12345)), 2.0)
+    from game.v1043.dyes43 import DYES
+    from game.items import ITEMS
+
+    def a():
+        g = gs.game
+        w = g.world
+        clear(g, 14)
+        from game.biomes import GRASS
+        g.time = 0.5
+        g.animals.animals[:] = []
+        px, py = int(g.player.x // 32), int(g.player.y // 32)
+        for y in range(py - 12, py + 13):
+            for x in range(px - 16, px + 17):
+                w.set_tile(x, y, GRASS)
+        for i, k in enumerate(DYES):
+            x, y = px - 8 + (i % 8) * 2, py + 4 - (i // 8) * 5
+            for kind, dy, m in (("block_wall", 0, "blk_wool"), ("wood_wall", -1, "wood"), ("bed", -2, "wood")):
+                o = w.place(kind, x, y + dy)
+                o["data"]["dye"] = k
+                if m != "wood":
+                    o["data"]["wood"] = m
+        w.place("dye_vat", px + 8, py)
+        _hide(gs)
+        g.player.x, g.player.y = (px + .5) * 32, (py + 9.5) * 32
+        g.player.x, g.player.y = (px + .5) * 32, (py + .6) * 32
+    yield ("boya_dunya", a, 1.5)
+    for k in DYES:
+        def b(k=k):
+            g = gs.game
+            for sl, it in (("chest", "leather_chest"), ("legs", "leather_pants"), ("pants", "leather_pants")):
+                if it in ITEMS and sl in g.equipment:
+                    g.equipment[sl] = [it, 1, 100, {"dye": k}]
+            g.player.facing = (0, -1)
+        yield ("boyagiy_" + k, b, .35)
+
+    def c():
+        g = gs.game
+        for o in list(g.world.objects.values()):
+            if o["kind"] == "dye_vat":
+                g.player.x, g.player.y = (o["tx"] - .6) * 32, (o["ty"] + .5) * 32
+                g._interact_object(o)
+        for i, (it, n) in enumerate((("poppy", 5), ("buttercup", 3), ("cornflower", 2), ("moss", 4), ("berry", 6), ("coal", 8), ("bone", 3),
+                                     ("dirt", 9), ("dye_red", 4), ("dye_white", 4))):
+            g.inventory.slots[i] = [it, n]
+        g.inventory._changed()
+    yield ("boya_pencere", c, 1.5)
+
+
+def _hide(gs):
+    from ui.renderer import WorldView
+
+    def hide(q):
+        for ch in q.children:
+            if isinstance(ch, WorldView):
+                continue
+            if any(isinstance(z, WorldView) for z in ch.walk(restrict=True)):
+                hide(ch)
+            else:
+                ch.opacity = 0
+    hide(gs)
+    gs.game.messages[:] = []
 
 
 @scene("koylu")

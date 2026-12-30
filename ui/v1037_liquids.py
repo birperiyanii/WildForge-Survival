@@ -16,6 +16,10 @@ _DONE = []
 def dye_rgb(grp):
     """Boya rengi (0..1). Karışımlar iki rengin ortası."""
     from game import liquids as L
+    from game.v1043.dyes43 import rgb
+    n = rgb(grp)
+    if n is not None:                                # 1.0.0.4.3 boyaları
+        return n
     c = L.LIQUIDS.get(grp, {}).get("color")
     if c is None:
         return None

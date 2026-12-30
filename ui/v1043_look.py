@@ -63,7 +63,7 @@ def worn(g):
         k = hd[0]
         if has_layer(k):
             top = 5 if ITEMS.get(k, {}).get("set_key") == "leather" else 10
-        elif ITEMS.get(k, {}).get("material", "leather") in OV_HEAD:
+        elif k != "miner_lantern" and ITEMS.get(k, {}).get("material", "leather") in OV_HEAD:
             top = 5
     return top, bool(eq.get("chest")), bool(eq.get("legs") and has_layer(eq["legs"][0]))
 

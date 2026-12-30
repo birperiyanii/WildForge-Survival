@@ -1353,6 +1353,10 @@ class WorldView(Widget):
         from .v1040_gear import anim_of, draw_attack, armor_layer
         an24 = anim_of(g, remote)                       # 1.0.0.4: diyar silahının kendi saldırı animasyonu
         tool_tex = self.sprites.icons.get(it) if held and an24 is None else None
+        if it == "endless_lantern" and not remote:      # 1.0.0.4.4: gündüz açıkta sönük durur
+            from game.v1044.lights44 import lit as _lit44
+            if not _lit44(g, it):
+                tool_tex = self.sprites.icons.get("endless_lantern_off") or tool_tex
         if not remote and getattr(g, "g24", None) and g.g24["stealth"] > 0:
             rgba = (rgba[0], rgba[1], rgba[2], 0.42)    # gizlenen oyuncu saydam
         if remote and p.hidden:
@@ -1401,6 +1405,13 @@ class WorldView(Widget):
         by24 = p.y - p.radius - 2 + lift24
         for slot, lift in (("legs", 0), ("chest", 0), ("head", 0)) if show_armor else ():
             it2 = eq.get(slot)
+            if it2 and it2[0] == "miner_lantern":           # 1.0.0.4.4: başa takılan fener, saç açıkta kalır
+                on44 = 0
+                if not remote:
+                    from game.v1044.lights44 import head_on
+                    on44 = int(head_on(g))
+                self._put(pool, self.sprites.tex["ov_lamp_%s_%d" % (p.dir, on44)], p.x, by24, rgba)
+                continue
             if it2 and armor_layer(self, pool, slot, it2, p, f, rgba, p.x, by24):
                 continue
             if it2:

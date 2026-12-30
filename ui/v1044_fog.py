@@ -1,11 +1,13 @@
 """1.0.0.4.4 görünür sis (kullanıcı 30 Aralık 2026: "Sis var ama var olduğu görünmüyor sadece görüşü kısıtlıyor").
 
 Yoğun Sis bölgesi, sisli hava ve sisli biyomlarda ekran kararmaz: oyuncunun çevresi açık kalır, uzak beyaz pusla örtülür,
-üstünden ağır ağır sis öbekleri geçer. Fener ya da Görüş İksiri açık alanı büyütür."""
+üstünden ağır ağır sis öbekleri geçer. Meşale ve Sonsuz Fener açık alanı belli bir kareye kadar büyütür, Görüş İksiri
+sisi kaldırır."""
 
 import math
 
 _TEX = {}
+MID = 0.35                    # halkada sisin yarıya indiği yer (yarıçapın oranı): açık alanın sınırı
 
 
 def _ring(n=224, steps=14):
@@ -32,22 +34,22 @@ def _ring(n=224, steps=14):
 
 
 def level(g, biome_fog=0.0):
-    """(yoğunluk 0..1, açık alan çarpanı)."""
+    """(yoğunluk 0..1, açık alan: kare sayısı; 0 = ekrana göre)."""
     if getattr(g, "depth", 0):
-        return 0.0, 1.0
+        return 0.0, 0.0
     f = g.fog_level() if hasattr(g, "fog_level") else 0.0
     s = 0.0
     wid = g.weather_id() if hasattr(g, "weather_id") else None
     if wid == "fog":
         s = 0.45 + f
     s = max(s, 0.22 * min(1.0, biome_fog))
-    r = 1.15
+    r = 0.0
     try:
-        clear = g._fog_cleared()
+        from game.v1044.lights44 import fog_tiles
         if g.zone39() == "fog":
-            s, r = (0.62, 1.5) if clear else (1.0, 0.92)
-        elif clear:
-            r = 1.5
+            s, r = 1.0, fog_tiles(g)                 # Meşale ve Sonsuz Fener çevreyi belli bir kareye kadar açar
+        if g._fog_cleared():
+            s *= 0.12                                # Görüş İksiri: sis neredeyse kalkar
     except Exception:
         pass
     return min(1.0, s), r
@@ -55,8 +57,11 @@ def level(g, biome_fog=0.0):
 
 def draw(v, g, rp, W, H, t, biome_fog):
     """v: WorldView, rp: ekran havuzu."""
-    st = v.__dict__.setdefault("_fog44", [0.0, 1.15])
+    p, z = g.player, v.zoom
+    st = v.__dict__.setdefault("_fog44", [0.0, 0.0])
     s, r = level(g, biome_fog)
+    r = r or 0.46 * max(W, H) / (32.0 * z)          # sisli hava: ekranın kenarları
+    st[1] = st[1] or r
     k = 1.0 - math.exp(-v.__dict__.get("_fx_last_dt", 1 / 60.0) / 1.6)
     st[0] += (s - st[0]) * k
     st[1] += (r - st[1]) * k
@@ -69,9 +74,8 @@ def draw(v, g, rp, W, H, t, biome_fog):
     except Exception:
         pass
     col = (0.86 * night, 0.9 * night, 0.93 * night)
-    p, z = g.player, v.zoom
     px, py = (p.x - v.cam_x) * z, (p.y - v.cam_y) * z
-    m = 2.3 * max(W, H) * r
+    m = 2 * r * 32.0 * z / MID
     puff = getattr(v.sprites, "puff_steps", None) or v.sprites.puff
     n = 6 if v.quality == "low" else 11
     for i in range(n):                                          # dünyaya bağlı öbekler: yürüyünce yanından geçersin
@@ -81,4 +85,11 @@ def draw(v, g, rp, W, H, t, biome_fog):
         x = (fx * span + t * (9 + 7 * sp) - v.cam_x * z * 0.8) % span - size
         y = (fy * (H + size * .5) - v.cam_y * z * 0.8 + math.sin(t * 0.08 + i) * 14) % (H + size * .5) - size * 0.4
         rp.draw(puff, x, y, size, size * 0.5, (col[0], col[1], col[2], 0.2 * s))
-    rp.draw(_ring(), px - m / 2.0, py - m / 2.0, m, m, (col[0], col[1], col[2], min(0.93, 0.93 * s)))
+    c = (col[0], col[1], col[2], min(0.93, 0.93 * s))
+    x0, y0 = px - m / 2.0, py - m / 2.0
+    rp.draw(_ring(), x0, y0, m, m, c)
+    wh = v.sprites.white
+    for x, y, w, h in ((0, 0, x0, H), (x0 + m, 0, W - x0 - m, H), (max(0, x0), 0, min(W, x0 + m) - max(0, x0), y0),
+                       (max(0, x0), y0 + m, min(W, x0 + m) - max(0, x0), H - y0 - m)):      # halkanın dışında kalan kenarlar
+        if w > 0 and h > 0:
+            rp.draw(wh, x, y, w, h, c)

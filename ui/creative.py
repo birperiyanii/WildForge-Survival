@@ -115,7 +115,7 @@ def entry_texture(sprites, kind, icon):
 
 
 TAB_ICONS = {"inv": "bag", "tools": "hammer", "time": "sun2", "life": "paw", "gen": "dove"}
-CAT_ICONS = {"blocks": "cube", "build": "house", "furniture": "bed", "tools": "pickaxe", "weapons": "sword",
+CAT_ICONS = {"blocks": "cube", "build": "house", "furniture": "chair", "tools": "pickaxe", "weapons": "sword",
              "armor": "helmet", "resources": "leaf", "minerals": "relic", "plants": "sprout", "farm": "seeds",
              "food": "apple", "potions": "urn", "vehicles": "wave", "special": "sparkle", "creatures": "rabbit",
              "mounts": "saddle", "npcs": "person", "nature": "pine", "structures": "flag"}

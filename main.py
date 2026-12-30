@@ -1123,6 +1123,12 @@ class GameScreen(Screen):
             self.toggle_build(True)
             self.build_bar.pick43(arg)
             return
+        if kind == "mat44":                                   # 1.0.0.4.4: eldeki blok (Cam Blok, Mermer...) inşa çubuğunda konur
+            from game.v1039.blocks import BLOCK
+            self.toggle_build(True)
+            self.build_bar.pick43(BLOCK)
+            g.build_set_mat(arg)
+            return
         from ui.v1037 import ui_request as _ui1037          # v1.0.0.3.7 yerleşim / topluluk pencereleri
         if _ui1037(self, kind, arg):
             return

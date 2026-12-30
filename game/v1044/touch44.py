@@ -16,6 +16,12 @@ SITE = {"kazan43": ("Ye", "food"), "kamp43": ("Aç", "chest"), "erzak43": ("Ara"
 WATER_NEED = {"water_tap", "sprinkler43", "v_well", "well", "water_trough", "dye_vat"}
 
 
+def block_item(it):
+    """Yapı bloğu malzemesi (Cam Blok, Bakır Plaka, Mermer...): eldeyken inşa çubuğunda blok olarak konur."""
+    from ..v1037.materials import MATS
+    return bool(it) and it != "stone" and it in MATS
+
+
 def usable_front(g, o):
     """Önündeki nesnenin dokununca bir işi var mı (yalnız duvar, çit gibi duran parça değil)."""
     from ..world import STORAGE, STRUCTURES
@@ -52,7 +58,7 @@ def label(g):
     """(yazı, simge) ya da None: önündeki nesneye dokununca ne olacağı."""
     o = g.find_target_object()
     if o is None:
-        return None
+        return ("Yerleştir", "cube") if block_item(g.selected_item()) and g.context_action() == "use" else None
     from ..nature import NATURE
     from ..recipes import STATIONS
     from ..world import STORAGE
@@ -60,6 +66,8 @@ def label(g):
     tool = g._demolish_tool()
     ham = tool is not None and ITEMS[tool].get("sub") == "hammer"
     ctx = g.context_action()
+    if ctx == "use" and block_item(g.selected_item()):
+        return ("Yerleştir", "cube")
     if ctx in ("use", "attack"):
         return None
     if k.startswith("s42_"):
@@ -227,6 +235,11 @@ def install(Game):
 
     def context_action(self):
         c = _ca(self)
+        if c == "attack" and not self.dead and self.player is not None and block_item(self.selected_item()) and self.build is None and \
+                self.find_target_object() is None and not self.world.water_near(self.player.x, self.player.y, 40):
+            fx, fy = self.front_point(20)
+            if self.animals.nearest_to_point(fx, fy, 40) is None:
+                return "use"
         if c != "use" or self.dead or self.player is None:
             return c
         it = self.selected_item()
@@ -245,6 +258,16 @@ def install(Game):
             return "attack"
         return "interact" if o["kind"] in _structs() else "gather"
     Game.context_action = context_action
+
+    _us = Game.use_selected
+
+    def use_selected(self):
+        it = self.selected_item()
+        if block_item(it) and not getattr(self, "ghost", False) and not getattr(self, "is_guest_turn", False) and self.build is None:
+            self.ui_request = ("mat44", it)
+            return None
+        return _us(self)
+    Game.use_selected = use_selected
 
     _io = Game._interact_object
 

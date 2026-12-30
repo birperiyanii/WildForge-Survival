@@ -253,6 +253,6 @@ jobs:
           else
             gh release create "$TAG" /tmp/out/* --target "$GITHUB_SHA" \
               --title "Wildera Survival $VERSION" \
-              --notes "Android APK (arm64 ve x86_64). Test ve emülatör açılış kontrolü başarılıdır. Değişiklikler için CHANGELOG.md."
+              --notes "Android APK (arm64 ve x86_64). Test ve emülatör açılış kontrolü başarılıdır. Gerçek telefonda denenmedi: dosyadan mod seçme ve telefonlar arası çok oyunculu. Değişiklikler için CHANGELOG.md."
           fi
           echo "RELEASE_OK $TAG"

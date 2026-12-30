@@ -17,6 +17,8 @@ from game.biomes import (DEEP, WATER, SAND, GRASS, FOREST, ROCKY, MOUNTAIN, MEAD
                          CAVE_FLOOR, CAVE_WALL, DIRT_FLOOR, CRYSTAL_FLOOR, ANCIENT_FLOOR, ANCIENT_WALL, SECRET_WALL,
                          GAS_FLOOR, CRACKED, RUBBLE, DEEP_FLOOR, CAVE_WALLS, POISON, BASALT_PATH, CRATER_RIM)
 
+from . import packsheet
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SPRITE_DIR = os.path.join(ROOT, "assets", "sprites")
 PACK_ROOT = os.path.join(ROOT, "assets", "packs")
@@ -399,8 +401,30 @@ def build_chunk_texture(world, cx, cy):
     return tex
 
 
+def _sheet_tex(s, name):
+    """Tek dosyalı paketteki çizim (ui/packsheet.py). Dosyadan yüklenen dokuyla aynı yönde durur."""
+    w, h, data = s.rgba(name)
+    tex = Texture.create(size=(w, h), colorfmt="rgba")
+    tex.blit_buffer(data, colorfmt="rgba", bufferfmt="ubyte")
+    tex.flip_vertical()
+
+    def again(t):                              # ekran bağlamı yenilenince (Android) içerik yeniden yazılır
+        t.blit_buffer(s.rgba(name)[2], colorfmt="rgba", bufferfmt="ubyte")
+    tex.add_reload_observer(again)
+    return tex
+
+
 def _load(name):
-    tex = CoreImage(_path(name + ".png")).texture
+    tex = None
+    for d in _pack_chain():
+        if os.path.exists(os.path.join(d, name + ".png")):
+            break
+        s = packsheet.sheet(d)
+        if s and name in s.index:
+            tex = _sheet_tex(s, name)
+            break
+    if tex is None:
+        tex = CoreImage(_path(name + ".png")).texture
     tex.mag_filter = "nearest"
     tex.min_filter = "nearest"
     return tex
@@ -487,6 +511,9 @@ class Sprites:
         names = set(os.listdir(SPRITE_DIR))
         for d in _pack_chain():                            # v1.0.0.3.6: temel paketteki dosyalar da (efektler)
             names |= set(os.listdir(d))
+            s = packsheet.sheet(d)
+            if s:
+                names |= {n + ".png" for n in s.names()}
         for fn in sorted(names):
             if not fn.endswith(".png") or fn.startswith("ui_"):
                 continue
@@ -509,6 +536,10 @@ class Sprites:
                 if name in hd_names:
                     self.hd[id(tex)] = hd_names[name]
                     tex.min_filter = "linear"       # küçültülerek çizilir: kırpışmasın
+        for d in _pack_chain():
+            s = packsheet.sheet(d)
+            if s:
+                s.release()
         self.white = Texture.create(size=(1, 1))
         self.white.blit_buffer(b"\xff\xff\xff\xff", colorfmt="rgba", bufferfmt="ubyte")
         self.puff = _make_puff()                  # v1.0.0.3.6: yumuşak kenarlı bulut parçası (gaz, buhar)
@@ -522,8 +553,8 @@ class Sprites:
         for name in list(self.ui):
             self.ui[name] = _load_ui(name)
         for key in list(self.hud):
-            tp = _theme_file("hud_" + key) or _path("hud_%s.png" % key)
-            tex = CoreImage(tp).texture
+            tp = _theme_file("hud_" + key)
+            tex = CoreImage(tp).texture if tp else _load("hud_" + key)
             tex.mag_filter = tex.min_filter = "nearest"
             self.hud[key] = tex
 

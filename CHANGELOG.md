@@ -1,6 +1,6 @@
 # Değişiklik Günlüğü
 
-## 1.0.0.4.3 — Dişli ve Yol
+## 1.0.0.4.3.0 — Dişli ve Yol
 - **Yeni modlar:** Kolay Yolculuk (büyü, hastalık ve sıcaklık yok, eşyalar ölünce kalır) ile Tarım ve Doğa (kasaba, çiftlik,
   hayvanlar, festivaller; 2 kişiye kadar).
 - **Karakter:** Kadın / Erkek seçimi, 14 yeni saç, yeni üst ve alt giyim; köylüler biyom ve mesleğine göre giyinir.
@@ -15,6 +15,7 @@
 - **Ekipman ve büyü:** 7 madenden 98 parça, 66 büyü basma, 4 Mana İksiri; temel mana 200, Büyü Kabı ile 500.
 - **Arayüz:** yeni çanta, sürükle bırak, üst üste pencereler, 4x6 sandık, 6x4 Alet ve İhtiyaç, cam temalar, boss can barları.
 - **Modlar:** dosyadan mod yükleme, yapay zekâ ile mod yapma anlatımı.
+- **Küçülen paketler:** her doku paketi tek dosya; ilk açılışta telefona çıkarılan dosya sayısı 450 binden 18 bine indi.
 - **Düzeltmeler:** can yenilenmesi (açlık 5, su 3 bar), koşu 2 dakika, enerji 8 saniyede dolar, takılı kazma ve balta kırar.
 
 ## 1.0.0.4.2.0 — Kayıp Tapınaklar

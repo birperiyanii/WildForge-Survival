@@ -2523,6 +2523,19 @@ def _balcik2(s):
     yield (None, t, 1.0)
     yield ("balcik_gunluk", lambda: setattr(s.jp.sv, "scroll_y", 0), 1.0)
 
+@scene("paketler")
+def _paketler(s):
+    """1.0.0.4.3.0: tek dosyalı doku paketleri oyunda, açıkken değiştirilir."""
+    import time
+    gs = s.game_screen
+    yield (None, lambda: s.world("infinite", seed=12345), 2.0)
+    for pk in ("retro", "gercekci_64", "dogal_32", "bit8_8", "yenitarz"):
+        def f(pk=pk):
+            t = time.time()
+            s.set_setting("texture_pack", pk)
+            print("DBG", pk, "%.2f sn" % (time.time() - t), flush=True)
+        yield ("paket_" + pk, f, 4.0)
+
 
 if __name__ == "__main__":
     T.Shots().run()

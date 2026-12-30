@@ -3,7 +3,7 @@
 Adlar kullanıcı onaylı (2026-12-23). Sürümler her zaman tam numarayla yazılır. Henüz çıkmamış sürümlerde
 yalnız planlananlar kısaca yazar. VERSIONS: (numara, ad, tarih yazısı, [(başlık, metin), ...])."""
 
-RELEASED_UPTO = "1.0.0.4.3"
+RELEASED_UPTO = "1.0.0.4.3.0"
 
 VERSIONS = (
     ("0.0.1", "İlk Kıvılcım", (
@@ -145,7 +145,7 @@ VERSIONS = (
         "Her biri bir işe yarayan 20 benzersiz eşya.",
         "Sefer Modu: 7 sefer türü, 36 bölge, 4 zorluk, 10 rütbe, 36 antik eser; tek başına ya da 2 kişi.",
         "Karakter ekranında 25 kişilik, 16 başlangıç eşyası ve Kullanıcı Adı; dünya kurarken 20 oynanış ayarı.")),
-    ("1.0.0.4.3", "Dişli ve Yol", (
+    ("1.0.0.4.3.0", "Dişli ve Yol", (
         "Kolay Yolculuk ile Tarım ve Doğa modları; Karakter ekranında Kadın / Erkek, yeni saç ve kıyafetler.",
         "44 odun, 31 gerçek taş, 6 yeni ağaç ve 12 mantar ağacı; ağaçlar dört mevsimde değişir.",
         "Dünyadaki bütün yapıların blokları kırınca gelir ve üretilir; Köşe Duvar, Sıva Bloğu ve 16 boya.",

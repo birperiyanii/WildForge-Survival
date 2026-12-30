@@ -18,6 +18,11 @@ def _gen():
     return MA
 
 
+def _sheet(name):
+    from ui.packsheet import Sheet
+    return Sheet(os.path.join(PACKS, name))
+
+
 class Upscalers(unittest.TestCase):
     def test_scale_shapes_and_alpha(self):
         MA = _gen()
@@ -51,7 +56,7 @@ class GeneratedPacks(unittest.TestCase):
                 if name in ("klasik", "dogal"):
                     continue
                 d = os.path.join(PACKS, name)
-                have = set(os.listdir(d))
+                have = set(os.listdir(d)) | {n + ".png" for n in _sheet(name).names()}
                 self.assertEqual(need - have, set(), name)
                 if r in (8, 16):
                     self.assertTrue(os.path.exists(os.path.join(d, "tiles.bin")), name)
@@ -67,13 +72,13 @@ class GeneratedPacks(unittest.TestCase):
         from PIL import Image
         base = Image.open(os.path.join(SPR, "workbench.png")).size
         for r in (32, 48, 64):
-            sz = Image.open(os.path.join(PACKS, "cizgi_%d" % r, "workbench.png")).size
+            sz = _sheet("cizgi_%d" % r).rgba("workbench")[:2]
             self.assertEqual(sz, (base[0] * r // 16, base[1] * r // 16))
 
     def test_tint_layers_stay_gray(self):
-        from PIL import Image
         for pk in ("kiyamet", "gece", "bit8", "pastel", "retro"):
-            a = np.array(Image.open(os.path.join(PACKS, pk, "pc_body_down_0.png")).convert("RGBA")).astype(int)
+            w, h, d = _sheet(pk).rgba("pc_body_down_0")
+            a = np.frombuffer(d, np.uint8).reshape(h, w, 4).astype(int)
             m = a[..., 3] > 0
             self.assertTrue(np.all(np.abs(a[..., 0] - a[..., 1])[m] <= 2) and
                             np.all(np.abs(a[..., 1] - a[..., 2])[m] <= 2), pk)

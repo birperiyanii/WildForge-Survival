@@ -16,8 +16,9 @@ Scale2x/Scale3x kenar koruyan büyütme, boyalı tarzlarda yumuşak büyütme + 
 
 Arayüz temaları: assets/themes/<tema>/ui_*.png (çerçeveler, düğmeler, simgeler). Klasik = mevcut arayüz.
 
-Kullanım: python3 tools/make_appearance.py [--only tarz,...] [--res 8,16,...] [--no-ui]"""
+Kullanım: python3 tools/make_appearance.py [--only tarz,...] [--res 8,16,...] [--no-ui] [--jobs 4]"""
 import json
+import multiprocessing
 import os
 import shutil
 import sys
@@ -27,6 +28,8 @@ import numpy as np
 from PIL import Image
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "ui"))
+import packsheet                                     # noqa: E402  (Kivy gerektirmez)
 import make_style_packs as MSP                       # noqa: E402  (Gerçekçi / Retro / Çizgi Film işlevleri)
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -383,6 +386,39 @@ def pack_name(style, res):
     return style if res == 16 else "%s_%d" % (style, res)
 
 
+COLORS = {32: 160, 48: 128, 64: 96}                   # 1.0.0.4.3.0: yumuşak büyütmede çizim başına en çok renk
+
+
+def few_colors(b, n):
+    """Yumuşak büyütmenin binlerce ara tonunu n renge indirir (kanal başına ortalama fark 255'te 1-2, gözle görünmez;
+    paket dörtte birine iner). Renkler açıklığa göre sıralanır: sıra düzgün akar, daha iyi sıkışır."""
+    m = b[..., 3] > 0
+    if not m.any() or (b[..., 3][m] < 255).any():
+        return b                                       # yarı saydam çizim olduğu gibi kalır
+    im = Image.fromarray(b[m][None, :, :3].copy()).quantize(n, method=Image.Quantize.MEDIANCUT, kmeans=2, dither=0)
+    pal = np.array(im.getpalette()[:n * 3], np.uint8).reshape(-1, 3)
+    out = np.zeros_like(b)
+    out[m] = np.concatenate([pal[np.array(im)[0]], np.full((int(m.sum()), 1), 255, np.uint8)], 1)
+    return out
+
+
+def sheet_item(name, b, res=16):
+    b = np.ascontiguousarray(b, np.uint8)
+    h, w = b.shape[:2]
+    u, i = np.unique(b.reshape(-1, 4).view(np.uint32).ravel(), return_inverse=True)
+    if len(u) > 256 and res in COLORS:
+        b = np.ascontiguousarray(few_colors(b, COLORS[res]))
+        u, i = np.unique(b.reshape(-1, 4).view(np.uint32).ravel(), return_inverse=True)
+    if len(u) > 256:
+        return name, w, h, b"", b.tobytes()
+    c = u.astype(np.uint32).view(np.uint8).reshape(-1, 4).astype(int)
+    o = np.lexsort((c[:, 0] * 3 + c[:, 1] * 6 + c[:, 2], c[:, 3]))
+    inv = np.empty_like(o)
+    inv[o] = np.arange(len(o))
+    u, i = u[o], inv[i.ravel()]
+    return name, w, h, u.astype(np.uint32).tobytes(), i.astype(np.uint8).tobytes()
+
+
 def build_pack(style, res):
     name = pack_name(style, res)
     if name == "klasik" or (name == "dogal"):
@@ -391,13 +427,14 @@ def build_pack(style, res):
     if os.path.isdir(out_dir):
         shutil.rmtree(out_dir)
     os.makedirs(out_dir)
-    hd = {}
+    hd, items = {}, []
     for fn, path in sorted(sources(style).items()):
         a = np.array(Image.open(path).convert("RGBA"))
         b, k = render_sprite(a, fn[:-4], style, res)
-        Image.fromarray(b, "RGBA").save(os.path.join(out_dir, fn))
+        items.append(sheet_item(fn[:-4], b, res))
         if k > 1:
             hd.setdefault(k, []).append(fn[:-4])
+    packsheet.write(out_dir, items)                    # 1.0.0.4.3.0: bütün çizimler tek dosyada (doku.bin)
     for k, names in hd.items():
         with open(os.path.join(out_dir, "hd%d.txt" % k), "w") as f:
             f.write("\n".join(names) + "\n")
@@ -408,7 +445,7 @@ def build_pack(style, res):
     else:                                              # 32+: zemin 16×16 paketinden (base.txt)
         with open(os.path.join(out_dir, "base.txt"), "w") as f:
             f.write(pack_name(style, 16) + "\n")
-    return len(os.listdir(out_dir))
+    return len(items)
 
 
 # ================================================================ arayüz temaları
@@ -457,6 +494,7 @@ def main(argv):
     only = list(STYLES)
     res = list(RESOLUTIONS)
     ui = True
+    jobs = 1
     i = 0
     while i < len(argv):
         if argv[i] == "--only":
@@ -465,15 +503,28 @@ def main(argv):
         elif argv[i] == "--res":
             res = [int(x) for x in argv[i + 1].split(",")]
             i += 1
+        elif argv[i] == "--jobs":                      # tarzları aynı anda üret (CI)
+            jobs = int(argv[i + 1])
+            i += 1
         elif argv[i] == "--no-ui":
             ui = False
         i += 1
-    for st in only:
-        for r in res:
-            n = build_pack(st, r)
-            print("%-14s %s dosya" % (pack_name(st, r), n), flush=True)
-        if ui and st in UI_THEMES:
-            print("tema %-9s %d" % (st, build_theme(st)), flush=True)
+    work = [(st, r) for r in sorted(res, reverse=True) for st in only] + [(st, None) for st in only if ui and st in UI_THEMES]
+    if jobs > 1:
+        cv2.setNumThreads(1)
+        with multiprocessing.Pool(jobs) as pool:
+            pool.map(_one, work, chunksize=1)
+    else:
+        for w in work:
+            _one(w)
+
+
+def _one(w):
+    st, r = w
+    if r is None:
+        print("tema %-9s %d" % (st, build_theme(st)), flush=True)
+    else:
+        print("%-14s %s çizim" % (pack_name(st, r), build_pack(st, r)), flush=True)
 
 
 if __name__ == "__main__":

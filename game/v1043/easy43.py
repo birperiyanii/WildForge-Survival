@@ -284,6 +284,8 @@ def install(Game):
     from ..entities import AnimalManager as AM, SPECS
     from ..recipes import STATIONS
     from ..world import World
+    from .. import crane
+    crane.register()                                             # tarif listesi ilk dünyadan önce tam olsun
     install_world()
     _sm = Game._set_mods
 

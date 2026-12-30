@@ -438,7 +438,7 @@ def _takvim(s):
     yield ("tak_90", c, 0.9)
 
 
-@scene("ciftlik")
+@scene("tarla")
 def _ciftlik(s):
     gs = s.game_screen
 

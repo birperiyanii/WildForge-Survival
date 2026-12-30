@@ -1,4 +1,4 @@
-# 1.0.0.4.3: GitHub derlemesinde yalnız bu dosyadaki testler koşar (kullanıcı kuralı). 1.0.0.4.5'te tam paket döner.
+# 1.0.0.4.3: GitHub derlemesinde yalnız bu dosyadaki testler koşar (kullanıcı kuralı). 1.0.0.4.6'da tam paket döner.
 # İkon listesi
 tests.test_v1037_ui
 # Bu sürümün testleri
@@ -8,3 +8,7 @@ tests.test_v1043_ruins
 tests.test_v1043_woods26
 tests.test_v1043_easy
 tests.test_v1043_mods
+tests.test_v1043_farm
+tests.test_v1043_mech
+tests.test_v1043_systems
+tests.test_v1043_mp

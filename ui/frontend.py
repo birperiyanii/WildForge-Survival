@@ -589,9 +589,9 @@ class EnterScreen(Screen):
         self.status = put(Label(text="", color=CREAM, halign="center", valign="middle"), (115, 592, 1050, 40), 18, g)
         # v1.0.0.3.8 (kullanıcı): sol alttaki Geri düğmesi kalktı (sağ üstteki Kapat ana menüye döner)
         self.back = None
-        self.opt_btn = put(PButton("amber", "gears", "Oynanış Ayarları", 27, 44), (292, 655, 337, 102), None, g)
+        self.opt_btn = put(PButton("amber", "gears", "Oynanış Ayarları", 27, 44), (115, 655, 337, 102), None, g)      # 1.0.0.4.4 (kullanıcı): sol altta
         self.opt_btn.bind(on_release=lambda *a: self._options())
-        self.go = put(PButton("green", "sword", "Dünyayı Oluştur", 30, 44), (651, 655, 337, 102), None, g)
+        self.go = put(PButton("green", "sword", "Dünyayı Oluştur", 30, 44), (474, 655, 337, 102), None, g)
         self.go.bind(on_release=lambda *a: self._create())
         # ---- kayıtlı dünyalar
         self.saved = None
@@ -1262,7 +1262,7 @@ class OptionsPanel(SidePanel):
                              "hand", on_change=lambda v: self.refresh()))         # 1.0.0.3.9
             add(note("Ayrı düğmeler: Vur / Topla'nın yanında Kullan, Savun ve Kaçın düğmeleri de ekranda olur; "
                      "istemediğini aşağıdaki Ekranda göster bölümünden gizleyebilirsin."))
-            add(self._slider("Tuş boyutu", "button_scale", 0.7, 1.5, "layout", fmt=lambda v: "%%%d" % (v * 100)))
+            add(self._slider("Tuş boyutu", "button_scale", 0.3, 1.5, "layout", fmt=lambda v: "%%%d" % (v * 100)))
             add(self._toggle("Sol el düzeni", "left_handed", "hand"))
             row = BoxLayout(spacing=dp(6))
             ed = IconButton("layout", "Tuş yerleşimini düzenle", kind="green")

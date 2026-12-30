@@ -19,7 +19,7 @@ from ui.theme import HUD_CREAM as CREAM, IconButton, outline_rect   # HUD yazıl
 
 # v1.0.0.3.6: Kullan/Savun/Kaçın düğmeleri yok (tek eylem düğmesi), Günlük duraklatma menüsünde
 EDITABLE = ("joy", "act", "hotbar", "msg", "pause",
-            "minimap", "coords", "mp", "clock", "chat", "pets", "creative", "buildbar", "cond", "bossbar")
+            "minimap", "coords", "mp", "clock", "chat", "pets", "creative", "buildbar", "cond", "bossbar", "tags", "status", "tinfo", "caps", "fps")
 EDIT_NAMES = {"joy": "Hareket", "act": "Vur / Topla", "use": "Kullan", "block": "Savun", "dodge": "Kaçın",
               "build": "İnşa Et", "bag": "Çanta", "hotbar": "Hızlı erişim + Çanta", "msg": "Mesaj kutusu",
               "equip": "Ekipman", "journal": "Günlük", "pause": "Duraklat", "minimap": "Mini harita",
@@ -28,18 +28,22 @@ EDIT_NAMES = {"joy": "Hareket", "act": "Vur / Topla", "use": "Kullan", "block": 
               "buildbar": "İnşa çubuğu", "cond": "Sağlık durumu", "bossbar": "Boss can barı", "target": "Hedef bilgisi",
               "quest": "Köy görevleri", "run": "Koş", "x_build": "İnşa kısayolu", "x_craft": "Üretim kısayolu",
               "x_map": "Harita kısayolu", "x_bag": "Çanta kısayolu", "x_journal": "Günlük kısayolu", "x_eat": "Ye", "x_drink": "İç",
-              "x_band": "Bandaj"}
+              "x_band": "Bandaj", "tags": "Etkiler ve olaylar", "status": "Durum simgeleri", "tinfo": "Kilitli hedef kartı",
+              "caps": "Altyazılar", "fps": "FPS yazısı"}
+MIN_SCALE = 0.3                                     # 1.0.0.4.4 (kullanıcı): %60 yerine %30'a kadar küçülür
 X_KEYS = ("x_build", "x_craft", "x_map", "x_bag", "x_journal", "x_eat", "x_drink", "x_band")      # 1.0.0.4.3 Tuş ekle
+TOUCHED = ("joy", "act", "use", "block", "dodge", "run", "pause", "chat", "pets", "mp", "cond", "quest", "hotbar", "minimap", "buildbar") + X_KEYS
 HIDEABLE = ("msg", "pause", "minimap", "coords", "mp", "clock", "chat", "pets", "creative",
             "hotbar", "act", "stats", "cond", "target", "quest",
-            "use", "block", "dodge", "run")     # v0.4.1: yön çubuğu dışında hepsi
+            "use", "block", "dodge", "run", "tags", "status", "caps")     # v0.4.1: yön çubuğu dışında hepsi
 BASE_SIZE = {"joy": 0.34, "act": 0.27, "use": 0.185, "block": 0.155, "dodge": 0.155, "run": 0.135,
              "build": 0.135, "bag": 0.135, **{k: 0.125 for k in X_KEYS}}       # ekran yüksekliğinin kesri (kare/yuvarlak)
 BOX_SIZE = {"msg": (0.95, 0.14), "equip": (0.25, 0.085), "journal": (0.25, 0.085), "pause": (0.085, 0.085),
             "minimap": (0.3, 0.3), "coords": (0.27, 0.058), "mp": (0.5, 0.075), "clock": (0.34, 0.105),
             "chat": (0.1, 0.1), "pets": (0.1, 0.1), "creative": (0.1, 0.1),
             "cond": (0.26, 0.04875), "bossbar": (0.57, 0.142),      # 1.0.0.4.3: boss barı taşınır ve boyutlanır
-            "target": (0.9, 0.05), "quest": (0.46, 0.068)}     # v1.0.0.3.8 (cihaz notu): ortadaki hedef yazısı taşınır, boyutlanır, gizlenir   # v1.0.0.3.7: sağlık durumu düğmesi göstergelerden ayrı   # (genişlik, yükseklik), yükseklik biriminde
+            "target": (0.9, 0.05), "quest": (0.46, 0.068),
+            "tags": (0.42, 0.2), "status": (0.5, 0.07), "tinfo": (0.42, 0.11), "caps": (0.62, 0.2), "fps": (0.17, 0.045)}   # 1.0.0.4.4: sağdaki yazılar     # v1.0.0.3.8 (cihaz notu): ortadaki hedef yazısı taşınır, boyutlanır, gizlenir   # v1.0.0.3.7: sağlık durumu düğmesi göstergelerden ayrı   # (genişlik, yükseklik), yükseklik biriminde
 HOTBAR_N = 9
 
 
@@ -93,9 +97,14 @@ def default_layout(W, H, left=False):
     put("target", W / 2.0, H * 0.585 + BOX_SIZE["target"][1] * h / 2)    # oyuncunun başının hemen üstü
     cw, ch = BOX_SIZE["clock"][0] * h, BOX_SIZE["clock"][1] * h
     put("clock", W - m - mm - 0.012 * h - cw / 2, H - m - bh - 0.012 * h - ch / 2)
-    put("mp", m + BOX_SIZE["mp"][0] * h / 2, H - 0.43 * h)
+    put("mp", m + BOX_SIZE["mp"][0] * h / 2, 0.545 * h)       # köy görevlerinin altında
     put("msg", W / 2, 0.66 * h)
     put("bossbar", W * 0.46, 0.807 * h)
+    # 1.0.0.4.4 (kullanıcı): sağdaki bilgi yazıları ve öbür sabit göstergeler de taşınır, boyutlanır
+    put("tags", W - 0.014 * h - 0.21 * h, 0.46 * h)
+    put("tinfo", *((W * 0.46 - 0.5 * h, 0.772 * h) if W > 1.9 * h else (W / 2.0, 0.80 * h)))   # boss can barının soluna: üst üste binmez
+    put("caps", W / 2.0, 0.31 * h)                    # hızlı erişimin üstünde, ortada (eskiden Vur düğmesinin altında kalıyordu)
+    put("fps", W / 2.0, h * 0.975)
     from ui.v1043_keys import spots
     L.update(spots(W, h))
     put("pets", m + 0.065 * h, H - 0.545 * h)
@@ -105,7 +114,7 @@ def default_layout(W, H, left=False):
     put("stats", m + 0.26 * 0.65 * h, H - m - 0.1275 * 0.65 * h)
     put("cond", m + 0.13 * h, H - m - 0.306 * 0.65 * h - 0.052 * h + 0.024 * h)   # göstergelerin hemen altı
     # v1.0.0.3.8 (kullanıcı): köy görevleri sağlık durumundan ayrı, kendi yeri ve boyutu var (varsayılan: altında)
-    put("quest", m + 0.23 * h, H - m - 0.306 * 0.65 * h - 0.052 * h - 0.07 * h - 0.06 * h)
+    put("quest", m + 0.23 * h, H - m - 0.306 * 0.65 * h - 0.052 * h - 0.07 * h - 0.045 * h)
     if left:                                   # sol el: yatay ayna (yalnızca alt kontroller)
         for k in ("act", "use", "block", "dodge", "joy", "run"):
             L[k][0] = 1 - L[k][0]
@@ -604,10 +613,17 @@ class LayoutEditor(FloatLayout):
             self._shade = Rectangle()
         self.bind(pos=lambda *a: setattr(self._shade, "pos", self.pos),
                   size=lambda *a: setattr(self._shade, "size", self.size))
-        self.marks = {}
+        self.marks, self.tags = {}, {}
         for k, w in widgets.items():
             m = Widget(size_hint=(None, None))
             c, ln = outline_rect(m, (1, 0.85, 0.3, 0.9))
+            tg = Label(text="", bold=True, size_hint=(None, None), size=(0, 0), opacity=0, color=(1, 0.95, 0.82, 1), font_size=sp(11))
+            with tg.canvas.before:                       # 1.0.0.4.4 (kullanıcı): her öğenin adı yanında yazar
+                bc = Color(0.1, 0.07, 0.04, 0.82)
+                br = Rectangle()
+            tg.bind(pos=lambda q, v, r=br: setattr(r, "pos", v), size=lambda q, v, r=br: setattr(r, "size", v))
+            self.tags[k] = (tg, bc)
+            m.add_widget(tg)
             self.marks[k] = (m, c)
             self.add_widget(m)
         # v1.0.0.3.9 tuş paneli: bütün düzenleme düğmeleri ve "Seçili" yazısı tek, taşınabilir, boyutlanabilir
@@ -631,15 +647,37 @@ class LayoutEditor(FloatLayout):
             hidden = k in self.screen.user_hidden()
             if k in gone:                                # 1.0.0.4.3: eklenmemiş tuş düzenleyicide de yok
                 m.pos, m.size = (-9999, -9999), (0, 0)
+                self.tags[k][0].opacity = 0
                 w.opacity = 0
                 continue
-            w.opacity = 0.3 if hidden else 1.0           # düzenleyicide gizli öğe soluk görünür
+            w.opacity = 0.55 if hidden else 1.0          # düzenleyicide gizli öğe soluk ama tanınır
+            self._tag(k, m, hidden)
             c.rgba = (0.4, 1, 0.4, 1) if k == self.sel else ((1, 0.35, 0.3, 0.9) if hidden else (1, 0.85, 0.3, 0.9))
         self._place_bar()
         self.info.text = ("Seçili: %s  ·  ölçek %%%d%s" % (EDIT_NAMES[self.sel], self.layout[self.sel][2] * 100,
                                                          "  ·  GİZLİ (oyunda görünmez)" if self.sel in
                                                          self.screen.user_hidden() else "")
                           if self.sel else "Bir öğeyi sürükle; seçip Büyüt/Küçült ya da Gizle/Göster")
+
+    SELF_NAMED = ("act", "use", "block", "dodge", "run", "buildbar", "bossbar", "tinfo", "fps", "quest", "cond") + X_KEYS
+
+    def _tag(self, k, m, hidden):
+        """Öğenin ad etiketi: adı üstünde yazmayanlarda hep, ötekilerde yalnız seçili ya da gizliyken."""
+        tg, bc = self.tags[k]
+        if k in self.SELF_NAMED and not hidden and k != self.sel:
+            tg.opacity, tg.size = 0, (0, 0)
+            return
+        tg.opacity = 1
+        tg.text = EDIT_NAMES[k] + (" (gizli)" if hidden else "")
+        tg.texture_update()
+        w, h = tg.texture_size[0] + dp(8), tg.texture_size[1] + dp(2)
+        tg.size = (w, h)
+        x = min(max(m.x + (m.width - w) / 2.0, self.x), self.x + self.width - w)
+        y = m.y - h + dp(3)
+        if y < self.y + dp(1) or k == "hotbar":            # ekranın altına sığmıyorsa üstüne
+            y = m.y + m.height - dp(3)
+        tg.pos = (x, y)
+        bc.rgba = (0.42, 0.1, 0.08, 0.9) if hidden else ((0.08, 0.3, 0.1, 0.9) if k == self.sel else (0.1, 0.07, 0.04, 0.82))
 
     def _place_bar(self):
         """Seçili öğe üstteki araç sırasının altında kalıyorsa sıra ekranın alt yarısına geçer (ve tersi)."""
@@ -706,9 +744,12 @@ class LayoutEditor(FloatLayout):
         if not self.sel:
             return
         v = self.layout[self.sel]
-        v[2] = min(1.8, max(0.6, round(v[2] * f, 2)))
+        v[2] = min(1.8, max(MIN_SCALE, round(v[2] * f, 2)))
         self.screen.apply_layout(self.layout)
         Clock.schedule_once(lambda dt: self._sync(), 0)
+        m = self.marks[self.sel][0]
+        if f < 1 and self.sel in TOUCHED and min(m.width, m.height) * f < dp(36):
+            Clock.schedule_once(lambda dt: setattr(self.info, "text", "%s %%%d: bu boyutta basmak zorlaşabilir" % (EDIT_NAMES[self.sel], v[2] * 100)), 0.02)
 
     def _toggle_hidden(self):
         if self.sel is None:

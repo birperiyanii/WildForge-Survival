@@ -3,7 +3,7 @@
 Orta boy pencere, envanterle aynı çerçeve, yuva ve yazı tipi. Solda 5x5 yuva (adları altta: 18 ekipman yuvası ve
 7 adsız yedek), sağda küçük karakter ile değerler (savunma, hasar, hız, dirençler, kritik, set) ve Çıkar / Kuşan.
 Sol üstte "Envantere dön", sağ üstte Kapat. Yuvaya dokun: seç. Kuşan: seçili yuvaya uyan çantadaki eşyalardan
-birini seçtirir. Çıkar: seçili yuvadakini çantaya alır."""
+birini seçtirir. Taşı: seçili yuvadakini çantaya alır."""
 
 from kivy.clock import Clock
 from kivy.metrics import dp, sp
@@ -64,7 +64,10 @@ class EquipmentWindow(BasePanel):
         self.add_widget(self.design)
         self.items = []
 
+        from .theme import readable
+
         def put(w, rect, fs=None):
+            readable(w)
             self.design.add_widget(w)
             self.items.append((w, rect, fs))
             return w
@@ -99,7 +102,7 @@ class EquipmentWindow(BasePanel):
             b = put(Label(text="", color=(0.55, 0.85, 0.45, 1), halign="right", valign="middle", bold=True),
                     (540, 238 + j * 29, 100, 26), 14)
             self.stat_lbls.append((a, b))
-        self.btn_off = flat_button("Çıkar", style="wood")
+        self.btn_off = flat_button("Taşı", style="wood")            # 1.0.0.4.4 (kullanıcı): seçili ekipman çantaya döner
         self.btn_off.bind(on_release=lambda *a: self._unequip())
         put(self.btn_off, (402, 486, 114, 42), 17)
         self.btn_on = flat_button("Kuşan")

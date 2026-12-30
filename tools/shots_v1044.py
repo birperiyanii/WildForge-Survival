@@ -109,5 +109,142 @@ def _cam(s):
         yield (None, lambda nm=nm: print("CAM", nm, "kopya", n["g"], "hata", n["e"], {k: STATE[k] for k in ("on", "power", "blur", "hud", "mat", "failed")}), .05)
 
 
+@scene("tus")
+def _tus(s):
+    """Tuş düzenleyici: tek düğme ve ayrı düğmeler."""
+    gs = s.game_screen
+
+    def bas(bm):
+        s.set_setting("ui_theme37", os.environ.get("WF_THEMES", "liquid"))
+        s.set_setting("layout", None)
+        s.set_setting("hud_hidden", [])
+        s.set_setting("hud_added", [])
+        s.set_setting("button_mode", bm)
+        fill(s.world("infinite", seed=12345))
+    for bm in ("single", "split"):
+        yield (None, lambda bm=bm: bas(bm), 2.5)
+        yield ("tus_oyun_" + bm, lambda: None, .3)
+        yield (None, lambda: gs.edit_layout(), .8)
+        yield ("tus_" + bm, lambda: None, .4)
+
+        def sec():
+            gs.edit.sel = "dodge" if bm == "split" else "act"
+            gs.edit._sync()
+        yield ("tus_sec_" + bm, sec, .4)
+        yield (None, lambda: gs.edit._done(False), .4)
+
+
+@scene("canta")
+def _canta(s):
+    """Çanta: Taşı, Yaratıcı düğmesi; Alet ve İhtiyaç ile Ekipman'da Taşı; sürükleme gerçek dokunuşla."""
+    from kivy.base import EventLoop
+    from kivy.input.motionevent import MotionEvent
+
+    class UT(MotionEvent):
+        """Gerçek dokunuş gibi yol izleyen deneme dokunuşu."""
+        num = [0]
+
+        def __init__(self, x, y):
+            self.num[0] += 1
+            W = EventLoop.window
+            super().__init__("dene", self.num[0], {"x": x / (W.width - 1.0), "y": y / (W.height - 1.0)}, is_touch=True, type_id="touch")
+            self.profile = ["pos"]
+
+        def depack(self, a):
+            self.sx, self.sy = a["x"], a["y"]
+            super().depack(a)
+
+        def touch_down(self):
+            EventLoop.post_dispatch_input("begin", self)
+
+        def touch_move(self, x, y):
+            W = EventLoop.window
+            self.move({"x": x / (W.width - 1.0), "y": y / (W.height - 1.0)})
+            EventLoop.post_dispatch_input("update", self)
+
+        def touch_up(self):
+            EventLoop.post_dispatch_input("end", self)
+    from kivy.core.window import Window
+    from ui.v1043_inv import KitWindow
+    from ui.v1043_slots import LIVE
+    gs = s.game_screen
+    n = {}
+
+    def bas(mode, names):
+        s.set_setting("ui_theme37", os.environ.get("WF_THEMES", "klasik"))
+        s.set_setting("inv_names", names)
+        g = s.world(mode, seed=12345)
+        fill(g)
+        gs._open_bag()
+        n["p"] = gs.panel
+
+    def sec(it):
+        inv = gs.game.inventory
+        n["p"].sel = next(i for i, q in enumerate(inv.slots) if q and q[0] == it)
+        n["p"].refresh()
+
+    def ghosts():
+        return len([w for w in Window.children if w.__class__.__name__ == "Widget"])
+    yield (None, lambda: bas("creative", True), 2.5)
+    yield ("canta_yaratici", lambda: None, .4)
+    yield (None, s.close_all, .4)
+    yield (None, lambda: bas("infinite", False), 2.5)
+    yield ("canta_kare", lambda: sec("diamond_pickaxe"), .5)
+    yield (None, s.close_all, .4)
+    yield (None, lambda: bas("infinite", True), 2.5)
+    yield ("canta_sec", lambda: sec("diamond_pickaxe"), .5)
+    yield ("canta_tasindi", lambda: (n["p"]._move(), print("TASI kit", gs.game.kit_get("pickaxe"))), .5)
+
+    def zirh():
+        g = gs.game
+        it = next(q[0] for q in g.inventory.slots if q and g.equip_slot_for(q[0]))
+        sec(it)
+        n["p"]._move()
+        print("TASI ekipman", it, [k for k, v in g.equipment.items() if v])
+    yield (None, zirh, .4)
+    yield (None, lambda: n["p"]._open_kit(), .7)
+    yield ("canta_alet", lambda: gs.panel._tap("pickaxe"), .5)
+    yield (None, lambda: (gs.panel._take(), print("GERI kit", gs.game.kit_get("pickaxe"), gs.game.inventory.count("diamond_pickaxe"))), .3)
+
+    def dokun(two=False):
+        g, p, u = gs.game, gs.panel, n["p"]
+        i = next(i for i, q in enumerate(g.inventory.slots) if q and q[0] == "diamond_pickaxe")
+        sv = next(q for q in u.slots if q.index == i)
+        if not p.collide_point(sv.center_x, sv.center_y):
+            a = sv
+        else:                                             # pencerenin altında kaldıysa kenardaki boş yuvaya al
+            a = next(q for q in u.slots if not p.collide_point(q.center_x, q.center_y) and not g.inventory.slots[q.index])
+            g.inventory.swap(i, a.index)
+            u.refresh()
+        b = p.eq_slots["pickaxe"]
+        t = n["t"] = UT(a.center_x, a.center_y)
+        t.touch_down()
+        for k in range(1, 8):
+            t.touch_move(a.center_x + (b.center_x - a.center_x) * k / 7.0, a.center_y + (b.center_y - a.center_y) * k / 7.0)
+        print("SURUKLE gölge", len(LIVE), ghosts())
+        if two:
+            t2 = UT(a.center_x, a.center_y)
+            t2.touch_down()
+            t2.touch_up()
+            print("IKINCI PARMAK gölge", len(LIVE), ghosts())
+    yield ("canta_surukle", dokun, .1)
+    yield (None, lambda: (n["t"].touch_up(), print("BIRAK kit", gs.game.kit_get("pickaxe"), "gölge", len(LIVE), ghosts())), .4)
+    yield (None, lambda: (gs.panel._tap("pickaxe"), gs.panel._take()), .3)
+    yield (None, lambda: dokun(True), .2)
+    yield (None, lambda: (n["t"].touch_up(), print("BIRAK2 gölge", len(LIVE), ghosts())), .3)
+    yield (None, lambda: (gs.panel._tap("pickaxe"), gs.panel._take()), .3)
+    yield (None, lambda: dokun(), .1)
+    yield (None, s.close_all, .9)
+    yield (None, lambda: print("PENCERE KAPANDI gölge", len(LIVE), ghosts()), .1)
+    yield (None, lambda: (gs._open_bag(), n.__setitem__("p", gs.panel), n["p"]._open_equipment()), .7)
+
+    def ek():
+        k = next(k for k, v in gs.game.equipment.items() if v)
+        gs.panel._tap(k)
+        n["k"] = k
+    yield ("canta_ekipman", ek, .5)
+    yield (None, lambda: (gs.panel._unequip(), print("GERI ekipman", gs.game.equipment[n["k"]])), .3)
+
+
 if __name__ == "__main__":
     T.Shots().run()

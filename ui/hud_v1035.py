@@ -87,6 +87,7 @@ class HudExtras:
         self.strip = StatusStrip(gref)
         root.add_widget(self.strip)
         self.tinfo = TargetInfo(gref)
+        self.tinfo.screen_ref = lambda: screen
         root.add_widget(self.tinfo)
         self.guard = GuardBar(gref)
         root.add_widget(self.guard)
@@ -96,8 +97,7 @@ class HudExtras:
         cb = self.screen.cond_btn
         visible = cb.opacity > 0
         h = 0.07 * H
-        self.status.size = (0.5 * H, h)
-        self.status.pos = (cb.x, cb.y - h - dp(4))
+        # 1.0.0.4.4: durum simgelerinin yeri ve boyutu tuş yerleşiminde (main.apply_layout)
         own_q = "quest" in getattr(self.screen, "controls", {})        # v1.0.0.3.8: yeri tuş yerleşiminde
         if not own_q:
             self.quest.size = (0.46 * H, 0.068 * H)
@@ -110,9 +110,6 @@ class HudExtras:
             self.target.center_x = W / 2.0
             self.target.y = H * 0.585                 # oyuncunun başının hemen üstü (mesajlarla çakışmaz)
         self.strip.pos = (cb.x, (self.quest.y if not own_q else self.status.y) - self.strip.height - dp(4))
-        self.tinfo.size = (0.42 * H, 0.11 * H)
-        self.tinfo.center_x = W / 2.0
-        self.tinfo.y = H * 0.80 - self.tinfo.height * 0.5
         self.guard.size = (0.17 * H, dp(7))
         self.guard.center_x = W / 2.0
         self.guard.y = H * 0.40
@@ -131,7 +128,7 @@ class HudExtras:
         self.combat.opacity = 1 if visible else 0
         self.combat.disabled = not visible
         hid = sc.hidden_keys() if getattr(sc, "edit", None) is None and hasattr(sc, "hidden_keys") else set()
-        for w in (self.status, self.quest, self.target):
+        for w in (self.quest, self.target):
             on = visible and not (w is self.target and "target" in hid) and not (w is self.quest and "quest" in hid)
             w.opacity = 1 if on else 0
             w.disabled = not on
@@ -158,7 +155,10 @@ class HudExtras:
         self._t += 1
         if not force and self._t % 4:
             return
-        self.status.set_items(status_items(g))
+        it_ = status_items(g)
+        if not it_ and getattr(self.screen, "edit", None) is not None:       # düzenleyicide yeri görünsün
+            it_ = [("sword", "12s", (0.8, 0.7, 1, 1)), ("bolt", "7s", (0.8, 0.7, 1, 1)), ("thermo", "Üşüme", (1, 0.6, 0.55, 1))]
+        self.status.set_items(it_)
         q = quest_line(g)
         sc = self.screen
         editing = getattr(sc, "edit", None) is not None

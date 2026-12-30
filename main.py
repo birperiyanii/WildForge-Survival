@@ -104,7 +104,7 @@ class GameScreen(Screen):
         root.add_widget(self.msg_lbl)
         # v1.0.0.3.4 Erişilebilirlik: altyazılar (çalan seslerin açıklaması, sağ altta)
         self.captions = []
-        self.cap_lbl = Label(text="", font_size=sp(14), size_hint=(None, None), halign="right", valign="bottom",
+        self.cap_lbl = Label(text="", font_size=sp(14), size_hint=(None, None), halign="center", valign="bottom",
                              outline_width=2, outline_color=(0, 0, 0, 1), markup=True, color=(1, 0.95, 0.8, 1))
         root.add_widget(self.cap_lbl)
         # v1.0.0.3.4 öğretici mod: üst ortada kısa görev
@@ -212,6 +212,8 @@ class GameScreen(Screen):
         from ui.hud_v1035 import HudExtras            # v1.0.0.3.5: durum simgeleri, görev takibi, hedef bilgisi
         self.hud1035 = HudExtras(self)
         self.controls["target"] = self.hud1035.target  # v1.0.0.3.8: hedef yazısı tuş yerleşiminde düzenlenir
+        self.controls.update(tags=self.tags_lbl, status=self.hud1035.status, tinfo=self.hud1035.tinfo, caps=self.cap_lbl,
+                             fps=self.fps_lbl)         # 1.0.0.4.4 (kullanıcı): sabit bilgiler de taşınır, boyutlanır
         self.controls["quest"] = self.hud1035.quest    # v1.0.0.3.8: köy görevleri sağlık durumundan ayrı
         root.bind(size=lambda *a: self.relayout())
         Clock.schedule_once(lambda dt: self.relayout(), 0)
@@ -228,6 +230,13 @@ class GameScreen(Screen):
             for k, v in saved.items():
                 if k in lay and isinstance(v, (list, tuple)) and len(v) == 3:
                     lay[k] = list(v)
+        if not saved or "status" not in saved:         # yeri değiştirilmediyse sağlık durumu düğmesinin altında durur
+            W, H = self.root.size if self.root.width > 10 else Window.size
+            ui = self.app.settings.get("ui_scale", 1.0)
+            cx, cy, sc = lay["cond"]
+            x0 = max(0.0, cx * W - BOX_SIZE["cond"][0] * H * sc * ui / 2.0)
+            y0 = max(0.0, cy * H - BOX_SIZE["cond"][1] * H * sc * ui / 2.0)
+            lay["status"] = [(x0 + BOX_SIZE["status"][0] * H * ui / 2.0) / W, (y0 - dp(4) - BOX_SIZE["status"][1] * H * ui / 2.0) / H, 1.0]
         return lay
 
     def hidden_keys(self):
@@ -280,7 +289,6 @@ class GameScreen(Screen):
         st_h = 0.306 * H * STAT_K
         self.stats.size = (0.52 * H * STAT_K, st_h)
         self.stats.pos = (m, H - m - st_h)
-        self.fps_lbl.pos = (W / 2 - dp(40), H - dp(20))
         self.apply_layout(self.layout)
 
     def _cond_air_shift(self):
@@ -313,7 +321,7 @@ class GameScreen(Screen):
         g_ = getattr(self, "game", None)
         if self.edit is None and g_ is not None and (getattr(g_, "rules", None) or {}).get("creative") and \
                 not g_.rules.get("creative_survival"):
-            hidden = set(hidden) | {"stats", "cond"}      # v1.0.0.3.8: Yaratıcı modda can/açlık/su/enerji/mana yok
+            hidden = set(hidden) | {"stats", "cond", "status"}      # v1.0.0.3.8: Yaratıcı modda can/açlık/su/enerji/mana yok
         ui = self.app.settings.get("ui_scale", 1.0)
         # 1.0.0.4: Koş düğmesi ekrandayken hareket kolu yalnız yürütür; gizliyken koşu eskisi gibi (tam itiş, basılı tutma)
         run_btn = "run" not in hidden and self.edit is None
@@ -427,6 +435,18 @@ class GameScreen(Screen):
                 w.center = (cx * W, cy * H)
                 if k == "quest":
                     w.font_scale = ts
+                if k == "tags":
+                    w.text_size = w.size
+                    w.font_size = max(sp(7), 0.03 * H * sc * ts)
+                elif k == "caps":
+                    w.text_size = w.size
+                    w.font_size = max(sp(7), 0.034 * H * sc * ts)
+                elif k == "fps":
+                    w.text_size = w.size
+                    w.valign, w.halign = "middle", "center"
+                    w.font_size = w.height * 0.6
+                elif k == "tinfo":
+                    w.lbl.font_size = max(sp(7), 0.031 * H * sc * ts)
                 if k in ("msg", "target"):
                     w.text_size = w.size
                     w.font_size = max(sp(11), (0.036 if k == "msg" else 0.032) * H * sc * ts)
@@ -443,10 +463,6 @@ class GameScreen(Screen):
             w.center = (cx * W, cy * H)
             self._clamp(w, W, H)
             show(k, w)
-        self.tags_lbl.size = (0.42 * H, 0.2 * H)
-        self.tags_lbl.text_size = self.tags_lbl.size
-        self.tags_lbl.font_size = 0.03 * H * ts
-        self.tags_lbl.pos = (W - 0.014 * H - self.tags_lbl.width, H * 0.36)
         if getattr(self, "hud1035", None) is not None and self.game is not None:
             self.hud1035.layout(W, H, ts)
 
@@ -505,10 +521,8 @@ class GameScreen(Screen):
         now = time.time()
         self.captions = [c for c in self.captions if c[1] > now]
         self.cap_lbl.text = "\n".join("[Ses] %s%s" % (t, " ×%d" % n if n > 1 else "") for t, _, n in self.captions)
-        W, H = self.root.size
-        self.cap_lbl.size = (W * 0.3, H * 0.2)
-        self.cap_lbl.text_size = self.cap_lbl.size
-        self.cap_lbl.pos = (W * 0.68 - dp(10), H * 0.2)
+        if self.edit is not None and not self.captions:
+            self.cap_lbl.text = "[Ses] Altyazı örneği"
 
     @staticmethod
     def _clamp(w, W, H):
@@ -1498,6 +1512,8 @@ class GameScreen(Screen):
             self.clock_plate.text = head
             self.clock_plate.fit()
         tg = "\n".join(tags[:5])
+        if self.edit is not None and len(tags) < 3:         # düzenleyicide yeri ve boyutu görünsün
+            tg = "[color=c0a0ff]Güç 12s\nEnerji 7s\nHız 9s[/color]\n[color=f0c0f0]Göç Dönemi[/color]"
         if self.tags_lbl.text != tg:
             self.tags_lbl.text = tg
         if self.app.settings.get("show_coords", True):
@@ -1522,7 +1538,7 @@ class GameScreen(Screen):
         self.armor_bar.set(g)
         self._update_captions()
         self._update_tutorial(g)
-        self.fps_lbl.text = ("FPS %d" % Clock.get_fps()) if self.app.settings["show_fps"] else ""
+        self.fps_lbl.text = ("FPS %d" % Clock.get_fps()) if self.app.settings["show_fps"] or self.edit is not None else ""
         if g.inventory.version != self._inv_version or g.hotbar_index != self._hot_index:
             self._inv_version = g.inventory.version
             self._hot_index = g.hotbar_index

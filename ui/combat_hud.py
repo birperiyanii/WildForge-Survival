@@ -83,6 +83,12 @@ class TargetInfo(BoxLayout):
     def _tick(self, dt):
         g = self.game_ref()
         info = g.target_info() if g is not None and hasattr(g, "target_info") else None
+        scr = self.screen_ref() if getattr(self, "screen_ref", None) else None
+        if scr is not None and scr.edit is not None:             # 1.0.0.4.4: düzenleyicide örnek kart görünür
+            self.opacity, self._frac = 1.0, 0.7
+            self.lbl.text = "[b]Kilitli hedef[/b]\n[color=80e080]Zayıf: Ateş[/color]"
+            self._lay()
+            return
         self.opacity = 1.0 if info else 0.0
         if not info:
             return

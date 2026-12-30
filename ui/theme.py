@@ -515,6 +515,16 @@ def setting_row(label, widget, icon=None, value_text=None, height=50):
     return row
 
 
+def readable(lb):
+    """1.0.0.4.4: açık renkli yazı açık temada (Klasik, Gündüz) da okunsun: ince koyu kenar. Düğmelere dokunmaz."""
+    from kivy.uix.button import Button
+    if isinstance(lb, Label) and not isinstance(lb, Button) and not lb.outline_width:
+        r, g, b = lb.color[:3]
+        if r * 0.299 + g * 0.587 + b * 0.114 > 0.55:
+            lb.outline_width, lb.outline_color = 1, (0, 0, 0, 1)
+    return lb
+
+
 def outline_rect(widget, rgba=(1, 0.85, 0.3, 1), width=1.6):
     with widget.canvas.after:
         c = Color(*rgba)

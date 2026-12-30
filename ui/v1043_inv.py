@@ -140,6 +140,8 @@ class DesignPanel(BasePanel):
         self._k = 1.0
 
     def put(self, w, rect, fs=None):
+        from .theme import readable
+        readable(w)
         self.design.add_widget(w)
         self.items.append((w, rect, fs))
         return w
@@ -209,7 +211,12 @@ class InventoryPanel(DesignPanel):
         self.btn_kit = self.btn("Alet ve İhtiyaç", (x, 15, w3[1], 40), self._open_kit)
         x += w3[1] + 10
         self.btn_craft = self.btn("Üretim", (x, 15, w3[2], 40), self._open_craft, "green")
-        x += w3[2] + (60 if nm else 24)
+        x += w3[2] + 10
+        self.btn_creative = None
+        if g.rules.get("creative") and not getattr(g, "is_client", False):      # 1.0.0.4.4 (kullanıcı): Yaratıcı düğmesi çantada
+            self.btn_creative = self.btn("Yaratıcı", (x, 15, w3[2], 40), lambda: screen.open_creative())
+            x += w3[2] + 10
+        x += 50 if nm else 14
         self.btn_filter = self.btn("Filtre: Tümü", (x, 15, w3[3], 40), self._cycle_filter, fs=17)
         x += w3[3] + 10
         self.btn_sort = self.btn("Sırala", (x, 15, w3[4], 40), self._sort)
@@ -237,6 +244,7 @@ class InventoryPanel(DesignPanel):
             self.btn_drop = B("1 Bırak", (184, y, 150, h), lambda: self._drop(1))
             self.btn_drop_all = B("Hepsini Bırak", (344, y, 180, h), lambda: self._drop(999))
             self.btn_detail = B("Ayrıntı", (534, y, 150, h), self._detail)
+            self.btn_move = B("Taşı", (694, y, 150, h), self._move)
             self.btn_del = B("Sil", (886, y, 150, h), self._delete, "red")
             self.btn_use = B("Kullan", (1046, y, 186, h), self._use, "green", 20)
             self.card = None
@@ -263,10 +271,11 @@ class InventoryPanel(DesignPanel):
         self.c_ic = self.put(Image(fit_mode="contain"), (x + 92, 82, 96, 96))
         self.c_nm = self.put(Label(text="", bold=True, color=GOLD_TXT, halign="center", valign="middle"), (x + 12, 184, w - 24, 72), 26)
         self.c_sub = self.put(Label(text="", color=SOFT, halign="center", valign="middle"), (x + 12, 256, w - 24, 26), 16)
-        self.c_desc = self.put(Label(text="", color=CREAM, halign="center", valign="top"), (x + 16, 288, w - 32, 150), 16)
-        self.btn_detail = self.btn("Ayrıntı", (x + 14, 452, 121, 44), self._detail)
-        self.btn_del = self.btn("Sil", (x + 145, 452, 121, 44), self._delete, "red")
-        self.btn_drop_all = self.btn("Hepsini Bırak", (x + 14, 506, w - 28, 44), lambda: self._drop(999))
+        self.c_desc = self.put(Label(text="", color=CREAM, halign="center", valign="top"), (x + 16, 288, w - 32, 106), 16)
+        self.btn_detail = self.btn("Ayrıntı", (x + 14, 402, 121, 44), self._detail)
+        self.btn_del = self.btn("Sil", (x + 145, 402, 121, 44), self._delete, "red")
+        self.btn_drop_all = self.btn("Hepsini Bırak", (x + 14, 455, w - 28, 44), lambda: self._drop(999))
+        self.btn_move = self.btn("Taşı", (x + 14, 508, w - 28, 44), self._move)
         self.btn_use = self.btn("Kullan", (x + 14, 560, w - 28, 54), self._use, "green", 23)
         self.card = True
 
@@ -377,6 +386,31 @@ class InventoryPanel(DesignPanel):
         self._note(before)
         if not self.game.inventory.slots[self.sel]:
             self.sel = None
+        self.refresh()
+
+    def _move(self, *a):
+        """1.0.0.4.4 (kullanıcı): seçili eşya Alet ve İhtiyaç'taki ya da Ekipman'daki kendi yuvasına gider; yuva doluysa yer değişir."""
+        if self._need_sel():
+            return
+        g, i = self.game, self.sel
+        it = g.inventory.slots[i][0]
+        k, e = g.kit_slot_for(it), g.equip_slot_for(it)
+        nm, before = ITEMS[it]["name"], self._last()
+        if k is not None:
+            from game.v1038_kit import KIT_NAMES
+            ok, where = g.kit_put(i, k), "Alet ve İhtiyaç, %s yuvasına" % KIT_NAMES[k]
+        elif e is not None:
+            from game.equipment import SLOT_NAMES
+            ok, where = g.equip(i), "Ekipman, %s yuvasına" % SLOT_NAMES.get(e, "kendi")
+        else:
+            self._say("%s için Alet ve İhtiyaç'ta ya da Ekipman'da yuva yok." % nm)
+            return self.refresh()
+        if ok is False:
+            self._note(before)
+        else:
+            self._say("%s taşındı: %s." % (nm, where))
+            self.screen.app.play("place")
+        self.sel = None
         self.refresh()
 
     def _drop(self, n):
@@ -495,7 +529,7 @@ class DetailCard(DesignPanel):
 
 class KitWindow(DesignPanel):
     """Alet ve İhtiyaç: 6 sütun x 4 satır, adları altta (kullanıcı 2026-12-29 22:36-22:40). Envanterdeki eşyayı seçip yuvaya
-    dokun ya da sürükle. Araç kutusuna dokununca altta Kullan ve Çantaya Al çıkar."""
+    dokun ya da sürükle. 1.0.0.4.4 (kullanıcı): dolu yuvaya dokununca seçilir, Taşı eşyayı çantaya döndürür."""
     DW, DH = 600.0, 596.0
     FRAC = (0.62, 0.9)
     OVER43 = True
@@ -518,7 +552,7 @@ class KitWindow(DesignPanel):
             self.eq_slots[k] = sv
         self.info = self.put(Label(text="", color=SOFT, halign="left", valign="middle", shorten=True), (30, 540, 230, 40), 17)
         self.b_use = self.btn("Kullan", (270, 540, 140, 40), self._use, "green", 17)
-        self.b_take = self.btn("Çantaya Al", (420, 540, 150, 40), self._take, "wood", 17)
+        self.b_take = self.btn("Taşı", (420, 540, 150, 40), self._take, "wood", 17)
         self.start()
 
     def drag_groups(self):
@@ -544,7 +578,7 @@ class KitWindow(DesignPanel):
         self.refresh()
 
     def _tap(self, k):
-        from game.v1038_kit import KIT_NAMES, USE_KEYS
+        from game.v1038_kit import KIT_NAMES
         g = self.game
         u = getattr(self, "under43", None)
         i = getattr(u, "sel", None)
@@ -552,12 +586,9 @@ class KitWindow(DesignPanel):
             g.kit_put(i, k)
             u.sel = None
         elif g.kit_get(k):
-            if k in USE_KEYS:
-                self.sel = None if self.sel == k else k
-            else:
-                g.kit_take(k)
+            self.sel = None if self.sel == k else k
         else:
-            g.msg("%s kutusu boş: envanterden uygun bir eşyayı buraya sürükle." % KIT_NAMES[k], 2)
+            g.msg("%s kutusu boş: çantada uygun eşyayı seçip Taşı'ya dokun ya da buraya sürükle." % KIT_NAMES[k], 2.4)
         if u is not None:
             u.refresh()
         self.refresh()
@@ -574,8 +605,9 @@ class KitWindow(DesignPanel):
             sv.set(g.kit_get(k), selected=(k == tgt))
         on = self.sel is not None
         self.info.text = ITEMS[g.kit_get(self.sel)[0]]["name"] if on else ""
-        for b in (self.b_use, self.b_take):
-            b.opacity, b.disabled = float(on), not on
+        from game.v1038_kit import USE_KEYS
+        for b, v in ((self.b_use, on and self.sel in USE_KEYS), (self.b_take, on)):
+            b.opacity, b.disabled = float(v), not v
 
 
 def box_name(kind):

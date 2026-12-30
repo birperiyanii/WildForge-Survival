@@ -20,7 +20,7 @@ from ui.theme import HUD_CREAM, IconButton, WoodSlider
 
 TITLE = "Tuş Düzenleyici  (sürükleyerek taşı)"
 SIZE_LABEL = "Panelin boyutu"
-SCALE_MIN, SCALE_MAX = 0.6, 1.4
+SCALE_MIN, SCALE_MAX = 0.3, 1.4
 SETTING = "layout_panel"
 # taban ölçüler (dp, ölçek 1.0). Onaylı örnekteki gibi: başlık, "Seçili" satırı (yanında Küçült/Büyüt: seçili tuşu
 # boyutlar), "Panelin boyutu" çubuğu, alt sıra Gizle/Göster · Sıfırla · Vazgeç · Kaydet
@@ -332,7 +332,7 @@ def attach(editor):
     """LayoutEditor'a paneli ekler; editor.info panelin 'Seçili' yazısı, editor.bar panelin kendisi olur."""
     actions = [[("Küçült", lambda *a: editor._scale(0.9), "wood"),          # Seçili satırının sağında
                 ("Büyüt", lambda *a: editor._scale(1.1), "wood")],
-               [("Tuş ekle", lambda *a: _keys(editor), "green"),
+               [("Aç/Kapat", lambda *a: _keys(editor), "green"),
                 ("Gizle/Göster", lambda *a: editor._toggle_hidden(), "wood"),
                 ("Sıfırla", lambda *a: editor._reset(), "wood"),
                 ("Vazgeç", lambda *a: editor._done(False), "wood"),

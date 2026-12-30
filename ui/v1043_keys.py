@@ -33,7 +33,7 @@ def absent(screen):
     """Ne oyunda ne düzenleyicide görünen tuşlar."""
     st = screen.app.settings
     a = set(added(st))
-    out = {k for k in EXTRA if k not in a}
+    out = {k for k in EXTRA if k not in a} | {"journal", "creative"}      # 1.0.0.4.4: ikisi de oyun ekranında yok
     if st.get("button_mode", "single") != "split":
         out |= {k for k in SPLIT if k not in a}
     return out
@@ -98,7 +98,7 @@ class AddKeys(object):
                                background_color=(1, 1, 1, 1), overlay_color=(0, 0, 0, 0.3), auto_dismiss=True)
         box = BoxLayout(orientation="vertical", padding=dp(16), spacing=dp(8))
         top = BoxLayout(size_hint_y=None, height=dp(42))
-        top.add_widget(Label(text="Tuş ekle", bold=True, color=GOLD, font_size=sp(20)))
+        top.add_widget(Label(text="Tuşları aç / kapat", bold=True, color=GOLD, font_size=sp(20)))
         top.add_widget(close_button(m.dismiss))
         box.add_widget(top)
         gr = GridLayout(cols=3, spacing=dp(7))
@@ -117,7 +117,7 @@ class AddKeys(object):
     def _show(self):
         for k, b in self.btns.items():
             on = on_screen(self.screen, k)
-            b.text = "%s: %s" % (NAMES[k], "Var" if on else "Ekle")
+            b.text = "%s: %s" % (NAMES[k], "Açık" if on else "Kapalı")
             b.restyle("green" if on else "wood")
 
     def _tap(self, k):

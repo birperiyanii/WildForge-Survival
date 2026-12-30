@@ -2400,7 +2400,7 @@ def _acik(s):
                 an.age, an.variant = "adult", v
         give(g, ("wool", 4), ("cotton", 6), ("apple", 3), ("slime_gel", 12), ("iron_ingot", 3))
         g.messages.clear()
-    yield ("acik_dunya", b, 0.5)
+    yield ("acik_dunya", b, 11.0)
 
     def c():
         gs.game.world.objects[s.o1["id"]]["data"].clear()
@@ -2505,7 +2505,7 @@ def _balcik2(s):
             q.hurt = 0
         g.messages.clear()
         g.update = lambda *a, **k: None
-    yield ("balcik_bolunme", b, 0.5)
+    yield ("balcik_bolunme", b, 3.0)
 
     def j():
         from ui.journal import JournalPanel

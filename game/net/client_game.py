@@ -220,6 +220,7 @@ class ClientGame(Client40Mixin, ClientV110Mixin, Game):
                 a.pet = {"name": str(row[13])[:16]} if row[13] else None
                 a.hidden = float(row[14]) if isinstance(row[14], (int, float)) else 0.0
                 a.sleep = a.state == "sleep"
+                a.ev_it = str(row[15])[:24] if len(row) > 15 else ""      # 1.0.0.4.3 çiftlik hayvanının hazır ürünü
             seen.add(uid)
             out.append(a)
         self._anims = {k: v for k, v in self._anims.items() if k in seen}

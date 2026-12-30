@@ -283,10 +283,14 @@ def install(Game):
     from ..entities import Animal, AnimalManager as AM, Player
     from ..npcs import NPC, new_npc
     from ..items import tool_base
+    from ..net import sync43 as X
     register()
     M.install()
     Animal.ev = None
-    Animal.ev_r = False
+    Animal.ev_it = ""
+    X.state("ever", lambda g: {"b": g.ever["b"], "stage": g.ever["stage"], "open": g.ever["open"], "goal": E.goal_line(g)} if on(g) else None,
+            lambda g, v: g.__dict__.__setitem__("ever", v if isinstance(v, dict) else None))
+    X.window("ever", lambda g, arg: isinstance(arg, str) and len(arg) < 60)
     Player.ev_def = 1.0
     on = E.on
     # ---------------------------------------------------------------- tarifler, kuruluş, kayıt

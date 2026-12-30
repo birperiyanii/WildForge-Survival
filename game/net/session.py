@@ -213,7 +213,7 @@ def anim_row(a):
     # v0.4.0: sona eklenen alanlar (varyant, yaş, evcil adı, saklanma) eski istemcilerce yok sayılır
     return [a.uid, a.kind, round(a.x, 1), round(a.y, 1), round(a.hp, 1), 1 if a.face_left else 0,
             round(a.hurt, 2), round(a.windup, 2), round(a.vx, 1), round(a.vy, 1), a.state,
-            a.variant or "", 1 if a.age == "baby" else 0, a.pet["name"] if a.pet else "", round(a.hidden, 1)]
+            a.variant or "", 1 if a.age == "baby" else 0, a.pet["name"] if a.pet else "", round(a.hidden, 1)] + ([a.ev_it] if a.ev_it else [])
 
 
 def npc_row(n):

@@ -304,7 +304,7 @@ class Farm(unittest.TestCase):
         q = E.me(g)
         g.ever["b"]["house"] = 2
         for d, r in P.DISHES.items():
-            g.inventory.slots = [[{"any_fish": "fish_reed_perch"}.get(i, i), c] for i, c in r[3].items()] + [None] * (g.inventory.size - len(r[3]))
+            g.inventory.slots = [[{"any_fish": "fish_reed_perch", "any_fruit43": "berry"}.get(i, i), c] for i, c in r[3].items()] + [None] * (g.inventory.size - len(r[3]))
             if d not in q["rec"]:
                 q["rec"].append(d)
             m = do(g, "cook", d)
@@ -350,6 +350,61 @@ class Farm(unittest.TestCase):
         self.assertEqual(h.ever["b"], g.ever["b"])
         self.assertEqual(h.inventory.slots[0], ["carrot", 7, 0, {"q": 2}])
         self.assertEqual(len(h.ever["an"]), len(g.ever["an"]))
+
+
+class TwoPlayers(unittest.TestCase):
+    def test_shared_farm(self):
+        from tests.test_v1040_mp import Party
+        g = new()
+        g.animals.animals = []
+        pt = Party(1, game=g)
+        try:
+            c = pt.cg["Ayşe"]
+            self.assertEqual(c.mode, "farm")
+            pt.until(lambda: getattr(c, "ever", None))
+            self.assertEqual(c.ever["b"]["house"], 1)
+            self.assertIn("hasat", E.goal_line(c))
+            self.assertEqual(c.biome_name(), "Çiftliğin")
+            self.assertEqual(M.ground(c.world, 0, 3), M.ground(g.world, 0, 3))
+            self.assertTrue(pt.until(lambda: any(o["kind"] == "ev_sign" for o in c.world.objects.values())))
+            a = next(q for q in g.all_actors() if q.name == "Ayşe")
+            # misafir pencere açar, alışveriş yapar; kesesi ve dostlukları kendinin
+            with g.acting(a):
+                g.inventory.add("coin", 500)
+            c.do43("mv_open", "ever", "dukkan:tohum", None)
+            self.assertTrue(pt.until(lambda: c.__dict__.get("mv43_in")))
+            self.assertEqual(c.mv43_in["title"], P.SHOPS["tohum"][0])
+            i = next(k for k, r in enumerate(g.ever["shop"]["tohum"]) if r[0].startswith("seed_"))
+            it = g.ever["shop"]["tohum"][i][0]
+            with g.acting(a):
+                n = g.inventory.count(it)
+            c.do43("mv", "ever", "buy", "tohum", i, 1)
+
+            def got():
+                with g.acting(a):
+                    return g.inventory.count(it) > n
+            self.assertTrue(pt.until(got))
+            # ortak çiftlik: misafirin kurduğu yapı ikisinde de görünür
+            with g.acting(a):
+                g.inventory.slots = [["coin", 9000], ["wood", 99], ["stone", 99]] + [None] * (g.inventory.size - 3)
+            c.do43("mv", "ever", "up", "coop")
+            self.assertTrue(pt.until(lambda: g.ever["b"].get("coop") == 1))
+            self.assertTrue(pt.until(lambda: c.ever["b"].get("coop") == 1))
+            self.assertTrue(pt.until(lambda: any(o["kind"] == "ev_bld" and o["data"].get("b") == "coop" for o in c.world.objects.values())))
+            # hayvan misafirde de ürün simgesiyle görünür
+            q = E.add_animal(g, "chicken", age=99)
+            q["r"] = 1
+            g.time = .5
+            self.assertTrue(pt.until(lambda: any(x.kind == "ev_l_chicken" and x.ev_it == "egg" for x in c.animals.animals), 15))
+            # kaliteli ürün misafirin çantasına kalitesiyle gider
+            with g.acting(a):
+                E.give_q(g, "carrot", 4, 2)
+            self.assertTrue(pt.until(lambda: any(s and s[0] == "carrot" and E.slot_q(s) == 2 and s[1] == 4 for s in c.inventory.slots)))
+            with g.acting(a):
+                E.me(g)["xp"]["farm"] = 50
+            self.assertNotEqual(g.ever["p"].get("Host", {}).get("xp", {}).get("farm"), 50)
+        finally:
+            pt.close()
 
 
 if __name__ == "__main__":

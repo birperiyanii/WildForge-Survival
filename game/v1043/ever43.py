@@ -23,7 +23,8 @@ CAT_K = {"veg": 3.0, "fruit": 3.0, "animal": 3.0, "made": 2.0, "fish": 2.0, "wil
 
 
 def on(g):
-    return getattr(g, "mode", None) == MODE and getattr(g, "ever", None) is not None
+    """Kurallar burada mı işliyor. Misafirde hayır: orada g.ever yalnız ekrana yazılanların özetidir."""
+    return getattr(g, "mode", None) == MODE and getattr(g, "ever", None) is not None and not getattr(g, "is_client", False)
 
 
 def who(g):
@@ -208,6 +209,8 @@ def _gates(g):
 def goal_line(g):
     """Ekrandaki görev satırı: şenlik oyunu, yoksa bitmemiş ilk hedef."""
     st = g.ever
+    if "goal" in st:                                            # misafir: Host yazar
+        return st["goal"]
     r = (st.get("fest") or {}).get("run")
     if r:
         return "[color=ffe08a]%d / %d · %d sn[/color]" % (r["n"], GAME_N, max(0, int(r["t"])))
@@ -565,7 +568,7 @@ def sync_live(g):
             am.animals.append(a)
         a.variant = d["v"]
         a.age = "adult" if adult(d) else "baby"
-        a.ev_r = d["r"] is not None
+        a.ev_it = "ev_vet" if d["s"] else product(d) if d["r"] is not None else ""
 
 
 def step_live(am, a, dt):

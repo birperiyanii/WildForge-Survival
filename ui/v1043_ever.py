@@ -71,10 +71,7 @@ def draw_obj(r, pool, o):
 
 def ready_live(r, pool, a, top):
     """Ürünü hazır hayvanın üstünde ürün simgesi, hasta olanın üstünde ilaç."""
-    st = E.live_of(r.game, a)
-    if not st:
-        return
-    it = "ev_vet" if st.get("s") else E.product(st) if st.get("r") is not None else None
+    it = a.ev_it
     if it:
         b = math.sin(r.game.play_time * 3 + a.uid) * 2
         pool.draw(r.sprites.white, a.x - 11, top + 2 + b, 22, 20, (.1, .07, .04, .7))

@@ -57,6 +57,9 @@ def allowed(piece, mat):
     return piece in M.MAT_PIECES
 
 
+LIT = {"blk_light": 130.0, "blk_star": 58.0}               # ışık veren bloklar (yarıçap)
+
+
 def register():
     from .. import equipment as EQ, game_state as GS, world as WD
     from ..v1037 import materials as M
@@ -241,12 +244,12 @@ def install(Game):
         ids = self.__dict__.get("lit43")
         if ids is None or self.__dict__.get("_lit43_n") != self.next_id:
             ids = self.lit43 = [o["id"] for o in self.objects.values()
-                                if base_mat((o.get("data") or {}).get("wood")) == "blk_light"]
+                                if base_mat((o.get("data") or {}).get("wood")) in LIT]
             self._lit43_n = self.next_id
         for oid in ids:
             o = self.objects.get(oid)
             if o is not None:
-                yield (o["tx"] + 0.5) * TILE, (o["ty"] + 0.5) * TILE, 130.0
+                yield (o["tx"] + 0.5) * TILE, (o["ty"] + 0.5) * TILE, LIT.get(base_mat((o.get("data") or {}).get("wood")), 130.0)
     World.light_sources = light_sources
     _confirm = Game.build_confirm
 

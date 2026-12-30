@@ -314,6 +314,9 @@ def target_line(g):
 def tool_hint(kind, spec):
     """Nesneyi neyin kırdığı (oyuncuya hangi aletin gerektiği belli olsun)."""
     t = spec.get("type")
+    if t == "pile43":
+        from game.v1043.piles43 import hint as _hp
+        return _hp(kind)
     if kind in ("rock", "boulder") or t in ("rock", "ore", "crystal") or kind.startswith("ore_"):
         return "Kazma ile kırılır"
     if kind == "tree" or t in ("tree", "log", "cactus"):

@@ -219,6 +219,48 @@ def base(m, seed=1):
         for y in (4, 11):
             for x in range(N):
                 t.c(x, y, (146, 60, 40) if x % 3 else (188, 92, 58)); t.c(x, y + 1, (96, 40, 30))
+    elif m == "blk_mud":
+        mortar(t, 8, 5, 0.0, 2.6); noise(t, 16, -0.6)
+        for x, y in ((3, 2), (11, 2), (6, 7), (14, 8), (2, 12), (10, 13)):
+            t.c(x, y, (150, 136, 96)); t.c(x + 1, y, (128, 112, 76))
+    elif m == "blk_shadow":                                   # kıvrılan gölge damarları, mor kıvılcımlar
+        for y in range(N):
+            for x in range(N):
+                q = math.sin((x + 2.2 * math.sin(y / 16.0 * 6.283)) / 16.0 * 6.283 * 2 + y / 16.0 * 6.283)
+                t.set(x, y, 2.5 if q > 0.82 else 1.7 if q > 0.25 else 1.1 if q > -0.6 else 0.6)
+        noise(t, 14, -0.5)
+        for x, y in ((3, 3), (12, 6), (6, 11), (14, 13)):
+            t.c(x, y, (206, 134, 255)); t.c(x, y + 1, (140, 84, 200))
+        for x in range(N):
+            t.set(x, 0, 2.4); t.set(x, 15, 0)
+    elif m == "blk_star":                                     # tozdan basılmış blok, içinde dört köşeli yıldızlar
+        t.fill(lambda x, y: 1.6); noise(t, 26, 0.6); noise(t, 20, -0.6)
+        for x in range(N):
+            t.set(x, 0, 3); t.set(0, x, 2.6); t.set(x, 15, 0.2); t.set(15, x, 0.4)
+        for x, y in ((4, 5), (11, 10)):
+            for a, b in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                t.c(x + a, y + b, (255, 226, 112))
+            t.c(x, y, (255, 255, 238))
+        for x, y in ((12, 3), (3, 12), (7, 13), (8, 2)):
+            t.c(x, y, (255, 240, 170))
+    elif m == "blk_root":                                     # hasır gibi örülmüş kökler
+        for y in range(N):
+            for x in range(N):
+                bx, by, u, w = x // 4, y // 4, x % 4, y % 4
+                a = w if (bx + by) % 2 else u                  # yatay ya da dikey kök
+                e = u if (bx + by) % 2 else w
+                t.set(x, y, 0.1 if a == 3 else (2.8 if a == 0 else 2.2 if a == 1 else 1.5) - (0.7 if e in (0, 3) else 0))
+        noise(t, 10, -0.5)
+    elif m == "blk_lush":                                     # tüylü yosun kümeleri
+        voronoi(t, 8, 1.0); noise(t, 34, 0.6); noise(t, 26, -0.6)
+        for x, y in ((3, 4), (12, 2), (8, 9), (2, 13), (13, 12)):
+            t.set(x, y, 3); t.set(x + 1, y, 3); t.set(x, y + 1, 2.6)
+        for x, y in ((6, 5), (11, 13)):
+            t.c(x, y, (232, 232, 150))
+    elif m == "blk_coal":                                     # köşeli, yer yer parlak kömür
+        voronoi(t, 9, 0.0); noise(t, 12, -0.7)
+        for x, y in ((3, 3), (10, 5), (6, 11), (13, 12)):
+            t.set(x, y, 3); t.set(x + 1, y, 2.6); t.set(x, y + 1, 2.4)
     elif m in BD.STONES31:
         import stone31
         stone31.draw(t, m, voronoi)

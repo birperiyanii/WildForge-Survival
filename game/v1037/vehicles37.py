@@ -78,6 +78,8 @@ def fuel_value(it):
         return 0.0
     if it == "coal":
         return COAL_FUEL
+    if it == "blk_coal":                                    # 1.0.0.4.3: 4 kömür eder
+        return COAL_FUEL * 4
     if it == "bucket_energy":
         return YELLOW_FUEL
     if it == "wood" or ITEMS.get(it, {}).get("wood"):

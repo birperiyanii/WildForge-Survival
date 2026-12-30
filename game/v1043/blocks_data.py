@@ -39,6 +39,19 @@ MAT = {
                 {"beeswax": 4}, 1, "Ateşte odundan uzun yanar."),
     "blk_straw": ("Saman Bloğu", "Saman", "blok", 0.6, [(158, 116, 38), (202, 158, 60), (232, 196, 90), (250, 228, 144)],
                   {"wheat": 4}, 1, "Düşme hasarını önler. Ot yiyen hayvanlar yer."),
+    # kullanıcı 2026-12-30 04:17-04:24: yerden toplanan kaynakların blokları
+    "blk_mud": ("Çamur Tuğlası", "Çamur Tuğlası", "tas", 1.2, [(48, 36, 28), (82, 64, 48), (112, 90, 66), (144, 120, 90)],
+                {"mud": 4}, 1, "Çamurdan kesilip kurutulmuş tuğla."),
+    "blk_shadow": ("Gölge Bloğu", "Gölge", "blok", 1.6, [(20, 14, 34), (44, 30, 68), (74, 52, 110), (124, 92, 172)],
+                   {"shadow_dirt": 4}, 1, "Sıkışmış gölge toprağından koyu mor blok."),
+    "blk_star": ("Yıldız Tozu Bloğu", "Yıldız Tozu", "blok", 1.4, [(52, 56, 122), (92, 104, 178), (140, 156, 222), (206, 216, 250)],
+                 {"stardust": 4}, 1, "Geceleri hafifçe parlar."),
+    "blk_root": ("Kök Örgüsü", "Kök Örgüsü", "blok", 1.3, [(50, 30, 18), (92, 58, 34), (138, 92, 54), (186, 136, 88)],
+                 {"root": 4}, 1, "Birbirine geçmiş köklerden örgü."),
+    "blk_lush": ("Yosun Bloğu", "Yosun", "blok", 0.7, [(34, 70, 30), (58, 108, 42), (92, 148, 58), (146, 192, 92)],
+                 {"moss": 4}, 1, "Yumuşak, yemyeşil."),
+    "blk_coal": ("Kömür Bloğu", "Kömür", "blok", 2.0, [(12, 12, 16), (30, 30, 36), (54, 54, 62), (104, 106, 118)],
+                 {"coal": 4}, 1, "Yakıt olarak 4 kömür eder."),
     "granite": ("Granit", "Granit", "tas", 2.4, [(108, 60, 54), (152, 94, 84), (188, 130, 116), (222, 176, 160)],
                 None, 0, "Pembe benekli sert taş. Kazmayla çıkarılır."),
     "diorite": ("Diorit", "Diorit", "tas", 2.4, [(112, 114, 120), (164, 166, 170), (204, 206, 208), (238, 240, 240)],
@@ -122,6 +135,9 @@ METALS = {
     "diamond": ("Elmas", "diamond", [(38, 118, 138), (76, 176, 194), (130, 222, 232), (204, 250, 252)]),
     "emerald": ("Zümrüt", "emerald", [(14, 92, 54), (32, 142, 82), (72, 190, 116), (150, 234, 176)]),
     "starstone": ("Yıldız Taşı", "starstone", [(110, 96, 56), (168, 150, 90), (214, 198, 132), (255, 246, 196)]),
+    "silver": ("Gümüş", "silver_ingot", [(112, 122, 140), (164, 176, 192), (206, 216, 226), (246, 250, 255)]),
+    "ruby": ("Yakut", "ruby", [(104, 14, 34), (164, 28, 52), (214, 58, 78), (255, 146, 152)]),
+    "sapphire": ("Safir", "sapphire", [(18, 40, 116), (36, 76, 176), (72, 124, 222), (158, 196, 255)]),
 }
 for _k, (_n, _i, _p) in METALS.items():
     MAT["plate_" + _k] = (_n + " Plaka", _n + " Plaka", "metal", 4.0, _p, {_i: 1}, 2, "En dayanıklı yapı malzemesi.")

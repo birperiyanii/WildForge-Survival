@@ -1,9 +1,9 @@
 """1.0.0.4.3 yerden toplanan yığınlar: küçük ve büyük boy, kayaların çizim tarzında (koyu dış çizgi, ışık sol üstten).
-python tools/make_v1043_piles.py -> assets/packs/yenitarz/<ad>_pile[_big].png"""
+python tools/make_v1043_piles.py -> assets/sprites/pile_<ad>[_big].png"""
 import math
 import os
 import random
-import sys
+
 
 from PIL import Image
 
@@ -338,18 +338,6 @@ def draw(kind, big):
     return m.fin()
 
 
-def mud_brick():
-    """Çamur Tuğlası dokusu 16x16."""
-    sys.path.insert(0, os.path.join(ROOT, "tools"))
-    import make_v1043_blocks as B
-    t = B.T(41)
-    B.mortar(t, 8, 5, 0.0, 2.6)
-    B.noise(t, 16, -0.6)
-    for x, y in ((3, 2), (11, 2), (6, 7), (14, 8), (2, 12), (10, 13)):
-        t.c(x, y, (150, 136, 96)); t.c(x + 1, y, (128, 112, 76))
-    return t.img([(48, 36, 28), (82, 64, 48), (112, 90, 66), (144, 120, 90)])
-
-
 def mud_icon():
     """Çamur eşya simgesi 16x16: ıslak, parlak topak."""
     P = PAL["mud"]
@@ -363,9 +351,8 @@ def mud_icon():
 
 
 if __name__ == "__main__":
-    W = Image.new("RGB", (5 * 34 * 2 * 5, 3 * 31 * 5), (104, 140, 90))
-    for i, k in enumerate(DRAW):
+    SPR = os.path.join(ROOT, "assets", "sprites")
+    for k in DRAW:
         for b in (False, True):
-            a = draw(k, b); a = a.resize((a.width * 5, a.height * 5), 0)
-            W.paste(a, ((i % 5) * 340 + (150 if b else 10), (i // 5) * 155 + 145 - a.height), a)
-    W.save("/tmp/s43/m.png")
+            draw(k, b).save(os.path.join(SPR, "pile_%s%s.png" % (k, "_big" if b else "")))
+    mud_icon().save(os.path.join(SPR, "icon_mud.png"))

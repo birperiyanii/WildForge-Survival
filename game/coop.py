@@ -57,10 +57,11 @@ class CoopMixin:
             return False
         iid, n = s[0], s[1]
         dur = s[2] if len(s) > 2 else None
+        meta = dict(s[3]) if len(s) > 3 and isinstance(s[3], dict) else None      # 1.0.0.4.3: büyüsü, boyası, kalitesi de gider
         inv.remove_from_slot(slot, n)                    # önce verenden düşülür
-        left = self.run_as(partner, lambda: self.inventory.add(iid, n, dur))    # alıcının çantası (geç bağlama)
+        left = self.run_as(partner, lambda: self.inventory.add(iid, n, dur, meta))    # alıcının çantası (geç bağlama)
         if left:
-            inv.add(iid, left, dur)                      # sığmayan geri döner
+            inv.add(iid, left, dur, meta)                      # sığmayan geri döner
         given = n - (left or 0)
         if given <= 0:
             self.msg("Arkadaşının çantası dolu.", 2)

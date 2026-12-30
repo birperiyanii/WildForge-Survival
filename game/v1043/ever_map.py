@@ -386,6 +386,8 @@ def install():
     H.CaveTerrain.natural = lambda self, tx, ty: 0 if on(self.w) else _cn(self, tx, ty)
     _plan = S.plan
     S.plan = lambda w, name, cx, cy: None if on(w) else _plan(w, name, cx, cy)
+    _prep = S.prep                                               # hazırlanacak yapı yok: yoksa her karede boşuna arar
+    S.prep = lambda w, x, y: False if on(w) else _prep(w, x, y)
 
     # ---- tek köy: Derebahçe
     _va, _la = V.village_at, V.layout

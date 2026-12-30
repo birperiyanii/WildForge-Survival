@@ -366,5 +366,28 @@ class Looks(unittest.TestCase):
             self.assertEqual(set(LK.ordered("hair", T.HAIR_STYLES, {"gender": gd})), set(T.HAIR_STYLES))
 
 
+class SlotInfoTests(unittest.TestCase):
+    """Bilgi taşıyan ama alet olmayan eşyalar (kaliteli ürün, harita, kitap) elde tutulunca oyun takılmamalı."""
+
+    def test_hold_info_items(self):
+        g = mk()
+        for s in (["site_map43", 1, 0, {"t": "x", "c": [1, 2]}], ["site_map43", 1, None, {"t": "x", "c": [1, 2]}],
+                  ["wheat", 3, 0, {"q": 2}], ["grimoire_fire", 1]):
+            g.inventory.slots[0], g.hotbar_index = s, 0
+            self.assertIsNone(g.current_tool())
+            g.update(0.05)
+            g.interact()
+
+    def test_farm_world_does_not_search_sites(self):
+        from game.v1042 import sites as S
+        g = Game(seed=5, mode="farm")
+        self.assertFalse(S.prep(g.world, 0, 0))
+        g = Game(seed=5, mode="infinite")
+        n = 0
+        while S.prep(g.world, 0, 0) and n < 5000:
+            n += 1
+        self.assertLess(n, 5000)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -255,7 +255,7 @@ def assign_maps(g):
             if r is None:
                 return
             while len(q) < 4:
-                q.append(None)
+                q.append(0)
             q[3] = dict(q[3] or {}, t=r[0], c=[r[1], r[2]], l=r[3])
             g.msg("Bulduğun harita bir yer gösteriyor: %s" % r[0], 2.6)
             return

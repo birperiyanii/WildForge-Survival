@@ -1025,9 +1025,9 @@ class Game(ActorMixin, CombatV110, CombatMixin, BossMixin, UndergroundMixin, Pet
     def current_tool(self):
         """(item_id, yuva, kullanılabilir mi) — elde dayanıklı eşya yoksa None."""
         s = self.inventory.slots[self.hotbar_index]
-        if not s or len(s) < 3:
+        if not s or len(s) < 3 or not ITEMS[s[0]].get("durability"):      # 1.0.0.4.3: kaliteli ürün ve harita da bilgi taşır, alet değildir
             return None
-        return s[0], self.hotbar_index, s[2] > 0
+        return s[0], self.hotbar_index, (s[2] or 0) > 0
 
     def _wear(self, idx):
         if self.inventory.use_durability(idx):

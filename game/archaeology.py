@@ -149,7 +149,7 @@ class ExploreMixin:
             self.msg("%s yalnızca %s sergiler." % (DISPLAYS[obj["kind"]][0],
                                                    {"fish": "balık", "artifact": "tarihî eser"}.get(allowed[0], "uygun eşya")), 2.5)
             return True
-        if len(s) > 2:
+        if len(s) > 2 and ITEMS[s[0]].get("durability"):
             self.msg("Kullanılmış/özel eşyalar sergilenmez.", 2)
             return True
         self.inventory.remove_from_slot(slot_idx, 1)

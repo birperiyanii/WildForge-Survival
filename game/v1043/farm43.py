@@ -175,7 +175,7 @@ def spoil_slots(slots, days, rng, k=1.0):
     """Yuvalardaki yiyeceği bozar → çürüyen toplam. Yuvada kalan yer çürük yiyeceğe döner."""
     lost = 0
     for i, s in enumerate(slots):
-        if not s or len(s) > 2:
+        if not s or len(s) > 2 and ITEMS[s[0]].get("durability"):
             continue
         life = SHELF.get(s[0])
         if not life:

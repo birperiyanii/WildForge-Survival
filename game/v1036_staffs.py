@@ -116,7 +116,7 @@ def staff_spell(item_slot):
     info = ITEMS.get(item_slot[0], {})
     if info.get("cast"):
         return info["cast"]
-    if info.get("master"):
+    if isinstance(info.get("master"), str):                # Ustalık Kitabı asa değildir
         meta = item_slot[3] if len(item_slot) > 3 and isinstance(item_slot[3], dict) else {}
         from .v110 import spells as SP
         sid = meta.get("spell")
@@ -148,7 +148,7 @@ class StaffMixin:
         if self.dead or not self.st110.can_act():
             return True
         st = self.spell_stats(sid)
-        if info.get("master"):
+        if isinstance(info.get("master"), str):                # Ustalık Kitabı asa değildir
             st = dict(st)
             st["dmg"] *= MASTER_DMG
             st["cost"] *= MASTER_COST

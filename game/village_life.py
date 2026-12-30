@@ -765,7 +765,7 @@ class VillageMixin:
         item = s[0]
         if not will_buy(d, item):
             return False, "%s bunu almıyor." % npc.name
-        if len(s) > 2:
+        if len(s) > 2 and ITEMS[s[0]].get("durability"):
             return False, "Kullanılmış/özel eşyalar satılmaz."
         done = 0
         got = 0

@@ -2,6 +2,7 @@
 Çantanın sağ tarafında (kısa hâli) ve ayrıntılı Üretim penceresinde (kuyruk + istasyon süzgeci) kullanılır."""
 
 from .i18n import fold
+from kivy.clock import Clock
 from kivy.graphics import Color, Rectangle
 from kivy.metrics import dp, sp
 from kivy.uix.behaviors import ButtonBehavior
@@ -234,6 +235,9 @@ def row_name(r):
     return n[:-len(r["grp_b"]) - 3] if r.get("grp") else n
 
 
+ROWS_NOW = 14
+
+
 class RecipeRow(ButtonBehavior, BoxLayout):
     def __init__(self, browser, r, status, **kw):
         k = getattr(browser, "row_k", None)
@@ -328,7 +332,7 @@ class CraftBrowser(BoxLayout):
         lbox = BoxLayout()
         self._lbox = lbox
         panel_bg(lbox, "ui_panel_dark")
-        sv = ScrollView(do_scroll_x=False, bar_width=dp(4))
+        sv = self._sv = ScrollView(do_scroll_x=False, bar_width=dp(4))
         self.list = GridLayout(cols=1, spacing=dp(2), size_hint_y=None, padding=dp(6))
         self.list.bind(minimum_height=self.list.setter("height"))
         sv.add_widget(self.list)
@@ -509,12 +513,15 @@ class CraftBrowser(BoxLayout):
         self._sig = sig if rs else None
         self.list.clear_widgets()
         self.rows = {}
-        for _, _, r, st in rs[:80]:                  # mobil bellek/performans sınırı
-            row = RecipeRow(self, r, st)
-            self.list.add_widget(row)
-            self.rows[r["id"]] = row
-            if len(self.alts.get(gkey(r), ())) > 1:
-                row.add_alts(len(self.alts[gkey(r)]))
+        # 1.0.0.4.3: önce ekrana sığan satırlar kurulur, kalanı sonraki karelerde alta eklenir (pencere bekletmeden açılır);
+        # liste kaydırılmışsa yeri oynamasın diye hepsi birden kurulur
+        todo = [(r, st) for _, _, r, st in rs[:80]]  # mobil bellek/performans sınırı
+        self._more = todo[ROWS_NOW:] if self._sv.scroll_y > 0.98 else []
+        for r, st in todo[:len(todo) - len(self._more)]:
+            self._add_row(r, st)
+        if self._more:
+            Clock.unschedule(self._add_more)
+            Clock.schedule_interval(self._add_more, 0)
         if not rs:
             msg = "Sonuç yok. Aramayı ya da sekmeyi değiştir."
             g = self.game
@@ -532,6 +539,20 @@ class CraftBrowser(BoxLayout):
             lb_.bind(width=lambda l_, w_: setattr(l_, "text_size", (w_ - dp(12), None)))
             self.list.add_widget(lb_)
         self._select_first(rs)
+
+    def _add_row(self, r, st):
+        row = RecipeRow(self, r, st)
+        self.list.add_widget(row)
+        self.rows[r["id"]] = row
+        if len(self.alts.get(gkey(r), ())) > 1:
+            row.add_alts(len(self.alts[gkey(r)]))
+        return row
+
+    def _add_more(self, dt):
+        for r, st in self._more[:6]:
+            self._add_row(r, st).mark(r["id"] == self.sel or self.sel in self.alts.get(gkey(r), ()))
+        del self._more[:6]
+        return bool(self._more)
 
     def _select_first(self, rs):
         if self.sel not in self.rows and not any(self.sel in a for a in self.alts.values()):

@@ -118,6 +118,7 @@ def _tara(s):
     def bas():
         s.set_setting("ui_mode37", md)
         s.set_setting("ui_theme37", th)
+        s.set_setting("ui_glass", os.environ.get("SCAN_GLASS", "off"))
         s.set_setting("ui_scale", 0.9)
         for k, v in (("glass_on", True), ("blur_on", True), ("glass_power", .7), ("glass_blur", .6), ("inv_names", True)):
             s.set_setting(k, v)

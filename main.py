@@ -1608,6 +1608,8 @@ class GameScreen(Screen):
                 tip = {"food": "Kullan = ye", "drink": "Kullan = iç", "medical": "Kullan = tedavi", "other": "Kullan",
                        "placeable": "Kullan = önüne yerleştir",
                        "tool": "Vur/Topla ile kullan", "weapon": "Vur/Topla ile saldır"}.get(cat, "")
+                if ITEMS[it].get("tool") == "light":        # 1.0.0.4.4: ışıklar kendiliğinden yanar
+                    tip = "Karanlıkta kendiliğinden yanar" if it == "endless_lantern" else "Elindeyken yanar, zamanla biter"
                 self.hint.text = "%s  ·  %s" % (ITEMS[it]["name"], tip) if tip else ITEMS[it]["name"]
             else:
                 self.hint.text = ""

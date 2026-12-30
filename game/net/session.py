@@ -97,6 +97,8 @@ class RemoteAvatar:
         self.cart = None
         self.hidden = False
         self.sleeping = False
+        self.light44 = 0                              # 1.0.0.4.4: elindeki / başındaki ışığın yarıçapı
+        self.lamp44 = False
 
     def selected_item(self):
         return self.held
@@ -124,6 +126,7 @@ class RemoteAvatar:
         self.hurt_flash = float(d.get("hurt", 0))
         self.action_cd = float(d.get("acd", 0))
         self.layer = int(d.get("layer", 0))
+        self.light44, self.lamp44 = max(0, min(400, int(d.get("lt") or 0))), bool(d.get("hl"))
         an = d.get("an")
         if isinstance(an, list) and len(an) == 2 and float(an[1]) < 0.12:
             t0 = self.play_time - float(an[1])
@@ -175,6 +178,12 @@ def avatar_state(g, actor):
             ex["hid"] = 1
         if g.bedwait:
             ex["slp"] = 1
+        r44 = int(g.player_light())
+        if r44 > 80:
+            ex["lt"] = r44
+        from ..v1044.lights44 import head_on
+        if head_on(g):
+            ex["hl"] = 1
         return {**ex, "x": round(p.x, 1), "y": round(p.y, 1), "dir": p.dir, "f": [round(p.facing[0], 2), round(p.facing[1], 2)],
                 "mv": bool(p.moving), "hp": round(p.health, 1), "mhp": p.max_health, "dead": bool(g.dead),
                 "held": it, "eq": eq, "blk": bool(g.blocking), "atk": round(getattr(g, "attack_anim", 0), 2),

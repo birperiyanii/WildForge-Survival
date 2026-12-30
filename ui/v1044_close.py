@@ -1,7 +1,7 @@
 """1.0.0.4.4 çıkış düğmesi (kullanıcı 2026-12-30 23:25: "Sadece liquid glass ta değişiklik yapılacak o da eskisi ile ahnı
 olacak sadece köşelerle arasında biraz mesafe olacak").
 
-Çizimi ve boyu eski kırmızı Kapat düğmesi. Liquid Glass'ta yalnız yeri kayar: pencerenin üst ve sağ kenarına eşit boşluk."""
+Çizimi ve boyu eski kırmızı Kapat düğmesi. Liquid Glass'ta ve temaların cam sürümünde yalnız yeri kayar: pencerenin üst ve sağ kenarına eşit boşluk."""
 from kivy.clock import Clock
 from kivy.metrics import dp
 
@@ -11,8 +11,10 @@ GAP, WIDE = 10, 15                # dp: en az boşluk; zaten daha uzakta duran d
 
 
 def liquid():
+    """Liquid Glass ve öbür temaların cam sürümü ("Ve liquid glass esintili varyasonlarda olacak")."""
     from ui.theme import PAL
-    return PAL.get("theme") == "liquid"
+    from ui.v1043_glass import is_glass
+    return PAL.get("theme") == "liquid" or is_glass()
 
 
 class CloseButton(IconButton):

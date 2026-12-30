@@ -438,8 +438,10 @@ class Client40Mixin(X43.Client43Mixin, X42.Client42Mixin, X41.Client41Mixin):
     def _x40_apply(self, x):
         if not isinstance(x, dict):
             return
-        if isinstance(x.get("kit"), list):
-            self.kit.load_list(x["kit"])
+        k44 = x.get("kit")                             # 1.0.0.4.3'ten beri {"s": [...]}; misafirin penceresi yenilenmiyordu
+        k44 = k44.get("s") if isinstance(k44, dict) else k44
+        if isinstance(k44, list):
+            self.kit.load_list(k44)
         if "veh" in x:
             v = x["veh"]
             if isinstance(v, dict):

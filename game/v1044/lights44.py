@@ -1,11 +1,15 @@
 """1.0.0.4.4 ışıklar (kullanıcı 2026-12-30).
 
 * Sonsuz Fener: elde ya da Alet ve İhtiyaç'ın Aydınlatma yuvasında; hiç sönmez, yalnız karanlıkta ve siste yanar.
-* Madenci Feneri: miğferin yerine başa takılır; hiç sönmez, yalnız madenlerde ve kapalı alanlarda yanar.
+  Yüzeyde 9 kare, madende ve kapalı alanda 5,5 kare.
+* Madenci Feneri: miğferin yerine başa takılır; hiç sönmez, yalnız madenlerde ve kapalı alanlarda yanar (10 kare).
 * Meşale bugünkü gibi yanıp biter. Yoğun Sis'te ışıklar sisi tümden açmaz, çevreyi belli bir kareye kadar açar."""
 
 TILE = 32
-TORCH_R, HEAD_R, HAND_R = 175, 224, 288               # 5,5 · 7 · 9 kare
+TORCH_R, HEAD_R, HAND_R = 175, 320, 288               # 5,5 · 10 · 9 kare
+HAND_IN = 175                                         # Sonsuz Fener madende ve kapalı alanda yalnız 5,5 kare:
+#                                                       "Madenci kaskı madende geniş alan aydınlatsın sonsuz fener o kadar
+#                                                       aydınlatmasın birbirilerine muhtaç olmalılar" (kullanıcı 23:41)
 FOG_SEE = {"": 4.5, "torch": 6.5, "endless_lantern": 9.0}
 HAND, HEAD = "endless_lantern", "miner_lantern"
 
@@ -15,13 +19,13 @@ def register():
     from .. import equipment as EQ
     from .. import v1038_kit as K
     EQ._reg_item(HAND, {"name": "Sonsuz Fener", "cat": "tool", "stack": 1, "tool": "light", "hold": True, "light": HAND_R, "rarity": 2,
-                        "desc": "Hiç sönmez, yakıt istemez. Elde ya da Aydınlatma yuvasında, yalnız karanlıkta ve siste yanar."})
+                        "desc": "Hiç sönmez. Elde ya da Aydınlatma yuvasında, karanlıkta ve siste yanar. Yüzeyde geniş, madende dar alan aydınlatır."})
     EQ._reg_recipe(HAND, HAND, {"starstone": 1, "gold_ingot": 2, "glass": 2}, "workbench", 4.0)
     d = ITEMS[HEAD]
     for k in ("tool", "hold", "light", "power", "damage", "durability", "burn"):
         d.pop(k, None)
     d.update({"cat": "armor", "sub": "headlamp", "slot": "head", "defense": 0, "stack": 1, "head_light": HEAD_R,
-              "desc": "Miğferin yerine başa takılır, hiç sönmez. Yalnız madenlerde ve kapalı alanlarda yanar."})
+              "desc": "Miğferin yerine başa takılır, hiç sönmez. Madenlerde ve kapalı alanlarda geniş alan aydınlatır, açıkta yanmaz."})
     K.KIT = tuple((k, "Aydınlatma" if k == "light" else n) for k, n in K.KIT)
     K.KIT_NAMES["light"] = "Aydınlatma"
 
@@ -92,7 +96,7 @@ def install(Game):
         r = 75.0 if self.depth > 0 else 70.0
         for it in carried(self):
             if lit(self, it):
-                r = max(r, ITEMS[it].get("light", 0))
+                r = max(r, HAND_IN if it == HAND and closed_in(self) else ITEMS[it].get("light", 0))
         if head_on(self):
             r = max(r, HEAD_R)
         return max(r, TORCH_LIGHT) if creative(self) else r

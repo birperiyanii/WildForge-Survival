@@ -1357,7 +1357,7 @@ class WorldView(Widget):
             from game.v1044.lights44 import lit as _lit44
             tool_tex, fen44 = None, self.sprites.tex["ov_fener_%d" % int(_lit44(g, it))]
         else:
-            fen44 = self.sprites.tex["ov_fener_1"] if it == "endless_lantern" else None
+            fen44 = self.sprites.tex["ov_fener_%d" % int(p.light44 > 80)] if it == "endless_lantern" else None
             tool_tex = None if fen44 is not None else tool_tex
         if not remote and getattr(g, "g24", None) and g.g24["stealth"] > 0:
             rgba = (rgba[0], rgba[1], rgba[2], 0.42)    # gizlenen oyuncu saydam
@@ -1412,7 +1412,7 @@ class WorldView(Widget):
         for slot, lift in (("legs", 0), ("chest", 0), ("head", 0)) if show_armor else ():
             it2 = eq.get(slot)
             if it2 and it2[0] == "miner_lantern":           # 1.0.0.4.4: başa takılan fener, saç açıkta kalır
-                on44 = 0
+                on44 = int(getattr(p, "lamp44", False))
                 if not remote:
                     from game.v1044.lights44 import head_on
                     on44 = int(head_on(g))
@@ -1677,6 +1677,10 @@ class WorldView(Widget):
             rx, ry = lr * z / sx, lr * z / sy
             if -rx < px < DARK_W + rx and -ry < py < DARK_H + ry:
                 lights.append((px, py, rx, ry))
+        for rp in getattr(g, "remote_players", {}).values():        # 1.0.0.4.4: arkadaşının meşalesi, feneri
+            lr = getattr(rp, "light44", 0)
+            if lr and rp.layer == getattr(g, "depth", 0) and not rp.dead:
+                lights.append(((rp.x - self.cam_x) * z / sx, (rp.y - self.cam_y) * z / sy, lr * z / sx, lr * z / sy))
         for a in g.animals.animals:                 # ışıl böcekler ve parlayan nadir varyantlar
             if a.spec.get("glow") or a.glow:
                 px, py = (a.x - self.cam_x) * z / sx, (a.y + 14 - self.cam_y) * z / sy

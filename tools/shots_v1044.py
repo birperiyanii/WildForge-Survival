@@ -531,5 +531,77 @@ def _ana(s):
     yield ("ana_menu", menu, 5.0)
 
 
+
+@scene("menu44")
+def _menu44(s):
+    """Yeni ana menü düzeni, dört oyun adı örneği ve Ayarlar > Modlar (gerçek dokunuşla)."""
+    gs, n = s.game_screen, {}
+    real = s.store.list
+    from game.mods import example_mods
+
+    def hazir(th="liquid"):
+        s.set_setting("ui_theme37", os.environ.get("WF_THEMES", th))
+        s.set_setting("ui_scale", 0.9)
+        s.store.list = lambda: [{"id": "x"}]
+        s.goto("menu")
+        n["m"] = s.sm.get_screen("menu")
+        n["m"].on_pre_enter()
+
+    def logo(i):
+        n["m"] = m = s.sm.get_screen("menu")
+        m.logo.source = "/tmp/logo/logo44_%d.png" % i
+        m.logo.texture.mag_filter = "nearest"
+
+    def yok():
+        s.store.list = lambda: []
+        s.sm.get_screen("menu").on_pre_enter()
+
+    def bas(w):
+        x, y = w.to_window(w.x + w.width / 2.0, w.y + w.height / 2.0)
+        bas_birak(x, y)
+
+    def panel():
+        from kivy.core.window import Window
+        return next(c for c in Window.children if type(c).__name__ == "OptionsPanel")
+    yield (None, hazir, 6.0)
+    for i in (1, 2, 3, 4):
+        yield ("menu_%d" % i, lambda i=i: logo(i), 1.2)
+    yield ("menu_yok", yok, 1.2)
+    yield (None, lambda: (setattr(s.store, "list", lambda: [{"id": "x"}]), n["m"].on_pre_enter()), .5)
+    for m in example_mods()[:3]:
+        s.mod_store.install(m)
+    yield (None, lambda: bas(n["m"].main_btns["settings"]), 2.0)
+    yield (None, lambda: panel().show("mods"), 1.5)
+    yield ("mod_installed", lambda: None, 1.0)
+    for k in ("catalog", "sources", "ai", "guide"):
+        yield ("mod_" + k, lambda k=k: bas(panel()._mods44.sec_btns[k]), 1.5)
+
+    def kaldir():
+        p = panel()
+        p._mods44.show("installed")
+    yield (None, kaldir, 1.0)
+
+    def kaldir2():
+        p = panel()
+        b = [w for w in p.body.walk() if getattr(getattr(w, "lbl", None), "text", "") == "Kaldır"]
+        p.scroll.scroll_to(b[0], animate=False)
+        from kivy.clock import Clock
+        print("MOD once", len(b)); Clock.schedule_once(lambda dt: bas(b[0]), .3)
+    yield (None, kaldir2, 1.0)
+
+    def say():
+        p = panel()
+        print("MOD sonra", len([w for w in p.body.walk() if getattr(getattr(w, "lbl", None), "text", "") == "Kaldır"]), p._mods44.status.text)
+        bas(p.tab_btns["beta"])
+    yield (None, say, 1.0)
+    yield ("mod_ses", lambda: print("MOD ses", panel().tab, panel()._mods44.bar.parent), .5)
+    yield (None, lambda: panel()._on_search("örnek"), 1.0)
+    yield ("mod_ara", lambda: None, .5)
+    yield (None, lambda: panel().dismiss(), 1.0)
+    yield (None, lambda: s.world("infinite", seed=12345), 8.0)
+    yield (None, lambda: s.open_settings(gs), 1.5)
+    yield ("mod_oyunda", lambda: panel().show("mods"), 1.5)
+
+
 if __name__ == "__main__":
     T.Shots().run()

@@ -2229,8 +2229,10 @@ class WildForgeApp(App):
         Clock.schedule_once(lambda dt: setattr(self.enter.heading, "text", "Market: bir dünya seç"), 0.15)
 
     def open_mod_manager(self):
-        from ui.mod_manager import ModManagerPanel
-        ModManagerPanel(self).open()
+        """1.0.0.4.4 (kullanıcı): Modlar ayarların içinde."""
+        p = OptionsPanel(self, self.sm.current_screen)
+        p.show("mods")
+        p.open()
 
     def create_world(self, name, seed, mode, options=None):
         from game.v1043.modfile43 import take

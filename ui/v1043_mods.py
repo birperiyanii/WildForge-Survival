@@ -319,7 +319,7 @@ def mod_rows(values, store, keys=None, on_change=None):
     grid.btns = {}
     ms = store.world_mods() if store is not None else []
     if not ms:
-        grid.add_widget(note("Yüklü mod yok. Ana menüde Modlar'dan dosya olarak yükleyebilir ya da yapay zekâya "
+        grid.add_widget(note("Yüklü mod yok. Ayarlar'daki Modlar'dan dosya olarak yükleyebilir ya da yapay zekâya "
                              "yazdırabilirsin."))
     for m in ms:
         row = BoxLayout(size_hint_y=None, height=dp(58), spacing=dp(6))

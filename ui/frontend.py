@@ -103,13 +103,13 @@ class MenuBackground(Widget):
                 items = [("tree", 0.059, 0.64), ("tree", 0.16, 0.775), ("tree", 0.879, 0.74), ("tree", 0.949, 0.575),
                          ("tree", 0.02, 0.156), ("tree", 0.93, 0.11), ("boulder", 0.1, 0.42), ("rock", 0.74, 0.11),
                          ("bush_berries", 0.27, 0.13), ("tall_grass", 0.824, 0.4), (fire, 0.834, 0.26),
-                         ("deer_0", 0.707, 0.5)]
+                         ("deer_0", 0.765, 0.56)]
             else:
                 items = [("tree", 0.06, 0.62), ("tree", 0.16, 0.76), ("tree", 0.88, 0.72), ("tree", 0.96, 0.56),
                          ("bush_berries", 0.27, 0.12), ("rock", 0.74, 0.1), ("tree", 0.02, 0.14), ("tree", 0.93, 0.06),
                          ("boulder", 0.1, 0.4), ("tall_grass", 0.66, 0.26), ("mushroom", 0.38, 0.06),
                          ("flower_patch" if "flower_patch" in tex else "tall_grass", 0.82, 0.4),
-                         (fire, 0.84, 0.26), ("deer_0", 0.7, 0.5)]
+                         (fire, 0.84, 0.26), ("deer_0", 0.765, 0.56)]
             items = [it for it in items if it[0] in tex]
             items.sort(key=lambda it: -it[2])
             for name, fx, fy in items:
@@ -223,6 +223,11 @@ class MenuScreen(Screen):
     """v0.5.1 ana menü — referans görsel (1280×800) birebir: logo + SURVIVAL şeridi, dört perçinli ahşap
     düğme, sağ altta sürüm. Öğeler görsel pikseliyle verilir ve ekrana tek ölçekle (ortalı) sığar."""
     RW, RH = 1280.0, 800.0
+    MAIN_RECTS = {"continue": (340, 412, 600, 78), "new": (340, 506, 292, 70), "mp": (648, 506, 292, 70),
+                  "settings": (340, 592, 292, 70), "about": (648, 592, 292, 70)}
+    # hiç dünya yokken Devam Et yok: üstte geniş Yeni Dünya Oluştur, boşluk kalmaz
+    FIRST_RECTS = {"new": (340, 412, 600, 78), "mp": (340, 506, 292, 70), "settings": (648, 506, 292, 70),
+                   "about": (340, 592, 600, 70)}
 
     def __init__(self, app, **kw):
         super().__init__(name="menu", **kw)
@@ -235,24 +240,24 @@ class MenuScreen(Screen):
         # v1.0.0.3.7 (kullanıcı seçimi "Ortada pencere"): logo ve düğmeler ortadaki çerçeveli pencerede
         from ui.pause import Box
         self.window = Box("ui_panel", border=24, disp=18, size_hint=(None, None))
-        self._put(self.window, (372, 18, 536, 764))
+        self._put(self.window, (300, 110, 680, 580))
         self.logo = Image(source=brand("logo"), allow_stretch=True, keep_ratio=True, size_hint=(None, None))
         self.logo.texture and setattr(self.logo.texture, "mag_filter", "nearest")
-        self._put(self.logo, (410, 44, 460, 180))
-        self.btn_continue = None
-        for i, (text, icon, fn, plank, badge) in enumerate((
-                ("Devam Et", "play2", lambda *a: self._continue(), "green", ""),     # v1.0.0.3.5 (v1.0.1 §5)
-                # v1.0.0.3.8 (kullanıcı): Giriş yerine Yeni Dünya Oluştur; Devam Et yalnız kayıtlı dünyaları açar
-                ("Yeni Dünya Oluştur", "sparkle", lambda *a: self._new_world(), "green", ""),
-                ("Çok Oyunculu", "globe2", lambda *a: app.goto("mp"), "blue", "Beta"),
-                ("Modlar", "book", lambda *a: app.open_mod_manager(), "wood", ""),
-                ("Ayarlar", "gear2", lambda *a: app.open_settings(self), "wood", ""),
-                ("Oyun Hakkında", "info2", lambda *a: app.goto("about"), "wood", ""))):
+        self._put(self.logo, (336, 132, 608, 262))
+        # 1.0.0.4.4 (kullanıcı): "Devam et tek buton onun altında dörtlü buton olacak şekilde diğer butonlar
+        # olacak"; Modlar Ayarlar'ın içinde.
+        self.main_btns = {}
+        for key, text, icon, fn, plank, badge in (
+                ("continue", "Devam Et", "play2", lambda *a: self._continue(), "green", ""),
+                ("new", "Yeni Dünya Oluştur", "sparkle", lambda *a: self._new_world(), "green", ""),
+                ("mp", "Çok Oyunculu", "globe2", lambda *a: app.goto("mp"), "blue", "Beta"),
+                ("settings", "Ayarlar", "gear2", lambda *a: app.open_settings(self), "wood", ""),
+                ("about", "Oyun Hakkında", "info2", lambda *a: app.goto("about"), "wood", "")):
             b = MenuButton(icon, t(text), plank, badge, size_hint=(None, None))
             b.bind(on_release=fn)
-            self._put(b, (420, 250 + i * 82, 440, 66))
-            if i == 0:
-                self.btn_continue = b
+            self._put(b, self.MAIN_RECTS[key])
+            self.main_btns[key] = b
+        self.btn_continue = self.main_btns["continue"]
         # v1.0.0.3.7 (kullanıcı isteği): sol altta Çıkış, Market ve İstatistikler; Başarımlar düğmesi kalktı
         # (başarımlar İstatistikler penceresinin Başarımlar sekmesinde).
         self.corner_btns = {}
@@ -290,11 +295,13 @@ class MenuScreen(Screen):
         except Exception:
             worlds = []
         self._last = worlds[0] if worlds else None
-        b = self.btn_continue
-        if b is not None:
-            b.text = b.lbl.text = t("Devam Et")
-            b.disabled = self._last is None
-            b.opacity = 1.0 if self._last else 0.55
+        rects = self.MAIN_RECTS if self._last else self.FIRST_RECTS
+        self.btn_continue.disabled = self._last is None
+        self.btn_continue.opacity = 1.0 if self._last else 0.0
+        for key, b in self.main_btns.items():
+            if key in rects:
+                self.items = [(w, rects[key], fs) if w is b else (w, r, fs) for w, r, fs in self.items]
+        self._fit()
 
     def _continue(self):
         """v1.0.0.3.8 (kullanıcı): kayıtlı dünyaların bulunduğu arayüz açılır, başka bir şey görünmez."""
@@ -1105,6 +1112,25 @@ class OptionsPanel(SidePanel):
             pass
         CombatControlsSetup(getattr(gs, "combat_controls", None)).open()
 
+    def mods_host(self):
+        if getattr(self, "_mods44", None) is None:
+            from ui.v1044_modset import ModSection
+            self._mods44 = ModSection(self)
+        return self._mods44
+
+    def show(self, key):
+        if key != "mods" and getattr(self, "_mods44", None) is not None:
+            self._mods44.detach()
+        super().show(key)
+        b = self.tab_btns.get(key)
+        if b is not None and self.parent is not None or key == "mods":       # seçili bölüm soldaki listede görünsün
+            Clock.schedule_once(lambda dt: b.parent and b.parent.parent.scroll_to(b, padding=dp(6), animate=False), 0.05)
+
+    def _apply_search(self):
+        if self.query and getattr(self, "_mods44", None) is not None:
+            self._mods44.detach()
+        super()._apply_search()
+
     def build_tab(self, key, add):
         s = self.app.settings
         self.choice_btns = getattr(self, "choice_btns", {})
@@ -1155,19 +1181,7 @@ class OptionsPanel(SidePanel):
                 add(r)
                 add(note(desc))
         elif key == "mods":
-            add(note("Modlarla kendine özgü bir dünya kurabilirsin. Desteklenen türler: yeni canlı, yeni NPC, yeni "
-                     "boss, doku paketi, arayüz paketi, davranış paketi ve kaynak paketi (eşya ve tarif). Modlar "
-                     "dosyadan yüklenir ya da yapay zekâya yazdırılır; çalıştırılabilir kod içeremez ve her dünyada "
-                     "ayrı açılır."))
-            from game.mods import MOD_KINDS
-            store = self.app.mod_store
-            counts = {}
-            for m in store.installed():
-                counts[MOD_KINDS.get(m.get("kind", "content"))] = counts.get(MOD_KINDS.get(m.get("kind", "content")), 0) + 1
-            add(note("Yüklü: " + (", ".join("%s %d" % (k, n) for k, n in sorted(counts.items())) or "yok")))
-            b = IconButton("book", "Mod Yöneticisini Aç", kind="green", size_hint_y=None, height=dp(52))
-            b.bind(on_release=lambda *a: self.app.open_mod_manager())
-            add(b)
+            self.mods_host().build(add, bool(self.query))   # 1.0.0.4.4 (kullanıcı): Modlar ayarların içinde
         elif key == "video":
             row = BoxLayout(spacing=dp(6))
             qbtns = {}

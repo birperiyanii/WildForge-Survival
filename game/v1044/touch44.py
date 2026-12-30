@@ -164,7 +164,7 @@ def dev_label(g, o):
     k, d = o["kind"], o["data"]
     it = g.selected_item()
     if k == "lever43":
-        return ("Kapat" if d.get("on") else "Aç", "hand")
+        return ("Çek", "hand")
     if k == "button43":
         return ("Bas", "hand")
     if k == "arrow_launcher" and it and tool_base(it) == "arrow":

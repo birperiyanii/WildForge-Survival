@@ -7,7 +7,7 @@ SECTIONS = (
     ("Mod nedir?",
      "Mod, oyuna yeni eşya, tarif, doku, canlı, NPC ya da davranış ekleyen küçük bir paket. Modlar yalnızca "
      "veri (JSON) ve görsel taşır; kod çalıştıramaz. Her mod her dünyada kapalı gelir, istediğin dünyada "
-     "Modlar sekmesinden açılır. En kolay yol soldaki Yapay Zekâ ile Yap bölümüdür.", None),
+     "Modlar sekmesinden açılır. En kolay yol üstteki Yapay Zekâ bölümüdür.", None),
     ("1. Mod dosyası (manifest.json)",
      "Her modun bir kimliği (küçük harf, rakam, nokta, alt çizgi, tire; en çok 48 karakter), adı, sürümü "
      "(ör. 1.0.0), türü ve açıklaması olur. game_api her zaman 1'dir.",

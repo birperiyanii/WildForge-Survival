@@ -34,6 +34,9 @@ class ModManagerPanel(ModLoadMixin, SidePanel):
         self.sub.parent.add_widget(self.status)
         self.show("installed")
 
+    def in_world(self):                      # Ayarlar > Modlar'da dünya açıksa True (ui/v1044_modset.py)
+        return False
+
     @property
     def rows(self):                          # eski adla uyumluluk
         return self.body
@@ -64,8 +67,9 @@ class ModManagerPanel(ModLoadMixin, SidePanel):
         installed = {m["id"]: m for m in store.installed()}
         if key == "installed":
             add(self.load_row())
-            add(note("Yüklenen mod her dünyada kapalı gelir. İstediğin dünyada Oynanış Ayarları ya da Dünyayı Düzenle "
-                     "içindeki Modlar sekmesinden açarsın."))
+            if not self.in_world():
+                add(note("Yüklenen mod her dünyada kapalı gelir. İstediğin dünyada Oynanış Ayarları ya da Dünyayı Düzenle "
+                         "içindeki Modlar sekmesinden açarsın."))
             ex = IconButton("", "Örnek modları kur", kind="wood", size_hint_y=None, height=dp(46))
             ex.bind(on_release=lambda *a: self._install_examples())
             add(ex)

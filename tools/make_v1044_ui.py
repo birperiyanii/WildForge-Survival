@@ -30,6 +30,11 @@ DOOR = ("................", "...oooooooooo...", "..oddddddddddo..", "..odDDDddDD
         "..oooooooooooo..", "................")
 
 
+CHEST = ("................", "................", "..oooooooooooo..", ".oddddddddddddo.", ".odDDDDDDDDDDdo.", ".oddddddddddddo.", ".oDDDDDssDDDDDo.",
+         ".oooooosSoooooo.", ".owwwwwsSwwwwwo.", ".owWWWWooWWWWwo.", ".owwwwwwwwwwwwo.", ".owWWWWWWWWWWwo.", ".owwwwwwwwwwwwo.", ".oWWWWWWWWWWWWo.",
+         "..oooooooooooo..", "................")
+
+
 def draw(name, rows):
     """16x16 satırlardan 64x64 düğme simgesi; ortaya hizalanır."""
     o = Image.new("RGBA", (16, 16))
@@ -49,3 +54,4 @@ if __name__ == "__main__":
     zzz()
     draw("axe", AXE)
     draw("door2", DOOR)
+    draw("chest", CHEST)                                # ahşap: oyundaki sandıkla aynı renk

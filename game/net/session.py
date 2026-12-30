@@ -27,7 +27,7 @@ from . import sync41 as X41
 
 MAX_PLAYERS = 6                  # 1.0.0.4 (kullanıcı): 6 kişilik çok oyunculu
 
-MP_MODES = ("easy", "infinite", "normal", "peaceful", "creative", "sefer", "custom")
+MP_MODES = ("easy", "infinite", "normal", "peaceful", "creative", "sefer", "colony", "kingdom", "living", "farm", "custom")
 MP_BLOCKED = {"brutal": "Acımasız Hayatta Kalma'da ölüm kalıcıdır ve dünya silinir; birden çok oyuncuda bu kural "
                         "adil uygulanamadığı için çok oyunculu kapalı.",
               "apocalypse": "Kıyamet modu tek oyuncu dengesiyle tasarlandı; çok oyunculu bu sürümde kapalı."}
@@ -436,7 +436,7 @@ class HostSession(AdminHost):
 
     def limit(self):
         """Dünyanın oyuncu sınırı (1.0.0.4.2: Sefer Modu en fazla 2 kişi)."""
-        return 2 if self.g.mode == "sefer" else MAX_PLAYERS
+        return 2 if self.g.mode in ("sefer", "colony", "kingdom", "living", "farm") else MAX_PLAYERS
 
     def link_of(self, name):
         return next((ln for ln in self.links if ln.peer_name == name), None)

@@ -30,7 +30,8 @@ from ui.i18n import t
 
 MODE_ICON = {"infinite": "mode2_infinite", "brutal": "mode2_brutal", "peaceful": "mode2_peaceful",
              "apocalypse": "mode2_apocalypse", "creative": "mode2_creative", "custom": "mode2_custom",
-             "normal": "mode2_normal", "sefer": "compass", "easy": "mode2_easy"}
+             "normal": "mode2_normal", "sefer": "compass", "easy": "mode2_easy",
+             "colony": "mode2_colony", "kingdom": "mode2_kingdom", "living": "mode2_living", "farm": "mode2_farm"}
 TIPS = ("İpucu: Ateşin yanında ısınırsın; gece soğuğuna dikkat et.",
         "İpucu: Haritayı açmak için sağ üstteki mini haritaya dokun.",
         "İpucu: Tuşların yerini Ayarlar > Kontroller'den değiştirebilirsin.",

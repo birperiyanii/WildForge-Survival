@@ -1494,5 +1494,93 @@ def _yaratici(s):
     yield ("yaratici", o, 1.5)
 
 
+
+
+def colony_demo(g, days=34):
+    """Gelişmiş bir deneme kolonisi: gerçek kurallarla kurulup hızlı ilerletilir."""
+    from game.v1043 import colony43 as C, modeview as MV
+    from game.v1037 import settlement as S
+    p = g.player
+    best = None
+    for r in range(0, 72, 4):
+        for a in range(-r, r + 1, 4):
+            for q in ((a, -r), (a, r), (-r, a), (r, a)):
+                x, y = int(p.x // 32) + q[0], int(p.y // 32) + q[1]
+                sc, ok, _n = g.settle_site(x, y)
+                if ok and (best is None or sc > best[0]):
+                    best = (sc, x, y)
+        if best and best[0] > 70:
+            break
+    p.x, p.y = best[1] * 32 + 16, best[2] * 32 + 16
+    MV.ACTS[(g.mode, "found")](g, "Yeşilkaya")
+    rec = C.colony(g)
+    want = ["small_house", "farm_field", "depot", "well", "medium_house", "farm_field", "small_house", "market", "clinic", "canteen",
+            "blacksmith", "medium_house", "watch_post", "medium_house", "school", "farm_field", "large_house", "research_center", "monument",
+            "guild_hall", "large_house", "big_workshop"]
+
+    def plan(bt):
+        for r in range(4, 20):
+            for dx in range(-r, r + 1):
+                for dy in range(-r, r + 1):
+                    if max(abs(dx), abs(dy)) == r and g._settle_place_ok(rec, bt, S.footprint(bt, rec["cx"] + dx, rec["cy"] + dy, 0))[0]:
+                        return C.add_plan(g, rec, bt, rec["cx"] + dx, rec["cy"] + dy)
+    for _d in range(days):
+        for _i in range(8):
+            g.time += 0.125
+            if g.time >= 1:
+                g.time -= 1
+                g.day += 1
+                g._settle_daily(rec, g.day)
+            C.catch_up(g, rec)
+            c = C.data(rec)
+            if c["offer"]:
+                C.offer_pick(g, 0)
+                c["offer"] = None
+            for k in ("wood", "stone", "rope", "cloth", "iron_ingot", "bandage", "glass", "gold_ingot"):
+                rec["store"][k] = max(rec["store"].get(k, 0), 12)
+            while len(c["plans"]) < 2 and want:
+                alt = next((w for w in want if rec["tier"] >= S.B[w]["tier"]), None)
+                if not alt:
+                    break
+                want.remove(alt)
+                plan(alt)
+    return rec
+
+
+@scene("koloni")
+def _koloni(s):
+    """Koloni modu: mod kartı, kuruluş penceresi, koloni görünümü ve yönetim sekmeleri."""
+    from ui.v1043_view import open_view
+    from game.v1043 import colony43 as C
+    gs = s.game_screen
+    yield (None, lambda: s.set_setting("ui_theme37", os.environ.get("WF_THEME", "liquid")), .5)
+    yield (None, lambda: (s.goto("enter"), s.enter.set_tab("new")), 1.0)
+    yield ("koloni_menu", lambda: s.enter._pick("colony"), 1.2)
+    st = {}
+    yield (None, lambda: s.world("colony", seed=12345), 3.0)
+    yield ("koloni_kur", lambda: open_view(gs, "colony"), 1.2)
+    yield (None, s.close_all, 0.5)
+
+    def w():
+        g = gs.game
+        st["rec"] = colony_demo(g, int(os.environ.get("WF_DAYS", 34)))
+        g.time = 0.45
+        g.player.y -= 90
+        C.data(st["rec"])["tick"] = C.slot_now(g)
+        g.messages.clear()
+    yield (None, w, 5.0)
+    yield ("koloni_dunya", lambda: gs.game.messages.clear(), 1.0)
+
+    def offer():
+        C.data(st["rec"])["offer"] = {"id": "family", "day": gs.game.day}
+        C.data(st["rec"])["orders"] = [{"r": "bandage", "n": 10}, {"r": "smelt_iron_ingot", "n": 20}]
+        open_view(gs, "colony")
+    yield ("koloni_durum", offer, 1.2)
+    for t, sel in (("people", None), ("people", 1), ("orders", None), ("orders", "+tool"), ("build", None), ("build", "+prod"), ("store", None),
+                   ("research", None), ("defense", None), ("log", None)):
+        yield ("koloni_%s%s" % (t, "2" if sel else ""),
+               lambda t=t, sel=sel: gs.panel.reload(tab=t, sel=C.people(gs.game, st["rec"])[2].id if sel == 1 else sel), 0.9)
+
+
 if __name__ == "__main__":
     T.Shots().run()

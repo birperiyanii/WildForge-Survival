@@ -78,7 +78,7 @@ def header_row(text, on_close, on_search=None, hint="Ara…", size=24):
         search = search_input(hint, on_search)
         row.add_widget(search)
     row.add_widget(close_button(on_close))
-    row.search = search
+    row.search, row.title_lbl = search, lbl
     return row
 
 

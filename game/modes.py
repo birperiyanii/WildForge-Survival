@@ -92,13 +92,20 @@ MODES["easy"] = {
     "desc": "Oyunu ilk kez oynayanlar için. Az biyom, 6 maden ve 6 istasyon var; düşmanlar zayıf, ölünce eşyaların sende kalır.",
     "rules": {"off_causes": NORMAL_OFF, "keep_inventory": True, "enemy_hp": 0.5, "enemy_dmg": 0.5},
 }
+# 1.0.0.4.3 yönetim modları (game/v1043/colony43.py, kingdom43.py, living43.py, ever43.py); en fazla 2 oyuncu, kendi dünyaları
+MODES["colony"] = {
+    "name": "Koloni",
+    "desc": "Küçük bir kampla başla. Yerleşimcilere meslek ver, üretimi ve inşaatı yönet, kampını gelişmiş bir koloniye dönüştür.",
+    "rules": {"off_causes": NORMAL_OFF},
+}
+MODE2 = ("colony",)                                       # kendi dünyası olan, en fazla 2 kişilik yönetim modları
 MODES["custom"] = {
     "name": "Özelleştirilmiş Dünya",
     "desc": "6 moddan en az birini seç (birden çoğunu birleştirebilirsin); biyomları, köyleri ve yapıları sen "
             "belirle.",
     "rules": {},
 }
-MODE_ORDER = ["easy", "infinite", "normal", "brutal", "peaceful", "apocalypse", "creative", "sefer", "custom"]
+MODE_ORDER = ["easy", "infinite", "normal", "brutal", "peaceful", "apocalypse", "creative", "sefer", *MODE2, "custom"]
 
 # v0.6.0 mod seçim ekranı bilgileri: temel özellikler, zorluk, ölüm kuralı, (varsa) uyarı
 MODE_INFO = {
@@ -122,6 +129,8 @@ MODE_INFO = {
     "sefer": {"features": "7 tür sefer, 36 bölge, rütbeler, kamp, arşiv; en fazla 2 oyuncu",
               "difficulty": "Kolaydan Uzmana, sen seçersin",
               "death": "Sefer biter, o seferde topladıklarının bir kısmı kaybolur; kalıcı ilerlemen durur."},
+    "colony": {"features": "9 meslek, üretim emirleri, inşaat sırası, araştırma, 4 gelişim aşaması; en fazla 2 oyuncu",
+               "difficulty": "Orta", "death": "Kolonide yeniden doğarsın; koloni çalışmaya devam eder."},
     "custom": {"features": "Biyomlar, köyler, tehditler ve ihtiyaçları sen belirlersin",
                "difficulty": "Ayarlarına göre", "death": "Aynı dünyada yeniden doğarsın; envanter ve dünya korunur."},
 }
@@ -282,6 +291,8 @@ HIDE_IN["sefer"] = {"creative_survival", "keep_inventory", "corpse_recover", "ma
                     "world_events", "bosses", "start_kit", "t_pests"}
 HIDE_IN["easy"] = {"creative_survival", "diseases", "keep_inventory", "corpse_recover", "temp_effects", "t_temp", "t_magic", "t_vehicles",
                    "t_wounds", "nights"} | {"cause_" + r for r in NORMAL_OFF}
+for _m in MODE2:
+    HIDE_IN[_m] = {"creative_survival", "diseases", "start_kit"} | {"cause_" + r for r in NORMAL_OFF}
 CUSTOM_ONLY = set(WORLDGEN_KEYS)   # v1.0.0.3.4: kullanıcı kararı, köy ayarı yalnız Özelleştirilmiş Dünya'da (PDF'teki "her modda" yerine)                    # yalnız Özelleştirilmiş Dünya penceresinde   # yalnız Özelleştirilmiş Dünya modunda
 
 
@@ -499,6 +510,7 @@ def rules_for(mode, overrides=None):
     return r
 
 
+MODE2_DENY = "%s modunun kendi dünyası var; başka modla değiştirilemez."
 EASY_DENY = "Kolay Yolculuk'un kendi dünyası var; başka modla değiştirilemez."
 
 
@@ -510,6 +522,8 @@ def mode_change_allowed(old, new):
         return False, "Sefer Modu'nun kendi dünyası var; başka modla değiştirilemez."
     if "easy" in (old, new):
         return False, EASY_DENY
+    if old in MODE2 or new in MODE2:
+        return False, MODE2_DENY % MODES[old if old in MODE2 else new]["name"]
     if old == "brutal":
         return False, "Acımasız dünyanın modu değiştirilemez (kalıcı ölüm atlatılamaz)."
     if new == "brutal":
@@ -535,6 +549,8 @@ def mode_change_policy(old, new):
         return "deny", "Sefer Modu'nun kendi dünyası var; başka modla değiştirilemez."
     if "easy" in (old, new):
         return "deny", EASY_DENY
+    if old in MODE2 or new in MODE2:
+        return "deny", MODE2_DENY % MODES[old if old in MODE2 else new]["name"]
     if old == "creative":                         # v1.0.0.3.4: Yaratıcı -> Acımasız kopya açığı kapatıldı
         return "deny", "Yaratıcı dünyadaki sınırsız eşyalar hayatta kalma moduna taşınamaz."
     if new == "brutal":

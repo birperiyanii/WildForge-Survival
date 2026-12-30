@@ -108,13 +108,13 @@ def label(g):
     if ham and k in ("lever43", "button43"):
         return ("Sök", "hammer")
     if k in R.NATIVE:
-        return ("Kes", "pickaxe") if R.NATIVE[k][0] == "axe" else ("Kaz", "pickaxe") if tool or g._kit_pick("pickaxe") else ("İncele", "eye")
+        return ("Kes", "axe") if R.NATIVE[k][0] == "axe" else ("Kaz", "pickaxe") if tool or g._kit_pick("pickaxe") else ("İncele", "eye")
     if k == "treasure_x43":
         return ("Kaz", "hammer")
     if k in PLAIN:
         return PLAIN[k]
     if k in ("wood_door", "garden_gate"):
-        return ("Kapat" if o.get("state") == "open" else "Aç", "door")
+        return ("Kapat" if o.get("state") == "open" else "Aç", "door2")
     if k in _dev():
         return dev_label(g, o)
     if k in STORAGE:
@@ -136,13 +136,13 @@ def label(g):
     t = (NATURE.get(k) or {}).get("type")
     if k.endswith("_tree43"):
         if tool is not None and ITEMS[tool].get("tool") == "axe" or o.get("state") == "bare" and g._kit_pick("axe"):
-            return ("Kes", "pickaxe")
+            return ("Kes", "axe")
         return ("Topla", "hand") if o.get("state") != "bare" else ("Bak", "eye")
     if k in R.PASSIVE:
         return ("Bak", "eye")
     if ctx == "gather":
         if t in ("tree", "log", "cactus") or k in ("tree", "stump"):
-            return ("Kes", "pickaxe")
+            return ("Kes", "axe")
         if t in ("rock", "ore", "living") or k in ("rock", "boulder"):
             return ("Kaz", "pickaxe")
         if t in ("pick", "bush") or k in ("bush", "pebble", "mushroom", "tall_grass"):

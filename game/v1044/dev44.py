@@ -10,7 +10,7 @@ from ..v1043 import mech43 as M
 INSTANT = ("lever43", "button43", "rail_switch", "conveyor43")
 TIMED = ("timer43", "delay43")
 WHAT = {
-    "lever43": "Çekince bağlı parçaları çalıştırır, yeniden çekince durdurur.",
+    "lever43": "Çekince bağlı parçaları açar, yeniden çekince kapatır.",
     "button43": "Basınca bağlı parçaları 2 saniye çalıştırır.",
     "pressure_plate": "Üstüne basılınca bağlı parçaları çalıştırır.",
     "beam_sensor": "Önünden biri geçince bağlı parçaları çalıştırır.",

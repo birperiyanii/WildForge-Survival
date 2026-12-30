@@ -107,7 +107,8 @@ class DevPanel(DesignPanel):
         s = self.put(SlotView(s_.sprites, index=0), (22, 18, 62, 62))
         s.set([k, 1] if k in ITEMS else None, False)
         self.put(Label(text=M.label(o), bold=True, color=GOLD_TXT, halign="left", valign="middle"), (100, 10, 420, 36), 27)
-        self.put(Label(text=D44.WHAT.get(k, ""), color=(1, 1, 1, 1), halign="left", valign="middle"), (100, 44, 436, 24), 17)
+        self.put(Label(text=D44.WHAT.get(k, ""), color=(1, 1, 1, 1), halign="left", valign="middle"),
+                 (100, 44, 436, 24), min(17, 17 * 50.0 / max(1, len(D44.WHAT.get(k, "")))))
         self.put(Label(text=_cap(T44.status(g, o)), color=SOFT, halign="left", valign="middle"), (100, 68, 436, 24), 17)
         self.close_at(self.DW - 60, 16)
         con = M.can_out(o) or M.can_in(o)

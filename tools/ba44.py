@@ -135,8 +135,8 @@ def _dugme(s):
         g.hotbar_index = 0
         g.inventory.slots[0] = None
     yield (None, bas, 2.5)
-    for k, el in (("chest", None), ("lever43", None), ("beam_sensor", None), ("bedroll", None), ("camp_bed", None), ("wall", "iron_hammer"),
-                  ("berry_tree", "stone_axe"), ("campfire", None), ("workbench", "stone_pickaxe"), ("sit_log", None)):
+    for k, el in (("chest", None), ("lever43", None), ("beam_sensor", None), ("bedroll", None), ("wood_wall", "steel_hammer"),
+                  ("apple_tree43", "axe"), ("campfire", None), ("workbench", "pickaxe"), ("chair", None), ("wood_door", None)):
         def koy(k=k, el=el):
             g = gs.game
             px, py = int(g.player.x // 32), int(g.player.y // 32)

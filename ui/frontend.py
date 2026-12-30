@@ -343,6 +343,8 @@ class MenuScreen(Screen):
                 w.pos = (self.root_fl.x + m, self.root_fl.y + m + i * (hh + 10) * k)
             if w is self.btn_history:                  # 1.0.0.4: sağ alt köşe
                 w.pos = ((self.root_fl.x + self.root_fl.width) - w.width - 12 * k, self.root_fl.y + 12 * k)
+            if w is self.ver:                          # 1.0.0.4.4: geniş ekranda ortada kalıyordu, sağ üst köşe
+                w.pos = ((self.root_fl.x + self.root_fl.width) - w.width - 16 * k, (self.root_fl.y + self.root_fl.height) - w.height - 10 * k)
             if hasattr(w, "set_k"):
                 w.set_k(k)
             if isinstance(w, MenuButton):

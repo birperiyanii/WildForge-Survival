@@ -505,5 +505,31 @@ def _devre(s):
     yield (None, lambda: print("DEV söküldü", st["tm"]["id"] not in gs.game.world.objects, "çantada", gs.game.inventory.count("timer43"), gs.panel), .1)
 
 
+
+@scene("ana")
+def _ana(s):
+    """Ana menü ve oyun ekranı, varsayılan ayarlarla."""
+    gs = s.game_screen
+
+    def menu():
+        s.set_setting("ui_theme37", os.environ.get("WF_THEMES", "liquid"))
+        s.set_setting("ui_scale", 0.9)
+        s.goto("menu")
+    def oyun():
+        s.set_setting("ui_theme37", os.environ.get("WF_THEMES", "liquid"))
+        s.set_setting("ui_scale", 0.9)
+        s.store.list = lambda: [{"id": "x"}]          # kayıtlı dünyası olan oyuncunun gördüğü menü
+        g = s.world("infinite", seed=int(os.environ.get("WF_SEED", "12345")))
+        g.time = 0.42
+        for i, q in enumerate((("iron_sword", 1), ("axe", 1), ("pickaxe", 1), ("shovel", 1), ("wood", 32), ("stone", 24), ("torch", 1), ("berry", 9), ("bandage", 3))):
+            from game.items import ITEMS
+            g.inventory.slots[i] = list(q) if q[0] in ITEMS else None
+        g.hotbar_index = 0
+    yield (None, oyun, 9.0)
+    yield (None, lambda: (setattr(gs.game, "msg", lambda *a, **k: None), gs.game.messages.clear()), 3.0)
+    yield ("ana_oyun", lambda: gs.game.messages.clear(), 1.0)
+    yield ("ana_menu", menu, 5.0)
+
+
 if __name__ == "__main__":
     T.Shots().run()

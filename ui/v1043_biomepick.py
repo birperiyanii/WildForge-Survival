@@ -34,7 +34,7 @@ class BiomePick(DesignPanel):
             ok = browser.status_of(r["id"]) == "ok"
             b = flat_button("", style="green" if r["id"] == browser.sel else "wood", size_hint=(None, None))
             b.ic = Image(texture=screen.sprites.icon(r["out"]), fit_mode="contain", size_hint=(None, None), opacity=1 if ok else 0.6)
-            b.lb = Label(text=r["grp_b"], bold=True, color=CREAM if ok else (0.8, 0.76, 0.68, 1), halign="left", valign="middle",
+            b.lb = Label(text=r["grp_b"], bold=True, color=CREAM if ok else (0.93, 0.88, 0.8, 1), halign="left", valign="middle",
                          size_hint=(None, None))
             b.add_widget(b.ic)
             b.add_widget(b.lb)

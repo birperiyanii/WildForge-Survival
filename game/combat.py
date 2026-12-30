@@ -203,6 +203,8 @@ class CombatMixin:
             it[2] = max(0, it[2] - n)
             if it[2] == 0:                       # v1.0.0.3.4: kırılan ekipman kalıcı olarak silinir
                 self.equipment[slot] = None
+                from .v1043.slots43 import spill
+                spill(self, it)                      # 1.0.0.4.3 Gizli Cep: içindekiler kaybolmaz
                 self.msg("%s kırıldı ve yok oldu!" % ITEMS[it[0]]["name"], 3)
                 self.sound("break")
 

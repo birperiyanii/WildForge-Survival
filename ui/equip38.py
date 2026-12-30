@@ -175,8 +175,20 @@ class EquipmentWindow(BasePanel):
                 out.append(i)
         return out
 
+    def _holds(self):
+        """1.0.0.4.3: seçili yuvadaki kesenin ya da Gizli Cepli pantolonun başvurusu (-1, -2)."""
+        ref = {"bag": -1, "legs": -2}.get(self.sel)
+        if ref is None:
+            return None
+        from game.v1043.slots43 import bag_slot
+        return ref if bag_slot(self.game, ref) else None
+
     def _equip_menu(self):
         g = self.game
+        ref = self._holds()
+        if ref is not None:
+            from .v1043_inv import KesePanel
+            return self.screen.open_over(KesePanel(self.screen, ref))
         k = self.sel
         if not k:
             g.msg("Önce kuşanacağın yuvaya dokun.", 1.8)
@@ -214,6 +226,7 @@ class EquipmentWindow(BasePanel):
         g = self.game
         for k, sv in self.slots.items():
             sv.set(g.equipment.get(k), selected=(k == self.sel))
+        self.btn_on.text = "Aç" if self._holds() is not None else "Kuşan"
         st = g.attack_stats()
         sets = ""
         try:

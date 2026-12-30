@@ -87,8 +87,32 @@ def no_bag(it):
     return is_bag(it) or it == "saddle_chest"
 
 
+def spill(g, s):
+    """Yok olan eşyanın içindekiler envantere döner, sığmayan yere düşer."""
+    st = [q for q in ((s[3] or {}).get("storage") or []) if q] if len(s) > 3 and isinstance(s[3], dict) else []
+    left = []
+    for q in st:
+        j = next((i for i, t in enumerate(g.inventory.slots) if t is None), None)
+        if j is None:
+            left.append(q)
+        else:
+            g.inventory.slots[j] = q
+    if left:
+        g.drop_items(left, g.player.x, g.player.y)
+    if st:
+        g.inventory._changed()
+
+
+def pocket(s):
+    """Gizli Cep büyülü eşya mı (içi meta "storage" listesinde)."""
+    return bool(s and len(s) > 3 and isinstance(s[3], dict) and "secret_pocket" in (s[3].get("ench") or {}))
+
+
 def bag_slot(g, ref):
-    """ref -1: kuşanılmış kese; 0 ve üstü: envanterin o yuvasındaki kese."""
+    """ref -1: kuşanılmış kese; -2: giyilen pantolonun Gizli Cebi; 0 ve üstü: envanterin o yuvasındaki kese."""
+    if ref == -2:
+        s = g.equipment.get("legs")
+        return s if pocket(s) else None
     s = g.equipment.get("bag") if ref < 0 else (g.inventory.slots[ref] if ref < g.inventory.size else None)
     return s if s and is_bag(s[0]) else None
 
@@ -99,7 +123,11 @@ def bag_inv(g, ref):
     s = bag_slot(g, ref)
     if s is None:
         return None
-    n = int(ITEMS[s[0]]["bag_slots"])
+    if ref == -2:
+        from .enchant import value
+        n = int(value("secret_pocket", s[3]["ench"]["secret_pocket"]))
+    else:
+        n = int(ITEMS[s[0]]["bag_slots"])
     while len(s) < 3:
         s.append(int(ITEMS[s[0]].get("durability") or 1))
     if len(s) < 4 or not isinstance(s[3], dict):
@@ -131,16 +159,16 @@ def _bag43(g, ref, op, sa, i, sb=0, j=0, n=None):
     if op == "give":
         b = box[0 if sa else 1]
         if b is bag and no_bag(a.slots[i][0]):
-            g.msg("Kesenin içine %s konmaz." % ("kese" if is_bag(a.slots[i][0]) else "Heybe Sandığı"), 1.8)
+            g.msg("Buraya %s konmaz." % ("kese" if is_bag(a.slots[i][0]) else "Heybe Sandığı"), 1.8)
             return False
         ok = a.transfer_slot_to(i, b) > 0
         if not ok:
-            g.msg("Kese dolu." if b is bag else "Envanter dolu.", 1.5)
+            g.msg("Yer kalmadı." if b is bag else "Envanter dolu.", 1.5)
         return ok
     if b is g.inventory and j == ref:
         return False
     for q, dst in ((a.slots[i], b), (b.slots[j], a)):
         if dst is bag and q and no_bag(q[0]):
-            g.msg("Kesenin içine %s konmaz." % ("kese" if is_bag(q[0]) else "Heybe Sandığı"), 1.8)
+            g.msg("Buraya %s konmaz." % ("kese" if is_bag(q[0]) else "Heybe Sandığı"), 1.8)
             return False
     return move(a, i, b, j, n)

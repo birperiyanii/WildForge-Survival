@@ -1482,6 +1482,101 @@ def _kolay(s, only=os.environ.get("WF_PART")):
     yield (None, dbg, .1)
 
 
+@scene("temacam")
+def _temacam(s):
+    """Her temanın cam sürümü (WF_THEMES virgüllü, WF_MODE)."""
+    from ui.panels import CraftPanel
+    md = os.environ.get("WF_MODE", "klasik")
+    gs = s.game_screen
+    first = [1]
+    for th in os.environ.get("WF_THEMES", "klasik").split(","):
+        def a(th=th):
+            s.set_setting("ui_mode37", md)
+            s.set_setting("ui_glass", "on")
+            s.set_setting("ui_theme37", th)
+        yield (None, a, 1.0)
+        yield ("tc_menu_%s_%s" % (th, md), lambda: s.goto("menu"), 1.2)
+
+        def w():
+            g = s.world("infinite", seed=12345)
+            give(g, ("wood", 64), ("stone", 40), ("iron_ingot", 12), ("copper_sword", 1), ("bread", 5), ("torch", 9))
+        yield (None, w, 2.5)
+        yield ("tc_hud_%s_%s" % (th, md), lambda: gs.game.messages.clear(), 0.7)
+        yield ("tc_canta_%s_%s" % (th, md), lambda: gs._open_bag(), 1.0)
+        yield (None, s.close_all, 0.4)
+        yield ("tc_uretim_%s_%s" % (th, md), lambda: gs.open_panel(CraftPanel(gs)), 1.2)
+        yield (None, s.close_all, 0.4)
+
+
+@scene("kalan")
+def _kalan(s):
+    """Küçük kalanlar: Gizli Cep, biyom seçme, günlük araması, ticarette sürükleme, 4x6 sandık."""
+    from ui.equip38 import EquipmentWindow
+    from ui.v1043_inv import KesePanel, ChestPanel
+    from ui.panels4 import TradePanel
+    from ui.panels2 import JournalPanel
+    from ui.panels import CraftPanel
+    gs = s.game_screen
+    yield (None, lambda: s.set_setting("ui_theme37", os.environ.get("WF_THEME", "liquid")), .5)
+    yield (None, lambda: s.world("infinite", seed=12345), 2.5)
+
+    def eq():
+        g = gs.game
+        give(g, ("wood", 64), ("stone", 40), ("bread", 12), ("coin", 300), ("moss", 9))
+        g.equipment["legs"] = ["iron_pants", 1, 100, {"r": 0, "lvl": 0, "tr": {}, "ench": {"secret_pocket": 3}, "storage": [["bread", 5], ["coal", 20]]}]
+        w = EquipmentWindow(gs)
+        gs.open_panel(w)
+        w._tap("legs")
+    yield ("kalan_ekipman", eq, 1.0)
+    yield ("kalan_cep", lambda: gs.panel._equip_menu(), 1.2)
+    yield (None, s.close_all, 0.5)
+
+    def tr():
+        import random
+        from game.v1037 import settlement as S
+        g = gs.game
+        p = g.player
+        for r in range(0, 60, 4):
+            for a in range(-r, r + 1, 4):
+                for q in ((a, -r), (a, r), (-r, a), (r, a)):
+                    x, y = int(p.x // 32) + q[0], int(p.y // 32) + q[1]
+                    if g.settle_site(x, y)[1] and not g.setl["list"]:
+                        p.x, p.y = x * 32 + 16, y * 32 + 16
+                        give(g, ("settlement_banner", 1))
+                        ok, sid = g.found_settlement("Deneme")
+        rec = g.settlement(sid)
+        n = g._settle_arrive(rec, random.Random(3), "merchant")
+        n.d["stock"] = [["bread", 6], ["rope", 4], ["torch", 9]]
+        n.d["purse"] = 200
+        gs.open_panel(TradePanel(gs, n))
+    yield ("kalan_ticaret", tr, 1.2)
+
+    def drag():
+        w = gs.panel
+        gr = w.drag_groups()
+        c0, b0 = gs.game.inventory.count("coin"), gs.game.inventory.count("rope")
+        from ui.v1043_slots import transfer
+        transfer(gr[1], 1, gr[0], 20)
+        i = next(k for k, q in enumerate(gs.game.inventory.slots) if q and q[0] == "bread")
+        transfer(gr[0], i, gr[1], 0)
+        print("TICARET", c0, gs.game.inventory.count("coin"), b0, gs.game.inventory.count("rope"), w.info.text)
+    yield ("kalan_ticaret2", drag, .6)
+    yield (None, s.close_all, 0.5)
+
+    def cr():
+        c = CraftPanel(gs, "stonecutter") if True else None
+        gs.open_panel(c)
+    yield ("kalan_taskesme", cr, 1.5)
+
+    def bp():
+        w = gs.panel.browser
+        g = next(r["grp"] for r in gs.game.recipes if r.get("grp_b"))
+        w._pick_biome([r["id"] for r in gs.game.recipes if r.get("grp") == g])
+    yield ("kalan_biyomsec", bp, 1.2)
+    yield (None, s.close_all, 0.5)
+    yield ("kalan_gunluk", lambda: gs.open_panel(JournalPanel(gs)), 1.2)
+
+
 @scene("yaratici")
 def _yaratici(s):
     gs = s.game_screen

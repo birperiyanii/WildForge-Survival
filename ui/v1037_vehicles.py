@@ -114,6 +114,7 @@ class VehiclePanel(BasePanel):
 
     BAG_COLS = 6
     STORE_CAP = "Depo (%dx%d)"
+    STORE_COLS = 0
     BTN_W = 108
     spec = None
     FUEL_FULL = 120.0                   # çubuk: 2 dk ve üstü dolu görünür
@@ -132,7 +133,7 @@ class VehiclePanel(BasePanel):
             self.v = {"name": BOATS[o["kind"]]["name"], "fuel": False, "store": BOAT_STORE[o["kind"]]}
         else:
             self.v = VEH[o["kind"]]
-        self.cols = int(round(math.sqrt(self.v["store"])))
+        self.cols = self.STORE_COLS or int(round(math.sqrt(self.v["store"])))
         rb = self.root_box
         rb.padding = (dp(16), dp(8), dp(16), dp(10))
         rb.spacing = dp(4)
@@ -156,7 +157,7 @@ class VehiclePanel(BasePanel):
         body.add_widget(left)
         body.add_widget(_Line())
         right = BoxLayout(orientation="vertical", spacing=dp(3))
-        right.add_widget(self._cap(self.STORE_CAP % (self.cols, self.cols)))
+        right.add_widget(self._cap(self.STORE_CAP % (self.cols, -(-self.v["store"] // self.cols))))
         self.sgrid = GridLayout(cols=self.cols, spacing=dp(4), size_hint=(None, None))
         right.add_widget(self.sgrid)
         right.add_widget(Widget())

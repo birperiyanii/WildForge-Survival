@@ -1350,10 +1350,8 @@ class GameScreen(Screen):
                     and getattr(g, "mount", None) is None:
                 fx_, fy_ = g.front_point(20)
                 pa = g.animals.nearest_to_point(fx_, fy_, 30, pets=True)
-                if pa is not None and pa.pet:
-                    label = pa.pet["name"]
-                    if hasattr(g, "animal_product_ready") and g.animal_product_ready(pa):
-                        label = "Ürün Topla"
+                if pa is not None and pa.pet and hasattr(g, "animal_product_ready") and g.animal_product_ready(pa):
+                    label = "Ürün Topla"               # 1.0.0.4.3: ürünü olmayan evcil hayvan tuşu kapmaz
             from ui.i18n import t as _t
             label = _t(label)
             if self.btn_act.text != label:

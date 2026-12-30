@@ -370,6 +370,8 @@ class JournalPanel(RefPanel):
         self.bar.add_widget(col)
         self.summary.text = text
         for w in (extra or ()):
+            if w.size_hint_y is None:                  # sabit boylu kutu satırın ortasında durur
+                w.pos_hint = {"center_y": 0.5}
             self.bar.add_widget(w)
 
     def _search(self):

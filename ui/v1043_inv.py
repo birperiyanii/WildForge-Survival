@@ -638,6 +638,8 @@ class KesePanel(VehiclePanel):
         self.ref = ref
         self._bag_item = S.bag_slot(g, ref)[0]
         self.bag_inv = S.bag_inv(g, ref)
+        if ref == -2:
+            self.STORE_CAP, self.STORE_COLS = "Gizli Cep (%dx%d)", 6
         self.spec = {"name": ITEMS[self._bag_item]["name"], "fuel": False, "store": self.bag_inv.size}
         super().__init__(screen, **kw)
         ev = Clock.schedule_interval(lambda dt: self.refresh(), 0.35)
@@ -743,6 +745,19 @@ def _sefer_groups(self):
             TapGroup(self, v["take"], lambda: [s.item and [s.item, 1] for s in v["take"]], lambda i: self.do("take", "", i)))
 
 
+def _trade_groups(self):
+    """Ticaret: çantadan tüccara sürüklemek yığını satar, tüccardan çantaya sürüklemek bir tane satın alır."""
+    g = self.game
+
+    def stock():
+        return [list(q[:2]) if q[1] > 0 else None for q in (self.npc.d.get("stock") or [])]
+
+    def sell(i):
+        self.sel, self.bsel = i, None
+        self._sell(999)
+    return (TapGroup(self, self.slots, lambda: g.inventory.slots, sell), TapGroup(self, self.buy_slots, stock, self._buy))
+
+
 def install():
     """Sürüklemeyi bütün eşya kutulu pencerelere bağlar."""
     from . import equip38, panels, v1042_sefer, v1043_pets
@@ -757,5 +772,7 @@ def install():
         if isinstance(c, type) and "do" in c.__dict__ and "build_tab" in c.__dict__:
             c.drag_groups = _sefer_groups
             attach(c)
-    for c in (InventoryPanel, KitWindow, VehiclePanel, ChestPanel, E):
+    from .panels4 import TradePanel
+    TradePanel.drag_groups = _trade_groups
+    for c in (InventoryPanel, KitWindow, VehiclePanel, ChestPanel, E, TradePanel):
         attach(c)

@@ -13,6 +13,25 @@ T.SC.clear()
 scene = T.scene
 
 
+def bas_birak(x, y):
+    """Ekranın (x, y) noktasına gerçek dokunuş: pencereden geçer, en üstteki düğme alır."""
+    from kivy.base import EventLoop
+    from kivy.input.motionevent import MotionEvent
+    W = EventLoop.window
+
+    class T1(MotionEvent):
+        def __init__(self):
+            super().__init__("dene", id(self) % 99991, {"x": x / (W.width - 1.0), "y": y / (W.height - 1.0)}, is_touch=True, type_id="touch")
+            self.profile = ["pos"]
+
+        def depack(self, a):
+            self.sx, self.sy = a["x"], a["y"]
+            super().depack(a)
+    t = T1()
+    EventLoop.post_dispatch_input("begin", t)
+    EventLoop.post_dispatch_input("end", t)
+
+
 @scene("carpi")
 def _carpi(s):
     """Çıkış düğmesi: köşeli ve cam temalarda çanta, üretim ve ayarlar (WF_THEMES virgüllü)."""
@@ -402,9 +421,6 @@ def _devre(s):
     def b():
         from game.biomes import GRASS
         from game.v1043 import mech43 as M
-        import game.v1044.touch44 as T44
-        old = T44.dev_label
-        T44.dev_label = lambda g, o: ("Ayar", "gear") if o["kind"] == "beam_sensor" else old(g, o)
         g = gs.game
         g.time = 0.45
         w = g.world
@@ -422,7 +438,7 @@ def _devre(s):
         dr, bell, lm = P("blast_door", 4, -2), P("silver_bell", -3, -2), P("lamp", 2, 3)
         P("arrow_launcher", 7, 2, d="left"), P("electric_fence", 6, -1), P("electric_fence", 7, -1)
         st["tm"] = P("timer43", -5, 1, s=1)
-        P("gate_and", -2, 3)
+        st["ga"], st["lm"] = P("gate_and", -2, 3), lm
         st["lv"] = P("lever43", 0, -1)
         for q in (dr, bell):
             M.link(g, bs, q)
@@ -434,37 +450,59 @@ def _devre(s):
         g.messages.clear()
     yield ("dev_dunya", b, 2.6)
 
-    def op(k):
-        from ui.v1044_dev import DevPanel
-        s.close_all()
-        gs.open_panel(DevPanel(gs, st[k]))
-    yield ("dev_sensor", lambda: op("bs"), 1.2)
-    yield (None, s.close_all, .4)
-    yield ("dev_zaman", lambda: op("tm"), 1.2)
-    yield (None, s.close_all, .4)
-
-    def bag():
-        from ui.v1044_dev import LinkBar
-        gs.view.link44 = st["bs"]["id"]
-        h = gs.height * 0.085
-        b = st["bar"] = LinkBar("Işın Sensörü: bağlanacak parçaya dokun", lambda: None, h)
-        b.pos = ((gs.width - b.width) / 2, gs.height * 0.985 - h)
-        gs.root.add_widget(b)
-    yield ("dev_bagla", bag, 1.5)
-
-    def kol():
-        from ui.theme import IconButton
-        gs.view.link44 = None
-        gs.root.remove_widget(st["bar"])
+    def kon(sayi, yon):
         g = gs.game
-        g.player.dir, g.player.facing = "down", (0, -1)
-        a = gs.btn_act
-        z = gs.btn_use.height if gs.btn_use.opacity else a.height * 0.7
-        b = IconButton("gear", "Ayar", kind="round", size_hint=(None, None), size=(z, z))
-        b.set_show("both")
-        b.pos = (a.x + a.width / 2 - z / 2, a.y + a.height + gs.height * 0.015)
-        gs.root.add_widget(b)
-    yield ("dev_kol", kol, 1.5)
+        g.player.dir, g.player.facing = {(1, 0): "right", (0, -1): "down"}[yon], yon
+
+    def dokun(w):
+        """Gerçek dokunuş: düğmenin ortasına bas ve bırak."""
+        bas_birak(*w.to_window(w.x + w.width / 2.0, w.y + w.height / 2.0))
+
+    def yaz(ad):
+        p = gs.panel
+        n = [getattr(q[0], "text", "") for q in p.items if getattr(q[0], "text", "")] if p is not None else None
+        bs = st["bs"]
+        print("DEV", ad, type(p).__name__, n, "bağ", len(bs["data"].get("ln") or ()), "yön", bs["data"].get("d"), "link", gs.view.__dict__.get("link44"))
+
+    def dug(yazi):
+        w = next(q[0] for q in gs.panel.items if getattr(q[0], "text", "") == yazi and hasattr(q[0], "on_release"))
+        dokun(w)
+
+    def dunya(k):
+        v, o = gs.view, st[k]
+        bas_birak((o["tx"] * 32 + 16 - v.cam_x) * v.zoom, (o["ty"] * 32 + 16 - v.cam_y) * v.zoom)
+    yield (None, lambda: dokun(gs.btn_act), .8)
+    yield ("dev_sensor", lambda: yaz("sensör dokunuşu"), .4)
+    yield (None, lambda: dug("Çevir"), .5)
+    yield (None, lambda: yaz("çevir"), .1)
+    yield (None, lambda: [dug("Çevir") for _ in range(1)], .4)
+    yield (None, lambda: dug("Ayır"), .5)
+    yield (None, lambda: yaz("ayır"), .1)
+    yield (None, lambda: dug("Bağla"), .8)
+    yield ("dev_bagla", lambda: yaz("bağla"), .5)
+    yield (None, lambda: (dunya("lm"), yaz("fenere dokun")), .4)
+    yield ("dev_bagla2", lambda: (dunya("ga"), yaz("kapıya dokun")), .5)
+    yield (None, lambda: dokun(gs._linkbar44.b), .4)
+    yield (None, lambda: yaz("bitti"), .1)
+    yield (None, lambda: kon(0, (0, -1)), .6)
+    yield ("dev_kol", lambda: print("DEV ayar düğmesi", gs.btn_dev44.opacity, gs.btn_act.text), .3)
+    yield (None, lambda: dokun(gs.btn_act), .5)
+    yield (None, lambda: print("DEV kol açık", st["lv"]["data"].get("on"), "pencere", gs.panel), .1)
+    yield (None, lambda: dokun(gs.btn_dev44), .8)
+    yield ("dev_kolpencere", lambda: yaz("kol ayar"), .4)
+    yield (None, s.close_all, .4)
+
+    def zam():
+        g = gs.game
+        g.player.x, g.player.y = (st["tm"]["tx"] - .5) * 32, (st["tm"]["ty"] + .5) * 32
+        kon(0, (1, 0))
+    yield (None, zam, .8)
+    yield (None, lambda: dokun(gs.btn_act), .8)
+    yield ("dev_zaman", lambda: yaz("zamanlayıcı"), .4)
+    yield (None, lambda: dug("Süre: 2 sn"), .5)
+    yield (None, lambda: yaz("süre"), .1)
+    yield (None, lambda: dug("Sök"), .6)
+    yield (None, lambda: print("DEV söküldü", st["tm"]["id"] not in gs.game.world.objects, "çantada", gs.game.inventory.count("timer43"), gs.panel), .1)
 
 
 if __name__ == "__main__":

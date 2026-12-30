@@ -171,6 +171,10 @@ class WorldView(Widget):
             wx, wy = self.screen_to_world(*touch.pos)
             g.build_set_cursor(int(wx // TILE), int(wy // TILE))
             return True
+        if g is not None and getattr(self, "link44", None) and self.collide_point(*touch.pos) and getattr(self, "screen_ref", None) is not None:
+            from .v1044_dev import tap_world                    # 1.0.0.4.4: devre parçasını dokunarak bağlama
+            if tap_world(self.screen_ref, *self.screen_to_world(*touch.pos)):
+                return True
         if g is not None and g.rules.get("creative") and g.__dict__.get("_creative", {}).get("tool") \
                 and self.collide_point(*touch.pos) and getattr(self, "screen_ref", None) is not None:
             wx, wy = self.screen_to_world(*touch.pos)            # v0.6.0: yaratıcı araç dokunulan karoya

@@ -16,7 +16,7 @@ PIECE = {"brazier": ("Yak", "flame"), "lever": ("Çek", "hand"), "mirror_d": ("�
          "wall_fake": ("Kır", "hammer"), "sfrelic": ("Al", "hand"), "sfdig": ("Kaz", "hammer"), "brazier_on": ("Bak", "eye"), "spikes": ("Bak", "eye"),
          "plate": ("Bak", "eye"), "receiver": ("Bak", "eye"), "vent": ("Bak", "eye"), "sfpike": ("Bak", "eye")}
 PLAIN = {"chair": ("Otur", "chair"), "ladder": ("Tırman", "hand"), "pit_rope": ("Tırman", "hand"), "elevator": ("Kat seç", "hand"), "lamp": ("Bak", "eye"),
-         "mech_door": ("Bak", "eye"), "bear_trap": ("Bak", "eye"), "pressure_plate": ("Bak", "eye"), "pet_bed": ("Bak", "eye"), "feeder": ("Doldur", "hand"),
+         "mech_door": ("Ayar", "gear"), "bear_trap": ("Bak", "eye"), "pressure_plate": ("Ayar", "gear"), "pet_bed": ("Bak", "eye"), "feeder": ("Doldur", "hand"),
          "water_trough": ("Doldur", "drop"), "moss_filter": ("Bak", "eye"), "reed_filter": ("Bak", "eye"), "charcoal_filter": ("Bak", "eye"),
          "aquarium": ("Bak", "eye"), "display_case": ("Bak", "eye"), "display_shelf": ("Bak", "eye"), "pedestal": ("Bak", "eye"), "rail_stop": ("Bak", "eye"),
          "tnt": ("Yak", "flame")}
@@ -167,14 +167,13 @@ def dev_label(g, o):
         return ("Kapat" if d.get("on") else "Aç", "hand")
     if k == "button43":
         return ("Bas", "hand")
-    if k in ("timer43", "delay43"):
-        return ("Süre", "clock")
-    if k == "day_sensor":
-        return ("Değiştir", "rotate")
     if k == "arrow_launcher" and it and tool_base(it) == "arrow":
         return ("Doldur", "hand")
     if k == "sprinkler43" and it in ("bowl_water", "boiled_water", "watering_can"):
         return ("Doldur", "drop")
+    from .dev44 import PANEL
+    if k in PANEL:                                       # küçük devre penceresi
+        return ("Ayar", "gear")
     if k == "water_tap":
         return ("Doldur", "drop") if it in ("wooden_bowl", "watering_can") else ("İç", "drop")
     if k in ("icebox43", "safe43"):

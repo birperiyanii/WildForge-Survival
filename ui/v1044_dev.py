@@ -1,22 +1,20 @@
 """1.0.0.4.4 devre penceresi: bir mekanizma parçasının durumu, bağları ve işleri; parçayı dünyada dokunarak bağlama."""
 import math
 
+from kivy.clock import Clock
 from kivy.uix.floatlayout import FloatLayout
 from kivy.uix.label import Label
 
 from game.config import TILE
 from game.items import ITEMS
 from game.v1043 import mech43 as M
-from game.v1043.mech_data import DEV
-from game.v1044 import touch44 as T44
+from game.v1044 import dev44 as D44, touch44 as T44
 
 from .hud import SlotView, flat_button
 from .panels import GOLD_TXT
 from .theme import Plate
 from .v1043_inv import DesignPanel, SOFT
 
-TIMED = ("timer43", "delay43")
-INSTANT = ("lever43", "button43")          # tek dokunuşta hemen çalışır; penceresi yanındaki Ayar düğmesinden açılır
 
 
 def _cap(t):
@@ -46,9 +44,9 @@ def actions(o):
     a = []
     if M.can_out(o) or M.can_in(o):
         a.append(("link", "Bağla", "green"))
-    if DEV.get(k, (0,) * 6)[5].get("dir"):
+    if D44.turnable(k):
         a.append(("turn", "Çevir", "wood"))
-    if k in TIMED:
+    if k in D44.TIMED:
         a.append(("time", "Süre: %d sn" % M.TIMES[o["data"].get("s", 1) % len(M.TIMES)], "wood"))
     if k == "day_sensor":
         a.append(("day", "Gündüze çevir" if not o["data"].get("inv") else "Geceye çevir", "wood"))
@@ -57,46 +55,157 @@ def actions(o):
 
 
 class DevPanel(DesignPanel):
+    """Parçanın adı, ne işe yaradığı, durumu, bağları ve işleri. İçerik değişince kendini yeniden kurar (misafirde de)."""
     DW = 600.0
-    ROW = 56
+    ROW, SHOW = 56, 4
 
-    def __init__(self, screen, o, do=None, **kw):
-        g = screen.game
-        self.o, self.do = o, do or (lambda *a: None)
-        self.ls = links(g, o)
-        n = min(4, max(1, len(self.ls)))
-        self.DH = 236.0 + n * self.ROW
-        self.FRAC = (0.8, 0.0021 * self.DH)
+    def __init__(self, screen, oid, **kw):
+        self.oid = oid
+        self.page = 0
+        self.sig = None
+        self._size_for(screen, 1)
         super().__init__(screen, **kw)
+        self.start()
+        self._ev = Clock.schedule_interval(self.refresh, 0.25)
+        self.bind(on_dismiss=lambda *a: self._ev.cancel())
+
+    def _size_for(self, screen, n):
+        self.DH = 262.0 + n * self.ROW
+        self.FRAC = (0.8, 0.0020 * self.DH)
+
+    def _sig(self, o):
+        g = self.game
+        return (self.page, D44.turnable(o["kind"]) and o["data"].get("d"), o["data"].get("s"), o["data"].get("inv"), T44.status(g, o),
+                tuple((b["id"], f) for b, f in links(g, o)))
+
+    def refresh(self, *a):
+        g = self.game
+        o = g.world.objects.get(self.oid) if g is not None else None
+        if o is None or not D44.reach(g, o, 4):          # söküldü ya da uzaklaşıldı
+            self.dismiss()
+            return
+        q = self._sig(o)
+        if q != self.sig:
+            self.sig = q
+            self._build(o)
+
+    def _build(self, o):
+        g, s_ = self.game, self.screen
+        self.design.clear_widgets()
+        self.items = []
+        ls = links(g, o)
+        pages = max(1, (len(ls) + self.SHOW - 1) // self.SHOW)
+        self.page %= pages
+        part = ls[self.page * self.SHOW:(self.page + 1) * self.SHOW]
+        n = min(self.SHOW, max(1, len(ls)))
+        self._size_for(s_, n)
+        from kivy.core.window import Window as _W
+        from .theme import ui_k
+        h = min(_W.height * self.FRAC[1], _W.width * self.FRAC[0] * self.DH / self.DW) * min(1.0, ui_k())
+        self.size = (h * self.DW / self.DH, h)
         k = o["kind"]
-        s = self.put(SlotView(screen.sprites, index=0), (22, 18, 62, 62))
+        s = self.put(SlotView(s_.sprites, index=0), (22, 18, 62, 62))
         s.set([k, 1] if k in ITEMS else None, False)
-        self.put(Label(text=M.label(o), bold=True, color=GOLD_TXT, halign="left", valign="middle"), (100, 14, 420, 38), 27)
-        st = T44.status(g, o)
-        self.put(Label(text=_cap(st), color=SOFT, halign="left", valign="middle"), (100, 50, 420, 30), 19)
+        self.put(Label(text=M.label(o), bold=True, color=GOLD_TXT, halign="left", valign="middle"), (100, 10, 420, 36), 27)
+        self.put(Label(text=D44.WHAT.get(k, ""), color=(1, 1, 1, 1), halign="left", valign="middle"), (100, 44, 436, 24), 17)
+        self.put(Label(text=_cap(T44.status(g, o)), color=SOFT, halign="left", valign="middle"), (100, 68, 436, 24), 17)
         self.close_at(self.DW - 60, 16)
-        self.put(Label(text="Bağlı olduğu parçalar" if self.ls else "", bold=True, color=GOLD_TXT, halign="left", valign="middle"),
-                 (24, 92, 400, 30), 18)
-        if not self.ls:
-            self.put(Label(text="Henüz bir parçaya bağlı değil.", color=SOFT, halign="center", valign="middle"), (24, 118, 552, 40), 19)
-        y = 126
-        for b, fwd in self.ls[:4]:
-            q = self.put(SlotView(screen.sprites, index=0), (24, y, 48, 48))
+        con = M.can_out(o) or M.can_in(o)
+        if con:
+            self.put(Label(text="Bağlı olduğu parçalar" + (" (%d)" % len(ls) if len(ls) > self.SHOW else "") if ls else "", bold=True,
+                           color=GOLD_TXT, halign="left", valign="middle"), (24, 112, 330, 30), 18)
+            if pages > 1:
+                self.btn("Diğerleri", (446, 108, 130, 38), self._next, "wood", 16)
+        if not ls:
+            self.put(Label(text="Henüz bir parçaya bağlı değil." if con else "Bu parça kendi başına çalışır.", color=SOFT, halign="center",
+                           valign="middle"), (24, 134, 552, 40), 19)
+        y = 148
+        for b, fwd in part:
+            q = self.put(SlotView(s_.sprites, index=0), (24, y, 48, 48))
             q.set([b["kind"], 1] if b["kind"] in ITEMS else None, False)
             d = max(abs(b["tx"] - o["tx"]), abs(b["ty"] - o["ty"]))
-            self.put(Label(text="%s" % M.label(b), bold=True, color=(1, 1, 1, 1), halign="left", valign="middle"), (86, y, 214, 48), 20)
+            self.put(Label(text=M.label(b), bold=True, color=(1, 1, 1, 1), halign="left", valign="middle"), (86, y, 204, 48), 20)
             self.put(Label(text="%s, %d kare ötede" % ("Gücü alır" if fwd else "Güç verir", d), color=SOFT, halign="left", valign="middle"),
                      (290, y, 190, 48), 17)
-            self.btn("Ayır", (486, y + 2, 90, 44), lambda b=b: self.do("unlink", b), "wood", 18)
+            self.btn("Ayır", (486, y + 2, 90, 44), lambda b=b: self._cmd("dev_link", self.oid, b["id"]), "wood", 18)
             y += self.ROW
         acts = actions(o)
         w = (552 - 12 * (len(acts) - 1)) / len(acts)
         for i, (key, text, style) in enumerate(acts):
-            self.btn(text, (24 + i * (w + 12), self.DH - 76, w, 56), lambda key=key: self.do(key, None), style, 21)
-        self.start()
+            self.btn(text, (24 + i * (w + 12), self.DH - 76, w, 56), lambda key=key: self._act(key), style, 21)
+        self._fit()
+        Clock.schedule_once(self._fit, 0)
 
-    def refresh(self):
-        pass
+    def _next(self):
+        self.page += 1
+        self.refresh()
+
+    def _cmd(self, *a):
+        self.screen.app.play("click")
+        self.game.do43(*a)
+        if not getattr(self.game, "is_client", False):
+            self.refresh()
+
+    def _act(self, key):
+        if key == "link":
+            s, oid = self.screen, self.oid
+            self.dismiss()
+            begin_link(s, oid)
+        elif key == "off":
+            self._cmd("dev_off", self.oid)
+        else:
+            self._cmd("dev_set", self.oid, key)
+
+
+def begin_link(screen, oid):
+    """Pencere kapanır; dünyada dokunulan uygun parça bağlanır ya da bağı çözülür. Bitti'ye kadar sürer."""
+    end_link(screen)
+    g = screen.game
+    o = g.world.objects.get(oid)
+    if o is None:
+        return
+    screen.view.link44 = oid
+    bar = LinkBar("%s: bağlanacak parçaya dokun" % M.label(o), lambda: end_link(screen), screen.height * 0.085)
+    bar.pos = ((screen.width - bar.width) / 2.0, screen.height * 0.985 - bar.height)
+    screen._linkbar44 = bar
+    screen.root.add_widget(bar)
+
+
+def end_link(screen):
+    b = getattr(screen, "_linkbar44", None)
+    if b is not None and b.parent is not None:
+        b.parent.remove_widget(b)
+    screen._linkbar44 = None
+    screen.view.link44 = None
+
+
+def tick_link(screen):
+    """Her karede: parça sökülürse, uzaklaşılırsa ya da pencere açılırsa bağlama biter."""
+    oid = getattr(screen.view, "link44", None)
+    if oid is None:
+        return
+    g = screen.game
+    o = g.world.objects.get(oid) if g is not None else None
+    if o is None or g.dead or screen.panel is not None or g.build is not None or not D44.reach(g, o, 14):
+        end_link(screen)
+
+
+def tap_world(screen, wx, wy):
+    """Bağlama sırasında dünyaya dokunuş. True: bir parça seçildi."""
+    g = screen.game
+    o = g.world.objects.get(screen.view.link44)
+    if o is None:
+        return False
+    best, bd = None, 1.15 * TILE                         # parmak bir karo kaçsa da en yakın uygun parça
+    for b in candidates(g, o):
+        d = math.hypot((b["tx"] + .5) * TILE - wx, (b["ty"] + .5) * TILE - wy)
+        if d < bd:
+            best, bd = b, d
+    if best is None:
+        return False
+    screen.app.play("click")
+    g.do43("dev_link", o["id"], best["id"])
+    return True
 
 
 class LinkBar(FloatLayout):

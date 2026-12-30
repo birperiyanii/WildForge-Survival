@@ -194,6 +194,10 @@ class GameScreen(Screen):
         from ui.hud2 import BuildBarGhost
         self.build_ghost = BuildBarGhost(size_hint=(None, None))
         root.add_widget(self.build_ghost)
+        self.btn_dev44 = IconButton("gear", _t("Ayar"), kind="round", size_hint=(None, None))      # 1.0.0.4.4: Kol, Düğme, Makas ve Bant penceresi
+        self.btn_dev44.bind(on_release=lambda *a: self._open_dev44())
+        self.btn_dev44.opacity, self.btn_dev44.disabled, self.btn_dev44.x = 0, True, -9999
+        root.add_widget(self.btn_dev44)
         self.controls = {"joy": self.joy, "act": self.btn_act, "use": self.btn_use, "block": self.btn_block,
                          "dodge": self.btn_dodge, "run": self.btn_run, "hotbar": bar, "stats": self.stats,
                          "msg": self.msg_lbl, "journal": self.btn_journal,
@@ -1132,6 +1136,11 @@ class GameScreen(Screen):
         from ui.v1037 import ui_request as _ui1037          # v1.0.0.3.7 yerleşim / topluluk pencereleri
         if _ui1037(self, kind, arg):
             return
+        if kind == "dev44":                                 # 1.0.0.4.4 devre penceresi
+            from ui.v1044_dev import DevPanel
+            if arg in g.world.objects:
+                self.open_panel(DevPanel(self, arg))
+            return
         if kind == "lock43":                                # 1.0.0.4.3 Kilit Sandığı şifresi
             from ui.v1043_lock import CodePanel
             self.open_panel(CodePanel(self, arg[0], arg[1]))
@@ -1349,8 +1358,36 @@ class GameScreen(Screen):
             g.msg("Bluetooth açıldı. Arkadaşın: Çok Oyunculu > Bluetooth > Tara ya da eşleşmiş cihazlardan seni seçsin.", 8)
         bt.request_permissions(lambda gr: Clock.schedule_once(lambda dt: go(gr), 0))
 
+    def _open_dev44(self):
+        from game.v1044.dev44 import has_gear
+        o = has_gear(self.game)
+        if o is not None and self.panel is None:
+            from ui.v1044_dev import DevPanel
+            self.open_panel(DevPanel(self, o["id"]))
+
+    def _dev44_hud(self, g):
+        """Tek dokunuşta çalışan devre parçasının önündeyken büyük düğmenin üstünde küçük Ayar düğmesi."""
+        from game.v1044.dev44 import has_gear
+        if self.view.__dict__.get("link44"):
+            from ui.v1044_dev import tick_link
+            tick_link(self)
+        b, a = self.btn_dev44, self.btn_act
+        on = has_gear(g) is not None and not a.disabled and self.edit is None and not self.view.__dict__.get("link44")
+        if on:
+            z = a.height * 0.68
+            b.size = (z, z)
+            b.pos = (a.x + a.width / 2.0 - z / 2.0, a.y + a.height + self.height * 0.012)
+        if on == b.disabled:
+            b.disabled, b.opacity = not on, 1 if on else 0
+            if on:
+                b.set_show(self.app.settings.get("button_style", "both"))
+        if not on and b.x > -9000:
+            b.x = -9999
+
     def _update_hud(self):
         g = self.game
+        from game.guard import safe as _sf44
+        _sf44("devre düğmesi", self._dev44_hud, g)
         self.stats.set(g.player, g.health)
         self._cond_air_shift()
         self.hud1035.update(g)

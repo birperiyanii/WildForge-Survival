@@ -1355,8 +1355,10 @@ class WorldView(Widget):
         tool_tex = self.sprites.icons.get(it) if held and an24 is None else None
         if it == "endless_lantern" and not remote:      # 1.0.0.4.4: gündüz açıkta sönük durur
             from game.v1044.lights44 import lit as _lit44
-            if not _lit44(g, it):
-                tool_tex = self.sprites.icons.get("endless_lantern_off") or tool_tex
+            tool_tex, fen44 = None, self.sprites.tex["ov_fener_%d" % int(_lit44(g, it))]
+        else:
+            fen44 = self.sprites.tex["ov_fener_1"] if it == "endless_lantern" else None
+            tool_tex = None if fen44 is not None else tool_tex
         if not remote and getattr(g, "g24", None) and g.g24["stealth"] > 0:
             rgba = (rgba[0], rgba[1], rgba[2], 0.42)    # gizlenen oyuncu saydam
         if remote and p.hidden:
@@ -1366,6 +1368,10 @@ class WorldView(Widget):
         fx, fy = p.facing
         swing = 1.0 if p.action_cd > 0.15 else 0.0
         def tool():
+            if fen44 is not None:                       # elden sarkan fener: yüzü kapatmaz
+                ox = {"down": 8, "up": -22, "left": -20, "right": 6}[p.dir]
+                pool.draw(fen44, round((p.x + ox) / PS) * PS, p.y - p.radius + 6 + (2 if f else 0), 7 * PS, 9 * PS, rgba)
+                return
             if tool_tex is not None:
                 tx = p.x + fx * (8 + swing * 6)
                 ty = p.y + 4 + fy * (2 + swing * 4)

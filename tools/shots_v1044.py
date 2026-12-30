@@ -675,6 +675,8 @@ def _isik44(s):
     yield (None, lambda: gs.game.kit.slots.__setitem__(KIT_INDEX["light"], None), .2)
     for d in ("down", "up", "left", "right"):
         yield ("yon_" + d, lambda d=d: yon(d), .5)
+        yield ("el_" + d, lambda d=d: (yon(d), gs.game.equipment.__setitem__("head", None), setattr(gs.game, "time", 0.5)), .5)
+        yield ("bas_" + d, lambda d=d: (yon(d), setattr(gs.game, "hotbar_index", 5)), .5)
 
     def maden():
         g = gs.game

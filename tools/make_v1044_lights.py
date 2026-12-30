@@ -23,6 +23,10 @@ BAS = {
 }
 
 
+# elde taşınırken: elden sarkan küçük fener (7x9)
+ELDE = ("..ooo..", ".oG.Go.", "ooooooo", "oyyyGGo", "oGcYbgo", "oGYwYgo", "oGcYbgo", "oyyyGGo", "ooooooo")
+
+
 def rgba(h, a=255):
     return tuple(int(h[i:i + 2], 16) for i in (0, 2, 4)) + (a,)
 
@@ -50,6 +54,7 @@ LENS_OFF = {"a": "94824a", "A": "6a5a34", "w": "c8b890"}                        
 
 def main():
     out = {"icon_endless_lantern": center(grid(FENER)), "icon_endless_lantern_off": center(grid(FENER, sw=OFF)), "icon_miner_lantern": center(grid(KAFA))}
+    out["ov_fener_1"], out["ov_fener_0"] = (grid(ELDE, 7, 9, q) for q in (None, OFF))
     for d in ("down", "up", "left", "right"):
         for on in (0, 1):
             src = BAS["left" if d == "right" else d]

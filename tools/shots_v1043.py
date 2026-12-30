@@ -1813,8 +1813,8 @@ def _boya(s):
 
     def veh():
         g, w, px, py = field()
-        rows = (("raft", "red"), ("boat", "blue"), ("veh_canoe", "lime"), ("veh_sled", "purple"), ("veh_drill", "teal"), ("veh_harvester", "orange"),
-                ("minecart", "yellow"), ("veh_balloon", "pink"))
+        rows = (("minecart", "yellow"), ("cargo_wagon", "blue"), ("cargo_platform", "lime"), ("veh_sled", "purple"), ("veh_drill", "teal"),
+                ("veh_harvester", "orange"), ("veh_balloon", "pink"))
         for i, (k, c) in enumerate(rows):
             for d in (0, 1):
                 o = w.place(k, px - 9 + (i % 4) * 5 + d * 2, py + 2 - (i // 4) * 5)
@@ -1830,22 +1830,43 @@ def _boya(s):
             g.animals.animals.append(a_)
             a_.pet = {"name": " ", "gear": {"collar": "pet_collar"}, "collar_dye": k, "cmd": "stay", "loyalty": 80}
     yield ("boya_tasma", collar, .3)
-    for k in DYES:
-        def b(k=k):
+    SETS = {"deri": ("leather_helmet", "leather_chest", "leather_gloves", "leather_pants", "leather_boots"),
+            "bez": (None, "cloth_tunic", None, "cloth_trousers", "leather_boots", "wool_cape"),
+            "orman": tuple("jungle_" + x for x in ("helmet", "chest", "gloves", "pants", "boots")),
+            "col": tuple("nomad_" + x for x in ("helmet", "chest", "gloves", "pants", "boots")),
+            "kutup": tuple("polar_" + x for x in ("helmet", "chest", "gloves", "pants", "boots"))}
+    for k, st in [(k, "deri") for k in DYES] + [(k, st) for st in ("bez", "orman", "col", "kutup") for k in (None, "red", "sky")]:
+        def b(k=k, st=st):
             g = gs.game
-            if k == "red":
+            if k == "red" and st == "deri":
                 field()
-            for sl, it in (("chest", "leather_chest"), ("legs", "leather_pants"), ("pants", "leather_pants")):
-                if it in ITEMS and sl in g.equipment:
-                    g.equipment[sl] = [it, 1, 100, {"dye": k}]
+            for sl, it in zip(("head", "chest", "hands", "legs", "feet", "cape"), SETS[st] + (None,)):
+                g.equipment[sl] = ([it, 1, 100, {"dye": k}] if k else [it, 1, 100]) if it else None
             g.player.facing = (0, -1)
             g.player.dir = "down"
             g.messages[:] = []
-        yield ("boyagiy_" + k, b, .35)
+        yield ("boyagiy_%s_%s" % (st, k), b, .35)
+
+    def cesit():
+        g = gs.game
+        L = ("cloth_tunic", "cloth_trousers", "wool_cape", "desert_cloak", "wind_cape", "petal_cape", "nomad_chest", "polar_chest", "jungle_chest")
+        for sl in list(g.equipment):
+            g.equipment[sl] = None
+        g.inventory.slots[0] = ["dye_gray", 3]
+        for i, (it, c) in enumerate(zip(L, ("red", "navy", "purple", "teal", "maroon", "sky", "green", "orange", "blue"))):
+            g.inventory.slots[1 + i] = [it, 1, 100]
+            g.inventory.slots[10 + i] = [it, 1, 100, {"dye": c}]
+        for i, it in enumerate(("iron_sword", "iron_chest", "veh_canoe")):
+            g.inventory.slots[19 + i] = [it, 1, 100]
+        from ui.v1037_liquids import open_dye_panel
+        open_dye_panel(gs, 0)
+        print("DBG boyanmaz", [w_ for w_ in ("iron_sword", "iron_chest", "veh_canoe") if __import__("game.v1043.dyes43", fromlist=["x"]).dyeable_item(w_)])
+    yield ("boya_cesit", cesit, 1.0)
+    yield (None, lambda: gs.panel.dismiss(), .5)
 
     def give():
         g = gs.game
-        for i, (it, n) in enumerate((("poppy", 5), ("buttercup", 3), ("cornflower", 2), ("moss", 4), ("berry", 6), ("coal", 8), ("bone", 3),
+        for i, (it, n) in enumerate((("poppy", 5), ("buttercup", 3), ("cornflower", 2), ("moss", 4), ("purple_mushroom", 6), ("coal", 8), ("bone", 3),
                                      ("dirt", 9), ("dye_red", 14), ("dye_white", 4), ("blk_plaster", 20), ("blk_plaster_blue", 12),
                                      ("bucket_water", 1), ("iron_sword", 1), ("pet_collar", 1), ("veh_sled", 1))):
             g.inventory.slots[i] = [it, n] if ITEMS[it].get("durability") is None else [it, 1, 100]

@@ -1057,7 +1057,7 @@ class Game(ActorMixin, CombatV110, CombatMixin, BossMixin, UndergroundMixin, Pet
         obj["hp"] -= power
         self.add_xp(0.4)                                # v1.0.0.3.4 toplama deneyimi
         self.health.spend(2.0 if needed == "pickaxe" else 1.2)
-        if obj["kind"] == "boulder" and self.health.stamina < 10:
+        if (obj["kind"] == "boulder" or (NATURE.get(obj["kind"]) or {}).get("heavy")) and self.health.stamina < 10:
             self.player.damage(5, "Yorgunken ağır kaya")
             self.health.add("bruise")
         self.hit_fx[obj["id"]] = 0.15
@@ -1110,7 +1110,7 @@ class Game(ActorMixin, CombatV110, CombatMixin, BossMixin, UndergroundMixin, Pet
                     self.drop_items(self._roll(spec), cx, cy)
                     w.remove_object(obj)
                     self.sound("crumble")
-                    self.fx("dust", cx, cy, 1.0)
+                    self.fx("dust", cx, cy, 1.4 if spec.get("heavy") else 1.0)
         elif t == "pick":
             if self.give(self._roll(spec), cx, cy):
                 self.burst(cx, cy, (0.4, 0.7, 0.3), 3)

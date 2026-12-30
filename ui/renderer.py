@@ -1071,7 +1071,7 @@ class WorldView(Widget):
             vert = (u or d_) and not (l or r_)
             self._put(pool, mat_tex(sp, "wood_fence_v" if vert else "wood_fence", obj), cx, by + 2, rgba)
             return
-        if k in TREE_KINDS or k in ("rock", "boulder", "stump"):
+        if k in TREE_KINDS or k in ("rock", "boulder", "stump") or k.endswith("_boulder"):
             from game.world import OBJ_SPECS
             r = max(0.0, obj["hp"] / OBJ_SPECS[k]["hp"])
             if r < 1:   # hasar aldıkça koyulaşır

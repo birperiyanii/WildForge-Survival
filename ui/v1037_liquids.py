@@ -298,11 +298,13 @@ def open_dye_panel(screen, dye_slot):
         def refresh(self, *a):
             self.box.clear_widgets()
             self.btns = {}
-            ok = (lambda it: bool(item_dye(it))) if self.wash else (lambda it: item_dye(it) != grp)
+            # yıkarken eski kayıtta boyanmış her eşya görünür; boyarken yalnız boyanabilenler
+            ok = (lambda it: bool(item_dye(it))) if self.wash else \
+                (lambda it: item_dye(it) != grp and (plaster(it[0]) or dyeable_item(it[0])))
             inv = [(("inv", i), it) for i, it in enumerate(g.inventory.slots) if it and not ITEMS[it[0]].get("dye") and ok(it)]
             self._row("Giydiklerin", [(("eq", k), it) for k, it in g.equipment.items() if it and ok(it)])
             self._row("Sıva Blokları", [q for q in inv if plaster(q[1][0])])
-            self._row("Çantandaki eşyalar", [q for q in inv if not plaster(q[1][0]) and dyeable_item(q[1][0])])
+            self._row("Çantandaki eşyalar", [q for q in inv if not plaster(q[1][0])])
             if not self.btns:
                 self.box.add_widget(Label(text="Boyası çıkarılacak eşya yok." if self.wash else "Boyanacak eşya yok.",
                                           size_hint_y=None, height=dp(30)))

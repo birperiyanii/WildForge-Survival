@@ -6,7 +6,7 @@ DYES = {
     "yellow": ("Sarı", (246, 206, 62), {"buttercup": 1}),
     "blue": ("Mavi", (54, 104, 214), {"cornflower": 1}),
     "green": ("Yeşil", (62, 146, 62), {"moss": 1}),
-    "purple": ("Mor", (142, 74, 194), {"berry": 1}),
+    "purple": ("Mor", (142, 74, 194), {"purple_mushroom": 1}),
     "black": ("Siyah", (54, 50, 62), {"coal": 1}),
     "white": ("Beyaz", (248, 248, 244), {"bone": 1}),
     "brown": ("Kahverengi", (134, 86, 50), {"dirt": 1}),

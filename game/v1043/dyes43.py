@@ -38,8 +38,8 @@ def register():
     for k, (nm, _c, needs) in DYES.items():
         did = "dye_" + k
         EQ._reg_item(did, {"name": nm + " Boya", "cat": "tool", "stack": 20, "use": "dye", "dye": k, "value": 6,
-                           "desc": "Sıva yapıları, araçları, tasmaları ve yatak örtüsünü boyar. Önünde bunlar yoksa boyama "
-                                   "penceresi açılır: Sıva Bloğu, kıyafet, zırh, alet ve silah."})
+                           "desc": "Sıva yapıları, araçları, tasmaları ve yatak örtüsünü boyar; sal, tekne ve kano boyanmaz. Önünde bunlar yoksa boyama "
+                                   "penceresi açılır: Sıva Bloğu, deri zırh ve kumaş kıyafet."})
         EQ._reg_recipe(did, did, dict(needs), VAT, 2.0, n=2)
     for a, b in OLD.items():
         SWAP["dye_" + a] = ("dye_" + b, 1, 1)
@@ -47,7 +47,11 @@ def register():
 
 
 # ---------------------------------------------------------------------- neler boyanır
-VEHICLES = {"raft", "boat", "minecart", "cargo_wagon", "cargo_platform", "hand_cart", "cargo_cart", "horse_cart", "caravan_wagon"}
+NO_DYE = ("raft", "boat", "veh_canoe")               # odununun renginde kalır (kullanıcı 2026-12-30 04:48)
+WEAR_SLOTS = ("head", "chest", "hands", "legs", "feet", "cape")
+SOFT = ("leather", "hide", "cloth", "wool")          # yalnız deri zırh ve kumaş kıyafet boyanır (04:47)
+WORN = {"cloth_tunic", "cloth_trousers"}             # tarifi olmayan kumaş kıyafetler
+VEHICLES = {"raft", "boat", "minecart", "cargo_wagon", "cargo_platform"}
 BATCH = 8                                            # 1 boya çantada 8 Sıva Bloğu boyar
 
 
@@ -71,7 +75,7 @@ def is_vehicle(kind):
 
 def paintable(o):
     """Konmuş nesne boyanır mı: Sıva parçası, araç, yatak (yalnız örtüsü)."""
-    return o is not None and (plaster((o.get("data") or {}).get("wood")) or is_vehicle(o["kind"]) or o["kind"] == "bed")
+    return o is not None and (plaster((o.get("data") or {}).get("wood")) or (is_vehicle(o["kind"]) and o["kind"] not in NO_DYE) or o["kind"] == "bed")
 
 
 def dye_of(o):
@@ -234,10 +238,28 @@ class DyeMixin:
 
 
 def dyeable_item(iid):
-    """Tek duran eşyalardan boyananlar: kıyafet, zırh, takı, alet, silah, tasma, araç."""
+    """Tek duran eşyalardan boyananlar: deri zırh, kumaş kıyafet, tasma, araç (sal, tekne ve kano hariç)."""
     d = ITEMS[iid]
-    return d.get("stack", 1) <= 1 and not d.get("liquid") and (d.get("cat") not in ("resource", "placeable", "food", "potion")
-                                                              or is_vehicle(iid)) and d.get("pet_gear") in (None, "collar")
+    if d.get("stack", 1) > 1:
+        return False
+    if d.get("pet_gear"):
+        return d["pet_gear"] == "collar"
+    return (is_vehicle(iid) and iid not in NO_DYE) or soft_wear(iid)
+
+
+def soft_wear(iid):
+    """Deri zırh ya da kumaş kıyafet: ana malzemesi deri, post, kumaş ya da yün; içinde maden ve taş yok."""
+    if iid not in _SOFT:
+        from ..recipes import RECIPES
+        ok = iid in WORN
+        if not ok and ITEMS[iid].get("slot") in WEAR_SLOTS:
+            n = next((r["needs"] for r in RECIPES if r["out"] == iid), {})
+            ok = (max(n, key=n.get, default=None) in SOFT or ITEMS[iid]["slot"] == "cape" and "cloth" in n) and not any("ingot" in i or "alloy" in i or "scale" in i for i in n)
+        _SOFT[iid] = ok
+    return _SOFT[iid]
+
+
+_SOFT = {}
 
 
 def _meta(it):

@@ -217,7 +217,8 @@ def anim_row(a):
 
 def npc_row(n):
     return [n.id, n.prof, round(n.x, 1), round(n.y, 1), n.dir, 1 if n.moving else 0, n.name, n.state,
-            1 if n.inside else 0]
+            1 if n.inside else 0,
+            (1 if n.d.get("female") else 0) | (2 if n.d.get("age") == "yaşlı" else 0)]      # 1.0.0.4.3: görünüş
 
 
 # ====================================================================== HOST

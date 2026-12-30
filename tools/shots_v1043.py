@@ -1701,5 +1701,61 @@ def _modlar(s):
     yield (None, off, .5)
 
 
+@scene("koylu")
+def _koylu(s):
+    """1.0.0.4.3 köylüler: her biyomdan bir köyde herkes meydanda; bir konuşma penceresi. WF_BIOME=a,b"""
+    gs = s.game_screen
+    want = os.environ.get("WF_BIOME", "snowy_forest,desert,savanna,blossom_valley").split(",")
+
+    def a():
+        s.set_setting("ui_theme37", "liquid")
+        if os.environ.get("WF_PACK"):
+            s.set_setting("texture_pack", os.environ["WF_PACK"])
+        s.set_setting("tutorial", False)
+        s.world("infinite", seed=12345)
+    yield (None, a, 2.0)
+
+    def go(b):
+        from game.villages import village_at
+        g = gs.game
+        best = None
+        for r in range(0, 30):
+            for vx in range(-r, r + 1):
+                for vy in range(-r, r + 1):
+                    if best is None and max(abs(vx), abs(vy)) == r:
+                        v = village_at(g.world, vx, vy)
+                        if v and v["biome"] == b:
+                            best = v
+            if best:
+                break
+        if not best:
+            print("DBG köy yok", b)
+            return
+        g.day_time = 0.4
+        g.player.x, g.player.y = (best["cx"] + .5) * 32, (best["cy"] - 1.5) * 32
+        g.creative = True
+
+    def line():
+        g = gs.game
+        hide_hud(gs)
+        ns = [n for n in g.active_npcs]
+        print("DBG", len(ns), [(n.prof, n.d.get("female"), n.d.get("age")) for n in ns])
+        for i, n in enumerate(ns):
+            n.inside = False
+            n.x, n.y = g.player.x - 150 + (i % 6) * 60, g.player.y - 70 - (i // 6) * 60
+            n.dir, n.moving = ("down", "down", "right", "left", "down", "up")[(i + i // 6) % 6], False
+            n.state = "idle"
+    for b in want:
+        yield (None, lambda b=b: go(b), 3.0)
+        yield ("koy_" + b, line, .1)
+
+    def talk():
+        from ui.panels4 import DialoguePanel
+        g = gs.game
+        if g.active_npcs:
+            gs.open_panel(DialoguePanel(gs, g.active_npcs[0])) if hasattr(gs, "open_panel") else gs.open_dialogue(g.active_npcs[0])
+    yield ("koy_konus", talk, .8)
+
+
 if __name__ == "__main__":
     T.Shots().run()

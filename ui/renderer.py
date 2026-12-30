@@ -888,7 +888,11 @@ class WorldView(Widget):
             animal = PACK_ANIMAL.get(rec.get("biome") if rec else "", "horse")
             fr = int(g.play_time * 4) % 2
             at = sp.tex.get("%s_%d" % (animal, fr)) or sp.tex.get("horse@bay_%d" % fr)
-            mt = sp.tex.get("npc_merchant_right_%d" % (int(g.play_time * 6) % 3)) or sp.tex.get("player_right_0")
+            from .v1043_npcs import look as look43
+            bio = (rec.get("biome") if rec else "") or "green_forest"
+            fr3 = int(g.play_time * 6) % 3
+            mt = (look43(sp, bio, "merchant", False, False, "right", fr3) or (None,))[0] or \
+                sp.tex.get("npc_merchant_right_%d" % fr3) or sp.tex.get("player_right_0")
             if r["method"] in ("cargo_cart", "horse_cart", "caravan_wagon", "hand_cart"):
                 ct = sp.tex.get("minecart")
                 if ct is not None:
@@ -897,7 +901,7 @@ class WorldView(Widget):
                 self._put(pool, at, x + 10, y)
             if mt is not None:
                 self._put(pool, mt, x - 30, y)
-            gt = sp.tex.get("npc_guard_right_%d" % (int(g.play_time * 6) % 3))
+            gt = (look43(sp, bio, "guard", False, False, "right", fr3) or (None,))[0] or sp.tex.get("npc_guard_right_%d" % fr3)
             from game.v1037.trade import CARAVANS
             for k in range(min(2, CARAVANS[r["caravan"]]["guards"])):
                 if gt is not None:
@@ -1242,11 +1246,13 @@ class WorldView(Widget):
         sp_ = self.sprites
         fr = (1 + int(n.anim) % 2) if n.moving else (1 if n.state in ("work", "fight") and int(n.anim) % 2 else 0)
         d = n.dir
-        tex = sp_.tex.get("npc_%s_%s_%d" % (n.prof, d, fr)) or sp_.tex["player_%s_%d" % (d, fr)]
+        from .v1043_npcs import npc_look                     # 1.0.0.4.3: biyoma, mesleğe, kişiye göre görünüş
+        q43 = npc_look(sp_, self.game, n, d, fr)
+        tex = q43[0] if q43 else sp_.tex.get("npc_%s_%s_%d" % (n.prof, d, fr)) or sp_.tex["player_%s_%d" % (d, fr)]
         rgba = (1, 0.6, 0.6, 1) if n.hurt > 0 else (1, 1, 1, 1)
         if n.state == "ko":
             rgba = (0.6, 0.6, 0.65, 0.9)
-        self._put(pool, tex, n.x, n.y - 12, rgba)
+        self._put(pool, tex, n.x, n.y - 12, rgba, bool(q43 and q43[1]))
         p = self.game.player
         if (n.x - p.x) ** 2 + (n.y - p.y) ** 2 < 200 * 200:
             from game.npcs import PROFS

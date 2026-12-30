@@ -38,7 +38,11 @@ def texture(sprites, ic):
     elif k == "item":
         t = sprites.icon(v) if hasattr(sprites, "icon") else sprites.tex.get("icon_" + v)
     elif k == "npc":
-        t = sprites.tex.get("npc_%s_down_0" % v) or sprites.tex.get("player_down_0")
+        from .v1043_npcs import look                         # "npc:meslek" ya da "npc:meslek:biyom:k:yaşlı"
+        q = (v.split(":") + ["", "", ""])[:4]
+        v = q[0]
+        r = look(sprites, q[1] or "green_forest", v, q[2] == "1", q[3] == "1")
+        t = r[0] if r else sprites.tex.get("npc_%s_down_0" % v) or sprites.tex.get("player_down_0")
     elif k == "bld":
         from game.v1037.settlement import bld_sprite
         bt, _q, st = v.partition(":")

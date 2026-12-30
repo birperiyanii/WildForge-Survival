@@ -117,7 +117,11 @@ class DialoguePanel(BasePanel):
         head = BoxLayout(size_hint_y=None, height=dp(100), spacing=dp(12))
         tex = screen.sprites.tex.get("npc_%s_down_0" % npc.prof)
         n_por = sum(1 for k in screen.sprites.tex if k.startswith("portrait_"))     # v1.0.0.3.6 fantezi portre
-        if n_por:
+        from .v1043_npcs import bust
+        b43 = bust(screen.sprites, g, npc)                    # 1.0.0.4.3: köylünün kendi yüzü
+        if b43 is not None:
+            head.add_widget(tex_image(b43, (dp(96), dp(96))))
+        elif n_por:
             tex = screen.sprites.tex.get("portrait_%d" % (sum(map(ord, str(npc.d.get("id", npc.name)))) % n_por), tex)
             head.add_widget(tex_image(tex, (dp(96), dp(96))))
         else:

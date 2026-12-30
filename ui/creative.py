@@ -106,7 +106,9 @@ def entry_texture(sprites, kind, icon):
     if kind == "creature":
         return t.get("%s_0" % icon) or t.get(icon)
     if kind == "npc":
-        return t.get("npc_%s_down_0" % icon) or t.get("player_down_0")
+        from .v1043_npcs import look
+        q = look(sprites, "green_forest", icon)
+        return q[0] if q else t.get("npc_%s_down_0" % icon) or t.get("player_down_0")
     if kind == "obj":
         return t.get(icon) or t.get(icon + "_berries") or t.get("rock")
     return None

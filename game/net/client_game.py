@@ -241,6 +241,9 @@ class ClientGame(Client40Mixin, ClientV110Mixin, Game):
             n.moving = bool(row[5])
             n.state = str(row[7])
             n.inside = bool(row[8])
+            if len(row) > 9 and isinstance(row[9], int):       # 1.0.0.4.3: kadın/erkek ve yaşlı görünüşü
+                n.d["female"] = bool(row[9] & 1)
+                n.d["age"] = "yaşlı" if row[9] & 2 else n.d.get("age") or ""
             if n.moving:
                 n.anim += 0.25
             npcs.append(n)

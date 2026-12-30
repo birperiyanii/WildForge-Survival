@@ -749,7 +749,8 @@ class SettlementPanel(SidePanel):
             nd = n.d.get("needs") or {}
             r = _row(54)
             r.search_text = n.name
-            tex = self.sprites.tex.get("npc_%s_down_0" % n.prof) or self.sprites.tex.get("player_down_0")
+            from .v1043_npcs import portrait
+            tex = portrait(self.sprites, g, n) or self.sprites.tex.get("npc_%s_down_0" % n.prof) or self.sprites.tex.get("player_down_0")
             r.add_widget(Image(texture=tex, size_hint=(None, None), size=(dp(36), dp(48)), fit_mode="contain"))
             fam = len(n.d.get("family", []))
             fr = len(n.d.get("friends", []))

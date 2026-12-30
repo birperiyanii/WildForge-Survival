@@ -512,8 +512,7 @@ def tool(g, kind, back):
                 g.p(13 + (1 if 1 < i < 8 else 0) if d == "down" else 11 - i // 2 + 0, y, B[2])
         if d == "up" and front:
             g.r(9, 9, 11, 14, LEATH[2]); g.v(11, 9, 14, LEATH[1])
-            for x in (9, 10, 11):
-                g.p(x, 8, (hexc("e8e0d0"), hexc("d84a4a"), hexc("e8e0d0"))[x - 9])
+            g.h(9, 11, 9, LEATH[3])
         if d == "right" and back:
             for i, y in enumerate(range(8, 18)):
                 g.p(3 - (1 if 1 < i < 8 else 0), y, B[2])
@@ -621,7 +620,7 @@ B24 = {
     "desert": ("robe", "e6d3a4", "b8502e", "c8842e", "8a5a30", "bare", "veil", None, ("brown", "olive"), ("black", "dark")),
     "snowy_forest": ("fur", "3e6a8c", "4a4a5e", "f0ece2", "5a4434", "boots", "fur", "8a3a3a", ("light", "light"), ("blond", "brown")),
     "snowy_mountains": ("fur", "8a3440", "3e4458", "f4f2ec", "4a3a34", "boots", "fur", "3a4a6a", ("light", "tan"), ("dark", "blond")),
-    "swamp": ("tunic", "7a8248", "4a4a30", "c8b25a", "3a3a2a", "boots", "waders", None, ("olive", "tan"), ("dark", "green")),
+    "swamp": ("tunic", "7a8248", "4a4a30", "c8b25a", "3a3a2a", "boots", "waders", None, ("olive", "tan"), ("dark", "brown")),
     "rocky_mountains": ("coat", "7a7470", "4a4038", "c89a5a", "3e342c", "boots", None, "6a4a30", ("tan", "light"), ("dark", "brown")),
     "tropical_forest": ("leaf", "3f9a4a", "c84a6a", "ffd24a", "8a5a34", "bare", "flower", None, ("brown", "dark"), ("black", "dark")),
     "savanna": ("wrap", "d0762c", "8a2e2a", "f4d060", "8a5430", "bare", "beads", None, ("dark", "brown"), ("black", "black")),
@@ -634,7 +633,7 @@ B24 = {
     "blossom_valley": ("kimono", "ec9ab8", "b0486e", "fff0f4", "8a5a5a", "pants", "flower", None, ("light", "light"), ("black", "pink")),
     "red_canyon": ("poncho", "b8482e", "e0b060", "4aa0a0", "6a3a24", "pants", None, None, ("brown", "tan"), ("black", "dark")),
     "coral_shores": ("stripe", "f0f4f6", "2e5a8a", "e0685a", "a87a4a", "bare", "shell", None, ("tan", "brown"), ("blond", "dark")),
-    "deep_mire": ("coat", "4a5a4a", "35402e", "a8c05a", "2a3024", "boots", "waders", "4a4a38", ("olive", "ash"), ("green", "black")),
+    "deep_mire": ("coat", "4a5a4a", "35402e", "a8c05a", "2a3024", "boots", "waders", "4a4a38", ("olive", "ash"), ("grey", "black")),
     "forgotten_ruins": ("cloak", "b0a080", "6a5a48", "4aa08a", "5a4a38", "pants", None, None, ("tan", "olive"), ("brown", "grey")),
     "waterfall_valley": ("wrap", "3aa0b4", "e8f4f4", "bfeaf0", "4a5a5a", "bare", None, None, ("tan", "light"), ("dark", "teal")),
     "starfall_fields": ("robe", "3a2e6a", "7a5ab0", "ffe88a", "2a2444", "pants", "stars", None, ("light", "olive"), ("white", "black")),
@@ -681,6 +680,8 @@ def villager(biome, prof, fem, old, d, f):
     hs = (HF if fem else HM)[i % (6 if fem else 5)]
     if old:
         hs = ("bun", "bob", "long")[i % 3] if fem else ("bald", "side", "short")[i % 3]
+    if hs == "bun" and hk not in (None, "band", "goggles", "tiara"):
+        hs = "bob"                                          # topuz şapkanın üstünden taşmasın
     bd = None if fem else ("long", "full", "mous")[i % 3] if old else BD[(i // 2) % 5]
     g = Fig(d, f)
     g.c.shadow(8 + OX, 22 + OY, 6, 1.8, 80)
@@ -730,5 +731,33 @@ def sheet(biomes, profs, scale=3, d="down", f=0, cols=None):
     return im
 
 
+DIRS = ("down", "up", "right")
+COLS = 40
+
+
+def atlas(biome):
+    """Bir biyomun bütün köylüleri: 40 sütun (20 meslek x erkek/kadın), 18 satır (genç/yaşlı x 3 yön x 3 kare)."""
+    from PIL import Image
+    im = Image.new("RGBA", (COLS * W, 18 * H))
+    for pi, p in enumerate(PROFS20):
+        for fem in (0, 1):
+            for old in (0, 1):
+                for di, d in enumerate(DIRS):
+                    for f in range(3):
+                        im.paste(villager(biome, p, fem, bool(old), d, f).c.img,
+                                 ((pi * 2 + fem) * W, (old * 9 + di * 3 + f) * H))
+    return im
+
+
+def main():
+    import json
+    out = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "assets", "npc43")
+    os.makedirs(out, exist_ok=True)
+    for b in BIOMES24:
+        atlas(b).quantize(255, method=2, dither=0).save(os.path.join(out, b + ".png"), optimize=True)
+    with open(os.path.join(out, "index.json"), "w") as f:
+        json.dump({"w": W, "h": H, "cols": COLS, "rows": 18, "profs": PROFS20, "dirs": DIRS}, f)
+
+
 if __name__ == "__main__":
-    sheet(BIOMES24[:6], PROFS20, 4).save("/tmp/s43/m.png")
+    main()

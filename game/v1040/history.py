@@ -159,7 +159,7 @@ VERSIONS = (
     ("1.0.0.4.5", "Cila", (
         "Boyutlar Modu, Cep Boyutu ve yeni oyun modları.",
         "Daha hızlı açılış ve hareketli yükleme ekranı.")),
-    ("1.0.0.4.6", "Taç ve Koloni", (
+    ("1.0.0.4.6", "Kurucular", (
         "Koloni ve Krallık, Yaşayan Koloni ve Uzay Kolonisi modları, hepsini birleştiren Sonsuz Diyar.",
         "Bütün oyunun son kontrolü ve hızlandırma.")),
 )

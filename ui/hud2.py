@@ -135,6 +135,11 @@ class StatIcons(Widget):
         self.bind(pos=self._draw, size=self._draw)
 
     def set(self, p, h):
+        ez = getattr(getattr(h, "game", None), "mode", None) == "easy"     # Kolay Yolculuk: mana ve sıcaklık göstergesi yok
+        if ez != getattr(self, "easy", False):
+            self.easy = ez
+            self.ROWS = StatIcons.ROWS[:4] if ez else StatIcons.ROWS
+            self._q = None
         v = {"health": p.health / max(1.0, getattr(p, "max_health", 100.0)), "hunger": p.hunger / 100.0,
              "thirst": p.thirst / 100.0, "stamina": h.stamina / 100.0,
              "mana": getattr(p, "mana", 100.0) / max(1.0, getattr(p, "max_mana", 100.0))}
@@ -142,17 +147,19 @@ class StatIcons(Widget):
         br = getattr(p, "breath", 100.0)                 # v1.0.0.3.7: hava baloncukları (sıvıda azalır)
         q["air"] = round(max(0.0, min(1.0, br / 100.0)) * 20) if br < 99.5 else None
         t = round(h.body_temp, 1)
-        if q != getattr(self, "_q", None) or t != self.temp:
+        if q != self.__dict__.get("_q") or t != self.temp:
             self._q = q
             self.temp = t
             self._draw()
 
     def _draw(self, *a):
         self.canvas.before.clear()
-        q = getattr(self, "_q", {k: 20 for k in self.ROWS})
+        q = getattr(self, "_q", None) or {k: 20 for k in self.ROWS}
         if getattr(self, "mode", "icons") != "numbers":     # v1.0.0.3.7: Bar stili (6 stil, varsayılan 3)
             return self._draw37(q)
-        rows = len(self.ROWS) + 1
+        rows = len(StatIcons.ROWS) + 1
+        for lb in self.num_lbls:
+            lb.opacity = 0
         rh = self.height / rows
         s = min(rh * 0.92, self.width / 10.6)
         mode = getattr(self, "mode", "icons")
@@ -209,6 +216,9 @@ class StatIcons(Widget):
                         Color(*fc)
                         Rectangle(texture=tex, pos=(x, y), size=(s / 2, s),
                                   tex_coords=(u, v, u + uw / 2, v, u + uw / 2, v + vh, u, v + vh))
+            if getattr(self, "easy", False):
+                self.temp_lbl.text = ""
+                return
             # sıcaklık
             y = self.y + (rh - s) / 2
             Color(1, 1, 1, 1)
@@ -249,10 +259,11 @@ class StatIcons(Widget):
             rows_ = list(self.ROWS) + (["air"] if air is not None else [])
             # v1.0.0.3.9 (kullanıcı: "nefes balonu gelince arayüz boyutlandırma kötü görünüyor"): hava satırı
             # gelince öteki göstergeler küçülmez; boyut hep hava satırı yokmuş gibi hesaplanır, satır alta eklenir.
-            base = len(self.ROWS) + 1
+            base = len(StatIcons.ROWS) + 1
+            ez = getattr(self, "easy", False)
             self.extra_h = 0.0
             if style in (4, 6):
-                keys = rows_ + ["temp"]
+                keys = rows_ + ([] if ez else ["temp"])
                 vals = {k: q[k] / 20.0 for k in rows_}
                 vals["temp"] = tv
                 gh = min(self.height * 0.8, self.width / base * (2.4 if style == 4 else 1.0))
@@ -266,12 +277,15 @@ class StatIcons(Widget):
                 for r, key in enumerate(rows_):            # hava satırı göstergelerin altına eklenir
                     y = self.top - (r + 1) * rh + (rh - s) / 2
                     draw_row(key, style, q[key] / 20.0, self.x, y, s * 10.6, s)
-                if air is not None:
+                if air is not None and not ez:
                     self.extra_h = rh
                 y = self.top - (len(rows_) + 1) * rh + (rh - s) / 2
+                if ez:
+                    self.temp_lbl.text = ""
+                    return
                 end = draw_row("temp", 1 if style == 3 else style, tv, self.x, y, s * 7.8, s, col=tcol)
                 lx, ly, ls = end + dp(6), y - s * 0.1, s
-        self.temp_lbl.text = "%.1f°" % t
+        self.temp_lbl.text = "" if ez else "%.1f°" % t
         self.temp_lbl.font_size = max(sp(10), ls * 0.62)
         self.temp_lbl.pos = (lx, ly)
         self.temp_lbl.size = (ls * 3, ls * 1.2)

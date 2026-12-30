@@ -27,7 +27,7 @@ from . import sync41 as X41
 
 MAX_PLAYERS = 6                  # 1.0.0.4 (kullanıcı): 6 kişilik çok oyunculu
 
-MP_MODES = ("infinite", "normal", "peaceful", "creative", "sefer", "custom")
+MP_MODES = ("easy", "infinite", "normal", "peaceful", "creative", "sefer", "custom")
 MP_BLOCKED = {"brutal": "Acımasız Hayatta Kalma'da ölüm kalıcıdır ve dünya silinir; birden çok oyuncuda bu kural "
                         "adil uygulanamadığı için çok oyunculu kapalı.",
               "apocalypse": "Kıyamet modu tek oyuncu dengesiyle tasarlandı; çok oyunculu bu sürümde kapalı."}

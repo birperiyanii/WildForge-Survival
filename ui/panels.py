@@ -232,7 +232,9 @@ class DeathPanel(ModalView):
         self.screen = screen
         g = self.game = screen.game
         over = g.game_over
-        ink = (0x3B / 255., 0x23 / 255., 0x11 / 255., 1)
+        from .theme import ink as _ink, _light_theme                       # koyu/cam temada yazı açık renge döner
+        ink = _ink((0x3B / 255., 0x23 / 255., 0x11 / 255., 1))
+        red = (0xA8 / 255., 0x28 / 255., 0x1E / 255., 1) if _light_theme() else (1, 0.5, 0.44, 1)
         root = FloatLayout()
         with root.canvas.before:
             _C(1, 1, 1, 1)
@@ -260,18 +262,22 @@ class DeathPanel(ModalView):
             lines = ("Sonsuz hayatta kalma modundasın.", "Ölüm kalıcı değildir, dünyan silinmez." if g.rules.get("keep_inventory", False) else
                      getattr(g, "corpse_note", "Eşyaların ölüm yerine düştü."),
                      "Sonsuz günler boyunca keşfet, inşa et ve hayatta kal!")
+        elif g.mode == "easy":
+            a_, _s, b_ = getattr(g, "death_tip", "").partition(". ")
+            title, rtxt = "Öldün", "%d. ölümün" % max(1, int(g.options.get("deaths", 1) or 1))
+            lines = (a_ + "." if a_ and not a_.endswith(".") else a_, b_, "Eşyaların sende, yeniden doğunca devam edersin.")
         else:
             title, rtxt = "Öldün", "Mod: %s" % mname
             lines = ("%s modundasın." % mname, "Ölüm nedeni: %s" % (g.death_cause or "Bilinmeyen"),
                      "Envanterin ve dünyan korunuyor." if g.rules.get("keep_inventory", False)
                      else getattr(g, "corpse_note", "Eşyaların ölüm yerinde."))
-        self.title_lbl = place(Label(text=title, font_name=TITLE_FONT, font_size=46 * k, color=(0xB8 / 255., 0x2B / 255., 0x22 / 255., 1),
+        self.title_lbl = place(Label(text=title, font_name=TITLE_FONT, font_size=46 * k, color=(0xB8 / 255., 0x2B / 255., 0x22 / 255., 1) if _light_theme() else red,
                                      outline_width=max(2, int(3 * k)), outline_color=(0x24 / 255., 0x0B / 255., 0x08 / 255., 1),
                                      halign="center", valign="middle", shorten=True), 212, 142, 856, 78)
         self.title_lbl.text_size = self.title_lbl.size
         rib = place(Image(source=ui_path("ui_ribbon"), allow_stretch=True, keep_ratio=False), 316, 216, 648, 52)
         rib.texture.mag_filter = "nearest" if rib.texture else None
-        self.ribbon_lbl = place(Label(text=rtxt, bold=True, font_size=25 * k, color=(0x4A / 255., 0x2C / 255., 0x14 / 255., 1),
+        self.ribbon_lbl = place(Label(text=rtxt, bold=True, font_size=25 * k, color=_ink((0x4A / 255., 0x2C / 255., 0x14 / 255., 1)),
                                       halign="center", valign="middle", shorten=True), 360, 218, 560, 40)
         self.ribbon_lbl.text_size = self.ribbon_lbl.size
         # ayraç: iki çizgi + elmaslar + ortada simge
@@ -282,11 +288,11 @@ class DeathPanel(ModalView):
             l1, l2 = _R(), _R()
             d1, d2 = _R(), _R()
         def upd_div(w, *a):
-            cy, gapw = w.center_y, 46 * k
+            cy, gapw = w.y + w.height / 2.0, 46 * k           # center_y önbelleği bir adım geriden gelir
             l1.pos, l1.size = (w.x, cy - k), (w.width / 2 - gapw - 12 * k, 2 * k)
-            l2.pos, l2.size = (w.center_x + gapw + 12 * k, cy - k), (w.width / 2 - gapw - 12 * k, 2 * k)
-            d1.pos, d1.size = (w.center_x - gapw - 10 * k, cy - 4 * k), (8 * k, 8 * k)
-            d2.pos, d2.size = (w.center_x + gapw + 2 * k, cy - 4 * k), (8 * k, 8 * k)
+            l2.pos, l2.size = (w.x + w.width / 2.0 + gapw + 12 * k, cy - k), (w.width / 2 - gapw - 12 * k, 2 * k)
+            d1.pos, d1.size = (w.x + w.width / 2.0 - gapw - 10 * k, cy - 4 * k), (8 * k, 8 * k)
+            d2.pos, d2.size = (w.x + w.width / 2.0 + gapw + 2 * k, cy - 4 * k), (8 * k, 8 * k)
         div.bind(pos=upd_div, size=upd_div)
         upd_div(div)
         if over:
@@ -296,7 +302,7 @@ class DeathPanel(ModalView):
             place(Image(source=ui_path("ui_ic_infinity"), allow_stretch=True), 636, 292, 40, 26)
         for n, (txt, y) in enumerate(zip(lines, (334, 364, 394))):
             lb = place(Label(text=txt, bold=True, font_size=21 * k,
-                             color=(0xA8 / 255., 0x28 / 255., 0x1E / 255., 1) if n == 0 else ink,
+                             color=red if n == 0 else ink,
                              halign="center", valign="middle", shorten=True), 232, y, 816, 30)
             lb.text_size = lb.size
         self.info_lbls = lines

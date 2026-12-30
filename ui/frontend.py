@@ -30,7 +30,7 @@ from ui.i18n import t
 
 MODE_ICON = {"infinite": "mode2_infinite", "brutal": "mode2_brutal", "peaceful": "mode2_peaceful",
              "apocalypse": "mode2_apocalypse", "creative": "mode2_creative", "custom": "mode2_custom",
-             "normal": "mode2_normal", "sefer": "compass"}
+             "normal": "mode2_normal", "sefer": "compass", "easy": "mode2_easy"}
 TIPS = ("İpucu: Ateşin yanında ısınırsın; gece soğuğuna dikkat et.",
         "İpucu: Haritayı açmak için sağ üstteki mini haritaya dokun.",
         "İpucu: Tuşların yerini Ayarlar > Kontroller'den değiştirebilirsin.",
@@ -408,6 +408,34 @@ class ModeCard(ButtonBehavior, Widget):
         self.lbl.font_size = (19 if self.height > 150 * k else 17.5) * k * _ts()
 
 
+class CardScroll(ScrollView):
+    """Mod kartları: 174x126 aralıkla 3 sütun."""
+    def __init__(self, **kw):
+        super().__init__(do_scroll_x=False, bar_width=dp(4), bar_color=(0.95, 0.79, 0.36, 0.9), bar_inactive_color=(0.95, 0.79, 0.36, 0.45),
+                         scroll_type=["bars", "content"], **kw)
+        self.box = Widget(size_hint_y=None)
+        self.cards = []
+        self.add_widget(self.box)
+
+    def add_card(self, c):
+        c.size_hint = (None, None)
+        self.cards.append(c)
+        self.box.add_widget(c)
+
+    def set_k(self, k):
+        rows = (len(self.cards) + 2) // 3
+        self.box.height = max(self.height, (rows * 126 - 6) * k)
+        for i, c in enumerate(self.cards):
+            r, q = divmod(i, 3)
+            c.k = k
+            c.size = (162 * k, 120 * k)
+            c.pos = (self.box.x + q * 174 * k, self.box.y + self.box.height - (r * 126 + 120) * k)
+            c._lay()
+        if not self.box.__dict__.get("_b"):
+            self.box._b = 1
+            self.box.bind(pos=lambda *a: self.set_k(self.cards[0].k) if self.cards else None)
+
+
 def _ts():
     try:
         from kivy.app import App as _A
@@ -543,12 +571,12 @@ class EnterScreen(Screen):
         put(Label(text="Oyun modunu seç", bold=True, color=(0.95, 0.79, 0.36, 1), halign="center", valign="middle",
                   outline_width=1, outline_color=(0.2, 0.1, 0.03, 1)), (745, 150, 325, 36), 25, g)
         self.cards = {}
-        for i, m in enumerate(MODE_ORDER):
-            # 1.0.0.4.2: Sefer Modu ile 9 mod: 3 sütun, 3 satır
-            r_, c_ = divmod(i, 3)
-            c = put(ModeCard(MODE_ICON.get(m, "sparkle"), MODES[m]["name"]),
-                    (650 + c_ * 174, 200 + r_ * 126, 162, 120), None, g)
+        # 1.0.0.4.3: 3 sütun, ekrana 3 satır sığar, fazlası kaydırılır (kart boyu değişmedi)
+        self.card_sv = put(CardScroll(), (650, 200, 522, 372), None, g)
+        for m in MODE_ORDER:
+            c = ModeCard(MODE_ICON.get(m, "sparkle"), MODES[m]["name"])
             c.bind(on_release=lambda btn, mm=m: self._pick(mm, ask=True))
+            self.card_sv.add_card(c)
             self.cards[m] = c
         put(Box("ui_enter_desc", border=9, disp=9), (115, 356, 500, 216), None, g)
         self.desc_title = put(Label(text="", bold=True, color=(0.95, 0.79, 0.36, 1), halign="left", valign="middle",

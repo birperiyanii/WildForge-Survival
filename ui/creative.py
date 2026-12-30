@@ -118,10 +118,23 @@ CAT_ICONS = {"blocks": "cube", "build": "house", "furniture": "bed", "tools": "p
              "food": "apple", "potions": "urn", "vehicles": "wave", "special": "sparkle", "creatures": "rabbit",
              "mounts": "saddle", "npcs": "person", "nature": "pine", "structures": "flag"}
 CREAM_T = (0xF6 / 255., 0xEB / 255., 0xD7 / 255., 1)
+from .theme import ink as _tink  # noqa: E402  (cam ve koyu temada açık yazı)
 INK_T = (0x2E / 255., 0x1C / 255., 0x0E / 255., 1)
 
 
+def _glass(rgba, a=0.34):
+    """Cam temada düz kahverengi kutular koyu saydam olur."""
+    from .v1043_glass import is_glass
+    return (0.04, 0.07, 0.12, a) if is_glass() else rgba
+
+
+def _edge(rgba):
+    from .v1043_glass import is_glass
+    return (1, 1, 1, 0.26) if is_glass() else rgba
+
+
 def _rect_bg(w, rgba, border=None):
+    rgba, border = _glass(rgba), border and _edge(border)
     with w.canvas.before:
         Color(*rgba)
         r = Rectangle()
@@ -148,9 +161,9 @@ class EntryTile(ButtonBehavior, BoxLayout):
         key, name, kind, icon = entry
         from kivy.graphics import Line
         with self.canvas.before:
-            Color(0x3A / 255., 0x21 / 255., 0x10 / 255., 0.92)
+            Color(*_glass((0x3A / 255., 0x21 / 255., 0x10 / 255., 0.92), 0.42))
             self._bg = Rectangle()
-            self._lc = Color(0x9E / 255., 0x6E / 255., 0x38 / 255., 1)
+            self._lc = Color(*_edge((0x9E / 255., 0x6E / 255., 0x38 / 255., 1)))
             self._ln = Line(width=1.3)
         self.bind(pos=self._upd, size=self._upd)
         if kind == "tile":
@@ -167,7 +180,7 @@ class EntryTile(ButtonBehavior, BoxLayout):
         self.add_widget(lb)
 
     def set_selected(self, on):
-        self._lc.rgba = (0xF5 / 255., 0xD0 / 255., 0x56 / 255., 1) if on else (0x9E / 255., 0x6E / 255., 0x38 / 255., 1)
+        self._lc.rgba = (0xF5 / 255., 0xD0 / 255., 0x56 / 255., 1) if on else _edge((0x9E / 255., 0x6E / 255., 0x38 / 255., 1))
         self._ln.width = 2.4 if on else 1.3
 
     def _upd(self, *a):
@@ -205,11 +218,12 @@ class CreativePanel(ModalView):
         ban = Widget()
         self.place(ban, 434, 50, 412, 60)
         with ban.canvas:                                   # başlık levhası: koyu ahşap + bronz kenar + perçinler
-            Color(0x9E / 255., 0x6E / 255., 0x38 / 255., 1)
+            gl_ = _glass(None, 0) is not None
+            Color(*((1, 1, 1, 0.0) if gl_ else (0x9E / 255., 0x6E / 255., 0x38 / 255., 1)))
             b_out = Rectangle()
-            Color(0x2E / 255., 0x1B / 255., 0x0E / 255., 1)
+            Color(*_glass((0x2E / 255., 0x1B / 255., 0x0E / 255., 1)))
             b_in = Rectangle()
-            Color(0xC8 / 255., 0xA0 / 255., 0x60 / 255., 1)
+            Color(*((1, 1, 1, 0.0) if gl_ else (0xC8 / 255., 0xA0 / 255., 0x60 / 255., 1)))
             rivets = [Rectangle() for _ in range(4)]
 
         def upd_ban(w, *a):
@@ -312,8 +326,8 @@ class CreativePanel(ModalView):
                          62, 204, 266, 52)
         self.dplace(Image(source=ui_path("ui_ic_search"), allow_stretch=True), 72, 216, 28, 28)
         self.search = self.dplace(TextInput(text=self.query, hint_text="Ara...", multiline=False, font_size=20 * k,
-                                            background_color=(0, 0, 0, 0), foreground_color=INK_T,
-                                            hint_text_color=(0x5C / 255., 0x43 / 255., 0x28 / 255., 1),
+                                            background_color=(0, 0, 0, 0), foreground_color=_tink(INK_T), cursor_color=_tink(INK_T),
+                                            hint_text_color=_tink((0x5C / 255., 0x43 / 255., 0x28 / 255., 1)),
                                             padding=(6 * k, 12 * k)), 104, 204, 222, 52)
         self.search.bind(text=self._on_search)
         sv = ScrollView(bar_width=dp(4), do_scroll_x=False)
@@ -394,7 +408,7 @@ class CreativePanel(ModalView):
         p = self.preview
         p.clear_widgets()
         if self.sel is None:
-            p.add_widget(self._lbl_k("Bir girdi seç: önizleme burada görünür.", 16, INK_T))
+            p.add_widget(self._lbl_k("Bir girdi seç: önizleme burada görünür.", 16, _tink(INK_T)))
             return
         key, name, kind, icon = self.sel
         if kind == "tile":
@@ -405,7 +419,7 @@ class CreativePanel(ModalView):
                 tex.mag_filter = "nearest"
             im = Image(texture=tex, allow_stretch=True, size_hint_y=None, height=116 * k)
         p.add_widget(im)
-        p.add_widget(self._lbl_k(name, 22, INK_T, halign="center", size_hint_y=None, height=32 * k, shorten=True))
+        p.add_widget(self._lbl_k(name, 22, _tink(INK_T), halign="center", size_hint_y=None, height=32 * k, shorten=True))
         desc = ""
         if kind == "item":
             desc = ITEMS[icon].get("desc", "")
@@ -417,11 +431,11 @@ class CreativePanel(ModalView):
             desc = "Zemin bloğu: Alan Doldur aracıyla seçili yarıçapta uygulanır."
         else:
             desc = "Dokunduğun yere yerleştirilir."
-        d = Label(text=desc, font_size=16 * k, color=(0x3B / 255., 0x24 / 255., 0x12 / 255., 1), halign="left",
+        d = Label(text=desc, font_size=16 * k, color=_tink((0x3B / 255., 0x24 / 255., 0x12 / 255., 1)), halign="left",
                   valign="top")
         d.bind(size=lambda l, s_: setattr(l, "text_size", s_))
         p.add_widget(d)
-        self.msg = Label(text="", font_size=13 * k, color=(0.45, 0.2, 0.1, 1), size_hint_y=None, height=22 * k,
+        self.msg = Label(text="", font_size=13 * k, color=_tink((0.45, 0.2, 0.1, 1)), size_hint_y=None, height=22 * k,
                          halign="center", valign="middle")
         self.msg.bind(size=lambda l, s_: setattr(l, "text_size", s_))
         p.add_widget(self.msg)

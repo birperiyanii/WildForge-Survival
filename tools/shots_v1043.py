@@ -1438,5 +1438,61 @@ def _ench(s):
     yield (None, s.close_all, 0.5)
 
 
+@scene("kolay")
+def _kolay(s, only=os.environ.get("WF_PART")):
+    """Kolay Yolculuk: mod kartı, oyun ekranı, üretim, yer altı, ölüm ekranı."""
+    gs = s.game_screen
+    yield (None, lambda: s.set_setting("ui_theme37", "liquid"), .5)
+    yield (None, lambda: (s.goto("enter"), s.enter.set_tab("new")), 1.0)
+    yield ("kolay_menu", lambda: s.enter._pick("easy"), 1.2)
+
+    def w():
+        g = s.world("easy", seed=12345)
+        give(g, ("wood", 64), ("stone", 40), ("iron_ingot", 12), ("bread", 5), ("torch", 9))
+        g.messages.clear()
+    yield (None, w, 3.0)
+    yield ("kolay_oyun", lambda: gs.game.messages.clear(), 1.0)
+
+    def cr():
+        from ui.panels import CraftPanel
+        gs.open_panel(CraftPanel(gs))
+    yield ("kolay_uretim", cr, 1.5)
+    yield (None, s.close_all, 0.5)
+
+    def sk():
+        from ui.skills import SkillPanel
+        gs.open_panel(SkillPanel(gs))
+    yield ("kolay_yetenek", sk, 1.2)
+    yield (None, s.close_all, 0.5)
+
+    def d():
+        g = gs.game
+        g.player.last_damage = "Kurt"
+        g.player.health = 0
+        g._die()
+    yield (None, d, 2.0)
+    yield ("kolay_olum", lambda: None, 1.0)
+
+    def dbg():
+        from kivy.core.window import Window
+        for w in Window.children:
+            for c in w.walk():
+                if type(c).__name__ == "Widget":
+                    print("DIV", c.pos, c.size, w.pos, w.size, [(type(i).__name__, i.pos, i.size) for i in c.canvas.children if hasattr(i, "pos")])
+    yield (None, dbg, .1)
+
+
+@scene("yaratici")
+def _yaratici(s):
+    gs = s.game_screen
+    yield (None, lambda: s.set_setting("ui_theme37", os.environ.get("WF_THEME", "liquid")), .5)
+    yield (None, lambda: s.world("creative", seed=12345), 2.5)
+
+    def o():
+        from ui import creative as C
+        gs.open_panel(C.CreativePanel(gs))
+    yield ("yaratici", o, 1.5)
+
+
 if __name__ == "__main__":
     T.Shots().run()

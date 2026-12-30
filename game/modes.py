@@ -86,16 +86,24 @@ MODES["sefer"] = {
     "desc": "Merkezde hazırlan, panodan bir sefer seç, yeni bir bölgeye yola çık ve kazandıklarınla geri dön.",
     "rules": {"world_events": False},
 }
+# 1.0.0.4.3 Kolay Yolculuk (game/v1043/easy43.py): ilk kez oynayanlar için hafif mod
+MODES["easy"] = {
+    "name": "Kolay Yolculuk",
+    "desc": "Oyunu ilk kez oynayanlar için. Az biyom, 6 maden ve 6 istasyon var; düşmanlar zayıf, ölünce eşyaların sende kalır.",
+    "rules": {"off_causes": NORMAL_OFF, "keep_inventory": True, "enemy_hp": 0.5, "enemy_dmg": 0.5},
+}
 MODES["custom"] = {
     "name": "Özelleştirilmiş Dünya",
     "desc": "6 moddan en az birini seç (birden çoğunu birleştirebilirsin); biyomları, köyleri ve yapıları sen "
             "belirle.",
     "rules": {},
 }
-MODE_ORDER = ["infinite", "normal", "brutal", "peaceful", "apocalypse", "creative", "sefer", "custom"]
+MODE_ORDER = ["easy", "infinite", "normal", "brutal", "peaceful", "apocalypse", "creative", "sefer", "custom"]
 
 # v0.6.0 mod seçim ekranı bilgileri: temel özellikler, zorluk, ölüm kuralı, (varsa) uyarı
 MODE_INFO = {
+    "easy": {"features": "6 yüzey, 10 yer altı biyomu; üretim, inşa, tarım, balık, köyler. Büyü, hastalık ve sıcaklık yok",
+             "difficulty": "Çok kolay", "death": "Yatağında ya da başlangıçta doğarsın, eşyaların sende kalır; neden öldüğün yazar."},
     "infinite": {"features": "İhtiyaçlar, üretim, inşa, tarım, balık, köyler, bosslar",
                  "difficulty": "Orta", "death": "Aynı dünyada yeniden doğarsın; envanter ve dünya korunur."},
     "normal": {"features": "İhtiyaçlar, üretim, inşa, tarım, balık, köyler, bosslar; yaralanma ve hastalık yok",
@@ -272,6 +280,8 @@ for _m in ("creative", "peaceful"):
 HIDE_IN["creative"] |= {"t_spoil"}
 HIDE_IN["sefer"] = {"creative_survival", "keep_inventory", "corpse_recover", "map_reveal", "hostile_opt", "needs_opt",
                     "world_events", "bosses", "start_kit", "t_pests"}
+HIDE_IN["easy"] = {"creative_survival", "diseases", "keep_inventory", "corpse_recover", "temp_effects", "t_temp", "t_magic", "t_vehicles",
+                   "t_wounds", "nights"} | {"cause_" + r for r in NORMAL_OFF}
 CUSTOM_ONLY = set(WORLDGEN_KEYS)   # v1.0.0.3.4: kullanıcı kararı, köy ayarı yalnız Özelleştirilmiş Dünya'da (PDF'teki "her modda" yerine)                    # yalnız Özelleştirilmiş Dünya penceresinde   # yalnız Özelleştirilmiş Dünya modunda
 
 
@@ -452,6 +462,9 @@ def rules_for(mode, overrides=None):
     r["mp_sleep"] = "half" if o.get("mp_sleep") == "half" else "all"
     for k in T42:                                       # 1.0.0.4.2 Aç / Kapa sekmesi
         r[k] = o.get(k) != "off"
+    if mode == "easy":                                  # 1.0.0.4.3: bu modda hiç olmayanlar ayarla açılmaz
+        r["t_temp"] = r["t_magic"] = r["t_vehicles"] = r["t_wounds"] = False
+        r["boss_mult"] *= 0.5
     if not r["t_temp"]:
         r["temp_mult"] = 0.0
     off = set(r.get("off_causes") or ())
@@ -471,6 +484,8 @@ def rules_for(mode, overrides=None):
     if o.get("cheats_on") == "off":                     # v1.0.0.3.8: Hileler kapalıyken hile ayarları uygulanmaz
         r["keep_inventory"] = False
         r["corpse_recover"] = False
+    if mode == "easy":
+        r["keep_inventory"], r["corpse_recover"] = True, False
     if mode == "brutal" or "brutal" in ((overrides or {}).get("extra_modes") or ()):
         r["permadeath"] = True                          # hiçbir ayar kalıcı ölümü kaldıramaz
         r["keep_inventory"] = False
@@ -484,12 +499,17 @@ def rules_for(mode, overrides=None):
     return r
 
 
+EASY_DENY = "Kolay Yolculuk'un kendi dünyası var; başka modla değiştirilemez."
+
+
 def mode_change_allowed(old, new):
     """v0.6.0 modlar arası veri güvenliği: kayıtlı dünyada mod değişimi. (izin, açıklama)"""
     if old == new:
         return True, ""
     if "sefer" in (old, new):
         return False, "Sefer Modu'nun kendi dünyası var; başka modla değiştirilemez."
+    if "easy" in (old, new):
+        return False, EASY_DENY
     if old == "brutal":
         return False, "Acımasız dünyanın modu değiştirilemez (kalıcı ölüm atlatılamaz)."
     if new == "brutal":
@@ -513,6 +533,8 @@ def mode_change_policy(old, new):
         return "inplace", ""
     if "sefer" in (old, new):
         return "deny", "Sefer Modu'nun kendi dünyası var; başka modla değiştirilemez."
+    if "easy" in (old, new):
+        return "deny", EASY_DENY
     if old == "creative":                         # v1.0.0.3.4: Yaratıcı -> Acımasız kopya açığı kapatıldı
         return "deny", "Yaratıcı dünyadaki sınırsız eşyalar hayatta kalma moduna taşınamaz."
     if new == "brutal":

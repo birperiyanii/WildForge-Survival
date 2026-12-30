@@ -144,7 +144,7 @@ class HudExtras:
             from ui.v1043_ench import MagicXpBar
             b = self.mxp = MagicXpBar(size_hint=(None, None))
             self.combat.parent.add_widget(b)
-        on = visible and hb is not None and hb.width > 10 and hb.opacity > 0
+        on = visible and hb is not None and getattr(self.screen.game, "mode", None) != "easy" and hb.width > 10 and hb.opacity > 0
         b.opacity = 1 if on else 0
         if on:
             b.size = (hb.width * 0.94, max(dp(7), 0.017 * H))

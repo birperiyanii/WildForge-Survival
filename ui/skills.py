@@ -26,7 +26,7 @@ class SkillPanel(SidePanel):
         add(note("[b]Seviye %d[/b]  ·  Deneyim %d / %d  ·  Yetenek puanı: [b]%d[/b]" % (
             lv, int(xp), xp_for(lv + 1), g.skill_points())))
         for sid, sk in SKILLS.items():
-            if sk["b"] != key:
+            if sk["b"] != key or (sid == "arcane" and g.mode == "easy"):
                 continue
             r = g.skill_rank(sid)
             row = BoxLayout(size_hint_y=None, height=dp(66), spacing=dp(10), padding=(dp(6), dp(4)))

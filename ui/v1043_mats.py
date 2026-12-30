@@ -201,7 +201,7 @@ class PlanPanel(DesignPanel):
         self.list = GridLayout(cols=1, size_hint_y=None)
         self.list.bind(minimum_height=self.list.setter("height"))
         self.sv.add_widget(self.list)
-        self.put(Box("ui_panel_dark", border=12, disp=9), (420, 72, 516, 544))
+        self.put(Box("ui_panel_dark", border=16, disp=12), (420, 72, 516, 544))
         self.view = self.put(PlanView(screen.sprites, None), (560, 90, 236, 200))
         self.nm = self.put(Label(text="", bold=True, color=GOLD, halign="center", valign="middle", shorten=True), (440, 296, 476, 34), 23)
         self.need = self.put(Label(text="", markup=True, color=CREAM, halign="center", valign="top"), (440, 334, 476, 200), 17)

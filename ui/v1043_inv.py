@@ -265,7 +265,7 @@ class InventoryPanel(DesignPanel):
         """Seçilen eşyanın büyük adı, açıklaması ve düğmeleri."""
         from .pause import Box
         x, w = 766, 280
-        self.put(Box("ui_panel_dark", border=12, disp=9), (x, 65, w, 603))
+        self.put(Box("ui_panel_dark", border=16, disp=12), (x, 65, w, 603))
         self.c_ic = self.put(Image(fit_mode="contain"), (x + 92, 82, 96, 96))
         self.c_nm = self.put(Label(text="", bold=True, color=GOLD_TXT, halign="center", valign="middle"), (x + 12, 184, w - 24, 72), 26)
         self.c_sub = self.put(Label(text="", color=SOFT, halign="center", valign="middle"), (x + 12, 256, w - 24, 26), 16)

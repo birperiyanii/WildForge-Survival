@@ -102,6 +102,7 @@ class CalendarPanel(DesignPanel):
         g = self.game
         ev = g.event_id()
         c = SEASON_COL[g.season]
-        self.now.text = "[b]%s[/b]  ·  %s\n[color=%02x%02x%02x]%s[/color], mevsimin %d. günü\nDünyada %d. gün%s" % (
+        from .theme import adapt_markup
+        self.now.text = adapt_markup("[b]%s[/b]  ·  %s\n[color=%02x%02x%02x]%s[/color], mevsimin %d. günü\nDünyada %d. gün%s" % (
             (g.date_text(), g.hour_text()) + tuple(int(q * 255) for q in c) + (g.season_name, g.season_day(), g.day,
-            ("\n[color=ffb8cc]Bugün: %s[/color]" % S.EVENTS[ev]["name"]) if ev else ""))
+            ("\n[color=ffb8cc]Bugün: %s[/color]" % S.EVENTS[ev]["name"]) if ev else "")))

@@ -24,18 +24,24 @@ SUB_N = hx("D6C2A5")
 SUB_W = hx("F0B070")
 
 
+def raw(x):
+    """Temanın griye çevirmediği renk: Açlık turuncu, Enerji sarı kalır (öbür değerler gibi)."""
+    from kivy.graphics.context_instructions import Color as C
+    return C(*hx(x))
+
+
 class Card(Widget):
     """Renkli kenarlı kart (kenar kalınlığı tasarımda 3 px, koyu dış çizgi 1 px)."""
     k = NumericProperty(1.0)
 
-    def __init__(self, fill, edge, **kw):
+    def __init__(self, fill, edge, own=False, **kw):
         super().__init__(**kw)
         with self.canvas:
             Color(*hx("1a0c04"))
             self._o = Rectangle()
-            self._ec = Color(*hx(edge))
+            self._ec = raw(edge) if own else Color(*hx(edge))
             self._e = Rectangle()
-            self._fc = Color(*hx(fill))
+            self._fc = raw(fill) if own else Color(*hx(fill))
             self._f = Rectangle()
             Color(1, 1, 1, 0.07)
             self._hl = Rectangle()
@@ -63,7 +69,7 @@ class Bar(Widget):
             self._o = Rectangle()
             Color(*hx("3a2214"))
             self._c = Rectangle()
-            Color(*hx(col))
+            raw(col)
             self._f = Rectangle()
             Color(1, 1, 1, 0.28)
             self._l = Rectangle()
@@ -116,7 +122,7 @@ class HealthPanel(RefPanel):
         self.cards = {}
         for i, (ic, name, v, mx, fill, edge, col) in enumerate(core):
             x = 36 + i * 147.5
-            c_ = put(Card(fill, edge), (x, 165, 138, 85))
+            c_ = put(Card(fill, edge, own=True), (x, 165, 138, 85))
             c_._wf_own_colors = True                 # 1.0.0.4.4: Açlık ve Enerji kartı kahverengi diye griye boyanıyordu
             put(Icon(ic, stat={"heart": "health", "meat": "hunger", "drop": "thirst", "bolt": "stamina",
                                "sparkle": "mana"}.get(ic)), (x + 10, 177, 24, 24))

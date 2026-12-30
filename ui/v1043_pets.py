@@ -98,7 +98,7 @@ class PetsWindow(DesignPanel):
         from .pause import Box
         # sol: kareler
         lw = 448
-        self.put(Box("ui_panel_dark", border=12, disp=9), (20, 60, lw, 610))
+        self.put(Box("ui_panel_dark", border=16, disp=12), (20, 60, lw, 610))
         self.sv = self.put(ScrollView(do_scroll_x=False, bar_width=dp(4)), (30, 70, lw - 20, 590))
         self.grid = GridLayout(cols=self.COLS, size_hint_y=None)
         self.grid.bind(minimum_height=self.grid.setter("height"))
@@ -110,7 +110,7 @@ class PetsWindow(DesignPanel):
         T = lambda r, fs, col=CREAM, al="left", va="middle", **k: self.put(Label(text="", color=col, halign=al, valign=va, markup=True, **k), r, fs)
         n0 = len(self.items)
         x, w = 478, 372
-        self.put(Box("ui_panel_dark", border=12, disp=9), (x, 60, w, 610))
+        self.put(Box("ui_panel_dark", border=16, disp=12), (x, 60, w, 610))
         self.ic = self.put(Image(fit_mode="contain"), (x + 91, 72, 190, 150))
         self.nm = T((x + 14, 224, w - 28, 38), 27, GOLD_TXT, "center", bold=True)
         self.kd = T((x + 14, 262, w - 28, 26), 17, SOFT, "center")

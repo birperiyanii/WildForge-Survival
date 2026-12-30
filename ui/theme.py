@@ -447,7 +447,7 @@ class IconButton(ButtonBehavior, Widget):
 
 
 import re as _re
-_MC = _re.compile(r"\[color=#?([0-9a-fA-F]{6})\]")
+_MC = _re.compile(r"\[color=#?([0-9a-fA-F]{6})(?:[0-9a-fA-F]{2})?\]")
 
 
 def adapt_markup(text, bg=None):

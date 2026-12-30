@@ -83,12 +83,6 @@ def _is_dark(c):
         return False
 
 
-def _light_theme():
-    """Pencere içi açık renk mi (Klasik, Gündüz, Parşömen)?"""
-    s = PAL.get("sub")
-    return bool(s) and (s[0] * 299 + s[1] * 587 + s[2] * 114) / 1000.0 > 125
-
-
 _LABEL_PATCHED = [False]
 
 
@@ -126,6 +120,36 @@ def patch_labels():
             self.fbind("color", lambda l, c: setattr(l, "disabled_color", c))
 
     Label.__init__ = __init__
+    _patch_inputs()
+
+
+def _patch_inputs():
+    """1.0.0.4.4: tek satırlık yazı kutularında yazı üste yapışmaz; kutunun boyu ne olursa olsun dikeyde ortadadır."""
+    from kivy.uix.textinput import TextInput
+    orig = TextInput.__init__
+
+    def mid(t, *a):
+        if t.multiline or t.height < 10:
+            return
+        y = max(0, (t.height - t.line_height) / 2.0)
+        pl, pr = t.padding[0], t.padding[2]
+        new = [max(pl, dp(10)), y, max(pr, dp(6)), y]
+        if any(abs(q - w) > 0.5 for q, w in zip(new, t.padding)):
+            t.padding = new
+
+    def __init__(self, **kw):
+        if "background_normal" not in kw and "background_color" not in kw:      # beyaz Kivy kutusu yerine oyunun kutusu
+            from .sprites import ui_path
+            kw["background_normal"] = kw["background_active"] = ui_path("ui_input")
+            kw.setdefault("border", (12, 12, 12, 12))
+            kw.setdefault("foreground_color", (1, 0.95, 0.85, 1))
+            kw.setdefault("cursor_color", (1, 0.9, 0.6, 1))
+        orig(self, **kw)
+        for k in ("size", "font_size", "line_height"):
+            self.fbind(k, mid)
+        mid(self)
+
+    TextInput.__init__ = __init__
 
 
 # ---------------------------------------------------------------- 1.0.0.4: açık kalan ekran (oyun) yeni temaya geçer
@@ -284,6 +308,7 @@ class IconButton(ButtonBehavior, Widget):
           "green": ("ui_btn", "ui_btn_down"), "red": ("ui_btn_red", "ui_btn_red_down"),
           "sel": ("ui_btn_sel", "ui_btn_down"), "gold": ("ui_btn_gold", "ui_btn_gold_down")}
     FLAT = ("wood", "green", "red", "sel", "gold")
+    row = False              # 1.0.0.4.4: sol menü düğmesi (simgeler alt alta hizalı); öbürlerinde simge ile yazı birlikte ortalanır
     show = "both"            # v1.0.0: "icon" / "both" / "text" (Ayarlar > Düğme gösterimi; oyun içi düğmeler)
 
     def set_show(self, mode):
@@ -403,6 +428,13 @@ class IconButton(ButtonBehavior, Widget):
                 tw = self.lbl.texture_size[0]
                 if tw > avail > 0:
                     self.lbl.font_size = max(self.lbl.font_size * 0.65, self.lbl.font_size * avail / tw)
+                    self.lbl.texture_update()
+                    tw = self.lbl.texture_size[0]
+                if self.icon and has_text and not self.row and tw <= avail:
+                    x0 = self.x + max(dp(8), (w - s - dp(7) - tw) / 2.0)
+                    self._ic.pos = (x0, self._ic.pos[1])
+                    self.lbl.pos = (x0 + s + dp(5), self.y)
+                    self.lbl.size = (tw + dp(4), h)
         else:
             s = min(w, h) * (0.42 if has_text else 0.52)
             iy = self.y + h * (0.42 if has_text else 0.5) - (0 if has_text else s / 2)
@@ -690,7 +722,8 @@ def theme_label(w):
 
 def _dark_rects(widget):
     """Bir widget'ın tuvalinde koyu renkle çizilmiş dikdörtgenler: [(x, y, w, h)]."""
-    from kivy.graphics import Color as _C, Rectangle as _R, RoundedRectangle as _RR, BorderImage as _B
+    from kivy.graphics import Color as _C
+    from kivy.graphics.vertex_instructions import Rectangle as _R, RoundedRectangle as _RR, BorderImage as _B
     out = []
     over = tuple(round(x, 3) for x in widget.overlay_color[:3]) if hasattr(widget, "overlay_color") else None
     for cv in (widget.canvas.before, widget.canvas):
@@ -715,7 +748,7 @@ def _plain_tex(ins):
     return t is None or "default.png" in str(t)
 
 
-_RECOL = {}          # id(Color) -> özgün rgba (tema değişince yeniden hesaplanır)
+_RECOL = {}          # Color.uid -> özgün rgba (tema değişince yeniden hesaplanır)
 
 
 def _is_brown_dark(c):
@@ -728,7 +761,8 @@ def _is_brown_dark(c):
 def recolor_boxes(widget):
     """v1.0.0.3.7: pencerelerin kodda sabit koyu kahverengi kutuları (günlük satırı, sağlık kartı, yaratıcı ızgara)
     temanın kutu tonuna boyanır; düzen aynı kalır."""
-    from kivy.graphics import Color as _C, Rectangle as _R, RoundedRectangle as _RR
+    from kivy.graphics import Color as _C           # 1.0.0.4.4: kivy.graphics.Rectangle cam temada işleve dönüşüyor, sınıfın kendisi gerek
+    from kivy.graphics.vertex_instructions import Rectangle as _R, RoundedRectangle as _RR
     sub = PAL.get("sub")
     if not sub or "Map" in type(widget).__name__ or "Minimap" in type(widget).__name__ or \
             getattr(widget, "_wf_own_colors", False):
@@ -750,7 +784,7 @@ def recolor_boxes(widget):
                 continue
             if nxt.size[0] < 40 or nxt.size[1] < 22:
                 continue
-            key = id(ins)
+            key = ins.uid                            # 1.0.0.4.4: id() yeniden kullanılıyordu, başka kutunun rengi geliyordu
             orig = _RECOL.get(key)
             if orig is None:
                 cur = tuple(ins.rgba)
@@ -829,6 +863,8 @@ def theme_pass(*a):
         import traceback, os as _os
         if _os.environ.get("WF_THEME_DEBUG"):
             traceback.print_exc()
+        from game.guard import oops
+        oops("tema yazıları")
 
 
 def start_theme_pass():

@@ -127,6 +127,7 @@ class SidePanel(ModalView):
         self.tab_btns = {}
         for key, name, icon in self.TABS:
             b = IconButton(icon, t(name), kind="wood", size_hint_y=None, height=dp(48))
+            b.row = True
             b.bind(on_release=lambda btn, k=key: self.show(k))
             self.menu.add_widget(b)
             self.tab_btns[key] = b
@@ -226,6 +227,7 @@ def side_tabs(items, on_pick, width=190):
     btns = {}
     for key, name, icon in items:
         b = IconButton(icon, name, kind="wood", size_hint_y=None, height=dp(46))
+        b.row = True
         b.bind(on_release=lambda btn, k=key: on_pick(k))
         col.add_widget(b)
         btns[key] = b

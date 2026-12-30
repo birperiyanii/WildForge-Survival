@@ -116,7 +116,8 @@ class HealthPanel(RefPanel):
         self.cards = {}
         for i, (ic, name, v, mx, fill, edge, col) in enumerate(core):
             x = 36 + i * 147.5
-            put(Card(fill, edge), (x, 165, 138, 85))
+            c_ = put(Card(fill, edge), (x, 165, 138, 85))
+            c_._wf_own_colors = True                 # 1.0.0.4.4: Açlık ve Enerji kartı kahverengi diye griye boyanıyordu
             put(Icon(ic, stat={"heart": "health", "meat": "hunger", "drop": "thirst", "bolt": "stamina",
                                "sparkle": "mana"}.get(ic)), (x + 10, 177, 24, 24))
             put(text_label(name), (x + 38, 175, 98, 30), 18)

@@ -105,6 +105,7 @@ class MultiplayerScreen(Screen):
         self.menu_btns = {}
         for key, name, icon in SECTIONS:
             b = IconButton(icon, name, kind="wood", size_hint_y=None, height=dp(44))
+            b.row = True
             b.bind(on_release=lambda btn, k=key: self.show(k))
             menu.add_widget(b)
             self.menu_btns[key] = b

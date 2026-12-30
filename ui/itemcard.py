@@ -126,6 +126,7 @@ class ItemDetailPanel(ModalView):
         head.add_widget(nm)
         from .sidepanel import close_button
         close = close_button(self.dismiss, 46)
+        close.pos_hint = {"top": 1}
         head.add_widget(close)
         root.add_widget(head)
         if d.get("desc"):

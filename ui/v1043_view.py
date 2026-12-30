@@ -193,6 +193,7 @@ class ViewPanel(SidePanel):
             self.tab_btns = {}
             for key, name, icon in tabs:
                 bt = IconButton(icon, name, kind="wood", size_hint_y=None, height=dp(48))
+                bt.row = True
                 bt.bind(on_release=lambda w, k=key: self.show(k))
                 self.menu.add_widget(bt)
                 self.tab_btns[key] = bt

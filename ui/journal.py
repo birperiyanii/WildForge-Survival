@@ -54,6 +54,7 @@ def chip(text, col, **kw):
     lb = Label(text=text, font_size=sp(13), bold=True, color=(1, 1, 1, 1), size_hint=(None, None),
                height=dp(26), **kw)
     lb.bind(texture_size=lambda l, ts: setattr(l, "width", ts[0] + dp(18)))
+    kw.get("pos_hint") or setattr(lb, "pos_hint", {"center_y": 0.5})
     with lb.canvas.before:
         Color(col[0] * 0.45, col[1] * 0.45, col[2] * 0.45, 0.95)
         bg = Rectangle()
@@ -469,13 +470,13 @@ class JournalPanel(RefPanel):
             r = Row(height=dp(50))
             r.add_widget(icon_w(icon, dp(28)))
             r.add_widget(lbl("[color=f0c860][b]Gün %d · %s[/b][/color]" % (day, clock), 14, size_hint_x=None,
-                             width=dp(130)))
-            r.add_widget(lbl("[b]%s[/b]" % text, 16))
+                             width=dp(98)))
+            r.add_widget(lbl("[b]%s[/b]" % text, 14))
             r.add_widget(chip(name, col))
             from game.journal_places import where_event          # v0.5.0 PDF: kayıt konumu → harita
             loc = where_event(self.game, (day, clock, text))
             if loc:
-                mb = flat_button("Harita", style="wood", font_size=sp(13), size_hint_x=None, width=dp(92))
+                mb = flat_button("Harita", style="wood", font_size=sp(13), size_hint_x=None, width=dp(78))
                 mb.bind(on_release=lambda *a, l=loc, t=text: self._show_on_map(l, t))
                 r.add_widget(mb)
             box.add_widget(r)

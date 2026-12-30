@@ -57,7 +57,7 @@ class CraftPanel(RefPanel):
             ml_.texture_update()
             self._hdr_w = min(300.0, ml_.texture_size[0] + 6)
             self.title = put(text_label("", color=GOLD, halign="left", shorten=True, shorten_from="right"),
-                             (94, 6, self._hdr_w, 40), 28)
+                             (94, 18, self._hdr_w, 40), 28)
             self.state_lbl = put(text_label("", color=CREAM, halign="left", bold=False), (94, 44, 200, 24), 14)
         elif self.sobj is None:
             put(Deco("hline"), (285, 41, 175, 3))

@@ -39,12 +39,12 @@ STRUCT |= {i for i, (p, _b) in _RB43.items() if p in ("wall", "corner", "low", "
 STRUCT |= {k for k, v in _MECH43.items() if v[5]["g"] != "home"} | {"blast_door", "beehive", "scarecrow"}
 CATS_FULL = (("all", "Tümü", "list"), ("tool", "Aletler", "pickaxe"), ("weapon", "Silah", "sword"),
              ("armor", "Zırh", "helmet"), ("accessory", "Aksesuar", "medal"), ("build", "Yapı", "house"),
-             ("furniture", "Mobilya", "bed"), ("station", "İstasyon", "anvil"), ("food", "Yiyecek", "food"),
+             ("furniture", "Mobilya", "chair"), ("station", "İstasyon", "anvil"), ("food", "Yiyecek", "food"),
              ("medical", "Şifa", "heart"), ("material", "Malzeme", "leaf"), ("other", "Diğer", "grid4"))
 
 
 # 1.0.0.4.3 Marangoz Tezgâhı: yapı, mobilya, sandık ve araç
-CATS_CARP = (("all", "Tümü", "list"), ("build", "Yapı", "house"), ("furniture", "Mobilya", "bed"),
+CATS_CARP = (("all", "Tümü", "list"), ("build", "Yapı", "house"), ("furniture", "Mobilya", "chair"),
              ("chest", "Sandık", "chest"), ("vehicle", "Araç", "ride"))
 
 

@@ -203,6 +203,7 @@ def FileModal(done, fail):
         m.btns = {}
         for ic, n, p, is_dir in rows:
             b = IconButton(ic, n, kind="wood" if is_dir else "green", size_hint_y=None, height=dp(44))
+            b.row = True
             b.bind(on_release=lambda btn, q=p, d=is_dir: go(q) if d else pick(q))
             m.btns[n] = b
             g.add_widget(b)

@@ -1398,6 +1398,9 @@ class GameScreen(Screen):
                       "aquarium": "Al", "pedestal": "Al"}.get(k_)
                 if lb and not (lb == "Al" and not ob["data"].get("item")):
                     label = lb
+                    ic_ = "bed" if lb == "Uyu" else "hand"         # 1.0.0.4.4: önceki hedefin simgesi kalmasın
+                    if self.btn_act.icon != ic_:
+                        self.btn_act.icon = ic_
                 from game.v1040.feedback import PORTAL_LABEL, dig_target
                 if k_ in PORTAL_LABEL:                     # 1.0.0.4: Yukarı Çık / Aşağı İn / İçeri Gir
                     label = PORTAL_LABEL[k_]

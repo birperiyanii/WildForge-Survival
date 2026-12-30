@@ -1187,7 +1187,7 @@ class Game(ActorMixin, CombatV110, CombatMixin, BossMixin, UndergroundMixin, Pet
         if k not in STRUCTURES or it is None:
             return False
         usable = k in STORAGE or k in STATIONS or k in ("campfire", "bed", "chair", "table", "lamp", "wood_door",
-                                                         "minecart", "garden_gate", "beehive", "crane", "lever43", "button43")      # 1.0.0.4.4: son beşi
+                                                         "minecart", "garden_gate", "beehive", "crane", "lever43", "button43", "mech_door", "elevator")      # 1.0.0.4.4: son beşi
         if usable and ITEMS[it].get("sub") != "hammer":
             return False          # kullanılabilir yapılar: balta/kazmayla açılır; yıkmak için çekiç ya da İnşa > Kaldır
         full = STRUCT_HITS.get(obj["kind"], 4)

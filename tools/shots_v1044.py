@@ -613,5 +613,113 @@ def _ad44(s):
     yield ("ad_yukleme", lambda: s.goto("loading"), 2.0)
 
 
+
+@scene("isik44")
+def _isik44(s):
+    """Sonsuz Fener, başa takılan Madenci Feneri, Aydınlatma yuvası ve siste görüş."""
+    gs, n = s.game_screen, {}
+    from game.v1038_kit import KIT_INDEX
+
+    def kur():
+        s.set_setting("ui_theme37", os.environ.get("WF_THEMES", "liquid"))
+        s.set_setting("ui_scale", 0.9)
+        s.world("infinite", seed=int(os.environ.get("WF_SEED", "12345")))
+        g = gs.game
+        g.rules["day_cycle"] = True
+        g.msg = lambda *a, **k: None
+        for o in [o for o in g.world.objects_near(g.player.x, g.player.y, 60)] if hasattr(g.world, "objects_near") else []:
+            g.world.remove_object(o)
+        n["z"] = type(g).zone39
+        for i, q in enumerate((["torch", 1, 240], ["endless_lantern", 1], ["miner_lantern", 1])):
+            g.inventory.slots[i] = q
+        g.hotbar_index = 5
+
+    def el(i, bas=False):
+        g = gs.game
+        g.hotbar_index = i
+        g.equipment["head"] = ["miner_lantern", 1] if bas else None
+        g.player.dir = "down"
+        g.messages.clear()
+        gs.view.__dict__.pop("_fog44", None)
+        print("ISIK", g.player_light(), "z", gs.view.zoom, "px", (g.player.x - gs.view.cam_x) * gs.view.zoom, (g.player.y - gs.view.cam_y) * gs.view.zoom, flush=True)
+    yield (None, kur, 3.0)
+
+    def zaman(t):
+        gs.game.time = t
+    yield (None, lambda: zaman(0.98), 1.0)
+    for nm, i in (("bos", 5), ("mesale", 0), ("sonsuz", 1)):
+        yield ("gece_" + nm, lambda i=i: el(i), 1.6)
+    yield (None, lambda: zaman(0.5), 1.0)
+    yield ("gunduz_sonsuz", lambda: el(1), 1.6)
+    yield (None, lambda: setattr(type(gs.game), "zone39", lambda self: "fog"), .5)
+    for nm, i in (("bos", 5), ("mesale", 0), ("sonsuz", 1)):
+        yield ("sis_" + nm, lambda i=i: el(i), 2.0)
+    yield (None, lambda: setattr(type(gs.game), "zone39", n["z"]), .5)
+
+    def pencere(k):
+        g = gs.game
+        g.kit.slots[KIT_INDEX["light"]] = ["endless_lantern", 1]
+        g.equipment["head"] = ["miner_lantern", 1]
+        from ui.v1043_inv import KitWindow
+        from ui.equip38 import EquipmentWindow
+        gs.open_panel((KitWindow if k == "kit" else EquipmentWindow)(gs))
+    yield ("p_kit", lambda: pencere("kit"), 1.5)
+    yield (None, lambda: s.close_all(), .5)
+    yield ("p_ekipman", lambda: pencere("ek"), 1.5)
+    yield (None, lambda: s.close_all(), .5)
+
+    def yon(d):
+        el(1, True)
+        gs.game.player.dir = d
+        gs.game.player.facing = {"down": (0, -1), "up": (0, 1), "left": (-1, 0), "right": (1, 0)}[d]
+    yield (None, lambda: gs.game.kit.slots.__setitem__(KIT_INDEX["light"], None), .2)
+    for d in ("down", "up", "left", "right"):
+        yield ("yon_" + d, lambda d=d: yon(d), .5)
+
+    def maden():
+        g = gs.game
+        g.change_depth(1, int(g.player.x // 32), int(g.player.y // 32), portal="crane")
+    yield (None, maden, 5.0)
+    for nm, i, b in (("bos", 5, False), ("mesale", 0, False), ("madenci", 5, True), ("sonsuz", 1, False)):
+        yield ("maden_" + nm, lambda i=i, b=b: el(i, b), 1.6)
+
+
+
+@scene("kapat44")
+def _kapat44(s):
+    """Liquid Glass'ta yeri kayan çıkış düğmesi gerçek dokunuşla kapatıyor mu (yeni yerin dört yanı ve ortası)."""
+    gs = s.game_screen
+
+    def kur():
+        s.set_setting("ui_theme37", "liquid")
+        s.set_setting("ui_scale", 0.9)
+        fill(s.world("infinite", seed=12345))
+    yield (None, kur, 3.0)
+    from ui.v1043_inv import KitWindow
+    from ui.equip38 import EquipmentWindow
+    from ui.frontend import OptionsPanel
+    from ui.v1043_calendar import CalendarPanel
+    for nm, mk in (("kit", lambda: KitWindow(gs)), ("ekipman", lambda: EquipmentWindow(gs)), ("takvim", lambda: CalendarPanel(gs)), ("ayar", lambda: OptionsPanel(s))):
+        for fx, fy in ((.5, .5), (.05, .5), (.95, .5), (.5, .95)):
+            st = {}
+
+            def ac(mk=mk, st=st):
+                st["w"] = mk()
+                st["w"].open()
+
+            def bas(st=st, fx=fx, fy=fy):
+                from ui.v1044_close import CloseButton
+                b = next(q for q in st["w"].walk(restrict=True) if isinstance(q, CloseButton))
+                dx, dy = b._off
+                bas_birak(*b.to_window(b.x + dx + b.width * fx, b.y + dy + b.height * fy))
+
+            def bak(st=st, nm=nm, fx=fx, fy=fy):
+                print("KAPAT", nm, fx, fy, "kapandi" if st["w"].parent is None else "ACIK KALDI", flush=True)
+                s.close_all()
+            yield (None, ac, .7)
+            yield (None, bas, .7)
+            yield (None, bak, .2)
+
+
 if __name__ == "__main__":
     T.Shots().run()

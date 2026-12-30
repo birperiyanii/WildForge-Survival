@@ -395,6 +395,7 @@ class PauseMenu(RefPanel):
 
         from ui.sidepanel import close_button                  # v1.0.0.3.7: Kapat (devam) sağ üstte
         self.btn_close = put(close_button(lambda: self.dismiss()), (874, 50, 46, 46))
+        self.btn_close.gap = 7                        # başlık bandı dar
 
         # ---- Seed satırı: Seed · Keşfedilen bölge · Bölge
         put(Box("ui_pause_inset", border=12, disp=6), (L, 98, 854, 46))

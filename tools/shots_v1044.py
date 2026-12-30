@@ -329,10 +329,12 @@ def _sis(s):
         import ui.v1044_fog as F
         if on:
             st["d"], st["l"] = Z.FOG_DARK, F.level
+            gs.tags_lbl.opacity = 0
             Z.FOG_DARK, F.level = 1.9, lambda *a: (0.0, 1.0)
             gs.view.__dict__["_fog44"] = [0.0, 1.0]
         else:
             Z.FOG_DARK, F.level = st["d"], st["l"]
+            gs.tags_lbl.opacity = 1
     yield ("sis_eski", lambda: eski(True), 5.0)
     yield (None, lambda: eski(False), 1.0)
     yield ("sis_bolge", lambda: gs.view.__dict__.update(_fog44=[1.0, 0.92]), 2.0)
@@ -341,6 +343,26 @@ def _sis(s):
 
     def bit():
         type(gs.game).zone39 = st["z"]
+
+
+@scene("yaratici")
+def _yaratici(s):
+    """Yaratıcı mod: oyun ekranı, çanta, yaratıcı pencerenin bütün sekmeleri."""
+    gs = s.game_screen
+    from ui.creative import CreativePanel
+
+    def bas():
+        s.set_setting("ui_theme37", os.environ.get("WF_THEMES", "liquid"))
+        s.set_setting("ui_scale", float(os.environ.get("WF_UIS", "0.9")))
+        s.set_setting("button_mode", "single")
+        fill(s.world("creative", seed=12345))
+        gs.game.time = 0.45
+    yield (None, bas, 2.0)
+    yield ("yar_oyun", lambda: None, 1.0)
+    yield ("yar_canta", lambda: gs._open_bag(), 1.0)
+    yield (None, lambda: gs.panel.dismiss(), .5)
+    for t in ("inv", "tools", "time", "life", "gen"):
+        yield ("yar_" + t, lambda t=t: (gs.panel and gs.panel.dismiss(animation=False), gs.open_panel(CreativePanel(gs, tab=t))), 1.2)
 
 
 @scene("dugme")
@@ -363,6 +385,86 @@ def _dugme(s):
             import ui.v1043_glass as G
             print("CAM", {k: v for k, v in G.STATE.items() if not hasattr(v, "canvas")}, s.game_screen.btn_act.__class__.__mro__[:3])
         yield ("dugme_%d_%d" % (pw, bl), ayar, .8)
+
+
+@scene("devre")
+def _devre(s):
+    """Devre penceresi örneği: Işın Sensörü, Zamanlayıcı, bağlama anı, Kol'un Ayar düğmesi."""
+    gs = s.game_screen
+    st = {}
+
+    def a():
+        s.set_setting("ui_theme37", os.environ.get("WF_THEMES", "liquid"))
+        s.set_setting("ui_scale", 0.9)
+        fill(s.world("infinite", seed=12345))
+    yield (None, a, 2.0)
+
+    def b():
+        from game.biomes import GRASS
+        from game.v1043 import mech43 as M
+        import game.v1044.touch44 as T44
+        old = T44.dev_label
+        T44.dev_label = lambda g, o: ("Ayar", "gear") if o["kind"] == "beam_sensor" else old(g, o)
+        g = gs.game
+        g.time = 0.45
+        w = g.world
+        px, py = int(g.player.x // 32), int(g.player.y // 32)
+        clear(g, 13, GRASS)
+        for y in range(py - 13, py + 14):
+            for x in range(px - 13, px + 14):
+                w.set_tile(x, y, GRASS)
+
+        def P(k, x, y, **d):
+            o = w.place(k, px + x, py + y)
+            o["data"].update(d)
+            return o
+        st["bs"] = bs = P("beam_sensor", 1, 0, d="right")
+        dr, bell, lm = P("blast_door", 4, -2), P("silver_bell", -3, -2), P("lamp", 2, 3)
+        P("arrow_launcher", 7, 2, d="left"), P("electric_fence", 6, -1), P("electric_fence", 7, -1)
+        st["tm"] = P("timer43", -5, 1, s=1)
+        P("gate_and", -2, 3)
+        st["lv"] = P("lever43", 0, -1)
+        for q in (dr, bell):
+            M.link(g, bs, q)
+        M.link(g, st["tm"], lm)
+        g.inventory.slots[0] = None
+        g.hotbar_index = 0
+        g.player.dir, g.player.facing = "right", (1, 0)
+        g.msg = lambda *a, **k: None
+        g.messages.clear()
+    yield ("dev_dunya", b, 2.6)
+
+    def op(k):
+        from ui.v1044_dev import DevPanel
+        s.close_all()
+        gs.open_panel(DevPanel(gs, st[k]))
+    yield ("dev_sensor", lambda: op("bs"), 1.2)
+    yield (None, s.close_all, .4)
+    yield ("dev_zaman", lambda: op("tm"), 1.2)
+    yield (None, s.close_all, .4)
+
+    def bag():
+        from ui.v1044_dev import LinkBar
+        gs.view.link44 = st["bs"]["id"]
+        h = gs.height * 0.085
+        b = st["bar"] = LinkBar("Işın Sensörü: bağlanacak parçaya dokun", lambda: None, h)
+        b.pos = ((gs.width - b.width) / 2, gs.height * 0.985 - h)
+        gs.root.add_widget(b)
+    yield ("dev_bagla", bag, 1.5)
+
+    def kol():
+        from ui.theme import IconButton
+        gs.view.link44 = None
+        gs.root.remove_widget(st["bar"])
+        g = gs.game
+        g.player.dir, g.player.facing = "down", (0, -1)
+        a = gs.btn_act
+        z = gs.btn_use.height if gs.btn_use.opacity else a.height * 0.7
+        b = IconButton("gear", "Ayar", kind="round", size_hint=(None, None), size=(z, z))
+        b.set_show("both")
+        b.pos = (a.x + a.width / 2 - z / 2, a.y + a.height + gs.height * 0.015)
+        gs.root.add_widget(b)
+    yield ("dev_kol", kol, 1.5)
 
 
 if __name__ == "__main__":

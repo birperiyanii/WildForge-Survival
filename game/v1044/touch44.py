@@ -197,7 +197,7 @@ def status(g, o):
     if k in M.INPUTS or k in M.GATES:
         if k != "wall_mirror":
             bits.append("güç veriyor" if d.get("on") else "güç vermiyor")
-            if k in M.GATES:
+            if k in M.GATES and inn:
                 bits.append("%d giriş" % inn)
             bits.append("%d parçaya bağlı" % out if out else "bağlı değil")
     elif k in M.OUTS:

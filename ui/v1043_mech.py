@@ -68,6 +68,9 @@ def draw_over(r, op):
             if o["id"] == getattr(g.player, "link43", None):
                 a = 0.35 + 0.2 * math.sin(t * 6)
                 op.draw(white, o["tx"] * TILE, o["ty"] * TILE, TILE, TILE, (0.4, 0.8, 1.0, a))
+    if getattr(r, "link44", None):                 # 1.0.0.4.4: dokunarak bağlama
+        from .v1044_dev import draw_link
+        draw_link(r, op, r.link44)
 
 
 def _horiz(o, tx, ty, w):

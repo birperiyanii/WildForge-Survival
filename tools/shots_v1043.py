@@ -1994,5 +1994,66 @@ def _koylu(s):
     yield ("koy_konus", talk, .8)
 
 
+@scene("buyukkaya")
+def _buyukkaya(s):
+    """Büyük kayalar: 36'sı küçükleriyle yan yana; kendi biyomunda doğal hâli; kırma denemesi."""
+    gs = s.game_screen
+    yield (None, lambda: (s.set_setting("ui_theme37", "liquid"), s.world("infinite", seed=12345)), 2.0)
+    from game.v1043.bigrocks43 import BIG, OF
+    from game.nature import NATURE
+
+    def dene():
+        g = gs.game
+        w = g.world
+        clear(g, 12)
+        g.time = 0.5
+        g.animals.animals[:] = []
+        px, py = int(g.player.x // 32), int(g.player.y // 32)
+        for kind, item in (("boulder", "iron_pickaxe"), ("granite_boulder", "iron_pickaxe"), ("marble_boulder", "copper_pickaxe"),
+                           ("desert_boulder", "iron_pickaxe"), ("obsidian_boulder", "diamond_pickaxe"), ("basalt_boulder", None)):
+            o = w.place(kind, px + 1, py)
+            g.player.x, g.player.y, g.player.facing = (px + .5) * 32, (py + .5) * 32, (1, 0)
+            g.inventory.slots[0] = [item, 1, 100] if item else None
+            g.hotbar_index = 0
+            w.drops[:] = []
+            c = 0
+            while w.obj_at(px + 1, py) is not None and c < 40:
+                g.player.action_cd = 0
+                g.health.stamina = 100
+                g._interact_object(o)
+                c += 1
+            print("DBG", NATURE.get(kind, {}).get("name", kind), item, "vuruş", c, [(d["item"], d.get("n", d.get("count"))) for d in w.drops])
+            w.drops[:] = []
+            if w.obj_at(px + 1, py):
+                w.remove_object(w.obj_at(px + 1, py))
+    yield (None, dene, .5)
+
+    def go(want, n):
+        def f():
+            g = gs.game
+            w = g.world
+            import random as _r
+            r = _r.Random(n)
+            best = None
+            for _ in range(60000):
+                x, y = r.randrange(-3000, 3000), r.randrange(-3000, 3000)
+                if w.biome_at(x, y) != want[0]:
+                    continue
+                k = sum(1 for dx in range(-9, 10, 1) for dy in range(-4, 5) if w.gen_object_kind(x + dx, y + dy, w.gen_tile(x + dx, y + dy)) in BIG)
+                if best is None or k > best[0]:
+                    best = (k, x, y)
+                if k >= want[1]:
+                    break
+            print("DBG", want, best)
+            g.player.x, g.player.y = (best[1] + .5) * 32, (best[2] + .5) * 32
+            g.time = 0.5
+            g.animals.animals[:] = []
+            _hide(gs)
+        return f
+    for n, want in enumerate((("rocky_mountains", 5), ("savanna", 5), ("snowy_mountains", 5), ("desert", 5))):
+        yield (None, go(want, n), 5.0)
+        yield ("buyukkaya_%s" % want[0], lambda: None, .5)
+
+
 if __name__ == "__main__":
     T.Shots().run()

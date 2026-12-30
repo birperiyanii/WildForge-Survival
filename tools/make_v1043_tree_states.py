@@ -92,8 +92,8 @@ def trunk_cols(kind):
     import game.game_state  # noqa: F401
     from game.v1039.blocks import WOOD_PAL
     from game.woods import TREE_WOOD
-    from make_v1043_trees import EXTRA
-    cols = {tuple(c) for c in WOOD_PAL[TREE_WOOD.get(kind, "wood")][1]} | {tuple(c) for c in EXTRA.get(kind, {})}
+    from make_v1043_trees import EXTRA, TRUNK_PAL
+    cols = {tuple(c) for c in TRUNK_PAL.get(TREE_WOOD.get(kind)) or WOOD_PAL[TREE_WOOD.get(kind, "wood")][1]} | {tuple(c) for c in EXTRA.get(kind, {})}
     cols |= {tuple(c) for c in BARK} | {tuple(c) for c in GREY_BARK}
     cols |= {(70, 36, 38), (104, 58, 56), (140, 84, 76), (176, 116, 100), (90, 84, 86), (40, 36, 36), (196, 190, 180), (236, 232, 222),
              (246, 244, 238)}
@@ -204,7 +204,8 @@ def bare(im, kind, seed):
     from game.woods import TREE_WOOD
     px = im.load()
     leaf, wood = split(im, kind)
-    pal = [tuple(c) for c in WOOD_PAL[TREE_WOOD.get(kind, "wood")][1]]
+    from make_v1043_trees import TRUNK_PAL
+    pal = TRUNK_PAL.get(TREE_WOOD.get(kind)) or [tuple(c) for c in WOOD_PAL[TREE_WOOD.get(kind, "wood")][1]]
     if kind in FRUIT:
         pal = [(74, 46, 30), (104, 66, 40), (132, 86, 52), (164, 116, 74)]
     c = C(im.width, im.height)

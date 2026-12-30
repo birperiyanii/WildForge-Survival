@@ -7,7 +7,7 @@ NEW_WOODS = {
     "mangrove_wood": ("Mangrov", "Mangrov Odunu", "Suda çürümeyen koyu kızıl odun.", 3,
                       [(48, 14, 18), (78, 24, 28), (110, 40, 38), (146, 68, 58)]),
     "pale_oak_wood": ("Soluk Meşe", "Soluk Meşe Odunu", "Harabelerde yetişen, kemik rengi sert odun.", 3,
-                      [(130, 132, 146), (176, 180, 194), (208, 212, 224), (236, 240, 248)]),
+                      [(119, 129, 148), (162, 176, 197), (191, 208, 228), (217, 235, 252)]),
     "bamboo": ("Bambu", None, None, 1, [(74, 104, 36), (120, 152, 56), (162, 190, 82), (206, 224, 128)]),
     "willow_wood": ("Söğüt", "Söğüt Odunu", "Su kenarının gri yeşil, esnek odunu.", 2,
                     [(74, 84, 62), (108, 120, 88), (142, 154, 116), (178, 188, 148)]),

@@ -25,8 +25,13 @@ SEQ = [(20, 56, 36), (32, 82, 48), (50, 112, 60), (80, 146, 78), (128, 188, 108)
 MOON = [(42, 74, 140), (62, 112, 186), (96, 158, 220), (148, 206, 244), (214, 244, 255)]
 
 
+# 2026-12-30: bu iki odunun tonu hafif değişti (onay 38); ağaç gövdesi eski çizimiyle kalır
+TRUNK_PAL = {"palm_wood": [(116, 96, 34), (162, 138, 58), (196, 172, 88), (226, 206, 132)],
+             "pale_oak_wood": [(130, 132, 146), (176, 180, 194), (208, 212, 224), (236, 240, 248)]}
+
+
 def bark(w):
-    return WD.NEW_WOODS[w][4]
+    return TRUNK_PAL.get(w) or WD.NEW_WOODS[w][4]
 
 
 def cherry_tree():
@@ -657,7 +662,7 @@ def own_trunks():
     STEM = [(150, 140, 126), (196, 186, 168), (226, 218, 200), (246, 240, 226)]
     for k in TRUNKS:
         im = _open(os.path.join(ROOT, "tools", "base43", k + ".png"))
-        pal = [tuple(c) for c in WOOD_PAL[TREE_WOOD.get(k, "wood")][1]]
+        pal = TRUNK_PAL.get(TREE_WOOD.get(k)) or [tuple(c) for c in WOOD_PAL[TREE_WOOD.get(k, "wood")][1]]
         m = {}
         for b in ((STEM,) if k == "giant_mushroom" else (GREY_BARK, BARK)):
             m.update({tuple(a): c for a, c in zip(b, pal)})

@@ -78,10 +78,10 @@ def alpha_of(mat):
 
 # yatak örtüsü ve hayvan yatağı minderi: her odunun kendi renk ailesinden, tahtadan açık ya da koyu (kullanıcı 2026-12-29 23:40)
 CLOTH = {
-    "wood": (230, 158, 74), "pine_wood": (192, 112, 54), "palm_wood": (126, 122, 32), "jungle_wood": (204, 116, 56),
+    "wood": (230, 158, 74), "pine_wood": (192, 112, 54), "palm_wood": (134, 110, 24), "jungle_wood": (204, 116, 56),
     "swamp_wood": (166, 166, 90), "maple_wood": (238, 122, 132), "birch_wood": (200, 154, 88), "beech_wood": (142, 68, 48),
     "dry_wood": (82, 86, 96), "acacia_wood": (170, 58, 14), "baobab_wood": (124, 54, 74), "cherry_wood": (176, 38, 84),
-    "mangrove_wood": (216, 88, 68), "pale_oak_wood": (108, 120, 162), "bamboo": (62, 126, 44), "willow_wood": (70, 110, 58),
+    "mangrove_wood": (216, 88, 68), "pale_oak_wood": (99, 117, 165), "bamboo": (62, 126, 44), "willow_wood": (70, 110, 58),
     "sequoia_wood": (244, 184, 118), "ash_wood": (146, 142, 160), "shroom_wood": (202, 72, 64), "moon_wood": (44, 60, 160),
     "linden_wood": (132, 144, 34), "giant_oak_wood": (210, 144, 184), "orange_maple_wood": (222, 98, 16),
     "spruce_wood": (50, 82, 124), "fir_wood": (134, 212, 188), "giant_shroom_wood": (253, 180, 160),

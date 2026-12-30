@@ -815,8 +815,6 @@ class WorldView(Widget):
         btype = d.get("type")
         if btype not in B:
             return
-        if k == "s_plan":
-            return self._draw_plan43(pool, d)
         tex = self._settle_tex(btype, d.get("style", "wood"), int(d.get("lvl", 1)))
         foot = d.get("foot") or [[obj["tx"], obj["ty"]]]
         xs = [c[0] for c in foot]
@@ -847,38 +845,6 @@ class WorldView(Widget):
             bn = sp.tex.get("v_banner")
             if bn is not None:
                 self._put(pool, bn, cx + TILE * 1.1, by + 2, (1, 1, 1, 1), scale=0.7)
-
-    def _draw_plan43(self, pool, d):
-        """1.0.0.4.3 Koloni şantiyesi: kazıklar, ip, malzeme yığını ve ilerledikçe alttan yükselen yapı."""
-        foot = d.get("foot")
-        if not foot:
-            return
-        sp = self.sprites
-        x0, x1 = min(c[0] for c in foot) * TILE, (max(c[0] for c in foot) + 1) * TILE
-        y0, y1 = min(c[1] for c in foot) * TILE, (max(c[1] for c in foot) + 1) * TILE
-        pool.draw(sp.white, x0 + 2, y0 + 2, x1 - x0 - 4, y1 - y0 - 4, (0.36, 0.25, 0.15, 0.55))
-        k = max(0.0, min(1.0, float(d.get("k", 0))))
-        tex = self._settle_tex(d["type"], d.get("style", "wood"), 1)
-        w, h = tex.width * 2, tex.height * 2
-        cx = (x0 + x1) / 2.0
-        if k > 0.02:
-            part = tex.get_region(0, 0, tex.width, max(1, int(tex.height * k)))
-            part.mag_filter = "nearest"
-            pool.draw(part, round(cx - w / 2), y0 + 2, w, max(1, int(tex.height * k)) * 2, (1, 1, 1, 1))
-        wood, rope = (0.62, 0.43, 0.24, 1), (0.86, 0.76, 0.5, 1)
-        top = max(26, int(h * min(1.0, k + 0.12)))
-        for px in (x0 + 2, x1 - 6):                                   # iskele direkleri
-            pool.draw(sp.white, px - 1, y0, 6, top + 2, (0.16, 0.1, 0.1, 1))
-            pool.draw(sp.white, px, y0 + 1, 4, top, wood)
-        for yy in range(12, top, 26):
-            pool.draw(sp.white, x0 + 6, y0 + yy, x1 - x0 - 12, 2, rope)
-        if k < 0.98:
-            self._bar43(pool, cx, y0 - 9, x1 - x0 - 20, k)
-
-    def _bar43(self, pool, cx, y, w, k):
-        wh = self.sprites.white
-        pool.draw(wh, round(cx - w / 2) - 1, y - 1, w + 2, 6, (0.1, 0.07, 0.07, 0.85))
-        pool.draw(wh, round(cx - w / 2), y, max(1, round(w * k)), 4, (0.98, 0.78, 0.3, 1))
 
     def _settle_ghost(self, pool):
         g = self.game
@@ -1048,7 +1014,7 @@ class WorldView(Widget):
             pool.draw(self.sprites.white, cx + 6, fl["ty"] * TILE + 34, 3, 3, (1, 1, 0.7, 0.9))
 
     def _draw_obj(self, pool, obj):
-        if obj["kind"] in ("s_bld", "s_block", "s_center", "s_plan"):     # v1.0.0.3.7 yerleşim yapıları
+        if obj["kind"] in ("s_bld", "s_block", "s_center"):     # v1.0.0.3.7 yerleşim yapıları
             self._draw_settle(pool, obj)
             return
         if obj["kind"].startswith("s42_"):                      # 1.0.0.4.2 yapı parçaları

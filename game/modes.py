@@ -92,13 +92,8 @@ MODES["easy"] = {
     "desc": "Oyunu ilk kez oynayanlar için. Az biyom, 6 maden ve 6 istasyon var; düşmanlar zayıf, ölünce eşyaların sende kalır.",
     "rules": {"off_causes": NORMAL_OFF, "keep_inventory": True, "enemy_hp": 0.5, "enemy_dmg": 0.5},
 }
-# 1.0.0.4.3 yönetim modları (game/v1043/colony43.py, kingdom43.py, living43.py, ever43.py); en fazla 2 oyuncu, kendi dünyaları
-MODES["colony"] = {
-    "name": "Koloni",
-    "desc": "Küçük bir kampla başla. Yerleşimcilere meslek ver, üretimi ve inşaatı yönet, kampını gelişmiş bir koloniye dönüştür.",
-    "rules": {"off_causes": NORMAL_OFF},
-}
-MODE2 = ("colony",)                                       # kendi dünyası olan, en fazla 2 kişilik yönetim modları
+# 1.0.0.4.3 yönetim modları (ortak pencere: game/v1043/modeview.py); en fazla 2 oyuncu, kendi dünyaları
+MODE2 = ()                                       # kendi dünyası olan, en fazla 2 kişilik yönetim modları
 MODES["custom"] = {
     "name": "Özelleştirilmiş Dünya",
     "desc": "6 moddan en az birini seç (birden çoğunu birleştirebilirsin); biyomları, köyleri ve yapıları sen "
@@ -129,8 +124,6 @@ MODE_INFO = {
     "sefer": {"features": "7 tür sefer, 36 bölge, rütbeler, kamp, arşiv; en fazla 2 oyuncu",
               "difficulty": "Kolaydan Uzmana, sen seçersin",
               "death": "Sefer biter, o seferde topladıklarının bir kısmı kaybolur; kalıcı ilerlemen durur."},
-    "colony": {"features": "9 meslek, üretim emirleri, inşaat sırası, araştırma, 4 gelişim aşaması; en fazla 2 oyuncu",
-               "difficulty": "Orta", "death": "Kolonide yeniden doğarsın; koloni çalışmaya devam eder."},
     "custom": {"features": "Biyomlar, köyler, tehditler ve ihtiyaçları sen belirlersin",
                "difficulty": "Ayarlarına göre", "death": "Aynı dünyada yeniden doğarsın; envanter ve dünya korunur."},
 }

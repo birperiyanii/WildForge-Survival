@@ -709,8 +709,8 @@ def theme_label(w):
         w._wf_darkbg = True
         return
     c = tuple(w.color)
-    if not _is_dark(c) and (getattr(w, "outline_width", 0) or 0) >= 1 and _is_dark(tuple(w.outline_color)) and _mid_theme():
-        return                                # orta gri zemin (Klasik): koyu hatlı açık yazı koyu yazıdan okunaklı
+    if not _is_dark(c) and hasattr(w.parent, "count_lbl") and _mid_theme():
+        return                                # Klasik'in koyu gri yuvası: koyu hatlı açık yazı koyu yazıdan okunaklı
     if not _is_dark(c):
         w._wf_orig = c
         w.color = _darken_keep_hue(c)

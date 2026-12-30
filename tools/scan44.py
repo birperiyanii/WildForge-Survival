@@ -129,7 +129,12 @@ def _tara(s):
         st["g"] = g
     yield (None, yeni_dunya, 2.5)
     from scan44_list import windows
+    sec = [x for x in os.environ.get("SCAN_ONLY", "").split(",") if x]           # yalnız adı verilen pencereler, sekmesiz
     for nm, mk, tabs in windows(s, st, what):
+        if sec:
+            if nm not in sec:
+                continue
+            tabs = 0
         def ac(mk=mk, nm=nm):
             st["w"] = None
             try:

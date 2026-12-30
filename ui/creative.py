@@ -786,14 +786,14 @@ class CreativeToolBar(FloatLayout):
             self.size = (fw, 2 * bh + gap + 2 * pad)
             self.pos = (W / 2.0 - fw / 2.0, hb_top + 12 * k)
             use = getattr(self.screen, "controls", {}).get("use")
-            if use is not None and use.opacity > 0 and use.x > W * 0.4 and self.right > use.x - 8 * k:
+            if use is not None and use.opacity > 0 and use.x > W * 0.4 and (self.x + self.width) > use.x - 8 * k:
                 self.x = max(dp(4), use.x - 8 * k - self.width)
             for r, row in enumerate(self.GRID):
                 x = self.x + pad
                 for c, key in enumerate(row):
                     b = self.btns[key]
                     b.size = (self.GRID_W[c] * k * sc, bh)
-                    b.pos = (x, self.top - pad - (r + 1) * bh - r * gap)
+                    b.pos = (x, (self.y + self.height) - pad - (r + 1) * bh - r * gap)
                     x += b.width + gap
         else:
             bh = 50 * k
@@ -803,7 +803,7 @@ class CreativeToolBar(FloatLayout):
             self.size = (fw, bh + 2 * pad)
             self.pos = (W / 2.0 - fw / 2.0, hb_top + 30 * k)
             use = getattr(self.screen, "controls", {}).get("use")
-            if use is not None and use.opacity > 0 and use.x > W * 0.4 and self.right > use.x - 8 * k:
+            if use is not None and use.opacity > 0 and use.x > W * 0.4 and (self.x + self.width) > use.x - 8 * k:
                 self.x = max(dp(4), use.x - 8 * k - self.width)        # "Kullan" düğmesinin üstüne binmez
             x = self.x + pad
             for key in self.KEYS:

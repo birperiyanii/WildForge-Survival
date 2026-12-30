@@ -72,7 +72,7 @@ class NameSlot(SlotView):
     def _place(self):
         k = self.k
         s = (26 if self._long else 38) * k
-        self._icon.pos = (self.center_x - s / 2, self.top - s - (3 if self._long else 4) * k)
+        self._icon.pos = ((self.x + self.width / 2.0) - s / 2, (self.y + self.height) - s - (3 if self._long else 4) * k)
         self._icon.size = (s, s)
         self.name_lbl.pos = (self.x + 5 * k, self.y + 2 * k)
         self.name_lbl.size = (self.width - 10 * k, (42 if self._long else 30) * k)
@@ -81,8 +81,8 @@ class NameSlot(SlotView):
     def _dur_layout(self):
         k = self.k
         w = 44 * k
-        self._rar.pos, self._rar.size = (self.x + 14 * k, self.top - 4 * k), (self.width - 28 * k, 2.5 * k)
-        self._durbg.pos, self._durbg.size = (self.center_x - w / 2, self.y + (43 if self._long else 32) * k), (w, 3 * k)
+        self._rar.pos, self._rar.size = (self.x + 14 * k, (self.y + self.height) - 4 * k), (self.width - 28 * k, 2.5 * k)
+        self._durbg.pos, self._durbg.size = ((self.x + self.width / 2.0) - w / 2, self.y + (43 if self._long else 32) * k), (w, 3 * k)
         self._dur.pos, self._dur.size = self._durbg.pos, (w * self._dur_ratio, 3 * k)
 
     def _fit_name(self):

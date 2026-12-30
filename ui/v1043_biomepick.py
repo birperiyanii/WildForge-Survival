@@ -47,7 +47,7 @@ class BiomePick(DesignPanel):
     def _cell(self, b, *a):
         k = self._k
         b.ic.size = (48 * k, 48 * k)
-        b.ic.pos = (b.x + 10 * k, b.center_y - 24 * k)
+        b.ic.pos = (b.x + 10 * k, (b.y + b.height / 2.0) - 24 * k)
         b.lb.size = b.lb.text_size = (b.width - 72 * k, b.height)
         b.lb.pos = (b.x + 64 * k, b.y)
         b.lb.font_size = 17 * k

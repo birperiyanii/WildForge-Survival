@@ -75,8 +75,10 @@ class GameScreen(Screen):
         self.view.screen_ref = self
         self.root.add_widget(self.view)
         from ui.v1043_glass import tap_widget
-        self.root.add_widget(tap_widget())           # 1.0.0.4.3: cam panellerin arkası (dünya) buradan alınır
-        self._build_hud()
+        self.root.add_widget(tap_widget("hud"))      # 1.0.0.4.3: oyun içi cam düğmelerin arkası (dünya) buradan alınır
+        from ui.v1043_glass import hud_parts
+        with hud_parts():
+            self._build_hud()
 
     # ------------------------------------------------------------ arayüz yerleşimi (v0.3.1)
     def _build_hud(self):
@@ -1687,7 +1689,7 @@ class GameScreen(Screen):
 
 
 # ====================================================================== UYGULAMA
-DEFAULT_SETTINGS = {"texture_pack": "yenitarz", "button_mode": "single", "ui_theme37": "liquid", "ui_mode37": "klasik", "ui_glass": "off", "glass_power": 0.7, "bar_style": 3, "cond_min": False, "ui_sounds": True, "look_v1036": False, "volume": 0.6, "sound_on": True, "sfx_combat": True, "quality": "medium", "brightness": 1.0,
+DEFAULT_SETTINGS = {"texture_pack": "yenitarz", "button_mode": "single", "ui_theme37": "liquid", "ui_mode37": "klasik", "ui_glass": "off", "glass_power": 0.7, "glass_on": True, "glass_blur": 0.6, "blur_on": True, "ui_glass_lq": "on", "bar_style": 3, "cond_min": False, "ui_sounds": True, "look_v1036": False, "volume": 0.6, "sound_on": True, "sfx_combat": True, "quality": "medium", "brightness": 1.0,
                     "fov": 1.0, "show_fps": False, "show_coords": True, "event_msgs": True, "left_handed": False, "button_scale": 1.0,
                     "layout": None, "player_name": "", "big_buttons": False, "hud_hidden": [],
                     "ui_scale": 0.9, "text_scale": 1.0,       # 1.0.0.4.4 (kullanıcı): arayüz boyutu varsayılanı %90
@@ -1736,6 +1738,8 @@ class WildForgeApp(App):
             pass
         if self.settings.get("texture_pack") == "yeni":     # v1.0.0: Yeni paketi kaldırıldı
             self.settings["texture_pack"] = "dogal"
+        if self.settings.get("glass_power", 0.7) <= 0.01:   # eski "Cam etkisi %0": artık kendi kapatma düğmesi var
+            self.settings.update(glass_power=0.7, glass_on=False)
         if not self.settings.get("look_v1044"):     # 1.0.0.4.4 (kullanıcı): arayüz boyutu %90; elle değiştirilmiş boyut kalır
             self.settings["look_v1044"] = True
             if abs(float(self.settings.get("ui_scale") or 1.0) - 1.0) < 0.001:
@@ -2003,15 +2007,21 @@ class WildForgeApp(App):
             gs.relayout()
 
     def glass_state(self):
-        """1.0.0.4.3: cam etkisi (tema, güç, görüntü kalitesi)."""
+        """Cam ayarları (1.0.0.4.4): cam etkisi ve bulanıklık ayrı; Liquid Glass'ın cam sürümü kapalıyken mat görünür."""
         from ui import v1043_glass as G
-        G.set_state(self.settings.get("ui_theme37") == "liquid" or self.settings.get("ui_glass") == "on",
-                    float(self.settings.get("glass_power", 0.7)), self.settings.get("quality", "high"))
-        G.sync_taps()
+        from ui.v1037_palette import palette
+        st = self.settings
+        th = st.get("ui_theme37", "liquid")
+        lq = th == "liquid"
+        on = lq or st.get("ui_glass") == "on"
+        pal = palette(th, st.get("ui_mode37", "klasik"), on).get("glass") or {}
+        G.set_state(on, float(st.get("glass_power", 0.7)) if st.get("glass_on", True) else 0,
+                    float(st.get("glass_blur", 0.6)) if st.get("blur_on", True) else 0,
+                    st.get("quality", "medium"), lq and st.get("ui_glass_lq", "on") == "off", pal.get("panel"))
 
     def set_setting(self, key, value):
         self.settings[key] = value
-        if key in ("ui_theme37", "ui_glass", "glass_power", "quality"):
+        if key in ("ui_theme37", "ui_mode37", "ui_glass", "ui_glass_lq", "glass_power", "glass_on", "glass_blur", "blur_on", "quality"):
             self.glass_state()
         if key == "texture_pack" and value != getattr(self.sprites, "requested", None):
             self.sprites.load(value)                     # doku paketi hemen değişir (menüde de)

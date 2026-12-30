@@ -239,7 +239,7 @@ class PickButton(ButtonBehavior, Widget):
         self.img.texture = tex
         self.img.pos, self.img.size = (self.x + m, self.y + m), (h - 2 * m, h - 2 * m)
         x = self.x + h * 0.98
-        self.head.size = self.sub.size = (self.right - x - m * 0.5, h * 0.42)
+        self.head.size = self.sub.size = ((self.x + self.width) - x - m * 0.5, h * 0.42)
         self.head.pos, self.sub.pos = (x, self.y + h * 0.48), (x, self.y + h * 0.08)
         self.head.text_size, self.sub.text_size = self.head.size, self.sub.size
         self.head.font_size, self.sub.font_size = h * 0.26, h * 0.215
@@ -272,7 +272,7 @@ class TabTile(ButtonBehavior, Widget):
                 Line(rectangle=(self.x + 1, self.y + 1, self.width - 2, self.height - 2), width=1.8)
         ih = self.height * 0.46
         self.img.size = (ih, ih)
-        self.img.pos = (self.center_x - ih / 2, self.y + self.height * 0.44)
+        self.img.pos = ((self.x + self.width / 2.0) - ih / 2, self.y + self.height * 0.44)
         self.lbl.pos, self.lbl.size = (self.x, self.y + self.height * 0.04), (self.width, self.height * 0.38)
         self.lbl.text_size = self.lbl.size
         self.lbl.font_size = self.height * 0.25

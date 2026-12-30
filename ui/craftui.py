@@ -108,7 +108,7 @@ def search_input(hint="Ara..."):
     def upd(*a):
         s = min(dp(22), ti.height * 0.5)
         r.size = (s, s)
-        r.pos = (ti.x + ti.height * 0.3, ti.center_y - s / 2)
+        r.pos = (ti.x + ti.height * 0.3, (ti.y + ti.height / 2.0) - s / 2)
     ti.bind(pos=upd, size=upd)
     return ti
 
@@ -135,7 +135,7 @@ def own_hint(ti):
         c.rgb = MUTED[:3]
         r.texture = tex
         r.size = tex.size
-        r.pos = (ti.x + ti.padding[0], ti.center_y - tex.size[1] / 2.0)
+        r.pos = (ti.x + ti.padding[0], (ti.y + ti.height / 2.0) - tex.size[1] / 2.0)
         c.a = 0 if ti.text else 1
     ti.bind(pos=upd, size=upd, text=upd, font_size=upd, padding=upd)
     upd()
@@ -183,7 +183,7 @@ class IconTab(ButtonBehavior, Widget):
         if getattr(self, "side", False):                 # v1.0.0.3.8 sol sütun: simge solda, yazı sağında
             s = min(self.height * 0.62, dp(30))
             self._ic.size = (s, s)
-            self._ic.pos = (self.x + s * 0.35, self.center_y - s / 2)
+            self._ic.pos = (self.x + s * 0.35, (self.y + self.height / 2.0) - s / 2)
             self.lbl.pos = (self.x + s * 1.6, self.y)
             self.lbl.size = (self.width - s * 1.8, self.height)
             self.lbl.halign = "left"
@@ -193,7 +193,7 @@ class IconTab(ButtonBehavior, Widget):
             return
         s = min(self.height * 0.42, self.width * 0.5, dp(26))
         self._ic.size = (s, s)
-        self._ic.pos = (self.center_x - s / 2, self.top - s - dp(5))
+        self._ic.pos = ((self.x + self.width / 2.0) - s / 2, (self.y + self.height) - s - dp(5))
         self.lbl.pos = (self.x, self.y + dp(2))
         self.lbl.size = (self.width, self.height - s - dp(6))
         self.lbl.text_size = self.lbl.size
@@ -219,9 +219,9 @@ class AltButton(ButtonBehavior, Widget):
         self._bg.pos, self._bg.size = self.pos, self.size
         n = len(self._ic)
         s = min(self.height * 0.68, (self.width - dp(8)) / max(1, n))
-        x = self.center_x - s * n / 2.0
+        x = (self.x + self.width / 2.0) - s * n / 2.0
         for r in self._ic:
-            r.size, r.pos = (s, s), (x, self.center_y - s / 2.0)
+            r.size, r.pos = (s, s), (x, (self.y + self.height / 2.0) - s / 2.0)
             x += s
 
 

@@ -42,7 +42,7 @@ class Icon(Widget):
     def _u(self, *a):
         s = min(self.width, self.height)
         self._r.size = (s, s)
-        self._r.pos = (self.center_x - s / 2.0, self.center_y - s / 2.0)
+        self._r.pos = ((self.x + self.width / 2.0) - s / 2.0, (self.y + self.height / 2.0) - s / 2.0)
 
 
 class Box(Widget):
@@ -147,12 +147,12 @@ class PButton(ButtonBehavior, Widget):
         if self.lay == "stack":
             gap = 6 * k
             total = ic + gap + th
-            y0 = self.center_y - total / 2.0
+            y0 = (self.y + self.height / 2.0) - total / 2.0
             if self.icon:
                 self.icon.size = (ic, ic)
-                self.icon.pos = (self.center_x - ic / 2.0, y0 + th + gap)
+                self.icon.pos = ((self.x + self.width / 2.0) - ic / 2.0, y0 + th + gap)
             self.lbl.size = (tw, th)
-            self.lbl.pos = (self.center_x - tw / 2.0, y0)
+            self.lbl.pos = ((self.x + self.width / 2.0) - tw / 2.0, y0)
             return
         gap = (14 if self.align == "center" else 10) * k if self.icon else 0
         sw = self.sub.texture_size[0] if self.sub else 0
@@ -167,22 +167,22 @@ class PButton(ButtonBehavior, Widget):
                 self.sub.texture_update()
                 sw = self.sub.texture_size[0]
         group = ic + gap + max(tw, sw)
-        x0 = self.center_x - group / 2.0 if self.align == "center" else self.x + 14 * k
+        x0 = (self.x + self.width / 2.0) - group / 2.0 if self.align == "center" else self.x + 14 * k
         if self.icon:
             self.icon.size = (ic, ic)
-            self.icon.pos = (x0, self.center_y - ic / 2.0)
+            self.icon.pos = (x0, (self.y + self.height / 2.0) - ic / 2.0)
         tx = x0 + ic + gap
         if self.sub:
             sh = self.sub.texture_size[1]
             total = th + sh - 2 * k
-            y0 = self.center_y - total / 2.0
+            y0 = (self.y + self.height / 2.0) - total / 2.0
             self.lbl.size = (tw, th)
             self.lbl.pos = (tx, y0 + sh - 2 * k)
             self.sub.size = self.sub.texture_size
             self.sub.pos = (tx, y0)
         else:
             self.lbl.size = (tw, th)
-            self.lbl.pos = (tx, self.center_y - th / 2.0)
+            self.lbl.pos = (tx, (self.y + self.height / 2.0) - th / 2.0)
 
 
 class PSlider(Widget):
@@ -226,7 +226,7 @@ class PSlider(Widget):
     def _u(self, *a):
         k = self.k
         th = 14 * k
-        cy = self.center_y
+        cy = (self.y + self.height / 2.0)
         x, w = self.x, self.width
         self._edge.pos, self._edge.size = (x, cy - th / 2.0), (w, th)
         b = 2 * k
@@ -245,7 +245,7 @@ class PSlider(Widget):
         self.value = self.min + max(0.0, min(1.0, f)) * (self.max - self.min)
 
     def on_touch_down(self, t):
-        if self.x - 10 * self.k <= t.x <= self.right + 10 * self.k and self.y <= t.y <= self.top:
+        if self.x - 10 * self.k <= t.x <= (self.x + self.width) + 10 * self.k and self.y <= t.y <= (self.y + self.height):
             t.grab(self)
             self._set(t)
             return True

@@ -175,7 +175,7 @@ class PlanView(Widget):
         if not p or self.width < 4:
             return
         s = min(self.width / float(p["w"]), self.height / float(p["h"]))
-        x0, y0 = self.center_x - s * p["w"] / 2, self.center_y - s * p["h"] / 2
+        x0, y0 = (self.x + self.width / 2.0) - s * p["w"] / 2, (self.y + self.height / 2.0) - s * p["h"] / 2
         with self.canvas:
             for dx, dy, piece, mat, _r, _s in sorted(p["parts"], key=lambda q: PL.ORDER.get(q[2], 5)):
                 Color(1, 1, 1, 0.55 if piece == "wood_roof" else 1)

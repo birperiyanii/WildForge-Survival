@@ -191,7 +191,7 @@ class Bar(Widget):
             w = max(0.0, min(1.0, self.value)) * max(0, self.width - 2 * ix)
             self._fill.pos = self._bg.pos
             self._fill.size = (w, self.height - 2 * p)
-            self._shine.pos = (self.x + ix, self.top - p - dp(2))
+            self._shine.pos = (self.x + ix, (self.y + self.height) - p - dp(2))
             self._shine.size = (w, dp(2))
             return
         self._bg.pos = (self.x + p, self.y + p)
@@ -199,7 +199,7 @@ class Bar(Widget):
         w = max(0.0, min(1.0, self.value)) * (self.width - 2 * p)
         self._fill.pos = self._bg.pos
         self._fill.size = (w, self.height - 2 * p)
-        self._shine.pos = (self.x + p, self.top - p - dp(2))
+        self._shine.pos = (self.x + p, (self.y + self.height) - p - dp(2))
         self._shine.size = (w, dp(2))
 
 
@@ -220,8 +220,11 @@ class StatBars(BoxLayout):
                 Color(1, 1, 1, 1)
                 from ui.v1037_bars import stat_texture
                 r = Rectangle(texture=stat_texture(key) or sprites.hud[key])
-            ic.bind(pos=lambda w, v, r=r: setattr(r, "pos", (w.x, w.center_y - dp(9))),
-                    size=lambda w, v, r=r: setattr(r, "size", (dp(18), dp(18))))
+            r.size = (dp(18), dp(18))
+
+            def put(w, *a, r=r):
+                r.pos = (w.x, w.y + (w.height - dp(18)) / 2.0)
+            ic.bind(pos=put, size=put)
             row.add_widget(ic)
             bar = Bar(col)
             row.add_widget(bar)
@@ -278,10 +281,10 @@ class BagSlot(ButtonBehavior, Widget):
         # v1.0.0.3.4: simge yuvanın üst kısmında tam ortada, yazı altta yuvanın içinde (taşmaz)
         s = min(w, h) * 0.5
         self._ic.size = (s, s)
-        self._ic.pos = (self.center_x - s / 2.0, self.y + h * 0.34)
+        self._ic.pos = ((self.x + self.width / 2.0) - s / 2.0, self.y + h * 0.34)
         self._act.rectangle = (self.x + 2, self.y + 2, w - 4, h - 4)
         self.lbl.size = (w * 0.9, h * 0.26)
-        self.lbl.pos = (self.center_x - w * 0.45, self.y + h * 0.07)
+        self.lbl.pos = ((self.x + self.width / 2.0) - w * 0.45, self.y + h * 0.07)
         self.lbl.font_size = max(1, min(h * 0.19, w * 0.9 / 4.4))
         self.lbl.text_size = self.lbl.size
 
@@ -319,7 +322,7 @@ class SlotView(ButtonBehavior, FloatLayout):
 
     def _q_layout(self, *a):
         s = self.height * 0.3
-        self._qr.pos, self._qr.size = (self.x + s * 0.2, self.top - s * 1.2), (s, s)
+        self._qr.pos, self._qr.size = (self.x + s * 0.2, (self.y + self.height) - s * 1.2), (s, s)
 
     def _layout(self, *a):
         self._bg.pos, self._bg.size = self.pos, self.size

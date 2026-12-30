@@ -87,7 +87,7 @@ class MapRow(Widget):
     def geo(self):
         w, h = self.row["w"], self.row["n"]
         s = min(self.width / w, self.height / h)
-        return s, self.center_x - s * w / 2.0, self.center_y - s * h / 2.0
+        return s, (self.x + self.width / 2.0) - s * w / 2.0, (self.y + self.height / 2.0) - s * h / 2.0
 
     def redraw(self):
         self.canvas.clear()

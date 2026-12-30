@@ -109,7 +109,7 @@ class PickCard(ButtonBehavior, Widget):
         self.img.pos, self.img.size = (self.x + m, self.y + m), (h - 2 * m, h - 2 * m)
         x = self.x + h * 0.95
         for w, y, fs in ((self.nm, 0.48, 0.235), (self.sb, 0.08, 0.175)):
-            w.size = w.text_size = (self.right - x - 6 * k, h * 0.42)
+            w.size = w.text_size = ((self.x + self.width) - x - 6 * k, h * 0.42)
             w.pos = (x, self.y + h * y)
             w.font_size = h * fs
 

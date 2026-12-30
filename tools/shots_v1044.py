@@ -40,6 +40,7 @@ def _palet(s):
     th = os.environ.get("WF_THEMES", "liquid")
 
     def tema():
+        s.settings.update(glass_power=0.7, glass_blur=0.6, glass_on=True, blur_on=True, ui_glass_lq="on")
         s.set_setting("ui_glass", os.environ.get("WF_GLASS", "off"))
         s.set_setting("ui_theme37", th)
 
@@ -54,6 +55,11 @@ def _palet(s):
         st["p"].refresh()
     yield (None, tema, .8)
     yield ("palet_izgara_" + th, op, 1.5)
+    def kaydir():
+        a = st["p"].picker.areas["grid"]
+        a.off = 11.0
+        a.redraw()
+    yield ("palet_kaydir_" + th, kaydir, .4)
     yield ("palet_kiyafet_" + th, lambda: st["p"].show_tab("cloth"), .5)
     yield (None, lambda: st["p"].show_tab("head"), .2)
     yield ("palet_spektrum_" + th, lambda: st["p"].picker.show_tab("spectrum"), .5)
@@ -66,24 +72,41 @@ def _palet(s):
     yield ("palet_tek_" + th, tek, .8)
 
 
-@scene("sandik")
-def _sandik(s):
-    """Telefondaki hata: sandık açınca ekran donuyor, cam etkisi değişince kararıyor. Her adımda çizim hatası sayılır, süre ölçülür."""
-    import gc
-    import time
-    gs, st = s.game_screen, {}
+@scene("cam")
+def _cam(s):
+    """Cam ayarları: her değer, aç/kapat, tema ve kalite değişimi; her adımda kopya sayısı ve çizim hatası yazılır."""
+    from ui.v1043_glass import Shot, STATE
+    from ui.frontend import OptionsPanel
+    gs, n = s.game_screen, {"g": 0, "e": 0}
+    og, lc = Shot.grab, s.log_crash
+    Shot.grab = lambda q, now: (n.__setitem__("g", n["g"] + 1), og(q, now))[1]
+    s.log_crash = lambda t: (n.__setitem__("e", n["e"] + 1), lc(t))
 
-    def ac(kind):
-        g = gs.game
-        k = [q for q in g.world.structures if q.get("kind", q.get("type")) == kind] if hasattr(g.world, "structures") else []
-        t0 = time.time()
-        gs.open_storage_test(kind) if hasattr(gs, "open_storage_test") else None
-        print("SANDIK", kind, len(k), "%.0f ms" % ((time.time() - t0) * 1000))
+    def bas():
+        for k, v in dict(glass_power=0.7, glass_blur=0.6, glass_on=True, blur_on=True, ui_glass_lq="on", ui_glass="off", ui_mode37="klasik").items():
+            s.set_setting(k, v)
+        s.set_setting("ui_theme37", os.environ.get("WF_THEMES", "liquid"))
+        fill(s.world("infinite", seed=12345))
+    yield (None, bas, 2.5)
 
-    yield (None, lambda: s.set_setting("ui_theme37", "liquid"), .5)
-    yield (None, lambda: fill(s.world("infinite", seed=12345)), 2)
-    yield (None, lambda: gc.collect(), .2)
-    yield ("sandik_1", lambda: ac("chest"), 1)
+    def ac():
+        p = OptionsPanel(s, gs)
+        p.show("look")
+        p.open()
+        p.scroll.scroll_y = 0.77
+        n["p"] = p
+    tabs = [t[0] for t in OptionsPanel.TABS]
+    print("SEKMELER", tabs)
+    yield ("cam_oyun", lambda: None, .3)
+    adim = [("ayar", {}), ("guc100", {"glass_power": 1.0}), ("guc100_blur0", {"blur_on": False}), ("guc20_blur0", {"glass_power": 0.2}),
+            ("ikisi_kapali", {"glass_on": False}), ("yalniz_blur", {"blur_on": True, "glass_blur": 0.6}), ("blur100", {"glass_blur": 1.0}), ("blur20", {"glass_blur": 0.2}),
+            ("mat", {"ui_glass_lq": "off"}), ("geri", {"ui_glass_lq": "on", "glass_on": True, "glass_power": 0.7, "glass_blur": 0.6})]
+    yield ("cam_canta", lambda: gs._open_bag(), .8)
+    yield (None, s.close_all, .3)
+    yield (None, ac, .8)
+    for nm, kv in adim:
+        yield ("cam_" + nm, lambda kv=kv: [s.set_setting(k, v) for k, v in kv.items()], .5)
+        yield (None, lambda nm=nm: print("CAM", nm, "kopya", n["g"], "hata", n["e"], {k: STATE[k] for k in ("on", "power", "blur", "hud", "mat", "failed")}), .05)
 
 
 if __name__ == "__main__":

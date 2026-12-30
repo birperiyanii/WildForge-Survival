@@ -202,7 +202,7 @@ class MenuButton(ButtonBehavior, Widget):
         if self.badge:
             self.badge.font_size = 13 * k
             self.badge.size = (40 * k, 21 * k)
-            self.badge.pos = (self.lbl.right + 6 * k, cy - 10.5 * k)
+            self.badge.pos = ((self.lbl.x + self.lbl.width) + 6 * k, cy - 10.5 * k)
             self.badge.text_size = self.badge.size
             self._bb.pos, self._bb.size = self.badge.pos, self.badge.size
             self._bf.pos = (self.badge.x + k, self.badge.y + k)
@@ -342,7 +342,7 @@ class MenuScreen(Screen):
                 m = 12 * k
                 w.pos = (self.root_fl.x + m, self.root_fl.y + m + i * (hh + 10) * k)
             if w is self.btn_history:                  # 1.0.0.4: sağ alt köşe
-                w.pos = (self.root_fl.right - w.width - 12 * k, self.root_fl.y + 12 * k)
+                w.pos = ((self.root_fl.x + self.root_fl.width) - w.width - 12 * k, self.root_fl.y + 12 * k)
             if hasattr(w, "set_k"):
                 w.set_k(k)
             if isinstance(w, MenuButton):
@@ -363,7 +363,7 @@ class ModeTile(IconButton):
         w, h = self.size
         s = min(h * 0.46, w * 0.5, dp(40))
         self._ic.size = (s, s)
-        self._ic.pos = (self.center_x - s / 2.0, self.top - s - dp(8))
+        self._ic.pos = ((self.x + self.width / 2.0) - s / 2.0, (self.y + self.height) - s - dp(8))
         self.lbl.size = (w - dp(10), h - s - dp(12))
         self.lbl.pos = (self.x + dp(5), self.y + dp(4))
         self.lbl.text_size = self.lbl.size
@@ -402,7 +402,7 @@ class ModeCard(ButtonBehavior, Widget):
         s = min(56 * k, self.height * 0.36)            # 1.0.0.4: 3 satırda kart alçaldı; oranlar korunur
         gap = 18 * k if self.height > 150 * k else 10 * k
         self._ic.size = (s, s)
-        self._ic.pos = (self.center_x - s / 2.0, self.top - s - gap)
+        self._ic.pos = ((self.x + self.width / 2.0) - s / 2.0, (self.y + self.height) - s - gap)
         self.lbl.size = (self.width - 16 * k, self.height - s - gap - 10 * k)
         self.lbl.pos = (self.x + 8 * k, self.y + 8 * k)
         self.lbl.text_size = self.lbl.size
@@ -495,7 +495,7 @@ class WorldCard(Widget):
 
     def _lay(self, *a):
         k = self.k
-        x0, top, W = self.x, self.top, self.width / k
+        x0, top, W = self.x, (self.y + self.height), self.width / k
 
         def place(wd, x, y, ww, hh):
             wd.size = (ww * k, hh * k)
@@ -1378,9 +1378,11 @@ class OptionsPanel(SidePanel):
             app.set_setting("texture_pack", pack_name(split_pack(app.settings.get("texture_pack"))[0], v))
         add(self._grid_choice("Arayüz teması", "ui_theme37", UI_THEMES, "layout", 4,
                               app.settings.get("ui_theme37", "klasik"), lambda v: app.set_setting("ui_theme37", v)))
+        # 1.0.0.4.4 (kullanıcı): Liquid Glass'ın da cam sürümü açılıp kapanır (kapalı: mat); cam etkisi ve bulanıklık ayrı ayrı
         add(self._grid_choice("Temanın cam sürümü", "ui_glass", [("on", "Açık"), ("off", "Kapalı")], "sparkle2", 2,
-                              app.settings.get("ui_glass", "off"), lambda v: app.set_setting("ui_glass", v)))
-        add(self._slider("Cam etkisi", "glass_power", 0.0, 1.0, "sparkle", lambda v: "%%%d" % round(v * 100), live=False))
+                              self._glass_now(), lambda v: app.set_setting(self._glass_key(), v)))
+        add(self._onoff_slider("Cam etkisi", "glass_on", "glass_power", "sparkle"))
+        add(self._onoff_slider("Bulanıklık", "blur_on", "glass_blur", "eye"))
         add(self._grid_choice("Tema modu", "ui_mode37", UI_MODES, "sun", 3,
                               app.settings.get("ui_mode37", "klasik"), lambda v: app.set_setting("ui_mode37", v)))
         add(self._grid_choice("Hazır doku seti", "combo", [(c[0], c[1]) for c in COMBOS],
@@ -1395,12 +1397,51 @@ class OptionsPanel(SidePanel):
                   font_size=sp(12), color=MUTED, size_hint_y=None, height=dp(40), halign="center",
                   text_size=(dp(600), None)))
 
+    def _glass_key(self):
+        return "ui_glass_lq" if self.app.settings.get("ui_theme37", "liquid") == "liquid" else "ui_glass"
+
+    def _glass_now(self):
+        k = self._glass_key()
+        return self.app.settings.get(k, "on" if k == "ui_glass_lq" else "off")
+
+    def _onoff_slider(self, label, on_key, key, icon):
+        """Kendi aç/kapat düğmesi olan kaydırıcı. Kapalıyken değeri saklanır; kaydırırken etki hemen görünür, bırakınca kaydedilir."""
+        app = self.app
+        fmt = lambda v: "%%%d" % round(v * 100)
+        val = Label(text=fmt(app.settings[key]), size_hint_x=None, width=dp(58), color=GOLD, bold=True)
+        sl = WoodSlider(min=0.05, max=1.0, value=max(0.05, app.settings[key]))
+        b = IconButton("", "", size_hint_x=None, width=dp(96), kind="wood")
+
+        def show():
+            on = app.settings.get(on_key, True)
+            b.text = "Açık" if on else "Kapalı"
+            b.restyle("green" if on else "wood")
+            sl.opacity = val.opacity = 1.0 if on else 0.4
+
+        def ch(w, v):
+            app.settings[key] = round(v, 2)
+            val.text = fmt(v)
+            if not app.settings.get(on_key, True):              # kapalıyken kaydırmak açar
+                app.settings[on_key] = True
+                show()
+            app.glass_state()
+
+        def done(w, t):
+            if t.grab_current is w:
+                app.set_setting(key, round(w.value, 2))
+        sl.bind(value=ch, on_touch_up=done)
+        b.bind(on_release=lambda *a: (app.set_setting(on_key, not app.settings.get(on_key, True)), show()))
+        show()
+        r = setting_row(label, sl, icon, val)
+        r.add_widget(b)
+        return r
+
     def _appearance_sync(self):
         from ui.sprites import COMBOS, split_pack, pack_name
         s = self.app.settings
         st, rs = split_pack(s.get("texture_pack", "dogal"))
         cur = {"texture_pack": st, "texture_res": rs, "ui_theme37": s.get("ui_theme37", "klasik"),
-               "ui_mode37": s.get("ui_mode37", "klasik"), "bar_style": int(s.get("bar_style", 3)),
+               "ui_mode37": s.get("ui_mode37", "klasik"), "ui_glass": self._glass_now(), "bar_style": int(s.get("bar_style", 3)),
                "ui_sounds": "on" if s.get("ui_sounds", True) else "off",
                "combo": next((c[0] for c in COMBOS if pack_name(c[3], c[4]) == pack_name(st, rs)), None)}
         for key, v in cur.items():

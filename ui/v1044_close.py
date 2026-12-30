@@ -70,12 +70,12 @@ class CloseButton(ButtonBehavior, Widget):
         from ui.theme import IconButton
         best = []
         for w in m.walk(restrict=True):
-            if isinstance(w, IconButton) and w is not self and w.height < dp(60) and abs(w.center_y - self.center_y) < dp(14) and w.get_root_window():
-                best.append((w.center_y, min(w.height, dp(40))))
+            if isinstance(w, IconButton) and w is not self and w.height < dp(60) and abs((w.y + w.height / 2.0) - (self.y + self.height / 2.0)) < dp(14) and w.get_root_window():
+                best.append(((w.y + w.height / 2.0), min(w.height, dp(40))))
         if best:
             best.sort()
             return best[len(best) // 2]
-        return self.center_y, min(self.height, dp(40))
+        return (self.y + self.height / 2.0), min(self.height, dp(40))
 
     def _place(self):
         """(x, y, w, h, pencerenin köşe yarıçapı)"""

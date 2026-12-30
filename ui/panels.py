@@ -157,8 +157,11 @@ class StatCard(BoxLayout):
         with ic.canvas:
             _C(1, 1, 1, 1)
             r = _R(texture=tex) if not isinstance(tex, str) else _R(source=tex)
-        ic.bind(pos=lambda w, v, r=r: setattr(r, "pos", (w.x, w.center_y - dp(10))),
-                size=lambda w, v, r=r: setattr(r, "size", (dp(20), dp(20))))
+        r.size = (dp(20), dp(20))
+
+        def put(w, *a, r=r):
+            r.pos = (w.x, w.y + (w.height - dp(20)) / 2.0)
+        ic.bind(pos=put, size=put)
         top.add_widget(ic)
         lb = Label(text="[b]%s[/b]" % name, markup=True, font_size=sp(15), color=TEXT_LIGHT, halign="left",
                    valign="middle")

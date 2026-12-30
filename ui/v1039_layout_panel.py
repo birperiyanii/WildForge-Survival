@@ -166,7 +166,7 @@ class LayoutPanel(Widget):
     def title_rect(self):
         k = self.height / dp(BASE_H) if self.height else 1
         th = dp(TITLE_H) * k
-        return self.x, self.top - dp(PAD) * k * 0.5 - th, self.width, th + dp(PAD) * k * 0.5
+        return self.x, (self.y + self.height) - dp(PAD) * k * 0.5 - th, self.width, th + dp(PAD) * k * 0.5
 
     def _lay(self, *a):
         k = self.height / dp(BASE_H) if self.height else 1
@@ -177,7 +177,7 @@ class LayoutPanel(Widget):
         self._shadow.pos, self._shadow.size = (x + u(3), y - u(3)), (w, h)
         self._bg.pos, self._bg.size = (x, y), (w, h)
         tx, ty, tw, th = self.title_rect()
-        self._tbar.pos, self._tbar.size = (tx, ty), (tw, th + (self.top - ty - th))
+        self._tbar.pos, self._tbar.size = (tx, ty), (tw, th + ((self.y + self.height) - ty - th))
         self._frame.rectangle = (x, y, w, h)
         self._frame.width = max(1.0, 1.6 * k)
         # ⠿ tutamak

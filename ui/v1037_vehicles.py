@@ -83,7 +83,7 @@ class _Line(Widget):
         self.bind(pos=self._upd, size=self._upd)
 
     def _upd(self, *a):
-        self._r.pos = (self.center_x - dp(0.75), self.y)
+        self._r.pos = ((self.x + self.width / 2.0) - dp(0.75), self.y)
         self._r.size = (dp(1.5), self.height)
 
 

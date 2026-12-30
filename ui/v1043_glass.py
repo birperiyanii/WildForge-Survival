@@ -1,22 +1,26 @@
-"""1.0.0.4.3 Liquid Glass (kullanıcı: "Gerçek cam mercek gibi olacak"). Kendi yöntemimiz, özel gölgelendirici gerekmez:
+"""1.0.0.4.3 Liquid Glass (kullanıcı: "Gerçek cam mercek gibi olacak"). Kendi yöntemimiz, özel gölgelendirici gerekmez.
 
-1. GlassTap: çizimin o anındaki ekran küçük dokulara alınır (1/3 hafif bulanık, 1/12 çok bulanık).
-2. Mercek: camın yuvarlak köşeli yüzeyi halka halka bir ağdır; kenar halkaları arkadaki görüntüyü içeri doğru bükerek
-   gösterir (kenarda tersine döner, ortada düz). Yazı ve simgeler üstte ayrı çizildiği için bükülmez.
-3. Işık: kenar parıltısı, iç ışıma, renk tonu ve gölge tema görsellerindedir (tools/make_v1043_glass.py).
-
-Dokular bir karede pencere sayısı + 1 kez yenilenir. Düşük kalitede ya da cam etkisi 0 iken yalnız yarı saydam,
-yumuşak köşeli görseller kalır. Kivy'nin BorderImage'ı GlassBorder ile değişir: cam olmayan temalarda birebir eskisi."""
+1.0.0.4.4'te baştan kuruldu (kullanıcı, gerçek telefon: siyah ekran, "Blur efekti cam etkisinden ayrı çalışmalı", "Cam etkisi
+stabil çalışmıyor ve etkili değil", "Cam ve bulanıklık ayrı ayrı ayarlanabilir olmalı"):
+- Shot: ekranın küçük kopyaları. Pencereler ("win") ve oyun içi düğmeler ("hud") ayrı kopya kullanır; biri öbürünü bozmaz.
+- Tap: kopyayı alan görünmez öğe. Pencere açıkken arkası durduğu için saniyede birkaç kez alır (WIN_EVERY), her karede değil.
+- Cam etkisi (power): kenardaki bükülme ve ışık. Bulanıklık (blur): arkadaki görüntünün netliği. İkisinin de kendi anahtarı var;
+  ikisi de kapalıyken kopya hiç alınmaz, pencere koyu saydam bir tonla okunur kalır.
+- Oyun içi düğmeler yalnız Yüksek kalitede mercektir; öbürlerinde temiz saydam camdır (her karede ekran kopyası telefonda pahalı).
+- Çizim hata verirse fail(): oturum boyunca kopya alınmaz, oyun kararmaz.
+Cam olmayan temalarda her şey eskisi gibidir (GlassBorder düz BorderImage gibi davranır)."""
 
 import math
 import os
 
 import kivy.graphics as KG
-from kivy.graphics import Color, Rectangle, Mesh, Callback, Fbo, ClearColor, ClearBuffers
+from kivy.clock import Clock
+from kivy.graphics import Color, Mesh, Callback, Fbo, ClearColor, ClearBuffers
 from kivy.graphics.texture import Texture
 from kivy.metrics import dp
 
 _BI = KG.vertex_instructions.BorderImage
+_RECT, _LINE = KG.Rectangle, KG.Line
 # ad -> (köşe yarıçapı dp, mercek mi)
 KIND = {"ui_panel": (26, 1), "ui_panel_wood": (28, 1), "ui_menu_frame": (28, 1), "ui_pause_frame": (28, 1),
         "ui_enter_frame": (28, 1), "ui_parchment": (24, 1), "ui_plate": (14, 1), "ui_pause_banner": (18, 0),
@@ -25,9 +29,10 @@ KIND = {"ui_panel": (26, 1), "ui_panel_wood": (28, 1), "ui_menu_frame": (28, 1),
         "ui_input": (14, 0), "ui_btn_wood": (16, 1), "ui_plank_wood": (20, 1), "ui_plank_green": (20, 0), "ui_plank_blue": (20, 0),
         "ui_plank_red": (20, 0), "ui_square": (16, 1), "ui_pbtn_wood": (16, 1), "ui_menu_iconbox": (12, 0)}
 IMG_R, IMG_B, IMG_M = 40.0, 45.0, 2.0         # görseldeki köşe yarıçapı, 9 dilim kenarı, gölge payı (px, 96'lık görsel)
-STATE = {"on": False, "lens": True, "power": 0.7}
-_TEX = {"cap": None, "light": None, "heavy": None, "size": (0, 0)}
+STATE = {"on": False, "power": 0.7, "blur": 0.6, "hud": False, "mat": False, "failed": False, "tint": (40, 48, 60)}
+WIN_EVERY = 0.2                               # pencere arkasının yenilenme aralığı (sn)
 _MESHES = []
+_BUILD_HUD = [False]                          # oyun ekranının parçaları kurulurken True: "hud" kopyasını kullanır
 
 
 def is_glass():
@@ -35,15 +40,19 @@ def is_glass():
 
 
 def fail():
-    """Cam çizimi bu telefonda hata verdi: oturum boyunca mercek ve bulanıklık kapanır, sade yarı saydam görünüm kalır."""
+    """Cam çizimi bu telefonda hata verdi: oturum boyunca kopya alınmaz, sade yarı saydam görünüm kalır."""
     STATE["failed"] = True
-    set_state(STATE["on"], STATE["power"])
-    from kivy.clock import Clock
-    Clock.schedule_once(lambda dt: sync_taps(), 0)
+    refresh()
+
+
+def capture_on(which="win"):
+    """Bu kopya gerekli mi (bükülme ya da bulanıklık açık)?"""
+    return STATE["on"] and not STATE["failed"] and not STATE["mat"] and (which == "win" or STATE["hud"]) and \
+        (STATE["power"] > 0.01 or STATE["blur"] > 0.01)
 
 
 def lens_on():
-    return not STATE.get("failed") and STATE["on"] and STATE["lens"] and STATE["power"] > 0.01
+    return capture_on("win")
 
 
 def _name(src):
@@ -55,90 +64,203 @@ def radius_of(name, w, h):
     return min(dp(r), min(w, h) / 2.0)
 
 
-# ====================================================================== arka plan dokuları
-def _ensure():
-    from kivy.core.window import Window
-    W, H = (int(v) for v in Window.system_size)
-    if _TEX["size"] == (W, H) and _TEX["cap"] is not None:
-        return False
-    cap = Texture.create(size=(W, H), colorfmt="rgb")
-    cap.min_filter = cap.mag_filter = "linear"
-    cap.wrap = "clamp_to_edge"
-    _TEX.update(cap=cap, size=(W, H))
-    return True
-
-
+# ====================================================================== arka plan kopyaları
 class _Pass(object):
     """Küçük çözünürlükte bir bulanıklık adımı: kaynak birkaç kaydırmayla üst üste ortalanır."""
 
     def __init__(self, src, size, off):
-        self.fbo = Fbo(size=size, with_stencilbuffer=False)
-        self.fbo.texture.min_filter = self.fbo.texture.mag_filter = "linear"
-        self.fbo.texture.wrap = "clamp_to_edge"
+        self.fbo = Fbo(size=size, with_stencilbuffer=False, noadd=True)
+        self.tex = self.fbo.texture
+        self.tex.min_filter = self.tex.mag_filter = "linear"
+        self.tex.wrap = "clamp_to_edge"
         w, h = size
         with self.fbo:
             ClearColor(0, 0, 0, 1)
             ClearBuffers()
             for i, (dx, dy) in enumerate(((0, 0), (off, off), (-off, off), (off, -off), (-off, -off))):
                 Color(1, 1, 1, 1.0 / (i + 1))
-                Rectangle(texture=src, pos=(dx, dy), size=(w, h))
+                _RECT(texture=src, pos=(dx, dy), size=(w, h))
 
 
-def _build():
-    W, H = _TEX["size"]
-    a = _Pass(_TEX["cap"], (max(2, W // 3), max(2, H // 3)), 0.8)
-    b = _Pass(a.fbo.texture, (max(2, W // 6), max(2, H // 6)), 1.0)
-    c = _Pass(b.fbo.texture, (max(2, W // 12), max(2, H // 12)), 1.2)
-    d = _Pass(c.fbo.texture, (max(2, W // 12), max(2, H // 12)), 1.4)
-    _TEX["passes"] = (a, b, c, d)
-    _TEX["light"], _TEX["mid"], _TEX["heavy"] = a.fbo.texture, c.fbo.texture, d.fbo.texture
-    for m in list(_MESHES):
-        q = m()
-        if q is not None:
-            q.refit()
+class Shot(object):
+    """Ekranın kopyası ve gittikçe bulanıklaşan küçükleri. levels[0] net, levels[4] en bulanık."""
+
+    def __init__(self):
+        self.size, self.levels, self.passes, self.at = (0, 0), None, (), -9.0
+
+    def ensure(self):
+        from kivy.core.window import Window
+        W, H = (max(2, int(v)) for v in Window.system_size)
+        if self.size == (W, H) and self.levels:
+            return
+        cap = Texture.create(size=(W, H), colorfmt="rgb")
+        cap.min_filter = cap.mag_filter = "linear"
+        cap.wrap = "clamp_to_edge"
+        sz = lambda k: (max(2, W // k), max(2, H // k))
+        a = _Pass(cap, sz(3), 0.8)
+        b = _Pass(a.tex, sz(6), 1.0)
+        c = _Pass(b.tex, sz(12), 1.2)
+        d = _Pass(c.tex, sz(12), 1.6)
+        self.size, self.passes, self.levels, self.at = (W, H), (a, b, c, d), (cap, a.tex, b.tex, c.tex, d.tex), -9.0
+
+    def grab(self, now):
+        from kivy.graphics.opengl import glBindTexture, glCopyTexSubImage2D, glGetIntegerv, GL_TEXTURE_2D, GL_TEXTURE_BINDING_2D
+        W, H = self.size
+        old = glGetIntegerv(GL_TEXTURE_BINDING_2D)[0]
+        try:
+            glBindTexture(GL_TEXTURE_2D, self.levels[0].id)
+            glCopyTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, 0, 0, W, H)
+            for p in self.passes[:blur_need()]:
+                p.fbo.ask_update()
+                p.fbo.draw()
+        finally:
+            glBindTexture(GL_TEXTURE_2D, old)            # Kivy kendi bağladığını sanıyor: geri konur
+        self.at = now
 
 
-def light_tex(name=""):
-    """HUD parçaları hafif, pencereler ve içlerindeki düğmeler daha bulanık görüntüyü büker."""
-    if _TEX["light"] is None:
-        _ensure()
-        _build()
-    return _TEX["light" if name in ("", "ui_plate") else "mid"]
+SHOTS = {"win": Shot(), "hud": Shot()}
+
+
+def blur_level():
+    return 4.0 * STATE["blur"]
+
+
+def blur_need():
+    """Kaç bulanıklık adımı çizilsin."""
+    return max(int(math.ceil(blur_level() - 0.001)), 3 if STATE["hud"] else 0)
+
+
+def shot_tex(which):
+    s = SHOTS[which]
+    s.ensure()
+    lv = int(round(blur_level()))
+    return s.levels[max(3, lv) if which == "hud" else lv]
 
 
 class Tap(object):
-    """Çizim sırasında ekranı dokulara alan grup. canvas: eklenecek tuval."""
+    """Çizim sırasında ekranı kopyalayan öğe. backdrop: pencerenin arkasını bulanık gösterir. over: başka pencerenin üstündeki
+    küçük pencere; alttaki pencere kopyayı tazeliyorsa kendisi almaz (kendi görüntüsünü bükmesin)."""
 
-    def __init__(self, canvas, blur_rect=False):
-        light_tex()
-        # 1.0.0.4.4 (kullanıcının telefonunda siyah ekran): reset_context KULLANILMAZ. Kivy 2.3.0 onu yaparken silinmeyi bekleyen
-        # gölgelendirici varsa (tema/cam değişince hep var) çizimin ortasında TypeError atar, her kare yarım kalır, ekran kararır.
-        # Dokunduğumuz tek GL durumu bağlı dokudur; _grab onu kendisi geri koyar.
+    def __init__(self, canvas, which="win", backdrop=False, over=False):
+        import weakref
+        self.which, self.over, self.canvas, self.alpha, self.burst = which, over, canvas, 1.0, 3
+        # reset_context KULLANILMAZ: Kivy 2.3.0 onu yaparken silinmeyi bekleyen gölgelendirici varsa (tema/cam değişince hep var)
+        # çizimin ortasında TypeError atar, her kare yarım kalır, ekran kararır.
         self.cb = Callback(self._grab)
         canvas.add(self.cb)
-        self.passes = _TEX["passes"]
-        for p in self.passes:
-            canvas.add(p.fbo)
-        self.rect = None
-        if blur_rect:
-            self.col = Color(1, 1, 1, 1)
-            self.rect = Rectangle(texture=_TEX["heavy"], pos=(0, 0), size=_TEX["size"])
-            canvas.add(self.col)
-            canvas.add(self.rect)
-        self.canvas = canvas
+        self.rects = []
+        if backdrop:
+            for i in (0, 1):                             # iki komşu bulanıklık düzeyi üst üste: kaydırıcı basamaksız ilerler
+                col, r = Color(1, 1, 1, 0), _RECT(pos=(0, 0), size=(0, 0))
+                canvas.add(col)
+                canvas.add(r)
+                self.rects.append((col, r))
+        TAPS.append(weakref.ref(self))
+        self.sync()
+
+    def set_alpha(self, a):
+        self.alpha = a
+        self._cols()
+
+    def _cols(self):
+        if not self.rects:
+            return
+        on, lv = capture_on(self.which) and STATE["blur"] > 0.01, blur_level()
+        f = lv - int(lv)
+        self.rects[0][0].a = self.alpha if on else 0
+        self.rects[1][0].a = self.alpha * f if on and f > 0.01 else 0
+
+    def sync(self):
+        """Ayar ya da ekran boyu değişince."""
+        self.burst = 3
+        if capture_on(self.which):
+            s = SHOTS[self.which]
+            s.ensure()
+            if self.rects:
+                i = int(blur_level())
+                for (col, r), k in zip(self.rects, (i, min(4, i + 1))):
+                    r.texture, r.size = s.levels[k], s.size
+        self._cols()
 
     def _grab(self, instr):
-        if not lens_on():
+        if not capture_on(self.which):
             return
-        from kivy.graphics.opengl import glBindTexture, glCopyTexSubImage2D, glGetIntegerv, GL_TEXTURE_2D, GL_TEXTURE_BINDING_2D
-        cap = _TEX["cap"]
-        W, H = _TEX["size"]
-        old = glGetIntegerv(GL_TEXTURE_BINDING_2D)[0]
-        glBindTexture(GL_TEXTURE_2D, cap.id)
-        glCopyTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, 0, 0, W, H)
-        glBindTexture(GL_TEXTURE_2D, old)
-        for p in _TEX["passes"]:
-            p.fbo.ask_update()
+        try:
+            s, now = SHOTS[self.which], Clock.get_boottime()
+            if self.which == "win" and not self.burst and now - s.at < WIN_EVERY:
+                return
+            if self.over and now - s.at < WIN_EVERY * 3:
+                return
+            if self.burst:
+                self.burst -= 1
+            s.ensure()
+            s.grab(now)
+        except Exception:
+            import traceback
+            try:
+                from kivy.app import App
+                App.get_running_app().log_crash("cam: " + traceback.format_exc())
+            except Exception:
+                pass
+            Clock.schedule_once(lambda dt: fail(), 0)
+
+
+TAPS = []
+
+
+def _live(refs):
+    out = [m for m in (r() for r in refs) if m is not None]
+    refs[:] = [r for r in refs if r() is not None]
+    return out
+
+
+_PIX = {}
+
+
+def _pixels(key, make, size):
+    if key not in _PIX:
+        if len(_PIX) > 40:
+            _PIX.clear()
+        t = Texture.create(size=size, colorfmt="rgba")
+        data = bytes(make())
+        t.blit_buffer(data, colorfmt="rgba", bufferfmt="ubyte")
+        t.mag_filter = t.min_filter = "linear"
+        t.wrap = "clamp_to_edge"
+        t.add_reload_observer(lambda q, d=data: q.blit_buffer(d, colorfmt="rgba", bufferfmt="ubyte"))
+        _PIX[key] = t
+    return _PIX[key]
+
+
+def tint_tex(which):
+    """Camın altındaki koyu ton: arkadaki görüntü ne kadar netse o kadar koyu (yazılar her ayarda okunur)."""
+    if which == "hud":
+        a = 0.16
+    elif STATE["mat"]:
+        a = 0.90
+    elif not capture_on(which):
+        a = 0.66
+    else:
+        a = 0.46 * (1.0 - min(1.0, STATE["blur"] * 1.6))
+    a = int(a * 40) * 6
+    c = tuple(int(v * 0.55) for v in STATE["tint"][:3])
+    return _pixels(("t", c, a), lambda: bytes(c + (a,)) * 4, (2, 2)) if a else None
+
+
+def sheen_tex():
+    """Kenardan içeri sönen ışık; cam etkisiyle artar."""
+    k = int(round(STATE["power"] * 20))
+    if k <= 0 or STATE["mat"]:
+        return None
+    n = 32
+
+    def make():
+        out = bytearray()
+        for i in range(n):
+            t = i / float(n - 1)
+            v = math.exp(-((t - 0.10) / 0.10) ** 2) * 0.55 + (1 - t) ** 3 * 0.30
+            out += bytes((255, 255, 255, int(255 * min(1.0, v * k / 20.0))))
+        return bytes(out) * 2
+    return _pixels(("s", k), make, (n, 2))
 
 
 # ====================================================================== mercek ağı
@@ -146,18 +268,18 @@ RINGS = (0.0, 0.10, 0.22, 0.36, 0.52, 0.70, 0.86, 1.0)
 CORNER = 7
 
 
-def lens_mesh(x, y, w, h, r, power=1.0):
-    """Yuvarlak köşeli camın köşe noktaları ve üçgenleri: (vertices [x, y, u, v], indices). u, v ekran oranıdır."""
-    W, H = _TEX["size"]
-    bev = min(dp(30), 0.30 * min(w, h), max(r, dp(8)) * 1.35)      # merceğin kavis genişliği
-    disp = bev * 1.75 * power
+def lens_mesh(x, y, w, h, r, size, power=1.0):
+    """Yuvarlak köşeli camın köşe noktaları ve üçgenleri: (mercek, ton, ışık köşeleri, indeksler). power 0: arkası bükülmez."""
+    W, H = size
+    bev = min(dp(16 + 22 * power), 0.34 * min(w, h), max(r, dp(8)) * (1.1 + 0.6 * power))      # merceğin kavis genişliği
+    disp = bev * 2.6 * power
     pts = []
     for cx, cy, a0 in ((x + w - r, y + h - r, 0.0), (x + r, y + h - r, 90.0), (x + r, y + r, 180.0), (x + w - r, y + r, 270.0)):
         for i in range(CORNER + 1):
             a = math.radians(a0 + 90.0 * i / CORNER)
             pts.append((cx, cy, math.cos(a), math.sin(a)))
     n = len(pts)
-    vs, ix = [], []
+    vs, ts, ss, ix = [], [], [], []
     for t in RINGS:
         d = bev * t
         rr = r - d                                    # içteki halkanın köşesi küçülür; 0'ın altında köşe merkezi içeri kayar
@@ -169,21 +291,61 @@ def lens_mesh(x, y, w, h, r, power=1.0):
                 px = cx + (rr if nx > 0.001 or (abs(nx) <= 0.001 and cx > x + w / 2) else -rr)
                 py = cy + (rr if ny > 0.001 or (abs(ny) <= 0.001 and cy > y + h / 2) else -rr)
             vs += [px, py, (px - nx * s) / W, (py - ny * s) / H]
+            ts += [px, py, 0.5, 0.5]
+            k = 0.35 + 0.65 * max(0.0, ny * 0.8 - nx * 0.35)         # ışık sol üstten
+            ss += [px, py, 1.0 - (1.0 - t) * k, 0.5]
     for k in range(len(RINGS) - 1):
         a, b = k * n, (k + 1) * n
         for i in range(n):
             j = (i + 1) % n
             ix += [a + i, a + j, b + i, a + j, b + j, b + i]
     c = len(vs) // 4
-    vs += [x + w / 2.0, y + h / 2.0, (x + w / 2.0) / W, (y + h / 2.0) / H]
+    mx, my = x + w / 2.0, y + h / 2.0
+    vs += [mx, my, mx / W, my / H]
+    ts += [mx, my, 0.5, 0.5]
+    ss += [mx, my, 1.0, 0.5]
     b = (len(RINGS) - 1) * n
     for i in range(n):
         ix += [b + i, b + (i + 1) % n, c]
-    return vs, ix
+    return vs, ts, ss, ix
+
+
+class _Glass(object):
+    """Bir cam yüzeyin üç ağı: arkadaki görüntü, koyu ton ve (üstte) ışık."""
+
+    def __init__(self):
+        self.which = "hud" if _BUILD_HUD[0] else "win"
+        self.lens, self.tint = Mesh(mode="triangles"), Mesh(mode="triangles")
+        self.sheen = None
+
+    def top(self):
+        self.sheen = Mesh(mode="triangles")
+
+    def clear(self):
+        for m in (self.lens, self.tint, self.sheen):
+            if m is not None and m.indices:
+                m.vertices, m.indices = [], []
+
+    def set(self, x, y, w, h, r):
+        if not STATE["on"] or w < 8 or h < 8:
+            return self.clear()
+        cap, tint, sheen = capture_on(self.which), tint_tex(self.which), sheen_tex()
+        from kivy.core.window import Window
+        vs, ts, ss, ix = lens_mesh(x, y, w, h, r, SHOTS[self.which].size if cap and SHOTS[self.which].levels else Window.size, STATE["power"])
+        if cap:
+            tex = shot_tex(self.which)
+        for m, on, v in ((self.lens, cap, vs), (self.tint, tint is not None, ts), (self.sheen, sheen is not None, ss)):
+            if m is None:
+                continue
+            if on:
+                m.texture = tex if m is self.lens else tint if m is self.tint else sheen
+                m.vertices, m.indices = v, ix
+            elif m.indices:
+                m.vertices, m.indices = [], []
 
 
 class GlassBorder(_BI):
-    """BorderImage yerine: cam temada köşe yarıçapı türüne göre, gerekiyorsa arkasında mercek ağı."""
+    """BorderImage yerine: cam temada köşe yarıçapı türüne göre, gerekiyorsa arkasında cam yüzey."""
 
     def __init__(self, **kw):
         import weakref
@@ -191,11 +353,13 @@ class GlassBorder(_BI):
         self._gb = (kw.get("border", (10, 10, 10, 10)), kw.get("display_border", ()))
         nm = _name(kw.get("source"))
         if not nm or KIND.get(nm, (0, 0))[1]:            # kv kuralında görsel sonradan verilir
-            self._gm = Mesh(mode="triangles")
+            self._gm = _Glass()
             _MESHES.append(weakref.ref(self))
-            if len(_MESHES) > 400:
+            if len(_MESHES) > 600:
                 _MESHES[:] = [m for m in _MESHES if m() is not None]
         super().__init__(**kw)
+        if self._gm is not None:
+            self._gm.top()
         self._gname = nm
         self.refit()
 
@@ -208,8 +372,8 @@ class GlassBorder(_BI):
                 self._gon = False
                 _BI.border.__set__(self, self._gb[0])
                 _BI.display_border.__set__(self, self._gb[1])
-            if self._gm is not None and self._gm.indices:
-                self._gm.vertices, self._gm.indices = [], []
+                if self._gm is not None:
+                    self._gm.clear()
             return
         self._gon = True
         x, y = _BI.pos.__get__(self)
@@ -217,16 +381,12 @@ class GlassBorder(_BI):
         r = radius_of(nm, w, h)
         _BI.border.__set__(self, (IMG_B,) * 4)
         _BI.display_border.__set__(self, (min(r * IMG_B / IMG_R, min(w, h) / 2.0),) * 4)
-        m = self._gm
-        if m is None:
+        if self._gm is None:
             return
-        if not lens_on() or w < 8 or h < 8 or not KIND.get(nm, (0, 0))[1]:
-            if m.indices:
-                m.vertices, m.indices = [], []
-            return
+        if not KIND.get(nm, (0, 0))[1]:
+            return self._gm.clear()
         k = IMG_M * r / IMG_R
-        m.texture = light_tex(nm)
-        m.vertices, m.indices = lens_mesh(x + k, y + k, w - 2 * k, h - 2 * k, max(2.0, r - k), 0.35 + 0.95 * STATE["power"])
+        self._gm.set(x + k, y + k, w - 2 * k, h - 2 * k, max(2.0, r - k))
 
     @property
     def pos(self):
@@ -279,7 +439,6 @@ class GlassBorder(_BI):
             _BI.display_border.__set__(self, v)
 
 
-_RECT, _LINE = KG.Rectangle, KG.Line
 _SOFT = []
 
 
@@ -389,13 +548,16 @@ def install_late():
 
 
 class Disc(object):
-    """Yuvarlak düğmelerin arkasındaki mercek. with canvas içinde, görselden önce kurulur."""
+    """Yuvarlak düğmelerin arkasındaki cam. with canvas içinde, görselden önce kurulur; görselden sonra top() çağrılabilir."""
 
     def __init__(self):
-        self.m = Mesh(mode="triangles")
-        self.box = (0, 0, 0, 0)
         import weakref
+        self.g = _Glass()
+        self.box = (0, 0, 0, 0)
         _MESHES.append(weakref.ref(self))
+
+    def top(self):
+        self.g.top()
 
     def set(self, x, y, w, h):
         self.box = (x, y, w, h)
@@ -403,28 +565,31 @@ class Disc(object):
 
     def refit(self):
         x, y, w, h = self.box
-        if not lens_on() or w < 8 or h < 8:
-            if self.m.indices:
-                self.m.vertices, self.m.indices = [], []
-            return
         k = min(w, h) * 0.03
-        self.m.texture = light_tex()
-        self.m.vertices, self.m.indices = lens_mesh(x + k, y + k, w - 2 * k, h - 2 * k, min(w, h) / 2.0 - k - 0.5,
-                                                    0.35 + 0.95 * STATE["power"])
+        self.g.set(x + k, y + k, w - 2 * k, h - 2 * k, max(1.0, min(w, h) / 2.0 - k - 0.5))
 
 
 # ====================================================================== kurulum
-def set_state(on, power=0.7, quality="high"):
-    """Tema ya da ayar değişince. power: 0..1 cam etkisi."""
-    STATE.update(on=bool(on), power=max(0.0, min(1.0, power)), lens=quality != "low")
-    for m in list(_SOFT):
-        q = m()
-        if q is not None:
-            q.refit()
-    for m in list(_MESHES):
-        q = m()
-        if q is not None:
-            q.refit()
+def refresh():
+    """Açık olan her pencere ve düğme yeni ayara hemen uyar; hiçbir çizim öğesi silinip yeniden kurulmaz."""
+    if not STATE["on"] and not STATE.get("_was"):
+        return
+    STATE["_was"] = STATE["on"]
+    for t in _live(TAPS):
+        t.sync()
+    for m in _live(_SOFT):
+        m.refit()
+    for m in _live(_MESHES):
+        m.refit()
+
+
+def set_state(on, power=0.7, blur=0.6, quality="high", mat=False, tint=None):
+    """Tema ya da ayar değişince. power: 0..1 cam etkisi; blur: 0..1 bulanıklık (kapalı olan 0 gelir)."""
+    c = lambda v: max(0.0, min(1.0, float(v)))
+    STATE.update(on=bool(on), power=c(power), blur=c(blur), hud=quality == "high" and not mat, mat=bool(mat))
+    if tint:
+        STATE["tint"] = tuple(int(v) for v in tint[:3])
+    refresh()
 
 
 def install_early():
@@ -442,44 +607,34 @@ def install_early():
 
     def __init__(self, **kw):
         _init(self, **kw)
+        over = getattr(self, "OVER43", False)                          # başka pencerenin üstünde açılan küçük pencere
+        self._tap43 = Tap(self.canvas.before, backdrop=not over, over=over)
+        if not over:
+            self.fbind("_anim_alpha", lambda w, a: w._tap43.set_alpha(a))
+            self._tap43.set_alpha(self._anim_alpha)
         if STATE["on"]:
             o = self.overlay_color
             self.overlay_color = (o[0], o[1], o[2], o[3] * 0.45)
-            if lens_on():
-                over = getattr(self, "OVER43", False)              # başka pencerenin üstünde açılan küçük pencere
-                self._tap43 = Tap(self.canvas.before, blur_rect=not over)
-                if not over:
-                    self.fbind("_anim_alpha", lambda w, a: setattr(w._tap43.col, "a", a))
-                    self._tap43.col.a = self._anim_alpha
 
     ModalView.__init__ = __init__
 
 
-def tap_widget():
-    """Arka plandan sonra, HUD'dan önce eklenecek görünmez öğe."""
+def tap_widget(which="win"):
+    """Arka plandan sonra, pencereden ya da oyun düğmelerinden önce eklenecek görünmez öğe."""
     from kivy.uix.widget import Widget
 
     class GlassTap(Widget):
         def __init__(self, **kw):
             super().__init__(size_hint=(None, None), size=(0, 0), **kw)
-            self.tap = None
-            self.sync()
-
-        def sync(self):
-            if lens_on() and (self.tap is None or self.tap.passes is not _TEX.get("passes")):
-                self.canvas.clear()
-                self.tap = Tap(self.canvas)
-            elif not lens_on() and self.tap is not None:
-                self.canvas.clear()
-                self.tap = None
-    w = GlassTap()
-    TAPS.append(w)
-    return w
+            self.tap = Tap(self.canvas, which)
+    return GlassTap()
 
 
-TAPS = []
+class hud_parts(object):
+    """with hud_parts(): kurulan cam parçalar oyun içi düğmedir (ayrı kopya, sade cam)."""
 
+    def __enter__(self):
+        _BUILD_HUD[0] = True
 
-def sync_taps():
-    for w in TAPS:
-        w.sync()
+    def __exit__(self, *a):
+        _BUILD_HUD[0] = False

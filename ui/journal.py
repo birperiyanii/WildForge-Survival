@@ -118,11 +118,11 @@ class Card(BoxLayout):
                 k = min((w.width - dp(10)) / tex.width, (w.height - dp(10)) / tex.height)
                 k = max(1, int(k)) if k >= 1 else k          # yüksek çözünürlüklü paket: sığacak kadar küçült
                 r.size = (tex.width * k, tex.height * k)
-                r.pos = (w.center_x - r.size[0] / 2, w.center_y - r.size[1] / 2)
+                r.pos = ((w.x + w.width / 2.0) - r.size[0] / 2, (w.y + w.height / 2.0) - r.size[1] / 2)
             if lock is not None:
                 s = min(dp(26), w.height * 0.4)
                 lock.size = (s, s)
-                lock.pos = (w.center_x - s / 2, w.center_y - s / 2)
+                lock.pos = ((w.x + w.width / 2.0) - s / 2, (w.y + w.height / 2.0) - s / 2)
         pic.bind(pos=lay, size=lay)
         self.add_widget(pic)
         self.add_widget(fit_label(Label(text=name if found else "???", font_size=sp(15), bold=True, size_hint_y=None,
@@ -150,7 +150,7 @@ class Bar(Widget):
 
     def _u(self, *a):
         h = min(self.height, dp(10))
-        y = self.center_y - h / 2
+        y = (self.y + self.height / 2.0) - h / 2
         self._b.pos, self._b.size = (self.x, y), (self.width, h)
         self._f.pos, self._f.size = (self.x, y), (self.width * self.frac, h)
 

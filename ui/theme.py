@@ -297,6 +297,7 @@ class IconButton(ButtonBehavior, Widget):
             else:
                 self._disc = _glass_disc()           # 1.0.0.4.3: yuvarlak cam düğmenin merceği
                 self._bg = Rectangle(source=ui_path(self.BG[kind][0]))
+                self._disc.top()
             self._icc = Color(1, 1, 1, 1)
             self._ic = Rectangle(source=ui_path("ui_ic_" + icon) if icon else None)
         self.lbl = Label(text=text, bold=True, color=kind_txt(kind), outline_width=2,
@@ -382,7 +383,7 @@ class IconButton(ButtonBehavior, Widget):
         if self.kind in self.FLAT:
             s = min(h * 0.62, dp(30))
             self._ic.size = (s, s) if self.icon else (0, 0)
-            self._ic.pos = (self.x + dp(10) if has_text else self.center_x - s / 2, (self.y + self.height / 2.0) - s / 2)
+            self._ic.pos = (self.x + dp(10) if has_text else (self.x + self.width / 2.0) - s / 2, (self.y + self.height / 2.0) - s / 2)
             self.lbl.pos = (self.x + (s + dp(14) if self.icon else 0), self.y)
             self.lbl.size = (w - (s + dp(18) if self.icon else 0), h)
             self.lbl.font_size = max(sp(11), min(h * 0.36, sp(17))) * self.font_scale
@@ -499,8 +500,11 @@ def setting_row(label, widget, icon=None, value_text=None, height=50):
         with ic.canvas:
             Color(1, 1, 1, 1)
             r = Rectangle(source=ui_path("ui_ic_" + icon))
-        ic.bind(pos=lambda w, v, r=r: setattr(r, "pos", (w.x, (w.y + w.height / 2.0) - dp(14))),
-                size=lambda w, v, r=r: setattr(r, "size", (dp(28), dp(28))))
+        r.size = (dp(28), dp(28))
+
+        def put(w, *a):                              # 1.0.0.4.4: boy sonradan gelince de yer yeniden hesaplanır (simge yukarıda kalıyordu)
+            r.pos = (w.x, w.y + (w.height - dp(28)) / 2.0)
+        ic.bind(pos=put, size=put)
         row.add_widget(ic)
     lb = Label(text=label, size_hint_x=0.42, halign="left", valign="middle", color=CREAM, font_size=sp(15))
     lb.bind(size=lambda l, s: setattr(l, "text_size", s))

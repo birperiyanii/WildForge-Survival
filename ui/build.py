@@ -80,14 +80,14 @@ class BarButton(ButtonBehavior, Widget):
         elif self.show == "both":
             s = h * 0.5
             self._ic.size = (s, s)
-            self._ic.pos = (self.center_x - s / 2.0, self.top - s - h * 0.08)
+            self._ic.pos = ((self.x + self.width / 2.0) - s / 2.0, (self.y + self.height) - s - h * 0.08)
             self.lbl.size = (self.width - 4 * k, h * 0.36)
             self.lbl.pos = (self.x + 2 * k, self.y + h * 0.04)
             self.lbl.font_size = h * 0.24
         else:
             s = h * 0.7
             self._ic.size = (s, s)
-            self._ic.pos = (self.center_x - s / 2.0, self.center_y - s / 2.0)
+            self._ic.pos = ((self.x + self.width / 2.0) - s / 2.0, (self.y + self.height / 2.0) - s / 2.0)
             self.lbl.size = (0, 0)
             self.lbl.font_size = 1
         self.lbl.text_size = self.lbl.size

@@ -2,8 +2,8 @@
 
 RenkSecici (gömülü modül, Karakter ekranında da kullanılır):
 - Sekmeler: Izgara | Spektrum | Kaydırıcı (etkin sekme yeşil çerçeveli).
-- Izgara: üst satır beyazdan siyaha gri, altında koyudan açığa tonlar. 1.0.0.4.4 (kullanıcı: "renk paleti çok sıkışık"):
-  kutular büyük ve aralıklı (GRID: Karakter ekranında 12 × 6, tek pencerede 9 × 9); ara tonlar Spektrum sekmesinde.
+- Izgara (1.0.0.4.4, kullanıcı: "renk paleti çok sıkışık", sonra "Daha çok renk olsun"): kutular büyük ve aralıklı, ızgara
+  kendi içinde aşağı kaydırılır. Eski ızgaranın 288 renginin hepsi vardır; önce griler, sonra ton ton koyudan açığa.
 - Spektrum: doygunluk/parlaklık karesi + dikey ton şeridi; karede beyaz-siyah halka, şeritte yatay tutamaç.
 - Kaydırıcı: Kırmızı / Yeşil / Mavi kaydırıcıları ve sayı kutuları (K, Y, M), altında HEX kutusu (#4080FF).
 - Sağda renk önizleme kutusu (şeffaflık dama deseniyle görünür, yanında opaklık şeridi), elmas süslemeli ayraç,
@@ -26,6 +26,7 @@ from kivy.uix.behaviors import ButtonBehavior
 from kivy.uix.floatlayout import FloatLayout
 from kivy.uix.label import Label
 from kivy.uix.modalview import ModalView
+from kivy.uix.stencilview import StencilView
 from kivy.uix.textinput import TextInput
 from kivy.uix.widget import Widget
 
@@ -43,7 +44,7 @@ GREEN = (0x84 / 255., 0xC9 / 255., 0x3B / 255., 1)
 GOLD = (0xF5 / 255., 0xD0 / 255., 0x56 / 255., 1)
 PARCH = (0xEE / 255., 0xD3 / 255., 0xA3 / 255., 1)
 
-GRID = {"wide": (12, 6), "tall": (9, 9)}          # düzen -> (sütun, satır)
+HUES, SHADES = 18, 15                            # eski ızgaranın tonları ve ton başına koyudan açığa basamakları
 SAVED_MAX = 11                                    # 3 × 4 yuva, sonuncusu "+"
 DEFAULT_SAVED = ("#000000", "#FFFFFF", "#9B3FD0", "#F06BC8", "#4B22B8", "#D8C4F4", "#F5B41E", "#F4A090",
                  "#E8282A", "#F25A55", "#2553E8")
@@ -68,16 +69,34 @@ def from_hex(h):
     return tuple(v) if len(v) == 4 else tuple(v) + (1.0,)
 
 
-def grid_color(col, row, layout="wide"):
-    """Izgara hücresi rengi (0..1). Üst satır: beyazdan siyaha gri; diğerleri: ton sütunu, koyudan açığa."""
-    cols, rows = GRID[layout]
-    if row == 0:
-        v = 1.0 - col / float(cols - 1)
-        return (v, v, v)
-    hue = (col / float(cols)) % 1.0
-    li = 0.16 + (row - 1) * (0.68 / (rows - 2))
-    sat = 0.9 if 0.2 < li < 0.8 else 0.72
-    return colorsys.hls_to_rgb(hue, li, sat)
+def _shade(hue, j):
+    li = 0.1 + j * (0.84 / (SHADES - 1))
+    if j >= SHADES:                                  # bloğu tamamlayan en açık ton
+        li = 0.965
+    sat = 0.95 if 0.18 < li < 0.82 else 0.75
+    return colorsys.hls_to_rgb((0.56 + hue / float(HUES)) % 1.0, li, sat)
+
+
+_CELLS = {}
+
+
+def grid_cells(layout="wide"):
+    """Izgaranın renkleri, satır satır (0..1). wide: 12 sütun, her ton 2 sütun x 8 satır; tall: 9 sütun, her ton 1 sütun x 16 satır."""
+    if layout in _CELLS:
+        return _CELLS[layout]
+    cols, per = (12, 6) if layout == "wide" else (9, 9)              # sütun, bir kuşaktaki ton sayısı
+    wide = cols // per                                               # tonun kapladığı sütun
+    n = cols * (2 if layout == "wide" else 3)
+    base = [1.0 - i / 17.0 for i in range(18)]                       # eski 18 gri + aralarına yeni griler
+    mid = [(base[i] + base[i + 1]) / 2 for i in range(17)]
+    greys = sorted(base + [mid[int(i * 17 / float(n - 18))] for i in range(n - 18)], reverse=True)
+    rows = [[(v, v, v) for v in greys[i:i + cols]] for i in range(0, n, cols)]
+    order = [(h + 8) % HUES for h in range(HUES)]                    # kırmızıdan başlar
+    for b in range(0, HUES, per):
+        for r in range(16 // wide):
+            rows.append([_shade(h, r * wide + k) for h in order[b:b + per] for k in range(wide)])
+    _CELLS[layout] = rows
+    return rows
 
 
 def _box(w, fill, border=DARK, width=1.4):
@@ -197,35 +216,97 @@ def swatch_box(x, y, w, h, sel=False):
                 Line(rectangle=(x - d, y - d, w + 2 * d, h + 2 * d), width=lw)
 
 
-class GridArea(_Area):
+class GridArea(StencilView, _Area):
+    """Kaydırılan renk ızgarası. Dokunuş renk seçer, sürükleme yalnız kaydırır. En altta yarım satır görünür, sağda kaydırma çubuğu."""
     GAP = 0.16                                         # kutular arası boşluk / kutu boyu
+    VIEW = {"wide": 6.45, "tall": 9.45}                # aynı anda görünen satır
 
-    def pick(self, x, y, first):
-        cols, rows = GRID[self.picker.layout]
-        c = int((x - self.x) / max(1.0, self.width) * cols)
-        r = int((self.y + self.height - y) / max(1.0, self.height) * rows)
-        c, r = max(0, min(cols - 1, c)), max(0, min(rows - 1, r))
-        self.picker.grid_sel = (c, r)
-        self.picker.set_rgb(grid_color(c, r, self.picker.layout), source="grid")
+    def __init__(self, picker, **kw):
+        self.off = 0.0                                 # yukarıdan kaydırma (satır)
+        self._t0 = None
+        self._focus = True                             # açılışta seçili renge git
+        super().__init__(picker, **kw)
+
+    def _geo(self):
+        rows = grid_cells(self.picker.layout)
+        cols = len(rows[0])
+        bar = self.width * 0.03
+        return rows, cols, (self.width - bar) / cols, self.height / self.VIEW[self.picker.layout], bar
+
+    def _max(self):
+        return max(0.0, len(grid_cells(self.picker.layout)) - self.VIEW[self.picker.layout] + 0.08)
+
+    def show_sel(self):
+        """Seçili rengi (ızgarada yoksa en yakınını) görünür yere getirir."""
+        self._focus = True
+        self._trig()
+
+    def on_touch_down(self, t):
+        if self.disabled or not self.collide_point(*t.pos):
+            return False
+        if getattr(t, "is_mouse_scrolling", False):
+            self.off = max(0.0, min(self._max(), self.off + (1 if t.button == "scrollup" else -1)))
+            self._trig()
+            return True
+        t.grab(self)
+        self._t0 = (t.uid, t.x, t.y, self.off, False)
+        return True
+
+    def on_touch_move(self, t):
+        if t.grab_current is not self:
+            return False
+        if self._t0 and self._t0[0] == t.uid:
+            u, x, y, off, moved = self._t0
+            if moved or abs(t.y - y) > dp(7):
+                self._t0 = (u, x, y, off, True)
+                self.off = max(0.0, min(self._max(), off + (t.y - y) / self._geo()[3]))
+                self._trig()
+        return True
+
+    def on_touch_up(self, t):
+        if t.grab_current is not self:
+            return False
+        t.ungrab(self)
+        t0, self._t0 = self._t0, None
+        if t0 and t0[0] == t.uid and not t0[4]:        # sürüklenmediyse: seçim
+            rows, cols, cw, ch, bar = self._geo()
+            c = int((t.x - self.x) / cw)
+            r = int((self.y + self.height - t.y) / ch + self.off)
+            if 0 <= c < cols and 0 <= r < len(rows):
+                self.picker.grid_sel = (c, r)
+                self.picker.set_rgb(rows[r][c], source="grid")
+        return True
 
     def redraw(self, *a):
         self.canvas.clear()
         if self.width < 4:
             return
-        cols, rows = GRID[self.picker.layout]
-        cw, ch = self.width / cols, self.height / rows
-        g = min(cw, ch) * self.GAP
+        rows, cols, cw, ch, bar = self._geo()
         sel = self.picker.grid_sel
+        if self._focus:
+            self._focus = False
+            r = sel[1] if sel else self.picker.near_row()
+            self.off = max(0.0, min(self._max(), r - self.VIEW[self.picker.layout] / 2.0 + 0.5))
+            if r < self.VIEW[self.picker.layout] - 1:
+                self.off = 0.0
+        g = min(cw, ch) * self.GAP
+        top = self.y + self.height + self.off * ch
         with self.canvas:
-            for r in range(rows):
+            for r in range(int(self.off), min(len(rows), int(self.off + self.height / ch) + 2)):
                 for c in range(cols):
                     if (c, r) != sel:
-                        Color(*grid_color(c, r, self.picker.layout))
-                        swatch_box(self.x + c * cw + g / 2, self.y + self.height - (r + 1) * ch + g / 2, cw - g, ch - g)
-            if sel is not None:
+                        Color(*rows[r][c])
+                        swatch_box(self.x + c * cw + g / 2, top - (r + 1) * ch + g / 2, cw - g, ch - g)
+            if sel is not None and self.off - 1 < sel[1] < self.off + self.height / ch + 1:
                 c, r = sel
-                Color(*grid_color(c, r, self.picker.layout))
-                swatch_box(self.x + c * cw + g / 2, self.y + self.height - (r + 1) * ch + g / 2, cw - g, ch - g, True)
+                Color(*rows[r][c])
+                swatch_box(self.x + c * cw + g / 2, top - (r + 1) * ch + g / 2, cw - g, ch - g, True)
+            w, x = bar * 0.55, self.x + self.width - bar * 0.55
+            Color(0, 0, 0, 0.35)
+            swatch_box(x, self.y, w, self.height)
+            h = self.height * self.height / ch / len(rows)
+            Color(*tc(CREAM)[:3])
+            swatch_box(x, self.y + (self.height - h) * (1 - self.off / max(0.01, self._max())), w, h)
 
 
 class SpectrumArea(_Area):
@@ -735,13 +816,19 @@ class RenkSecici(FloatLayout):
     # ---------------------------------------------------------------- renk
     def _match_grid(self):
         h = to_hex(self.rgb)
-        self.grid_sel = None
-        cols, rows = GRID[self.layout]
-        for r in range(rows):
-            for c in range(cols):
-                if to_hex(grid_color(c, r, self.layout)) == h:
-                    self.grid_sel = (c, r)
-                    return
+        self.grid_sel = next(((c, r) for r, row in enumerate(grid_cells(self.layout)) for c, v in enumerate(row) if to_hex(v) == h), None)
+        if "grid" in self.areas:
+            self.areas["grid"].show_sel()
+
+    def near_row(self):
+        """Seçili renge en yakın kutunun satırı."""
+        best = (9.0, 0)
+        for r, row in enumerate(grid_cells(self.layout)):
+            for v in row:
+                d = sum((p - q) ** 2 for p, q in zip(v, self.rgb))
+                if d < best[0]:
+                    best = (d, r)
+        return best[1]
 
     def rgba(self):
         return (self.rgb[0], self.rgb[1], self.rgb[2], self.alpha)

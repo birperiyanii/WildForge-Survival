@@ -40,7 +40,7 @@ class MonthCells(Widget):
         with self.canvas.before:
             for i in range(self.days):
                 r, c = divmod(i, cols)
-                x, y = self.x + c * (w + g), self.top - (r + 1) * h - r * g
+                x, y = self.x + c * (w + g), (self.y + self.height) - (r + 1) * h - r * g
                 d = i + 1
                 col = FEST_COL if d == self.fest else self.col
                 Color(col[0], col[1], col[2], 0.32 if d <= self.passed else 0.85)

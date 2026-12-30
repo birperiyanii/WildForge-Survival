@@ -40,7 +40,7 @@ class LookView(Widget):
             return
         s = max(1, int(s)) if s >= 1 else s
         draw_look(self.canvas, self.screen.sprites, self.screen.game.look, "down",
-                  round(self.center_x - 8 * s), round(self.center_y - 12 * s), s)
+                  round((self.x + self.width / 2.0) - 8 * s), round((self.y + self.height / 2.0) - 12 * s), s)
 
 
 class EquipmentWindow(BasePanel):

@@ -21,7 +21,7 @@ def _row(icon, text, sub="", ok=True, height=58):
         Color(1, 1, 1, 1 if ok else 0.35)
         r = Rectangle(source=ui_path("ui_ic_" + icon))
     r.size = (dp(32), dp(32))
-    ic.bind(pos=lambda w, v: setattr(r, "pos", (w.x + dp(2), w.center_y - dp(16))))
+    ic.bind(pos=lambda w, v: setattr(r, "pos", (w.x + dp(2), (w.y + w.height / 2.0) - dp(16))))
     box = BoxLayout(size_hint=(None, None), size=(dp(40), dp(height - 8)))
     box.add_widget(ic)
     row.add_widget(box)

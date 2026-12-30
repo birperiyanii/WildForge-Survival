@@ -169,7 +169,7 @@ class StatIcons(Widget):
             for r, key in enumerate(self.ROWS):
                 from ui.v1037_bars import stat_texture
                 tex = stat_texture(key) or self.sp.hud.get(key) or self.sp.hud["thirst"]
-                y = self.top - (r + 1) * rh + (rh - s) / 2
+                y = (self.y + self.height) - (r + 1) * rh + (rh - s) / 2
                 n = q[key]
                 lb = self.num_lbls[r]
                 if mode != "icons":
@@ -267,7 +267,7 @@ class StatIcons(Widget):
                 vals = {k: q[k] / 20.0 for k in rows_}
                 vals["temp"] = tv
                 gh = min(self.height * 0.8, self.width / base * (2.4 if style == 4 else 1.0))
-                gy = self.top - gh
+                gy = (self.y + self.height) - gh
                 gw = self.width * len(keys) / float(base)
                 draw_group(keys, style, vals, {"temp": tcol}, self.x, gy, gw, gh)
                 lx, ly, ls = self.x, gy - self.height * 0.16, self.height * 0.14
@@ -275,11 +275,11 @@ class StatIcons(Widget):
                 rh = self.height / base
                 s = min(rh * 0.92, self.width / 10.6)
                 for r, key in enumerate(rows_):            # hava satırı göstergelerin altına eklenir
-                    y = self.top - (r + 1) * rh + (rh - s) / 2
+                    y = (self.y + self.height) - (r + 1) * rh + (rh - s) / 2
                     draw_row(key, style, q[key] / 20.0, self.x, y, s * 10.6, s)
                 if air is not None and not ez:
                     self.extra_h = rh
-                y = self.top - (len(rows_) + 1) * rh + (rh - s) / 2
+                y = (self.y + self.height) - (len(rows_) + 1) * rh + (rh - s) / 2
                 if ez:
                     self.temp_lbl.text = ""
                     return

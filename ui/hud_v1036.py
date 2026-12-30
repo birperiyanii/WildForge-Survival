@@ -50,7 +50,7 @@ class ArmorBar(Widget):
         s = min(self.height, self.width / (self.N * 1.02))
         with self.canvas:
             for i in range(self.N):
-                x = self.right - (self.N - i) * s * 1.02
+                x = (self.x + self.width) - (self.N - i) * s * 1.02
                 tex = full if n >= (i + 1) * 2 else (half if n == i * 2 + 1 else empty)
                 Color(1, 1, 1, 1)
                 Rectangle(texture=tex, pos=(x, self.y), size=(s, s))

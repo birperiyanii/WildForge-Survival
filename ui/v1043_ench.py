@@ -76,9 +76,9 @@ class MagicXpBar(Widget):
         self._v.pos, self._v.size, self._v.radius = (x + p, y + p), (max(ih if v > 0.02 else 0, iw * v), ih), [ih / 2.0]
         self._s.pos, self._s.size = (x + p + ih * 0.4, y + p + ih * 0.62), (max(0, iw * v - ih * 0.8), max(1.0, ih * 0.16))
         s = max(h * 1.5, dp(16))
-        self._g.size, self._g.pos = (s, s), (x - s * 0.35, self.center_y - s / 2)
+        self._g.size, self._g.pos = (s, s), (x - s * 0.35, (self.y + self.height / 2.0) - s / 2)
         self.lbl.font_size = max(sp(11), h * 1.15)
-        self.lbl.center = (self.center_x, self.center_y + h * 0.15)
+        self.lbl.center = ((self.x + self.width / 2.0), (self.y + self.height / 2.0) + h * 0.15)
 
 
 class Card(BoxLayout):

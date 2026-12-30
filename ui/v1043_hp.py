@@ -71,7 +71,7 @@ class BossBar(Widget):
         fr, fi = t.get("bossbar_%s" % self.bid), t.get("bossfill_%s" % self.bid)
         k = min(self.width / FW, self.height / FH)
         w, h = FW * k, FH * k
-        x, y = self.center_x - w / 2.0, self.y + (self.height - h) / 2.0
+        x, y = (self.x + self.width / 2.0) - w / 2.0, self.y + (self.height - h) / 2.0
         cx, cy = x + X0 * k, y + (FH - Y0 - CH) * k
         with self.canvas:
             Color(0.1, 0.06, 0.1, 0.95)

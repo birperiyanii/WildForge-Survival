@@ -270,7 +270,7 @@ class Farm(unittest.TestCase):
         for d in range(1, 6):
             self.assertEqual(do(g, "lift", d), "close!")
             self.assertEqual(g.depth, d)
-            self.assertEqual(g.biome_name(), "Maden  %d. kat" % d)
+            self.assertEqual(g.biome_name(), "Maden")
         g.ever["queen"] = 0
         g.player.x, g.player.y = (M.QUEEN[0] + 4) * TILE, M.QUEEN[1] * TILE
         g._ev_t = 0
@@ -368,6 +368,9 @@ class TwoPlayers(unittest.TestCase):
             self.assertEqual(M.ground(c.world, 0, 3), M.ground(g.world, 0, 3))
             self.assertTrue(pt.until(lambda: any(o["kind"] == "ev_sign" for o in c.world.objects.values())))
             a = next(q for q in g.all_actors() if q.name == "Ayşe")
+            pt.until(lambda: g.ever["p"].get("Ayşe", {}).get("kit"))
+            with g.acting(a):
+                self.assertEqual(g.inventory.count("hoe"), 1)
             # misafir pencere açar, alışveriş yapar; kesesi ve dostlukları kendinin
             with g.acting(a):
                 g.inventory.add("coin", 500)

@@ -96,7 +96,7 @@ MODES["easy"] = {
 MODES["farm"] = {
     "name": "Tarım ve Doğa",
     "desc": "Küçük, bakımsız bir çiftlikle başla. Ekip biç, hayvan bak, Derebahçe halkıyla dost ol, şenliklere katıl ve kasabayı canlandır.",
-    "rules": {"world_events": False, "off_causes": NORMAL_OFF, "keep_inventory": True, "enemy_hp": 0.8, "enemy_dmg": 0.7},
+    "rules": {"world_events": False, "off_causes": NORMAL_OFF + ("trauma",), "keep_inventory": True, "enemy_hp": 0.8, "enemy_dmg": 0.7},
 }
 MODE2 = ("farm",)                                       # kendi dünyası olan, en fazla 2 kişilik yönetim modları
 MODES["custom"] = {

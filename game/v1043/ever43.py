@@ -43,6 +43,22 @@ def me(g, name=None):
     return q
 
 
+KIT = (("hoe", 1), ("watering_can", 1), ("axe", 1), ("pickaxe", 1), ("sickle", 1), ("carpenter", 1), ("workbench", 1), ("seed_carrot", 8), ("seed_wheat", 8),
+       ("bread", 3), (COIN, 100))
+
+
+def kit(g):
+    """Başlangıç eşyası: her oyuncuya bir kez (sonradan katılan misafire de)."""
+    q = me(g)
+    if q.get("kit"):
+        return
+    q["kit"] = 1
+    if "ev_f_corn" not in q["rec"]:
+        q["rec"].append("ev_f_corn")
+    for i, n in KIT:
+        g.inventory.add(i, n)
+
+
 def new_state():
     return {"v": 1, "day": 0, "stage": 1, "b": {"house": 1}, "an": [], "aid": 1, "hay": 15, "bun": {}, "open": [], "areas": [], "mus": [], "bin": [],
             "mk": {k: 1.0 for k in P.MARKET}, "ord": [], "oid": 1, "week": None, "inc": [], "pond": None, "pondn": 0, "cnt": {}, "p": {}, "fest": None,
@@ -1432,6 +1448,9 @@ def tick(g, dt):
         g._ev_t = t
         return
     g._ev_t = 0.5
+    for a in g.all_actors():
+        with g.acting(a):
+            kit(g)
     if st["day"] != g.day:
         new_day(g)
     sync_live(g)

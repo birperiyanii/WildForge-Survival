@@ -110,7 +110,7 @@ def install(Game):
     Game.hour_text = hour_text
 
     def event_id(self):
-        if not self.rules.get("world_events", True):
+        if not self.rules.get("world_events", True) or self.mode == "farm":      # Tarım ve Doğa: kendi şenlikleri var
             return None
         d = cal_day(self)
         _y, m, md, _q = date_of(d, S.SEASON_DAYS)

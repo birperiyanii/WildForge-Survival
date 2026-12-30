@@ -316,11 +316,7 @@ def install(Game):
         w.ensure_chunks(0, 0, 3, 5, budget=999)
         E.refresh_buildings(self)
         E._gates(self)
-        E.me(self)["rec"].append("ev_f_corn")
-        for i, n in (("hoe", 1), ("watering_can", 1), ("axe", 1), ("pickaxe", 1), ("sickle", 1), ("carpenter", 1), ("workbench", 1), ("seed_carrot", 8), ("seed_wheat", 8),
-                     ("bread", 3), ("coin", 100)):
-            if i in ITEMS:
-                self.inventory.add(i, n)
+        E.kit(self)
         E.shop_day(self)
         E.orders_day(self)
         self.ever["day"] = self.day

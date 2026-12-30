@@ -997,7 +997,7 @@ PLACE = {
 
 def crops():
     import make_v050 as V
-    for k, look in (("star_melon", ("vine", "4a7ac8", "f0d860")), ("moonvine", None)):
+    for k, look in (("star_melon", ("vine", "4a9a5c", "4a7ac8")), ("moonvine", None)):
         if look is None:                                                                  # Ay Sarmaşığı: direğe sarılan beyaz çiçekler
             for st in range(4):
                 c = C(16, 24, 500 + st)

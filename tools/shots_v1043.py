@@ -2263,7 +2263,7 @@ def _ciftlik(s, only=os.environ.get("WF_PART", "")):
                     o["data"].update({"in": it, "n": 1, "t0": g.play_time - (0 if i % 3 == 1 else 9999), "dur": 300, "lv": i % 3})
         g.messages.clear()
     yield (None, rich, 2.0)
-    yield ("cift_ev", tp(0, 7, .42), 4.0)
+    yield ("cift_ev", lambda: (hide_hud(gs), tp(0, 10, .42)()), 4.0)
     yield ("cift_tarla", tp(6, -1), 3.0)
     yield ("cift_otlak", tp(-14, 6), 6.0)
     yield ("cift_sera", tp(12, 8), 3.0)
@@ -2273,6 +2273,10 @@ def _ciftlik(s, only=os.environ.get("WF_PART", "")):
     yield ("cift_kasaba3", tp(74, 4), 4.0)
     yield ("cift_kapi", tp(-28, 0), 3.0)
     yield ("cift_sahil", tp(4, -44), 4.0)
+    yield (None, lambda: s.set_setting("fov", 2.4), 1.0)
+    yield ("cw_ciftlik", lambda: (hide_hud(gs), tp(-2, 5, .42)()), 7.0)
+    yield ("cw_kasaba", tp(62, 0, .45), 7.0)
+    yield (None, lambda: s.set_setting("fov", 1.0), 1.0)
     if only and "pen" not in only:
         return
 
@@ -2288,6 +2292,71 @@ def _ciftlik(s, only=os.environ.get("WF_PART", "")):
         return pen(pre + str(ids(gs.game)))
     yield ("cpen_tek", lambda: one("hayvan:", lambda g: g.ever["an"][0]["i"])(), 1.2)
     yield ("cpen_kisi", lambda: one("kisi:", lambda g: "nalan")(), 1.2)
+    yield (None, s.close_all, .5)
+
+
+@scene("ciftlik2")
+def _ciftlik2(s):
+    """Tarım ve Doğa: maden katları, şenlik günü, sohbet."""
+    gs = s.game_screen
+    from game.v1043 import ever43 as E, ever_data as D, ever_map as M
+    from game.entities import Animal
+    s.set_setting("ui_theme37", "liquid")
+    s.set_setting("tutorial", False)
+    yield (None, lambda: s.world("farm", seed=5), 4.0)
+
+    def mine(d, kinds):
+        def f():
+            g = gs.game
+            g.creative = True
+            g.ever["open"], g.ever["deep"] = ["maden"], 5
+            g.change_depth(d, *M.HOLES[max(0, d - 1)])
+            g.messages.clear()
+            g.animals.animals = [a for a in g.animals.animals if a.kind not in D.MOBS]
+            for i, k in enumerate(kinds):
+                a = Animal(k, g.player.x + (-110, 70, 120, -60, 160)[i], g.player.y + (40, 80, -30, -80, 60)[i], g.rng)
+                a.layer = d
+                a.state, a.timer = "idle", 99
+                g.animals.animals.append(a)
+            px, py = int(g.player.x // 32), int(g.player.y // 32)
+            for dx, dy in ((-6, 2), (6, 2), (-3, -3), (4, -3), (0, 4), (-9, -1), (9, -1)):
+                o = g.world.obj_at(px + dx, py + dy)
+                if o is None:
+                    g.world.place("lamp", px + dx, py + dy)
+            hide_hud(gs)
+        return f
+    for d, ks in ((1, ("ev_jelly", "ev_flit", "ev_jelly")), (3, ("ev_jelly_ice", "ev_shell", "ev_jelly_gold")), (4, ("ev_jelly_fire", "ev_flit", "ev_jelly_fire")), (5, ("ev_queen", "ev_shade"))):
+        yield (None, mine(d, ks), 1.5)
+        yield ("cm_%d" % d, lambda: (gs.game.messages.clear(), setattr(gs.game, "time", .5)), .4)
+
+    def fest():
+        g = gs.game
+        g.change_depth(0, *M.TOWN)
+        g.player.x, g.player.y = M.TOWN[0] * 32, (M.TOWN[1] - 1) * 32
+        g.time = .5
+        for _ in range(60):
+            if E.fest_today(g) and E.fest_today(g)[0] == "isik":
+                break
+            g.day += 1
+        for _ in range(400):
+            if (E.fest_today(g) or [0])[0] == "cicek":
+                break
+            g.day += 1
+        g.time = .5
+        E.game_start(g)
+        g.messages.clear()
+    yield (None, fest, 3.0)
+    yield ("cm_senlik", lambda: gs.game.messages.clear(), 1.0)
+    yield ("cm_meydan", lambda: hide_hud(gs), .8)
+
+    def talk():
+        g = gs.game
+        n = E.npc_of(g, "nalan")
+        n.x, n.y = g.player.x + 30, g.player.y
+        n.inside = False
+        n.state = "work"
+        gs.open_panel(__import__("ui.panels4", fromlist=["x"]).DialoguePanel(gs, n))
+    yield ("cm_sohbet", talk, 1.5)
     yield (None, s.close_all, .5)
 
 

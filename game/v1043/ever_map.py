@@ -30,7 +30,7 @@ SPOTS = {"meydan": (62, -3), "nehir": (45, 6), "sahil": (4, -40), "orman": (6, 3
 
 def place_name(g):
     if g.depth:
-        return "Maden  %d. kat" % g.depth
+        return "Maden"
     return NAMES.get(zone(int(g.player.x // 32), int(g.player.y // 32)), "Sırt")
 
 

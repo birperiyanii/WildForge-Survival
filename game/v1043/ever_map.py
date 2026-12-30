@@ -277,7 +277,7 @@ def install():
 
     def __init__(self, seed, gen_version=None, scarcity=0.0, saved=None, opts=None):
         self.ever = bool((opts or {}).get("_farm"))
-        _init(self, seed, gen_version, scarcity, saved, opts)
+        _init(self, seed, gen_version, scarcity, saved=saved, opts=opts)
     W.World.__init__ = __init__
     W.World._find_spawn = lambda self: SPAWN if self.ever else _spawn(self)
 

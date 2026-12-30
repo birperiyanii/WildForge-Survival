@@ -12,6 +12,7 @@ assets/packs/*
 !assets/packs/yenitarz/
 assets/themes/*
 !assets/themes/t37_*/
+!assets/themes/c43_*/
 !assets/themes/fantezi/
 shots_v1034/
 uitest/

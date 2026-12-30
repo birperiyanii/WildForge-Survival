@@ -12,13 +12,17 @@ class ThemeTests(unittest.TestCase):
     def test_themes_and_modes(self):
         from ui.v1037_palette import THEMES, MODES, DEFAULT_THEME, DEFAULT_MODE, theme_dir
         keys = [k for k, _ in THEMES]
-        self.assertEqual(keys, ["klasik", "tas", "ahsap", "parsomen", "koyu", "kristal", "orman", "peritick"])
+        self.assertEqual(keys, ["liquid", "klasik", "tas", "ahsap", "parsomen", "koyu", "kristal", "orman", "peritick"])
         self.assertEqual([k for k, _ in MODES], ["klasik", "gunduz", "gece"])
         self.assertEqual((DEFAULT_THEME, DEFAULT_MODE), ("klasik", "klasik"))
         self.assertEqual(theme_dir("peritick", "gece"), "fantezi")      # özgün (3.6) arayüz
         for th in keys[:-1]:
             for md, _ in MODES:
                 d = os.path.join(ROOT, "assets", "themes", theme_dir(th, md))
+                self.assertTrue(os.path.isfile(os.path.join(d, "ui_panel.png")), d)
+        for th in keys:                                                # 1.0.0.4.3: her temanın cam sürümü
+            for md, _ in MODES:
+                d = os.path.join(ROOT, "assets", "themes", theme_dir(th, md, True))
                 self.assertTrue(os.path.isfile(os.path.join(d, "ui_panel.png")), d)
 
     def test_day_night_layers(self):
@@ -47,8 +51,11 @@ class ThemeTests(unittest.TestCase):
         data = json.load(open(p, encoding="utf-8"))
         import game.game_state  # noqa: F401  (bütün sürümlerin eşyaları kaydolsun)
         from game.items import ITEMS
-        missing = [i for i in ITEMS if i not in data and not i.startswith("any_") and ":" not in i]
+        from game.v1043.ruins43 import RB                      # yapı blokları simgesini oyunda kendi çiziminden üretir
+        missing = [i for i in ITEMS if i not in data and i not in RB and not i.startswith("any_") and ":" not in i]
         self.assertEqual(missing, [])
+        nofile = [i for i in data if i in ITEMS and not os.path.isfile(os.path.join(ROOT, "assets", "sprites", "icon_%s.png" % i))]
+        self.assertEqual(nofile, [])
 
 
     def test_staff_icons_pack_style(self):

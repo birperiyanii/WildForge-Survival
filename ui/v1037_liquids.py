@@ -61,6 +61,7 @@ def grey_tex(tex):
             px[i] = px[i + 1] = px[i + 2] = v
     from .v1043_blocks import _mk
     t = _mk(px, tex.size, tex)
+    t.min_filter = tex.min_filter or "nearest"           # sayfa parçasının (region) süzgeci boş olabilir
     _GREY[k] = (t, tex)                       # kaynak doku da saklanır (id yeniden kullanılmasın)
     return _GREY[k]
 

@@ -23,7 +23,7 @@ def _mk(px, size, src=None):
     t.blit_buffer(bytes(px), colorfmt="rgba", bufferfmt="ubyte")
     t.mag_filter = "nearest"
     if src is not None:
-        t.min_filter = src.min_filter
+        t.min_filter = src.min_filter or "nearest"
         sp = V39._SP[0]
         if sp is not None and id(src) in sp.hd:
             sp.hd[id(t)] = sp.hd[id(src)]

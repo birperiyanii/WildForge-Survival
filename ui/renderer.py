@@ -1143,13 +1143,16 @@ class WorldView(Widget):
                 r, g_, b = min(1, r * 1.2 + 0.2), g_ * 0.6, b * 0.6
             return (r, g_, b, a)
         from game.character import player_layers, pose_offset            # v1.0.0.1 ortak katman listesi
+        from . import v1043_look as L43                       # 1.0.0.4.3: kadın bedeni, zırhın altındaki saç ve kıyafet
+        worn = L43.worn(p if remote else g)
+        look = L43.under(look, worn)
         layers = player_layers(look, d, f, (SKIN_TONES, HAIR_COLORS, EYE_COLORS, CLOTH_COLORS))
         ox, oy = pose_offset(look, g.play_time, getattr(p, "moving", False))
         px_, by = p.x + ox * PS, by + oy * PS
         for name, c in layers:
             lt = t.get(name)
             if lt is not None:
-                self._put(pool, lt, px_, by, col(c) if c else (1, 1, 1, a))
+                self._put(pool, L43.layer(name, lt, look, d, worn), px_, by, col(c) if c else (1, 1, 1, a))
 
     def _animal_tex(self, a, f):
         t = self.sprites.tex
@@ -1251,9 +1254,12 @@ class WorldView(Widget):
         return any(sx < q[0] + q[2] and q[0] < sx + w * z and sy < q[1] + q[3] and q[1] < sy + h * z
                    for q in self.label_rects)
 
-    def _tag(self, pool, x, y, text, col):
+    def _tag(self, pool, x, y, text, col, stack=False):
         tex_ = self._text_tex(text, 10, col)
         w_, h_ = tex_.width / 2.0, tex_.height / 2.0
+        if stack:                                        # 1.0.0.4.3: yan yana köylülerin adları üst üste binmez
+            from .v1043_look import TAGS
+            y = TAGS.lift(x - w_ / 2, y, w_, h_)
         pool.draw(tex_, round(x - w_ / 2), round(y), w_, h_)
 
     def _draw_npc(self, pool, n):
@@ -1270,7 +1276,7 @@ class WorldView(Widget):
         p = self.game.player
         if (n.x - p.x) ** 2 + (n.y - p.y) ** 2 < 200 * 200:
             from game.npcs import PROFS
-            self._tag(pool, n.x, n.y + 38, "%s · %s" % (n.name, PROFS[n.prof]["name"]), (1, 0.92, 0.6, 1))
+            self._tag(pool, n.x, n.y + 38, "%s · %s" % (n.name, PROFS[n.prof]["name"]), (1, 0.92, 0.6, 1), stack=True)
         if n.bubble_t > 0 and n.bubble:
             bt = self._text_tex(n.bubble, 12, (1, 1, 1, 1))
             pool.draw(sp_.white, n.x - bt.width / 4 - 3, n.y + 50, bt.width / 2 + 6, bt.height / 2 + 2,
@@ -1375,8 +1381,14 @@ class WorldView(Widget):
                 if ov is not None:
                     from .v1037_liquids import tint as _dye, _meta_dye, _grey
                     dy_ = _meta_dye(it2)
+                    if slot == "chest" and (getattr(g, "look", None) or {}).get("gender") == "female":
+                        from .v1043_look import fit
+                        ov = fit(ov, "down")
                     self._put(pool, _grey(ov) if dy_ else ov, p.x, p.y - p.radius - 2 + lift, _dye(rgba, dy_),
                               flip=(p.dir == "left"))       # v1.0.0.3.7: boyalı kıyafet
+        if show_armor and eq.get("cape"):               # 1.0.0.4.3: pelerin de görünür
+            from .v1043_look import draw_cape
+            draw_cape(pool, g, p, f, rgba, p.x, by24)
         if not remote and mnt is None and bt is None:
             self._draw_submerged(pool, p, tex, p.y - p.radius - 2 - sink)
         sh = eq.get("offhand")

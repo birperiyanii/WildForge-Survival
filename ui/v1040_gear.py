@@ -8,6 +8,7 @@ from game.v110 import elements as E
 from game.v1040 import gear24 as D
 from game.v1040 import gear24_reg as RG
 from game.v1040.spells24 import MINIONS
+from game.v1043.look43 import SETS43B
 
 TILE = 32
 PS = 2
@@ -34,6 +35,9 @@ DUR = {"dagger": 0.2, "dual_daggers": 0.24, "claws": 0.22, "hammer": 0.36, "heav
 
 def _tex(name):
     t = _sheet.get(name)
+    if t is None and "#" in name:                        # sayfanın kadın bedenine oturan (#f) ya da boyanacak gri (#g) hâli
+        from .v1043_look import sheet_variant
+        t = _sheet[name] = sheet_variant(name)
     if t is None:
         from kivy.core.image import Image as CoreImage
         p = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "assets", "fx", name + ".png")
@@ -61,19 +65,32 @@ def elc(el):
 
 
 # ------------------------------------------------------------------ zırh
+def has_layer(item):
+    from game.items import ITEMS
+    k = ITEMS.get(item, {}).get("set_key")
+    return k in SET_ROW or k in METALS43 or k in SETS43B
+
+
 def armor_layer(r, pool, slot, slot_item, p, f, rgba, x, by):
     """Diyar zırhının katmanını çizer; bu setlerden değilse False (eski çizim sürer)."""
     from game.items import ITEMS
     k = ITEMS.get(slot_item[0], {}).get("set_key")
     row, sheet = SET_ROW.get(k), "armor24"
     if row is None:
-        if k not in METALS43:
+        if k in SETS43B:                                 # 1.0.0.4.3: eskiden giyilince görünmeyen 8 takım
+            row, sheet = SETS43B.index(k), "armor43b"
+        elif k in METALS43:
+            row, sheet = METALS43.index(k), "armor43"
+        else:
             return False
-        row, sheet = METALS43.index(k), "armor43"
     part = {"head": 0, "chest": 1, "legs": 2}[slot]
-    t = cell(sheet, part * 12 + DIRS.get(p.dir, 0) * 3 + (f if part else 0), row, 16, 28)
     from .v1037_liquids import tint, _meta_dye
     dye = _meta_dye(slot_item)
+    if (getattr(p if hasattr(p, "look") else r.game, "look", None) or {}).get("gender") == "female":
+        sheet += "#f"
+    if dye and sheet.startswith("armor43b"):
+        sheet += "#g"
+    t = cell(sheet, part * 12 + DIRS.get(p.dir, 0) * 3 + (f if part else 0), row, 16, 28)
     pool.draw(t, round((x - 16) / PS) * PS, by, 32, 56, tint(rgba, dye) if dye else rgba)
     return True
 

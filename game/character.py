@@ -19,6 +19,7 @@ BEARD_NAMES = {"none": "Yok", "stubble": "Hafif Kirli", "short": "Kısa Sakal", 
 EYE_TYPES = ("curious", "calm", "sharp", "happy")
 EYE_TYPE_NAMES = {"curious": "Meraklı", "calm": "Sakin", "sharp": "Keskin", "happy": "Neşeli"}
 PANTS_STYLES = ("trousers", "shorts")
+BARE_LEGS = ("shorts", "skirt", "long_skirt", "rolled")
 PANTS_NAMES = {"trousers": "Gezgin Pantolonu", "shorts": "Şort"}
 POSES = ("ready", "relaxed", "lively")
 POSE_NAMES = {"ready": "Ayakta / Hazır", "relaxed": "Rahat (nefes alır)", "lively": "Hareketli (yerinde sallanır)"}
@@ -111,22 +112,30 @@ def player_layers(look, d, f, colors):
     skin = look_color(look, "skin", SKIN)
     hair = look_color(look, "hair_c", HAIR)
     pants_c = look_color(look, "pants_c", CLOTH)
-    layers = [("pc_body_%s_%d" % (d, f), skin)]
-    if look.get("pants") == "shorts":
-        layers += [("pc_legs_%s_%d" % (d, f), skin), ("pc_pants_shorts_%s_%d" % (d, f), pants_c)]
+    fem = look.get("gender") == "female"                       # 1.0.0.4.3 Kadın / Erkek (v1043/look43.py)
+    layers = [("pc_body%s_%s_%d" % ("f" if fem else "", d, f), skin)]
+    pt = look.get("pants", "trousers")
+    if pt != "trousers":
+        if pt in BARE_LEGS:
+            layers.append(("pc_legs_%s_%d" % (d, f), skin))
+        layers += [("pc_pants_%s_%s_%d" % (pt, d, f), pants_c), ("pc_x_pants_%s_%s_%d" % (pt, d, f), None)]
     else:
         layers.append(("pc_pants_%s_%d" % (d, f), pants_c))
     if look.get("acc") == "acc_cape" and d != "up":
         layers.insert(0, ("pc_acc_cape_%s" % d, None))
     layers.append(("pc_shirt_%s_%s_%d" % (look["shirt"], d, f), look_color(look, "shirt_c", CLOTH)))
+    layers.append(("pc_x_shirt_%s_%s_%d" % (look["shirt"], d, f), None))
     layers.append(("pc_eyew_%s" % d, None))
     layers.append(("pc_eye_%s" % d, look_color(look, "eyes", EYE)))
+    if fem:
+        layers.append(("pc_facef_%s" % d, None))
     if d != "up":
         if look.get("eye_t", "curious") != "curious":
             layers.append(("pc_eyet_%s_%s" % (look["eye_t"], d), None))
         if look.get("beard", "none") != "none":
             layers.append(("pc_beard_%s_%s" % (look["beard"], d), hair))
     layers.append(("pc_hair_%s_%s" % (look["hair"], d), hair))
+    layers.append(("pc_x_hair_%s_%s" % (look["hair"], d), None))
     if look.get("acc") in ("acc_scarf", "acc_monocle") or (look.get("acc") == "acc_cape" and d == "up"):
         layers.append(("pc_%s_%s" % (look["acc"], d), None))
     if look.get("hat") and look["hat"] != "none":
@@ -208,13 +217,19 @@ class CharacterMixin:
         def pick(opts):
             ok = [o for o in opts if self.cosmetic_unlocked(o)]
             return r.choice(ok or list(opts))
-        lk["hair"] = pick(HAIR_STYLES)
-        lk["shirt"] = pick(SHIRT_STYLES)
+        from .v1043.look43 import GENDERS, ordered, fit_of     # 1.0.0.4.3: cinsiyet de rastgele, seçenekler ona uyanlardan
+        lk["gender"] = r.choice(GENDERS)
+        other = "m" if lk["gender"] == "female" else "f"
+
+        def fits(key, opts):
+            return tuple(o for o in ordered(key, opts, lk) if fit_of(key, o) != other)
+        lk["hair"] = pick(fits("hair", HAIR_STYLES))
+        lk["shirt"] = pick(fits("shirt", SHIRT_STYLES))
         lk["hat"] = r.choice(["none", "none", pick(HATS)])
         lk["acc"] = r.choice(["none", pick(ACCS)])
-        lk["beard"] = r.choice(BEARDS)
+        lk["beard"] = "none" if lk["gender"] == "female" else r.choice(BEARDS)
         lk["eye_t"] = r.choice(EYE_TYPES)
-        lk["pants"] = r.choice(PANTS_STYLES)
+        lk["pants"] = r.choice(fits("pants", PANTS_STYLES))
         for k, opts in (("skin", SKIN_TONES), ("hair_c", HAIR_COLORS), ("eyes", EYE_COLORS),
                         ("shirt_c", CLOTH_COLORS), ("pants_c", CLOTH_COLORS), ("hat_c", CLOTH_COLORS)):
             lk[k] = r.randrange(len(opts))

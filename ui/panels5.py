@@ -21,6 +21,7 @@ from kivy.uix.modalview import ModalView
 from kivy.uix.stencilview import StencilView
 from kivy.uix.widget import Widget
 
+import game.v1043.look43 as LK43                       # yeni saç ve kıyafet seçenekleri (satırlardan önce)
 from game.character import (BEARDS, BEARD_NAMES, EYE_TYPES, EYE_TYPE_NAMES, PANTS_STYLES, PANTS_NAMES, POSES,
                             POSE_NAMES, VOICES, VOICE_NAMES, TRAITS,
                             player_layers, voice_clip)
@@ -106,11 +107,13 @@ def _frame(w, fill, border, width=1.4, inset=None):
 def draw_look(canvas, sprites, look, d, x, y, s, head_only=False, f=0):
     """Karakteri (x, y) sol alt köşesine s ölçeğiyle çizer. head_only: yalnız baş (üst 13 satır)."""
     t = sprites.tex
+    from .v1043_look import layer
     with canvas:
         for name, c in player_layers(look, d, f, COLS):
             tex = t.get(name)
             if tex is None:
                 continue
+            tex = layer(name, tex, look, d)
             Color(*(_rgba(c) if c else (1, 1, 1, 1)))
             k = getattr(sprites, "hd", {}).get(id(tex), 1)
             if head_only:
@@ -397,6 +400,12 @@ class CharacterPanel(ModalView):
         self.preview = self.place(Preview(self), 72, 126, 446, 262)
         _skin(self.place(Label(text="Önizleme", bold=True, font_size=18 * k, color=CREAM), 232, 100, 126, 32),
               "ui_plate", 12)
+        # 1.0.0.4.3: Kadın / Erkek, önizlemenin iki üst köşesinde
+        self.gender_btns = {}
+        for gid, x in (("female", 80), ("male", 412)):
+            gb = self.place(IB("", LK43.GENDER_NAMES[gid], kind="wood"), x, 132, 98, 36)
+            gb.bind(on_release=lambda w, g_=gid: self.set_gender(g_))
+            self.gender_btns[gid] = gb
         self.armor_btn = self.place(IB("check", "", kind="green"), 74, 396, 188, 40)
         self.armor_btn.bind(on_release=lambda *a: self._armor())
         b = self.place(IB("cube", "Rastgele", kind="wood"), 270, 396, 124, 40)
@@ -535,7 +544,7 @@ class CharacterPanel(ModalView):
     def _opts(self, key):
         for k_, label, icon, opts, names, ckey, colors, tab in ROWS:
             if k_ == key and opts is not None:
-                return opts, names
+                return LK43.ordered(key, opts, self.game.look), names
             if ckey == key:
                 return colors, None
         return (), None
@@ -568,6 +577,10 @@ class CharacterPanel(ModalView):
             self.game.look[key + "_rgb"] = ""
         self.refresh()
 
+    def set_gender(self, gid):
+        self.game.look["gender"] = gid
+        self.refresh()
+
     def _armor(self):
         self.game.look["armor"] = not self.game.look.get("armor", True)
         self.refresh()
@@ -579,7 +592,7 @@ class CharacterPanel(ModalView):
     def reset_all(self):
         """Sıfırla: görünüm varsayılana döner (kişilik, başlangıç eşyası ve zırh tercihi korunur)."""
         lk = self.game.look
-        keep = {k: lk.get(k) for k in ("trait", "start_item", "armor")}
+        keep = {k: lk.get(k) for k in ("trait", "start_item", "armor", "gender")}
         lk.clear()
         lk.update(copy.deepcopy(DEFAULT_LOOK))
         lk.update(keep)
@@ -687,6 +700,8 @@ class CharacterPanel(ModalView):
                 self.vals[ckey].text = "Ton %d / %d" % (look[ckey] % len(colors) + 1, len(colors))
             if ckey and ckey in self.swatch:
                 self.swatch[ckey].redraw()
+        for gid, gb in self.gender_btns.items():
+            gb.restyle("green" if look.get("gender", "male") == gid else "wood")
         self.armor_btn.text = "Zırhı Göster: %s" % ("Açık" if look.get("armor", True) else "Kapalı")
         self.armor_btn.restyle("green" if look.get("armor", True) else "wood")
         self.info.text = ("Kilitli görünüm: %d. Başarımlar ve üretilen kıyafetler (hasır şapka, kâşif ceketi, "

@@ -2055,5 +2055,148 @@ def _buyukkaya(s):
         yield ("buyukkaya_%s" % want[0], lambda: None, .5)
 
 
+@scene("gorunus")
+def _gorunus(s):
+    """1.0.0.4.3 karakter: Kadın / Erkek, yeni saç ve kıyafetler, giyilen takımlar ve pelerinler, köylü ad yazıları."""
+    from game.v1043.look43 import HAIR43, SHIRT43, PANTS43, SETS43B, CAPES
+    gs, st = s.game_screen, {}
+
+    def op():
+        s.goto("enter")
+        s.sm.get_screen("enter").set_only("new")
+        s.set_setting("look", None)
+        en = s.sm.get_screen("enter")
+        en._create()
+        st["p"] = en.char_panel
+        p = st["p"]
+        p.game.look.update(trait="miner", start_item="map_scrap")
+        p.refresh()
+
+    def tap(w):
+        w.dispatch("on_release")
+
+    def fem():
+        p = st["p"]
+        tap(p.gender_btns["female"])
+        o = [p.step("hair", 1) or p.game.look["hair"] for _ in range(21)]
+        print("DBG kadın saç", o)
+        p.game.look.update(hair="wavy", shirt="dress", shirt_c=1)
+        p.refresh()
+
+    def cloth():
+        p = st["p"]
+        p.show_tab("cloth")
+        p.step("shirt", 1)
+        p.step("pants", 1)
+        print("DBG", p.game.look["shirt"], p.game.look["pants"])
+
+    def male():
+        p = st["p"]
+        tap(p.gender_btns["male"])
+        p.show_tab("head")
+        o = [p.step("hair", 1) or p.game.look["hair"] for _ in range(21)]
+        print("DBG erkek saç", o)
+        p.game.look.update(hair="fringe", shirt="overalls", hair_c=2)
+        p.refresh()
+        for i in range(60):
+            p.game.random_look()
+            if p.game.look["gender"] == "female" and p.game.look["beard"] != "none":
+                print("DBG HATA sakal")
+        p.game.look.update(gender="male", hair="fringe", shirt="overalls", hair_c=2, skin=1, beard="none", hat="none", acc="none", pants="trousers")
+        p.refresh()
+
+    yield ("gor_panel", op, 1.5)
+    yield ("gor_kadin", fem, 1.0)
+    yield ("gor_kiyafet", cloth, 1.0)
+    yield ("gor_erkek", male, 1.0)
+
+    def world():
+        st["p"].dismiss(animation=False)
+        s.set_setting("ui_theme37", "liquid")
+        s.set_setting("tutorial", False)
+        s.world("infinite", seed=12345)
+        g = gs.game
+        g.day_time = 0.4
+        g.creative = True
+    yield (None, world, 3.0)
+
+    def crowd(looks, eqs, cols=8, dye=None):
+        """Oyuncu kopyaları yan yana (uzak oyuncu çizimiyle)."""
+        def a():
+            from types import SimpleNamespace as NS
+            from game.transport import DEFAULT_LOOK
+            from ui.renderer import WorldView as R
+            g = gs.game
+            hide_hud(gs)
+            g.active_npcs[:] = []
+            clear(g, 16)
+            out = []
+            for i, (lk, eq) in enumerate(zip(looks, eqs)):
+                d = ("down", "left", "up", "right")[i % 4]
+                e = {k: None for k in g.equipment}
+                e.update({k: [v, 1, None, {"dye": dye[i // 8 % 4]} if dye else {}] for k, v in eq.items()})
+                out.append(NS(look=dict(DEFAULT_LOOK, **lk), equipment=e, dir=d, i=i))
+            st["crowd"] = (out, cols)
+            if not hasattr(R, "_o_dp"):
+                R._o_dp = R._draw_player0
+
+                def dp(self, pool, p, remote=False):
+                    if remote or "crowd" not in st or getattr(self, "_in", 0):
+                        return R._o_dp(self, pool, p, remote)
+                    self._in = 1
+                    g = self.game
+                    keep = (p.x, p.y, p.dir, g.look, g.equipment, p.facing)
+                    try:
+                        for q in st["crowd"][0]:
+                            p.x = keep[0] + (q.i % st["crowd"][1] - (st["crowd"][1] - 1) / 2.0) * 40
+                            p.y = keep[1] + 70 - q.i // st["crowd"][1] * 58
+                            p.dir, g.look, g.equipment = q.dir, q.look, q.equipment
+                            R._o_dp(self, pool, p, remote)
+                    finally:
+                        p.x, p.y, p.dir, g.look, g.equipment, p.facing = keep
+                        self._in = 0
+                R._draw_player0 = dp
+        return a
+    G = ("female", "male")
+    hs = [(k, G[HAIR43[k][1] == "m"]) for k in HAIR43]
+    yield ("gor_sac", crowd([dict(hair=k, gender=g_, hair_c=i % 7, shirt_c=i % 8) for i, (k, g_) in enumerate(hs) for _ in range(4)][:56],
+                            [{}] * 56, 14), 1.0)
+    cs = [(k, g_) for k in SHIRT43 for g_ in G]
+    yield ("gor_ust", crowd([dict(shirt=k, gender=g_, hair="bob" if g_ == "female" else "side", shirt_c=(i * 3 + 1) % 8) for i, (k, g_) in enumerate(cs) for _ in range(4)],
+                            [{}] * 64, 16), 1.0)
+    def eq_of(k):
+        from game.items import ITEMS
+        return {ITEMS[i]["slot"]: i for i in ITEMS if ITEMS[i].get("set_key") == k and ITEMS[i].get("slot") in ("head", "chest", "legs")}
+    ss = [(k, g_) for k in SETS43B for g_ in G]
+    yield ("gor_takim", lambda: (print("DBG", {k: eq_of(k) for k in SETS43B}), crowd(
+        [dict(gender=g_, hair="wavy" if g_ == "female" else "side", shirt="dress" if g_ == "female" else "coat", hat="straw") for k, g_ in ss for _ in range(4)],
+        [eq_of(k) for k, _g in ss for _ in range(4)], 16)()), 1.0)
+    dy = lambda c: {k: v for k, v in {"head": "leather_helmet", "chest": "leather_chest", "legs": "leather_pants", "cape": "wool_cape"}.items()}
+    yield ("gor_boya", crowd([dict(gender=G[i // 4 % 2], hair="long") for i in range(32)], [dy(i) for i in range(32)], 8, dye=("red", "blue", "green", "yellow")), 1.0)
+    ps = [(k, g_) for k in CAPES for g_ in G]
+    yield ("gor_pelerin", crowd([dict(gender=g_, hair="twin" if g_ == "female" else "curls", pants="skirt" if g_ == "female" else "baggy") for k, g_ in ps for _ in range(4)],
+                                [{"cape": k} for k, _g in ps for _ in range(4)], 8), 1.0)
+
+    def tags():
+        st.pop("crowd", None)
+        from game.villages import village_at
+        g = gs.game
+        for r in range(12):
+            for vx in range(-r, r + 1):
+                for vy in range(-r, r + 1):
+                    v = village_at(g.world, vx, vy)
+                    if v and "v" not in st:
+                        st["v"] = v
+        g.player.x, g.player.y = (st["v"]["cx"] + .5) * 32, (st["v"]["cy"] - 1.5) * 32
+    yield (None, tags, 5.0)
+
+    def line():
+        g = gs.game
+        for i, n in enumerate(g.active_npcs):
+            n.inside = False
+            n.x, n.y, n.moving, n.state = g.player.x - 60 + (i % 5) * 28, g.player.y + 50 - (i // 5) * 70, False, "idle"
+    yield ("gor_ad", line, .3)
+
+
 if __name__ == "__main__":
     T.Shots().run()

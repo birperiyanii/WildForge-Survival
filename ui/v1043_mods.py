@@ -245,7 +245,7 @@ class ModLoadMixin:
         if getattr(self.app, "sprites", None):
             self.app.sprites.load_mod_icons(self.app.mod_store)
         self.show("installed")
-        self._say("%s yüklendi (%s). Dünya kurarken Modlar sekmesinden aç." % (m["name"], F.describe(m)), True)
+        self._say("%s yüklendi." % m["name"], True)
         return m
 
     def _paste(self):

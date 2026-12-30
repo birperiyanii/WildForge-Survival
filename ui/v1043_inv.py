@@ -578,6 +578,19 @@ class KitWindow(DesignPanel):
             b.opacity, b.disabled = float(on), not on
 
 
+def box_name(kind):
+    """Depo penceresinin başlığı. Dünyada bulunan sandıklar (eski sandık, tuzaklı sandık, Sefer Kasası) eşya değildir, adları
+    ITEMS'ta yoktur: 1.0.0.4.3.0'da pencere bu yüzden kurulamıyor, hata her karede yinelenip oyunu donduruyordu."""
+    if kind in ITEMS:
+        return ITEMS[kind]["name"]
+    if kind == "old_chest":
+        return "Eski Sandık"
+    if kind.startswith("s42_"):
+        from game.v1042.sites import NAMES
+        return NAMES.get(kind[4:]) or "Sandık"
+    return "Sandık"
+
+
 class ChestPanel(DesignPanel):
     """Sandık (kullanıcı 2026-12-29 22:30: 4 sütun x 6 satır): solda envanter ve hızlı erişim, sağda sandık; kaydırma yok."""
     DW, DH = 1001.0, 640.0
@@ -587,7 +600,7 @@ class ChestPanel(DesignPanel):
         g = self.game
         self.chest = chest
         self.chest_inv = g.chest_inventory(chest)
-        name = ITEMS[chest["kind"]]["name"]
+        name = box_name(chest["kind"])
         n, c, p = self.chest_inv.size, 66, 71
         self.put(Label(text=name, bold=True, color=GOLD_TXT, halign="center", valign="middle"), (150, 8, 701, 44), 25)
         self.close_at(945, 10)

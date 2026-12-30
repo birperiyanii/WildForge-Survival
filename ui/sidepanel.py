@@ -26,6 +26,9 @@ CLOSE_SIZE = 46          # dp: küçük kare Kapat düğmesi (ekranda yer kaplam
 
 def close_button(on_close, size=CLOSE_SIZE):
     """Bütün pencerelerde aynı küçük kırmızı Kapat düğmesi (X)."""
+    from ui import v1044_close as V44
+    if V44.STYLE:
+        return V44.CloseButton(lambda: leave(on_close), size)
     b = IconButton("close", "Kapat", kind="red", size_hint=(None, None), size=(dp(size), dp(size)))
     b.set_show("icon")
     b.bind(on_release=lambda *a: leave(on_close))

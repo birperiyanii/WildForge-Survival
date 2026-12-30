@@ -1015,7 +1015,13 @@ class GameScreen(Screen):
                 self.open_panel(CargoPanel(self, g.open_chest))
             elif g.open_chest is not None:
                 from ui.v1043_inv import ChestPanel
-                self.open_panel(ChestPanel(self, g.open_chest))
+                try:
+                    self.open_panel(ChestPanel(self, g.open_chest))
+                except Exception:                                # 1.0.0.4.4: pencere kurulamazsa istek düşer, oyun donmaz
+                    import traceback
+                    self.app.log_crash(traceback.format_exc())
+                    g.open_chest = None
+                    g.msg("Bu sandık açılamadı.", 3)
             elif g.open_craft:
                 st = g.open_craft if isinstance(g.open_craft, str) else None
                 g.open_craft = False
@@ -1684,7 +1690,7 @@ class GameScreen(Screen):
 DEFAULT_SETTINGS = {"texture_pack": "yenitarz", "button_mode": "single", "ui_theme37": "liquid", "ui_mode37": "klasik", "ui_glass": "off", "glass_power": 0.7, "bar_style": 3, "cond_min": False, "ui_sounds": True, "look_v1036": False, "volume": 0.6, "sound_on": True, "sfx_combat": True, "quality": "medium", "brightness": 1.0,
                     "fov": 1.0, "show_fps": False, "show_coords": True, "event_msgs": True, "left_handed": False, "button_scale": 1.0,
                     "layout": None, "player_name": "", "big_buttons": False, "hud_hidden": [],
-                    "ui_scale": 1.0, "text_scale": 1.0,
+                    "ui_scale": 0.9, "text_scale": 1.0,       # 1.0.0.4.4 (kullanıcı): arayüz boyutu varsayılanı %90
                     # v0.5.1
                     "stat_mode": "icons", "fps_limit": 60, "chunk_radius": 2, "input_mode": "touch",
                     "touch_style": "normal", "split_use": False, "split_dodge": False, "show_build": True,
@@ -1722,15 +1728,19 @@ class WildForgeApp(App):
                 data = json.load(f)
             if isinstance(data, dict):
                 for k, v in data.items():
-                    if k in DEFAULT_SETTINGS:
-                        self.settings[k] = v
+                    if k in DEFAULT_SETTINGS or k.startswith("look_v"):     # 1.0.0.4.4: bir kezlik geçiş işaretleri okunmuyordu
+                        self.settings[k] = v                              # (tema ve mod seçimi her açılışta başa dönüyordu)
             if self.settings.get("big_buttons") and self.settings.get("button_scale", 1.0) == 1.0:
                 self.settings["button_scale"] = 1.2          # eski ayardan geçiş
         except (OSError, ValueError):
             pass
         if self.settings.get("texture_pack") == "yeni":     # v1.0.0: Yeni paketi kaldırıldı
             self.settings["texture_pack"] = "dogal"
-        apply_ui_scale(self.settings.get("ui_scale", 1.0), self.settings.get("text_scale", 1.0))
+        if not self.settings.get("look_v1044"):     # 1.0.0.4.4 (kullanıcı): arayüz boyutu %90; elle değiştirilmiş boyut kalır
+            self.settings["look_v1044"] = True
+            if abs(float(self.settings.get("ui_scale") or 1.0) - 1.0) < 0.001:
+                self.settings["ui_scale"] = 0.9
+        apply_ui_scale(self.settings.get("ui_scale", 0.9), self.settings.get("text_scale", 1.0))
         from ui.i18n import set_lang
         set_lang(self.settings.get("language", "tr"))
         ExceptionManager.add_handler(CrashGuard(self))
@@ -2028,7 +2038,7 @@ class WildForgeApp(App):
             set_lang(value)
             Clock.schedule_once(lambda dt: self._rescale_now(), 0)
         if key in ("ui_scale", "text_scale"):
-            apply_ui_scale(self.settings.get("ui_scale", 1.0), self.settings.get("text_scale", 1.0))
+            apply_ui_scale(self.settings.get("ui_scale", 0.9), self.settings.get("text_scale", 1.0))
             Clock.schedule_once(lambda dt: self._rescale_now(), 0)
         if key in ("left_handed", "button_scale", "layout", "fov", "brightness", "quality", "hud_hidden",
                    "show_coords", "ui_scale", "text_scale", "stat_mode", "bar_style", "fps_limit", "chunk_radius", "input_mode",
@@ -2255,6 +2265,7 @@ class CrashGuard(ExceptionHandler):
         if self.n > 200:                 # sonsuz hata döngüsü: bırak
             return ExceptionManager.RAISE
         tb = traceback.format_exc()
+        self._rescue(tb)
         if self.n <= 20:
             self.app.log_crash(tb)
         try:
@@ -2264,6 +2275,27 @@ class CrashGuard(ExceptionHandler):
         except Exception:
             pass
         return ExceptionManager.PASS
+
+    def _rescue(self, tb):
+        """1.0.0.4.4: aynı hata art arda gelirse (donma ya da siyah ekran) yineleyen istek bırakılır, cam sade görünüme düşer."""
+        now = time.time()
+        key = tb[-300:]
+        self.same = getattr(self, "same", 0) + 1 if key == getattr(self, "key", None) and now - getattr(self, "at", 0) < 1.0 else 1
+        self.key, self.at = key, now
+        try:
+            if "on_draw" in tb or "kivy.graphics" in tb:
+                from ui import v1043_glass as G
+                if G.lens_on():
+                    G.fail()
+            if self.same >= 3:
+                self.same = 0
+                g = self.app.game_screen.game
+                if g is not None:
+                    for k, v in (("open_chest", None), ("open_campfire", None), ("open_craft", False), ("ui_request", None), ("interact_held", False)):
+                        if getattr(g, k, None):
+                            setattr(g, k, v)
+        except Exception:
+            pass
 
 
 if __name__ == "__main__":

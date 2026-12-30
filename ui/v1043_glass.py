@@ -34,8 +34,16 @@ def is_glass():
     return STATE["on"]
 
 
+def fail():
+    """Cam çizimi bu telefonda hata verdi: oturum boyunca mercek ve bulanıklık kapanır, sade yarı saydam görünüm kalır."""
+    STATE["failed"] = True
+    set_state(STATE["on"], STATE["power"])
+    from kivy.clock import Clock
+    Clock.schedule_once(lambda dt: sync_taps(), 0)
+
+
 def lens_on():
-    return STATE["on"] and STATE["lens"] and STATE["power"] > 0.01
+    return not STATE.get("failed") and STATE["on"] and STATE["lens"] and STATE["power"] > 0.01
 
 
 def _name(src):
@@ -103,7 +111,10 @@ class Tap(object):
 
     def __init__(self, canvas, blur_rect=False):
         light_tex()
-        self.cb = Callback(self._grab, reset_context=True)
+        # 1.0.0.4.4 (kullanıcının telefonunda siyah ekran): reset_context KULLANILMAZ. Kivy 2.3.0 onu yaparken silinmeyi bekleyen
+        # gölgelendirici varsa (tema/cam değişince hep var) çizimin ortasında TypeError atar, her kare yarım kalır, ekran kararır.
+        # Dokunduğumuz tek GL durumu bağlı dokudur; _grab onu kendisi geri koyar.
+        self.cb = Callback(self._grab)
         canvas.add(self.cb)
         self.passes = _TEX["passes"]
         for p in self.passes:
@@ -119,11 +130,13 @@ class Tap(object):
     def _grab(self, instr):
         if not lens_on():
             return
-        from kivy.graphics.opengl import glBindTexture, glCopyTexSubImage2D, GL_TEXTURE_2D
+        from kivy.graphics.opengl import glBindTexture, glCopyTexSubImage2D, glGetIntegerv, GL_TEXTURE_2D, GL_TEXTURE_BINDING_2D
         cap = _TEX["cap"]
         W, H = _TEX["size"]
+        old = glGetIntegerv(GL_TEXTURE_BINDING_2D)[0]
         glBindTexture(GL_TEXTURE_2D, cap.id)
         glCopyTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, 0, 0, W, H)
+        glBindTexture(GL_TEXTURE_2D, old)
         for p in _TEX["passes"]:
             p.fbo.ask_update()
 

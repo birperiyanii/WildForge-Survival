@@ -528,9 +528,9 @@ def ui_k():
     küçültür; %100 üstü ekrana sığan en büyük boyutta kalır. Bütün ekranlar aynı değeri kullanır."""
     try:
         from kivy.app import App as _A
-        v = float(_A.get_running_app().settings.get("ui_scale", 1.0))
+        v = float(_A.get_running_app().settings.get("ui_scale", 0.9))
     except Exception:
-        v = 1.0
+        v = 0.9
     return max(0.6, min(1.0, v))
 
 

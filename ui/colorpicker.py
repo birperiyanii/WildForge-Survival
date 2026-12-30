@@ -2,8 +2,8 @@
 
 RenkSecici (gömülü modül, Karakter ekranında da kullanılır):
 - Sekmeler: Izgara | Spektrum | Kaydırıcı (etkin sekme yeşil çerçeveli).
-- Izgara: 18 sütun × 16 satır renk ızgarası (üst satır beyazdan siyaha gri, altında koyudan açığa tonlar);
-  seçili hücre köşe braketli çerçeveyle gösterilir.
+- Izgara: üst satır beyazdan siyaha gri, altında koyudan açığa tonlar. 1.0.0.4.4 (kullanıcı: "renk paleti çok sıkışık"):
+  kutular büyük ve aralıklı (GRID: Karakter ekranında 12 × 6, tek pencerede 9 × 9); ara tonlar Spektrum sekmesinde.
 - Spektrum: doygunluk/parlaklık karesi + dikey ton şeridi; karede beyaz-siyah halka, şeritte yatay tutamaç.
 - Kaydırıcı: Kırmızı / Yeşil / Mavi kaydırıcıları ve sayı kutuları (K, Y, M), altında HEX kutusu (#4080FF).
 - Sağda renk önizleme kutusu (şeffaflık dama deseniyle görünür, yanında opaklık şeridi), elmas süslemeli ayraç,
@@ -30,6 +30,7 @@ from kivy.uix.textinput import TextInput
 from kivy.uix.widget import Widget
 
 from .sprites import ui_path
+from .v1043_glass import _RECT as Flat            # köşesi yumuşatılmayan düz dikdörtgen (dama, renk geçişi)
 from .uicolors import tc
 
 CREAM = (0xFF / 255., 0xF6 / 255., 0xE0 / 255., 1)
@@ -42,7 +43,7 @@ GREEN = (0x84 / 255., 0xC9 / 255., 0x3B / 255., 1)
 GOLD = (0xF5 / 255., 0xD0 / 255., 0x56 / 255., 1)
 PARCH = (0xEE / 255., 0xD3 / 255., 0xA3 / 255., 1)
 
-GRID_COLS, GRID_ROWS = 18, 16
+GRID = {"wide": (12, 6), "tall": (9, 9)}          # düzen -> (sütun, satır)
 SAVED_MAX = 11                                    # 3 × 4 yuva, sonuncusu "+"
 DEFAULT_SAVED = ("#000000", "#FFFFFF", "#9B3FD0", "#F06BC8", "#4B22B8", "#D8C4F4", "#F5B41E", "#F4A090",
                  "#E8282A", "#F25A55", "#2553E8")
@@ -67,14 +68,15 @@ def from_hex(h):
     return tuple(v) if len(v) == 4 else tuple(v) + (1.0,)
 
 
-def grid_color(col, row):
+def grid_color(col, row, layout="wide"):
     """Izgara hücresi rengi (0..1). Üst satır: beyazdan siyaha gri; diğerleri: ton sütunu, koyudan açığa."""
+    cols, rows = GRID[layout]
     if row == 0:
-        v = 1.0 - col / float(GRID_COLS - 1)
+        v = 1.0 - col / float(cols - 1)
         return (v, v, v)
-    hue = (0.56 + col / float(GRID_COLS)) % 1.0
-    li = 0.1 + (row - 1) * (0.84 / (GRID_ROWS - 2))
-    sat = 0.95 if 0.18 < li < 0.82 else 0.75
+    hue = (col / float(cols)) % 1.0
+    li = 0.16 + (row - 1) * (0.68 / (rows - 2))
+    sat = 0.9 if 0.2 < li < 0.8 else 0.72
     return colorsys.hls_to_rgb(hue, li, sat)
 
 
@@ -99,14 +101,14 @@ def _checker(canvas, x, y, w, h, n=6):
     s = max(2.0, h / float(n))
     with canvas:
         Color(0.86, 0.86, 0.86, 1)
-        Rectangle(pos=(x, y), size=(w, h))
+        Flat(pos=(x, y), size=(w, h))
         Color(0.62, 0.62, 0.62, 1)
         j = 0
         yy = y
         while yy < y + h - 0.5:
             xx = x + (s if j % 2 else 0)
             while xx < x + w - 0.5:
-                Rectangle(pos=(xx, yy), size=(min(s, x + w - xx), min(s, y + h - yy)))
+                Flat(pos=(xx, yy), size=(min(s, x + w - xx), min(s, y + h - yy)))
                 xx += 2 * s
             yy += s
             j += 1
@@ -179,42 +181,51 @@ class _Area(Widget):
         pass
 
 
+def swatch_box(x, y, w, h, sel=False):
+    """Tek renk kutusu (rengi çağıran seçer): cam temada yumuşak köşeli. sel: kutunun dışında altın çerçeve."""
+    from kivy.graphics import RoundedRectangle
+    from .v1043_glass import is_glass
+    r = min(w, h) * 0.3 if is_glass() else 0
+    RoundedRectangle(pos=(x, y), size=(w, h), radius=[r] * 4, segments=6)
+    if sel:
+        g = max(1.5, min(w, h) * 0.09)
+        for c, d, lw in (((0, 0, 0, 0.85), g, max(2.0, g * 1.1)), (GOLD, g, max(1.2, g * 0.7))):
+            Color(*c)
+            if r:
+                Line(rounded_rectangle=(x - d, y - d, w + 2 * d, h + 2 * d, r + d, 8), width=lw)
+            else:
+                Line(rectangle=(x - d, y - d, w + 2 * d, h + 2 * d), width=lw)
+
+
 class GridArea(_Area):
+    GAP = 0.16                                         # kutular arası boşluk / kutu boyu
+
     def pick(self, x, y, first):
-        c = int((x - self.x) / max(1.0, self.width) * GRID_COLS)
-        r = int((self.y + self.height - y) / max(1.0, self.height) * GRID_ROWS)
-        c, r = max(0, min(GRID_COLS - 1, c)), max(0, min(GRID_ROWS - 1, r))
+        cols, rows = GRID[self.picker.layout]
+        c = int((x - self.x) / max(1.0, self.width) * cols)
+        r = int((self.y + self.height - y) / max(1.0, self.height) * rows)
+        c, r = max(0, min(cols - 1, c)), max(0, min(rows - 1, r))
         self.picker.grid_sel = (c, r)
-        self.picker.set_rgb(grid_color(c, r), source="grid")
+        self.picker.set_rgb(grid_color(c, r, self.picker.layout), source="grid")
 
     def redraw(self, *a):
         self.canvas.clear()
         if self.width < 4:
             return
-        cw, ch = self.width / GRID_COLS, self.height / GRID_ROWS
+        cols, rows = GRID[self.picker.layout]
+        cw, ch = self.width / cols, self.height / rows
+        g = min(cw, ch) * self.GAP
+        sel = self.picker.grid_sel
         with self.canvas:
-            Color(*tc(DARK))
-            Rectangle(pos=(self.x - 2, self.y - 2), size=(self.width + 4, self.height + 4))
-            for r in range(GRID_ROWS):
-                for c in range(GRID_COLS):
-                    Color(*grid_color(c, r))
-                    Rectangle(pos=(self.x + c * cw, self.y + self.height - (r + 1) * ch), size=(cw + 0.6, ch + 0.6))
-            sel = self.picker.grid_sel
-            if sel is not None:                       # köşe braketli seçim çerçevesi
-                x0, y0 = self.x + sel[0] * cw, self.y + self.height - (sel[1] + 1) * ch
-                pad = max(2.0, cw * 0.18)
-                x0, y0, w, h = x0 - pad, y0 - pad, cw + 2 * pad, ch + 2 * pad
-                L = w * 0.36
-                Color(*tc(DARK))
-                Line(rectangle=(x0, y0, w, h), width=2.6)
-                Color(*GOLD)
-                for (ax, ay, bx, by, cx, cy) in ((x0, y0 + L, x0, y0, x0 + L, y0),
-                                                 (x0 + w - L, y0, x0 + w, y0, x0 + w, y0 + L),
-                                                 (x0 + w, y0 + h - L, x0 + w, y0 + h, x0 + w - L, y0 + h),
-                                                 (x0 + L, y0 + h, x0, y0 + h, x0, y0 + h - L)):
-                    Line(points=(ax, ay, bx, by, cx, cy), width=2.0)
-                Color(0.3, 0.55, 1, 1)
-                Line(rectangle=(x0 + pad * 0.5, y0 + pad * 0.5, w - pad, h - pad), width=1.0)
+            for r in range(rows):
+                for c in range(cols):
+                    if (c, r) != sel:
+                        Color(*grid_color(c, r, self.picker.layout))
+                        swatch_box(self.x + c * cw + g / 2, self.y + self.height - (r + 1) * ch + g / 2, cw - g, ch - g)
+            if sel is not None:
+                c, r = sel
+                Color(*grid_color(c, r, self.picker.layout))
+                swatch_box(self.x + c * cw + g / 2, self.y + self.height - (r + 1) * ch + g / 2, cw - g, ch - g, True)
 
 
 class SpectrumArea(_Area):
@@ -328,7 +339,7 @@ class GradientBar(_Area):
         n = 24
         with self.canvas:
             Color(*tc(DARK))
-            Rectangle(pos=(bx - 1.5, by - 1.5), size=(bw + 3, bh + 3))
+            Flat(pos=(bx - 1.5, by - 1.5), size=(bw + 3, bh + 3))
             if self.kind == "a":
                 _checker(self.canvas, bx, by, bw, bh, n=3)
             for i in range(n):
@@ -339,7 +350,7 @@ class GradientBar(_Area):
                     c = list(p.rgb)
                     c["rgb".index(self.kind)] = f
                     Color(c[0], c[1], c[2], 1)
-                Rectangle(pos=(bx + i * bw / n, by), size=(bw / n + 0.8, bh))
+                Flat(pos=(bx + i * bw / n, by), size=(bw / n + 0.8, bh))
             hx = self.x + self.height / 2.0 + self.value() * (self.width - self.height)
             r = self.height * 0.42
             Color(*tc(DARK))
@@ -357,27 +368,29 @@ class SliderArea(FloatLayout):
         super().__init__(**kw)
         self.picker = picker
         self.rows = []
+        wide = picker.layout == "wide"
+        rh = self.rh = 0.2 if wide else 0.12
         names = (("r", "Kırmızı", "K"), ("g", "Yeşil", "Y"), ("b", "Mavi", "M"))
         for i, (k, nm, sh) in enumerate(names):
-            top = 1 - 0.06 - i * 0.2
-            lb = Label(text=nm, bold=True, color=ink(INK), halign="left", valign="middle", size_hint=(0.26, 0.11),
+            top = 1 - (0 if wide else 0.06) - i * (0.27 if wide else 0.2)
+            lb = Label(text=nm, bold=True, color=ink(INK), halign="left", valign="middle", size_hint=(0.2, rh),
                        pos_hint={"x": 0.0, "top": top})
             lb.bind(size=lambda w, s: setattr(w, "text_size", s))
             self.add_widget(lb)
-            bar = GradientBar(picker, k, size_hint=(0.45, 0.11), pos_hint={"x": 0.26, "top": top})
+            bar = GradientBar(picker, k, size_hint=(0.5, rh), pos_hint={"x": 0.2, "top": top})
             self.add_widget(bar)
-            hd = Label(text=sh, bold=True, color=ink(INK), size_hint=(0.07, 0.11), pos_hint={"x": 0.72, "top": top})
+            hd = Label(text=sh, bold=True, color=ink(INK), size_hint=(0.07, rh), pos_hint={"x": 0.72, "top": top})
             self.add_widget(hd)
-            ti = self._num(size_hint=(0.2, 0.11), pos_hint={"x": 0.8, "top": top})
+            ti = self._num(size_hint=(0.2, rh), pos_hint={"x": 0.8, "top": top})
             ti.bind(size=self._pad, on_text_validate=lambda w, kk=k: self._num_set(kk, w),
                     focus=lambda w, f, kk=k: (not f) and self._num_set(kk, w))
             self.add_widget(ti)
             self.rows.append((k, bar, ti, lb, hd))
-        self.hex_lbl = lb = Label(text="HEX", bold=True, color=ink(INK), halign="left", valign="middle", size_hint=(0.2, 0.12),
-                   pos_hint={"x": 0.0, "top": 0.33})
+        self.hex_lbl = lb = Label(text="HEX", bold=True, color=ink(INK), halign="left", valign="middle", size_hint=(0.2, rh),
+                   pos_hint={"x": 0.0, "top": rh if wide else 0.33})
         lb.bind(size=lambda w, s: setattr(w, "text_size", s))
         self.add_widget(lb)
-        self.hex_in = self._num(size_hint=(0.44, 0.12), pos_hint={"x": 0.2, "top": 0.33}, numeric=False)
+        self.hex_in = self._num(size_hint=(0.44, rh), pos_hint={"x": 0.2, "top": rh if wide else 0.33}, numeric=False)
         self.hex_in.bind(size=self._pad, on_text_validate=lambda w: self._hex_set(w),
                          focus=lambda w, f: (not f) and self._hex_set(w))
         self.add_widget(self.hex_in)
@@ -391,14 +404,14 @@ class SliderArea(FloatLayout):
         return ti
 
     def _fs(self, *a):
-        fs = max(dp(9), min(self.height * 0.05, dp(17)))
-        bfs = max(dp(9), min(fs, self.height * 0.11 * 0.62))      # kutu yazısı kutunun içine sığar
+        fs = max(dp(9), min(self.height * self.rh * 0.45, dp(17)))
+        bfs = max(dp(9), min(fs, self.height * self.rh * 0.62))      # kutu yazısı kutunun içine sığar
         for k, bar, ti, lb, hd in self.rows:
             lb.font_size = fs
             hd.font_size = fs * 0.9
             ti.font_size = bfs
             self._pad(ti)
-        self.hex_in.font_size = max(dp(9), min(fs, self.height * 0.12 * 0.62))
+        self.hex_in.font_size = max(dp(9), min(fs, self.height * self.rh * 0.62))
         self.hex_lbl.font_size = fs
         self._pad(self.hex_in)
 
@@ -457,12 +470,12 @@ class PreviewBox(Widget):
         _checker(self.canvas, ix, iy, iw, ih)
         with self.canvas:
             Color(p.rgb[0], p.rgb[1], p.rgb[2], p.alpha)
-            Rectangle(pos=(ix, iy), size=(iw, ih))
+            Flat(pos=(ix, iy), size=(iw, ih))
             sx = ix + iw + 4                          # opaklık şeridi
             Color(*tc((0.35, 0.22, 0.12, 1)))
-            Rectangle(pos=(sx, iy), size=(sw, ih))
+            Flat(pos=(sx, iy), size=(sw, ih))
             Color(0.85, 0.9, 1, 1)
-            Rectangle(pos=(sx + 1, iy + ih * (1 - p.alpha)), size=(sw - 2, ih * p.alpha))
+            Flat(pos=(sx + 1, iy + ih * (1 - p.alpha)), size=(sw - 2, ih * p.alpha))
 
 
 class SwatchGrid(Widget):
@@ -551,21 +564,25 @@ class SwatchGrid(Widget):
 
 
 class OpacityRow(FloatLayout):
-    def __init__(self, picker, **kw):
+    """stacked: yazı ve yüzde üstte, çubuk altta tam genişlikte (Karakter ekranının sağ sütunu)."""
+
+    def __init__(self, picker, stacked=False, **kw):
         super().__init__(**kw)
+        self.stacked = stacked
         self.lbl = Label(text="OPAKLIK", bold=True, color=ink(INK), halign="left", valign="middle",
-                         size_hint=(0.2, 1), pos_hint={"x": 0, "y": 0})
+                         size_hint=(0.6, 0.42) if stacked else (0.2, 1), pos_hint={"x": 0, "top": 1})
         self.lbl.bind(size=lambda w, s: setattr(w, "text_size", s))
-        self.bar = GradientBar(picker, "a", size_hint=(0.62, 0.8), pos_hint={"x": 0.2, "center_y": 0.5})
+        self.bar = GradientBar(picker, "a", size_hint=(1, 0.56) if stacked else (0.62, 0.8),
+                               pos_hint={"x": 0, "y": 0} if stacked else {"x": 0.2, "center_y": 0.5})
         self.pct = Label(text="100%", bold=True, color=ink(INK), halign="right", valign="middle",
-                         size_hint=(0.16, 1), pos_hint={"right": 1, "y": 0})
+                         size_hint=(0.4, 0.42) if stacked else (0.16, 1), pos_hint={"right": 1, "top": 1})
         self.pct.bind(size=lambda w, s: setattr(w, "text_size", s))
         for w in (self.lbl, self.bar, self.pct):
             self.add_widget(w)
         self.bind(size=self._fs)
 
     def _fs(self, *a):
-        fs = max(dp(10), min(self.height * 0.34, dp(17)))
+        fs = max(dp(9), min(self.height * (0.27 if self.stacked else 0.34), dp(17)))
         self.lbl.font_size = self.pct.font_size = fs
 
 
@@ -629,32 +646,34 @@ class RenkSecici(FloatLayout):
             self._parch = BorderImage(source=ui_path("ui_parchment"), border=(16, 16, 16, 16))
         self.body.bind(pos=self._lay_body, size=self._lay_body)
         self.add_widget(self.body)
-        # sol seçim alanı, sağ önizleme + kayıtlı renkler, alt opaklık (gövdeye göre oranlar)
-        op_h = 0.15 if layout == "wide" else 0.12
-        left_y = op_h + 0.06
-        left_h = body_top - left_y - 0.05
-        lw = 0.6 if layout == "wide" else 0.585
-        geo = {"x": 0.04, "y": left_y}
+        # sol: seçim alanı (gövdenin bütün boyu); sağ: önizleme, kayıtlı renkler, opaklık (gövdeye göre oranlar)
+        wide = layout == "wide"
+        m = 0.045 if wide else 0.035
+        op_h = 0 if wide else 0.12
+        left_y = m + op_h + (0.01 if op_h else 0)
+        left_h = body_top - left_y - m
+        lw = 0.62 if wide else 0.6
+        geo = {"x": 0.025, "y": left_y}
         self.areas = {
             "grid": GridArea(self, size_hint=(lw, left_h), pos_hint=dict(geo)),
             "spectrum": SpectrumArea(self, size_hint=(lw, left_h), pos_hint=dict(geo)),
             "sliders": SliderArea(self, size_hint=(lw, left_h), pos_hint=dict(geo)),
         }
-        rx = 0.04 + lw + 0.035
-        rw = 1 - rx - 0.035
-        prev_h = left_h * (0.28 if layout == "wide" else 0.26)
+        rx = 0.025 + lw + 0.03
+        rw = 1 - rx - 0.025
+        prev_h = left_h * (0.2 if wide else 0.22)
         self.preview = PreviewBox(self, size_hint=(rw, prev_h), pos_hint={"x": rx, "top": left_y + left_h})
         self.add_widget(self.preview)
-        orn_h = left_h * 0.07
-        self.add_widget(Ornament(size_hint=(rw, orn_h),
-                                 pos_hint={"x": rx, "top": left_y + left_h - prev_h - left_h * 0.04}))
-        sw_top = left_y + left_h - prev_h - left_h * 0.13
-        cr = (6, 2) if layout == "wide" else (3, 4)       # Set B: 2 satır; Set A: 3 × 4
-        self.swatches = SwatchGrid(self, cols=cr[0], rows=cr[1], size_hint=(rw, sw_top - left_y),
-                                   pos_hint={"x": rx, "y": left_y})
+        op_in = left_h * 0.32 if wide else 0
+        sw_top = left_y + left_h - prev_h - left_h * 0.03
+        cr = (6, 2) if wide else (3, 4)       # Set B: 2 satır; Set A: 3 × 4
+        self.swatches = SwatchGrid(self, cols=cr[0], rows=cr[1], size_hint=(rw, sw_top - left_y - op_in),
+                                   pos_hint={"x": rx, "y": left_y + op_in})
         self.add_widget(self.swatches)
-        self.add_widget(Ornament(size_hint=(0.92, 0.03), pos_hint={"x": 0.04, "y": op_h + 0.015}))
-        self.opacity_row = OpacityRow(self, size_hint=(0.92, op_h), pos_hint={"x": 0.04, "y": 0.02})
+        if wide:
+            self.opacity_row = OpacityRow(self, stacked=True, size_hint=(rw, op_in), pos_hint={"x": rx, "y": left_y})
+        else:
+            self.opacity_row = OpacityRow(self, size_hint=(0.95, op_h), pos_hint={"x": 0.025, "y": m * 0.6})
         self.add_widget(self.opacity_row)
         self.show_tab("grid")
         self._match_grid()
@@ -717,9 +736,10 @@ class RenkSecici(FloatLayout):
     def _match_grid(self):
         h = to_hex(self.rgb)
         self.grid_sel = None
-        for r in range(GRID_ROWS):
-            for c in range(GRID_COLS):
-                if to_hex(grid_color(c, r)) == h:
+        cols, rows = GRID[self.layout]
+        for r in range(rows):
+            for c in range(cols):
+                if to_hex(grid_color(c, r, self.layout)) == h:
                     self.grid_sel = (c, r)
                     return
 

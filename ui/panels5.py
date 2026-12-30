@@ -180,17 +180,14 @@ class Swatches(Widget):
         n = len(self.colors)
         look = self.panel.game.look
         cur = None if look.get(self.key + "_rgb") else look[self.key] % n      # özel renk: hazır ton seçili değil
+        from .colorpicker import swatch_box
         bw = self.width / n
+        s = min(bw * 0.78, self.height * 0.84)            # 1.0.0.4.4: kutular kare ve aralıklı
         self.canvas.clear()
         with self.canvas:
-            Color(*tc((0x2B / 255., 0x14 / 255., 0x08 / 255., 1)))
-            Rectangle(pos=self.pos, size=self.size)
             for i, c in enumerate(self.colors):
                 Color(*_rgba(c))
-                Rectangle(pos=(self.x + i * bw + 1.5, self.y + 2), size=(bw - 3, self.height - 4))
-            if cur is not None:
-                Color(*GOLD)
-                Line(rectangle=(self.x + cur * bw + 0.5, self.y + 0.5, bw - 1, self.height - 1), width=1.8)
+                swatch_box(self.x + (i + 0.5) * bw - s / 2, self.y + (self.height - s) / 2.0, s, s, i == cur)
 
     def on_touch_down(self, t):
         if self.collide_point(*t.pos):
@@ -445,29 +442,30 @@ class CharacterPanel(ModalView):
             if ckey:
                 self.row_bg[ckey] = bg
             ws.append(self._mk(Image(source=ui_path("ui_ic_" + icon), allow_stretch=True), 652, y + 4, 22, 22))
-            ws.append(self._mk(self._lbl(label, 15.5, CREAM), 680, y, 170, h))
+            ws.append(self._fit1(self._mk(self._lbl(label, 15.5, CREAM), 680, y, 150, h), 15.5))
             vkey = key if opts is not None else ckey
-            b1 = self._mk(IB("", "<", kind="wood"), 852, y + 2, 24, h - 4)
+            b1 = self._mk(IB("", "<", kind="wood"), 834, y + 2, 24, h - 4)
             vb = self._mk(ValueBox(self, vkey, text="", bold=True, font_size=14.5 * k, color=ink(INK),
-                                   halign="center", valign="middle", shorten=True), 878, y + 2, 148, h - 4)
+                                   halign="center", valign="middle", shorten=True), 860, y + 2, 122, h - 4)
+            self._fit1(vb, 14.5)
             vb.bind(size=lambda w, s_: setattr(w, "text_size", s_))
             _skin(vb, "ui_parch_inset", 6)
-            b2 = self._mk(IB("", ">", kind="wood"), 1028, y + 2, 24, h - 4)
+            b2 = self._mk(IB("", ">", kind="wood"), 984, y + 2, 24, h - 4)
             b1.bind(on_release=lambda w, kk=vkey, ck=ckey: self.step(kk, -1, ck))
             b2.bind(on_release=lambda w, kk=vkey, ck=ckey: self.step(kk, 1, ck))
             ws += [b1, vb, b2]
             self.vals[vkey] = vb
             self.btn_ids[vkey] = (b1, b2)
             if ckey:
-                sw_w = 150 if key != "eye_t" else 124
-                self.swatch[ckey] = self._mk(Swatches(self, ckey, colors), 1058, y + 6, sw_w, h - 8)
+                sw_w = 200 if key != "eye_t" else 172
+                self.swatch[ckey] = self._mk(Swatches(self, ckey, colors), 1012, y, sw_w, h)
                 ws.append(self.swatch[ckey])
                 if key == "eye_t":
                     ws.append(self._mk(Image(source=ui_path("ui_ic_eye"), allow_stretch=True), 1186, y + 4, 24, 22))
         # ---------------------------------------------------- gömülü Renkler seçicisi
-        self.target_lbl = self.place(self._lbl("", 14, GOLD), 548, 356, 420, 22)
+        self.target_lbl = self.place(self._lbl("", 14, GOLD), 548, 328, 420, 22)
         self.picker = self.place(RenkSecici(color=(1, 1, 1, 1), on_change=self._picked, layout="wide",
-                                            app=getattr(screen, "app", None)), 548, 378, 666, 226)
+                                            app=getattr(screen, "app", None)), 548, 351, 666, 256)
         # ---------------------------------------------------- alt: başlangıç eşyası
         line = self.place(Widget(), 546, 612, 664, 2)
         with line.canvas:
@@ -506,6 +504,17 @@ class CharacterPanel(ModalView):
         self._mk(w, x, y, ww, hh)
         self.root_fl.add_widget(w)
         return w
+
+    def _fit1(self, l, fs):
+        """Tek satırlık yazı kutusuna sığmıyorsa küçülür (satıra kaymaz, yandaki düğmeye taşmaz)."""
+        def fit(*a):
+            from kivy.core.text import Label as CL
+            c = CL(text=l.text, font_size=fs * self.k, bold=True, font_name=l.font_name)
+            c.refresh()
+            l.font_size = fs * self.k * min(1.0, max(0.62, (l.width - 6 * self.k) / max(1.0, c.texture.width)))
+        l.bind(text=fit, size=fit)
+        fit()
+        return l
 
     def _lbl(self, text, fs, color, halign="left"):
         l = Label(text=text, markup=True, bold=True, font_size=fs * self.k, color=color, halign=halign,

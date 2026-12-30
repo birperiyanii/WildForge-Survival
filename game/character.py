@@ -19,6 +19,8 @@ BEARD_NAMES = {"none": "Yok", "stubble": "Hafif Kirli", "short": "Kısa Sakal", 
 EYE_TYPES = ("curious", "calm", "sharp", "happy")
 EYE_TYPE_NAMES = {"curious": "Meraklı", "calm": "Sakin", "sharp": "Keskin", "happy": "Neşeli"}
 PANTS_STYLES = ("trousers", "shorts")
+TUCK = ("skirt", "long_skirt", "leggings", "baggy", "rolled")
+LONG_TOPS = ("dress", "coat", "overalls", "sash")
 BARE_LEGS = ("shorts", "skirt", "long_skirt", "rolled")
 PANTS_NAMES = {"trousers": "Gezgin Pantolonu", "shorts": "Şort"}
 POSES = ("ready", "relaxed", "lively")
@@ -125,6 +127,8 @@ def player_layers(look, d, f, colors):
         layers.insert(0, ("pc_acc_cape_%s" % d, None))
     layers.append(("pc_shirt_%s_%s_%d" % (look["shirt"], d, f), look_color(look, "shirt_c", CLOTH)))
     layers.append(("pc_x_shirt_%s_%s_%d" % (look["shirt"], d, f), None))
+    if pt in TUCK and look["shirt"] not in LONG_TOPS:          # üst, yeni altların içine girer: etek ve şalvar bütün görünür
+        layers += [("pc_pants_%s_%s_%d" % (pt, d, f), pants_c), ("pc_x_pants_%s_%s_%d" % (pt, d, f), None)]
     layers.append(("pc_eyew_%s" % d, None))
     layers.append(("pc_eye_%s" % d, look_color(look, "eyes", EYE)))
     if fem:

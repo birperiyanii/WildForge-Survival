@@ -628,6 +628,8 @@ class GameScreen(Screen):
             self.apply_layout(self.layout)             # v1.0.0.3.8: moda göre (Yaratıcı) göstergeler hemen güncellenir
 
     def on_enter(self, *a):
+        from ui.v1044_menu import release                 # 1.0.0.4.4: giriş panoraması oyunda bellekte durmaz
+        release()
         Window.bind(on_key_down=self._kdown, on_key_up=self._kup, mouse_pos=self._mouse_motion)
         self.apply_settings()
         self._ev = Clock.schedule_interval(self.tick, self.tick_interval())
@@ -1844,7 +1846,7 @@ class GameScreen(Screen):
 DEFAULT_SETTINGS = {"texture_pack": "yenitarz", "button_mode": "single", "ui_theme37": "liquid", "ui_mode37": "klasik", "ui_glass": "off", "glass_power": 0.7, "glass_on": True, "glass_blur": 0.6, "blur_on": True, "ui_glass_lq": "on", "bar_style": 3, "cond_min": False, "ui_sounds": True, "look_v1036": False, "volume": 0.6, "sound_on": True, "sfx_combat": True, "quality": "medium", "brightness": 1.0,
                     "fov": 1.0, "show_fps": False, "show_coords": True, "event_msgs": True, "left_handed": False, "button_scale": 1.0,
                     "layout": None, "player_name": "", "big_buttons": False, "hud_hidden": [],
-                    "ui_scale": 0.9, "text_scale": 1.0,       # 1.0.0.4.4 (kullanıcı): arayüz boyutu varsayılanı %90
+                    "menu_scene": "random", "ui_scale": 0.9, "text_scale": 1.0,       # 1.0.0.4.4 (kullanıcı): arayüz boyutu varsayılanı %90
                     # v0.5.1
                     "stat_mode": "icons", "fps_limit": 60, "chunk_radius": 2, "input_mode": "touch",
                     "touch_style": "normal", "split_use": False, "split_dodge": False, "show_build": True,

@@ -61,7 +61,6 @@ def icon_in(widget, icon):
 
 
 # ---------------------------------------------------------------------- arka plan
-SCENE = [os.environ.get("WF_MENU", "")]
 
 
 class MenuBackground(Widget):
@@ -73,33 +72,20 @@ class MenuBackground(Widget):
         self.shade = shade
         self.t = 0
         self.bind(pos=self._draw, size=self._draw)
-        self._ev = Clock.schedule_interval(self._anim, 0.25)
+        self._ev = Clock.schedule_interval(self._anim, 1 / 30.0)
 
     def _anim(self, dt):
-        self.t += 1
+        self._n = getattr(self, "_n", 0) + 1
+        self.t = self._n // 8
         if self.parent and self.get_root_window():
             self._draw()
 
-    def _scene(self):
-        """1.0.0.4.4: tek parça piksel sahne; ekranı taşmadan kaplar, kenarları kırpılır."""
-        from kivy.core.image import Image as _Img
-        t = self.__dict__.get("_sc44")
-        if t is None:
-            t = self._sc44 = _Img(SCENE[0], mipmap=False).texture
-            t.mag_filter = "nearest"
-            t.min_filter = "linear"
-        k = max(self.width / float(t.width), self.height / float(t.height))
-        w, h = t.width * k, t.height * k
-        self.canvas.clear()
-        with self.canvas:
-            Color(1, 1, 1, 1)
-            Rectangle(texture=t, pos=(self.x + (self.width - w) / 2.0, self.y), size=(w, h))
-            Color(0.02, 0.04, 0.03, self.shade * .6)
-            Rectangle(pos=self.pos, size=self.size)
-
     def _draw(self, *a):
-        if SCENE[0]:
-            return self._scene()
+        if self.width < 10 or not self.get_root_window():
+            return
+        from ui.v1044_menu import frame                       # 1.0.0.4.4: hareketli panorama
+        if frame(self):
+            return
         from ui.sprites import _load_tiles
         from kivy.graphics.texture import Texture
         if not hasattr(self, "_grass"):
@@ -1296,6 +1282,8 @@ class OptionsPanel(SidePanel):
                              "grid4"))
         elif key == "look":
             self._appearance(add)                          # v1.0.0.2 birleşik mod + arayüz teması + doku
+            from ui.v1044_menu import picker               # 1.0.0.4.4 giriş ekranının panoraması
+            picker(self, add)
         elif key == "kbm":
             self._keybinds(add)
         else:

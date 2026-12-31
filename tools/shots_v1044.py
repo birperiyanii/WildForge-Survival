@@ -1386,25 +1386,39 @@ def _takilma(s):
 
 @scene("giris")
 def _giris(s):
-    """Ana menü, dört arka plan örneğiyle."""
-    from ui import frontend as F
+    """Ana menü, on panoramayla; Ayarlar'daki seçim (gerçek dokunuşla)."""
+    from ui import v1044_menu as V
     s.set_setting("ui_theme37", os.environ.get("WF_THEMES", "liquid"))
     s.set_setting("ui_scale", 0.9)
     s.store.list = lambda: [{"id": "x"}]
+    b = lambda w: bas_birak(*w.to_window(w.x + w.width / 2, w.y + w.height / 2))
+    only = os.environ.get("WF_SC", "").split(",") if os.environ.get("WF_SC") else V.available()
 
     def koy(i):
-        F.SCENE[0] = os.path.expanduser("~/w/menu/menu44_%d.png" % i)
-        s.goto("enter")
-        for sc in s.sm.screens:
-            for w in sc.walk():
-                if isinstance(w, F.MenuBackground):
-                    w.__dict__.pop("_sc44", None)
-                    w._draw()
+        s.set_setting("menu_scene", i)
         s.goto("menu")
         s.sm.get_screen("menu").on_pre_enter()
-    for i in (1, 2, 3, 4):
-        yield (None, lambda i=i: koy(i), 3.0 if i > 1 else 5.0)
-        yield ("gi_%d" % i, lambda: None, .3)
+    for n, i in enumerate(only):
+        yield (None, lambda i=i: koy(i), 1.6 if n else 4.0)
+        yield ("gi_%s" % i, lambda: None, .3)
+    st = {}
+
+    def ac():
+        from ui.frontend import OptionsPanel
+        st["p"] = OptionsPanel(s)
+        st["p"].open()
+        st["p"].show("look")
+    yield (None, ac, 2.0)
+
+    def kay():
+        sv = st["p"].menu_tiles["gol"].parent
+        while sv is not None and type(sv).__name__ != "ScrollView":
+            sv = sv.parent
+        sv.scroll_to(st["p"].menu_tiles["volkan"], animate=False)
+    yield (None, kay, 1.0)
+    yield ("gi_ayar", lambda: None, .3)
+    yield (None, lambda: b(st["p"].menu_tiles["deniz"]), 1.5)
+    yield ("gi_ayar2", lambda: print("SECIM", s.settings["menu_scene"], V._NOW[0].id, flush=True), .3)
 
 
 

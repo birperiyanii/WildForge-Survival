@@ -62,6 +62,20 @@ class Corpse(unittest.TestCase):
         self.assertIn(["iron_sword", 1, 77, {"md": 200}], g.inventory.slots)
         self.assertEqual((C.rows(g), [m for m in g.map_markers if m["kind"] == "corpse"]), ([], []))
 
+    def test_ash_curse(self):
+        """Kül Laneti: lanetli eşya yok olur, cesede girmez; öbürleri cesettedir."""
+        from game.v1043.enchant import ench_of
+        g = self.g
+        g.inventory.slots[2] = ["iron_axe", 1, 60, {"ench": {"ash_curse": 1}}]
+        g.equipment["chest"] = ["iron_chest", 1, 40, {"ench": {"ash_curse": 1}}]
+        self.assertTrue(ench_of(g.inventory.slots[2]).get("ash_curse"))
+        die(g)
+        ids = [i[0] if isinstance(i, (list, tuple)) else i["item"][0] for i in C.rows(g)[0]["items"]]
+        self.assertEqual(len(ids), 3, ids)
+        self.assertFalse([i for i in ids if i in ("iron_axe", "iron_chest")])
+        self.assertIsNone(g.equipment.get("chest"))
+        self.assertIn("Kül Laneti 2 eşyanı", g.corpse_note)
+
     def test_full_bag_and_far(self):
         g = self.g
         x, y = g.player.x, g.player.y

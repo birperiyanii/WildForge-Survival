@@ -70,8 +70,10 @@ class AccessPanel(ModalView):
     """Dünyaya giriş: Açık, Şifreli ya da Davetli (tek kullanımlık kod)."""
 
     def __init__(self, sess, on_done=None, **kw):
+        from ui.v1044_zoom import enter
         super().__init__(size_hint=(0.6, 0.86), auto_dismiss=True, background=ui_path("ui_panel_wood"),
                          border=PANEL_BORDER, background_color=(1, 1, 1, 1), overlay_color=(0, 0, 0, 0.45), **kw)
+        enter(self)                                        # 1.0.0.4.4 Pencere içi boyutu
         self.s, self.on_done = sess, on_done
         self.tab = sess.access_mode()
         root = BoxLayout(orientation="vertical", padding=(dp(22), dp(14)), spacing=dp(8))
@@ -364,8 +366,11 @@ class AdminLogin(ModalView):
 
     def __init__(self, screen, **kw):
         from ui.frontend import wood_input
+        from ui.v1044_zoom import enter, pre
+        pre()
         super().__init__(size_hint=(0.56, None), height=dp(290), auto_dismiss=True, background=ui_path("ui_panel_wood"),
                          border=PANEL_BORDER, background_color=(1, 1, 1, 1), overlay_color=(0, 0, 0, 0.45), **kw)
+        enter(self)                                        # 1.0.0.4.4 Pencere içi boyutu
         self.screen, self.a = screen, screen.session.admin
         root = BoxLayout(orientation="vertical", padding=(dp(22), dp(14)), spacing=dp(8))
         root.add_widget(title("Sunucu", 20))
@@ -406,8 +411,10 @@ class ServerOptions(ModalView):
 
     def __init__(self, host, **kw):
         from ui.panels6 import option_rows
+        from ui.v1044_zoom import enter
         super().__init__(size_hint=(0.86, 0.94), auto_dismiss=True, background=ui_path("ui_panel_wood"),
                          border=PANEL_BORDER, background_color=(1, 1, 1, 1), overlay_color=(0, 0, 0, 0.45), **kw)
+        enter(self)                                        # 1.0.0.4.4 Pencere içi boyutu
         self.host = host
         self.values = host.options()
         self.first = dict(self.values)

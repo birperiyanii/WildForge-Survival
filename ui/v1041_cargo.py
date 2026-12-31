@@ -6,6 +6,7 @@ Yükle, yakında vagon/platform varsa aktarma, platformda Kat Seç. Kat penceres
 from game.v1041.cargo import PLATFORM, SLOTS, load_frac
 from .pause import RefPanel, Box, PButton, text_label, GOLD
 from .v1037_vehicles import VehiclePanel
+from .v1044_zoom import based
 
 SOFT = (0.93, 0.82, 0.62, 1)
 
@@ -13,6 +14,7 @@ SOFT = (0.93, 0.82, 0.62, 1)
 class CargoPanel(VehiclePanel):
     BTN_W = 132
 
+    @based
     def __init__(self, screen, obj, **kw):
         self.cargo = obj
         from game.items import ITEMS
@@ -27,6 +29,7 @@ class CargoPanel(VehiclePanel):
             ev = Clock.schedule_interval(lambda dt: self.refresh(), 0.4)
             self.bind(on_dismiss=lambda *a: ev.cancel())
 
+    @based
     def _fit(self, *a):
         super()._fit(*a)
         bs = list(self.btns.values())
@@ -103,6 +106,7 @@ class CargoPanel(VehiclePanel):
 
 class CargoLiftPanel(RefPanel):
     """Yükün gideceği kat: her satırda Yükü Gönder ve Birlikte Git."""
+    from .pause import _all44 as zoom44
     REF_W, REF_H = 1344.0, 756.0
 
     def __init__(self, screen, obj, **kw):

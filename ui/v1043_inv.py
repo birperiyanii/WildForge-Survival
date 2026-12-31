@@ -20,6 +20,7 @@ from .panels import BasePanel
 from .theme import GOLD as GOLD_TXT
 from .v1037_vehicles import VehiclePanel
 from .v1043_slots import EquipGroup, Group, KitGroup, SatchelGroup, TapGroup, attach, bag_group
+from .v1044_zoom import based
 
 BRD = 12
 SOFT = (0.95, 0.86, 0.62, 1)
@@ -88,6 +89,13 @@ class NameSlot(SlotView):
     def _fit_name(self):
         """Ad tek satıra sığıyorsa büyük, sığmıyorsa iki satır; çok uzun adda simge küçülür, ad üç satır olur."""
         self._long = False
+        same = getattr(self, "_same44", None)                  # 1.0.0.4.4: sıradaki bütün adlar tek boyda (v1044_zoom.level_slots)
+        if same:
+            self._long = same[1]
+            self._place()
+            l = self.name_lbl
+            l.shorten, l.font_size, l.text_size = False, same[0], l.size
+            return
         self._place()
         l, k = self.name_lbl, self.k
         if not l.text:
@@ -136,8 +144,6 @@ class DesignPanel(BasePanel):
         self.root_box = BoxLayout()
         self.design = FloatLayout()
         self.add_widget(self.design)
-        from .v1044_zoom import enter
-        enter(self)
         self.items = []
         self.panes, self._z44 = [], 1.0                    # 1.0.0.4.4 Pencere içi boyutu
         self._k = 1.0
@@ -275,6 +281,7 @@ class InventoryPanel(DesignPanel):
         Z.row(self, top, self.DW - 72, 15, z)
         y0 = 15 + 40 * z + 10
         bag, hot = self.slots[:-HOTBAR], self.slots[-HOTBAR:]
+        self.hot44 = hot
         W, gap = (1210, 3.8) if nm else (721, 9)
         if nm:
             yb = 674 - 42 * z
@@ -509,6 +516,9 @@ class InventoryPanel(DesignPanel):
             it = inv.slots[s.index]
             s.set(it, selected=(s.index == self.sel), highlight=(s.index == self.game.hotbar_index and self.sel is None))
             s.opacity = 1.0 if matches(it[0] if it else None, self.flt) else 0.3
+        if self._z44 != 1.0:
+            from . import v1044_zoom as Z
+            Z.level_slots(getattr(self, "hot44", ()))
         self.btn_del.text = "Emin misin?" if self.confirm_del else "Sil"
         s = inv.slots[self.sel] if self.sel is not None else None
         self.btn_use.text = "Aç" if s and S.is_bag(s[0]) else "Kullan"
@@ -537,6 +547,12 @@ class DetailCard(DesignPanel):
     DW, DH = 330.0, 650.0
     FRAC = (0.4, 0.93)
     OVER43 = True
+
+    def zoom44(self, z):
+        from . import v1044_zoom as Z
+        y = Z.feet(self, (self.b_use,), 634, z)
+        y = Z.feet(self, (self.b_drop, self.b_del), y - 8, z)
+        Z.wide(self, z, (16, 134, 298, y - 8 - 134), tail=self.desc)
 
     def __init__(self, screen, inv, **kw):
         super().__init__(screen, auto_dismiss=True, **kw)
@@ -615,10 +631,19 @@ class KitWindow(DesignPanel):
             self.put(sv, (x, y, 76, 76))
             self.put(Label(text=nm, color=SOFT, halign="center", valign="top"), (x - 7, y + 79, 90, 38), 14)
             self.eq_slots[k] = sv
+        self.lbs = [q[0] for q in self.items if isinstance(q[0], Label) and q[2] == 14]
         self.info = self.put(Label(text="", color=SOFT, halign="left", valign="middle", shorten=True), (30, 540, 230, 40), 17)
         self.b_use = self.btn("Kullan", (270, 540, 140, 40), self._use, "green", 17)
         self.b_take = self.btn("Taşı", (420, 540, 150, 40), self._take, "wood", 17)
         self.start()
+
+    def zoom44(self, z):
+        from . import v1044_zoom as Z
+        y = Z.feet(self, (self.info, self.b_use, self.b_take), 582, z)
+        pn = Z.pane(self, (18, 62, 572, y - 8 - 62))
+        gs = [[(sv, (8.5, 2, 76, 76), None), (lb, (1.5, 81, 90, 36), 14)] for sv, lb in zip(self.eq_slots.values(), self.lbs)]
+        Z.drop(self, list(self.eq_slots.values()) + self.lbs)
+        Z.cells(self, pn, gs, (93, 117), 564, 0, z, 6)
 
     def drag_groups(self):
         return (KitGroup(self, list(self.eq_slots.values())),)
@@ -774,6 +799,7 @@ class KesePanel(VehiclePanel):
 
     STORE_CAP = "Kese (%dx%d)"
 
+    @based
     def __init__(self, screen, ref=-1, **kw):
         g = screen.game
         self.ref = ref
@@ -792,6 +818,7 @@ class KesePanel(VehiclePanel):
     def _buttons(self, btns):
         return []
 
+    @based
     def _fit(self, *a):
         super()._fit(*a)
         self.bot.height = 0

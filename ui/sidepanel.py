@@ -20,10 +20,12 @@ from ui.hud import panel_bg, PANEL_BORDER
 from ui.sprites import ui_path
 from ui.theme import IconButton, title, CREAM, MUTED
 from ui.i18n import t
+from ui.v1044_zoom import based                        # başlık ve Kapat, Pencere içi boyutundan etkilenmez
 
 CLOSE_SIZE = 46          # dp: küçük kare Kapat düğmesi (ekranda yer kaplamasın)
 
 
+@based
 def close_button(on_close, size=CLOSE_SIZE):
     """Bütün pencerelerde aynı küçük kırmızı Kapat düğmesi (X)."""
     from ui.v1044_close import CloseButton
@@ -69,6 +71,7 @@ def search_input(hint="Ara…", on_text=None, **kw):
     return ti
 
 
+@based
 def header_row(text, on_close, on_search=None, hint="Ara…", size=24):
     """Başlık + (arama) + Kapat. Arama yoksa yalnızca Kapat."""
     row = BoxLayout(size_hint_y=None, height=dp(CLOSE_SIZE + 4), spacing=dp(8))
@@ -134,6 +137,8 @@ class SidePanel(ModalView):
             self.menu.add_widget(b)
             self.tab_btns[key] = b
         self.tab = None
+        if self.tab_btns:                                  # 1.0.0.4.4: sol menünün yazıları tek boyda
+            Z.watch(self.menu, lambda: self.tab_btns.values())
 
     # ------------------------------------------------------------------ alt sınıf
     def build_tab(self, key, add):
@@ -206,6 +211,7 @@ def spacer(h=8):
     return Widget(size_hint_y=None, height=dp(h))
 
 
+@based
 def title_row(text, on_close, size=22):
     """v1.0.0.3.7 (kullanıcı): başlık ortada, kırmızı Kapat (X) her pencerede sağ üst köşede."""
     from kivy.uix.floatlayout import FloatLayout
@@ -240,6 +246,8 @@ def side_tabs(items, on_pick, width=190):
         h = max(dp(26), min(dp(46), (col.height - dp(6) * n) / float(max(1, n))))
         for b_ in btns.values():
             b_.height = h
+        from ui.v1044_zoom import level
+        level(list(btns.values()))
     col.bind(height=fit)
     col.btns = btns
     return col

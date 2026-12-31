@@ -414,7 +414,7 @@ class IconButton(ButtonBehavior, Widget):
             self.lbl.text_size = self.lbl.size
             return
         if self.kind in self.FLAT:
-            s = min(h * 0.62, dp(30))
+            s = min(h * 0.62, dp(30), getattr(self, "_ic44", 1e9))
             self._ic.size = (s, s) if self.icon else (0, 0)
             self._ic.pos = (self.x + dp(10) if has_text else (self.x + self.width / 2.0) - s / 2, (self.y + self.height / 2.0) - s / 2)
             self.lbl.pos = (self.x + (s + dp(14) if self.icon else 0), self.y)
@@ -428,6 +428,11 @@ class IconButton(ButtonBehavior, Widget):
                 tw = self.lbl.texture_size[0]
                 if tw > avail > 0:
                     self.lbl.font_size = max(self.lbl.font_size * 0.65, self.lbl.font_size * avail / tw)
+                    self.lbl.texture_update()
+                    tw = self.lbl.texture_size[0]
+                top = getattr(self, "_max44", None)            # 1.0.0.4.4: aynı sütundaki düğmelerin yazısı tek boyda
+                if top and self.lbl.font_size > top:
+                    self.lbl.font_size = top
                     self.lbl.texture_update()
                     tw = self.lbl.texture_size[0]
                 if self.icon and has_text and not self.row and tw <= avail:

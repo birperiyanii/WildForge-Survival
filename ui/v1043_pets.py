@@ -68,7 +68,7 @@ class PetCell(ButtonBehavior, Widget):
         self._lay()
 
     def _lay(self, *a):
-        k = self.panel._k
+        k = self.panel._k * self.panel._z44
         x, y, w, h = self.x, self.y, self.width, self.height
         self.bg.pos, self.bg.size = self.pos, self.size
         self.ic.pos, self.ic.size = (x + 10 * k, y + 32 * k), (w - 20 * k, h - 40 * k)
@@ -143,10 +143,36 @@ class PetsWindow(DesignPanel):
 
     def _fit(self, *a):
         super()._fit()
-        k = self._k
+        k, z = self._k, self._z44
         self.grid.spacing = 7 * k
+        n, cw = self.COLS, self.cw
+        if z != 1.0:                                       # Pencere içi boyutu
+            n = max(2, min(self.COLS, int(round(self.COLS / z - 0.2))))
+            cw = (428 - (n - 1) * 7) / float(n) - 1.5
+            self.grid.cols = n
         for c in self.cells:
-            c.size = (self.cw * k, self.ch * k)
+            c.size = (cw * k, self.ch * k * z)
+
+    def zoom44(self, z):
+        from . import v1044_zoom as Z
+        y = Z.feet(self, (self.b_name, self.b_rel), 658, z)
+        Z.wide(self, z, (486, 66, 356, y - 8 - 66), tail=self.tr, skip=(self.empty,))
+        self._dyn44()
+
+    def _dyn44(self):
+        """Sağdaki düğmeler hayvana göre yeniden kurulur; bölmesi de onunla."""
+        z = self._z44
+        old = getattr(self, "_dp44", None)
+        if old is not None:
+            self.panes.remove(old)
+            self.items = [q for q in self.items if q[0] is not old]
+            self.design.remove_widget(old)
+            self._dp44 = None
+        if z != 1.0 and self.dyn:
+            from . import v1044_zoom as Z
+            sc = old.scroll_y if old is not None else 1
+            self._dp44 = Z.wide(self, z, (858, 56, 470, 616), skip=(self.empty,))
+            self._dp44.scroll_y = sc
 
     def _head(self, text, y):
         self.dyn.append(self.put(Label(text=text, bold=True, color=GOLD_TXT, halign="left", valign="middle"), (self.ax + 4, y, 300, 26), 18))
@@ -162,7 +188,8 @@ class PetsWindow(DesignPanel):
 
     def _buttons(self):
         for w in self.dyn:
-            self.design.remove_widget(w)
+            if w.parent is not None:
+                w.parent.remove_widget(w)
         self.items = [q for q in self.items if q[0] not in self.dyn]
         self.dyn = []
         a, g = self.sel, self.game
@@ -188,6 +215,8 @@ class PetsWindow(DesignPanel):
             if bs:
                 self._head(nm, y)
                 y = self._row(bs, y + 28, 3) + 6
+        if self._z44 != 1.0:
+            self._dyn44()
         self._fit()
 
     # ------------------------------------------------------------------ içerik
@@ -263,6 +292,10 @@ class PetsWindow(DesignPanel):
 class _Over(DesignPanel):
     OVER43 = True
 
+    def zoom44(self, z):
+        from . import v1044_zoom as Z
+        Z.wide(self, z, (20, 58, self.DW - 40, self.DH - 58 - 14))
+
     def head(self, text, w=None):
         W = w or self.DW
         self.put(Label(text=text, bold=True, color=GOLD_TXT, halign="center", valign="middle", shorten=True), (70, 12, W - 140, 42), 24)
@@ -293,6 +326,11 @@ class PetName(_Over):
         self.btn("Vazgeç", (40, 140, 210, 48), self.dismiss, "wood", 20)
         self.start()
 
+    def zoom44(self, z):
+        from . import v1044_zoom as Z
+        Z.move(self, self.ti, (40, 56, 440, 50 * z), 22 * z)
+        Z.feet(self, [q[0] for q in self.items if q[1][1] == 140], 200, z)
+
     def _ok(self):
         self.game.pet_rename(self.a, self.ti.text)
         self.dismiss()
@@ -312,6 +350,12 @@ class PetRelease(_Over):
         self.btn("Vazgeç", (40, 188, 230, 50), self.dismiss, "wood", 20)
         self.b_ok = self.btn("Bırak", (290, 188, 230, 50), self._ok, "red", 20)
         self.start()
+
+    def zoom44(self, z):
+        from . import v1044_zoom as Z
+        t = next(q[0] for q in self.items if q[1][1] == 64)
+        y = Z.feet(self, [q[0] for q in self.items if q[1][1] == 188], 246, z)
+        Z.wide(self, z, (36, 58, 488, y - 6 - 58), tail=t)
 
     def _ok(self):
         self.game.release_pet(self.a)
@@ -341,7 +385,19 @@ class PetGear(_Over):
         self.grid.bind(minimum_height=self.grid.setter("height"))
         self.sv.add_widget(self.grid)
         self.rows = []
+        self.cap = self.items[-2][0]
         self.start()
+
+    def zoom44(self, z):
+        from . import v1044_zoom as Z
+        pn = Z.pane(self, (30, 60, 660, min(230, 140 * z)))
+        gs = [[(sv, (16.5, 6, 84, 84), None), (lb, (0, 92, 117, 44), 15)] for sv, lb, _ in self.sl.values()]
+        Z.drop(self, [w for q in self.sl.values() for w in q[:2]])
+        Z.cells(self, pn, gs, (117, 140), 656, 0, z, 4)
+        y = 64 + min(230, 140 * z)
+        Z.move(self, self.cap, (30, y, 660, 28 * z), 18 * z)
+        y += 28 * z + 6
+        Z.move(self, self.sv, (30, y, 660, 500 - y))
 
     def _off(self, k):
         self.game.pet_unequip_gear(self.a, k)
@@ -353,10 +409,10 @@ class PetGear(_Over):
 
     def _fit(self, *a):
         super()._fit()
-        k = self._k
+        k0, k = self._k, self._k * self._z44
         self.grid.spacing = 6 * k
         for b in self.rows:
-            b.height, b.font_size, b.text_size = 50 * k, 16 * k, (640 * k, None)
+            b.height, b.font_size, b.text_size = 50 * k, 16 * k, (640 * k0, None)
 
     def refresh(self):
         from game.petgear import GEAR
@@ -394,8 +450,7 @@ class PetBag(_Over):
         self.head("%s: çanta" % a.pet["name"])
         cap = lambda t, r: self.put(Label(text=t, bold=True, halign="center", valign="middle"), r, 17)
         n, c, p = len(a.pet["pack"]), 66, 71
-        cap("Envanterin", (24, 54, 634, 26))
-        cap("%s (%d yuva)" % (a.pet["name"], n), (698, 54, 279, 26))
+        self.caps = (cap("Envanterin", (24, 54, 634, 26)), cap("%s (%d yuva)" % (a.pet["name"], n), (698, 54, 279, 26)))
         self.pslots, self.cslots = [], []
         for i in range(g.inventory.size):
             r, q = divmod(i - HOTBAR, 9)
@@ -407,6 +462,10 @@ class PetBag(_Over):
         self.name43 = self.put(Label(text="Taşımak için sürükle. Adını görmek için dokun.", markup=True, bold=True, halign="center",
                                      valign="middle", color=(1, 0.95, 0.82, 1), shorten=True), (24, 592, 953, 34), 18)
         self.start()
+
+    def zoom44(self, z):
+        from .v1043_inv import two_panes
+        two_panes(self, z, self.pslots, self.cslots, self.caps, self.name43)
 
     def drag_groups(self):
         from .v1043_slots import TapGroup

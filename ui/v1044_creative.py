@@ -164,7 +164,25 @@ class Tile(ButtonBehavior, Widget):
 class CreativePanel44(C.CreativePanel):
     # ------------------------------------------------------------ çerçeve
     def __init__(self, screen, tab="inv", **kw):
+        from .v1044_zoom import zk
+        self._z44 = zk()
+        self._fh = 52 * self._z44                          # alttaki düğmelerin boyu
         super().__init__(screen, tab=tab, **kw)
+
+    def _pan44(self, x, y, w, h):
+        """Pencere içi boyutu: bölgedeki öğeler büyür ve kendi bölmesinde kayar."""
+        if self._z44 != 1.0:
+            from . import v1044_zoom as Z
+            n = len(self.root_fl.children)
+            pn = Z.fl_pane(self.root_fl, self.k, self.REF, self._z44, (x, y, w, h), skip=[q for q in self.root_fl.children if q not in self._dyn])
+            if pn is not None:
+                self._dyn.append(pn)
+            return pn
+
+    def _foot44(self, *bs):
+        if self._z44 != 1.0:
+            from . import v1044_zoom as Z
+            Z.icon_fit([(b, (0, 0, 0, 0)) for b in bs], self._z44)
 
     def _header44(self):
         """Eski büyük başlık levhası ve boş köşe simgesi yerine tek satır: ad solda, bölümün bilgisi yanında."""
@@ -182,11 +200,17 @@ class CreativePanel44(C.CreativePanel):
         t.bind(size=lambda w, s: setattr(w, "text_size", s))
         self.place(t, 98, 34, 180, 48)
         self._h44 = t
+        z = self._z44
         for n, (tid, nm) in enumerate(C.TABS):
             b = self.tab_btns[tid]
             self.root_fl.remove_widget(b)
             b.row = True
-            self.place(b, 54, Y0 + n * 62, 214, 54)
+            self.place(b, 54, Y0 + n * (54 * z + 8), 214, 54 * z)
+        from . import v1044_zoom as Z
+        if z != 1.0:
+            Z.icon_fit([(b, (0, 0, 0, 0)) for b in self.tab_btns.values()], z)
+        else:
+            Z.watch(self.root_fl, lambda: self.tab_btns.values())
 
     def show(self, tab):
         self._header44()
@@ -247,14 +271,32 @@ class CreativePanel44(C.CreativePanel):
             b = Tile(C.CAT_ICONS.get(cid, "list"), {"furniture": "Mobilya", "farm": "Tarım", "nature": "Doğa", "structures": "Yapılar"}.get(cid, nm),
                      on=cid == self.cat and not self.query, k=k)
             b.bind(on_release=lambda btn, c=cid: self._pick_cat(c))
-            self.d(b, X0 + (n % 10) * (w + gap), Y0 + (n // 10) * 62, w, 56)
+            if self._z44 == 1.0:
+                self.d(b, X0 + (n % 10) * (w + gap), Y0 + (n // 10) * 62, w, 56)
             self.cat_btns[cid] = b
         y = Y0 + 2 * 62 + 4
+        if self._z44 != 1.0:                               # Pencere içi boyutu: kategoriler sığan sütun kadar, kendi bölmesinde
+            z = self._z44
+            n = max(6, min(12, int(10 / z + 0.5)))
+            w = (X1 - X0 - 10 - (n - 1) * gap) / float(n)
+            gl = GridLayout(cols=n, size_hint_y=None, spacing=gap * k)
+            gl.bind(minimum_height=gl.setter("height"))
+            for b in self.cat_btns.values():
+                b.size_hint, b.size = (None, None), (w * k, 56 * k * z)
+                b.k = k * z
+                b._lay()
+                gl.add_widget(b)
+            sv = ScrollView(bar_width=dp(5), do_scroll_x=False)
+            sv.add_widget(gl)
+            h = min(150, (len(self.cat_btns) + n - 1) // n * (56 * z + gap) - gap)
+            self.d(sv, X0, Y0, X1 - X0, h)
+            y = Y0 + h + 8
         from kivy.uix.boxlayout import BoxLayout
         self.grid_holder = self.d(bg(BoxLayout(padding=10 * k)), X0, y, 690, Y1 - y)
         self.preview = self.d(bg(BoxLayout(orientation="vertical", padding=(12 * k, 12 * k), spacing=6 * k)), X0 + 700, y, X1 - X0 - 700, Y1 - y)
         # çantayı boşaltan düğme Yerleştir'in yanından ayrıldı: sol sütunun en altında
-        self.btn_clear_all = self.d(IB("trash", "Çantayı Boşalt", kind="red"), 54, Y1 - 50, 214, 50)
+        self.btn_clear_all = self.d(IB("trash", "Çantayı Boşalt", kind="red"), 54, Y1 - 50 * self._z44, 214, 50 * self._z44)
+        self._foot44(self.btn_clear_all)
         self.btn_clear_all.bind(on_release=lambda *a: self._clear_all())
         self._fill_grid()
 
@@ -271,14 +313,17 @@ class CreativePanel44(C.CreativePanel):
         self.tiles = []
         sv = ScrollView(bar_width=dp(5), do_scroll_x=False)
         cols, sp_ = 7, 8
-        cw = (690 - 20 - 10 - (cols - 1) * sp_) / float(cols)                 # yuvalar alanı boşluk bırakmadan doldurur
+        z = self._z44
+        if z != 1.0:
+            cols = max(4, int(7 / z + 0.35))
+        cw = (690 - 20 - 10 - (cols - 1) * sp_) / float(cols) / z                 # yuvalar alanı boşluk bırakmadan doldurur
         gl = GridLayout(cols=cols, size_hint_y=None, spacing=sp_ * k, padding=(0, 0, 10 * k, 0))
         gl.bind(minimum_height=gl.setter("height"))
         todo = list(ents[:240])
 
         def some(n):
             for e in todo[:n]:
-                t = entry(self.screen.app.sprites, e, k, cw)
+                t = entry(self.screen.app.sprites, e, k * z, cw)
                 t.bind(on_release=self._select)
                 gl.add_widget(t)
                 self.tiles.append(t)
@@ -308,8 +353,22 @@ class CreativePanel44(C.CreativePanel):
             self._fill_preview()
 
     def _fill_preview(self):
-        m = self.msg
-        super()._fill_preview()
+        m, k0 = self.msg, self.k
+        self.k = k0 * self._z44
+        try:
+            super()._fill_preview()
+        finally:
+            self.k = k0
+        if self._z44 != 1.0:                               # açıklama büyüyünce kendi içinde kayar, düğme yerinde kalır
+            for w in self.preview.children[:]:
+                if isinstance(w, Label) and w.size_hint_y is not None:
+                    i = self.preview.children.index(w)
+                    self.preview.remove_widget(w)
+                    sv = ScrollView(bar_width=dp(4), do_scroll_x=False)
+                    w.size_hint_y = None
+                    w.bind(size=lambda l, s: setattr(l, "text_size", (l.width, None)), texture_size=lambda l, s: setattr(l, "height", s[1]))
+                    sv.add_widget(w)
+                    self.preview.add_widget(sv, index=i)
         for w in list(self.preview.children):
             if w is self.msg and w is not m or w is getattr(self, "_old_clr", None) or getattr(w, "text", "") == "Hepsini Sil":
                 self.preview.remove_widget(w)
@@ -328,6 +387,7 @@ class CreativePanel44(C.CreativePanel):
             b.bind(on_release=lambda btn, t=tid: self._pick_tool(t))
             self.d(b, X0 + (n % cols) * (w + gap), Y0 + (n // cols) * 60, w, 52)
             self.tool_btns[tid] = b
+        self._pan44(X0, Y0, X1 - X0, 178)
         self._tool_area()
 
     def _tool_area(self):
@@ -342,7 +402,7 @@ class CreativePanel44(C.CreativePanel):
         info = {t[0]: t for t in CR.TOOLS}[self.pending_tool]
         y = Y0 + 184
         pick = info[0] == "place"
-        self._box(X0, y, X1 - X0, Y1 - y - 62 if OPTS.get(info[0]) else 112 if info[3] else 150 if pick else 48, info[1], info[2])
+        self._box(X0, y, X1 - X0, Y1 - y - self._fh - 10 if OPTS.get(info[0]) else 112 if info[3] else 150 if pick else 48, info[1], info[2])
         self.d(self._lbl_k(TOOL_TIP.get(info[0], ""), 16, halign="right"), X0 + 330, y + 6, X1 - X0 - 346, 32)
         self.radius_val = self.hard_val = self.slider = None
         cy = y + 48
@@ -374,22 +434,26 @@ class CreativePanel44(C.CreativePanel):
             else:
                 es = [(v, CR.nature_name(v), "obj", v) for v in CR.NATURE_KINDS]
             sv = ScrollView(bar_width=dp(5), do_scroll_x=False)
-            cols, sp_ = 9, 8
-            cw = (X1 - X0 - 28 - 10 - (cols - 1) * sp_) / float(cols)
+            z = self._z44
+            cols, sp_ = 9 if z == 1.0 else max(5, int(9 / z + 0.35)), 8
+            cw = (X1 - X0 - 28 - 10 - (cols - 1) * sp_) / float(cols) / z
             gl = GridLayout(cols=cols, size_hint_y=None, spacing=sp_ * k, padding=(0, 0, 10 * k, 0))
             gl.bind(minimum_height=gl.setter("height"))
             for e in es:
-                t = entry(self.screen.app.sprites, e, k, cw)
+                t = entry(self.screen.app.sprites, e, k * z, cw)
                 t.set_selected(st[kn] == e[0])
                 t.bind(on_release=lambda b, v=e[0]: self._opt(kn, v))
                 gl.add_widget(t)
                 self.opt_btns[(kn, e[0])] = t
             sv.add_widget(gl)
-            self.d(sv, X0 + 14, cy, X1 - X0 - 28, Y1 - 62 - cy - 10)
-        self.btn_defaults = self.d(IB("reload", "Varsayılana Dön", kind="wood"), X0, Y1 - 52, 240, 52)
+            self.d(sv, X0 + 14, cy, X1 - X0 - 28, Y1 - self._fh - 10 - cy - 10)
+        if self._z44 != 1.0 and not kn:
+            self._pan44(X0, y, X1 - X0, Y1 - y - self._fh - 10)
+        self.btn_defaults = self.d(IB("reload", "Varsayılana Dön", kind="wood"), X0, Y1 - self._fh, 240, self._fh)
         self.btn_defaults.bind(on_release=lambda *a: self._defaults())
-        self.btn_confirm = self.d(IB("check", "Seçimi Onayla", kind="green"), X1 - 260, Y1 - 52, 260, 52)
+        self.btn_confirm = self.d(IB("check", "Seçimi Onayla", kind="green"), X1 - 260, Y1 - self._fh, 260, self._fh)
         self.btn_confirm.bind(on_release=lambda *a: self._use_tool(self.pending_tool))
+        self._foot44(self.btn_defaults, self.btn_confirm)
         self._ta = self._dyn[n0:]
         self._refresh_tools()
 
@@ -446,6 +510,7 @@ class CreativePanel44(C.CreativePanel):
             b = Tile(WX.get(wid, "cloud"), nm, on=cur == wid, k=k, fs=15)
             b.bind(on_release=lambda btn, q=wid: (g.creative_set_weather(q), self.show("time"), self._say()))
             self.d(b, X0 + 14 + (n % 6) * (w + 8), y + 46 + (n // 6) * 100, w, 92)
+        self._pan44(X0, Y0, X1 - X0, Y1 - Y0)
 
     # ------------------------------------------------------------ canlılar ve NPC'ler
     def _tab_life(self):
@@ -473,20 +538,26 @@ class CreativePanel44(C.CreativePanel):
             self.d(self._lbl_k("Yakında canlı ya da NPC yok.", 18), X0 + 16, Y0 + 18, 600, 46)
         sv = ScrollView(bar_width=dp(5), do_scroll_x=False)
         sv.add_widget(gl)
-        self.d(sv, X0, Y0 + (96 if not gl.children else 0), X1 - X0, Y1 - Y0 - 62)
-        b = self.d(IB("rabbit", "Yeni Canlı Ekle", kind="green"), X0, Y1 - 52, 260, 52)
+        self.d(sv, X0, Y0 + (96 if not gl.children else 0), X1 - X0, Y1 - Y0 - self._fh - 10)
+        b = self.d(IB("rabbit", "Yeni Canlı Ekle", kind="green"), X0, Y1 - self._fh, 260, self._fh)
+        b1 = b
         b.bind(on_release=lambda *a: (setattr(self, "cat", "creatures"), setattr(self, "query", ""), self.show("inv")))
-        b = self.d(IB("person", "Yeni NPC Ekle", kind="green"), X0 + 270, Y1 - 52, 260, 52)
+        b = self.d(IB("person", "Yeni NPC Ekle", kind="green"), X0 + 270, Y1 - self._fh, 260, self._fh)
+        self._foot44(b1, b)
         b.bind(on_release=lambda *a: (setattr(self, "cat", "npcs"), setattr(self, "query", ""), self.show("inv")))
 
     def _row(self, tex, name, sub, btns):
         """Resim, ad, durum ve düğmeler: tek sıra."""
         from kivy.uix.floatlayout import FloatLayout
-        k, W, H = self.k, X1 - X0 - 10, 68
-        r = bg(FloatLayout(size_hint_y=None, height=H * k))
+        k, W, H, z = self.k, X1 - X0 - 10, 68, self._z44
+        r = bg(FloatLayout(size_hint_y=None, height=H * k * z))
 
         def put(w, x, y, ww, hh):
-            w.size_hint, w.size = (None, None), (ww * k, hh * k)
+            w.size_hint, w.size = (None, None), (ww * k, hh * k * z)
+            if z != 1.0 and hasattr(w, "font_scale"):
+                w.font_scale = z
+            elif z != 1.0 and isinstance(w, Label):
+                w.font_size *= z
             w.pos_hint = {"x": x / float(W), "top": 1 - y / float(H)}
             r.add_widget(w)
         if tex is not None:
@@ -514,13 +585,14 @@ class CreativePanel44(C.CreativePanel):
         gl = GridLayout(cols=4, size_hint_y=None, spacing=8 * self.k, padding=(0, 0, 10 * self.k, 0))
         gl.bind(minimum_height=gl.setter("height"))
         for kk, p in PROFS.items():
-            b = IB("", p.get("name", kk), kind="green" if kk == npc.d.get("prof") else "wood", size_hint_y=None, height=54 * self.k)
+            b = IB("", p.get("name", kk), kind="green" if kk == npc.d.get("prof") else "wood", size_hint_y=None, height=54 * self.k * self._z44)
             b.bind(on_release=lambda btn, q=kk: (g.creative_set_profession(npc, q), self.show("life"), self._say()))
             gl.add_widget(b)
         sv = ScrollView(bar_width=dp(5), do_scroll_x=False)
         sv.add_widget(gl)
-        self.d(sv, X0, Y0, X1 - X0, Y1 - Y0 - 62)
-        b = self.d(IB("back", "Geri", kind="wood"), X0, Y1 - 52, 200, 52)
+        self.d(sv, X0, Y0, X1 - X0, Y1 - Y0 - self._fh - 10)
+        b = self.d(IB("back", "Geri", kind="wood"), X0, Y1 - self._fh, 200, self._fh)
+        self._foot44(b)
         b.bind(on_release=lambda *a: self.show("life"))
 
     # ------------------------------------------------------------ uçuş ve geçmiş
@@ -543,3 +615,4 @@ class CreativePanel44(C.CreativePanel):
             b = self.d(IB(ic, tx, kind="wood"), x, y + 60, 200, 54)
             b.disabled = not on
             b.bind(on_release=lambda btn, f=fn: (f(), self.show("gen"), self._say()))
+        self._pan44(X0, Y0, X1 - X0, Y1 - Y0)

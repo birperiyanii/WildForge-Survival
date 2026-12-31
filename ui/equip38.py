@@ -63,6 +63,7 @@ class EquipmentWindow(BasePanel):
         self.design = FloatLayout()
         self.add_widget(self.design)
         self.items = []
+        self.panes, self._z44 = [], 1.0                    # 1.0.0.4.4 Pencere içi boyutu
 
         def put(w, rect, fs=None):
             self.design.add_widget(w)
@@ -82,6 +83,7 @@ class EquipmentWindow(BasePanel):
         order = ("head", "chest", "hands", "legs", "feet", "offhand", "cape", "belt", "neck", "wrist",
                  "ring1", "ring2", "charm", "brooch", "accessory", "bag", "sleepbag", "spare1") + EXTRA_SPARES
         order = tuple(k for k in order if k in EQUIP_SLOTS)        # onaylı taslaktaki sıra
+        gs = []
         for i, k in enumerate(order[:25]):
             r, c = divmod(i, 5)
             sv = SlotView(screen.sprites)
@@ -89,8 +91,9 @@ class EquipmentWindow(BasePanel):
             sv.bind(on_release=lambda w: self._tap(w.eq))
             y = self.Y0 + r * self.ROWP
             put(sv, (self.X0 + c * self.PITCH, y, self.SLOT, self.SLOT))
-            put(Label(text=SLOT_NAMES.get(k, ""), color=LABEL, halign="center", valign="middle", shorten=True,
+            lb = put(Label(text=SLOT_NAMES.get(k, ""), color=LABEL, halign="center", valign="middle", shorten=True,
                       shorten_from="right"), (self.X0 + c * self.PITCH - 6, y + self.SLOT + 2, self.SLOT + 12, 20), 13)
+            gs.append([(sv, (6, 0, 62, 62), None), (lb, (0, 64, 74, 20), 13)])
             self.slots[k] = sv
         self.preview = put(LookView(screen), (420, 62, 220, 168))          # 1.0.0.4: oyuncunun kendi görünümü
         self.stat_lbls = []
@@ -106,6 +109,16 @@ class EquipmentWindow(BasePanel):
         self.btn_on.bind(on_release=lambda *a: self._equip_menu())
         put(self.btn_on, (526, 486, 114, 42), 17)
         self.status = Label(text="", markup=True)
+        from . import v1044_zoom as Z
+        z = Z.zk()
+        if z != 1.0:
+            self._z44 = z
+            y = Z.feet(self, (self.btn_off, self.btn_on), 532, z)
+            Z.wide(self, z, (398, 234, 246, y - 6 - 234 + 200))
+            Z.move(self, self.panes[0], (398, 234, 246, y - 6 - 234))
+            pn = Z.pane(self, (14, 58, 380, 484))
+            Z.drop(self, [w for g in gs for w, _, _ in g])
+            Z.cells(self, pn, gs, (74, 96), 374, 4, z, 5)
         self.design.bind(pos=self._fit, size=self._fit)
         Clock.schedule_once(self._fit, 0)
         self.refresh()
@@ -133,6 +146,9 @@ class EquipmentWindow(BasePanel):
                 from kivy.uix.button import Button
                 if isinstance(w, Button):
                     w.halign, w.valign = "center", "middle"
+        if self._z44 != 1.0:
+            from . import v1044_zoom as Z
+            Z.lay(self, k, ts)
 
     # ------------------------------------------------------------------ işlemler
     def _back(self):

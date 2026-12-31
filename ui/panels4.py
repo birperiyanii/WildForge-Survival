@@ -330,7 +330,9 @@ class TradePanel(BasePanel):
         avail = max(dp(80), limit - fixed)
         by_w = (col_w - (self.COLS - 1) * sp_) / self.COLS
         by_h = (avail - (self.ROWS - 1) * sp_) / self.ROWS
-        s = max(dp(30), min(dp(60), by_w, by_h))
+        from ui.v1044_zoom import zk
+        z = zk()                                           # 1.0.0.4.4 Pencere içi boyutu: yuva büyür, sütun azalır
+        s = max(dp(30), min(dp(60), by_w * z, by_h * z))
         cols = max(3, min(self.COLS, int((col_w + sp_) // (s + sp_))))
         vis = max(2, min(self.ROWS, int((avail + sp_) // (s + sp_))))
         gw = cols * s + (cols - 1) * sp_

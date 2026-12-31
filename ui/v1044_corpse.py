@@ -129,7 +129,7 @@ class CorpsePanel(DesignPanel):
         self.put(Label(text="Cesedin", bold=True, color=GOLD_TXT, halign="center", valign="middle"), (150, 8, 701, 44), 25)
         self.close_at(945, 10)
         cap = lambda t, r: self.put(Label(text=t, bold=True, halign="center", valign="middle"), r, 17)
-        cap("Envanterin", (24, 54, 634, 26))
+        self.cap_l = cap("Envanterin", (24, 54, 634, 26))
         self.cap_r = cap("", (698, 54, 279, 26))
         self.pslots, self.cslots = [], []
         for i in range(g.inventory.size):
@@ -150,6 +150,16 @@ class CorpsePanel(DesignPanel):
         self.bind(on_dismiss=lambda *a: ev.cancel())
         self.start()
 
+    def zoom44(self, z):
+        from .v1043_inv import two_panes
+        from . import v1044_zoom as Z
+        b = two_panes(self, z, self.pslots, None, (self.cap_l, self.cap_r), self.info, self.b_all)
+        r = Z.rect(self, b)
+        self.panes.remove(b)
+        Z.drop(self, [b])
+        self.design.remove_widget(b)
+        Z.move(self, self.sv, r)
+
     def _all(self):
         self.game.do43("corpse_take", self.cid, -1, "")
         self.refresh()
@@ -165,10 +175,12 @@ class CorpsePanel(DesignPanel):
         self._size()
 
     def _size(self):
-        k = self._k
-        self.gl.spacing = 5 * k
+        k, z = self._k, self._z44
+        self.gl.spacing = 5 * k * z
+        if z != 1.0:                                       # Pencere içi boyutu
+            self.gl.cols = max(1, min(4, int(284.5 // (71 * z))))
         for s in self.cslots:
-            s.size = (66 * k, 66 * k)
+            s.size = (66 * k * z, 66 * k * z)
 
     def refresh(self):
         g = self.game

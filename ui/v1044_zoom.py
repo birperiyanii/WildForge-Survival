@@ -13,6 +13,7 @@ from contextlib import contextmanager
 
 from kivy.clock import Clock
 from kivy.metrics import Metrics, dp, sp
+from kivy.uix.behaviors import ButtonBehavior
 from kivy.uix.button import Button
 from kivy.uix.floatlayout import FloatLayout
 from kivy.uix.label import Label
@@ -74,6 +75,18 @@ def _alive(*a):
     _S["wins"] = w
     if not w:
         reset()
+
+
+def pre():
+    """Boyu dp ile verilen küçük pencerelerde (ad sorma) super().__init__'ten önce: pencere de içiyle büyür."""
+    z = zk()
+    if z == 1.0:
+        return
+    if _S["base"] is None:
+        _S["base"] = Metrics.density
+    _S["z"] = z
+    Metrics.density = round(_S["base"] * z, 3)
+    Clock.schedule_once(_alive, 0.5)
 
 
 def enter(win):
@@ -192,9 +205,14 @@ def fit(w):
             m, q = w.width * 0.9, w.texture_size[0]
             if q > m > 0:
                 w.font_size = max(sp(7), st["fs"] * m / q)
+            top = getattr(w, "_max44", None)
+            if top and w.font_size > top:
+                w.font_size = top
             w.text_size = ts
         finally:
             st["in"] = False
+
+    w._go44 = go
 
     def fs(_, v):
         if not st["in"]:
@@ -203,11 +221,232 @@ def fit(w):
     w.bind(font_size=fs, text=go, width=go)
 
 
+def box(w, fs):
+    """Yazı kutusuna sığar: tek satırlık kutuda enine, çok satırlıda kat kat küçülür. Yazı değişince yeniden bakılır."""
+    w._fs44 = fs
+    if not getattr(w, "_box44", False):
+        w._box44 = True
+        w._in44 = False
+        w.bind(text=_box)
+        w._go44 = lambda: _box(w)
+    _box(w)
+
+
+def _box(w, *a):
+    if w._in44 or w.width < 5:
+        return
+    w._in44 = True
+    try:
+        fs, W, H = w._fs44, w.width, w.height
+        w.font_size = fs
+        if w.text and not w.shorten:
+            if H < 2.2 * fs and "\n" not in w.text:
+                w.text_size = (None, None)
+                w.texture_update()
+                f = fs
+                while w.texture_size[0] > W - 2 and f > fs * 0.5:
+                    f = w.font_size = int(min(f - 1, f * W / float(w.texture_size[0] + 2)))
+                    w.texture_update()
+            else:
+                word = max((len(q) for q in w.text.split()), default=0)
+                for f in (1.0, 0.93, 0.86, 0.8, 0.74, 0.68, 0.62):
+                    w.font_size = fs * f
+                    w.text_size = (W, None)
+                    w.texture_update()
+                    if w.texture_size[1] <= H + 1 and word * fs * f * 0.56 <= W:
+                        break
+            top = getattr(w, "_max44", None)
+            if top and w.font_size > top:
+                w.font_size = top
+        w.text_size = w.size
+    finally:
+        w._in44 = False
+
+
+def _tall(p, q, w, fs, W):
+    """Son yazı ne kadar uzunsa bölme o kadar uzar."""
+    w.font_size = fs
+    w.text_size = (W, None)
+    w.texture_update()
+    return w.texture_size[1]
+
+
+def wide(p, z, area, tail=None, skip=(), gap=8):
+    """Bölgedeki öğeler kayan bölmeye geçer: en aynı, boy ve yazı z katı. tail: boyu metne göre uzayan son yazı."""
+    ax, ay, aw, ah = area
+    ws = [q for q in p.items if q[0] not in skip and not isinstance(q[0], Pane) and q[1][0] >= ax - 0.5 and q[1][1] >= ay - 0.5
+          and q[1][0] + q[1][2] <= ax + aw + 0.5 and q[1][1] < ay + ah - 4]
+    pn = pane(p, area)
+    pn.tail = tail
+    drop(p, [q[0] for q in ws])
+    sq = [q for q in ws if abs(q[1][2] - q[1][3]) < 3 and q[1][3] >= 14]
+    for w, (x, y, ww, hh), fs in ws:
+        h2 = hh * z if hh > 4 else hh
+        y2 = (y - ay) * z
+        if (w, (x, y, ww, hh), fs) in sq and z > 1:                 # kare: sağındaki öğeye değmeyecek kadar büyür
+            room = min([r[0] - 4 for v, r, _ in ws if v is not w and r[0] >= x + ww - 1 and r[1] < y + hh and r[1] + r[3] > y] +
+                       [ax + aw])
+            t = min(h2, max(ww, room - x))
+            y2, h2, w2 = y2 + (h2 - t) / 2.0, t, t
+            for v, r, _ in ws:                                      # ortasında duran yazı/simge varsa kare yerinde büyür
+                if v is not w and r[0] <= x + ww / 2.0 <= r[0] + r[2] and r[1] <= y + hh / 2.0 <= r[1] + r[3] and r[2] < 400 and hh < 40:
+                    x -= (t - ww) / 2.0
+                    break
+        elif (w, (x, y, ww, hh), fs) in sq:
+            w2 = h2
+            x += (ww - w2) / 2.0
+        else:
+            w2 = ww
+            if z < 1 and isinstance(w, ButtonBehavior) and h2 < min(hh, 34):       # küçültünce de parmakla basılabilsin
+                y2, h2 = y2 - (min(hh, 34) - h2) / 2.0, min(hh, 34)
+        pn.add(w, (x - ax, y2, w2, h2), fs * z if fs else fs)
+        pn.H = max(pn.H, y2 + h2)
+    return pn
+
+
+def cells(p, pn, gs, cell, W, y, z, cols):
+    """Kare + ad gibi birlikte duran öğeler: gs = [[(öğe, (dx, dy, en, boy), yazı)]]; sığan sütun kadar dizilir."""
+    cw, ch = cell[0] * z, cell[1] * z
+    n = max(1, min(cols, int((W + 0.5) // cw)))
+    cw2 = W / float(n)
+    for i, g in enumerate(gs):
+        r, c = divmod(i, n)
+        x0 = c * cw2 + (cw2 - cw) / 2.0
+        for w, (dx, dy, ww, hh), fs in g:
+            pn.add(w, (x0 + dx * z, y + r * ch + dy * z, ww * z, hh * z), fs * z if fs else fs)
+    pn.H = max(pn.H, y + ((len(gs) + n - 1) // n) * ch)
+    return pn.H
+
+
+def feet(p, ws, y1, z):
+    """Alttaki sabit düğmeler: alt kenarı y1'de kalır, boy ve yazı z ile büyür. Sıranın üst y'sini verir."""
+    y0 = y1
+    for w in ws:
+        x, y, ww, hh = rect(p, w)
+        fs = next(q[2] for q in p.items if q[0] is w)
+        h2 = hh * z
+        move(p, w, (x, y1 - h2, ww, h2), fs * z if fs else fs)
+        y0 = min(y0, y1 - h2)
+        if isinstance(w, Button):
+            fit(w)
+        elif hasattr(w, "fs"):
+            w.z44 = z
+    return y0
+
+
+def fl_pane(root, k, ref, z, area, skip=(), tail=None):
+    """pos_hint ile dizilen pencerelerin (Karakter, Yaratıcı) bir bölgesi: en aynı, boy ve yazı z katı, kayar bölmede.
+    ref: (x0, y0, en, boy) pencerenin ölçü alanı; area aynı ölçüde."""
+    from kivy.uix.image import Image
+    x0, y0, RW, RH = ref
+    ax, ay, aw, ah = area
+    ws = []
+    for w in reversed(root.children[:]):
+        ph = w.pos_hint
+        if w in skip or "x" not in ph or "top" not in ph or isinstance(w, Pane):
+            continue
+        r = (ph["x"] * RW + x0, (1 - ph["top"]) * RH + y0, w.width / k, w.height / k)
+        if r[0] >= ax - 1 and r[0] + r[2] <= ax + aw + 1 and r[1] >= ay - 1 and r[1] < ay + ah - 4:
+            ws.append((w, r))
+    if not ws:
+        return None
+    H = max((r[1] - ay + r[3]) * z for _, r in ws)
+    pn = Pane(size_hint=(None, None), size=(aw * k, ah * k))
+    pn.pos_hint = {"x": (ax - x0) / float(RW), "top": 1 - (ay - y0) / float(RH)}
+    pn.inner.size = (aw * k, H * k)
+    for w, r in ws:
+        if hasattr(w, "font_scale"):                       # simge yazının yerini almasın
+            w._ic44 = w.height * 0.62 * min(1.15, z)
+        root.remove_widget(w)
+        ww, hh = r[2], r[3] * z if r[3] > 4 else r[3]
+        w.size_hint, w.size = (None, None), (ww * k, hh * k)
+        y = (r[1] - ay) * z
+        w.pos_hint = {"x": (r[0] - ax) / float(aw), "top": 1 - y / float(H)}
+        if hasattr(w, "font_scale"):
+            pass
+        elif isinstance(w, Label):
+            box(w, w.font_size * z)
+            w.bind(size=lambda q, *a: _box(q))
+        elif hasattr(w, "fs") and hasattr(w, "k"):
+            w.k = w.k * z
+            w._lay()
+        pn.inner.add_widget(w)
+    icon_fit([(w, r) for w, r in ws if hasattr(w, "font_scale")], z)
+    if isinstance(tail, Label):
+        tail._in44 = True
+    root.add_widget(pn)
+    return pn
+
+
+def icon_fit(ws, z):
+    """Simgeli düğmeler: yazı z katına kadar büyür ama tek satırda kalır; aynı sıradakiler tek boyda."""
+    rows = {}
+    for w, r in ws:
+        fits = False
+        for i in range(12):
+            w.font_scale = f = z * (1 - 0.06 * i)
+            w._lay()
+            l = w.lbl
+            ts, l.text_size = l.text_size, (None, None)
+            l.texture_update()
+            fits = l.texture_size[0] <= l.width - 2
+            l.text_size = ts
+            if fits:
+                break
+        rows.setdefault((round(r[1]), round(r[3])), []).append((w, f))
+    for g in rows.values():
+        f = min(q[1] for q in g)
+        for w, _ in g:
+            w.font_scale = f
+
+
+def redo(p):
+    """İçeriği yeniden kurulan pencere (devre, bölümler): bölmeler yeniden kurulur, kaydırma yeri kalır."""
+    if p._z44 == 1.0:
+        return
+    old = [q.scroll_y for q in p.panes]
+    p.panes = []
+    p.zoom44(p._z44)
+    for q, v in zip(p.panes, old):
+        q.scroll_y = v
+
+
+def ref_one(w, k, ts, fs, z=1.0):
+    """Referans pencerelerin (Duraklat, Sağlık) öğesi."""
+    from .pause import PButton
+    if hasattr(w, "set_k"):
+        w.set_k(k)
+    if isinstance(w, PButton):
+        w.ts = ts
+        w.k = k
+        w._lay()
+        if z > 1 and w.lbl.text and w.lbl.font_size < w.fs * k * ts * 0.92:       # dar düğme: simge yazının yerini almasın
+            best = (w.lbl.font_size, k)
+            for i in range(1, 8):
+                w.k = k * (1 - 0.07 * i)
+                w._lay()
+                if w.lbl.font_size > best[0] + 0.5:
+                    best = (w.lbl.font_size, w.k)
+            w.k = best[1]
+            w._lay()
+    elif hasattr(w, "k"):
+        w.k = k
+
+
 def lay(p, k, ts):
-    """Bölmelerin içini yerleştirir (DesignPanel._fit sonunda)."""
+    """Bölmelerin içini yerleştirir (_fit sonunda)."""
     from .v1043_inv import NameSlot
     z = p._z44
     for q in p.panes:
+        t = getattr(q, "tail", None)
+        if t is not None:
+            w, r, fs = next(v for v in q.items if v[0] is t)
+            h = _tall(p, q, w, fs * k * ts, r[2] * k) / k + 6
+            q.items = [(w, (r[0], r[1], r[2], h), fs) if v[0] is t else v for v in q.items]
+            q.H = max([r[1] + h] + [v[1][1] + v[1][3] for v in q.items])
+            if not getattr(t, "_tail44", False):
+                t._tail44 = True
+                t.bind(text=lambda *a, p=p: Clock.schedule_once(p._fit, 0))
         H = max(q.H * k, 1)
         q.inner.size = (q.width, H)
         for w, (x, y, ww, hh), fs in q.items:
@@ -215,14 +454,85 @@ def lay(p, k, ts):
             w.size_hint = (None, None)
             w.size = (ww * k, hh * k)
             w.pos = (x * k, H - (y + hh) * k)
-            if fs and hasattr(w, "font_size"):
-                w.font_size = fs * k * ts
+            if not isinstance(w, NameSlot):
+                ref_one(w, k * z, ts, fs, z)
             if isinstance(w, Label) and not isinstance(w, NameSlot):
-                w.text_size = w.size
                 if isinstance(w, Button):
                     w.halign, w.valign = "center", "middle"
+                if w is t:
+                    w.text_size = w.size
+                elif fs:
+                    box(w, fs * k * ts)
+                else:
+                    w.text_size = w.size
+            elif fs and hasattr(w, "font_size"):
+                w.font_size = fs * k * ts
     for w, _, _ in p.items:
         slot(w, k, z)
+        if getattr(w, "z44", None):
+            w.k = k * w.z44
+    level_slots(getattr(p, "hot44", ()))
+    even([(w, r) for w, r, _ in p.items])
+    for q in p.panes:
+        even([(w, r) for w, r, _ in q.items])
+
+
+def even(ws):
+    """Aynı sıradaki (ya da aynı sütundaki) düğmelerin yazısı tek boyda: en uzun ad hangi boyda sığıyorsa hepsi o boyda."""
+    from .pause import PButton
+    from .v1043_inv import NameSlot
+    rows = {}
+    for w, r in ws:
+        if isinstance(w, NameSlot):
+            continue
+        if (isinstance(w, PButton) and w.lbl.text) or (isinstance(w, Button) and hasattr(w, "_go44") and w.text):
+            rows.setdefault(("y", type(w), round(r[1]), round(r[3])), []).append(w)
+            if isinstance(w, PButton) and w.align == "left":
+                rows.setdefault(("x", type(w), round(r[0]), round(r[2]), round(r[3])), []).append(w)
+    for g in rows.values():
+        if len(g) > 1:
+            level(g)
+
+
+def level(g):
+    """Verilen düğmeleri tek yazı boyuna getirir (PButton, IconButton ya da düz düğme)."""
+    from .pause import PButton
+    lay_ = lambda w: w._lay() if hasattr(w, "lbl") else w._go44()
+    if isinstance(g[0], PButton):
+        m = min(w.k for w in g)
+        for w in g:
+            w.k = m
+    fs_ = lambda w: w.lbl.font_size if hasattr(w, "lbl") else w.font_size
+    for w in g:
+        w._max44 = None
+        lay_(w)
+    m = min(fs_(w) for w in g)
+    for w in g:
+        if fs_(w) > m + 0.01:
+            w._max44 = m
+            lay_(w)
+
+
+def watch(col, get):
+    """Bir düğme sütunu: eni belli olunca ve değişince yazılar tek boya gelir. get(): düğmeler."""
+    go = Clock.create_trigger(lambda dt: get() and level(list(get())), -1)
+    col.bind(width=lambda *a: go(), height=lambda *a: go())
+    go()
+
+
+def level_slots(ss):
+    """Bir sıradaki adlı kareler: simge ve yazı boyu hepsinde aynı (en uzun ada göre)."""
+    ss = [s for s in ss if hasattr(s, "name_lbl")]
+    for s in ss:
+        s._same44 = None
+        s._fit_name()
+    q = [s for s in ss if s.name_lbl.text]
+    if len(q) < 2:
+        return
+    m, lg = min(s.name_lbl.font_size for s in q), any(s._long for s in q)
+    for s in ss:
+        s._same44 = (m, lg)
+        s._fit_name()
 
 
 def slot(w, k, z):

@@ -197,6 +197,8 @@ class ViewPanel(SidePanel):
                 bt.bind(on_release=lambda w, k=key: self.show(k))
                 self.menu.add_widget(bt)
                 self.tab_btns[key] = bt
+            from ui.v1044_zoom import watch
+            watch(self.menu, lambda: self.tab_btns.values())
         for k, bt in self.tab_btns.items():
             bt.restyle("green" if k == self.tab else "wood")
         tl = getattr(self.head, "title_lbl", None)

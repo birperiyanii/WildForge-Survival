@@ -78,6 +78,16 @@ class MaterialPanel(DesignPanel):
         self.cells = []
         self.start()
 
+    def zoom44(self, z):
+        from . import v1044_zoom as Z
+        h = 78 * z
+        for c in [self.auto] + self.recent:
+            r = Z.rect(self, c)
+            Z.move(self, c, (r[0], r[1], r[2], h))
+        Z.move(self, self.sv, (24, 94 + h + 18, 956, 640 - 112 - h))
+        for b in self.tabs.values():
+            Z.fit(b)
+
     def _cell(self, rect, mat):
         c = MatSlot(self.screen.sprites)
         c.mat = mat
@@ -145,11 +155,13 @@ class MaterialPanel(DesignPanel):
     def _fit(self, *a):
         super()._fit(*a)
         k = self._k
+        z = self._z44
         self.grid.spacing = 7 * k
+        self.grid.cols = max(3, int(self.COLS / z + 0.3)) if z != 1.0 else self.COLS
         self.grid.padding = (4 * k, 2 * k, 10 * k, 2 * k)
         for c in self.cells:
-            c.k = k
-            c.height = 78 * k
+            c.k = k * z
+            c.height = 78 * k * z
             c._layout()
 
 
@@ -211,6 +223,11 @@ class PlanPanel(DesignPanel):
         self.empty = self.put(Label(text="", color=SOFT, halign="center", valign="middle"), (440, 200, 476, 200), 19)
         self.sure = False
         self.start()
+
+    def zoom44(self, z):
+        from . import v1044_zoom as Z
+        y = Z.feet(self, (self.b_put, self.b_ren, self.b_del), 602, z)
+        Z.wide(self, z, (432, 84, 492, y - 8 - 84), tail=self.need, skip=(self.empty,))
 
     def _new(self):
         self._leave_to("save", None)
@@ -280,8 +297,8 @@ class PlanPanel(DesignPanel):
         super()._fit(*a)
         self.list.spacing = 8 * self._k
         for b in getattr(self, "rows", ()):
-            b.height = 52 * self._k
-            b.font_size = 18 * self._k
+            b.height = 52 * self._k * self._z44
+            b.font_size = 18 * self._k * self._z44
 
 
 class PlanBar(BoxLayout):

@@ -441,17 +441,23 @@ class CardScroll(ScrollView):
         self.box.add_widget(c)
 
     def set_k(self, k):
-        rows = (len(self.cards) + 2) // 3
-        self.box.height = max(self.height, (rows * 126 - 6) * k)
+        self._k0 = k
+        from .v1044_zoom import zk
+        z = zk()                                       # 1.0.0.4.4 Pencere içi boyutu: kartlar büyür, sığan sütun kadar dizilir
+        n = 3 if z == 1.0 else max(2, min(4, int(3 / z + 0.3)))
+        cw = 162.0 if z == 1.0 else (510.0 - (n - 1) * 12) / n
+        ch = 120 * z
+        rows = (len(self.cards) + n - 1) // n
+        self.box.height = max(self.height, (rows * (ch + 6) - 6) * k)
         for i, c in enumerate(self.cards):
-            r, q = divmod(i, 3)
-            c.k = k
-            c.size = (162 * k, 120 * k)
-            c.pos = (self.box.x + q * 174 * k, self.box.y + self.box.height - (r * 126 + 120) * k)
+            r, q = divmod(i, n)
+            c.k = k * z
+            c.size = (cw * k, ch * k)
+            c.pos = (self.box.x + q * (cw + 12) * k, self.box.y + self.box.height - (r * (ch + 6) + ch) * k)
             c._lay()
         if not self.box.__dict__.get("_b"):
             self.box._b = 1
-            self.box.bind(pos=lambda *a: self.set_k(self.cards[0].k) if self.cards else None)
+            self.box.bind(pos=lambda *a: self.set_k(self._k0) if self.cards else None)
 
 
 def _ts():
@@ -664,9 +670,14 @@ class EnterScreen(Screen):
         k = min(W / self.RW, H / self.RH) * ui_k()
         ox, oy = self.root_fl.x + (W - self.RW * k) / 2.0, self.root_fl.y + (H - self.RH * k) / 2.0
         ts = _ts()
+        from .v1044_zoom import zk
+        z = zk()
+        form = set(self.groups["new"]) if z != 1.0 else ()    # 1.0.0.4.4 Pencere içi boyutu: formun yazıları
         hidden = set(self.groups["saved"] if self.tab == "new" else self.groups["new"])
         hidden |= {self.tab_new, self.tab_saved}          # 1.0.0.3.9: üstte sekme düğmeleri yok
         for w, (x, y, ww, hh), fs in self.items:
+            if w in form and fs:
+                fs = fs * min(z, 1.1 if w is self.seed_in else 1.3)
             w.size_hint = (None, None)
             w.size = (ww * k, hh * k)
             w.pos = (ox + x * k, oy + (self.RH - y - hh) * k)
@@ -675,7 +686,7 @@ class EnterScreen(Screen):
             if hasattr(w, "set_k"):
                 w.set_k(k)
             if hasattr(w, "_lay") and hasattr(w, "k"):
-                w.k = k
+                w.k = k * (min(z, 1.25) if w in form else 1.0)
                 if hasattr(w, "ts"):
                     w.ts = ts
                 w._lay()
@@ -783,6 +794,7 @@ class EnterScreen(Screen):
         self.set_tab(self.tab)
 
     def refresh(self):
+        from .v1044_zoom import zk
         self._new_saved()
         worlds = self.app.store.list()
         if not worlds:
@@ -790,7 +802,7 @@ class EnterScreen(Screen):
                                        size_hint_y=None, height=80 * self.k, color=CREAM,
                                        font_size=22 * self.k * _ts()))
         for w in worlds:
-            self.list.add_widget(WorldCard(self, w, self.k))
+            self.list.add_widget(WorldCard(self, w, self.k * zk()))
         self._fit_saved()
 
     def _fit_saved(self):

@@ -11,10 +11,13 @@ class NameAsk(ModalView):
     def __init__(self, head, value, on_ok, password=False, limit=16, ok="Kaydet", **kw):
         from ui.theme import IconButton, title
         from ui.sidepanel import close_button
+        from ui.v1044_zoom import enter, pre
+        pre()
         super().__init__(size_hint=(None, None), size=(dp(460), dp(190)), auto_dismiss=False,
                          overlay_color=(0, 0, 0, 0.55),
                          pos_hint={"center_x": 0.5, "top": 0.94},
                          background=ui_path("ui_panel_wood"), border=(24, 24, 24, 24), **kw)
+        enter(self)                                        # 1.0.0.4.4 Pencere içi boyutu
         self.on_ok, self.limit = on_ok, limit
         box = BoxLayout(orientation="vertical", padding=dp(16), spacing=dp(8))
         top = BoxLayout(size_hint_y=None, height=dp(46))

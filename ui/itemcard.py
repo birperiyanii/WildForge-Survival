@@ -93,8 +93,10 @@ class ItemDetailPanel(ModalView):
         from game.equipment import meta_of, RARITY
         # v1.0.0.3.7 (kullanıcı): kartın boyu içeriğe göre (basit eşyada küçük, ekipmanda gerektiği kadar)
         kw.setdefault("size_hint", (0.62, None))
+        from ui.v1044_zoom import enter
         super().__init__(auto_dismiss=True, background=ui_path("ui_panel_wood"), border=PANEL_BORDER,
                          background_color=(1, 1, 1, 1), overlay_color=(0, 0, 0, 0.5), **kw)
+        enter(self)                                        # 1.0.0.4.4 Pencere içi boyutu
         it = slot[0]
         d = ITEMS[it]
         if d.get("cat") not in ("weapon", "armor", "accessory"):
@@ -181,8 +183,12 @@ class ItemDetailPanel(ModalView):
         row = BoxLayout(size_hint_y=None, height=dp(30), spacing=dp(8))
         la = Label(text=a, markup=True, color=color, font_size=sp(15), halign="left", valign="middle", size_hint_x=0.42)
         lb = Label(text=b, markup=True, color=color, font_size=sp(15), halign="left", valign="middle")
+        from ui.v1044_zoom import zk
         for lbl in (la, lb):
             lbl.bind(size=lambda l, s: setattr(l, "text_size", s))
+            if zk() > 1:
+                from ui.theme import fit_label
+                fit_label(lbl, 0.7)
         if len(a) > 17 and "[" not in a:
             row.height = dp(46)
         if len(b) > 46 and "[" not in b:                   # 1.0.0.4: uzun etki yazısı birkaç satıra iner

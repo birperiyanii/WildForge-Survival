@@ -22,7 +22,6 @@ class CraftPanel(RefPanel):
     DW, DH = 1170.0, 707.0
     FORGE = ("anvil", "leather_bench", "crystal_table")
     SIDE_TABS = False
-    ZOOM44 = True
     HEADER_TABS = True         # v1.0.0.3.8 (onaylı): ad sol üstte, kategoriler yanında; ≤3 kategoride düğme yok
 
     ZOOM = 0.94                # 1.0.0.4.4: çantadan açılan Üretim penceresi biraz küçük; istasyon pencereleri aynı

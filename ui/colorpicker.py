@@ -227,14 +227,18 @@ class GridArea(StencilView, _Area):
         self._focus = True                             # açılışta seçili renge git
         super().__init__(picker, **kw)
 
+    def _view(self):
+        from .v1044_zoom import zk
+        return self.VIEW[self.picker.layout] / zk()        # 1.0.0.4.4 Pencere içi boyutu: kutular büyür, daha az satır görünür
+
     def _geo(self):
         rows = grid_cells(self.picker.layout)
         cols = len(rows[0])
         bar = self.width * 0.03
-        return rows, cols, (self.width - bar) / cols, self.height / self.VIEW[self.picker.layout], bar
+        return rows, cols, (self.width - bar) / cols, self.height / self._view(), bar
 
     def _max(self):
-        return max(0.0, len(grid_cells(self.picker.layout)) - self.VIEW[self.picker.layout] + 0.08)
+        return max(0.0, len(grid_cells(self.picker.layout)) - self._view() + 0.08)
 
     def show_sel(self):
         """Seçili rengi (ızgarada yoksa en yakınını) görünür yere getirir."""
@@ -286,8 +290,8 @@ class GridArea(StencilView, _Area):
         if self._focus:
             self._focus = False
             r = sel[1] if sel else self.picker.near_row()
-            self.off = max(0.0, min(self._max(), r - self.VIEW[self.picker.layout] / 2.0 + 0.5))
-            if r < self.VIEW[self.picker.layout] - 1:
+            self.off = max(0.0, min(self._max(), r - self._view() / 2.0 + 0.5))
+            if r < self._view() - 1:
                 self.off = 0.0
         g = min(cw, ch) * self.GAP
         top = self.y + self.height + self.off * ch

@@ -166,6 +166,11 @@ class PButton(ButtonBehavior, Widget):
                 self.sub.font_size *= f
                 self.sub.texture_update()
                 sw = self.sub.texture_size[0]
+        top = getattr(self, "_max44", None)     # 1.0.0.4.4: sıradaki düğmelerin yazısı tek boyda
+        if top and self.lbl.font_size > top:
+            self.lbl.font_size = top
+            self.lbl.texture_update()
+            tw, th = self.lbl.texture_size
         group = ic + gap + max(tw, sw)
         x0 = (self.x + self.width / 2.0) - group / 2.0 if self.align == "center" else self.x + 14 * k
         if self.icon:
@@ -305,7 +310,6 @@ class RefPanel(BasePanel):
     ölçekle sığdırılır. Yazılar kutusuna sığmazsa küçülür (hiçbir yazı kutusundan taşmaz)."""
     REF_W, REF_H = REF_W, REF_H
     DW, DH = DW, DH
-    ZOOM44 = False                                          # 1.0.0.4.4 Pencere içi boyutunu uygulayan pencere
 
     def __init__(self, screen, **kw):
         from kivy.core.window import Window as _W
@@ -316,12 +320,13 @@ class RefPanel(BasePanel):
         super().__init__(screen, **kw)
         self.background_color = (1, 1, 1, 0)
         self.remove_widget(self.root_box)
-        if self.ZOOM44:
-            from .v1044_zoom import enter
-            enter(self)
         self.items = []
+        self.panes, self._z44 = [], 1.0                    # 1.0.0.4.4 Pencere içi boyutu
         self.design = FloatLayout()
         self.add_widget(self.design)
+
+    def zoom44(self, z):
+        """Pencere içi boyutu %100 değilken öğelerin yeni yerleri (ui/v1044_zoom.py)."""
 
     def put(self, w, rect, fs=None):
         self.design.add_widget(w)
@@ -329,6 +334,11 @@ class RefPanel(BasePanel):
         return w
 
     def start_fit(self):
+        from . import v1044_zoom as Z
+        z = Z.zk()
+        if z != 1.0:
+            self._z44 = z
+            self.zoom44(z)
         self.design.bind(pos=self._fit, size=self._fit)
 
     def put_close(self, size=58, margin=14, on_close=None):
@@ -368,6 +378,9 @@ class RefPanel(BasePanel):
                 if w.texture_size[0] > w.width > 0:
                     w.font_size *= w.width / float(w.texture_size[0] + 2)
                 w.text_size = w.size
+        if self.panes or self._z44 != 1.0:
+            from . import v1044_zoom as Z
+            Z.lay(self, k, ts)
 
 
 class PauseMenu(RefPanel):
@@ -376,6 +389,10 @@ class PauseMenu(RefPanel):
     sağda büyük Devam Et, 2×3 simgeli düğmeler (Ayarlar/Gerçeklik, Kaydet/Son Kaydı Yükle, Market/Hileler) ve
     normal boyda Kaydet ve Ana Menü. Simgeli düğmeler, okunur yazı, boşluk yok."""
     DW, DH = 934.0, 560.0
+
+    def zoom44(self, z):
+        from . import v1044_zoom as Z
+        Z.wide(self, z, (34, 97, 866, 449))
 
     def __init__(self, screen, **kw):
         super().__init__(screen, **kw)
@@ -623,8 +640,15 @@ class _TapIcon(ButtonBehavior, Icon):
     pass
 
 
+def _all44(self, z):
+    """Başlığın altındaki her şey tek bölmede."""
+    from . import v1044_zoom as Z
+    Z.wide(self, z, (24, 82, self.DW - 48, self.DH - 82 - 22))
+
+
 class ElevatorPanel(RefPanel):
     """v0.5.1 asansör: keşfedilmiş katmanlar arasında seçim (Duraklat menüsüyle aynı ahşap tasarım)."""
+    zoom44 = _all44
     REF_W, REF_H = 1344.0, 756.0
 
     def __init__(self, screen, obj, **kw):
@@ -661,6 +685,7 @@ class ElevatorPanel(RefPanel):
 
 class CranePanel(RefPanel):
     """v1.0.0.3.5 vinç: bir üst/alt katmana in-çık, engel üstünden aktar, halatı onar (asansörle aynı tasarım)."""
+    zoom44 = _all44
     REF_W, REF_H = 1344.0, 756.0
 
     def __init__(self, screen, obj, **kw):

@@ -124,7 +124,7 @@ def windows(s, st, what):
     yield "o_kit", panel("ui.v1043_inv", "KitWindow"), 0
     yield "o_ekipman", panel("ui.equip38", "EquipmentWindow"), 0
     yield "o_kart", card, 0
-    yield "o_ayrinti", bag_then(lambda p: M("ui.v1043_inv", "DetailCard")(gs, p)), 0
+    yield "o_ayrinti", bag_then(lambda p: M("ui.v1043_inv", "DetailCard")(gs, (setattr(p, "sel", 0), p)[1])), 0
     yield "o_uretim", panel("ui.craftpanel", "CraftPanel"), 0
     yield "o_duraklat", lambda: M("ui.pause", "PauseMenu")(gs), 0
     yield "o_ayarlar", lambda: s.open_settings_panel(gs), 9
@@ -163,4 +163,36 @@ def windows(s, st, what):
     yield "o_sohbet", panel("ui.multiplayer", "ChatPanel"), 0
     yield "o_evsahibi", panel("ui.multiplayer", "HostPanel"), 0
     yield "o_insa", lambda: gs.toggle_build(True), 0
+    from game.game_state import Game as _G
+
+    def dev():
+        g = G()
+        a = place("beam_sensor", 2, {"d": 0})
+        for i, k in enumerate(("timer43", "latch43", "gate_and")):
+            b = g.world.place(k, a["tx"], a["ty"] + 1 + i)
+            g.do43("dev_link", a["id"], b["id"])
+        return M("ui.v1044_dev", "DevPanel")(gs, a["id"])
+
+    def kese():
+        from game.items import ITEMS
+        bag = max((k for k in ITEMS if ITEMS[k].get("bag_slots")), key=lambda k: ITEMS[k]["bag_slots"])
+        G().equipment["bag"] = [bag, 1]
+        return M("ui.v1043_inv", "KesePanel")(gs, -1)
+    def bolum():
+        from game.v1044 import chapters44 as C
+        g = G()
+        old = g.mode
+        g.mode = "normal"
+        try:
+            w = M("ui.v1044_modes", "ChapterPanel")(gs)
+        finally:
+            pass
+        return w
+    yield "o_bolum", bolum, 0
+    yield "o_modkart", panel("ui.v1044_modes", "ModeCard", "normal"), 0
+    yield "o_devre", dev, 0
+    yield "o_kese", kese, 0
+    yield "o_karakter", panel("ui.panels5", "CharacterPanel"), 0
+    yield "o_renk", lambda: M("ui.colorpicker", "RenklerPanel")(), 0
+    yield "o_yigin", panel("ui.v1040_mp", "AccessPanel"), 0
     yield "o_olum", lambda: M("ui.panels", "DeathPanel")(gs), 0

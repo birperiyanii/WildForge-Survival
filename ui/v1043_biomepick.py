@@ -45,7 +45,7 @@ class BiomePick(DesignPanel):
         self.start()
 
     def _cell(self, b, *a):
-        k = self._k
+        k = self._k * self._z44
         b.ic.size = (48 * k, 48 * k)
         b.ic.pos = (b.x + 10 * k, (b.y + b.height / 2.0) - 24 * k)
         b.lb.size = b.lb.text_size = (b.width - 72 * k, b.height)
@@ -54,10 +54,14 @@ class BiomePick(DesignPanel):
 
     def _fit(self, *a):
         super()._fit()
-        k = self._k
+        k, z = self._k, self._z44
         self.grid.spacing = 8 * k
+        cw = self.CW
+        if z != 1.0:                                       # Pencere içi boyutu
+            n = self.grid.cols = max(2, min(5, int(self.COLS / z + 0.15)))
+            cw = (848 - 8 * (n - 1)) / float(n)
         for b in self.cells.values():
-            b.size = (self.CW * k, self.CH * k)
+            b.size = (cw * k, self.CH * k * z)
 
     def _pick(self, rid):
         self.browser.select(rid)

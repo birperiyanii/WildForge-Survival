@@ -148,6 +148,11 @@ class PickPanel(ModalView):
         self.btn_ok = self.put(IconButton("check", "Seç", kind="green"), 784, 498, 192, 62)
         self.btn_ok.bind(on_release=lambda *a: self.choose())
         self.focus_on(self.cur)
+        from .v1044_zoom import zk, fl_pane
+        z = zk()
+        if z != 1.0:                                       # Pencere içi boyutu
+            fl_pane(root, k, (0, 0, self.W, self.H), z, (21, 70, 962, 402))
+            self.btn_ok.font_scale = z
 
     def _lb(self, fs, col, va):
         w = Label(font_size=fs * self.k, bold=True, color=col, halign="left", valign=va)

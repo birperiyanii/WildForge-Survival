@@ -308,6 +308,17 @@ class AchCard(Widget):
         place(self.st, W - 20 - sw, 24, sw, 46, 23)
 
 
+from contextlib import nullcontext
+from .v1044_zoom import base
+
+
+def _w44(n):
+    """Çubuktaki kutuların eni Pencere içi boyutuyla değişmez, yazı da sığsın."""
+    from .v1044_zoom import base
+    with base():
+        return dp(n)
+
+
 class JournalPanel(RefPanel):
     """v0.5.1 Keşif Günlüğü — referans görsel 12 (1672×941) birebir: iki sıra simgeli sekme, özet/süzgeç
     şeridi, liste, altta Keşif Günlüğü ve Kapat. Tasarım alanı çerçevenin dış sınırı: x 58…1612, y 38…900."""
@@ -317,6 +328,16 @@ class JournalPanel(RefPanel):
     ICONS = {"events": "scroll2", "quests": "sword2", "biomes": "globe2", "creatures": "rabbit",
              "items": "trophy2", "plants": "sprout", "fish": "fish2", "artifacts": "urn",
              "achievements": "medal", "stats": "chart2"}
+
+    def zoom44(self, z):
+        from . import v1044_zoom as Z
+        Z.wide(self, z, (30, 30, 308, 808))
+        d = 85 * (z - 1)
+        for w, r, fs in list(self.items):
+            if r[1] in (104, 108):
+                Z.move(self, w, (r[0], r[1], r[2], r[3] + d))
+            elif r[1] in (200, 210):
+                Z.move(self, w, (r[0], r[1] + d, r[2], r[3] - d))
 
     def __init__(self, screen, **kw):
         super().__init__(screen, **kw)
@@ -378,7 +399,7 @@ class JournalPanel(RefPanel):
     def _search(self):
         s_ = search_input("Ara / süz")
         s_.size_hint_x = None
-        s_.width = dp(180)
+        s_.width = _w44(180)
         s_.text = self.q
         s_.bind(on_text_validate=lambda w: self._q(w.text))
         s_.bind(text=lambda w, t: self._q(t) if len(t) != 1 else None)
@@ -459,7 +480,7 @@ class JournalPanel(RefPanel):
         evs = [e for e in evs if not q or q in fold(e[2])]
         if not keep:
             srt = flat_button("En Yeni" if self.newest else "En Eski", style="wood",
-                              font_size=sp(13), size_hint_x=None, width=dp(110))
+                              font_size=sp(13), size_hint_x=None, width=_w44(110))
             srt.bind(on_release=lambda *a: (setattr(self, "newest", not self.newest), self._fill()))
             self._bar("scroll", "%d kayıt listeleniyor" % len(evs), extra=(self._search(), srt))
         else:
@@ -470,13 +491,18 @@ class JournalPanel(RefPanel):
             r = Row(height=dp(50))
             r.add_widget(icon_w(icon, dp(28)))
             r.add_widget(lbl("[color=f0c860][b]Gün %d · %s[/b][/color]" % (day, clock), 14, size_hint_x=None,
-                             width=dp(98)))
+                             width=dp(98) if self._z44 <= 1 else _w44(112)))
+            if self._z44 > 1:                                  # büyütülünce satır dar: olay yazısı iki satıra sığsın
+                fit_label(r.children[0])
             r.add_widget(lbl("[b]%s[/b]" % text, 14))
-            r.add_widget(chip(name, col))
+            if self._z44 > 1:
+                fit_label(r.children[0], 0.7)
+            with base() if self._z44 > 1 else nullcontext():
+                r.add_widget(chip(name, col))
             from game.journal_places import where_event          # v0.5.0 PDF: kayıt konumu → harita
             loc = where_event(self.game, (day, clock, text))
             if loc:
-                mb = flat_button("Harita", style="wood", font_size=sp(13), size_hint_x=None, width=dp(78))
+                mb = flat_button("Harita", style="wood", font_size=sp(13), size_hint_x=None, width=dp(78) if self._z44 <= 1 else _w44(84))
                 mb.bind(on_release=lambda *a, l=loc, t=text: self._show_on_map(l, t))
                 r.add_widget(mb)
             box.add_widget(r)
@@ -750,7 +776,7 @@ class JournalPanel(RefPanel):
             ic = ach_icon.get(aid) or icon_of.get(cat, "trophy2")
             if not (done or have):
                 ic = "lock"
-            box.add_widget(AchCard(k, ic, name, cat, desc, have, need, done))
+            box.add_widget(AchCard(k * self._z44, ic, name, cat, desc, have, need, done))
         self.sv.add_widget(box)
 
     def _t_stats(self, keep):

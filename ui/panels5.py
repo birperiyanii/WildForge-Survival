@@ -490,8 +490,40 @@ class CharacterPanel(ModalView):
         self.btn_voice.bind(on_release=lambda *a: self.test_voice())
         self.tab = None
         self.target = None
+        self.rows_host = self.root_fl
+        from .v1044_zoom import zk
+        z = self._z44 = zk()
+        if z != 1.0:
+            self._zoom44(max(0.9, z))                      # satırlar zaten alçak: %90 altında dokunulamıyor
         self.show_tab("head")
         self.refresh()
+
+    def _zoom44(self, z):
+        """Pencere içi boyutu: önizlemenin altı, görünüm satırları ve ad satırı büyür, kendi bölmesinde kayar."""
+        from . import v1044_zoom as Z
+        root, k, ref = self.root_fl, self.k, self.REF
+        Z.fl_pane(root, k, ref, z, (62, 392, 466, 50))
+        Z.fl_pane(root, k, ref, z, (62, 452, 466, 236))
+        Z.fl_pane(root, k, ref, z, (546, 615, 676, 70))
+        ax, ay, aw, ah = 644, 116, 574, 6 * self.ROW_H
+        n = max(sum(1 for r in ROWS if r[7] == t) for t in self.tab_btns)
+        H = n * self.ROW_H * z
+        pn = Z.Pane(size_hint=(None, None), size=(aw * k, ah * k))
+        pn.pos_hint = {"x": (ax - ref[0]) / float(ref[2]), "top": 1 - (ay - ref[1]) / float(ref[3])}
+        pn.inner.size = (aw * k, H * k)
+        for ws in self.rows.values():
+            for w in ws:
+                x = w.pos_hint["x"] * ref[2] + ref[0]
+                y = (1 - w.pos_hint["top"]) * ref[3] + ref[1]
+                w.height *= z
+                w.pos_hint = {"x": (x - ax) / float(aw), "top": 1 - (y - ay) * z / float(H)}
+                if hasattr(w, "font_scale"):
+                    w.font_scale = z
+                elif isinstance(w, Label):
+                    w.z44 = z
+                    w.text = w.text + " "
+        root.add_widget(pn)
+        self.rows_host, self.rows_pane = pn.inner, pn
 
     # ------------------------------------------------------------ yerleşim
     def _mk(self, w, x, y, ww, hh):
@@ -511,9 +543,10 @@ class CharacterPanel(ModalView):
         """Tek satırlık yazı kutusuna sığmıyorsa küçülür (satıra kaymaz, yandaki düğmeye taşmaz)."""
         def fit(*a):
             from kivy.core.text import Label as CL
-            c = CL(text=l.text, font_size=fs * self.k, bold=True, font_name=l.font_name)
+            fs_ = fs * getattr(l, "z44", 1.0)
+            c = CL(text=l.text, font_size=fs_ * self.k, bold=True, font_name=l.font_name)
             c.refresh()
-            l.font_size = fs * self.k * min(1.0, max(0.62, (l.width - 6 * self.k) / max(1.0, c.texture.width)))
+            l.font_size = fs_ * self.k * min(1.0, max(0.5, (l.width - 6 * self.k) / max(1.0, c.texture.width)))
         l.bind(text=fit, size=fit)
         fit()
         return l
@@ -634,9 +667,9 @@ class CharacterPanel(ModalView):
         for t_, ws in self.rows.items():
             for w in ws:
                 if t_ == tid and w.parent is None:
-                    self.root_fl.add_widget(w)
+                    self.rows_host.add_widget(w)
                 elif t_ != tid and w.parent is not None:
-                    self.root_fl.remove_widget(w)
+                    self.rows_host.remove_widget(w)
         self.tab = tid
         for t_, b in self.tab_btns.items():
             b.set_active(t_ == tid)

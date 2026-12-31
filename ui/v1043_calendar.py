@@ -56,6 +56,11 @@ class MonthCells(Widget):
 class CalendarPanel(DesignPanel):
     DW, DH = 1100.0, 650.0
 
+    def zoom44(self, z):
+        from . import v1044_zoom as Z
+        Z.wide(self, z, (26, 66, 706, 572))
+        Z.wide(self, z, (744, 66, 338, 572))
+
     def __init__(self, screen, **kw):
         super().__init__(screen, **kw)
         g = self.game

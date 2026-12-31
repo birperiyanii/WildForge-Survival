@@ -43,7 +43,10 @@ class WoodModal(ModalView):
         kw.setdefault("size_hint", (0.86, 0.92))
         super().__init__(auto_dismiss=False, background=ui_path("ui_panel_wood"), border=PANEL_BORDER,
                          background_color=(1, 1, 1, 1), overlay_color=(0, 0, 0, 0.55), **kw)
-        self.root_box = BoxLayout(orientation="vertical", padding=(dp(22), dp(12), dp(22), dp(14)), spacing=dp(6))
+        from ui.v1044_zoom import enter
+        pad, gap = (dp(22), dp(12), dp(22), dp(14)), dp(6)
+        enter(self)                                        # 1.0.0.4.4 Pencere içi boyutu
+        self.root_box = BoxLayout(orientation="vertical", padding=pad, spacing=gap)
         self.add_widget(self.root_box)
 
 

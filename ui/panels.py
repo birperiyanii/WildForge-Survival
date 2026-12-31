@@ -32,6 +32,7 @@ def title_label(text):
 
 class BasePanel(ModalView):
     """Bütün pencerelerin ortak pixel art çerçevesi (koyu ahşap)."""
+    ZOOM44 = True
 
     def __new__(cls, *a, **kw):
         o = super().__new__(cls, *a, **kw)
@@ -50,7 +51,11 @@ class BasePanel(ModalView):
         self._frame = _FL()
         super().add_widget(self._frame)
         self._close_btn = None
-        self.root_box = BoxLayout(orientation="vertical", padding=(dp(22), dp(18)), spacing=dp(8))
+        pad, gap = (dp(22), dp(18)), dp(8)
+        if self.ZOOM44:                                    # 1.0.0.4.4 Pencere içi boyutu: içerik bundan sonra ölçekli kurulur
+            from ui.v1044_zoom import enter
+            enter(self)
+        self.root_box = BoxLayout(orientation="vertical", padding=pad, spacing=gap)
         self.add_widget(self.root_box)
 
     def add_widget(self, widget, *args, **kwargs):
@@ -73,7 +78,9 @@ class BasePanel(ModalView):
         """Sağ üst köşede küçük Kapat; her pencerede bir tane."""
         if self._close_btn is None:
             from ui.sidepanel import close_button
-            self._close_btn = close_button(self.dismiss, size=42)
+            from ui.v1044_zoom import base
+            with base():
+                self._close_btn = close_button(self.dismiss, size=42)
             self._close_btn.pos_hint = {"right": 0.992, "top": 0.985}
             self._frame.add_widget(self._close_btn)
         return self._close_btn
@@ -344,6 +351,13 @@ class DeathPanel(ModalView):
             self.btn_respawn, self.btn_save, self.btn_menu = rb, sv, hb
         for b in [w for w in root.children if isinstance(w, IconButton)]:
             b.font_scale = 1.25
+        from .v1044_zoom import zk, fl_pane
+        z = zk()
+        if z != 1.0:                                       # 1.0.0.4.4 Pencere içi boyutu
+            fl_pane(root, k, self.REF, z, (226, 330, 828, 100))
+            from .v1044_zoom import icon_fit
+            icon_fit([(w, (0, 0, 0, 0)) for w in root.children if isinstance(w, IconButton)], min(1.5, 1.25 * z))
+            self.best_lbl.font_size = 20 * k * min(z, 1.3)
 
     def _best_text(self, over):
         g = self.game

@@ -109,6 +109,8 @@ class MultiplayerScreen(Screen):
             b.bind(on_release=lambda btn, k=key: self.show(k))
             menu.add_widget(b)
             self.menu_btns[key] = b
+        from ui.v1044_zoom import watch
+        watch(menu, lambda: self.menu_btns.values())
         menu_sv.add_widget(menu)
         body.add_widget(menu_sv)
         right = BoxLayout(orientation="vertical", spacing=dp(6))
@@ -817,8 +819,10 @@ class MultiplayerScreen(Screen):
 # ---------------------------------------------------------------------- oyun içi sohbet
 class ChatPanel(ModalView):
     def __init__(self, screen, **kw):
+        from ui.v1044_zoom import enter
         super().__init__(size_hint=(0.72, 0.94), auto_dismiss=True, background=ui_path("ui_panel_wood"),
                          border=PANEL_BORDER, background_color=(1, 1, 1, 1), overlay_color=(0, 0, 0, 0.35), **kw)
+        enter(self)                                        # 1.0.0.4.4 Pencere içi boyutu
         self.screen = screen
         self.sess = screen.session
         root = BoxLayout(orientation="vertical", padding=(dp(20), dp(12)), spacing=dp(6))
@@ -901,8 +905,10 @@ class HostPanel(ModalView):
     """Oyun içinde Host: oyuncu, izinler, istekler, at (kick)."""
 
     def __init__(self, screen, **kw):
+        from ui.v1044_zoom import enter
         super().__init__(size_hint=(0.7, 0.86), auto_dismiss=True, background=ui_path("ui_panel_wood"),
                          border=PANEL_BORDER, background_color=(1, 1, 1, 1), overlay_color=(0, 0, 0, 0.45), **kw)
+        enter(self)                                        # 1.0.0.4.4 Pencere içi boyutu
         self.screen = screen
         self.s = screen.session
         self.remote = isinstance(self.s, ClientSession)      # 1.0.0.4: sahipsiz sunucuda yönetici
@@ -1024,8 +1030,10 @@ class TakeoverPanel(ModalView):
     def __init__(self, app, snap, why, **kw):
         from ui.theme import IconButton
         from ui.hud import panel_bg
+        from ui.v1044_zoom import enter
         super().__init__(size_hint=(0.62, 0.6), auto_dismiss=False, background_color=(0, 0, 0, 0),
                          overlay_color=(0, 0, 0, 0.55), **kw)
+        enter(self)                                        # 1.0.0.4.4 Pencere içi boyutu
         self.app, self.snap = app, snap
         box = BoxLayout(orientation="vertical", padding=dp(18), spacing=dp(10))
         panel_bg(box, "ui_panel_wood")

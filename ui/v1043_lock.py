@@ -20,6 +20,20 @@ class CodePanel(DesignPanel):
     DW, DH = 620.0, 330.0
     FRAC = (0.62, 0.62)
 
+    def zoom44(self, z):
+        from . import v1044_zoom as Z
+        f = min(z, 1.18)                                   # tuş takımı kaydırmadan sığsın
+        y1, y2, y3 = 58, 66 + 68 * f, 74 + 126 * f
+        for w, r, fs in list(self.items):
+            x, y, ww, hh = r
+            if y == 68:
+                c = 310 + (x + 34 - 310) * f
+                Z.move(self, w, (c - 34 * f, y1, 68 * f, 68 * f), fs and fs * f)
+            elif y == 156:
+                Z.move(self, w, (x, y2, ww, hh * f), fs * f)
+            elif y == 236:
+                Z.move(self, w, (310 + (x - 310) * f, y3, ww * f, hh * f), fs * f)
+
     def __init__(self, screen, oid, mode, **kw):
         super().__init__(screen, **kw)
         self.oid, self.mode, self.code = oid, mode, ""

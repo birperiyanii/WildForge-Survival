@@ -15,6 +15,7 @@ from kivy.uix.widget import Widget
 from game.v1037.vehicles37 import VEH, FUEL_SLOTS, fuel_value
 from .hud import SlotView, flat_button, TEXT_LIGHT
 from .panels import BasePanel, title_label
+from .v1044_zoom import based
 
 _DONE = []
 
@@ -108,6 +109,12 @@ class _FuelBar(Widget):
         self._fg.pos, self._fg.size = self.pos, (self.width * self.frac, self.height)
 
 
+def g44(g):
+    if not hasattr(g, "_n44"):
+        g._n44 = g.cols
+    return g._n44
+
+
 class VehiclePanel(BasePanel):
     """v1.0.0.3.7 (kullanıcı, onaylı sade taslak): orta boy pencere. Solda Çanta, sağda Depo (araca göre 6x6 /
     5x5 / 4x4), aynı yuva boyu, aralarında ince çizgi. Yakıtlı araçta deponun altında Yakıt + 4 yuva, çantanın
@@ -119,8 +126,10 @@ class VehiclePanel(BasePanel):
     STORE_COLS = 0
     BTN_W = 108
     spec = None
+    ZOOM44 = False                      # 1.0.0.4.4 Pencere içi boyutu: pencere aynı, yuvalar büyür ve kendi bölmesinde kayar
     FUEL_FULL = 120.0                   # çubuk: 2 dk ve üstü dolu görünür
 
+    @based
     def __init__(self, screen, **kw):
         kw.setdefault("size_hint", (None, None))
         super().__init__(screen, **kw)
@@ -136,6 +145,8 @@ class VehiclePanel(BasePanel):
         else:
             self.v = VEH[o["kind"]]
         self.cols = self.STORE_COLS or int(round(math.sqrt(self.v["store"])))
+        from .v1044_zoom import zk
+        self._z = zk()
         rb = self.root_box
         rb.padding = (dp(16), dp(8), dp(16), dp(10))
         rb.spacing = dp(4)
@@ -161,7 +172,11 @@ class VehiclePanel(BasePanel):
         right = BoxLayout(orientation="vertical", spacing=dp(3))
         right.add_widget(self._cap(self.STORE_CAP % (self.cols, -(-self.v["store"] // self.cols))))
         self.sgrid = GridLayout(cols=self.cols, spacing=dp(4), size_hint=(None, None))
-        right.add_widget(self.sgrid)
+        self.ssv = None
+        if self._z != 1.0:
+            self.ssv = ScrollView(do_scroll_x=False, bar_width=dp(3), size_hint_y=None)
+            self.ssv.add_widget(self.sgrid)
+        right.add_widget(self.ssv or self.sgrid)
         right.add_widget(Widget())
         if self.v["fuel"]:
             frow = BoxLayout(size_hint_y=None, spacing=dp(8))
@@ -201,6 +216,15 @@ class VehiclePanel(BasePanel):
         self.fslots = [self._slot(i, self._from_fuel) for i in range(FUEL_SLOTS if self.v["fuel"] else 0)]
         for s in self.fslots:
             self.fgrid.add_widget(s)
+        if self._z != 1.0:
+            zt = min(1.25, self._z)
+            for w in self.walk(restrict=True):
+                if isinstance(w, Label) and not isinstance(w.parent, SlotView) and w.font_size < sp(17):
+                    w.font_size *= zt
+            for b in self.btns.values():
+                b.width *= zt
+            for q in self.pslots + self.sslots + self.fslots:
+                q.count_lbl.font_size *= self._z
         from kivy.core.window import Window
         Window.bind(size=self._fit)
         self.bind(on_dismiss=lambda *a: Window.unbind(size=self._fit))
@@ -226,6 +250,7 @@ class VehiclePanel(BasePanel):
         # 1.0.0.4.3 (kullanıcı 22:12: "Yalnız sürükle bırak"): tek dokunuş taşımaz, adını gösterir
         return s
 
+    @based
     def _fit(self, *a):
         """Yuva boyu (30–44 dp) depoya göre; çanta aynı boyda 6 sütun, sığmayan satırlar kayar. Pencere içeriğe
         göre boyutlanır ve ekranı geçmez."""
@@ -254,9 +279,28 @@ class VehiclePanel(BasePanel):
         if fuel:
             self.fgrid.size = (FUEL_SLOTS * s + (FUEL_SLOTS - 1) * sp_, s)
             self.frow.height = s
+        if self._z != 1.0:
+            self._fit44(s, gw, gh, bw, sp_)
         body_h = dp(20 + 3) + gh + ((dp(3) + s) if fuel else 0)
         self.width = min(W * 0.96, self.lcol.width + self.rcol.width + dp(6 + 9 + 6 + 32))
         self.height = min(H * 0.96, body_h + dp(8 + 10 + 34 + 4 + 4 + 34 + 6 + 32))
+
+    def _fit44(self, s, gw, gh, bw, gap):
+        """Yuvalar ölçekli, sığan sütun kadar; iki bölme de kendi içinde kayar."""
+        t = s * self._z
+        for g, sv, ws, W in ((self.pgrid, self.psv, self.pslots, bw), (self.sgrid, self.ssv, self.sslots, gw)):
+            n = max(1, min(g44(g), int((W + gap + 1) // (t + gap))))
+            t2 = min(t, W)
+            g.cols = n
+            rows = -(-len(ws) // n)
+            for c in ws:
+                c.size = (t2, t2)
+            g.size = (n * t2 + (n - 1) * gap, rows * t2 + (rows - 1) * gap)
+            sv.size_hint_x = None
+            sv.size = (W + dp(5), gh)
+        if self.v["fuel"] and self._z < 1:
+            for c in self.fslots:
+                c.size = (t, t)
 
     # --------------------------------------------------------------- işlemler: dokununca öbür tarafa
     def _from_bag(self, s):

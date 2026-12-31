@@ -93,6 +93,10 @@ class HealthPanel(RefPanel):
     REF_W, REF_H = 1280.0, 800.0
     DW, DH = 954.0, 700.0
 
+    def zoom44(self, z):
+        from . import v1044_zoom as Z
+        Z.wide(self, z, (16, 104, 922, 580))
+
     def __init__(self, screen, **kw):
         super().__init__(screen, **kw)
         from game.health import CONDITIONS, DERIVED, CONTAMINATION_LIMIT

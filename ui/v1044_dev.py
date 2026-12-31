@@ -59,6 +59,12 @@ class DevPanel(DesignPanel):
     DW = 600.0
     ROW, SHOW = 56, 4
 
+    def zoom44(self, z):
+        from . import v1044_zoom as Z
+        if self.items:
+            y = Z.feet(self, self.acts, self.DH - 20, z)
+            Z.wide(self, z, (12, 100, 576, y - 6 - 100))
+
     def __init__(self, screen, oid, **kw):
         self.oid = oid
         self.page = 0
@@ -132,8 +138,11 @@ class DevPanel(DesignPanel):
             y += self.ROW
         acts = actions(o)
         w = (552 - 12 * (len(acts) - 1)) / len(acts)
+        self.acts = []
         for i, (key, text, style) in enumerate(acts):
-            self.btn(text, (24 + i * (w + 12), self.DH - 76, w, 56), lambda key=key: self._act(key), style, 21)
+            self.acts.append(self.btn(text, (24 + i * (w + 12), self.DH - 76, w, 56), lambda key=key: self._act(key), style, 21))
+        from . import v1044_zoom as Z
+        Z.redo(self)
         self._fit()
         Clock.schedule_once(self._fit, 0)
 

@@ -144,6 +144,11 @@ class ModeCard(DesignPanel):
     DW, DH = 800.0, 600.0
     FRAC = (0.80, 0.90)
 
+    def zoom44(self, z):
+        from . import v1044_zoom as Z
+        y = Z.feet(self, (self.go,), 580, z)
+        Z.wide(self, z, (26, 138, 748, y - 10 - 138))
+
     def __init__(self, screen, mode, **kw):
         super().__init__(screen, **kw)
         goal, rules = C.CARDS[mode]
@@ -171,6 +176,12 @@ class Row(ButtonBehavior, Widget):
 class ChapterPanel(DesignPanel):
     """Bölümler: solda sıra, sağda seçilen bölümün hedefleri ve ödülü."""
     DW, DH = 1070.0, 690.0
+
+    def zoom44(self, z):
+        from . import v1044_zoom as Z
+        if self.items:
+            Z.wide(self, z, (20, 84, 382, 590))
+            Z.wide(self, z, (424, 98, 612, 560))
 
     def __init__(self, screen, **kw):
         super().__init__(screen, **kw)
@@ -225,6 +236,8 @@ class ChapterPanel(DesignPanel):
                 _icon(self, "lock", (350, y + (h - 8) / 2 - 13, 26, 26))
         self.put(bg(Widget()), (414, 88, 632, 578))
         self._detail(v, chs)
+        from . import v1044_zoom as Z
+        Z.redo(self)
         self._fit()
         from kivy.clock import Clock
         Clock.schedule_once(self._fit, 0)

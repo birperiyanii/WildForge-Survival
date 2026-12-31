@@ -53,6 +53,11 @@ class ItemIcon(Widget):
 class TeleportPanel(RefPanel):
     REF_W, REF_H = 1344.0, 756.0
 
+    def zoom44(self, z):
+        from . import v1044_zoom as Z
+        Z.wide(self, z, (38, 84, 318, 474))
+        Z.wide(self, z, (366, 84, 504, 474))
+
     def __init__(self, screen, obj, **kw):
         from game.items import ITEMS
         from game.v1040.teleport import FUEL

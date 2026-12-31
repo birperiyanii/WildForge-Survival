@@ -85,8 +85,11 @@ class MarkerEditPopup(ModalView):
         from ui.theme import IconButton, title
         from kivy.uix.textinput import TextInput
         from ui.sidepanel import close_button
+        from ui.v1044_zoom import enter, pre
+        pre()
         super().__init__(size_hint=(None, None), size=(dp(560), dp(330)), auto_dismiss=False, overlay_color=(0, 0, 0, 0.55),
                          background=ui_path("ui_panel_wood"), border=(24, 24, 24, 24), **kw)
+        enter(self)                                        # 1.0.0.4.4 Pencere içi boyutu
         self.marker, self.on_done = marker, on_done
         box = BoxLayout(orientation="vertical", padding=dp(16), spacing=dp(8))
         head = BoxLayout(size_hint_y=None, height=dp(46))
@@ -283,6 +286,21 @@ class MapPanel(RefPanel):
     ZOOMS = (0.5, 1.0, 2.0, 3.0, 4.0, 6.0, 8.0)     # ekran dp / harita pikseli (0.5: geniş bakış)
     REF_W, REF_H = 1280.0, 800.0
     DW, DH = 1210.0, 755.0
+
+    def zoom44(self, z):
+        from . import v1044_zoom as Z
+        sx, sy, sw, sh = self.R_SIDE
+        inset = [q[0] for q in self.items if q[1][:2] == (sx, sy + 180)]
+        for w in inset:                                    # liste kutusu yerine bütün sütun kayar
+            w.opacity = 0
+        Z.wide(self, z, (sx, sy - 6, sw, sh + 6), skip=inset)
+        bx, by, bw, bh = self.R_BOTTOM
+        for w, r, fs in list(self.items):
+            if r[1] == 96 and fs:                          # konum, yön ve ipucu satırı
+                Z.move(self, w, r, fs * min(1.25, z))
+            if abs(r[1] - by) < 1 and abs(r[3] - bh) < 1:
+                Z.move(self, w, (r[0], by, r[2], min(84, bh * z)))
+                w.z44 = min(z, 1.35)
 
     def __init__(self, screen, **kw):
         super().__init__(screen, **kw)

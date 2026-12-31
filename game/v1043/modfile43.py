@@ -41,7 +41,8 @@ def _index():
         _IDX.update(n=len(ITEMS), item=items, biome={low(v["name"]): k for k, v in reversed(list(BIOMES.items()))},
                     animal={low(v["name"]): k for k, v in reversed(list(SPECS.items())) if ":" not in k},
                     prof={low(v["name"]): k for k, v in PROFS.items()},
-                    station={low(v["name"]): k for k, v in STATIONS.items() if k})
+                    station=dict({"çalışma masası": "workbench", "tezgâh": "workbench"},
+                                 **{low(v["name"]): k for k, v in STATIONS.items() if k}))
         for q, k in ALIAS.items():                          # 1.0.0.4.4: herkesin yazdığı kısa adlar
             if k in ITEMS:
                 items.setdefault(q, k)
@@ -436,7 +437,7 @@ EXAMPLE_WINDOW = {
     "description": "Ay tavşanlarından düşen ay parçalarını Ay Defteri'nde takas et.",
     "about": "Ormanda soluk mavi ay tavşanları gezer. Düşürdükleri ay parçalarını Ay Defteri'nde takas eder, "
              "gizli Ay Kılıcı tarifini öğrenirsin.",
-    "howto": "1. Çalışma Masası'nda Ay Defteri'ni yap.\n2. Yeşil Orman'da ay tavşanlarını bul.\n"
+    "howto": "1. Çalışma Tezgâhı'nda Ay Defteri'ni yap.\n2. Yeşil Orman'da ay tavşanlarını bul.\n"
              "3. Defteri eline alıp Kullan'a bas, parçaları takas et.\n4. Tarifi öğrenince kılıcı Silah Tezgâhı'nda üret.",
     "items": [
         {"name": "Ay Parçası", "cat": "material", "stack": 50, "value": 12, "desc": "Gece hafifçe parlar.",
@@ -454,7 +455,7 @@ EXAMPLE_WINDOW = {
         {"name": "Ay Kılıcı", "base": "Demir Kılıç", "damage": 1.4, "durability": 1.5, "color": "#a8c4ff",
          "desc": "Ay parçalarıyla dövülmüş kılıç."}],
     "recipes": [
-        {"out": "Ay Defteri", "n": 1, "needs": {"Deri": 2, "Odun": 4, "Kömür": 1}, "station": "Çalışma Masası", "time": 3},
+        {"out": "Ay Defteri", "n": 1, "needs": {"Deri": 2, "Odun": 4, "Kömür": 1}, "station": "Çalışma Tezgâhı", "time": 3},
         {"out": "Ay Kılıcı", "n": 1, "needs": {"Ay Parçası": 8, "Demir Külçe": 3}, "station": "Silah Tezgâhı", "time": 5}],
     "creatures": [
         {"name": "Ay Tavşanı", "base": "Tavşan", "biomes": ["Yeşil Orman", "Çayır"], "hp": 1.2, "speed": 1.1, "weight": 1.5,
@@ -495,50 +496,7 @@ def _dump(o):
     return "\n".join(out + ["}"])
 
 
-def prompt():
-    """Kopyalanan temel prompt: yapay zekâya dosyanın biçimini anlatır, sonuna oyuncu isteğini yazar."""
-    from ..biomes import BIOMES
-    from ..entities import SPECS
-    from ..npcs import PROFS
-    from ..recipes import STATIONS
-    names = lambda xs: ", ".join(dict.fromkeys(xs))         # noqa: E731
-    rules = "\n".join("- %s: %s" % (n, " / ".join(x[1] for x in opts)) for n, opts in MD.rule_options().values())
-    return """WILDERA MOD PROMPTU
-Sen Wildera Survival adlı 2D hayatta kalma oyunu için mod yazıyorsun. Mod, tek bir JSON yazısıdır; kod yazılmaz.
-Cevabında yalnız JSON ver: açıklama yazma, yarım bırakma. Bütün adları Türkçe yaz.
-
-NELER EKLENEBİLİR (istenmeyen bölümü yazma)
-1) items: yeni eşya. name, desc, cat (material, food ya da other), stack (1-99), value (sikke değeri).
-   Yiyecekte food, water, nutr: -100 ile 100 arası.
-   Silah, alet, zırh ya da takı yapmak için base alanına oyundaki benzerini yaz (ör. "Demir Kılıç");
-   damage, defense, durability, power, speed alanları onun kaç katı olacağıdır (0.25-5).
-2) Her eşyaya kendi görselini çiz: pixels 16 satır, her satır tam 16 harf; nokta boşluktur, öteki harflerin rengi
-   palette içindedir (#rrggbb). Koyu renk bir dış çizgi, açık renk bir parlama kullan.
-   Çizmek zorsa pixels yerine look (oyundaki benzer eşyanın adı) ve color yaz.
-3) recipes: out (ürün), n (kaç tane), needs (malzeme: adet), station (istasyon ya da null = elde), time (saniye).
-4) creatures: name, base (oyundaki bir canlı; onun gibi davranır), biomes, hp, speed, damage (kaç katı), size
-   (0.5-2.5), color, drops (öldürünce verdikleri), boss (true ya da false).
-5) npcs: köylü. name, prof, line (söylediği söz).
-6) rules: oyun kuralı. Aşağıdaki adı ve seçeneklerinden birini yaz.
-
-SINIRLAR: en çok 64 eşya, 64 tarif, 16 canlı. Malzeme ve ürün ya oyundaki ya da bu moddaki bir eşyanın adı olmalı.
-
-İSTASYONLAR: %s
-BİYOMLAR: %s
-YER ALTI BİYOMLARI: %s
-CANLILAR: %s
-MESLEKLER: %s
-ÇOK KULLANILAN EŞYALAR (oyundaki başka eşyaların Türkçe adını da yazabilirsin): %s
-KURALLAR:
-%s
-
-ÖRNEK
-%s
-
-BENİM İSTEDİĞİM MOD:
-""" % (names(v["name"] for k, v in STATIONS.items() if k),
-       names(v["name"] for v in BIOMES.values() if not v.get("underground")),
-       names(v["name"] for k, v in BIOMES.items() if v.get("underground") and not re.fullmatch(r"cave_\d", k)),
-       names(v["name"] for k, v in SPECS.items() if ":" not in k),
-       names(v["name"] for v in PROFS.values()),
-       names(ITEMS[k]["name"] for k in MATERIALS if k in ITEMS), rules, _dump(EXAMPLE))
+def prompt(full=False):
+    """Kopyalanan prompt: tam (master) ya da kısa. Listeler ve sayılar oyunun kendi tablolarından üretilir (modprompt44)."""
+    from ..v1044.modprompt44 import full as f, short as s
+    return f() if full else s()

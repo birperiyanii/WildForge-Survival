@@ -257,11 +257,11 @@ class ModLoadMixin:
             text = ""
         return self._load_data(text)
 
-    def _copy_prompt(self):
+    def _copy_prompt(self, full=True):
         from kivy.core.clipboard import Clipboard
         try:
-            Clipboard.copy(F.prompt())
-            self._say("Prompt kopyalandı. Şimdi yapay zekâya yapıştır.", True)
+            Clipboard.copy(F.prompt(full))
+            self._say("%s prompt kopyalandı. Yapay zekâya yapıştır, en sona ne istediğini yaz." % ("Tam" if full else "Kısa"), True)
         except Exception:
             self._say("Kopyalanamadı.")
 
@@ -278,9 +278,10 @@ class ModLoadMixin:
     def build_ai(self, add):
         from .sidepanel import note
         for n, head, text, btns in (
-                (1, "Promptu kopyala", "Bu yazı yapay zekâya mod dosyasının nasıl yazılacağını anlatır.",
-                 (("copy", "Kopyala", self._copy_prompt),)),
-                (2, "Yapay zekâya yapıştır, sonuna ne istediğini yaz",
+                (1, "Promptu kopyala", "Tam prompt her şeyi örneklerle anlatır, en iyi sonucu verir. Yapay zekâ \"çok uzun\" derse "
+                                       "kısasını kullan.",
+                 (("copy", "Tam", lambda: self._copy_prompt(True)), ("copy", "Kısa", lambda: self._copy_prompt(False)))),
+                (2, "Yapay zekâya yapıştır, İSTEĞİM yazan yere ne istediğini yaz",
                  "Örnek: Çölde yaşayan altın bir deve olsun, ondan altın yün düşsün, yünle hızlı koşturan bot yapılsın.",
                  ()),
                 (3, "Cevabı oyuna yükle", "Cevabın tamamını kopyalayıp yapıştır ya da dosyasını seç.",

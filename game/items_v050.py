@@ -193,7 +193,7 @@ def register():
                        ("camp_flag", {"wood": 2, "cloth": 1}), ("raft", {"wood": 12, "rope": 4}),
                        ("boat", {"wood": 24, "rope": 4, "iron_ingot": 2})):
         R(rid, rid, needs, "workbench", 3.0)
-    R("rug", "rug", {"cloth": 2}, "loom", 3.0)       # v1.0.0.3.8: Çalışma Masası'ndan Dokuma'ya
+    R("rug", "rug", {"cloth": 2}, "loom", 3.0)       # v1.0.0.3.8: Çalışma Tezgâhı'ndan Dokuma'ya
     R("rug_wool", "rug", {"wool": 3}, "loom", 2.0)
     # yemekler
     C = {"roasted_corn": ({"corn": 1}, "campfire"), "baked_potato": ({"potato": 1}, "campfire"),

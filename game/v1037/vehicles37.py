@@ -11,7 +11,7 @@
   Kazıcı ve Biçer balonla aynı yakıtları kullanır. Kırdıkları şeyden elle kırmakla aynı ürünler çıkar; araç
   toplamadığı ürünleri (yaprak, fidan...) yere bırakır.
 
-Hepsi Çalışma Masası'nda üretilir (2 ametist ile). Kullan ile önündeki boş karoya konur; eylem düğmesiyle binilir,
+Hepsi Çalışma Tezgâhı'nda üretilir (2 ametist ile). Kullan ile önündeki boş karoya konur; eylem düğmesiyle binilir,
 joystick ile sürülür, yine eylem düğmesiyle inilir (araç olduğu yere iner). Sürerken Çanta düğmesi aracın
 penceresini açar: depo, yedek yakıt yuvaları, yakıt durumu, İn ve Aracı Topla. Saf Python: Kivy gerektirmez."""
 

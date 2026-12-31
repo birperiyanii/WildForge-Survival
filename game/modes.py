@@ -44,7 +44,7 @@ BASE = {
 MODES = {
     "infinite": {
         "name": "Sonsuz Hayatta Kalma",
-        "desc": "Aynı dünyada yaşamaya devam et. Ölünce eşyaların ölüm yerine düşer; yapıların ve dünyan korunur.",
+        "desc": "Aynı dünyada yaşamaya devam et. Ölünce eşyaların cesedinde kalır; yapıların ve dünyan korunur.",
         "rules": {},
     },
     "brutal": {

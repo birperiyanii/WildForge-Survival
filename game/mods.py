@@ -462,6 +462,13 @@ def item_data(mod_id, definition):
         d["durability"] = max(1, int(d["durability"] * m["durability"]))
     if "speed" in m and d.get("cd"):
         d["cd"] = round(max(0.12, d["cd"] / m["speed"]), 3)
+    if d.get("cat") in ("armor", "accessory"):          # 1.0.0.4.4: giyilende speed yürüme hızı, takıda power bütün etkiler
+        pr = dict(d.get("props") or {})
+        if d["cat"] == "accessory" and "power" in m:
+            pr = {k: round(v * m["power"], 3) if isinstance(v, (int, float)) and not isinstance(v, bool) else v for k, v in pr.items()}
+        if "speed" in m:
+            pr["move"] = round(max(-0.5, min(0.5, (1 + pr.get("move", 0)) * m["speed"] - 1)), 3)
+        d["props"] = pr
     d.update(name=data["name"], desc=data["desc"], value=max(d.get("value", 1), data["value"]))
     d.pop("set_key", None)                              # hazır setlerin parçası sayılmaz
     d["mod"] = mod_id

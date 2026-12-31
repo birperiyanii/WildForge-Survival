@@ -32,7 +32,8 @@ SECTIONS = (
      "Yiyecekte food, water, nutr, harm (-100..100). recipes en çok 64 tarif: id, out, n (1-99), needs "
      "(en çok 16 malzeme, 1-99 adet), station (yoksa null) ve time (0,1-120 sn). Malzeme ve ürün, oyundaki ya "
      "da bu moddaki bir eşyanın Türkçe adı ya da kimliği olmalı. Silah, alet, zırh ya da takı için base alanına "
-     "oyundaki benzerinin adını yaz; damage, defense, durability, power ve speed onun kaç katı olacağıdır.",
+     "oyundaki benzerinin adını yaz; damage, defense, durability, power ve speed onun kaç katı olacağıdır "
+     "(giyilende speed yürüme hızıdır).",
      '"items": [{"id": "orman_ipi", "name": "Orman İpi", "cat": "material",\n'
      '            "stack": 50, "icon": "img/orman_ipi.png"}],\n'
      '"recipes": [{"id": "ip", "out": "orman_ipi", "n": 2,\n'

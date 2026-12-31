@@ -1913,5 +1913,214 @@ def _modd(s):
         yield ("md_" + k, lambda: None, .3)
 
 
+
+@scene("modai")
+def _modai(s):
+    """Yapay zekâ yolu baştan sona: Tam/Kısa kopyala, panodan yapıştır, dünyada aç, canlıyı avla, eşyayı üret (gerçek dokunuşla)."""
+    import glob, tempfile
+    from kivy.clock import Clock
+    from kivy.core.window import Window
+    from kivy.core.clipboard import Clipboard
+    from kivy.uix.label import Label
+    from game.worlds import WorldStore
+    from game.game_state import ITEMS
+    from ui.frontend import OptionsPanel as SettingsPanel
+    s.set_setting("ui_theme37", os.environ.get("WF_THEMES", "liquid"))
+    from game.mods import ModStore
+    s.store, s.mod_store = WorldStore(tempfile.mkdtemp()), ModStore(tempfile.mkdtemp())
+    pano = {"t": ""}
+    Clipboard.copy = lambda t: pano.update(t=t)
+    Clipboard.paste = lambda *a: pano["t"]
+    gs, st = s.game_screen, {}
+    dosya = sorted(glob.glob(os.path.expanduser("~/w/modlar/*.json")))
+
+    def bul(txt, n=0):
+        out = []
+
+        def gez(w):
+            if w.disabled or not w.opacity:
+                return
+            for c in w.children:
+                gez(c)
+            if getattr(getattr(w, "lbl", None), "text", "") == txt or getattr(w, "text", "") == txt and type(w).__name__ != "Label":
+                out.append(w)
+        for w in list(Window.children)[:1]:
+            gez(w)
+        return out[n] if len(out) > n else None
+
+    def bas(txt, n=0):
+        def f():
+            w = bul(txt, n)
+            if w is None:
+                print("MA YOK", txt, flush=True)
+                return
+            bas_birak(*w.to_window(w.x + w.width / 2, w.y + w.height / 2))
+        return f
+
+    def yapistir(f):
+        pano["t"] = open(f, encoding="utf-8").read()
+        st["p"].scroll.scroll_to(bul("Yapıştır"), animate=False)
+        Clock.schedule_once(lambda dt: bas("Yapıştır")(), .3)
+    if os.environ.get("MA_OYUN"):
+        from game.v1043 import modfile43 as F
+        from game.game_state import Game
+
+        def dogrudan():
+            o, ms = {}, {}
+            for f in dosya:
+                m = F.install(s.mod_store, open(f, encoding="utf-8").read())
+                F.toggle(o, m, True)
+                ms[m["id"]] = m
+            s.sprites.load_mod_icons(s.mod_store)
+            o, ids = F.take(o)
+            g = Game(seed=77, options=o, mods=ms)
+            g.world_name = "Mod Denemesi"
+            gs.start(g, s.store.new_id("Mod Denemesi"))
+            s.sm.current = "game"
+            s.set_setting("tutorial", False)
+            g.animals.animals[:] = []
+        yield (None, dogrudan, 4.0)
+        yield from _modai_oyun(s, gs, st)
+        return
+    yield (None, lambda: s.goto("menu"), 1.5)
+    yield (None, lambda: (st.update(p=SettingsPanel(s)), st["p"].open(), st["p"].show("mods")), 2.0)
+    yield (None, bas("Yapay Zekâ"), 1.2)
+    yield ("ma_ai", lambda: None, .3)
+    yield (None, bas("Tam"), .6)
+    yield ("ma_tam", lambda: print("MA pano", len(pano["t"]), repr(pano["t"][:30]), flush=True), .3)
+    yield (None, bas("Kısa"), .6)
+    yield (None, lambda: print("MA pano", len(pano["t"]), repr(pano["t"][-12:]), flush=True), .3)
+    for f in dosya:
+        yield (None, lambda f=f: yapistir(f), 1.5)
+        yield (None, lambda: print("MA yüklü", [m["name"] for m in s.mod_store.installed()], st["p"].mods_host().status.text, flush=True), .3)
+        yield (None, bas("Yapay Zekâ"), 1.0)
+    yield (None, bas("Yüklü Modlar"), 1.2)
+    yield ("ma_yuklu", lambda: None, .3)
+    yield (None, lambda: st["p"].dismiss(), .8)
+    yield (None, lambda: (s.set_setting("tut_asked", True), s.goto("enter")), 1.0)
+    yield (None, lambda: s.sm.current_screen.set_tab("new"), 1.0)
+    yield (None, bas("Oynanış Ayarları"), 1.5)
+    yield (None, bas("Modlar"), 1.0)
+    yield (None, lambda: (st.update(mp=next(w for w in Window.children if hasattr(w, "cat_btns"))),
+                          [bas_birak(*b[True].to_window(*b[True].center)) for b in st["mp"].rows.btns.values()]), 1.0)
+    yield ("ma_ac", lambda: print("MA açık", st["mp"].values.get("mods_on"), flush=True), .3)
+    yield (None, bas("Tamam"), 1.0)
+    yield ("ma_yeni", lambda: None, .3)
+    yield (None, bas("Dünyayı Oluştur"), 2.0)
+    yield (None, bas("Kaydet ve Oyna"), 7.0)
+
+    yield ("ma_dunya", lambda: print("MA dünya", [m["name"] for m in gs.game.mods.values()], dict(gs.game.mod_fauna), flush=True), .3)
+
+
+def _modai_oyun(s, gs, st):
+    from game.game_state import ITEMS
+
+    def hazirla():
+        g = gs.game
+        s.set_setting("tutorial", False)
+        st["bio"] = None
+        
+        from game.world import TILE
+        W = g.world
+        for r in range(0, 900, 12):
+            for k in range(-r, r + 1, 12):
+                for x, y in ((k, -r), (k, r), (-r, k), (r, k)):
+                    if W.biome_at(x, y) == "desert" and W.biome_at(x + 6, y) == "desert" and W.biome_at(x, y + 6) == "desert":
+                        g.player.x, g.player.y = (x + .5) * TILE, (y + .5) * TILE
+                        g.time = 0.45
+                        g.rules["creative"] = False
+                        st["bio"] = (x, y)
+                        return
+    yield (None, lambda: gs.close_all43() if gs.panel else None, .5)
+    yield (None, hazirla, 6.0)
+
+    def dogal():
+        g = gs.game
+        n = sum(1 for a in g.animals.animals if a.kind.startswith("altin_deve"))
+        i = 0
+        while not n and i < 1200:
+            i += 1
+            g.tick(0.1) if hasattr(g, "tick") else g.update(0.1)
+            g.player.health, g.player.hunger, g.player.thirst = 100, 100, 100
+            n = sum(1 for a in g.animals.animals if a.kind.startswith("altin_deve"))
+        print("MA kendiliğinden doğan altın deve", n, "adım", i, "konum", st["bio"], flush=True)
+        a = next((a for a in g.animals.animals if a.kind.startswith("altin_deve")), None)
+        if a is None:                                  # bu denemede denk gelmedi: canlıyı elle koy
+            from game.entities import Animal
+            import random
+            a = Animal("altin_deve:altin_deve", g.player.x + 60, g.player.y, random.Random(2))
+            g.animals.animals.append(a)
+        g.inventory.add("iron_sword", 1)
+        g.hotbar_index = next(i for i, q in enumerate(g.inventory.slots) if q and q[0] == "iron_sword")
+        a.x, a.y = g.player.x + 30, g.player.y
+        st["a"] = a
+    yield ("ma_col", dogal, 1.5)
+
+    def vur():
+        g, a = gs.game, st.get("a")
+        if a is None:
+            return
+        for i in range(300):
+            if a not in g.animals.animals or a.hp <= 0:
+                break
+            a.x, a.y = g.player.x + 24, g.player.y
+            g.player.facing = (1, 0)
+            if i % 12 == 0:
+                g.try_weapon_attack()
+            g.update(0.1)
+        for i in range(60):
+            for d in list(getattr(g, "drops", [])):
+                if isinstance(d, dict):
+                    d["x"], d["y"] = g.player.x, g.player.y
+                else:
+                    d.x, d.y = g.player.x, g.player.y
+            g.update(0.1)
+        print("MA av", i, "can", a.hp, "listede", a in g.animals.animals, "altın yün", g.inventory.count("altin_deve:altin_yun"), "çiğ et", g.inventory.count("raw_meat"), flush=True)
+    yield ("ma_av", vur, 1.0)
+
+    def uret():
+        g = gs.game
+        for k, n in (("altin_deve:altin_yun", 8), ("leather", 4), ("rope", 2)):
+            g.inventory.add(k, n)
+        r = next(r for r in g.recipes if r["id"] == "altin_deve:kum_kosucusu_botu")
+        print("MA üretim", r["station"], g.craft_status(r["id"]), flush=True)
+        from game.recipes import STATIONS
+        x, y = int(g.player.x // 32), int(g.player.y // 32)
+        for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1), (1, 1)):
+            if g.world.obj_at(x + dx, y + dy) is None:
+                g.world.place(STATIONS[r["station"]]["object"], x + dx, y + dy)
+                break
+        print("MA üretim istasyonla", g.craft_status(r["id"]), g.craft(r["id"]), flush=True)
+        for _ in range(130):
+            g.update(0.1)
+        print("MA bot sayısı", g.inventory.count("altin_deve:kum_kosucusu_botu"), flush=True)
+        for it in ("altin_deve:kum_kosucusu_botu", "buz_beyi:ayaz_kilici", "tatli_mutfak:elmali_turta", "tatli_mutfak:balli_kule", "tatli_mutfak:buzlu_serbet"):
+            g.inventory.add(it, 1)
+        d, b = ITEMS["altin_deve:kum_kosucusu_botu"], ITEMS["iron_boots"]
+        print("MA bot", {k: (d.get(k), b.get(k)) for k in ("defense", "durability", "slot", "cat")}, flush=True)
+        g.inventory.add("altin_deve:kum_kosucusu_botu", 1)
+        once = g.move_bonus()
+        g.equipment["feet"] = ["altin_deve:kum_kosucusu_botu", 1, 266]
+        g.recalc_equipment() if hasattr(g, "recalc_equipment") else None
+        print("MA hız", round(once, 3), "->", round(g.move_bonus(), 3), ITEMS["altin_deve:kum_kosucusu_botu"]["props"], flush=True)
+        print("MA kılıç", ITEMS["buz_beyi:ayaz_kilici"]["damage"], flush=True)
+        g.messages.clear()
+    yield (None, uret, .5)
+    yield ("ma_canta", lambda: gs.open_panel(__import__("ui.panels", fromlist=["x"]).InventoryPanel(gs)), 4.5)
+    yield (None, gs.close_all43, .8)
+    yield (None, lambda: bas_birak(*gs.controls["x_mod"].to_window(gs.controls["x_mod"].x + 20, gs.controls["x_mod"].y + 20)), 4.5)
+    yield ("ma_defter", lambda: print("MA tuş", type(gs.panel).__name__, flush=True), .3)
+    yield (None, gs.close_all43, .8)
+
+    def boss():
+        from game.entities import Animal
+        import random
+        g = gs.game
+        a = Animal("buz_beyi:buz_beyi", g.player.x + 120, g.player.y + 20, random.Random(1))
+        g.animals.animals.append(a)
+        print("MA boss can", a.hp, flush=True)
+    yield ("ma_boss", boss, 1.5)
+
+
 if __name__ == "__main__":
     T.Shots().run()

@@ -34,7 +34,7 @@ content: yeni eşya ve tarif (Kaynak paketi) · texture: oyun içi dokuları de�
 
 ## 3. Eşya ve tarif ekleme
 
-items en çok 64 eşya: id, name, cat (resource, material, food, other), stack (1-99), value, desc, icon. Yiyecekte food, water, nutr, harm (-100..100). recipes en çok 64 tarif: id, out, n (1-99), needs (en çok 16 malzeme, 1-99 adet), station (yoksa null) ve time (0,1-120 sn). Malzeme ve ürün, oyundaki ya da bu moddaki bir eşyanın Türkçe adı ya da kimliği olmalı. Silah, alet, zırh ya da takı için base alanına oyundaki benzerinin adını yaz; damage, defense, durability, power ve speed onun kaç katı olacağıdır.
+items en çok 64 eşya: id, name, cat (resource, material, food, other), stack (1-99), value, desc, icon. Yiyecekte food, water, nutr, harm (-100..100). recipes en çok 64 tarif: id, out, n (1-99), needs (en çok 16 malzeme, 1-99 adet), station (yoksa null) ve time (0,1-120 sn). Malzeme ve ürün, oyundaki ya da bu moddaki bir eşyanın Türkçe adı ya da kimliği olmalı. Silah, alet, zırh ya da takı için base alanına oyundaki benzerinin adını yaz; damage, defense, durability, power ve speed onun kaç katı olacağıdır (giyilende speed yürüme hızıdır).
 
 ```json
 "items": [{"id": "orman_ipi", "name": "Orman İpi", "cat": "material",

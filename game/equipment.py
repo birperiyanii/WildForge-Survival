@@ -39,7 +39,7 @@ TRAITS = {
 
 # ------------------------------------------------------------------ istasyonlar (12)
 STATION_DEFS = {
-    "workbench": ("Çalışma Masası", "Temel üretim: aletler, yapılar, raylar."),
+    "workbench": ("Çalışma Tezgâhı", "Temel üretim: aletler, yapılar, raylar."),
     "stonecutter": ("Taş Kesme Tezgâhı", "Taş tuğla, cilalı obsidyen."),
     "furnace": ("Demirci Ocağı", "Cevheri külçeye eritir, alaşım yapar. Kömür yakar."),
     "anvil": ("Örs", "Metal aletler; ekipman geliştirme ve metal tamiri."),

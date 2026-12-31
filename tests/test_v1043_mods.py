@@ -62,11 +62,45 @@ class ModFileTests(unittest.TestCase):
         self.assertIsNone(m["recipes"][0]["station"])
 
     def test_prompt_lists_real_names(self):
-        p = F.prompt()
-        self.assertLess(len(p), 9000)
-        self.assertTrue(p.rstrip().endswith("BENİM İSTEDİĞİM MOD:"))
-        for w in ("Silah Tezgâhı", "Yeşil Orman", "Kurt", "Demirci", "Demir Külçe", "Geceler"):
-            self.assertIn(w, p)
+        for p, lim in ((F.prompt(), 11000), (F.prompt(True), 24000)):            # 1.0.0.4.4: kısa ve tam
+            self.assertLess(len(p), lim)
+            self.assertTrue(p.startswith("WILDERA MOD PROMPTU"))
+            self.assertTrue(p.rstrip().endswith("İSTEĞİM:"))
+            for w in ("Silah Tezgâhı", "Yeşil Orman", "Kurt", "Demirci", "Demir Külçe", "Geceler", "windows"):
+                self.assertIn(w, p)
+            self.assertNotIn("%(", p)
+
+    def test_every_prompt_example_loads(self):
+        from game.v1044.modprompt44 import SMALL
+        for n, o in SMALL + (("Kısa", F.EXAMPLE), ("Tam", F.EXAMPLE_WINDOW)):
+            m = F.load(json.dumps(dict({"name": n}, **o), ensure_ascii=False))[1]
+            self.assertEqual(validate_manifest(m), m)
+
+    def test_prompt_names_exist(self):
+        """Prompttaki her istasyon, biyom, canlı, meslek, malzeme ve ekipman adı oyunda bulunur."""
+        from game.v1044 import modprompt44 as P
+        t = P._tables()
+        for k, kind in (("station", "station"), ("land", "biome"), ("under", "biome"), ("animals1", "animal"), ("prof", "prof")):
+            for n in t[k].split(", "):
+                F.find(kind, n)
+        for n in P._materials(120).split(", "):
+            F.find("item", n)
+        metals, parts, acc = P._gear()
+        for n in acc + ["%s %s" % (m, q) for m in metals for q in parts]:
+            self.assertIn(ITEMS[F.find("item", n)]["cat"], ("weapon", "tool", "armor", "accessory"))
+
+    def test_worn_speed_and_power(self):
+        """1.0.0.4.4: botta speed yürüme hızı, takıda power bütün etkiler."""
+        m = F.load(json.dumps({"name": "Hız", "items": [
+            {"name": "Rüzgâr Botu", "base": "Demir Bot", "speed": 1.2, "color": "#ffffff"},
+            {"name": "Güçlü Yüzük", "base": "Bakır Yüzük", "power": 3}]}))[1]
+        g = Game(seed=5, mods={m["id"]: m})
+        a, b = (ITEMS["%s:%s" % (m["id"], i["id"])] for i in m["items"])
+        self.assertAlmostEqual(a["props"]["move"], (1 - 0.015) * 1.2 - 1, 3)
+        self.assertEqual(b["props"]["def"], 3)
+        self.assertEqual(ITEMS["copper_ring"]["props"]["def"], 1)
+        self.assertEqual(ITEMS["iron_boots"]["props"]["move"], -0.015)
+        self.assertIsNotNone(g)
 
     def test_world_uses_mod(self):
         m = F.install(self.store, F._dump(F.EXAMPLE))

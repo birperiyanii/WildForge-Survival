@@ -62,12 +62,47 @@ ENDLESS = {
     "apocalypse": (("day", 5, "5 gün daha dayan", {"cooked_meat": 6, "bandage": 3}), ("kills", 40, "40 düşman ya da av daha yen", {"arrow": 25}),
                    ("loot", 6, "6 ganimet sandığı daha aç", {"iron_ingot": 4}), ("bosses", 1, "Bir boss daha yen", {"diamond": 2})),
 }
-STAT = ("planted", "harvested", "dishes", "built", "kills", "bosses", "quests")
+from . import chapters_data as _D                                                  # öbür modlar
+
+CARDS.update(_D.CARDS)
+CHAPTERS.update(_D.CHAPTERS)
+ENDLESS.update(_D.ENDLESS)
+STAT = ("planted", "harvested", "dishes", "built", "kills", "bosses", "quests", "tamed", "fish")
 WAIT = 7.0                       # biten bölüm yazısı bu kadar saniye durur
 
 
 def has(mode):
     return mode in CHAPTERS
+
+
+def on(g):
+    """Bu dünyada bölümler var mı: Yaratıcı kuralı açık Özelleştirilmiş Dünya'da eşya bedava olduğundan yok."""
+    return has(g.mode) and not (g.mode == "custom" and g.rules.get("creative"))
+
+
+def live(g):
+    """Ekrandaki göstergede bölümün yerine geçen anlık iş: seferin sıradaki adımı ve yönü ya da şenlik oyununun süresi."""
+    if g.mode == "sefer" and getattr(g, "sefer", None) is not None:
+        return g.sefer_line() if (g.sefer_view() or {}).get("act") else None
+    if g.mode == "farm" and getattr(g, "ever", None) is not None:
+        from ..v1043.ever43 import goal_line
+        t = goal_line(g)
+        return t if t.startswith("[color") else None
+    return None
+
+
+def cap(g, key):
+    """Sınırlı sayaçların en büyüğü (biyom, bölge, eser): bitmişse o sürekli hedef atlanır."""
+    if key == "biomes":
+        from ..biomes import available
+        if g.mode == "easy":
+            from ..v1043.easy43 import BIOMES6, CAVES
+            return len(BIOMES6) + sum(len(v) for v in CAVES.values())
+        return len(available())
+    if key in ("sf:open", "sf:arts"):
+        from ..v1042.sefer_data import ARTIFACTS
+        return len(ARTIFACTS)
+    return 10 ** 9
 
 
 def fresh():
@@ -86,7 +121,7 @@ def _st(g):
 
 
 def count(g, key, n=1):
-    if getattr(g, "is_client", False) or not has(g.mode):
+    if getattr(g, "is_client", False) or not on(g):
         return
     c = _st(g)["cnt"]
     c[key] = c.get(key, 0) + n
@@ -94,6 +129,17 @@ def count(g, key, n=1):
 
 def value(g, key):
     c = _st(g)["cnt"]
+    if key.startswith("sf:"):                             # Sefer Modu'nun kendi ilerlemesi
+        s = getattr(g, "sefer", None) or {}
+        k = key[3:]
+        if k == "rank":
+            from ..v1042.sefer import rank
+            return rank(s)
+        v = s.get(k, 0)
+        return sum(v.values()) if k in ("alfa", "boss") and isinstance(v, dict) else len(v) if isinstance(v, (dict, list)) else int(v)
+    if key.startswith("ev:"):                             # Tarım ve Doğa'nın kendi ölçüleri (Çiftlik Defteri ile aynı)
+        from ..v1043.ever43 import measure
+        return int(measure(g, key[3:]))
     if key == "day":
         return int(g.day)
     if key == "biomes":
@@ -118,6 +164,12 @@ def goals(g):
     e = ENDLESS[g.mode]
     if s["end"] is None:
         s["end"] = {"i": 0, "base": value(g, e[0][0])}
+    for _ in range(len(e)):
+        k, n = e[s["end"]["i"] % len(e)][:2]
+        if s["end"]["base"] + n <= cap(g, k):
+            break
+        i = s["end"]["i"] + 1
+        s["end"] = {"i": i, "base": value(g, e[i % len(e)][0])}
     k, n, t, _r = e[s["end"]["i"] % len(e)]
     return [[t, max(0, min(n, value(g, k) - s["end"]["base"])), n]]
 
@@ -126,7 +178,7 @@ def view(g):
     """Ekranın bütün bilgisi. Misafirde Host'un yolladığı."""
     if getattr(g, "is_client", False):
         return g.__dict__.get("mode44v")
-    if not has(g.mode):
+    if not on(g):
         return None
     s = _st(g)
     chs = CHAPTERS[g.mode]
@@ -157,7 +209,7 @@ def line(v):
 
 def update(g, dt):
     """Yarım saniyede bir: bölüm bitti mi?"""
-    if getattr(g, "is_client", False) or not has(g.mode) or getattr(g, "dead", False):
+    if getattr(g, "is_client", False) or not on(g) or getattr(g, "dead", False) or getattr(g, "ghost44", False):
         return
     t = g.__dict__["_mode44_t"] = g.__dict__.get("_mode44_t", 0.0) - dt
     w = g.__dict__.get("_mode44_w", 0.0)
@@ -303,7 +355,7 @@ def install(Game):
 
     def _to_save(self):
         d = _ts(self)
-        if has(self.mode):
+        if self.mode in CARDS:
             d["mode44"] = _st(self)
         return d
     Game._to_save = _to_save

@@ -221,11 +221,8 @@ def status_items(g):
 
 
 def quest_line(g):
-    if getattr(g, "sefer", None) is not None:                    # 1.0.0.4.2 Sefer Modu: sıradaki iş ve yönü
-        return g.sefer_line()
-    if getattr(g, "ever", None) is not None:                     # 1.0.0.4.3 Tarım ve Doğa: aşama hedefi ya da şenlik oyunu
-        from game.v1043.ever43 import goal_line
-        return goal_line(g)
+    if getattr(g, "sefer", None) is not None or getattr(g, "ever", None) is not None:
+        return None                                              # 1.0.0.4.4: bu modların satırı Mod hedefi göstergesinde
     qs = (getattr(g, "quests", None) or {}).get("active") or []
     if not qs:
         return None

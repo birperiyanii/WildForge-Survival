@@ -261,7 +261,8 @@ def _box(w, *a):
         if w.text and not w.shorten:
             w.text_size = (None, None)
             w.texture_update()
-            one = H < 2.2 * fs or w.texture_size[0] * (0.7 if isinstance(w, Button) else 0.62) <= W      # düğmede kelime bölünmesin
+            q = w.texture_size[0]
+            one = H < 2.2 * fs or isinstance(w, Button) and q * 0.7 <= W or H < 3 * fs and q * 0.62 <= W      # düğmede kelime bölünmesin
             if one and "\n" not in w.text:
                 f = fs
                 while w.texture_size[0] > W - 2 and f > fs * 0.5:

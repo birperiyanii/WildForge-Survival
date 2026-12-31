@@ -1104,6 +1104,7 @@ def _modkart(s):
             s.set_setting("ui_theme37", os.environ.get("WF_THEMES", "liquid"))
             s.set_setting("tutorial", False)
             s.set_setting("hud_hidden", [])
+            s.set_setting("inner_scale", 1.0)
             s.set_setting("ui_scale", 0.9)
             s.world(mode, seed=int(os.environ.get("WF_SEED", "12345")))
             gs.game.time = 0.45
@@ -1786,6 +1787,7 @@ def _zdokun(s):
         yield (None, lambda: print("ZD kapandı", type(W.children[0]).__name__, flush=True), .1)
         yield (None, lambda: gs.panel is None and gs._open_bag(), .8)
     yield (None, kapat, 1)
+    yield (None, lambda: s.set_setting("inner_scale", 1.0), .3)
     yield (None, lambda: print("ZD son ölçü", Metrics.density == st["d0"], flush=True), .1)
 
 

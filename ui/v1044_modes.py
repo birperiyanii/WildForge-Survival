@@ -64,7 +64,7 @@ class GoalBox(ButtonBehavior, Widget):
         self.ic = Image(allow_stretch=True, keep_ratio=True)
         o = dict(outline_width=1, outline_color=(0, 0, 0, 1), valign="middle", bold=True)
         self.t1 = Label(color=GOLD, halign="left", **o)
-        self.t2 = Label(color=(1, 1, 1, 1), halign="left", **o)
+        self.t2 = Label(color=(1, 1, 1, 1), halign="left", markup=True, **o)
         self.tn = Label(color=(1, 1, 1, 1), halign="right", **o)
         self.bar = Meter()
         for w in (self.ic, self.t1, self.t2, self.tn, self.bar):
@@ -83,7 +83,8 @@ class GoalBox(ButtonBehavior, Widget):
             if not edit:
                 return False
             v = {"mode": "normal", "ch": 0, "name": "İlk Gün", "icon": "sunrise", "goals": [["Mod hedefi", 0, 1]], "done": ""}
-        q = C.line(v)
+        lv = C.live(g) if g is not None and not v["done"] else None
+        q = [lv, 1, 1] if lv else C.line(v)
         from . import theme as T
         light = T._light_theme()
         sig = (v["mode"], v["ch"], v.get("n"), tuple(q), v["done"], self.font_scale, light, tuple(T.CREAM))

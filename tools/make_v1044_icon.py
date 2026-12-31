@@ -82,6 +82,7 @@ def harf():
     p.a[m] = q.a[m]
     e = m & ~np.roll(m, 1, 0)
     p.a[e] = p.a[e] * .4 + A3((255, 255, 255)) * .6
+    p.mono = m
     return p
 
 
@@ -118,18 +119,22 @@ def kamp():
     p.put(dr, (66, 30, 50))
     p.put(mask(lambda d, s: d.polygon(s([(48, 58), (52, 104), (60, 104)]), fill=255)), (142, 62, 56))
     p.box(44, 48, 36, 44, (110, 66, 52))
+    mono = t & ~dr
     fx, fy = 92, 110                                                         # ateş
     for a, b in ((-1, 1), (1, -1)):
         lg = mask(lambda d, s: d.line(s([(fx - 13, fy + 4 * a), (fx + 13, fy + 4 * b)]), fill=255, width=22))
         p.put(grow(lg, 1), (52, 24, 44))
         p.put(lg, (156, 92, 58))
         p.put(lg & ~np.roll(lg, 1, 0), (206, 134, 82))
+        mono |= lg
     fl = [(fx - 12, fy - 2), (fx - 14, fy - 14), (fx - 8, fy - 22), (fx - 7, fy - 15), (fx - 1, fy - 36), (fx + 5, fy - 20), (fx + 9, fy - 27), (fx + 13, fy - 12), (fx + 11, fy - 2)]
     for k, c in ((1, (222, 74, 44)), (.74, (255, 144, 48)), (.46, (255, 220, 96)), (.22, (255, 252, 214))):
         m = mask(lambda d, s: d.polygon(s([(fx + (x - fx) * k, fy - 1 + (y - fy + 1) * k) for x, y in fl]), fill=255))
         if k == 1:
             p.put(grow(m, 1), (110, 30, 40))
+            mono = (mono & ~grow(m, 2)) | m
         p.put(m, c)
+    p.mono = mono | (d < 15)
     return p
 
 
@@ -139,7 +144,10 @@ def kalkan():
     p.put(YY >= 0, ramp(np.hypot(XX - 64, YY - 58) / 86.0, [(96, 206, 196), (52, 158, 172), (34, 106, 142), (30, 62, 104)]))
     rays(p, 64, 60, (214, 255, 240), 12, .13)
 
+    mono = np.zeros((N, N), bool)
+
     def tool(sgn):
+        nonlocal mono
         c = lambda x, y: (64 + sgn * x, y)
         o = (38, 26, 44)
         if sgn > 0:                                                          # kılıç: sol alttan sağ üste
@@ -148,6 +156,7 @@ def kalkan():
             gd = mask(lambda d, s: d.line(s([c(-38, 72), c(-18, 92)]), fill=255, width=26))
             hd = mask(lambda d, s: d.line(s([c(-28, 82), c(-43, 97)]), fill=255, width=24))
             pm = mask(lambda d, s: d.ellipse([v * 4 for v in at(14, 96) + at(23, 105)], fill=255))
+            mono = (mono & ~grow(bl | hd, 2)) | bl | gd | hd | pm
             for m in (bl, gd, hd, pm):
                 p.put(grow(m, 2), o)
             p.put(bl, (186, 200, 226))
@@ -159,6 +168,7 @@ def kalkan():
             hd = mask(lambda d, s: d.line(s([c(-42, 102), c(34, 20)]), fill=255, width=26))
             ax = mask(lambda d, s: d.polygon(s([c(22, 20), c(30, 8), c(46, 4), c(56, 14), c(58, 34), c(48, 48), c(44, 38), c(34, 34)]), fill=255))
             e = mask(lambda d, s: d.polygon(s([c(46, 4), c(56, 14), c(58, 34), c(48, 48), c(50, 32), c(48, 16)]), fill=255))
+            mono |= hd | ax
             for m in (hd, ax):
                 p.put(grow(m, 2), o)
             p.put(hd, (176, 106, 62))
@@ -170,6 +180,7 @@ def kalkan():
     sh = [(64, 24), (80, 30), (98, 32), (97, 64), (88, 86), (64, 106), (40, 86), (31, 64), (30, 32), (48, 30)]
     m = mask(lambda d, s: d.polygon(s(sh), fill=255))
     inn = mask(lambda d, s: d.polygon(s([(64 + (x - 64) * .80, 64 + (y - 64) * .80) for x, y in sh]), fill=255))
+    mono = (mono & ~grow(m, 3)) | (m & ~grow(inn, 1))
     p.put(grow(m, 3), (38, 26, 44))
     p.put(m, ramp((XX - 30) / 68.0 + (YY - 24) / 160.0, [(255, 226, 130), (246, 186, 76), (208, 138, 60), (156, 92, 54)]))
     p.put(grow(inn, 1), (92, 50, 44))
@@ -181,6 +192,7 @@ def kalkan():
         p.put(np.hypot(XX - x, YY - y) < 2.3, (255, 246, 196))
     lf = [(64, 38), (72, 50), (84, 52), (78, 62), (82, 74), (70, 74), (64, 84), (58, 74), (46, 74), (50, 62), (44, 52), (56, 50)]      # yaprak
     m = mask(lambda d, s: d.polygon(s(lf), fill=255))
+    p.mono = mono | m
     p.put(grow(m, 2), (30, 60, 52))
     p.put(m, ramp((XX - 44) / 40.0 + (YY - 40) / 90.0, [(190, 246, 120), (108, 208, 92), (52, 158, 84), (32, 118, 80)]))
     for a, b in (((64, 42), (64, 90)), ((64, 66), (54, 57)), ((64, 66), (74, 57)), ((64, 74), (56, 70)), ((64, 74), (72, 70))):
@@ -203,9 +215,11 @@ def agac():
     p.put(cv < 1.08, (30, 22, 48))
     p.put(cv < 1, ramp(cv, [(74, 96, 170), (48, 52, 116), (34, 30, 74)]))
     p.glow(64, 104, 40, (40, 110, 150), .9, .7)
+    mono = np.zeros((N, N), bool)
     bark = ((196, 128, 78), (152, 90, 62), (108, 60, 54))
 
     def root(pts, w0):
+        nonlocal mono
         for (x0, y0), (x1, y1), w in pts:
             m = mask(lambda d, s: (d.line(s([(x0, y0), (x1, y1)]), fill=255, width=int(w * 4)),
                                    [d.ellipse([(x - w / 2) * 4, (y - w / 2) * 4, (x + w / 2) * 4, (y + w / 2) * 4], fill=255) for x, y in ((x0, y0), (x1, y1))]))
@@ -214,6 +228,7 @@ def agac():
             m = mask(lambda d, s: (d.line(s([(x0, y0), (x1, y1)]), fill=255, width=int(w * 4)),
                                    [d.ellipse([(x - w / 2) * 4, (y - w / 2) * 4, (x + w / 2) * 4, (y + w / 2) * 4], fill=255) for x, y in ((x0, y0), (x1, y1))]))
             p.put(m, bark[1])
+            mono |= m
             p.put(m & ~np.roll(np.roll(m, 1, 0), 1, 1), bark[0])
     root([((60, 74), (40, 86), 7), ((40, 86), (26, 104), 5), ((26, 104), (24, 118), 3), ((40, 86), (22, 88), 3), ((68, 74), (88, 86), 7), ((88, 86), (102, 104), 5), ((102, 104), (104, 118), 3),
           ((88, 86), (108, 86), 3), ((34, 94), (42, 108), 3), ((94, 94), (86, 110), 3)], 7)
@@ -223,6 +238,7 @@ def agac():
     cr = np.zeros((N, N), bool)
     for x, y, r in ((64, 24, 21), (42, 32, 17), (86, 32, 17), (30, 44, 12), (98, 44, 12), (52, 44, 14), (76, 44, 14)):
         cr |= np.hypot(XX - x, YY - y) < r
+    mono = ((mono | tr) & ~grow(cr, 2)) | cr
     p.put(grow(cr, 2), (20, 58, 58))
     v = (YY - 6) / 52.0 * .75 + (XX - 64) / 150.0 + (noise2(14, 6) - .5) * .7
     p.put(cr, ramp(v, [(206, 246, 112), (132, 214, 88), (68, 168, 84), (34, 118, 80), (24, 86, 74)]))
@@ -236,10 +252,12 @@ def agac():
         t = lambda x, y: (cx + x * math.cos(a) - y * math.sin(a), by + x * math.sin(a) + y * math.cos(a))
         full = [t(-w, 0), t(-w, -h * .68), t(0, -h), t(w, -h * .68), t(w, 0)]
         m = mask(lambda d, s: d.polygon(s(full), fill=255))
+        mono = (mono & ~grow(m, 2)) | m
         p.put(grow(m, 1), (22, 40, 92))
         p.put(m, (84, 214, 240))
         p.put(mask(lambda d, s: d.polygon(s([t(-w, 0), t(-w, -h * .68), t(0, -h), t(-w * .2, -h * .62), t(-w * .2, 0)]), fill=255)), (206, 252, 255))
         p.put(mask(lambda d, s: d.polygon(s([t(w * .35, 0), t(w * .35, -h * .6), t(0, -h), t(w, -h * .68), t(w, 0)]), fill=255)), (44, 146, 214))
+    p.mono = mono
     p.put((np.hypot((XX - 64) / 30.0, (YY - 121) / 5.0) < 1), (66, 60, 110))
     for x, y in ((14, 96), (18, 112), (112, 100), (118, 116), (10, 84), (116, 88)):
         for a, b in ((0, 0), (1, 0), (0, 1), (2, 1), (1, 2)):
@@ -247,9 +265,51 @@ def agac():
     return p
 
 
+# id, ad, çizim, ortaya küçültme. İlk sıradaki varsayılandır. Yayımlanan id değişmez, listeden çıkmaz (bkz. WilderaActivity).
+LIST = [("harf", "W harfi", harf, .92), ("kamp", "Gece kampı", kamp, 1.0), ("kalkan", "Kalkan, kılıç ve balta", kalkan, .84), ("agac", "Dev ağaç ve kristal", agac, 1.0)]
+
+
+def ciz(i):
+    S[0] = LIST[i][3]
+    return LIST[i][2]()
+
+
+def paket(i, out):
+    """Android (uyarlanır zemin 108dp = 192 sanat pikseli, tek renk katmanı, eski yuvarlak köşeli simge) ve oyun içi küçük resim."""
+    k = LIST[i][0]
+    p = ciz(i)
+    im = np.asarray(p.image().convert("RGB"))
+    Image.fromarray(np.pad(im, ((32, 32), (32, 32), (0, 0)), mode="edge")).resize((576, 576), 0).save(os.path.join(out, k + "_zemin.png"), optimize=True)
+    ys, xs = np.nonzero(p.mono)
+    m = Image.fromarray((p.mono * 255).astype("uint8")).crop((xs.min(), ys.min(), xs.max() + 1, ys.max() + 1))
+    q = min(4.0, 4 * 112 / math.hypot(*m.size))
+    m = m.resize((int(m.width * q), int(m.height * q)), 0 if q == 4.0 else 1)
+    o = Image.new("RGBA", (768, 768), (255, 255, 255, 0))
+    o.paste(Image.new("RGBA", m.size, (255, 255, 255, 255)), ((768 - m.width) // 2, (768 - m.height) // 2), m)
+    o.resize((432, 432), 1).save(os.path.join(out, k + "_tek.png"), optimize=True)
+    r = Image.new("L", (768, 768), 0)
+    ImageDraw.Draw(r).rounded_rectangle((16, 16, 751, 751), 150, fill=255)
+    e = Image.fromarray(im).resize((768, 768), 0).convert("RGBA")
+    e.putalpha(r)
+    e.resize((192, 192), 1).save(os.path.join(out, k + "_eski.png"), optimize=True)
+    return Image.fromarray(im), e
+
+
 if __name__ == "__main__":
-    out = sys.argv[1]
-    os.makedirs(out, exist_ok=True)
-    for i, f in enumerate((harf, kamp, kalkan, agac)):
-        S[0] = {"harf": .92, "kalkan": .84}.get(f.__name__, 1.0)
-        f().image().convert("RGB").resize((512, 512), 0).save(os.path.join(out, "simge44_%d.png" % (i + 1)), optimize=True)
+    if len(sys.argv) > 1:                                                   # örnek resimler
+        os.makedirs(sys.argv[1], exist_ok=True)
+        for i in range(len(LIST)):
+            ciz(i).image().convert("RGB").resize((512, 512), 0).save(os.path.join(sys.argv[1], "simge44_%d.png" % (i + 1)), optimize=True)
+    else:
+        import json
+        a, g = os.path.join(M.ROOT, "android", "simge"), os.path.join(M.ROOT, "assets", "simge")
+        os.makedirs(a, exist_ok=True)
+        os.makedirs(g, exist_ok=True)
+        for i in range(len(LIST)):
+            im, e = paket(i, a)
+            im.save(os.path.join(g, LIST[i][0] + ".png"), optimize=True)
+            if not i:
+                im.resize((512, 512), 0).save(os.path.join(M.ROOT, "assets", "branding", "icon.png"), optimize=True)
+        for y in (a, g):
+            with open(os.path.join(y, "simgeler.json"), "w", encoding="utf-8") as f:
+                json.dump([{"id": x[0], "ad": x[1]} for x in LIST], f, ensure_ascii=False)

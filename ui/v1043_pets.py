@@ -94,16 +94,16 @@ class PetsWindow(DesignPanel):
         self.sel = next((a for a in pets if a.uid == focus), pets[0] if pets else None)
         self.put(Label(text="Evcil Hayvanlar", bold=True, color=GOLD_TXT, halign="center", valign="middle"), (350, 10, 640, 44), 27)
         self.close_at(1282, 10)
-        self.n_lbl = self.put(Label(text="", color=SOFT, halign="left", valign="middle"), (28, 14, 300, 36), 17)
+        self.n_lbl = self.put(Label(text="", color=SOFT, halign="left", valign="middle"), (44, 14, 300, 36), 17)
         from .pause import Box
         # sol: kareler
         lw = 448
         self.put(Box("ui_panel_dark", border=16, disp=12), (20, 60, lw, 610))
-        self.sv = self.put(ScrollView(do_scroll_x=False, bar_width=dp(4)), (30, 70, lw - 20, 590))
+        self.sv = self.put(ScrollView(do_scroll_x=False, bar_width=dp(4)), (30, 70, lw - 12, 590))
         self.grid = GridLayout(cols=self.COLS, size_hint_y=None)
         self.grid.bind(minimum_height=self.grid.setter("height"))
         self.sv.add_widget(self.grid)
-        self.cw, self.ch = (lw - 20 - (self.COLS - 1) * 7) / float(self.COLS) - 1.5, 112
+        self.cw, self.ch = (lw - 20 - (self.COLS - 1) * 7) / float(self.COLS), 112
         self.cells = []
         self.empty = self.put(Label(text="", markup=True, color=CREAM, halign="center", valign="middle"), (500, 120, 800, 420), 19)
         # orta: hayvanın paneli
@@ -148,7 +148,7 @@ class PetsWindow(DesignPanel):
         n, cw = self.COLS, self.cw
         if z != 1.0:                                       # Pencere içi boyutu
             n = max(2, min(self.COLS, int(round(self.COLS / z - 0.2))))
-            cw = (428 - (n - 1) * 7) / float(n) - 1.5
+            cw = (428 - (n - 1) * 7) / float(n)
             self.grid.cols = n
         for c in self.cells:
             c.size = (cw * k, self.ch * k * z)
@@ -179,12 +179,17 @@ class PetsWindow(DesignPanel):
 
     def _row(self, bs, y, cols, h=50, gap=8):
         """[(yazı, işlev, renk)] → düğmeler; dönüş: sıradaki y."""
-        w = (self.aw - (cols - 1) * gap) / float(cols)
-        for i, (t, fn, style) in enumerate(bs):
-            r, c = divmod(i, cols)
-            b = self.btn(t, (self.ax + c * (w + gap), y + r * (h + gap), w, h), fn, style, 17)
-            self.dyn.append(b)
-        return y + ((len(bs) + cols - 1) // cols) * (h + gap)
+        n = len(bs)
+        rows = (n + cols - 1) // cols                      # 1.0.0.4.4 (kullanıcı 05:31): tek düğme alt sırada kalmasın, her sıra iki kenara dayansın
+        i = 0
+        for r in range(rows):
+            m = n // rows + (1 if r < n % rows else 0)
+            w = (self.aw - (m - 1) * gap) / float(m)
+            for c in range(m):
+                t, fn, style = bs[i]
+                i += 1
+                self.dyn.append(self.btn(t, (self.ax + c * (w + gap), y + r * (h + gap), w, h), fn, style, 17))
+        return y + rows * (h + gap)
 
     def _buttons(self):
         for w in self.dyn:

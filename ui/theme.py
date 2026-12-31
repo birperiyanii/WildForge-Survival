@@ -427,7 +427,8 @@ class IconButton(ButtonBehavior, Widget):
                 avail = self.lbl.width - dp(10)
                 tw = self.lbl.texture_size[0]
                 if tw > avail > 0:
-                    self.lbl.font_size = max(self.lbl.font_size * 0.65, self.lbl.font_size * avail / tw)
+                    one = 0.5 if " " not in self.text or max(map(len, self.text.split())) > 0.62 * len(self.text) else 0.65
+                    self.lbl.font_size = max(self.lbl.font_size * one, self.lbl.font_size * avail / tw)      # uzun kelime ortadan bölünmesin
                     self.lbl.texture_update()
                     tw = self.lbl.texture_size[0]
                 top = getattr(self, "_max44", None)            # 1.0.0.4.4: aynı sütundaki düğmelerin yazısı tek boyda

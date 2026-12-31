@@ -106,7 +106,7 @@ class HealthPanel(RefPanel):
         p = g.player
         put(Box("ui_pause_frame", border=18, disp=18), (0, 0, 954, 700))
         put(text_label("Sağlık Durumu", color=hx("F4D06F"), halign="center"), (0, 20, 954, 66), 36)
-        put(Box("ui_pause_inset", border=12, disp=6), (12, 100, 930, 588))
+        put(Box("ui_pause_inset", border=12, disp=6), (20, 100, 914, 580))        # 1.0.0.4.4: iki yanda ve altta eşit boşluk
 
         def section(text, y, line_x):
             put(text_label(text, color=GOLDH), (37, y, line_x - 45, 30), 21)

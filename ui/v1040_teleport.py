@@ -77,9 +77,9 @@ class TeleportPanel(RefPanel):
         self.fuel = {}
         sp = screen.app.sprites
         for i, (it, e) in enumerate(FUEL.items()):
-            b = put(PButton("wood", None, "", 18, 24, align="left"), (44, 256 + i * 52, 300, 47))
+            b = put(PButton("wood", None, "", 18, 24, align="left"), (44, 254 + i * 50, 300, 45))
             b.bind(on_release=lambda btn, ii=it: self._fill(ii))
-            put(ItemIcon(sp.icon(it)), (54, 261 + i * 52, 36, 36))
+            put(ItemIcon(sp.icon(it)), (54, 258 + i * 50, 36, 36))
             self.fuel[it] = (b, ITEMS[it]["name"], e)
         self.rows = []
         for i in range(PER):

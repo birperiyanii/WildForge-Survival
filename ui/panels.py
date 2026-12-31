@@ -285,8 +285,13 @@ class DeathPanel(ModalView):
                                      outline_width=max(2, int(3 * k)), outline_color=(0x24 / 255., 0x0B / 255., 0x08 / 255., 1),
                                      halign="center", valign="middle", shorten=True), 212, 142, 856, 78)
         self.title_lbl.text_size = self.title_lbl.size
-        rib = place(Image(source=ui_path("ui_ribbon"), allow_stretch=True, keep_ratio=False), 316, 216, 648, 52)
-        rib.texture.mag_filter = "nearest" if rib.texture else None
+        from .v1043_glass import is_glass
+        if is_glass():                                     # 1.0.0.4.4: camda şerit gerilip yayvan bir göze dönüyordu
+            from .pause import Box
+            rib = place(Box("ui_parch_inset", border=4, disp=10), 366, 218, 548, 42)
+        else:
+            rib = place(Image(source=ui_path("ui_ribbon"), allow_stretch=True, keep_ratio=False), 316, 216, 648, 52)
+            rib.texture.mag_filter = "nearest" if rib.texture else None
         self.ribbon_lbl = place(Label(text=rtxt, bold=True, font_size=25 * k, color=_ink((0x4A / 255., 0x2C / 255., 0x14 / 255., 1)),
                                       halign="center", valign="middle", shorten=True), 360, 218, 560, 40)
         self.ribbon_lbl.text_size = self.ribbon_lbl.size
@@ -351,6 +356,8 @@ class DeathPanel(ModalView):
             self.btn_respawn, self.btn_save, self.btn_menu = rb, sv, hb
         for b in [w for w in root.children if isinstance(w, IconButton)]:
             b.font_scale = 1.25
+        from .v1044_zoom import level
+        Clock.schedule_once(lambda dt: level([w for w in root.children if isinstance(w, IconButton) and w.height > 40 * k and w.text]), 0)
         from .v1044_zoom import zk, fl_pane
         z = zk()
         if z != 1.0:                                       # 1.0.0.4.4 Pencere içi boyutu

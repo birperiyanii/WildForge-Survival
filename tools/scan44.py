@@ -16,6 +16,7 @@ from kivy.uix.modalview import ModalView
 
 OUT = os.environ.get("WF_SHOT_OUT", "/tmp/tara")
 LOG = []
+FAST = bool(os.environ.get("SCAN_FAST"))              # yalnız ölçüm: resim yok, bulanıklık yok
 
 
 def rect(w):
@@ -101,6 +102,15 @@ def check(where, root):
     for q in sorted(bad):
         LOG.append("%s: %s" % (where, q))
         print("TARA %s: %s" % (where, q), flush=True)
+    if os.environ.get("SCAN_YER"):
+        import yer44
+        got = set()
+        yer44.check(where, root, lambda t: got.add(t))
+        for t in sorted(got):
+            print("YER %s z%s: %s" % (where, zz[0], t), flush=True)
+
+
+zz = ["1"]
 
 
 def top_modal():
@@ -120,8 +130,8 @@ def _tara(s):
         s.set_setting("ui_theme37", th)
         s.set_setting("ui_glass", os.environ.get("SCAN_GLASS", "off"))
         s.set_setting("ui_scale", 0.9)
-        s.settings["inner_scale"] = float(os.environ.get("SCAN_Z", "1"))
-        for k, v in (("glass_on", True), ("blur_on", True), ("glass_power", .7), ("glass_blur", .6), ("inv_names", True)):
+        s.settings["inner_scale"] = float(os.environ.get("SCAN_Z", "1").split(",")[0])
+        for k, v in (("glass_on", True), ("blur_on", not FAST), ("glass_power", .7), ("glass_blur", .6), ("inv_names", True)):
             s.set_setting(k, v)
 
     def yeni_dunya():
@@ -132,47 +142,50 @@ def _tara(s):
     yield (None, yeni_dunya, 2.5)
     from scan44_list import windows
     sec = [x for x in os.environ.get("SCAN_ONLY", "").split(",") if x]           # yalnız adı verilen pencereler, sekmesiz
-    for nm, mk, tabs in windows(s, st, what):
-        if sec:
-            if nm not in sec:
-                continue
-            tabs = 0
-        def ac(mk=mk, nm=nm):
-            st["w"] = None
-            try:
-                w = mk()
-                st["w"] = w or top_modal()
-                if st["w"] is not None and st["w"].parent is None and isinstance(st["w"], ModalView):
-                    gs.open_panel(st["w"]) if gs.panel is None and s.sm.current == "game" else st["w"].open()
-            except Exception as e:
-                import traceback
-                print("TARA AÇILMADI %s %r" % (nm, e), flush=True)
-                traceback.print_exc()
-        yield (None, ac, .75)
-        w0 = {}
+    zs = os.environ.get("SCAN_Z", "1").split(",")
+    for z in zs:
+        yield (None, lambda z=z: (s.settings.__setitem__("inner_scale", float(z)), zz.__setitem__(0, z)), .05)
+        for nm, mk, tabs in windows(s, st, what):
+            if sec:
+                if nm not in sec:
+                    continue
+                tabs = 0
+            def ac(mk=mk, nm=nm):
+                st["w"] = None
+                try:
+                    w = mk()
+                    st["w"] = w or top_modal()
+                    if st["w"] is not None and st["w"].parent is None and isinstance(st["w"], ModalView):
+                        gs.open_panel(st["w"]) if gs.panel is None and s.sm.current == "game" else st["w"].open()
+                except Exception as e:
+                    import traceback
+                    print("TARA AÇILMADI %s %r" % (nm, e), flush=True)
+                    traceback.print_exc()
+            yield (None, ac, .75)
+            w0 = {}
 
-        def ilk(nm=nm):
-            w = st["w"]
-            w0["tabs"] = []
-            if w is not None:
-                check(nm, w)
-        yield (nm, lambda: None, .1)
-        yield (None, ilk, .02)
-        for i in range(tabs):
-            def sek(i=i):
+            def ilk(nm=nm):
                 w = st["w"]
-                tb = list((getattr(w, "tab_btns", None) or {}).keys())
-                if i < len(tb):
-                    try:
-                        w.show(tb[i])
-                    except Exception as e:
-                        import traceback
-                        print("TARA SEKME HATASI %s %s %r" % (nm, tb[i], e), flush=True)
-                        traceback.print_exc()
-            yield (None, sek, .3)
-            yield ("%s_%02d" % (nm, i), lambda: None, .05)
-            yield (None, lambda i=i, nm=nm: st["w"] is not None and check("%s_%02d" % (nm, i), st["w"]), .02)
-        yield (None, lambda: (s.close_all(), setattr(gs.game, "open_chest", None), setattr(gs.game, "open_campfire", None)), .3)
+                w0["tabs"] = []
+                if w is not None:
+                    check(nm, w)
+            yield (nm if not FAST else None, lambda: None, .1)
+            yield (None, ilk, .02)
+            for i in range(tabs):
+                def sek(i=i):
+                    w = st["w"]
+                    tb = list((getattr(w, "tab_btns", None) or {}).keys())
+                    if i < len(tb):
+                        try:
+                            w.show(tb[i])
+                        except Exception as e:
+                            import traceback
+                            print("TARA SEKME HATASI %s %s %r" % (nm, tb[i], e), flush=True)
+                            traceback.print_exc()
+                yield (None, sek, .3)
+                yield ("%s_%02d" % (nm, i) if not FAST else None, lambda: None, .05)
+                yield (None, lambda i=i, nm=nm: st["w"] is not None and check("%s_%02d" % (nm, i), st["w"]), .02)
+            yield (None, lambda: (s.close_all(), setattr(gs.game, "open_chest", None), setattr(gs.game, "open_campfire", None)), .3)
     yield (None, lambda: open(os.path.join(OUT, "_rapor.txt"), "w").write("\n".join(LOG)), .1)
 
 

@@ -1669,9 +1669,11 @@ class OptionsPanel(SidePanel):
         """Klavye/fare: her eylemin tuşu; dokun ve yeni tuşa bas."""
         from ui.inputmap import ACTIONS, BAG_ACTIONS, bindings, label as klabel
         kb = bindings(self.app.settings)
-        add(Label(text="Fare: sol tık = Vur/Topla, sağ tık = Kullan, tekerlek = hızlı erişim. 1-9 yuvalar, "
-                       "0 çanta, Esc duraklat.", font_size=sp(13), color=MUTED, size_hint_y=None, height=dp(40),
-                  halign="center", text_size=(dp(560), None)))
+        nt = Label(text="Fare: sol tık = Vur/Topla, sağ tık = Kullan, tekerlek = hızlı erişim. 1-9 yuvalar, "
+                        "0 çanta, Esc duraklat.", font_size=sp(13), color=MUTED, size_hint_y=None, height=dp(40), halign="center")
+        nt.bind(width=lambda l, w: setattr(l, "text_size", (w, None)),
+                texture_size=lambda l, t_: setattr(l, "height", max(dp(40), t_[1] + dp(8))))
+        add(nt)
         grid = GridLayout(cols=2, spacing=dp(5), size_hint_y=None, height=dp(((len(ACTIONS) + 1) // 2) * 46))
         self.key_btns = {}
         for act, name in ACTIONS:

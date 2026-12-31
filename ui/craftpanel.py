@@ -17,6 +17,9 @@ from .craftui import CraftBrowser, CATS_FULL, CATS_CARP, refresh_input, recipe_c
 from .pause import RefPanel, Box, PButton, Deco, text_label, GOLD, CREAM
 
 
+Y0 = 86                                                   # üç bölmenin üst çizgisi
+
+
 class CraftPanel(RefPanel):
     REF_W, REF_H = 1280.0, 800.0
     DW, DH = 1170.0, 707.0
@@ -55,7 +58,7 @@ class CraftPanel(RefPanel):
             # v1.0.0.3.8 örnek: ad sol üstte, kategoriler aynı sırada adın yanından kapatma düğmesine kadar
             # eşit yayılır; açıklama yok, durum yazısı adın altında; boşalan alanı tarif listesi doldurur
             ico = self.sobj["kind"] if self.sobj is not None else (self.station or "workbench")
-            put(Image(texture=screen.sprites.icon(ico), fit_mode="contain"), (40, 15, 46, 46))
+            put(Image(texture=screen.sprites.icon(ico), fit_mode="contain"), (36, 22, 46, 46))
             if self.sobj is not None:
                 nm_ = STATIONS[self.station]["name"]
             elif self.station:
@@ -66,8 +69,8 @@ class CraftPanel(RefPanel):
             ml_.texture_update()
             self._hdr_w = min(300.0, ml_.texture_size[0] + 6)
             self.title = put(text_label("", color=GOLD, halign="left", shorten=True, shorten_from="right"),
-                             (94, 18, self._hdr_w, 40), 28)
-            self.state_lbl = put(text_label("", color=CREAM, halign="left", bold=False), (94, 44, 200, 24), 14)
+                             (90, 25, self._hdr_w, 40), 28)
+            self.state_lbl = put(text_label("", color=CREAM, halign="left", bold=False), (90, 53, 200, 24), 14)
         elif self.sobj is None:
             put(Deco("hline"), (285, 41, 175, 3))
             put(Deco("hline"), (710, 41, 175, 3))
@@ -95,15 +98,15 @@ class CraftPanel(RefPanel):
             # v1.0.0.3.8: 3 ya da daha az kategorisi olan istasyonda kategori düğmesi yok, tek liste
             b._tabs.opacity, b._tabs.disabled = 0, True
             b.set_cat("all")
-            put(b._lbox, (45, 80, 535, 600))
-            put(b._dbox, (600, 80, 262, 600))
+            put(b._lbox, (36, Y0, 552, 676 - Y0))         # 1.0.0.4.4 (kullanıcı 05:31): iki yan 36, üç bölmenin arası 22, hepsi aynı üst çizgide
+            put(b._dbox, (610, Y0, 262, 676 - Y0))
             put(b._tabs, (0, 0, 1, 1))
         elif HT:
-            x0_ = 94 + self._hdr_w + 14
-            tw_ = min(62.0, (1090 - x0_ - 8) / max(1, n))      # standart düğme boyu; sığmazsa biraz daralır
-            put(b._tabs, (x0_, 6, n * tw_ + 8, 70))
-            put(b._lbox, (45, 80, 535, 600))
-            put(b._dbox, (600, 80, 262, 600))
+            x0_ = 90 + self._hdr_w + 14
+            tw_ = min(62.0, (1086 - x0_ - 8) / max(1, n))      # standart düğme boyu; sığmazsa biraz daralır
+            put(b._tabs, (x0_, 14, n * tw_ + 8, 64))
+            put(b._lbox, (36, Y0, 552, 676 - Y0))         # 1.0.0.4.4 (kullanıcı 05:31): iki yan 36, üç bölmenin arası 22, hepsi aynı üst çizgide
+            put(b._dbox, (610, Y0, 262, 676 - Y0))
         elif self.SIDE_TABS:
             b._tabs.rows, b._tabs.cols = None, 1
             th_ = min(46.0, (600.0 - (n - 1) * 3) / max(1, n))
@@ -117,17 +120,17 @@ class CraftPanel(RefPanel):
             put(b._tabs, (37 + (1096 - tw_) / 2.0, 80, tw_, 75))
             put(b._lbox, (45, 168, 535, 512))
             put(b._dbox, (600, 168, 262, 512))
-        up = 88 if HT else 0
-        put(b.search, (898, 168 - up, 240, 46), 20)
+        up = 168 - Y0 if HT else 0
+        put(b.search, (894, 168 - up, 240, 46), 20)
         if self.sobj is None:
-            self.q_head = put(PButton("wood", "", "Üretim kuyruğu", 22, 0), (898, 226 - up, 240, 54))
-            self.q_box = put(BoxLayout(orientation="vertical", spacing=4), (898, 292 - up, 240, 290 + up))
+            self.q_head = put(PButton("wood", "", "Üretim kuyruğu", 22, 0), (894, 226 - up, 240, 54))
+            self.q_box = put(BoxLayout(orientation="vertical", spacing=4), (894, 292 - up, 240, 284 + up))
         else:
-            self.q_head = put(PButton("wood", "", "İstasyon kuyruğu", 20, 0), (898, 222 - up, 240, 44))
-            self.q_box = put(BoxLayout(orientation="vertical", spacing=3), (898, 270 - up, 240, 196 + up))
-            self.out_lbl = put(text_label("Çıktı", color=GOLD, halign="left"), (902, 470, 120, 30), 20)
-            self.out_box = put(BoxLayout(orientation="vertical", spacing=4), (898, 502, 240, 92))
-            self.btn_take = put(PButton("green", "", "Hepsini Al", 20, 0), (898, 598, 240, 44))
+            self.q_head = put(PButton("wood", "", "İstasyon kuyruğu", 20, 0), (894, 222 - up, 240, 44))
+            self.q_box = put(BoxLayout(orientation="vertical", spacing=3), (894, 270 - up, 240, 188 + up))
+            self.out_lbl = put(text_label("Çıktı", color=GOLD, halign="left"), (898, 462, 120, 30), 20)
+            self.out_box = put(BoxLayout(orientation="vertical", spacing=4), (894, 494, 240, 92))
+            self.btn_take = put(PButton("green", "", "Hepsini Al", 20, 0), (894, 590, 240, 44))
             self.btn_take.bind(on_release=lambda *a: self._take())
             self._osig = None
         extra = []
@@ -143,8 +146,8 @@ class CraftPanel(RefPanel):
         self.btn_extra = None
         two = self.station == "arcane_desk"                       # 1.0.0.4.3: iki iş yan yana
         for i, (txt, fn) in enumerate(extra[-2:] if two else extra[-1:]):
-            y_ = 588 if self.sobj is None else 648
-            rect = (898 + i * 122, y_, 118, 36) if two else (898, y_, 240, 36)
+            y_ = 640                                      # bölmelerin alt çizgisinde
+            rect = (894 + i * 122, y_, 118, 36) if two else (894, y_, 240, 36)
             txt = {"Kitaba Büyü Yaz": "Kitap Yaz"}.get(txt, txt) if two else txt
             eb = put(PButton("green", "anvil" if self.station not in ("staff_bench", "arcane_desk") else "sparkle", txt,
                              18 if not two else 16, 26 if not two else 20), rect)
@@ -160,7 +163,7 @@ class CraftPanel(RefPanel):
         from . import v1044_zoom as Z
         self._z44 = Z.zk()
         if self._z44 != 1.0:
-            self._zoom44(self._z44, n, 94 + self._hdr_w + 14 if HT else 37)
+            self._zoom44(self._z44, n, 90 + self._hdr_w + 14 if HT else 37)
         self.start_fit()
         self._title()
         self._ev = Clock.schedule_interval(self._tick, 0.25)
@@ -170,20 +173,20 @@ class CraftPanel(RefPanel):
         """1.0.0.4.4 Pencere içi boyutu: üç bölme yerinde kalır, içleri büyür ya da küçülür; sığmayan kayar."""
         from . import v1044_zoom as Z
         b = self.browser
-        y0 = 80
+        y0 = Y0 if self.HEADER_TABS else 80
         if n - 1 > 3 or not self.HEADER_TABS:
-            W, w, h = 1090 - x0 - 8, n * 62 * z + 8, 70 * z
-            y0 = max(80, 10 + h)
+            W, w, h = 1086 - x0 - 8, n * 62 * z + 8, 64 * z
+            y0 = max(Y0, 20 + h)
             Z.drop(self, [b._tabs])
             self.design.remove_widget(b._tabs)
             sv = ScrollView(do_scroll_y=False, bar_width=dp(4))
             sv.add_widget(b._tabs)
-            self.put(sv, (x0, 6, min(W, w), h))
+            self.put(sv, (x0, 14, min(W, w), h))
             self._tabsv = (sv, w, h)
-        Z.move(self, b._lbox, (45, y0, 535, 680 - y0))
-        Z.move(self, b._dbox, (600, y0, 262, 680 - y0))
-        Z.move(self, b.search, (898, y0, 240, 46 * z), 20 * z)
-        y, e = y0 + 46 * z + 10, 680.0
+        Z.move(self, b._lbox, (36, y0, 552, 676 - y0))
+        Z.move(self, b._dbox, (610, y0, 262, 676 - y0))
+        Z.move(self, b.search, (894, y0, 240, 46 * z), 20 * z)
+        y, e = y0 + 46 * z + 10, 676.0
         ex = self.__dict__.get("btns_extra") or [q for q in (self.btn_extra,) if q]
         if ex:
             e -= 36 * z
@@ -192,16 +195,16 @@ class CraftPanel(RefPanel):
                 Z.move(self, q, (r[0], e, r[2], 36 * z), 18 * z)
             e -= 8
         if self.sobj is None:
-            Z.move(self, self.q_head, (898, y, 240, 54 * z), 22 * z)
+            Z.move(self, self.q_head, (894, y, 240, 54 * z), 22 * z)
             y += 54 * z + 8
         else:
-            Z.move(self, self.btn_take, (898, e - 44 * z, 240, 44 * z), 20 * z)
-            Z.move(self, self.out_box, (898, e - 140 * z, 240, 92 * z))
-            Z.move(self, self.out_lbl, (902, e - 172 * z, 236, 30 * z), 20 * z)
+            Z.move(self, self.btn_take, (894, e - 44 * z, 240, 44 * z), 20 * z)
+            Z.move(self, self.out_box, (894, e - 140 * z, 240, 92 * z))
+            Z.move(self, self.out_lbl, (898, e - 172 * z, 236, 30 * z), 20 * z)
             e -= 176 * z
-            Z.move(self, self.q_head, (898, y, 240, 44 * z), 20 * z)
+            Z.move(self, self.q_head, (894, y, 240, 44 * z), 20 * z)
             y += 44 * z + 4
-        Z.move(self, self.q_box, (898, y, 240, max(10, e - y)))
+        Z.move(self, self.q_box, (894, y, 240, max(10, e - y)))
         # ayrıntı kutusu: ad, açıklama ve malzemeler kayar; adet ve Üret altta sabit
         d = b._dbox
         d.clear_widgets()

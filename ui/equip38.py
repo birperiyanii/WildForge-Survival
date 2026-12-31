@@ -72,12 +72,12 @@ class EquipmentWindow(BasePanel):
         self.put = put
         self.btn_back = flat_button("Envantere dön", style="wood")
         self.btn_back.bind(on_release=lambda *a: self._back())
-        put(self.btn_back, (20, 12, 170, 36), 16)
+        put(self.btn_back, (24, 16, 166, 34), 16)           # 1.0.0.4.4: yuvarlak köşeden uzak, karelerle aynı sol çizgide
         put(Label(text="[b]Ekipman[/b]", markup=True, color=GOLD_TXT, halign="center", valign="middle"),
-            (230, 8, 220, 44), 26)
+            (230, 11, 200, 44), 26)
         from ui.sidepanel import close_button
         self.btn_close = close_button(self.dismiss)
-        put(self.btn_close, (604, 8, 44, 44))
+        put(self.btn_close, (604, 11, 44, 44))
         self.slots = {}
         from game.equipment import EXTRA_SPARES
         order = ("head", "chest", "hands", "legs", "feet", "offhand", "cape", "belt", "neck", "wrist",
@@ -95,7 +95,7 @@ class EquipmentWindow(BasePanel):
                       shorten_from="right"), (self.X0 + c * self.PITCH - 6, y + self.SLOT + 2, self.SLOT + 12, 20), 13)
             gs.append([(sv, (6, 0, 62, 62), None), (lb, (0, 64, 74, 20), 13)])
             self.slots[k] = sv
-        self.preview = put(LookView(screen), (420, 62, 220, 168))          # 1.0.0.4: oyuncunun kendi görünümü
+        self.preview = put(LookView(screen), (411, 62, 220, 168))          # 1.0.0.4: oyuncunun kendi görünümü
         self.stat_lbls = []
         for j in range(8):
             a = put(Label(text="", color=LABEL, halign="left", valign="middle", bold=True), (402, 238 + j * 29, 140, 26), 14)
@@ -115,10 +115,10 @@ class EquipmentWindow(BasePanel):
             self._z44 = z
             y = Z.feet(self, (self.btn_off, self.btn_on), 532, z)
             Z.wide(self, z, (398, 234, 246, y - 6 - 234 + 200))
-            Z.move(self, self.panes[0], (398, 234, 246, y - 6 - 234))
+            Z.move(self, self.panes[0], (398, 234, 252, y - 6 - 234))
             pn = Z.pane(self, (14, 58, 380, 484))
             Z.drop(self, [w for g in gs for w, _, _ in g])
-            Z.cells(self, pn, gs, (74, 96), 374, 4, z, 5)
+            Z.cells(self, pn, gs, (74, 96), 374, 4, z, 5, edge=(10, 366))
         self.design.bind(pos=self._fit, size=self._fit)
         Clock.schedule_once(self._fit, 0)
         self.refresh()

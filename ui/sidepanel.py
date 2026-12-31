@@ -108,9 +108,9 @@ class SidePanel(ModalView):
             self.head = header_row(t(self.TITLE), self.dismiss, self._on_search if self.SEARCH else None, t("Ara…"))
         Z.enter(self)
         root.add_widget(self.head)
-        body = BoxLayout(spacing=dp(10))
+        body = BoxLayout(spacing=dp(4))
         menu_sv = ScrollView(do_scroll_x=False, bar_width=dp(4), size_hint_x=self.MENU_W)
-        self.menu = GridLayout(cols=1, spacing=dp(6), size_hint_y=None, padding=(0, dp(2)))
+        self.menu = GridLayout(cols=1, spacing=dp(6), size_hint_y=None, padding=(0, dp(2), dp(7), dp(2)))      # çubuk düğmenin üstüne binmesin
         self.menu.bind(minimum_height=self.menu.setter("height"))
         menu_sv.add_widget(self.menu)
         body.add_widget(menu_sv)
@@ -121,7 +121,7 @@ class SidePanel(ModalView):
         self.sub.bind(size=lambda l, s: setattr(l, "text_size", s))
         right.add_widget(self.sub)
         sv = ScrollView(do_scroll_x=False, bar_width=dp(5))
-        self.body = GridLayout(cols=1, spacing=dp(4), size_hint_y=None)
+        self.body = GridLayout(cols=1, spacing=dp(4), size_hint_y=None, padding=(0, 0, dp(10), 0))
         self.body.bind(minimum_height=self.body.setter("height"))
         sv.add_widget(self.body)
         self.scroll = sv

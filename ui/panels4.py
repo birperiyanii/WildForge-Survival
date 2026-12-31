@@ -332,8 +332,9 @@ class TradePanel(BasePanel):
         by_h = (avail - (self.ROWS - 1) * sp_) / self.ROWS
         from ui.v1044_zoom import zk
         z = zk()                                           # 1.0.0.4.4 Pencere içi boyutu: yuva büyür, sütun azalır
-        s = max(dp(30), min(dp(60), by_w * z, by_h * z))
-        cols = max(3, min(self.COLS, int((col_w + sp_) // (s + sp_))))
+        s = max(dp(30), min(dp(60), by_w * z, by_h * z if z <= 1 else avail / 2.3))
+        from ui.v1044_zoom import columns
+        cols, s = columns(col_w, s, sp_, self.COLS)        # 1.0.0.4.4: iki ızgara da üstteki ve alttaki sıranın iki ucuna dayanır
         vis = max(2, min(self.ROWS, int((avail + sp_) // (s + sp_))))
         gw = cols * s + (cols - 1) * sp_
         hold_h = vis * s + (vis - 1) * sp_
@@ -351,11 +352,9 @@ class TradePanel(BasePanel):
             bottom.width = gw
             bottom.parent.height = bh
             col.children[-1].height = dp(20)
-        # iki ızgara: kenarlardan ve birbirinden eşit boşluk
-        free = max(0.0, pw - rb.padding[0] - rb.padding[2] - 2 * gw)
-        g3 = free / 3.0
-        self.body.padding = (g3, 0, g3, 0)
-        self.body.spacing = g3
+        # iki ızgara iki kenara dayanır, kalan boşluk ortada
+        self.body.padding = 0
+        self.body.spacing = max(0.0, pw - rb.padding[0] - rb.padding[2] - 2 * gw)
         for col, _h, _g, _b in self.cols_:
             col.size_hint_x = None
             col.width = gw

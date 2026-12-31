@@ -173,7 +173,7 @@ class WorldOptionsPanel(WoodModal):
                 br.add_widget(b)
                 self.base_btns[m] = b
             self.head.append(br)
-        self.seed_lbl = Label(text="", markup=True, color=CREAM, font_size=sp(14), halign="left")
+        self.seed_lbl = Label(text="", markup=True, color=CREAM, font_size=sp(14), halign="left", valign="middle")
         self.seed_lbl.bind(size=lambda l, s_: setattr(l, "text_size", s_))
         if mode != "custom":                            # v1.0.0.3.7 (kullanıcı): Seed yalnız Özelleştirilmiş Dünya'da
             seed_tools = None
@@ -251,7 +251,7 @@ class WorldOptionsPanel(WoodModal):
         else:
             self.rows = option_rows(self.values, keys)
         self.all_btns.update(self.rows.btns)
-        box = GridLayout(cols=1, spacing=dp(6), size_hint_y=None)  # mod, seed, ön ayar ve açıklama da kayar
+        box = GridLayout(cols=1, spacing=dp(6), size_hint_y=None, padding=(0, 0, dp(10), 0))  # mod, seed, ön ayar ve açıklama da kayar
         box.bind(minimum_height=box.setter("height"))
         head = list(self.head)
         if self.preset_row is not None:

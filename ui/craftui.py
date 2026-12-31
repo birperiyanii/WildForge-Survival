@@ -329,11 +329,11 @@ class CraftBrowser(BoxLayout):
         body = BoxLayout(spacing=dp(6))
         self._body = body
         self._k = None
-        lbox = BoxLayout()
+        lbox = BoxLayout(padding=(0, dp(5)))      # kayan satırlar kutunun çizgisine binmesin
         self._lbox = lbox
         panel_bg(lbox, "ui_panel_dark")
         sv = self._sv = ScrollView(do_scroll_x=False, bar_width=dp(4))
-        self.list = GridLayout(cols=1, spacing=dp(2), size_hint_y=None, padding=dp(6))
+        self.list = GridLayout(cols=1, spacing=dp(2), size_hint_y=None, padding=(dp(6), dp(1)))
         self.list.bind(minimum_height=self.list.setter("height"))
         sv.add_widget(self.list)
         lbox.add_widget(sv)

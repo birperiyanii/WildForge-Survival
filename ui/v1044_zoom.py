@@ -165,10 +165,29 @@ def rect(p, w):
     return next(q[1] for q in p.items if q[0] is w)
 
 
-def grid(p, pn, ws, cell, gap, W, y, z, cols):
-    """Kareleri bölmeye dizer: sığan sütun sayısı en çok cols; ortalanır. Bitiş y'sini verir."""
+def columns(W, cw, gx, cols, like=None):
+    """Kareler iki kenara da dayansın: sütun sayısı istenen boya en yakın gelen; (sütun, kare boyu). like: yanındaki bölmenin kare boyu."""
+    import math
+    t = like or cw
+    c = lambda n: (W - (n - 1) * gx) / float(n)
+    n = min(range(1, cols + 1), key=lambda q: abs(math.log(max(1.0, c(q)) / t)))
+    return n, c(n)
+
+
+def grid(p, pn, ws, cell, gap, W, y, z, cols, size=None):
+    """Kareleri bölmeye dizer. Geniş (adlı) kareler ve büyütülen kareler bölmenin iki kenarına dayanır; küçültülen kareler ortalı
+    kalır. size: (sütun, kare boyu) önceden seçildiyse. Bitiş y'sini verir."""
     cw, ch, gx, gy = cell[0] * z, cell[1] * z, gap[0] * z, gap[1] * z
-    n = max(1, min(cols, int((W + gx + 0.5) // (cw + gx))))
+    if cell[0] > cell[1] * 1.3:
+        n = max(1, min(cols, int((W + gx + 0.5) // (cw + gx))))
+        cw = (W - (n - 1) * gx) / float(n)
+    elif z > 1:
+        n, cw = size or columns(W, cw, gx, cols)
+        ch = cw
+        if n > 1:
+            gx = (W - n * cw) / (n - 1.0)
+    else:
+        n = max(1, min(cols, int((W + gx + 0.5) // (cw + gx))))
     x0 = (W - n * cw - (n - 1) * gx) / 2.0
     for i, w in enumerate(ws):
         r, c = divmod(i, n)
@@ -183,23 +202,22 @@ def strip(p, ws, cell, gap, x0, W, y, z):
     f = min(z, (W - (n - 1) * gap) / float(n * cell[0]))
     cw, g = cell[0] * f, gap * min(1.0, z)
     ch = cell[1] * (z if cell[0] > cell[1] * 1.3 else f)
+    if cell[0] > cell[1] * 1.3:                            # adlı kareler çantanın sütunlarıyla aynı hizada
+        cw = (W - (n - 1) * g) / float(n)
     x = x0 + (W - n * cw - (n - 1) * g) / 2.0
     for i, w in enumerate(ws):
         move(p, w, (x + i * (cw + g), y, cw, ch))
     return ch
 
 
-def row(p, ws, x1, y, z, left=True):
+def row(p, ws, x1, y, z):
     """Bir düğme sırası: boy ve yazı z ile, en sığdığı kadar büyür."""
     rs = [rect(p, w) for w in ws]
     a, b = rs[0][0], max(r[0] + r[2] for r in rs)
-    f = min(z, (x1 - a) / float(b - a))
+    f = min(z, (x1 - a) / float(b - a)) if z > 1 else 1.0      # küçültünce sütunlar yerinde kalır, karelerle hizalı
     for w, r in zip(ws, rs):
         fs = next(q[2] for q in p.items if q[0] is w)
-        if z < 1 and not left:
-            rr = (r[0] + r[2] * (1 - z) / 2.0, y, r[2] * z, r[3] * z)
-        else:
-            rr = (a + (r[0] - a) * f, y, r[2] * f, r[3] * z)
+        rr = (a + (r[0] - a) * f, y, r[2] * f, r[3] * z)
         move(p, w, rr, (fs or 18) * z)
         fit(w)
 
@@ -325,14 +343,18 @@ def wide(p, z, area, tail=None, skip=(), gap=8):
     return pn
 
 
-def cells(p, pn, gs, cell, W, y, z, cols):
-    """Kare + ad gibi birlikte duran öğeler: gs = [[(öğe, (dx, dy, en, boy), yazı)]]; sığan sütun kadar dizilir."""
+def cells(p, pn, gs, cell, W, y, z, cols, edge=None):
+    """Kare + ad gibi birlikte duran öğeler: gs = [[(öğe, (dx, dy, en, boy), yazı)]]; sığan sütun kadar dizilir.
+    edge: (x0, x1) ilk karenin sol, son karenin sağ kenarı bu iki çizgiye dayanır."""
     cw, ch = cell[0] * z, cell[1] * z
     n = max(1, min(cols, int((W + 0.5) // cw)))
     cw2 = W / float(n)
     for i, g in enumerate(gs):
         r, c = divmod(i, n)
         x0 = c * cw2 + (cw2 - cw) / 2.0
+        if edge and n > 1:
+            dx, _, sw, _ = g[0][1]
+            x0 = edge[0] - dx * z + c * (edge[1] - edge[0] - sw * z) / (n - 1.0)
         for w, (dx, dy, ww, hh), fs in g:
             pn.add(w, (x0 + dx * z, y + r * ch + dy * z, ww * z, hh * z), fs * z if fs else fs)
     pn.H = max(pn.H, y + ((len(gs) + n - 1) // n) * ch)
@@ -541,7 +563,17 @@ def level(g):
 
 def watch(col, get):
     """Bir düğme sütunu: eni belli olunca ve değişince yazılar tek boya gelir. get(): düğmeler."""
-    go = Clock.create_trigger(lambda dt: get() and level(list(get())), -1)
+    seen = set()
+
+    def run(dt):
+        bs = list(get())
+        for b in bs:                                       # sütun düğmelerin enini kendi yerleşiminde, bizden sonra verir
+            if id(b) not in seen:
+                seen.add(id(b))
+                b.bind(width=lambda *a: go())
+        if bs:
+            level(bs)
+    go = Clock.create_trigger(run, -1)
     col.bind(width=lambda *a: go(), height=lambda *a: go())
     go()
 

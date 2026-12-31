@@ -1,5 +1,6 @@
 """1.0.0.4 Sürüm Geçmişi penceresi (ana menü, sağ alt). Ortak SidePanel düzeni: solda sürümler, sağda eklenenler."""
 
+from kivy.clock import Clock
 from kivy.metrics import dp, sp
 from kivy.uix.label import Label
 
@@ -22,6 +23,8 @@ class HistoryPanel(SidePanel):
         super().__init__(**kw)
         for b in self.tab_btns.values():
             b.font_scale = 0.9
+        from ui.v1044_zoom import level
+        Clock.schedule_once(lambda dt: level(list(self.tab_btns.values())), 0.05)      # sürüm adları tek yazı boyunda
         self.show(done[0][0])
 
     def build_tab(self, key, add):

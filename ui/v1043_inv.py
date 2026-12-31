@@ -205,6 +205,9 @@ class DesignPanel(BasePanel):
             Z.lay(self, k, ts)
 
 
+WB = 1152 / 7.0                                            # çantanın üst ve alt düğmeleri: 7 eşit sütun, 10 ara
+
+
 class InventoryPanel(DesignPanel):
     cells43 = True
 
@@ -221,7 +224,8 @@ class InventoryPanel(DesignPanel):
         nm = self.names
         self.status = self.info = Label(text="", markup=True)
         # üst sıra: açılan pencereler, sonra filtre ve sıralama
-        w3 = (150, 190, 130, 190, 120) if nm else (130, 170, 110, 170, 100)
+        # 1.0.0.4.4 (kullanıcı 05:31): adlı düzende üst ve alt sıra aynı 7 sütuna dizilir, aralar eşit
+        w3 = (WB,) * 5 if nm else (130, 170, 110, 170, 100)
         x = 24
         self.btn_equip = self.btn("Ekipman", (x, 15, w3[0], 40), self._open_equipment)
         x += w3[0] + 10
@@ -233,7 +237,6 @@ class InventoryPanel(DesignPanel):
         if g.rules.get("creative") and not getattr(g, "is_client", False):      # 1.0.0.4.4 (kullanıcı): Yaratıcı düğmesi çantada
             self.btn_creative = self.btn("Yaratıcı", (x, 15, w3[2], 40), lambda: screen.open_creative())
             x += w3[2] + 10
-        x += 50 if nm else 14
         self.btn_filter = self.btn("Filtre: Tümü", (x, 15, w3[3], 40), self._cycle_filter, fs=17)
         x += w3[3] + 10
         self.btn_sort = self.btn("Sırala", (x, 15, w3[4], 40), self._sort)
@@ -242,7 +245,7 @@ class InventoryPanel(DesignPanel):
         n = g.inventory.size
         cls = NameSlot if nm else SlotView
         if nm:
-            self.cell, px, py, y0, by = (131, 72), 134.8, 74.5, 65, 551
+            self.cell, px, py, y0, by = (131, 71), 135.125, 75.1, 65, 552
         else:
             self.cell, px, py, y0, by = (72, 72), 81, 81, 65, 598
         for j, i in enumerate(range(HOTBAR, n)):
@@ -250,20 +253,21 @@ class InventoryPanel(DesignPanel):
             self._slot(cls, i, (24 + c * px, y0 + r * py) + self.cell)
         self.bar_lbl = self.put(Label(text="Hızlı erişim çubuğu", markup=True, color=SOFT, halign="center",
                                       valign="middle", shorten=True, shorten_from="right"),
-                                (24, 515, 1210, 34) if nm else (150, 554, 468, 38), 17 if nm else 19)
+                                (24, 517, 1212, 34) if nm else (150, 554, 468, 38), 17 if nm else 19)
         for i in range(HOTBAR):
             self._slot(cls, i, (24 + i * px, by) + self.cell)
         self.eq_slots = {}
         B = self.btn
         if nm:
             y, h = 632, 42
-            self.btn_split = B("Böl", (24, y, 150, h), self._split)
-            self.btn_drop = B("1 Bırak", (184, y, 150, h), lambda: self._drop(1))
-            self.btn_drop_all = B("Hepsini Bırak", (344, y, 180, h), lambda: self._drop(999))
-            self.btn_detail = B("Ayrıntı", (534, y, 150, h), self._detail)
-            self.btn_move = B("Taşı", (694, y, 150, h), self._move)
-            self.btn_del = B("Sil", (886, y, 150, h), self._delete, "red")
-            self.btn_use = B("Kullan", (1046, y, 186, h), self._use, "green", 20)
+            q = lambda i: (24 + i * (WB + 10), y, WB, h)
+            self.btn_split = B("Böl", q(0), self._split)
+            self.btn_drop = B("1 Bırak", q(1), lambda: self._drop(1))
+            self.btn_drop_all = B("Hepsini Bırak", q(2), lambda: self._drop(999))
+            self.btn_detail = B("Ayrıntı", q(3), self._detail)
+            self.btn_move = B("Taşı", q(4), self._move)
+            self.btn_del = B("Sil", q(5), self._delete, "red")
+            self.btn_use = B("Kullan", q(6), self._use, "green", 20)
             self.card = None
         else:
             self.btn_split = B("Böl", (24, 554, 117, 38), self._split)
@@ -279,14 +283,14 @@ class InventoryPanel(DesignPanel):
         nm = self.names
         top = [b for b in (self.btn_equip, self.btn_kit, self.btn_craft, self.btn_creative, self.btn_filter, self.btn_sort) if b]
         Z.row(self, top, self.DW - 72, 15, z)
-        y0 = 15 + 40 * z + 10
+        y0 = max(63, 15 + 40 * z + 10)
         bag, hot = self.slots[:-HOTBAR], self.slots[-HOTBAR:]
         self.hot44 = hot
-        W, gap = (1210, 3.8) if nm else (721, 9)
+        W, gap = (1212, 4.125) if nm else (720, 9)
         if nm:
             yb = 674 - 42 * z
             Z.row(self, [self.btn_split, self.btn_drop, self.btn_drop_all, self.btn_detail, self.btn_move, self.btn_del, self.btn_use],
-                  1236, yb, z, left=False)
+                  1236, yb, z)
         else:
             yb = 674
         h = Z.strip(self, hot, self.cell, gap, 24, W, 0, z)
@@ -295,7 +299,7 @@ class InventoryPanel(DesignPanel):
         hl = 34 * z if nm else 40 * z
         yl = yh - 2 - hl
         if nm:
-            Z.move(self, self.bar_lbl, (24, yl, 1210, hl), 17 * z)
+            Z.move(self, self.bar_lbl, (24, yl, 1212, hl), 17 * z)
         else:
             q = 117 * min(z, 1.25)
             Z.move(self, self.btn_split, (24, yl, q, hl - 4), 18 * z)
@@ -304,9 +308,9 @@ class InventoryPanel(DesignPanel):
             Z.fit(self.btn_drop)
             Z.move(self, self.bar_lbl, (24 + q + 6, yl, 721 - 2 * q - 12, hl - 4), 19 * z)
             self._card44(z)
-        pn = Z.pane(self, (24, y0, W + 14, yl - 4 - y0))
+        pn = Z.pane(self, (24, y0, W + 14, yl - 6 - y0))
         Z.drop(self, bag)
-        Z.grid(self, pn, bag, self.cell, (gap, 2.5 if nm else 9), W, 0, z, 9)
+        Z.grid(self, pn, bag, self.cell, (gap, 4.1 if nm else 9), W, 0, z, 9)
 
     def _card44(self, z):
         """Sağdaki kart: en aynı, içindekiler büyür; sığmazsa kart kayar, Kullan hep görünür."""
@@ -732,9 +736,12 @@ def two_panes(p, z, left, right, caps, line, btn=None):
     hot = [s for s in left if s.index < HOTBAR]
     h = Z.strip(p, hot, (66, 66), 5, 24, 634, 0, z)
     Z.strip(p, hot, (66, 66), 5, 24, 634, yb - h, z)
-    a = Z.pane(p, (24, y0, 646, yb - h - 8 - y0))
+    a = Z.pane(p, (24, y0, 646, yb - h - 14 - y0))
     Z.drop(p, bag)
-    Z.grid(p, a, bag, (66, 66), (5, 5), 634, 0, z, 9)
+    sr = Z.columns(279, 66 * z, 5 * z, 4)                  # iki bölmenin kareleri aynı boyda, satırları aynı hizada
+    sl = Z.columns(634, 66 * z, 5 * z, 9, like=sr[1])
+    c = min(sl[1], sr[1])
+    Z.grid(p, a, bag, (66, 66), (5, 5), 634, 0, z, 9, size=(sl[0], c))
     hb = 0
     if btn is not None:
         hb = 50 * z
@@ -744,7 +751,7 @@ def two_panes(p, z, left, right, caps, line, btn=None):
     b = Z.pane(p, (698, y0, 291, yb - hb - y0))
     if right:
         Z.drop(p, right)
-        Z.grid(p, b, right, (66, 66), (5, 5), 279, 0, z, 4)
+        Z.grid(p, b, right, (66, 66), (5, 5), 279, 0, z, 4, size=(sr[0], c))
     return b
 
 
@@ -780,7 +787,7 @@ class ChestPanel(DesignPanel):
             from game.v1043.chests43 import is_owner
             if is_owner(g, chest):
                 from ui.panels import _lock43
-                self.b_code = self.btn("Şifreyi değiştir", (728, 528, 219, 46), lambda: screen.open_over(_lock43()(screen, chest["id"], "set")),
+                self.b_code = self.btn("Şifreyi değiştir", (698, 528, 279, 46), lambda: screen.open_over(_lock43()(screen, chest["id"], "set")),
                          "wood", 17)
         self.name43 = self.put(Label(text="Taşımak için sürükle. Adını görmek için dokun.", markup=True, bold=True, halign="center",
                                      valign="middle", color=(1, 0.95, 0.82, 1), shorten=True), (24, 592, 953, 34), 18)

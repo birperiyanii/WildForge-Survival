@@ -291,11 +291,16 @@ class VehiclePanel(BasePanel):
         for g, sv, ws, W in ((self.pgrid, self.psv, self.pslots, bw), (self.sgrid, self.ssv, self.sslots, gw)):
             n = max(1, min(g44(g), int((W + gap + 1) // (t + gap))))
             t2 = min(t, W)
+            if self._z > 1:                                # büyütülen kareler bölmenin iki kenarına dayanır
+                from .v1044_zoom import columns
+                n, t2 = columns(W, t, gap, g44(g))
             g.cols = n
             rows = -(-len(ws) // n)
             for c in ws:
                 c.size = (t2, t2)
-            g.size = (n * t2 + (n - 1) * gap, rows * t2 + (rows - 1) * gap)
+            gx = (W - n * t2) / (n - 1.0) if n > 1 and self._z < 1 else gap      # küçülen kareler de iki kenara dayanır
+            g.spacing = gx
+            g.size = (n * t2 + (n - 1) * gx, rows * t2 + (rows - 1) * gx)
             sv.size_hint_x = None
             sv.size = (W + dp(5), gh)
         if self.v["fuel"] and self._z < 1:

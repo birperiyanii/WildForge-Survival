@@ -1,0 +1,7 @@
+plugins { id 'com.android.application' }
+android {
+    namespace 'org.wildera.simgedeneme'
+    compileSdk 34
+    defaultConfig { applicationId 'org.wildera.simgedeneme'; minSdk 24; targetSdk 34; versionCode((project.findProperty('kod') ?: '1') as int); versionName "deneme" }
+    lint { abortOnError false }
+}

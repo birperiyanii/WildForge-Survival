@@ -1,0 +1,38 @@
+--------- beginning of kernel
+--------- beginning of main
+--------- beginning of system
+12-31 01:50:14.824   274   274 D AndroidRuntime: >>>>>> START com.android.internal.os.ZygoteInit uid 0 <<<<<<
+12-31 01:50:14.866   274   274 I AndroidRuntime: Using default boot image
+12-31 01:50:14.866   274   274 I AndroidRuntime: Leaving lock profiling enabled
+12-31 01:50:15.063   275   275 D AndroidRuntime: >>>>>> START com.android.internal.os.ZygoteInit uid 0 <<<<<<
+12-31 01:50:15.122   275   275 I AndroidRuntime: Using default boot image
+12-31 01:50:15.122   275   275 I AndroidRuntime: Leaving lock profiling enabled
+12-31 01:50:24.988   689   689 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-31 01:50:24.999   682   682 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-31 01:50:42.557  4022  4022 I simge   : acildi org.wildera.WilderaActivity org.wildera.WilderaActivity
+12-31 01:50:42.586  4022  4022 I simge   : degis harf true
+12-31 01:50:42.587  4022  4022 I simge   : simdi harf
+12-31 01:50:58.270  4199  4199 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-31 01:50:58.275  4199  4199 I AndroidRuntime: Using default boot image
+12-31 01:50:58.275  4199  4199 I AndroidRuntime: Leaving lock profiling enabled
+12-31 01:50:58.379  4199  4199 D AndroidRuntime: Calling main entry com.android.commands.monkey.Monkey
+12-31 01:50:58.396  4022  4022 I simge   : simdi harf
+12-31 01:50:58.400  4199  4199 I AndroidRuntime: VM exiting with result code 0.
+12-31 01:51:01.437  4022  4022 I simge   : degis yokboyle false
+12-31 01:51:01.439  4022  4022 I simge   : simdi harf
+12-31 01:51:32.463  4606  4606 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-31 01:51:32.464  4606  4606 I AndroidRuntime: Using default boot image
+12-31 01:51:32.464  4606  4606 I AndroidRuntime: Leaving lock profiling enabled
+12-31 01:51:32.536  4606  4606 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+12-31 01:51:32.539  4606  4606 D AndroidRuntime: Shutting down VM
+12-31 01:51:32.546  4606  4683 I AndroidRuntime: NOTE: attach of thread 'Binder:4606_2' failed
+12-31 01:51:34.988  4747  4747 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-31 01:51:34.989  4747  4747 I AndroidRuntime: Using default boot image
+12-31 01:51:34.989  4747  4747 I AndroidRuntime: Leaving lock profiling enabled
+12-31 01:51:35.024  4747  4747 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+12-31 01:51:35.423  4747  4747 D AndroidRuntime: Shutting down VM
+12-31 01:51:39.338  4770  4770 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-31 01:51:39.339  4770  4770 I AndroidRuntime: Using default boot image
+12-31 01:51:39.339  4770  4770 I AndroidRuntime: Leaving lock profiling enabled
+12-31 01:51:39.374  4770  4770 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+12-31 01:51:39.376  4770  4770 D AndroidRuntime: Shutting down VM

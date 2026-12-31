@@ -28,4 +28,8 @@ def register(recipes=None):
             n += 1
         if r["out"] == FARM:                           # erken oyunda da çiftçilik yapılabilsin: Marangoz (demir) beklenmez
             r["station"] = "workbench"
+    if recipes is None and not any(r["id"] == "copper_anvil" for r in RECIPES):
+        # Demir cevheri bakır kazma, bakır kazma örs, örs demir istiyordu: sıfırdan başlayan ilk örsü bakırla kurar.
+        a = next(r for r in RECIPES if r["id"] == "st_anvil")
+        RECIPES.insert(RECIPES.index(a) + 1, dict(a, id="copper_anvil", needs={"copper_ingot": 4, "stone": 4}))
     return n

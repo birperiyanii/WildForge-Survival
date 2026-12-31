@@ -2122,5 +2122,31 @@ def _modai_oyun(s, gs, st):
     yield ("ma_boss", boss, 1.5)
 
 
+
+@scene("ors")
+def _ors(s):
+    """Demirci Ocağı: Örs'ün demir ve bakır tarifi."""
+    from ui.panels import CraftPanel
+    gs = s.game_screen
+
+    def ac(rid):
+        g = gs.game
+        x, y = int(g.player.x // 32), int(g.player.y // 32)
+        if g.world.obj_at(x + 1, y) is None:
+            g.world.place("furnace", x + 1, y)
+        for k, n in (("copper_ingot", 6), ("stone", 12), ("coal", 3)):
+            g.inventory.add(k, n) if not g.inventory.count(k) else None
+        gs.open_panel(CraftPanel(gs, station="furnace")) if gs.panel is None else None
+        gs.panel.select(rid)
+        g.messages.clear()
+    s.set_setting("ui_theme37", "liquid")
+    yield (None, lambda: s.world("infinite", seed=12345), 5.0)
+    yield (None, gs.close_all43, 1.5)
+    yield (None, lambda: ac("st_anvil"), 4.0)
+    yield ("ors_demir", lambda: None, .3)
+    yield (None, lambda: ac("copper_anvil"), 1.2)
+    yield ("ors_bakir", lambda: None, .3)
+
+
 if __name__ == "__main__":
     T.Shots().run()

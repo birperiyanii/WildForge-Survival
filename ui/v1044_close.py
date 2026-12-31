@@ -8,6 +8,7 @@ from kivy.metrics import dp
 from ui.theme import IconButton
 
 GAP, WIDE = 10, 15                # dp: en az boşluk; zaten daha uzakta duran düğmede en çok
+from .v1044_zoom import based                              # çıkış düğmesi Pencere içi boyutundan etkilenmez
 
 
 def liquid():
@@ -33,6 +34,7 @@ class CloseButton(IconButton):
         self._frame = None
         self._lay()
 
+    @based
     def frame(self):
         """Düğmenin durduğu pencerenin görünen çerçevesi: pencerenin kendisi ya da içindeki en büyük kutu."""
         if self._frame is not None:
@@ -61,6 +63,7 @@ class CloseButton(IconButton):
         self._frame.bind(pos=self._lay, size=self._lay)
         return self._frame
 
+    @based
     def _shift(self):
         if not liquid():
             return 0, 0
@@ -71,6 +74,7 @@ class CloseButton(IconButton):
         g = min(max(dp(getattr(self, "gap", GAP)), top if top < dp(WIDE) * 1.6 else right), dp(WIDE))
         return right - g, top - g
 
+    @based
     def _lay(self, *a):
         super()._lay()
         if not hasattr(self, "_off"):
@@ -80,6 +84,7 @@ class CloseButton(IconButton):
             for q in (self._bg, self._ic):
                 q.pos = (q.pos[0] + dx, q.pos[1] + dy)
 
+    @based
     def collide_point(self, px, py):
         e = max(0, (dp(48) - self.width) / 2.0)                       # dokunma alanı en az 48 dp
         dx, dy = self._off

@@ -305,6 +305,7 @@ class RefPanel(BasePanel):
     ölçekle sığdırılır. Yazılar kutusuna sığmazsa küçülür (hiçbir yazı kutusundan taşmaz)."""
     REF_W, REF_H = REF_W, REF_H
     DW, DH = DW, DH
+    ZOOM44 = False                                          # 1.0.0.4.4 Pencere içi boyutunu uygulayan pencere
 
     def __init__(self, screen, **kw):
         from kivy.core.window import Window as _W
@@ -315,6 +316,9 @@ class RefPanel(BasePanel):
         super().__init__(screen, **kw)
         self.background_color = (1, 1, 1, 0)
         self.remove_widget(self.root_box)
+        if self.ZOOM44:
+            from .v1044_zoom import enter
+            enter(self)
         self.items = []
         self.design = FloatLayout()
         self.add_widget(self.design)

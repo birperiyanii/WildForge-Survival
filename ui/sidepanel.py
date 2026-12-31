@@ -51,11 +51,15 @@ def search_input(hint="Ara…", on_text=None, **kw):
                    border=(12, 12, 12, 12), foreground_color=CREAM, hint_text_color=(0.74, 0.66, 0.52, 1),
                    cursor_color=(1, 0.85, 0.4, 1), write_tab=False, **kw)
     from kivy.graphics import Color, Rectangle
+    from kivy.metrics import Metrics
+    d0 = Metrics.density                                   # kurulduğu ölçü (başlıktaki arama Pencere içi boyutundan etkilenmez)
+    ti._dp44 = lambda v: v * d0
     with ti.canvas.after:
         Color(1, 1, 1, 1)
         r = Rectangle(source=ui_path("ui_ic_search"))
 
     def upd(*a):
+        dp = ti._dp44
         s = min(dp(24), ti.height * 0.55)
         r.size = (s, s)
         r.pos = (ti.x + dp(10), ti.y + ti.height / 2.0 - s / 2)
@@ -95,8 +99,11 @@ class SidePanel(ModalView):
                          background_color=(1, 1, 1, 1), overlay_color=(0, 0, 0, 0.55), **kw)
         self.query = ""
         self._search_ev = None
-        root = BoxLayout(orientation="vertical", padding=(dp(22), dp(12), dp(22), dp(16)), spacing=dp(8))
-        self.head = header_row(t(self.TITLE), self.dismiss, self._on_search if self.SEARCH else None, t("Ara…"))
+        from ui import v1044_zoom as Z
+        with Z.base():                                     # 1.0.0.4.4: çerçeve, başlık ve çıkış düğmesi hep aynı boyda
+            root = BoxLayout(orientation="vertical", padding=(dp(22), dp(12), dp(22), dp(16)), spacing=dp(8))
+            self.head = header_row(t(self.TITLE), self.dismiss, self._on_search if self.SEARCH else None, t("Ara…"))
+        Z.enter(self)
         root.add_widget(self.head)
         body = BoxLayout(spacing=dp(10))
         menu_sv = ScrollView(do_scroll_x=False, bar_width=dp(4), size_hint_x=self.MENU_W)

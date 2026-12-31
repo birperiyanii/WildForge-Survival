@@ -1333,8 +1333,11 @@ class OptionsPanel(SidePanel):
                              live=False))
             add(self._slider("Yazı boyutu", "text_scale", 0.7, 1.6, "info", fmt=lambda v: "%%%d" % (v * 100),
                              live=False))
+            add(self._slider("Pencere içi boyutu", "inner_scale", 0.8, 1.4, "layout", fmt=lambda v: "%%%d" % round(v * 100),
+                             live=False))
             add(note("Arayüz ve yazı boyutu bütün ekranlara (menüler, dünya oluşturma, pencereler, oyun) aynı anda "
-                     "uygulanır."))
+                     "uygulanır. Pencere içi boyutu pencereyi değiştirmeden içindeki kareleri, simgeleri, yazıları ve "
+                     "düğmeleri büyütüp küçültür; sığmayan kısım kaydırılır."))
             add(self._toggle("Altyazılar", "subtitles", "chat"))
             add(note("Altyazılar açıkken oyundaki her ses (ayak, vuruş, yağmur, canlılar…) sağ altta kısa bir "
                      "açıklama olarak yazılır."))

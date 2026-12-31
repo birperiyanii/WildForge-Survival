@@ -5,9 +5,11 @@ solda tarif listesi, ortada ayrıntı ve Üret, sağda arama, Üretim kuyruğu v
 CraftBrowser'dan gelir (çantadaki kısa üretimle aynı)."""
 
 from kivy.clock import Clock
+from kivy.metrics import dp
 from kivy.uix.boxlayout import BoxLayout
 from kivy.uix.label import Label
 from kivy.uix.image import Image
+from kivy.uix.scrollview import ScrollView
 
 from game.items import ITEMS
 from game.recipes import STATIONS
@@ -20,6 +22,7 @@ class CraftPanel(RefPanel):
     DW, DH = 1170.0, 707.0
     FORGE = ("anvil", "leather_bench", "crystal_table")
     SIDE_TABS = False
+    ZOOM44 = True
     HEADER_TABS = True         # v1.0.0.3.8 (onaylı): ad sol üstte, kategoriler yanında; ≤3 kategoride düğme yok
 
     ZOOM = 0.94                # 1.0.0.4.4: çantadan açılan Üretim penceresi biraz küçük; istasyon pencereleri aynı
@@ -123,7 +126,7 @@ class CraftPanel(RefPanel):
         else:
             self.q_head = put(PButton("wood", "", "İstasyon kuyruğu", 20, 0), (898, 222 - up, 240, 44))
             self.q_box = put(BoxLayout(orientation="vertical", spacing=3), (898, 270 - up, 240, 196 + up))
-            put(text_label("Çıktı", color=GOLD, halign="left"), (902, 470, 120, 30), 20)
+            self.out_lbl = put(text_label("Çıktı", color=GOLD, halign="left"), (902, 470, 120, 30), 20)
             self.out_box = put(BoxLayout(orientation="vertical", spacing=4), (898, 502, 240, 92))
             self.btn_take = put(PButton("green", "", "Hepsini Al", 20, 0), (898, 598, 240, 44))
             self.btn_take.bind(on_release=lambda *a: self._take())
@@ -155,10 +158,72 @@ class CraftPanel(RefPanel):
         self._qsig = None
         self._queue_ids = None
         self._k_list = None
+        from . import v1044_zoom as Z
+        self._z44 = Z.zk()
+        if self._z44 != 1.0:
+            self._zoom44(self._z44, n, 94 + self._hdr_w + 14 if HT else 37)
         self.start_fit()
         self._title()
         self._ev = Clock.schedule_interval(self._tick, 0.25)
         self.bind(on_dismiss=lambda *a: self._ev.cancel())
+
+    def _zoom44(self, z, n, x0):
+        """1.0.0.4.4 Pencere içi boyutu: üç bölme yerinde kalır, içleri büyür ya da küçülür; sığmayan kayar."""
+        from . import v1044_zoom as Z
+        b = self.browser
+        y0 = 80
+        if n - 1 > 3 or not self.HEADER_TABS:
+            W, w, h = 1090 - x0 - 8, n * 62 * z + 8, 70 * z
+            y0 = max(80, 10 + h)
+            Z.drop(self, [b._tabs])
+            self.design.remove_widget(b._tabs)
+            sv = ScrollView(do_scroll_y=False, bar_width=dp(4))
+            sv.add_widget(b._tabs)
+            self.put(sv, (x0, 6, min(W, w), h))
+            self._tabsv = (sv, w, h)
+        Z.move(self, b._lbox, (45, y0, 535, 680 - y0))
+        Z.move(self, b._dbox, (600, y0, 262, 680 - y0))
+        Z.move(self, b.search, (898, y0, 240, 46 * z), 20 * z)
+        y, e = y0 + 46 * z + 10, 680.0
+        ex = self.__dict__.get("btns_extra") or [q for q in (self.btn_extra,) if q]
+        if ex:
+            e -= 36 * z
+            for q in ex:
+                r = Z.rect(self, q)
+                Z.move(self, q, (r[0], e, r[2], 36 * z), 18 * z)
+            e -= 8
+        if self.sobj is None:
+            Z.move(self, self.q_head, (898, y, 240, 54 * z), 22 * z)
+            y += 54 * z + 8
+        else:
+            Z.move(self, self.btn_take, (898, e - 44 * z, 240, 44 * z), 20 * z)
+            Z.move(self, self.out_box, (898, e - 140 * z, 240, 92 * z))
+            Z.move(self, self.out_lbl, (902, e - 172 * z, 236, 30 * z), 20 * z)
+            e -= 176 * z
+            Z.move(self, self.q_head, (898, y, 240, 44 * z), 20 * z)
+            y += 44 * z + 4
+        Z.move(self, self.q_box, (898, y, 240, max(10, e - y)))
+        # ayrıntı kutusu: ad, açıklama ve malzemeler kayar; adet ve Üret altta sabit
+        d = b._dbox
+        d.clear_widgets()
+        box = BoxLayout(orientation="vertical", size_hint_y=None, spacing=dp(4))
+        box.bind(minimum_height=box.setter("height"))
+        sv = ScrollView(do_scroll_x=False, bar_width=dp(4))
+        for w in (b._dt, b.d_desc, b.alt_box, b.d_needs, b.d_text):
+            box.add_widget(w)
+        sv.add_widget(box)
+        for w in (sv, b.count_row, b.btn_make):
+            d.add_widget(w)
+        b.d_text.size_hint_y = None
+
+        def boy(l, *a):
+            if l.width > 5:
+                l.text_size = (l.width, None)
+                l.texture_update()
+                l.height = l.texture_size[1] + 4
+        for l in (b.d_desc, b.d_text):
+            l.bind(text=boy, width=boy, font_size=boy)
+        b.d_title.bind(texture_size=lambda l, v: setattr(b._dt, "height", max(56 * b.row_k / 1.15 if getattr(b, "row_k", None) else 0, v[1] + 4)))
 
     def _title(self):
         g = self.game
@@ -201,19 +266,26 @@ class CraftPanel(RefPanel):
         b = self.browser
         if getattr(self, "_tabsv", None):
             b._tabs.size_hint = (None, None)
-            b._tabs.size = (self._tabsv[1] * k, 66 * k)
+            b._tabs.size = (self._tabsv[1] * k, self._tabsv[2] * k)
+        k0, k = k, k * self._z44                           # 1.0.0.4.4 Pencere içi boyutu
+        if self._z44 != 1.0:
+            for w, _, _ in self.items:
+                if isinstance(w, PButton):
+                    w.k = k
+                    w._lay()
         for t in b.tabs.values():
             t.fs = (17 if self.SIDE_TABS else 13) * k
             t._lay()
         b.search.font_size = 20 * k
         b.search.padding = (44 * k, (46 * k - 20 * k * 1.25) / 2, 10 * k, 0)
         refresh_input(b.search)
-        b._dbox.padding = (12 * k, 10 * k)
+        b._dbox.padding = (12 * k0, 10 * k0)
         b._dt.height = 56 * k
         b.d_icon.width = 46 * k
         b.d_title.font_size = b._title_fs = 21 * k
         b.d_desc.font_size = 16 * k
-        b.d_desc.height = 70 * k
+        if self._z44 == 1.0:
+            b.d_desc.height = 70 * k
         b.d_text.font_size = 15 * k
         b.btn_make.height = 50 * k
         b.btn_make.font_size = 22 * k
@@ -271,7 +343,7 @@ class CraftPanel(RefPanel):
                                      width=30 * k, fit_mode="contain"))
             row.add_widget(Label(text="%s  [color=f0c860]%.1f sn[/color]" % (nm, t), markup=True, color=CREAM,
                                  font_size=15 * k, halign="left", valign="middle",
-                                 text_size=(200 * k, 34 * k)))
+                                 text_size=(max(20, self.q_box.width - 40 * k), 34 * k)))
             box.add_widget(row)
         box.add_widget(Label())
 
@@ -300,7 +372,7 @@ class CraftPanel(RefPanel):
                                      width=28 * k, fit_mode="contain"))
             nm = ITEMS[r["out"]]["name"] if r else rid
             lb = Label(text="%s  [color=f0c860]%.1f sn[/color]" % (nm, max(0.0, t)), markup=True, color=CREAM,
-                       font_size=14 * k, halign="left", valign="middle", text_size=(150 * k, 34 * k), shorten=True)
+                       font_size=14 * k, halign="left", valign="middle", text_size=(max(20, self.q_box.width - 90 * k), 34 * k), shorten=True)
             if i == 0:                                      # ilk işin ilerleme çubuğu
                 frac = 1.0 - max(0.0, t) / max(0.01, tot)
                 with lb.canvas.before:

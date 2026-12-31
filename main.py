@@ -63,6 +63,9 @@ def ready(g):
     return g
 
 
+from ui.v1044_zoom import based as _based44                       # noqa: E402  Pencere içi boyutu oyun ekranını etkilemez
+
+
 class GameScreen(Screen):
     def __init__(self, app, **kw):
         super().__init__(name="game", **kw)
@@ -581,6 +584,7 @@ class GameScreen(Screen):
         elif not show and self.btn_build.parent is not None:
             bar.remove_widget(self.btn_build)
 
+    @_based44
     def apply_settings(self):
         s = self.app.settings
         self.apply_build_button()
@@ -988,6 +992,7 @@ class GameScreen(Screen):
         if self.kbm():
             self._mouse_pos = pos
 
+    @_based44
     def tick(self, dt):
         g = self.game
         if g is None:
@@ -1855,7 +1860,7 @@ class GameScreen(Screen):
 DEFAULT_SETTINGS = {"texture_pack": "yenitarz", "button_mode": "single", "ui_theme37": "liquid", "ui_mode37": "klasik", "ui_glass": "off", "glass_power": 0.7, "glass_on": True, "glass_blur": 0.6, "blur_on": True, "ui_glass_lq": "on", "bar_style": 3, "cond_min": False, "ui_sounds": True, "look_v1036": False, "volume": 0.6, "sound_on": True, "sfx_combat": True, "quality": "medium", "brightness": 1.0,
                     "fov": 1.0, "show_fps": False, "show_coords": True, "event_msgs": True, "left_handed": False, "button_scale": 1.0,
                     "layout": None, "player_name": "", "big_buttons": False, "hud_hidden": [],
-                    "menu_scene": "random", "app_icon": "harf", "load_scene": "yol", "ui_scale": 0.9, "text_scale": 1.0,       # 1.0.0.4.4 (kullanıcı): arayüz boyutu varsayılanı %90
+                    "menu_scene": "random", "app_icon": "harf", "load_scene": "yol", "inner_scale": 1.0, "ui_scale": 0.9, "text_scale": 1.0,       # 1.0.0.4.4 (kullanıcı): arayüz boyutu varsayılanı %90
                     # v0.5.1
                     "stat_mode": "icons", "fps_limit": 60, "chunk_radius": 2, "input_mode": "touch",
                     "touch_style": "normal", "split_use": False, "split_dodge": False, "show_build": True,
@@ -2215,6 +2220,8 @@ class WildForgeApp(App):
         if key in ("ui_scale", "text_scale"):
             apply_ui_scale(self.settings.get("ui_scale", 0.9), self.settings.get("text_scale", 1.0))
             Clock.schedule_once(lambda dt: self._rescale_now(), 0)
+        if key == "inner_scale":
+            Clock.schedule_once(lambda dt: self._rescale_now(False), 0)
         if key in ("left_handed", "button_scale", "layout", "fov", "brightness", "quality", "hud_hidden",
                    "show_coords", "ui_scale", "text_scale", "stat_mode", "bar_style", "fps_limit", "chunk_radius", "input_mode",
                    "build_size", "build_buttons", "texture_pack", "button_style", "creative_bar",
@@ -2230,7 +2237,7 @@ class WildForgeApp(App):
         except OSError:
             pass
 
-    def _rescale_now(self):
+    def _rescale_now(self, screens=True):
         from kivy.uix.modalview import ModalView
         reopen = None
         for w in list(Window.children):
@@ -2239,7 +2246,11 @@ class WildForgeApp(App):
                 w.dismiss()
             elif isinstance(w, ModalView):
                 w.dismiss()                      # diğer pencereler yeni ölçüyle yeniden açılır
-        self.rebuild_screens()
+        if screens:
+            self.rebuild_screens()
+        else:
+            from ui import v1044_zoom
+            v1044_zoom.reset()
         if reopen is not None:
             p = OptionsPanel(self, reopen[0])
             p.show(reopen[1])
@@ -2366,6 +2377,8 @@ def apply_ui_scale(ui, text):
     """v0.4.1 Ayarlar > Görüntü: Arayüz boyutu (bütün pencere ve düğme ölçüleri) ve Yazı boyutu.
     Yeni açılan pencereler hemen yeni ölçüyle açılır; ekrandaki düğmeler de yeniden yerleştirilir."""
     from kivy.metrics import Metrics
+    from ui import v1044_zoom
+    v1044_zoom.reset()
     if _BASE["density"] is None:
         _BASE["density"] = Metrics.density
         _BASE["fontscale"] = Metrics.fontscale

@@ -1599,5 +1599,59 @@ def _hayalet(s):
     yield ("hy_giris", lambda: print("GIRIS", gs.game.ghost, gs.game.day, s.sm.current, flush=True), .3)
 
 
+
+@scene("ic")
+def _ic(s):
+    """Pencere içi boyutu: WF_Z ölçülerinde pencereler. WF_SC: hangileri."""
+    from ui.craftpanel import CraftPanel
+    from ui.frontend import OptionsPanel
+    from ui.v1043_inv import ChestPanel, InventoryPanel
+    gs = s.game_screen
+    st = {}
+
+    def bas():
+        s.set_setting("ui_theme37", os.environ.get("WF_THEMES", "liquid"))
+        g = s.world("infinite", seed=12345)
+        fill(g)
+        g.time, g.time_frozen = 0.45, True
+        t = g.player
+        o = g.world._new_obj("p:ic", "chest", int(t.x // 32) + 1, int(t.y // 32))
+        g.world.objects[o["id"]] = o
+        inv = g.chest_inventory(o)
+        for i, (k, n) in enumerate((("wood", 40), ("stone", 64), ("iron_ingot", 12), ("berry", 9), ("bandage", 4), ("rope", 20), ("torch", 16), ("coal", 33), ("iron_sword", 1))):
+            inv.add(k, n)
+        g.store_chest(o, inv)
+        st["o"] = o
+
+    def ac(k):
+        g = gs.game
+        if k == "ayarlar":
+            p = OptionsPanel(s, gs)
+            p.open()
+            p.show("access")
+            return
+        p = {"canta": lambda: InventoryPanel(gs, True), "canta2": lambda: InventoryPanel(gs, False), "sandik": lambda: ChestPanel(gs, st["o"]),
+             "uretim": lambda: CraftPanel(gs), "istasyon": lambda: CraftPanel(gs, station="workbench")}[k]()
+        gs.open_panel(p)
+        if k.startswith("canta"):
+            p.sel = next(i for i, q in enumerate(g.inventory.slots) if q and i > 9)
+            p.refresh()
+
+    def kapat():
+        from kivy.core.window import Window
+        from kivy.uix.modalview import ModalView
+        gs.close_all43()
+        for w in list(Window.children):
+            if isinstance(w, ModalView):
+                w.dismiss(animation=False)
+    yield (None, bas, 4.5)
+    for z in (os.environ.get("WF_Z") or "0.7,1.0,1.4").split(","):
+        for k in (os.environ.get("WF_SC") or "canta,canta2,sandik,uretim,istasyon,ayarlar").split(","):
+            yield (None, lambda z=z: s.settings.__setitem__("inner_scale", float(z)), .1)
+            yield (None, lambda k=k: ac(k), 1.1)
+            yield ("ic_%s_%d" % (k, round(float(z) * 100)), lambda: None, .1)
+            yield (None, kapat, .5)
+
+
 if __name__ == "__main__":
     T.Shots().run()

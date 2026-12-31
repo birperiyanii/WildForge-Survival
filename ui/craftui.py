@@ -596,7 +596,12 @@ class CraftBrowser(BoxLayout):
                                                             have, n), markup=True,
                        font_size=17 * k if k else sp(14),
                        halign="left", valign="middle", shorten=True)
-            lb.bind(size=lambda l, s_: setattr(l, "text_size", s_))
+            if getattr(self.panel, "_z44", 1.0) > 1.0:            # 1.0.0.4.4: büyütülmüş yazı kısaltılmaz, sarar
+                lb.shorten = False
+                lb.bind(width=lambda l, w_: setattr(l, "text_size", (w_, None)),
+                        texture_size=lambda l, v, q=row, h=row.height: setattr(q, "height", max(h, v[1])))
+            else:
+                lb.bind(size=lambda l, s_: setattr(l, "text_size", s_))
             row.add_widget(lb)
             self.d_needs.add_widget(row)
         stn = ""

@@ -136,8 +136,14 @@ class DesignPanel(BasePanel):
         self.root_box = BoxLayout()
         self.design = FloatLayout()
         self.add_widget(self.design)
+        from .v1044_zoom import enter
+        enter(self)
         self.items = []
+        self.panes, self._z44 = [], 1.0                    # 1.0.0.4.4 Pencere içi boyutu
         self._k = 1.0
+
+    def zoom44(self, z):
+        """Pencere içi boyutu %100 değilken öğelerin yeni yerleri (ui/v1044_zoom.py)."""
 
     def put(self, w, rect, fs=None):
         self.design.add_widget(w)
@@ -154,6 +160,10 @@ class DesignPanel(BasePanel):
         self.btn_close = self.put(close_button(self.dismiss), (x, y, s, s))
 
     def start(self):
+        from . import v1044_zoom as Z
+        self._z44 = Z.zk()
+        if self._z44 != 1.0:
+            self.zoom44(self._z44)
         self.design.bind(pos=self._fit, size=self._fit)
         Clock.schedule_once(self._fit, 0)
         self.refresh()
@@ -184,6 +194,9 @@ class DesignPanel(BasePanel):
                     w.halign, w.valign = "center", "middle"
             if hasattr(w, "font_scale") and not isinstance(w, Label):
                 w.font_scale = ts
+        if self._z44 != 1.0:
+            from . import v1044_zoom as Z
+            Z.lay(self, k, ts)
 
 
 class InventoryPanel(DesignPanel):
@@ -254,6 +267,60 @@ class InventoryPanel(DesignPanel):
         self._sig = None
         self._tick_ev = Clock.schedule_interval(self._tick, 0.2)
         self.bind(on_dismiss=lambda *a: self._tick_ev.cancel())
+
+    def zoom44(self, z):
+        from . import v1044_zoom as Z
+        nm = self.names
+        top = [b for b in (self.btn_equip, self.btn_kit, self.btn_craft, self.btn_creative, self.btn_filter, self.btn_sort) if b]
+        Z.row(self, top, self.DW - 72, 15, z)
+        y0 = 15 + 40 * z + 10
+        bag, hot = self.slots[:-HOTBAR], self.slots[-HOTBAR:]
+        W, gap = (1210, 3.8) if nm else (721, 9)
+        if nm:
+            yb = 674 - 42 * z
+            Z.row(self, [self.btn_split, self.btn_drop, self.btn_drop_all, self.btn_detail, self.btn_move, self.btn_del, self.btn_use],
+                  1236, yb, z, left=False)
+        else:
+            yb = 674
+        h = Z.strip(self, hot, self.cell, gap, 24, W, 0, z)
+        yh = yb - 9 - h if nm else yb - h
+        Z.strip(self, hot, self.cell, gap, 24, W, yh, z)
+        hl = 34 * z if nm else 40 * z
+        yl = yh - 2 - hl
+        if nm:
+            Z.move(self, self.bar_lbl, (24, yl, 1210, hl), 17 * z)
+        else:
+            q = 117 * min(z, 1.25)
+            Z.move(self, self.btn_split, (24, yl, q, hl - 4), 18 * z)
+            Z.move(self, self.btn_drop, (745 - q, yl, q, hl - 4), 18 * z)
+            Z.fit(self.btn_split)
+            Z.fit(self.btn_drop)
+            Z.move(self, self.bar_lbl, (24 + q + 6, yl, 721 - 2 * q - 12, hl - 4), 19 * z)
+            self._card44(z)
+        pn = Z.pane(self, (24, y0, W + 14, yl - 4 - y0))
+        Z.drop(self, bag)
+        Z.grid(self, pn, bag, self.cell, (gap, 2.5 if nm else 9), W, 0, z, 9)
+
+    def _card44(self, z):
+        """Sağdaki kart: en aynı, içindekiler büyür; sığmazsa kart kayar, Kullan hep görünür."""
+        from . import v1044_zoom as Z
+        x, w = 766, 280
+        hu = 54 * z
+        Z.move(self, self.btn_use, (x + 14, 654 - hu, w - 28, hu), 23 * z)
+        Z.fit(self.btn_use)
+        pn = Z.pane(self, (x + 8, 77, w - 12, 654 - hu - 8 - 77))
+        y, q = 5.0, w - 28.0
+        for ws, hh, gp, fs in (((self.c_ic,), 96, 4, None), ((self.c_nm,), 64, 4, 26), ((self.c_sub,), 26, 6, 16), ((self.c_desc,), 96, 8, 16),
+                               ((self.btn_detail, self.btn_del), 44, 9, 18), ((self.btn_drop_all,), 44, 9, 18), ((self.btn_move,), 44, 6, 18)):
+            n = len(ws)
+            for i, b in enumerate(ws):
+                Z.drop(self, [b])
+                ww = (q - 10 * (n - 1)) / n
+                pn.add(b, (6 + i * (ww + 10), y, ww, hh * z), fs and fs * z)
+                if isinstance(b, Button):
+                    Z.fit(b)
+            y += (hh + gp) * z
+        pn.H = y
 
     def _slot(self, cls, i, rect):
         sv = cls(self.screen.sprites, index=i)
@@ -621,6 +688,34 @@ def box_name(kind):
     return "Sandık"
 
 
+def two_panes(p, z, left, right, caps, line, btn=None):
+    """Solda çanta (hızlı erişim altta sabit), sağda kutu: ikisi de kendi içinde kayar."""
+    from . import v1044_zoom as Z
+    hc, hl = 26 * z, 34 * z
+    Z.move(p, caps[0], (24, 54, 634, hc), 17 * z)
+    Z.move(p, caps[1], (690, 54, 295, hc), 17 * z)
+    Z.move(p, line, (24, 626 - hl, 953, hl), 18 * z)
+    y0, yb = 54 + hc + 4, 626 - hl - 8
+    bag = [s for s in left if s.index >= HOTBAR]
+    hot = [s for s in left if s.index < HOTBAR]
+    h = Z.strip(p, hot, (66, 66), 5, 24, 634, 0, z)
+    Z.strip(p, hot, (66, 66), 5, 24, 634, yb - h, z)
+    a = Z.pane(p, (24, y0, 646, yb - h - 8 - y0))
+    Z.drop(p, bag)
+    Z.grid(p, a, bag, (66, 66), (5, 5), 634, 0, z, 9)
+    hb = 0
+    if btn is not None:
+        hb = 50 * z
+        Z.move(p, btn, (698, yb - hb, 279, hb), 19 * z)
+        Z.fit(btn)
+        hb += 8
+    b = Z.pane(p, (698, y0, 291, yb - hb - y0))
+    if right:
+        Z.drop(p, right)
+        Z.grid(p, b, right, (66, 66), (5, 5), 279, 0, z, 4)
+    return b
+
+
 class ChestPanel(DesignPanel):
     """Sandık (kullanıcı 2026-12-29 22:30: 4 sütun x 6 satır): solda envanter ve hızlı erişim, sağda sandık; kaydırma yok."""
     DW, DH = 1001.0, 640.0
@@ -635,8 +730,7 @@ class ChestPanel(DesignPanel):
         self.put(Label(text=name, bold=True, color=GOLD_TXT, halign="center", valign="middle"), (150, 8, 701, 44), 25)
         self.close_at(945, 10)
         cap = lambda t, r: self.put(Label(text=t, bold=True, halign="center", valign="middle"), r, 17)
-        cap("Envanterin", (24, 54, 634, 26))
-        cap("%s (%d yuva)" % (name, n), (698, 54, 279, 26))
+        self.caps = (cap("Envanterin", (24, 54, 634, 26)), cap("%s (%d yuva)" % (name, n), (698, 54, 279, 26)))
         self.pslots, self.cslots = [], []
         for i in range(g.inventory.size):
             if i < HOTBAR:
@@ -649,16 +743,20 @@ class ChestPanel(DesignPanel):
         for i in range(n):
             r, q = divmod(i, 4)
             self.cslots.append(self.put(SlotView(screen.sprites, index=i), (698 + q * p, 84 + r * p * k, c, c * k)))
+        self.b_code = None
         if chest["kind"] == "lock_chest":
             from game.v1043.chests43 import is_owner
             if is_owner(g, chest):
                 from ui.panels import _lock43
-                self.btn("Şifreyi değiştir", (728, 528, 219, 46), lambda: screen.open_over(_lock43()(screen, chest["id"], "set")),
+                self.b_code = self.btn("Şifreyi değiştir", (728, 528, 219, 46), lambda: screen.open_over(_lock43()(screen, chest["id"], "set")),
                          "wood", 17)
         self.name43 = self.put(Label(text="Taşımak için sürükle. Adını görmek için dokun.", markup=True, bold=True, halign="center",
                                      valign="middle", color=(1, 0.95, 0.82, 1), shorten=True), (24, 592, 953, 34), 18)
         self.bind(on_dismiss=lambda *a: self._save())
         self.start()
+
+    def zoom44(self, z):
+        two_panes(self, z, self.pslots, self.cslots, self.caps, self.name43, self.b_code)
 
     def _save(self):
         self.game.store_chest(self.chest, self.chest_inv)

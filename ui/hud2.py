@@ -19,7 +19,7 @@ from ui.theme import HUD_CREAM as CREAM, IconButton, outline_rect   # HUD yazıl
 
 # v1.0.0.3.6: Kullan/Savun/Kaçın düğmeleri yok (tek eylem düğmesi), Günlük duraklatma menüsünde
 EDITABLE = ("joy", "act", "hotbar", "msg", "pause",
-            "minimap", "coords", "mp", "clock", "chat", "pets", "creative", "buildbar", "cond", "bossbar", "tags", "status", "tinfo", "caps", "fps")
+            "minimap", "coords", "mp", "clock", "chat", "pets", "creative", "buildbar", "cond", "bossbar", "tags", "status", "tinfo", "caps", "fps", "goal")
 EDIT_NAMES = {"joy": "Hareket", "act": "Vur / Topla", "use": "Kullan", "block": "Savun", "dodge": "Kaçın",
               "build": "İnşa Et", "bag": "Çanta", "hotbar": "Hızlı erişim + Çanta", "msg": "Mesaj kutusu",
               "equip": "Ekipman", "journal": "Günlük", "pause": "Duraklat", "minimap": "Mini harita",
@@ -29,13 +29,13 @@ EDIT_NAMES = {"joy": "Hareket", "act": "Vur / Topla", "use": "Kullan", "block": 
               "quest": "Köy görevleri", "run": "Koş", "x_build": "İnşa kısayolu", "x_craft": "Üretim kısayolu",
               "x_map": "Harita kısayolu", "x_bag": "Çanta kısayolu", "x_journal": "Günlük kısayolu", "x_eat": "Ye", "x_drink": "İç",
               "x_band": "Bandaj", "tags": "Etkiler ve olaylar", "status": "Durum simgeleri", "tinfo": "Kilitli hedef kartı",
-              "caps": "Altyazılar", "fps": "FPS yazısı"}
+              "caps": "Altyazılar", "fps": "FPS yazısı", "goal": "Mod hedefi"}
 MIN_SCALE = 0.3                                     # 1.0.0.4.4 (kullanıcı): %60 yerine %30'a kadar küçülür
 X_KEYS = ("x_build", "x_craft", "x_map", "x_bag", "x_journal", "x_eat", "x_drink", "x_band")      # 1.0.0.4.3 Tuş ekle
 TOUCHED = ("joy", "act", "use", "block", "dodge", "run", "pause", "chat", "pets", "mp", "cond", "quest", "hotbar", "minimap", "buildbar") + X_KEYS
 HIDEABLE = ("msg", "pause", "minimap", "coords", "mp", "clock", "chat", "pets", "creative",
             "hotbar", "act", "stats", "cond", "target", "quest",
-            "use", "block", "dodge", "run", "tags", "status", "caps", "bossbar", "tinfo", "fps")     # v0.4.1: yön çubuğu dışında hepsi
+            "use", "block", "dodge", "run", "tags", "status", "caps", "bossbar", "tinfo", "fps", "goal")     # v0.4.1: yön çubuğu dışında hepsi
 BASE_SIZE = {"joy": 0.34, "act": 0.27, "use": 0.185, "block": 0.155, "dodge": 0.155, "run": 0.135,
              "build": 0.135, "bag": 0.135, **{k: 0.125 for k in X_KEYS}}       # ekran yüksekliğinin kesri (kare/yuvarlak)
 BOX_SIZE = {"msg": (0.95, 0.14), "equip": (0.25, 0.085), "journal": (0.25, 0.085), "pause": (0.085, 0.085),
@@ -43,7 +43,7 @@ BOX_SIZE = {"msg": (0.95, 0.14), "equip": (0.25, 0.085), "journal": (0.25, 0.085
             "chat": (0.1, 0.1), "pets": (0.1, 0.1), "creative": (0.1, 0.1),
             "cond": (0.26, 0.04875), "bossbar": (0.57, 0.142),      # 1.0.0.4.3: boss barı taşınır ve boyutlanır
             "target": (0.9, 0.05), "quest": (0.46, 0.068),
-            "tags": (0.27, 0.2), "status": (0.5, 0.07), "tinfo": (0.42, 0.11), "caps": (0.62, 0.2), "fps": (0.17, 0.045)}   # 1.0.0.4.4: sağdaki yazılar     # v1.0.0.3.8 (cihaz notu): ortadaki hedef yazısı taşınır, boyutlanır, gizlenir   # v1.0.0.3.7: sağlık durumu düğmesi göstergelerden ayrı   # (genişlik, yükseklik), yükseklik biriminde
+            "tags": (0.27, 0.2), "status": (0.5, 0.07), "tinfo": (0.42, 0.11), "caps": (0.62, 0.2), "fps": (0.17, 0.045), "goal": (0.62, 0.088)}   # 1.0.0.4.4: sağdaki yazılar     # v1.0.0.3.8 (cihaz notu): ortadaki hedef yazısı taşınır, boyutlanır, gizlenir   # v1.0.0.3.7: sağlık durumu düğmesi göstergelerden ayrı   # (genişlik, yükseklik), yükseklik biriminde
 HOTBAR_N = 9
 
 
@@ -105,6 +105,8 @@ def default_layout(W, H, left=False):
     put("tinfo", *((W * 0.46 - 0.5 * h, 0.772 * h) if W > 1.9 * h else (W / 2.0, 0.80 * h)))   # boss can barının soluna: üst üste binmez
     put("caps", W / 2.0, 0.31 * h)                    # hızlı erişimin üstünde, ortada (eskiden Vur düğmesinin altında kalıyordu)
     put("fps", W / 2.0, h * 0.975)
+    room = W - m - mm - 0.012 * h - BOX_SIZE["clock"][0] * h - 0.36 * h - 0.04 * h     # göstergeler ile saat arası
+    put("goal", 0.38 * h + room / 2.0, 0.91 * h, max(0.6, min(1.0, room / (BOX_SIZE["goal"][0] * h))))
     from ui.v1043_keys import spots
     L.update(spots(W, h))
     put("pets", m + 0.065 * h, H - 0.545 * h)
@@ -660,7 +662,7 @@ class LayoutEditor(FloatLayout):
                                                          self.tags[self.sel][0].text.endswith("(gizli)") else "")
                           if self.sel else "Bir öğeyi sürükle; seçip Büyüt/Küçült ya da Gizle/Göster")
 
-    SELF_NAMED = ("act", "use", "block", "dodge", "run", "buildbar", "bossbar", "tinfo", "fps", "quest", "cond") + X_KEYS
+    SELF_NAMED = ("act", "use", "block", "dodge", "run", "buildbar", "bossbar", "tinfo", "fps", "quest", "cond", "goal") + X_KEYS
 
     def _tag(self, k, m, hidden):
         """Öğenin ad etiketi: adı üstünde yazmayanlarda hep, ötekilerde yalnız seçili ya da gizliyken."""

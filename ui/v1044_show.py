@@ -10,13 +10,13 @@ FIGHT = ("roll", "special", "spell", "potion", "target", "bash", "attack", "bloc
 FIGHT_NAMES = {"roll": "Yuvarlan", "special": "Özel saldırı", "spell": "Büyü", "potion": "İksir", "target": "Hedef seç",
                "bash": "Kalkan darbesi", "attack": "Saldırı", "block": "Blok", "parry": "Savuştur", "dodge": "Kaçınma"}
 INFO = ("stats", "cond", "status", "strip", "armor", "guard", "minimap", "coords", "clock", "tags", "msg", "tut", "hint",
-        "target", "tinfo", "bossbar", "quest", "mxp", "caps", "fps", "dev")
+        "target", "tinfo", "bossbar", "quest", "goal", "mxp", "caps", "fps", "dev")
 LABEL = {"act": "Vur / Topla", "hotbar": "Hızlı erişim", "build": "İnşa düğmesi", "pause": "Duraklat", "chat": "Sohbet",
          "mp": "Çok oyunculu", "pets": "Evcil hayvanlar", "stats": "Göstergeler", "cond": "Sağlık durumu",
          "status": "Durum simgeleri", "strip": "Savaş etkileri", "armor": "Zırh barı", "guard": "Kalkan gücü",
          "minimap": "Mini harita", "coords": "Koordinatlar", "clock": "Gün ve saat", "tags": "Etkiler, olaylar",
          "msg": "Mesajlar", "tut": "Öğretici yazısı", "hint": "Eldeki eşya adı", "target": "Hedef bilgisi",
-         "tinfo": "Kilitli hedef", "bossbar": "Boss can barı", "quest": "Köy görevleri", "mxp": "Büyü XP çubuğu",
+         "tinfo": "Kilitli hedef", "bossbar": "Boss can barı", "quest": "Köy görevleri", "goal": "Mod hedefi", "mxp": "Büyü XP çubuğu",
          "caps": "Altyazılar", "fps": "FPS yazısı", "dev": "Devre ayar düğmesi"}
 LABEL.update(NAMES)
 LABEL.update(x_build="İnşa kısayolu", x_bag="Çanta kısayolu")

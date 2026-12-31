@@ -1087,5 +1087,62 @@ def _catialti(s):
     yield ("ca_koy", lambda: None, .5)
 
 
+
+@scene("modkart")
+def _modkart(s):
+    """Başlangıç kartı, hedef göstergesi, bölüm sonu yazısı ve bölümler penceresi."""
+    from game.v1044 import chapters44 as C
+    gs = s.game_screen
+    from kivy.core.window import Window
+
+    def tik(w):
+        x, y = w.to_window(w.x + w.width / 2.0, w.y + w.height / 2.0)
+        bas_birak(x, y)
+    for mode in os.environ.get("WF_MOD", "normal,apocalypse").split(","):
+        def bas(mode=mode):
+            s.set_setting("ui_theme37", os.environ.get("WF_THEMES", "liquid"))
+            s.set_setting("tutorial", False)
+            s.set_setting("hud_hidden", [])
+            s.set_setting("ui_scale", 0.9)
+            s.world(mode, seed=int(os.environ.get("WF_SEED", "12345")))
+            gs.game.time = 0.45
+        yield (None, bas, 5.0)
+        yield ("mk_%s_kart" % mode, lambda: gs.game.messages.clear(), .5)
+        yield (None, lambda: print("KART", type(gs.panel).__name__, flush=True), .1)
+        yield (None, lambda: tik(gs.panel.go), 1.0)
+        yield (None, lambda: print("BASLA kapandı", gs.panel is None, flush=True), .1)
+
+        def topla():
+            gs.game.messages.clear()
+            gs.game.give({"wood": 6})
+        yield (None, topla, 1.5)
+        yield ("mk_%s_oyun" % mode, lambda: gs.game.messages.clear(), .6)
+
+        def bitir(mode=mode):
+            g = gs.game
+            g.give({"wood": 6, "axe": 1})
+            g.note_build("campfire", 4, 4)
+            if mode == "apocalypse":
+                g.day = 2
+        yield (None, bitir, 1.6)
+        yield ("mk_%s_bitti" % mode, lambda: None, .3)
+
+        def ileri(mode=mode):
+            g = gs.game
+            C._st(g)["ch"] = 3 if mode == "normal" else 2
+            C._st(g)["cnt"].update({"loot": 2, "kills": 8, "depth": 1, "have:copper_ingot": 2})
+            g._mode44_done, g._mode44_w = "", 0
+            g.messages.clear()
+        yield (None, ileri, 1.0)
+        yield (None, lambda: tik(gs.goal44), 1.4)
+        yield ("mk_%s_bolum" % mode, lambda: None, .3)
+        yield (None, lambda: print("PENCERE", type(gs.panel).__name__, flush=True), .1)
+        yield (None, lambda: tik([w for w, r, f in gs.panel.items if type(w).__name__ == "Row"][-1]), 1.0)
+        yield ("mk_%s_son" % mode, lambda: None, .3)
+        yield (None, s.close_all, .4)
+    yield (None, lambda: gs.edit_layout(), 1.2)
+    yield ("mk_duzen", lambda: None, .3)
+
+
 if __name__ == "__main__":
     T.Shots().run()

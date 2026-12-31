@@ -218,6 +218,10 @@ class GameScreen(Screen):
         self.controls["target"] = self.hud1035.target  # v1.0.0.3.8: hedef yazısı tuş yerleşiminde düzenlenir
         self.controls.update(tags=self.tags_lbl, status=self.hud1035.status, tinfo=self.hud1035.tinfo, caps=self.cap_lbl,
                              fps=self.fps_lbl)         # 1.0.0.4.4 (kullanıcı): sabit bilgiler de taşınır, boyutlanır
+        from ui.v1044_modes import GoalBox
+        self.goal44 = GoalBox(self)                    # 1.0.0.4.4: modun sıradaki hedefi
+        root.add_widget(self.goal44)
+        self.controls["goal"] = self.goal44
         self.controls["quest"] = self.hud1035.quest    # v1.0.0.3.8: köy görevleri sağlık durumundan ayrı
         root.bind(size=lambda *a: self.relayout())
         Clock.schedule_once(lambda dt: self.relayout(), 0)
@@ -437,7 +441,7 @@ class GameScreen(Screen):
                 else:
                     w.size = (bw * H * sc * ui, bh * H * sc * ui)
                 w.center = (cx * W, cy * H)
-                if k == "quest":
+                if k in ("quest", "goal"):
                     w.font_scale = ts
                 if k == "tags":
                     w.text_size = w.size
@@ -1394,6 +1398,8 @@ class GameScreen(Screen):
         g = self.game
         from game.guard import safe as _sf44
         _sf44("devre düğmesi", self._dev44_hud, g)
+        from ui.v1044_modes import tick as _mt44
+        _sf44("mod hedefi", _mt44, self, g)
         self.stats.set(g.player, g.health)
         self._cond_air_shift()
         self.hud1035.update(g)

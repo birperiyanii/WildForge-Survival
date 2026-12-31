@@ -114,16 +114,16 @@ MODE_INFO = {
     "easy": {"features": "6 yüzey, 10 yer altı biyomu; üretim, inşa, tarım, balık, köyler. Büyü, hastalık ve sıcaklık yok",
              "difficulty": "Çok kolay", "death": "Yatağında ya da başlangıçta doğarsın, eşyaların sende kalır; neden öldüğün yazar."},
     "infinite": {"features": "İhtiyaçlar, üretim, inşa, tarım, balık, köyler, bosslar",
-                 "difficulty": "Orta", "death": "Aynı dünyada yeniden doğarsın; envanter ve dünya korunur."},
+                 "difficulty": "Orta", "death": "Yatağında ya da başlangıçta doğarsın; eşyaların öldüğün yere düşer, dünya korunur."},
     "normal": {"features": "İhtiyaçlar, üretim, inşa, tarım, balık, köyler, bosslar; yaralanma ve hastalık yok",
-               "difficulty": "Kolay - Orta", "death": "Aynı dünyada yeniden doğarsın; envanter ve dünya korunur."},
+               "difficulty": "Kolay - Orta", "death": "Yatağında ya da başlangıçta doğarsın; eşyaların öldüğün yere düşer, dünya korunur."},
     "brutal": {"features": "Daha sert ihtiyaçlar, tehlikeli düşmanlar, ağır sonuçlar",
                "difficulty": "Çok zor", "death": "KALICI ÖLÜM: koşu biter, dünya silinir, hiçbir şey aktarılmaz.",
                "warn": "Dikkat: Bu modda ölüm geri alınamaz ve mod sonradan değiştirilemez."},
     "peaceful": {"features": "Keşif, tarım, balık, inşa, köy, koleksiyon, evcil hayvanlar",
                  "difficulty": "Kolay", "death": "Ölüm yok sayılır gibi: aynı dünyada yeniden doğarsın."},
     "apocalypse": {"features": "Terk edilmiş yerleşimler, tehlike bölgeleri, değerli ganimet, uzun geceler",
-                   "difficulty": "Zor", "death": "Aynı dünyada yeniden doğarsın; dünya ve envanter korunur.",
+                   "difficulty": "Zor", "death": "Yatağında ya da başlangıçta doğarsın; eşyaların öldüğün yere düşer, dünya korunur.",
                    "warn": "Özel tehlikeler: ölümcül bölgeler, kıt kaynaklar, her gün güçlenen düşmanlar."},
     "creative": {"features": "Sınırsız eşya, serbest inşa, dünya düzenleme, zaman/hava, canlı oluşturma",
                  "difficulty": "Yok", "death": "Hayatta kalma kuralları uygulanmaz.",
@@ -132,7 +132,7 @@ MODE_INFO = {
               "difficulty": "Kolaydan Uzmana, sen seçersin",
               "death": "Sefer biter, o seferde topladıklarının bir kısmı kaybolur; kalıcı ilerlemen durur."},
     "custom": {"features": "Biyomlar, köyler, tehditler ve ihtiyaçları sen belirlersin",
-               "difficulty": "Ayarlarına göre", "death": "Aynı dünyada yeniden doğarsın; envanter ve dünya korunur."},
+               "difficulty": "Ayarlarına göre", "death": "Yatağında ya da başlangıçta doğarsın; eşyaların öldüğün yere düşer, dünya korunur."},
 }
 
 

@@ -338,8 +338,8 @@ def attach(editor):
                 ("Vazgeç", lambda *a: editor._done(False), "wood"),
                 ("Kaydet", lambda *a: editor._done(True), "green")]]
     def _keys(ed):
-        from ui.v1043_keys import AddKeys
-        ed.keys43 = AddKeys(ed)
+        from ui.v1044_show import ShowList
+        ed.keys43 = ShowList(ed)
     app = getattr(getattr(editor, "screen", None), "app", None)
     prefs = (getattr(app, "settings", None) or {}).get(SETTING)
     panel = LayoutPanel(editor, actions, prefs)

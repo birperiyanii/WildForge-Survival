@@ -1072,6 +1072,8 @@ class GameScreen(Screen):
             for q in (self.view.floor_pool, self.view.obj_pool, self.view.fx_pool):
                 q.end()
         safe("göstergeler", self._update_hud)
+        from ui.v1044_show import enforce as _enf44
+        safe("aç kapat", _enf44, self)                      # 1.0.0.4.4: kapatılan parçalar ekranda hiç durmaz
 
     def _open_requested(self, g):
         """Oyun mantığının açılmasını istediği pencere."""
@@ -1374,11 +1376,13 @@ class GameScreen(Screen):
             from ui.v1044_dev import tick_link
             tick_link(self)
         b, a = self.btn_dev44, self.btn_act
-        on = has_gear(g) is not None and not a.disabled and self.edit is None and not self.view.__dict__.get("link44")
+        on = has_gear(g) is not None and "dev" not in self.user_hidden() and self.edit is None and not self.view.__dict__.get("link44")
         if on:
             z = a.height * 0.68
             b.size = (z, z)
             b.pos = (a.x + a.width / 2.0 - z / 2.0, a.y + a.height + self.height * 0.012)
+            if a.disabled:                                      # Vur / Topla kapalıysa onun yerinde durur
+                b.pos = (self.width - z * 1.6, self.height * 0.2)
         if on == b.disabled:
             b.disabled, b.opacity = not on, 1 if on else 0
             if on:

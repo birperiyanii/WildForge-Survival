@@ -380,6 +380,8 @@ class WorldView(Widget):
         _dtr(self, fp)                                   # 1.0.0.4: birikintide açılan oluk
         from .v1042_sites import draw_slabs as _ds42, draw_roofs as _dr42
         safe("döşeme", _ds42, self, fp, tx0, tx1, ty0, ty1)              # 1.0.0.4.2: yapıların taş döşemesi
+        from .v1044_roofs import shadows as _sh44
+        safe("yapı gölgesi", _sh44, self, fp, tx0, tx1, ty0, ty1)
         lt = g.play_time
         for ty in range(ty0, ty1):
             for tx in range(tx0, tx1):
@@ -456,6 +458,8 @@ class WorldView(Widget):
         for rp in getattr(g, "remote_players", {}).values():        # çok oyunculu: diğer oyuncu
             if rp.layer == getattr(g, "depth", 0):
                 drawables.append((rp.y - rp.radius, 4, rp))
+        from .v1044_roofs import fronts as _fr44                    # 1.0.0.4.4: tapınakların ön cephesi ve kapısı
+        safe("cephe", _fr44, self, drawables, tx0, tx1, ty0, ty1)
         drawables.sort(key=lambda d: -d[0])
 
         # 2) Nesneler, canlılar ve oyuncu (aşağıdakiler önde)
@@ -483,6 +487,8 @@ class WorldView(Widget):
                     self._draw_npc(op, ent)
                 elif kind == 7:
                     self._draw_crop(op, ent)
+                elif kind == 10:
+                    ent[0](self, op, *ent[1:])
                 elif kind == 9:
                     from .v1040_gear import draw_minion
                     draw_minion(self, op, ent)

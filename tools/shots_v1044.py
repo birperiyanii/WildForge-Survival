@@ -152,9 +152,8 @@ def _tus(s):
         yield ("tus_sec_" + bm, sec, .4)
 
         def liste():
-            from ui.v1043_keys import AddKeys
-            w = AddKeys(gs.edit)
-            w.open() if hasattr(w, "open") else None
+            from ui.v1044_show import ShowList
+            ShowList(gs.edit)
         yield ("tus_liste_" + bm, liste, .6)
         yield (None, lambda: gs.edit._done(False), .4)
 
@@ -812,6 +811,198 @@ def _yardene(s):
     yield (None, lambda: bas(bul("Uçuşu Aç")), .8)
     yield (None, lambda: ok("Uçuşu Aç", gs.game.fly and bul("Uçuşu Kapat")), .05)
     yield ("yardene_son", lambda: None, .5)
+
+
+
+def yapi_bul(w, kind, b, n=14):
+    """Verilen biyomdaki ilk tapınak / dev yapı planı."""
+    from game.v1042 import sites as SS, temples as T
+    prov = next(q for q in SS.PROVIDERS if q[0] == kind)
+    for r in range(n):
+        for cx in range(-r, r + 1):
+            for cy in range(-r, r + 1):
+                if max(abs(cx), abs(cy)) != r:
+                    continue
+                p = SS.plan(w, kind, cx, cy)
+                if p and b in (p["b"], p.get("giant"), T.THEME_OF.get(p["b"]) if kind == "temple" else 0):
+                    return p
+
+
+@scene("tapinak")
+def _tapinak(s):
+    """Tapınakların ve dev yapıların dıştan görünüşü (WF_YAPI=temple:green_forest,...)."""
+    gs = s.game_screen
+
+    def bas():
+        s.set_setting("ui_theme37", "liquid")
+        s.world("creative", seed=int(os.environ.get("WF_SEED", "12345")))
+        gs.game.time = 0.45
+        gs.game.time_frozen = True
+    yield (None, bas, 2.0)
+    for q in os.environ.get("WF_YAPI", "temple:green_forest").split(","):
+        kind, b = q.split(":")
+
+        def git(kind=kind, b=b):
+            g = gs.game
+            p = yapi_bul(g.world, kind, b)
+            print("YAPI", kind, b, p and p["name"], p and p["bbox"], flush=True)
+            if p is None:
+                return
+            g.creative_set_weather("")
+            e = -14 if kind == "temple" else p["bbox"][1] - p["c"][1]
+            g.player.x, g.player.y = (p["c"][0] + float(os.environ.get("WF_DX", "2")) + .5) * 32, (p["c"][1] + e - float(os.environ.get("WF_DY", "2.5"))) * 32
+            g.fly = True
+            if os.environ.get("WF_ICERI"):
+                g.player.x, g.player.y = (p["c"][0] + .5) * 32, (p["c"][1] - 11 + .5) * 32
+            if os.environ.get("WF_GIZLI"):
+                from ui.hud2 import HIDEABLE
+                s.set_setting("hud_hidden", sorted(k[0] if isinstance(k, (tuple, list)) else k for k in HIDEABLE))
+                gs.joy.opacity = 0
+            z = os.environ.get("WF_ZOOM")
+            if z:
+                g.player.x, g.player.y = (p["c"][0] + .5) * 32, (p["c"][1] - 2) * 32
+                gs.view.zoom = float(z)
+                g.player.x += 32 * 16
+        yield (None, git, 4.0)
+        yield ("tap_%s_%s" % (kind, b), lambda: None, 1.0)
+
+
+
+@scene("ackapat")
+def _ackapat(s):
+    """Aç/Kapat: her parça gerçek dokunuşla kapanır, ekrandan gider, yeniden dokununca döner."""
+    import ui.v1044_show as V
+    from kivy.core.window import Window
+    gs = s.game_screen
+    st = {"ok": 0, "bad": []}
+
+    def bas():
+        s.set_setting("ui_theme37", os.environ.get("WF_THEMES", "liquid"))
+        s.set_setting("hud_hidden", [])
+        s.set_setting("hud_added", [])
+        s.world("normal", seed=12345)
+        g = gs.game
+        g.time = 0.45
+        g.player.x += 64
+    yield (None, bas, 3.0)
+
+    def dur(k):
+        """Parça ekranda mı (dokunulabilir, görünür)?"""
+        w = V._parts(gs).get(k) or gs.controls.get(k)
+        if k.startswith("f_"):
+            return k[2:] in gs.combat_controls.btns
+        if k == "build":
+            return gs.btn_build.parent is not None and gs.btn_build.opacity > 0
+        if k in ("tut", "caps", "fps") and V.is_on(s, k) is False:
+            return bool(w.text)                             # kapalıyken yazısı boş
+        if w is None:
+            return None
+        return w.get_root_window() is not None and w.x > -5000 and not (w.disabled and w.opacity == 0)
+    yield (None, lambda: gs.edit_layout(), 1.0)
+    yield (None, lambda: V.ShowList(gs.edit), 1.2)
+    yield ("ak_liste1", lambda: None, .3)
+    yield (None, lambda: setattr(gs.edit.keys43 if hasattr(gs.edit, "keys43") and gs.edit.keys43 else st, "x", 0) if False else None, .1)
+
+    def pencere():
+        from kivy.uix.modalview import ModalView
+        return next(w for w in Window.children if isinstance(w, ModalView))
+
+    def sv():
+        from kivy.uix.scrollview import ScrollView
+        return next(w for w in pencere().walk() if isinstance(w, ScrollView))
+    yield (None, lambda: setattr(sv(), "scroll_y", 0), .6)
+    yield ("ak_liste2", lambda: None, .3)
+    keys = list(V.KEYS) + list(V.fight_keys(s)) + list(V.INFO)
+
+    def dugme(k):
+        return next(w for w in pencere().walk() if getattr(w, "text", "").startswith(V.label(k) + ": ") and hasattr(w, "restyle") and
+                    (w.parent.children.index(w) >= 0))
+    for k in keys:
+        for son in (0, 1):
+            def kay(k=k):
+                sv().scroll_to(dugme(k), padding=30, animate=False)
+
+            def dokun(k=k, son=son):
+                b = dugme(k)
+                st["on0"] = V.is_on(s, k)
+                x, y = b.to_window(b.center_x, b.center_y)
+                bas_birak(x, y)
+
+            def bak(k=k, son=son):
+                on = V.is_on(s, k)
+                if on == st["on0"]:
+                    st["bad"].append((k, "değişmedi"))
+                    return
+                yz = dugme(k).text
+                if not yz.endswith("Açık" if on else "Kapalı"):
+                    st["bad"].append((k, "yazı", yz))
+                    return
+                st["ok"] += 1
+            yield (None, kay, .12)
+            yield (None, dokun, .12)
+            yield (None, bak, .05)
+    yield (None, lambda: print("AK dokunma tamam", st["ok"], "/", 2 * len(keys), st["bad"], flush=True), .1)
+    # düzenleyici kapalıyken her biri ekrandan gidiyor mu
+    yield (None, lambda: (pencere().dismiss(), gs.edit._done(False)), 1.0)
+    st2 = {"bad": [], "n": 0}
+    for k in keys:
+        def tek(k=k):
+            st["d0"], st["o0"] = dur(k), V.is_on(s, k)
+            if not st["o0"]:
+                V.toggle(s, k)
+
+        def kapa(k=k):
+            st["d1"] = dur(k)
+            V.toggle(s, k)
+
+        def gor(k=k):
+            d = dur(k)
+            st2["n"] += 1
+            if d:
+                st2["bad"].append((k, "kapandı ama duruyor"))
+            V.toggle(s, k)
+
+        def geri(k=k):
+            d = dur(k)
+            if d != st["d1"]:
+                st2["bad"].append((k, "geri gelmedi", st["d1"], d))
+            if not st["o0"]:
+                V.toggle(s, k)
+        yield (None, tek, .1)
+        yield (None, kapa, .1)
+        yield (None, gor, .1)
+        yield (None, geri, .05)
+    yield (None, lambda: print("AK ekran", st2["n"], st2["bad"], flush=True), .1)
+    yield ("ak_oyun_acik", lambda: None, .5)
+
+    def birkac():
+        for k in ("minimap", "coords", "clock", "run", "status", "cond", "hint", "msg", "tut"):
+            if V.is_on(s, k):
+                V.toggle(s, k)
+    yield (None, birkac, 1.0)
+    yield ("ak_oyun_kapali", lambda: None, .5)
+    yield (None, lambda: gs.edit_layout(), 1.2)
+    yield ("ak_duzen", lambda: None, .5)
+
+    def dev():
+        gs.edit._done(False)
+        from ui.frontend import OptionsPanel
+        p = OptionsPanel(s, gs)
+        p.open()
+        p.show("controls") if hasattr(p, "show") else None
+        st["p"] = p
+    yield (None, dev, 1.5)
+
+    def in_():
+        from kivy.uix.scrollview import ScrollView
+        b = st["p"].hud_btns["minimap"]
+        w = b
+        while w is not None and not isinstance(w, ScrollView):
+            w = w.parent
+        w.scroll_to(b, animate=False)
+        print("AK ayar yazısı:", b.text, flush=True)
+    yield (None, in_, .6)
+    yield ("ak_ayar", lambda: None, .4)
 
 
 if __name__ == "__main__":

@@ -212,40 +212,6 @@ def draw_slabs(r, fp, tx0, tx1, ty0, ty1):
 
 
 def draw_roofs(r, op, tx0, tx1, ty0, ty1):
-    """Büyük yapıların çatısı: yalnız girilen odanın üstünden kalkar, girilmemiş odalar görünmez."""
-    g = r.game
-    w = g.world
-    tex = r.sprites.tex
-    px, py = int(g.player.x // TILE), int(g.player.y // TILE)
-    seen = g.__dict__.setdefault("_rooms42", {})                       # plan -> bu oturumda girilen odalar
-    fade = r.__dict__.setdefault("_roof42", {})                        # (plan, oda) -> saydamlık
-    for p in plans_in(w, tx0, ty0, tx1, ty1):
-        roof = p["roof"]
-        if not roof:
-            continue
-        rooms = p.get("rooms") or {}
-        here = rooms.get((px, py)) if (px, py) in roof or (px, py) in rooms else None
-        op_ = seen.setdefault(p["id"], set())
-        if here:
-            op_.update(here)
-        live = op_ if here else ()                                     # dışarıdayken bütün çatı kapalı
-        al = {}
-        for n in {q for v in rooms.values() for q in v} | {-1}:
-            k = (p["id"], n)
-            f = fade.get(k, 1.0)
-            on = n in live or (n == -1 and here)
-            f = fade[k] = max(0.0, f - 0.09) if on else min(1.0, f + 0.09)
-            al[n] = f
-        c = cols(p["b"])
-        for (x, y), v in roof.items():
-            if not (tx0 <= x < tx1 and ty0 <= y < ty1 + 1):
-                continue
-            f = min(al[n] for n in rooms.get((x, y), (-1,)))
-            if f <= 0.01:
-                continue
-            q = c["a" if v == "canopy" else "m"]
-            k = 0.92 if (x, y + 1) in roof else 1.12
-            if (x, y - 1) not in roof:
-                k = 0.72
-            op.draw(tex["s42t_" + v], x * TILE, y * TILE + 24, TILE, TILE,
-                    (min(1, q[0] * k), min(1, q[1] * k), min(1, q[2] * k), f))
+    """1.0.0.4.4: çatı ve cephe ui/v1044_roofs.py'de."""
+    from .v1044_roofs import draw
+    draw(r, op, tx0, tx1, ty0, ty1)

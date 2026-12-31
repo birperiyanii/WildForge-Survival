@@ -1288,22 +1288,12 @@ class OptionsPanel(SidePanel):
             row.add_widget(ed)
             row.add_widget(rs)
             add(setting_row("Yerleşim", row, "layout", height=54))
-            from ui.hud2 import HIDEABLE as _HID, EDIT_NAMES
-            # v1.0.0.3.9: Kullan / Savun / Kaçın yalnız "Ayrı düğmeler" seçiliyken ekranda; listede de o zaman çıkar
-            HIDEABLE = tuple(k for k in _HID if s.get("button_mode") == "split" or k not in ("use", "block", "dodge"))
-            head = Label(text="Ekranda göster", color=GOLD, bold=True, size_hint_y=None, height=dp(24))
-            add(head)
-            rows_ = (len(HIDEABLE) + 2) // 3
-            grid = GridLayout(cols=3, spacing=dp(5), size_hint_y=None, height=dp(rows_ * 47))
-            grid.search_text = "ekranda göster gizle " + " ".join(EDIT_NAMES[k] for k in HIDEABLE)
-            hidden = set(s.get("hud_hidden") or [])
-            for k in HIDEABLE:
-                on = k not in hidden
-                b = IconButton("", "%s: %s" % (EDIT_NAMES[k], "Açık" if on else "Kapalı"),
-                               kind="green" if on else "wood")
-                b.bind(on_release=lambda btn, kk=k: self._toggle_hud(kk, btn))
-                grid.add_widget(b)
-            add(grid)
+            from ui.v1044_show import fill as _fill44, show as _show44, toggle as _tog44      # 1.0.0.4.4: düzenleyicideki Aç/Kapat ile aynı liste
+
+            class _Add(object):                                     # fill bir kutuya ekler; burada satırlar sekmeye eklenir
+                add_widget = staticmethod(add)
+            self.hud_btns = {}
+            _fill44(_Add, self.app, self.hud_btns, lambda k: (_tog44(self.app, k), _show44(self.app, self.hud_btns)))
             msg = ("Düzenleme ekranında tuşları sürükle; seçtiğin tuşu Büyüt/Küçült ile ayarla."
                    if self._in_game() else "Tuş yerleşimi oyun içinde düzenlenir (Duraklat > Ayarlar > Kontroller).")
             add(note(msg))
@@ -1541,16 +1531,6 @@ class OptionsPanel(SidePanel):
             return True
         _W.bind(on_key_down=grab)
         gs._capture = None
-
-    def _toggle_hud(self, key, btn=None):
-        from ui.hud2 import EDIT_NAMES
-        h = set(self.app.settings.get("hud_hidden") or [])
-        h ^= {key}
-        self.app.set_setting("hud_hidden", sorted(h))
-        if btn is not None:                      # yerinde güncelle: liste başa kaymasın
-            on = key not in h
-            btn.text = "%s: %s" % (EDIT_NAMES[key], "Açık" if on else "Kapalı")
-            btn.restyle("green" if on else "wood")
 
     def _in_game(self):
         gs = getattr(self.app, "game_screen", None)

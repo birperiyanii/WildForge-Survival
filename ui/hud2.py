@@ -35,7 +35,7 @@ X_KEYS = ("x_build", "x_craft", "x_map", "x_bag", "x_journal", "x_eat", "x_drink
 TOUCHED = ("joy", "act", "use", "block", "dodge", "run", "pause", "chat", "pets", "mp", "cond", "quest", "hotbar", "minimap", "buildbar") + X_KEYS
 HIDEABLE = ("msg", "pause", "minimap", "coords", "mp", "clock", "chat", "pets", "creative",
             "hotbar", "act", "stats", "cond", "target", "quest",
-            "use", "block", "dodge", "run", "tags", "status", "caps")     # v0.4.1: yön çubuğu dışında hepsi
+            "use", "block", "dodge", "run", "tags", "status", "caps", "bossbar", "tinfo", "fps")     # v0.4.1: yön çubuğu dışında hepsi
 BASE_SIZE = {"joy": 0.34, "act": 0.27, "use": 0.185, "block": 0.155, "dodge": 0.155, "run": 0.135,
              "build": 0.135, "bag": 0.135, **{k: 0.125 for k in X_KEYS}}       # ekran yüksekliğinin kesri (kare/yuvarlak)
 BOX_SIZE = {"msg": (0.95, 0.14), "equip": (0.25, 0.085), "journal": (0.25, 0.085), "pause": (0.085, 0.085),
@@ -644,7 +644,8 @@ class LayoutEditor(FloatLayout):
                 m.pos, m.size = (cx - r, cy - r), (2 * r, 2 * r)
             else:
                 m.pos, m.size = w.pos, w.size
-            hidden = k in self.screen.user_hidden()
+            from ui.v1044_show import hideable, is_on
+            hidden = hideable(self.screen.app, k) and not is_on(self.screen.app, k)
             if k in gone:                                # 1.0.0.4.3: eklenmemiş tuş düzenleyicide de yok
                 m.pos, m.size = (-9999, -9999), (0, 0)
                 self.tags[k][0].opacity = 0
@@ -655,8 +656,8 @@ class LayoutEditor(FloatLayout):
             c.rgba = (0.4, 1, 0.4, 1) if k == self.sel else ((1, 0.35, 0.3, 0.9) if hidden else (1, 0.85, 0.3, 0.9))
         self._place_bar()
         self.info.text = ("Seçili: %s  ·  ölçek %%%d%s" % (EDIT_NAMES[self.sel], self.layout[self.sel][2] * 100,
-                                                         "  ·  GİZLİ (oyunda görünmez)" if self.sel in
-                                                         self.screen.user_hidden() else "")
+                                                         "  ·  GİZLİ (oyunda görünmez)" if
+                                                         self.tags[self.sel][0].text.endswith("(gizli)") else "")
                           if self.sel else "Bir öğeyi sürükle; seçip Büyüt/Küçült ya da Gizle/Göster")
 
     SELF_NAMED = ("act", "use", "block", "dodge", "run", "buildbar", "bossbar", "tinfo", "fps", "quest", "cond") + X_KEYS
@@ -762,10 +763,13 @@ class LayoutEditor(FloatLayout):
             self.screen.apply_layout(self.layout)
             Clock.schedule_once(lambda dt: self._sync(), 0)
             return
-        if self.sel not in HIDEABLE:
+        from ui.v1044_show import enforce, hideable, toggle as _tog     # 1.0.0.4.4: Aç/Kapat listesiyle aynı ayar
+        if not hideable(self.screen.app, self.sel):
             self.info.text = "%s gizlenemez (oyunu oynanamaz hale getirir)." % EDIT_NAMES[self.sel]
             return
-        self.screen.toggle_hidden(self.sel)
+        _tog(self.screen.app, self.sel)
+        self.screen.apply_layout(self.layout)
+        enforce(self.screen)
         Clock.schedule_once(lambda dt: self._sync(), 0)
 
     def _reset(self):

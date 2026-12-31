@@ -95,7 +95,9 @@ class HudExtras:
 
     def layout(self, W, H, ts=1.0):
         cb = self.screen.cond_btn
-        visible = cb.opacity > 0
+        cre = getattr(getattr(self.screen, "game", None), "rules", None) or {}
+        visible = cb.opacity > 0 or "cond" in self.screen.user_hidden() and \
+            not (cre.get("creative") and not cre.get("creative_survival"))     # 1.0.0.4.4: Sağlık durumu kapatılınca ötekiler kalır
         h = 0.07 * H
         # 1.0.0.4.4: durum simgelerinin yeri ve boyutu tuş yerleşiminde (main.apply_layout)
         own_q = "quest" in getattr(self.screen, "controls", {})        # v1.0.0.3.8: yeri tuş yerleşiminde
@@ -140,7 +142,7 @@ class HudExtras:
         if b is None:
             from ui.v1043_ench import MagicXpBar
             b = self.mxp = MagicXpBar(size_hint=(None, None))
-            self.combat.parent.add_widget(b)
+            self.screen.root.add_widget(b)
         on = visible and hb is not None and getattr(self.screen.game, "mode", None) != "easy" and hb.width > 10 and hb.opacity > 0
         b.opacity = 1 if on else 0
         if on:

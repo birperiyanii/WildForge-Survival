@@ -1005,5 +1005,87 @@ def _ackapat(s):
     yield ("ak_ayar", lambda: None, .4)
 
 
+
+@scene("catialti")
+def _catialti(s):
+    """Çatının dışarı taşan kısmının altında / yapının arkasında: oyuncu ve çevresi görünür mü (eski, yeni)."""
+    gs = s.game_screen
+
+    def bas():
+        s.set_setting("ui_theme37", "liquid")
+        s.world("creative", seed=int(os.environ.get("WF_SEED", "12345")))
+        gs.game.time = 0.45
+        gs.game.time_frozen = True
+        from ui.hud2 import HIDEABLE
+        s.set_setting("hud_hidden", sorted(k[0] if isinstance(k, (tuple, list)) else k for k in HIDEABLE))
+        gs.joy.opacity = 0
+    yield (None, bas, 2.0)
+    for q in os.environ.get("WF_YAPI", "giant:agac,giant:mantar,temple:kok,temple:buz,giant:kristal").split(","):
+        kind, b = q.split(":")
+
+        def git(yer, kind=kind, b=b):
+            g = gs.game
+            p = yapi_bul(g.world, kind, b)
+            roof = p["roof"]
+            cx = p["c"][0]
+            if yer == "arka":
+                y = max(c[1] for c in roof if c[0] == cx) + 1
+                g.player.x, g.player.y = (cx + .5) * 32, (y + .35) * 32
+            else:                                             # yan kenar: yaprak, saçak taşması
+                y = p["c"][1]
+                x = max(c[0] for c in roof if c[1] == y) + 1
+                g.player.x, g.player.y = (x + .4) * 32, (y + .5) * 32
+            g.fly = True
+            print("YER", kind, b, yer, g.player.x // 32, g.player.y // 32, flush=True)
+            for i, k in enumerate(("rabbit", "deer")):
+                from game.entities import Animal
+                a = Animal(k, g.player.x + 46 - 92 * i, g.player.y + 4, g.rng)
+                a.update = lambda *q, **w: None
+                g.animals.animals.append(a)
+        for yer in os.environ.get("WF_YER", "arka,yan").split(","):
+            yield (None, lambda yer=yer, git=git: git(yer), 4.0)
+            yield ("ca_%s_%s" % (b, yer), lambda: None, .6)
+
+    if not os.environ.get("WF_EV"):
+        return
+
+    def ev():
+        g = gs.game
+        w = g.world
+        g.player.x, g.player.y = 30.5 * 32, 30.5 * 32
+        w.ensure_chunks(g.player.x, g.player.y, 3, 4, budget=99)
+        for y in range(24, 36):
+            for x in range(20, 42):
+                o = w.obj_at(x, y)
+                if o:
+                    w.remove_object(o)
+        g.build = None
+        for y in range(25, 29):
+            for x in range(28, 33):
+                w.place("wood_roof", x, y)
+                if y in (25, 28) or x in (28, 32):
+                    w.place("wood_wall", x, y)
+        w.place("tree", 37, 28)
+        g.player.x, g.player.y = 30.5 * 32, 29.35 * 32
+    yield (None, ev, 3.0)
+    yield ("ca_ev", lambda: None, .5)
+    yield (None, lambda: setattr(gs.game.player, "x", 37.5 * 32), 2.0)
+    yield ("ca_agacarka", lambda: None, .5)
+
+    def koy():
+        from game.villages import villages_near_tile
+        g = gs.game
+        w = g.world
+        v = villages_near_tile(w, 0, 0, 2)[0]
+        g.player.x, g.player.y = v["cx"] * 32, v["cy"] * 32
+        w.ensure_chunks(g.player.x, g.player.y, 3, 4, budget=99)
+        o = min((o for o in w.objects.values() if o["kind"] == "v_house" and w.obj_at(o["tx"], o["ty"] + 2) is None),
+                key=lambda o: abs(o["tx"] - v["cx"]) + abs(o["ty"] - v["cy"]))
+        g.player.x, g.player.y = (o["tx"] + .5) * 32, (o["ty"] + 2.35) * 32
+        print("EV", o["tx"], o["ty"], o["data"], flush=True)
+    yield (None, koy, 3.0)
+    yield ("ca_koy", lambda: None, .5)
+
+
 if __name__ == "__main__":
     T.Shots().run()

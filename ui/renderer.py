@@ -463,6 +463,7 @@ class WorldView(Widget):
         drawables.sort(key=lambda d: -d[0])
 
         # 2) Nesneler, canlılar ve oyuncu (aşağıdakiler önde)
+        from .v1044_see import draw_front as _front44, RoofPool as _RP44, ease as _ease44, strength as _str44
         op = self.obj_pool
         op.begin()
         riding = g.ride["oid"] if getattr(g, "ride", None) else None
@@ -473,7 +474,7 @@ class WorldView(Widget):
                 if kind == 0:
                     if ent["id"] == riding or ent["id"] == getattr(g, "boat", None) or ent["id"] in boats:
                         continue                 # binilen araba/tekne oyuncuyla birlikte çizilir
-                    self._draw_obj(op, ent)
+                    _front44(self, op, ent, _)
                 elif kind == 1:
                     self._draw_animal(op, ent)
                 elif kind == 3:
@@ -511,12 +512,15 @@ class WorldView(Widget):
         safe("prizma", _dpr42, self, op, tx0, tx1, ty0, ty1)
         safe("yapı çatısı", _dr42, self, op, tx0, tx1, ty0, ty1)                       # 1.0.0.4.2 büyük yapıların çatısı
         # Çatılar (içerideyken saydam)
+        rop = _RP44(op, p, 0.0 if under_roof else _str44(self, "çatı"))       # 1.0.0.4.4: arkasındayken de açılır
         for ty in range(ty0, ty1):
             for tx in range(tx0, tx1):
                 rf = w.roof_at(tx, ty)
                 if rf:
                     near = under_roof and abs(tx - ptx) <= 8 and abs(ty - pty) <= 8
-                    op.draw(mat_tex(sp, "wood_roof", rf), tx * TILE, ty * TILE + 8, TILE, TILE, (1, 1, 1, 0.22 if near else 1))
+                    edge = any(w.roof_at(tx + i, ty + j) is None for i, j in ((1, 0), (-1, 0), (0, 1), (0, -1)))      # yalnız kenar açılır, içi görünmez
+                    (rop if edge else op).draw(mat_tex(sp, "wood_roof", rf), tx * TILE, ty * TILE + 8, TILE, TILE, (1, 1, 1, 0.22 if near else 1))
+        _ease44(self, "çatı", rop.hit and not under_roof)
         if self._air_tiles and self.show_effects:      # 1.0.0.4: zehirli / pembe buhar, mor ışık zerreleri
             from .v1040_liquids import air as _air
             _air(op, sp, self._air_tiles, lt, not liquid_fx)

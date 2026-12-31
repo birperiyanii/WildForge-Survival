@@ -9,6 +9,7 @@ import math
 from game.v1042.sites import plans_in
 from game.v1042.temples import THEME_OF
 from .v1042_sites import cols, TILE
+from .v1044_see import RoofPool, ease, strength
 
 FACE = 56                       # ön cephenin yüksekliği
 LIFT = 24                       # çatı kendi karosundan bu kadar yukarıda
@@ -229,15 +230,60 @@ def _gate(r, op, p, s, x, y, f, top=False):
 
 
 # ====================================================================== çatı
-def draw(r, op, tx0, tx1, ty0, ty1):
+def draw(r, pool, tx0, tx1, ty0, ty1):
+    pl = r.game.player
+    px, py = int(pl.x // TILE), int(pl.y // TILE)
+    top = 0.0
     for p in _plans(r, tx0, tx1, ty0, ty1):
         s = shape(p)
         al = fades(r, p)
+        x0, y0, x1, y1 = _box(p, s)
+        key = ("r", p["id"])
+        near = x0 - 5 <= px <= x1 + 5 and y0 - 5 <= py <= y1 + 7
+        see = strength(r, key)
+        op = pool
+        if near or see:                                              # oyuncuyu örten çatı çevresinde açılır
+            op = RoofPool(pool, pl, see)
+            if see:
+                _covers(r, pool, p, s, al, px, py)
         (_blob if s["blob"] else _stone)(r, op, p, s, al, tx0, tx1, ty0, ty1)
         gx, gy = s["gate"]
         f = min(al[n] for n in (p.get("rooms") or {}).get((gx, gy), (-1,)))
         if f > 0.01 and tx0 - 3 <= gx <= tx1 + 2 and ty0 - 4 <= gy <= ty1:
             _gate(r, op, p, s, gx, gy, f, top=True)
+        if op is not pool:
+            top = max(top, ease(r, key, op.hit))
+    r._roofsee44 = top
+
+
+def _box(p, s):
+    q = s.get("box")
+    if q is None:
+        xs, ys = [c[0] for c in p["roof"]], [c[1] for c in p["roof"]]
+        q = s["box"] = (min(xs), min(ys), max(xs), max(ys))
+    return q
+
+
+def _covers(r, op, p, s, al, px, py):
+    """Açılan çatının altında kalan odalar görünmesin: girilmemiş odanın üstü düz çatıyla kapalı kalır."""
+    rooms = p.get("rooms") or {}
+    if s["blob"]:
+        c, t = _dim(cols(p["b"])["m"], 0.5), r.sprites.white
+        q = [(t, c)] * 4
+    else:
+        kind, _, rc, _ = _look(p, s)
+        q = [(reg(r, "s44x_" + kind, 96 + i * 16, j * 16, 16, 16, 160, 64), _dim(rc, 0.62)) for j in (1, 0) for i in (0, 1)]
+    for y in range(py - 6, py + 7):
+        for x in range(px - 6, px + 7):
+            v = rooms.get((x, y))
+            if v is None or (x, y) not in p["roof"] or (x, y) in s["front"]:
+                continue
+            f = min(al[n] for n in v)
+            if f <= 0.01:
+                continue
+            t, c = q[(x % 2) + 2 * (y % 2)]
+            dy = 24 if (x, y - 1) in s["front"] else 0
+            op.draw(t, x * TILE, y * TILE + dy, TILE, TILE - dy, (c[0], c[1], c[2], f))
 
 
 def _stone(r, op, p, s, al, tx0, tx1, ty0, ty1):

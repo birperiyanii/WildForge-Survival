@@ -1,0 +1,5 @@
+total 306200
+drwxr-xr-x  2 runner runner      4096 Dec 31 07:19 .
+drwxr-xr-x 15 runner runner      4096 Dec 31 07:21 ..
+-rw-r--r--  1 runner runner 313532713 Dec 31 07:19 wilderasurvival-1.0.0.4.4.0-arm64-v8a_x86_64-debug.apk
+338412160                     100 files

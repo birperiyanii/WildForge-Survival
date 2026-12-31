@@ -1846,7 +1846,7 @@ class GameScreen(Screen):
 DEFAULT_SETTINGS = {"texture_pack": "yenitarz", "button_mode": "single", "ui_theme37": "liquid", "ui_mode37": "klasik", "ui_glass": "off", "glass_power": 0.7, "glass_on": True, "glass_blur": 0.6, "blur_on": True, "ui_glass_lq": "on", "bar_style": 3, "cond_min": False, "ui_sounds": True, "look_v1036": False, "volume": 0.6, "sound_on": True, "sfx_combat": True, "quality": "medium", "brightness": 1.0,
                     "fov": 1.0, "show_fps": False, "show_coords": True, "event_msgs": True, "left_handed": False, "button_scale": 1.0,
                     "layout": None, "player_name": "", "big_buttons": False, "hud_hidden": [],
-                    "menu_scene": "random", "ui_scale": 0.9, "text_scale": 1.0,       # 1.0.0.4.4 (kullanıcı): arayüz boyutu varsayılanı %90
+                    "menu_scene": "random", "app_icon": "harf", "load_scene": "yol", "ui_scale": 0.9, "text_scale": 1.0,       # 1.0.0.4.4 (kullanıcı): arayüz boyutu varsayılanı %90
                     # v0.5.1
                     "stat_mode": "icons", "fps_limit": 60, "chunk_radius": 2, "input_mode": "touch",
                     "touch_style": "normal", "split_use": False, "split_dodge": False, "show_build": True,
@@ -2320,10 +2320,17 @@ class WildForgeApp(App):
         gs = self.game_screen
         if self.sm.current == "game" and gs.game and not gs.game.dead:
             gs.save_game(quiet=True)
+        if self.sm.current != "game":
+            self.app_icon()                        # 1.0.0.4.4 seçilen simge menüden çıkarken değişir
         return True
+
+    def app_icon(self):
+        from ui.v1044_icon import apply
+        apply(self.settings, self.log_crash)
 
     def on_stop(self):
         self.on_pause()
+        self.app_icon()
 
 
 _BASE = {"density": None, "fontscale": None}

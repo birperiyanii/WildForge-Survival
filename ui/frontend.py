@@ -1284,6 +1284,8 @@ class OptionsPanel(SidePanel):
             self._appearance(add)                          # v1.0.0.2 birleşik mod + arayüz teması + doku
             from ui.v1044_menu import picker               # 1.0.0.4.4 giriş ekranının panoraması
             picker(self, add)
+            from ui import v1044_icon                         # 1.0.0.4.4 uygulama simgesi
+            v1044_icon.picker(self, add)
         elif key == "kbm":
             self._keybinds(add)
         else:

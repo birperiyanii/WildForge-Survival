@@ -1422,6 +1422,38 @@ def _giris(s):
 
 
 
+@scene("secim")
+def _secim(s):
+    """Ayarlar > Tema ve Doku: uygulama simgesi ve yükleme ekranı seçimi, gerçek dokunuşla."""
+    s.set_setting("ui_theme37", os.environ.get("WF_THEMES", "liquid"))
+    s.set_setting("ui_scale", 0.9)
+    s.store.list = lambda: [{"id": "x"}]
+    b = lambda w: bas_birak(*w.to_window(w.x + w.width / 2, w.y + w.height / 2))
+    st = {}
+    yield (None, lambda: s.goto("menu"), 3.0)
+
+    def ac():
+        from ui.frontend import OptionsPanel
+        st["p"] = OptionsPanel(s)
+        st["p"].open()
+        st["p"].show("look")
+    yield (None, ac, 2.0)
+
+    def kay(w):
+        sv = w.parent
+        while sv is not None and type(sv).__name__ != "ScrollView":
+            sv = sv.parent
+        sv.scroll_to(w, animate=False)
+    t = lambda ad, k: getattr(st["p"], ad)[k]
+    for ad, son, sec, key in (("icon_tiles", "pusula", "ejderha", "app_icon"), ("load_tiles", "yumurta", "harita", "load_scene")):
+        if os.environ.get("WF_SC") and ad not in os.environ["WF_SC"]:
+            continue
+        yield (None, lambda ad=ad, son=son: kay(t(ad, son)), 1.0)
+        yield ("se_%s" % ad, lambda: None, .3)
+        yield (None, lambda ad=ad, sec=sec: b(t(ad, sec)), 1.2)
+        yield ("se_%s2" % ad, lambda key=key: print("SECIM", key, s.settings[key], flush=True), .3)
+
+
 @scene("hayalet")
 def _hayalet(s):
     """Acımasız: ölüm penceresi, hayalet duvarda, geçitte, kayanın içinde, dünya listesi, yeniden giriş."""

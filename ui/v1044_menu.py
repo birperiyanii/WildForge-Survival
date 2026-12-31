@@ -355,77 +355,12 @@ def release():
 # ====================================================================== Ayarlar > Tema ve Doku
 def picker(panel, add):
     """Küçük resimli seçim: Her açılışta değişsin + on sahne."""
-    from kivy.metrics import dp, sp
-    from kivy.uix.behaviors import ButtonBehavior
-    from kivy.uix.gridlayout import GridLayout
-    from kivy.uix.label import Label
-    from kivy.uix.widget import Widget
-    from ui.pause import Icon
-    from ui.sprites import ui_path
-    from ui.theme import setting_row
+    from ui.v1044_pick import grid
     have = available()
     if not have:
         return
-    app = panel.app
-
-    class Tile(ButtonBehavior, Widget):
-        def __init__(self, sid, name):
-            super().__init__(size_hint_y=None, height=dp(96))
-            from kivy.graphics import BorderImage
-            self.sid = sid
-            with self.canvas.before:
-                self._c = Color(1, 1, 1, 1)
-                self._f = BorderImage(source=ui_path("ui_slot"), border=(8, 8, 8, 8))
-            self.pics = []
-            with self.canvas:
-                Color(1, 1, 1, 1)
-                for k in ([sid] if sid != RANDOM else [q for q in ("gol", "kamp", "deniz", "koy") if q in have]):
-                    from kivy.core.image import Image as Im
-                    t = Im(os.path.join(DIR, k, "kucuk.png")).texture
-                    t.mag_filter, t.min_filter = "nearest", "linear"
-                    self.pics.append(Rectangle(texture=t))
-            self.lbl = Label(text=name, bold=True, halign="center", valign="middle", shorten=True, shorten_from="right")
-            self.ok = Icon("check")
-            self.add_widget(self.lbl)
-            self.add_widget(self.ok)
-            self.bind(pos=self._lay, size=self._lay)
-
-        def _lay(self, *a):
-            p, th = dp(5), dp(24)
-            x, y, w, h = self.x + p, self.y + th, self.width - 2 * p, self.height - th - p
-            self._f.pos, self._f.size, self._f.display_border = self.pos, self.size, [dp(6)] * 4
-            if len(self.pics) == 1:
-                self.pics[0].pos, self.pics[0].size = (x, y), (w, h)
-            for i, r in enumerate(self.pics if len(self.pics) > 1 else ()):
-                r.pos, r.size = (x + (i % 2) * w / 2, y + (1 - i // 2) * h / 2), (w / 2, h / 2)
-            self.lbl.pos, self.lbl.size = (self.x + p, self.y), (w, th)
-            self.lbl.text_size = self.lbl.size
-            self.lbl.font_size = sp(12.5)
-            self.ok.size = (dp(24), dp(24))
-            self.ok.pos = (self.x + self.width - dp(30), self.y + self.height - dp(30))
-
-        def mark(self, on):
-            self._f.source = ui_path("ui_slot_sel" if on else "ui_slot")
-            self.ok.opacity = 1 if on else 0
-
-    cur = app.settings.get("menu_scene", RANDOM)
-    cur = cur if cur in have else RANDOM
-    tiles = {}
-
-    def pick(sid):
-        app.set_setting("menu_scene", sid)
-        for k, w in tiles.items():
-            w.mark(k == sid)
-    cols, opts = 3, [(RANDOM, "Her açılışta değişsin")] + [(k, NAMES[k]) for k in have]
-    n = (len(opts) + cols - 1) // cols
-    gl = GridLayout(cols=cols, spacing=dp(6), size_hint_y=None, height=dp(96) * n + dp(6) * (n - 1))
-    for sid, name in opts:
-        t = tiles[sid] = Tile(sid, name)
-        t.bind(on_release=lambda b: pick(b.sid))
-        t.mark(sid == cur)
-        gl.add_widget(t)
-    head = setting_row("Giriş arka planı", Widget(size_hint_x=0.02), "palette", height=34)
-    gl.search_text = head.search_text = "giriş arka planı panorama menü ana ekran " + " ".join(q for _s, q in opts).lower()
-    add(head)
-    add(gl)
-    panel.menu_tiles = tiles
+    pic = lambda k: os.path.join(DIR, k, "kucuk.png")
+    cur = panel.app.settings.get("menu_scene", RANDOM)
+    ops = [(RANDOM, "Her açılışta değişsin", [pic(q) for q in ("gol", "kamp", "deniz", "koy") if q in have])]
+    panel.menu_tiles = grid(panel, add, "Giriş arka planı", "palette", "giriş arka planı panorama menü ana ekran",
+                            ops + [(k, NAMES[k], [pic(k)]) for k in have], cur if cur in have else RANDOM, "menu_scene")

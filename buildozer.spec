@@ -4,7 +4,7 @@ package.name = wilderasurvival
 package.domain = org.wildera
 source.dir = .
 source.include_exts = py,png,jpg,kv,atlas,json,wav,bin,ttf,otf,txt
-source.exclude_dirs = tests,bin,.buildozer,tools,.github,shots,assets/source
+source.exclude_dirs = tests,bin,.buildozer,tools,.github,shots,assets/source,android
 version = 1.0.0.4.4.0
 requirements = python3,kivy==2.3.0
 orientation = landscape
@@ -19,6 +19,9 @@ android.numeric_version = 10000440
 android.minapi = 24
 android.ndk = 25b
 p4a.branch = v2024.01.21
+# 1.0.0.4.4: degistirilebilir uygulama simgeleri
+p4a.hook = tools/p4a_hook.py
+android.add_src = android/src
 android.archs = arm64-v8a, x86_64
 android.allow_backup = True
 android.accept_sdk_license = True

@@ -29,7 +29,7 @@ def mask(draw):
     return np.asarray(m.resize((N, N), 4)) > 127
 
 
-def grow(m, r):
+def grow(m, r=1):
     im = Image.fromarray((m * 255).astype("uint8"))
     for _ in range(r):
         im = im.filter(ImageFilter.MaxFilter(3))
@@ -222,11 +222,11 @@ def agac():
         nonlocal mono
         for (x0, y0), (x1, y1), w in pts:
             m = mask(lambda d, s: (d.line(s([(x0, y0), (x1, y1)]), fill=255, width=int(w * 4)),
-                                   [d.ellipse([(x - w / 2) * 4, (y - w / 2) * 4, (x + w / 2) * 4, (y + w / 2) * 4], fill=255) for x, y in ((x0, y0), (x1, y1))]))
+                                   [d.ellipse([(x - w / 2) * 4, (y - w / 2) * 4, (x + w / 2) * 4, (y + w / 2) * 4], fill=255) for x, y in (at(x0, y0), at(x1, y1))]))
             p.put(grow(m, 1), (54, 28, 44))
         for (x0, y0), (x1, y1), w in pts:
             m = mask(lambda d, s: (d.line(s([(x0, y0), (x1, y1)]), fill=255, width=int(w * 4)),
-                                   [d.ellipse([(x - w / 2) * 4, (y - w / 2) * 4, (x + w / 2) * 4, (y + w / 2) * 4], fill=255) for x, y in ((x0, y0), (x1, y1))]))
+                                   [d.ellipse([(x - w / 2) * 4, (y - w / 2) * 4, (x + w / 2) * 4, (y + w / 2) * 4], fill=255) for x, y in (at(x0, y0), at(x1, y1))]))
             p.put(m, bark[1])
             mono |= m
             p.put(m & ~np.roll(np.roll(m, 1, 0), 1, 1), bark[0])
@@ -266,17 +266,22 @@ def agac():
 
 
 # id, ad, çizim, ortaya küçültme. İlk sıradaki varsayılandır. Yayımlanan id değişmez, listeden çıkmaz (bkz. WilderaActivity).
-LIST = [("harf", "W harfi", harf, .92), ("kamp", "Gece kampı", kamp, 1.0), ("kalkan", "Kalkan, kılıç ve balta", kalkan, .84), ("agac", "Dev ağaç ve kristal", agac, 1.0)]
+LIST = [("harf", "W harfi", harf, .92), ("kamp", "Gece kampı", kamp, .86), ("kalkan", "Kalkan, kılıç ve balta", kalkan, .84), ("agac", "Dev ağaç ve kristal", agac, .92)]
+
+
+def hepsi():
+    import icon44_more
+    return LIST + icon44_more.LIST
 
 
 def ciz(i):
-    S[0] = LIST[i][3]
-    return LIST[i][2]()
+    S[0] = ALL[i][3]
+    return ALL[i][2]()
 
 
 def paket(i, out):
     """Android (uyarlanır zemin 108dp = 192 sanat pikseli, tek renk katmanı, eski yuvarlak köşeli simge) ve oyun içi küçük resim."""
-    k = LIST[i][0]
+    k = ALL[i][0]
     p = ciz(i)
     im = np.asarray(p.image().convert("RGB"))
     Image.fromarray(np.pad(im, ((32, 32), (32, 32), (0, 0)), mode="edge")).resize((576, 576), 0).save(os.path.join(out, k + "_zemin.png"), optimize=True)
@@ -295,21 +300,27 @@ def paket(i, out):
     return Image.fromarray(im), e
 
 
+ALL = LIST
+
+
 if __name__ == "__main__":
+    import make_v1044_icon as _I                                             # icon44_more ile aynı modül (S ortak)
+    ALL = _I.ALL = _I.hepsi()
+    ciz, paket = _I.ciz, _I.paket
     if len(sys.argv) > 1:                                                   # örnek resimler
         os.makedirs(sys.argv[1], exist_ok=True)
-        for i in range(len(LIST)):
+        for i in range(len(ALL)):
             ciz(i).image().convert("RGB").resize((512, 512), 0).save(os.path.join(sys.argv[1], "simge44_%d.png" % (i + 1)), optimize=True)
     else:
         import json
         a, g = os.path.join(M.ROOT, "android", "simge"), os.path.join(M.ROOT, "assets", "simge")
         os.makedirs(a, exist_ok=True)
         os.makedirs(g, exist_ok=True)
-        for i in range(len(LIST)):
+        for i in range(len(ALL)):
             im, e = paket(i, a)
-            im.save(os.path.join(g, LIST[i][0] + ".png"), optimize=True)
+            im.save(os.path.join(g, ALL[i][0] + ".png"), optimize=True)
             if not i:
                 im.resize((512, 512), 0).save(os.path.join(M.ROOT, "assets", "branding", "icon.png"), optimize=True)
         for y in (a, g):
             with open(os.path.join(y, "simgeler.json"), "w", encoding="utf-8") as f:
-                json.dump([{"id": x[0], "ad": x[1]} for x in LIST], f, ensure_ascii=False)
+                json.dump([{"id": x[0], "ad": x[1]} for x in ALL], f, ensure_ascii=False)

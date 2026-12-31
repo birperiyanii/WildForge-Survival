@@ -332,23 +332,45 @@ class TradePanel(BasePanel):
         by_h = (avail - (self.ROWS - 1) * sp_) / self.ROWS
         from ui.v1044_zoom import zk
         z = zk()                                           # 1.0.0.4.4 Pencere içi boyutu: yuva büyür, sütun azalır
+        # pencerenin dış boyu her ölçekte aynı kalır (%100'deki hâli); sığmayan satırlar kaydırılır
+        d1 = dp(1) / z
+        q = (30, 18, 36, 34) if H < 470 * d1 else (36, 22, 44, 40)
+        pad = rb.padding[1] + rb.padding[3]
+        fix1 = (pad + 3 * rb.spacing) / z + (sum(q) + 32) * d1
+        av1 = max(80 * d1, limit - fix1)
+        cw1 = (pw - (rb.padding[0] + rb.padding[2] + self.gap) / z) / 2.0
+        s1 = max(30 * d1, min(60 * d1, (cw1 - (self.COLS - 1) * 6 * d1) / self.COLS, (av1 - (self.ROWS - 1) * 6 * d1) / self.ROWS))
+        v1 = max(2, min(self.ROWS, int((av1 + 6 * d1) / (s1 + 6 * d1) - 0.02)))
+        whole = min(limit, fix1 + v1 * s1 + (v1 - 1) * 6 * d1)
+        ih = self.info.height = dp(16) if small else dp(17)
+        fixed = pad + hh + ih + th + 3 * rb.spacing + dp(20) + bh + 2 * dp(6)
+        avail = max(dp(60), whole - fixed)
         s = max(dp(30), min(dp(60), by_w * z, by_h * z if z <= 1 else avail / 2.3))
         from ui.v1044_zoom import columns
         cols, s = columns(col_w, s, sp_, self.COLS)        # 1.0.0.4.4: iki ızgara da üstteki ve alttaki sıranın iki ucuna dayanır
         vis = max(2, min(self.ROWS, int((avail + sp_) // (s + sp_))))
         gw = cols * s + (cols - 1) * sp_
-        hold_h = vis * s + (vis - 1) * sp_
+        sy = sp_
+        n_ = int(round((avail + sp_) / (s + sp_)))         # tam satıra çok yakınsa satır arası biraz kapanır, yarım kare kalmaz
+        if n_ > 1 and 0 < n_ * s + (n_ - 1) * sp_ - avail <= (n_ - 1) * sp_ * 0.6:
+            sy = (avail - n_ * s) / (n_ - 1.0)
+            vis = n_
+        elif avail - (vis * s + (vis - 1) * sp_) < dp(8):
+            pass
+        else:
+            vis = 0                                         # yarım satır görünür: aşağısı olduğu belli
+        hold_h = avail if not vis else vis * s + (vis - 1) * sy
         for col, holder, grid, bottom in self.cols_:
             n = len(grid.children)
             r = max(1, -(-n // cols))
             grid.cols = cols
-            grid.spacing = sp_
-            grid.size = (gw, r * s + (r - 1) * sp_)
+            grid.spacing = (sp_, sy)
+            grid.size = (gw, r * s + (r - 1) * sy)
             for c in grid.children:
                 c.size_hint = (None, None)
                 c.size = (s, s)
             holder.size = (gw, hold_h)
-            holder.do_scroll_y = r > vis
+            holder.do_scroll_y = grid.height > hold_h + 1
             bottom.width = gw
             bottom.parent.height = bh
             col.children[-1].height = dp(20)
@@ -359,7 +381,7 @@ class TradePanel(BasePanel):
             col.size_hint_x = None
             col.width = gw
         self.body.height = dp(20) + dp(6) + hold_h + dp(6) + bh
-        self.height = min(limit, fixed - dp(20) - bh - 2 * dp(6) + self.body.height)
+        self.height = whole
 
     def _pick(self, slot):
         self.sel = slot.index

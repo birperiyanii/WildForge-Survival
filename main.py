@@ -1200,7 +1200,9 @@ class GameScreen(Screen):
     def open_creative(self, tab="inv"):
         g = self.game
         if g is not None and g.rules.get("creative") and not getattr(g, "is_client", False):
-            from ui.creative import CreativePanel
+            from ui.v1044_creative import CreativePanel44 as CreativePanel
+            if self.panel is not None:                 # 1.0.0.4.4: çantanın kenarı arkadan taşmasın; X yine çantaya döndürür
+                self.panel.dismiss(animation=False)
             self.open_panel(CreativePanel(self, tab=tab))
 
     def creative_tap(self, tx, ty):

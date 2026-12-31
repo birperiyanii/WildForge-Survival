@@ -106,7 +106,7 @@ def windows(s, st, what):
         return
     if what == "yaratici":
         for t in ("inv", "tools"):
-            yield "y_" + t, panel("ui.creative", "CreativePanel", tab=t), 0
+            yield "y_" + t, panel("ui.v1044_creative", "CreativePanel44", tab=t), 0
         yield "y_duraklat", lambda: M("ui.pause", "PauseMenu")(gs), 0
         yield "y_canta", lambda: (gs._open_bag(), gs.panel)[1], 0
         yield "y_gercek", panel("ui.reality", "RealityPanel"), 6

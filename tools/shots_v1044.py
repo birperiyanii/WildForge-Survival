@@ -368,7 +368,7 @@ def _sis(s):
 def _yaratici(s):
     """Yaratıcı mod: oyun ekranı, çanta, yaratıcı pencerenin bütün sekmeleri."""
     gs = s.game_screen
-    from ui.creative import CreativePanel
+    from ui.v1044_creative import CreativePanel44 as CreativePanel
 
     def bas():
         s.set_setting("ui_theme37", os.environ.get("WF_THEMES", "liquid"))
@@ -379,9 +379,27 @@ def _yaratici(s):
     yield (None, bas, 2.0)
     yield ("yar_oyun", lambda: None, 1.0)
     yield ("yar_canta", lambda: gs._open_bag(), 1.0)
-    yield (None, lambda: gs.panel.dismiss(), .5)
+    yield ("yar_akis", lambda: next(b for b in gs.panel.walk() if getattr(b, "text", "") == "Yaratıcı").dispatch("on_release"), 1.6)
+    def cik():
+        from ui.v1044_close import CloseButton
+        b = next(q for q in gs.panel.walk(restrict=True) if isinstance(q, CloseButton))
+        dx, dy = b._off
+        bas_birak(*b.to_window(b.x + dx + b.width / 2, b.y + dy + b.height / 2))
+    yield ("yar_donus", cik, 1.2)
+    yield (None, lambda: print("DONUS", type(gs.panel).__name__), .1)
+    yield (None, lambda: gs.panel and gs.panel.dismiss(), .5)
     for t in ("inv", "tools", "time", "life", "gen"):
-        yield ("yar_" + t, lambda t=t: (gs.panel and gs.panel.dismiss(animation=False), gs.open_panel(CreativePanel(gs, tab=t))), 1.2)
+        yield ("yar_" + t, lambda t=t: (gs.panel and gs.panel.dismiss(animation=False), gs.open_panel(CreativePanel(gs, tab=t))), 4.5)
+    yield ("yar_inv2", lambda: gs.panel.show("inv"), 2.5)
+    yield ("yar_silah", lambda: gs.panel._pick_cat("weapons"), 3.5)
+    yield ("yar_ara", lambda: setattr(gs.panel.search, "text", "kurt"), 1.2)
+
+    def yer():
+        gs.game.creative_take("creature:wolf")
+        gs.panel.show("tools")
+    yield ("yar_yer", yer, 1.0)
+    for t in ("paint", "biome", "plant", "raise"):
+        yield ("yar_arac_" + t, lambda t=t: (gs.panel.show("tools"), gs.panel._pick_tool(t)), .8)
 
 
 @scene("dugme")
@@ -721,6 +739,79 @@ def _kapat44(s):
             yield (None, ac, .7)
             yield (None, bas, .7)
             yield (None, bak, .2)
+
+
+
+@scene("yardene")
+def _yardene(s):
+    """Yaratıcı penceresinin her düğmesi gerçek dokunuşla ve tek basışta çalışıyor mu."""
+    gs = s.game_screen
+    ok = lambda n, v: print("YAR", "TAMAM" if v else "HATA", n, flush=True)
+
+    def bas(b):
+        bas_birak(*b.to_window(b.x + b.width / 2.0, b.y + b.height / 2.0))
+
+    def bul(t):
+        return next(q for q in gs.panel.walk(restrict=True) if getattr(q, "text", "") == t and hasattr(q, "on_release"))
+
+    def kur():
+        s.set_setting("ui_theme37", "liquid")
+        s.set_setting("ui_scale", 0.9)
+        fill(s.world("creative", seed=12345))
+    yield (None, kur, 3)
+    yield (None, lambda: gs.open_creative(), 5)
+    from game import creative as CR
+    for cid, nm in CR.CATEGORIES:
+        yield (None, lambda c=cid: bas(gs.panel.cat_btns[c]), .5)
+        yield (None, lambda c=cid: ok("kategori " + c, gs.panel.cat == c and gs.panel.tiles), .05)
+    yield (None, lambda: bas(gs.panel.cat_btns["weapons"]), 3)
+    st = {}
+    yield (None, lambda: bas(gs.panel.tiles[8]), .4)
+    yield (None, lambda: (ok("yuva seç", gs.panel.sel == gs.panel.tiles[8].entry), st.update(i=gs.panel.sel[3], n=gs.game.inventory.count(gs.panel.sel[3])), bas(bul("1 Adet Al"))), .5)
+    yield (None, lambda: ok("1 Adet Al", gs.game.inventory.count(st["i"]) == st["n"] + 1), .05)
+    yield (None, lambda: bas(bul("Çantayı Boşalt")), .5)
+    yield (None, lambda: ok("Çantayı Boşalt", not any(gs.game.inventory.slots)), .05)
+    yield (None, lambda: bas(gs.panel.tab_btns["tools"]), .8)
+    for tid, nm, ic, area in CR.TOOLS:
+        yield (None, lambda t=tid: bas(gs.panel.tool_btns[t]), .5)
+        yield (None, lambda t=tid: ok("araç " + t, gs.panel.pending_tool == t), .05)
+    yield (None, lambda: bas(gs.panel.tool_btns["biome"]), .6)
+    yield (None, lambda: bas(gs.panel.opt_btns[("biome", "desert")]), .4)
+    yield (None, lambda: ok("biyom seç", gs.game._cr()["biome"] == "desert"), .05)
+    yield (None, lambda: bas([b for b in gs.panel._ta if getattr(b, "text", "") == "+"][0]), .4)
+    yield (None, lambda: ok("alan +", gs.game._cr()["radius"] == 2 and gs.panel.radius_val.text == "5x5"), .05)
+    yield (None, lambda: bas([b for b in gs.panel._ta if getattr(b, "text", "") == "−"][1]), .4)
+    yield (None, lambda: ok("sertlik -", gs.game._cr()["hardness"] == 90 and abs(gs.panel.slider.value - 90) < 1), .05)
+    yield (None, lambda: bas(gs.panel.btn_confirm), .8)
+    yield (None, lambda: ok("Seçimi Onayla", gs.panel is None and gs.game._cr()["tool"] == "biome"), .05)
+    yield (None, lambda: gs.open_creative("tools"), 1.5)
+    yield (None, lambda: bas(gs.panel.btn_defaults), .6)
+    yield (None, lambda: ok("Varsayılana Dön", gs.game._cr()["radius"] == 1 and gs.panel.pending_tool == "place"), .05)
+    yield (None, lambda: bas(gs.panel.tab_btns["time"]), .6)
+    from ui.v1044_creative import TIMES, Tile
+
+    def tile(t):
+        return next(q for q in gs.panel.walk(restrict=True) if isinstance(q, Tile) and q.lbl.text == t)
+    for kk, nm, ic in TIMES:
+        yield (None, lambda nm=nm: bas(tile(nm)), .5)
+        yield (None, lambda nm=nm, kk=kk: ok("zaman " + nm, getattr(gs.game, "time_frozen", False) if kk == "freeze" else kk == "normal" and not gs.game.time_frozen
+                                              or abs(gs.game.time - CR.TIME_PRESETS.get(kk, 9)) < .03), .05)
+    for wid, nm in CR.WEATHER_PRESETS:
+        yield (None, lambda nm=nm: bas(tile(nm)), .4)
+        yield (None, lambda nm=nm, w=wid: ok("hava " + nm, gs.game.weather_override == w), .05)
+    yield (None, lambda: bas(gs.panel.tab_btns["life"]), .8)
+    yield (None, lambda: (st.update(n=len(gs.panel._nearby()[0])), bas(bul("Evcilleştir"))), .8)
+    yield (None, lambda: ok("Evcilleştir", any(a.pet for a in gs.panel._nearby()[0])), .05)
+    yield (None, lambda: (st.update(n=len(gs.panel._nearby()[0])), bas(bul("Kaldır"))), .5)
+    yield (None, lambda: ok("Kaldır", len(gs.panel._nearby()[0]) < st["n"]), .05)
+    yield (None, lambda: bas(bul("Yeni NPC Ekle")), 1.5)
+    yield (None, lambda: ok("Yeni NPC Ekle", gs.panel.tab == "inv" and gs.panel.cat == "npcs"), .05)
+    yield (None, lambda: bas(bul("Yerleştir")), .8)
+    yield (None, lambda: ok("Yerleştir", gs.panel is None and (gs.game._cr()["pick"] or "").startswith("npc:")), .05)
+    yield (None, lambda: gs.open_creative("gen"), 1.5)
+    yield (None, lambda: bas(bul("Uçuşu Aç")), .8)
+    yield (None, lambda: ok("Uçuşu Aç", gs.game.fly and bul("Uçuşu Kapat")), .05)
+    yield ("yardene_son", lambda: None, .5)
 
 
 if __name__ == "__main__":

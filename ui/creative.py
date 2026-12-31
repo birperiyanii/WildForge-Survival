@@ -713,7 +713,7 @@ class CreativeToolBar(FloatLayout):
         self.btns = {}
         for k, icon, txt, kind in (("tool", "drop", "", "wood"), ("minus", "zoomout", "−", "wood"),
                                    ("plus", "zoomin", "+", "wood"), ("undo", "back", "Geri Al", "wood"),
-                                   ("redo", "reload", "Yinele", "wood"), ("done", "check", "Bitir", "red")):
+                                   ("redo", "redo", "Yinele", "wood"), ("done", "check", "Bitir", "red")):
             b = IconButton(icon, txt, kind=kind, size_hint=(None, None))
             b.bind(on_release=lambda btn, k_=k: self._do(k_))
             self.add_widget(b)

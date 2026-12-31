@@ -210,7 +210,7 @@ def shown(v, x, y):
         return False
     p = v.parent
     while p is not None and p is not Window:
-        if isinstance(p, ScrollView) and not p.collide_point(*p.to_widget(x, y)):
+        if isinstance(p, ScrollView) and not p.collide_point(*p.parent.to_widget(x, y)):   # kendi to_widget'ı kaydırma payını ekler
             return False
         if p.parent is p:
             break

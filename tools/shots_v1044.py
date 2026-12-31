@@ -1653,5 +1653,121 @@ def _ic(s):
             yield (None, kapat, .5)
 
 
+
+@scene("zdokun")
+def _zdokun(s):
+    """Pencere içi boyutu gerçek dokunuşla: çubuk, kaydırma, sürükleme, düğmeler, kapanınca oyun ölçüsü."""
+    from kivy.base import EventLoop
+    from kivy.input.motionevent import MotionEvent
+    from kivy.metrics import Metrics
+    from kivy.uix.slider import Slider
+    from ui.v1043_inv import ChestPanel, InventoryPanel
+    from ui.frontend import OptionsPanel
+    gs = s.game_screen
+    st = {}
+    W = EventLoop.window
+
+    class T1(MotionEvent):
+        def __init__(self, x, y):
+            super().__init__("dene", id(self) % 99991, {"x": x / (W.width - 1.0), "y": y / (W.height - 1.0)}, is_touch=True, type_id="touch")
+            self.profile = ["pos"]
+
+        def depack(self, a):
+            self.sx, self.sy = a["x"], a["y"]
+            super().depack(a)
+
+    def bas(x, y):
+        st["t"] = T1(x, y)
+        EventLoop.add_input_provider  # yalnız varlık denetimi
+        EventLoop.post_dispatch_input("begin", st["t"])
+
+    def git(x, y):
+        st["t"].move({"x": x / (W.width - 1.0), "y": y / (W.height - 1.0)})
+        EventLoop.post_dispatch_input("update", st["t"])
+
+    def birak():
+        EventLoop.post_dispatch_input("end", st["t"])
+    orta = lambda w: w.to_window(w.x + w.width / 2.0, w.y + w.height / 2.0)
+
+    def yol(a, b, n=8):
+        for i in range(1, n + 1):
+            yield (None, lambda i=i: git(a()[0] + (b()[0] - a()[0]) * i / n, a()[1] + (b()[1] - a()[1]) * i / n), .02)
+
+    def kur():
+        s.set_setting("ui_theme37", os.environ.get("WF_THEMES", "liquid"))
+        g = s.world("infinite", seed=12345)
+        fill(g)
+        t = g.player
+        o = g.world._new_obj("p:zd", "chest", int(t.x // 32) + 1, int(t.y // 32))
+        g.world.objects[o["id"]] = o
+        st["o"], st["g"], st["d0"] = o, g, Metrics.density
+    yield (None, kur, 3)
+
+    def ayar():
+        p = st["p"] = OptionsPanel(s, gs)
+        p.open()
+        p.show("access")
+    yield (None, ayar, 1)
+
+    def cubuk():
+        q = [w for w in st["p"].walk() if isinstance(w, Slider) and abs(w.max - 1.4) < .01 and abs(w.min - .8) < .01]
+        st["s"] = q[0]
+        sv = st["p"].scroll
+        sv.scroll_to(q[0], animate=False)
+    yield (None, cubuk, .5)
+    pt = lambda f: st["s"].to_window(st["s"].x + st["s"].padding + (st["s"].width - 2 * st["s"].padding) * f, st["s"].y + st["s"].height / 2.0)
+    yield (None, lambda: (st.__setitem__("a", pt((s.settings["inner_scale"] - .8) / .6)), st.__setitem__("b", pt(1.0)), bas(*st["a"])), .3)
+    yield from yol(lambda: st["a"], lambda: st["b"])
+    yield (None, birak, 1.2)
+    if os.environ.get("ZD1"):
+        yield (None, lambda: s.set_setting("inner_scale", 1.0), 1)
+    yield ("zd_ayar", lambda: print("ZD çubuk", s.settings["inner_scale"], "ölçü", Metrics.density, st["d0"], flush=True), .2)
+
+    def kapat():
+        from kivy.uix.modalview import ModalView
+        gs.close_all43()
+        for w in list(W.children):
+            if isinstance(w, ModalView):
+                w.dismiss(animation=False)
+    yield (None, kapat, 1)
+    yield (None, lambda: print("ZD kapanınca ölçü", Metrics.density, st["d0"], __import__("ui.v1044_zoom", fromlist=["_S"])._S, flush=True), .1)
+    # sandık: kaydırma, sonra sürükleyip bırakma
+    yield (None, lambda: (st.__setitem__("p", ChestPanel(gs, st["o"])), gs.open_panel(st["p"])), 1.2)
+    pn = lambda: st["p"].panes[0]
+    yield (None, lambda: (st.__setitem__("a", orta(pn())), print("ZD kaydırma öncesi", round(pn().scroll_y, 2), len(st["p"].panes), flush=True), bas(*orta(pn())),
+                          [git(st["a"][0], st["a"][1] + 34 * i) for i in range(1, 6)]) if st["p"].panes else None, .1)
+    yield (None, lambda: git(st["a"][0], st["a"][1] + 180) if st["p"].panes else None, .1)
+    yield (None, lambda: birak() if st["p"].panes else None, 1.0)
+    yield ("zd_kaydir", lambda: st["p"].panes and print("ZD kaydırma sonrası", round(pn().scroll_y, 2), flush=True), .2)
+    yield (None, lambda: st["p"].panes and setattr(pn(), "scroll_y", 1), .3)
+
+    def sec():
+        g, p = st["g"], st["p"]
+        a = next(v for v in p.pslots if v.index >= 10 and g.inventory.slots[v.index])
+        st["a"], st["b"], st["i"] = orta(a), orta(p.cslots[1]), a.index
+        st["it"] = list(g.inventory.slots[a.index][:2])
+        bas(*st["a"])
+        git(st["a"][0] + 40, st["a"][1] + 4)
+    yield (None, sec, .1)
+    yield (None, lambda: print("ZD taşıma", [(k, getattr(getattr(st["p"], "_d43", None), k, None)) for k in ("on", "dead", "menu", "scroll", "i", "x", "y")], st["a"], st["b"], flush=True), .02)
+    yield from yol(lambda: st["a"], lambda: st["b"])
+    yield (None, lambda: print("ZD taşıma2", [(k, getattr(getattr(st["p"], "_d43", None), k, None)) for k in ("on", "dead", "menu", "mark")], st["t"].pos, __import__("ui.v1043_slots", fromlist=["hit"]).hit(st["p"], *st["t"].pos), flush=True), .02)
+    yield (None, birak, .5)
+    yield ("zd_surukle", lambda: print("ZD sürükleme", st["it"], "->", st["p"].chest_inv.slots[1], "kaynak", st["g"].inventory.slots[st["i"]], flush=True), .2)
+    yield (None, kapat, .8)
+    # çanta: dokunup seçme, düğmeler, üste açılan pencereler
+    yield (None, lambda: gs._open_bag(), 1)
+    yield (None, lambda: bas_birak(*orta(gs.panel.slots[2])), .4)
+    yield (None, lambda: print("ZD seçim", gs.panel.sel, gs.panel.slots[2].index, flush=True), .1)
+    for ad in ("btn_equip", "btn_kit", "btn_craft"):
+        yield (None, lambda ad=ad: bas_birak(*orta(getattr(gs.panel, ad))), 1.0)
+        yield (None, lambda ad=ad: print("ZD", ad, [type(w).__name__ for w in W.children[:2]], flush=True), .1)
+        yield (None, lambda: bas_birak(*print("ZD X", W.children[0].btn_close.pos if hasattr(W.children[0], "btn_close") else 0, flush=True) or orta(W.children[0].btn_close if hasattr(W.children[0], "btn_close") else W.children[0]._close_btn)), .8)
+        yield (None, lambda: print("ZD kapandı", type(W.children[0]).__name__, flush=True), .1)
+        yield (None, lambda: gs.panel is None and gs._open_bag(), .8)
+    yield (None, kapat, 1)
+    yield (None, lambda: print("ZD son ölçü", Metrics.density == st["d0"], flush=True), .1)
+
+
 if __name__ == "__main__":
     T.Shots().run()

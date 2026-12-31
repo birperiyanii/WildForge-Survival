@@ -2221,7 +2221,9 @@ class WildForgeApp(App):
             apply_ui_scale(self.settings.get("ui_scale", 0.9), self.settings.get("text_scale", 1.0))
             Clock.schedule_once(lambda dt: self._rescale_now(), 0)
         if key == "inner_scale":
-            Clock.schedule_once(lambda dt: self._rescale_now(False), 0)
+            if getattr(self, "_rs44", None) is not None:
+                self._rs44.cancel()
+            self._rs44 = Clock.schedule_once(lambda dt: self._rescale_now(False), 0)
         if key in ("left_handed", "button_scale", "layout", "fov", "brightness", "quality", "hud_hidden",
                    "show_coords", "ui_scale", "text_scale", "stat_mode", "bar_style", "fps_limit", "chunk_radius", "input_mode",
                    "build_size", "build_buttons", "texture_pack", "button_style", "creative_bar",

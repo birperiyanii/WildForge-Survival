@@ -77,6 +77,13 @@ def _alive(*a):
         reset()
 
 
+def _gone(win):
+    """Pencere kapanıyor: kapanış canlandırması bitmeden listeden düşer, son pencereyse ölçü hemen geri döner."""
+    _S["wins"] = [r for r in _S["wins"] if r() is not None and r() is not win]
+    if not _S["wins"]:
+        reset()
+
+
 def pre():
     """Boyu dp ile verilen küçük pencerelerde (ad sorma) super().__init__'ten önce: pencere de içiyle büyür."""
     z = zk()
@@ -99,7 +106,7 @@ def enter(win):
     _S["z"] = z
     Metrics.density = round(_S["base"] * z, 3)
     _S["wins"].append(weakref.ref(win))
-    win.bind(on_dismiss=lambda *a: Clock.schedule_once(_alive, 0))
+    win.bind(on_dismiss=_gone)
     Clock.schedule_once(_alive, 0.5)
 
 

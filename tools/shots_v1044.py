@@ -1323,5 +1323,89 @@ def _cesetp(s):
                                      [m for m in gs.game.map_markers if m["kind"] == "corpse"], flush=True), .3)
 
 
+
+@scene("kharita")
+def _kharita(s):
+    """Küçük harita: bir karede en uzun süre (yürürken)."""
+    import time
+    gs = s.game_screen
+    yield (None, lambda: s.world("normal", seed=12345), 4.0)
+
+    def olc():
+        g, m, t = gs.game, gs.minimap, []
+        print("KHB", type(m).__name__, len(g.world.chunks), getattr(g, "shadow_blind", 0), g.player.x, sorted(g.world.chunks)[:3], m._t, flush=True)
+        for i in range(240):
+            g.player.x += 5
+            a = time.perf_counter()
+            m.update(g, 1 / 30.0)
+            t.append((time.perf_counter() - a) * 1000)
+        print("KHS", [round(q, 1) for q in t[:40]], flush=True)
+        t.sort()
+        print("KHARITA en uzun %.1f ms, ortalama %.2f ms, %%95 %.1f" % (t[-1], sum(t) / len(t), t[int(len(t) * .95)]), flush=True)
+    yield (None, olc, 1.0)
+    yield ("kh", lambda: None, .3)
+
+
+
+@scene("takilma")
+def _takilma(s):
+    """Uzun süren karelerin nedeni: 240 kare yürür, tick süresi en uzun kareleri ve içlerindeki işleri yazar."""
+    import cProfile
+    import io
+    import pstats
+    import time
+    gs = s.game_screen
+    yield (None, lambda: s.world(os.environ.get("WF_MOD", "normal"), seed=12345), 4.0)
+    yield (None, lambda: gs.close_all43() if hasattr(gs, "close_all43") else None, 1.0)
+
+    def olc(prof):
+        g, t = gs.game, []
+        g.player.invuln = 999
+        for i in range(240):
+            g.player.x += (4 if i < 120 else -4) if not os.environ.get("WF_DUZ") else -7
+            pr = cProfile.Profile() if prof else None
+            a = time.perf_counter()
+            if pr:
+                pr.enable()
+            gs.tick(1 / 30.0)
+            if pr:
+                pr.disable()
+            t.append(((time.perf_counter() - a) * 1000, i, pr))
+        q = sorted(t, key=lambda z: -z[0])
+        print("TAKILMA prof=%s ortanca %.1f ms, en uzunlar %s" % (prof, q[len(q) // 2][0], [(round(z[0], 1), z[1]) for z in q[:14]]), flush=True)
+        if prof:
+            for z in (q[0], q[3], q[8]):
+                f = io.StringIO()
+                pstats.Stats(z[2], stream=f).sort_stats("cumulative").print_stats(26)
+                print("KARE", z[1], round(z[0], 1), "\n".join(l[-110:] for l in f.getvalue().splitlines()[7:34]), flush=True)
+    for pr in ((True,) if os.environ.get("WF_DUZ") else (False, True)):
+        yield (None, lambda pr=pr: olc(pr), .5)
+    yield ("ta", lambda: None, .3)
+
+
+
+@scene("giris")
+def _giris(s):
+    """Ana menü, dört arka plan örneğiyle."""
+    from ui import frontend as F
+    s.set_setting("ui_theme37", os.environ.get("WF_THEMES", "liquid"))
+    s.set_setting("ui_scale", 0.9)
+    s.store.list = lambda: [{"id": "x"}]
+
+    def koy(i):
+        F.SCENE[0] = os.path.expanduser("~/w/menu/menu44_%d.png" % i)
+        s.goto("enter")
+        for sc in s.sm.screens:
+            for w in sc.walk():
+                if isinstance(w, F.MenuBackground):
+                    w.__dict__.pop("_sc44", None)
+                    w._draw()
+        s.goto("menu")
+        s.sm.get_screen("menu").on_pre_enter()
+    for i in (1, 2, 3, 4):
+        yield (None, lambda i=i: koy(i), 3.0 if i > 1 else 5.0)
+        yield ("gi_%d" % i, lambda: None, .3)
+
+
 if __name__ == "__main__":
     T.Shots().run()

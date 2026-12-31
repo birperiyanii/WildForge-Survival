@@ -61,6 +61,9 @@ def icon_in(widget, icon):
 
 
 # ---------------------------------------------------------------------- arka plan
+SCENE = [os.environ.get("WF_MENU", "")]
+
+
 class MenuBackground(Widget):
     """Menü arka planı: pixel art çayır, ağaçlar ve yanan bir kamp ateşi."""
 
@@ -77,7 +80,26 @@ class MenuBackground(Widget):
         if self.parent and self.get_root_window():
             self._draw()
 
+    def _scene(self):
+        """1.0.0.4.4: tek parça piksel sahne; ekranı taşmadan kaplar, kenarları kırpılır."""
+        from kivy.core.image import Image as _Img
+        t = self.__dict__.get("_sc44")
+        if t is None:
+            t = self._sc44 = _Img(SCENE[0], mipmap=False).texture
+            t.mag_filter = "nearest"
+            t.min_filter = "linear"
+        k = max(self.width / float(t.width), self.height / float(t.height))
+        w, h = t.width * k, t.height * k
+        self.canvas.clear()
+        with self.canvas:
+            Color(1, 1, 1, 1)
+            Rectangle(texture=t, pos=(self.x + (self.width - w) / 2.0, self.y), size=(w, h))
+            Color(0.02, 0.04, 0.03, self.shade * .6)
+            Rectangle(pos=self.pos, size=self.size)
+
     def _draw(self, *a):
+        if SCENE[0]:
+            return self._scene()
         from ui.sprites import _load_tiles
         from kivy.graphics.texture import Texture
         if not hasattr(self, "_grass"):
@@ -945,6 +967,13 @@ class Icon_(Widget):
 
 
 # ---------------------------------------------------------------------- oyun hakkında
+def last_crash(text, version=None):
+    """Çalışan sürümün son hata kaydı ("" = yok). Eski sürümlerin kaydı dosyada kalır ama burada gösterilmez (1.0.0.4.4)."""
+    tag = "(sürüm %s)" % (version or C.VERSION_LABEL)
+    own = [q for q in ("\n" + text).split("\n--- ")[1:] if tag in q.split("\n", 1)[0]]
+    return ("--- " + own[-1])[-1500:].strip() if own else ""
+
+
 class AboutScreen(Screen):
     def __init__(self, app, **kw):
         super().__init__(name="about", **kw)
@@ -980,9 +1009,10 @@ class AboutScreen(Screen):
         p = os.path.join(self.app.user_data_dir, "crash.log")
         if os.path.exists(p):
             try:
-                with open(p, encoding="utf-8") as f:
-                    last = f.read()[-1500:]
-                crash = "\n\n[b][color=ff9a88]Son hata kaydı[/color][/b] (oyun kapanmadan yakalandı):\n[size=11sp]%s[/size]" % \
+                with open(p, encoding="utf-8", errors="replace") as f:
+                    f.seek(max(0, os.path.getsize(p) - 60000))
+                    last = last_crash(f.read())
+                crash = "" if not last else "\n\n[b][color=ff9a88]Son hata kaydı[/color][/b] (oyun kapanmadan yakalandı):\n[size=11sp]%s[/size]" % \
                         last.replace("[", "(").replace("]", ")")
             except OSError:
                 pass

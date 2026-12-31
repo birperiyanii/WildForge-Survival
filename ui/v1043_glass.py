@@ -31,6 +31,7 @@ KIND = {"ui_panel": (26, 1), "ui_panel_wood": (28, 1), "ui_menu_frame": (28, 1),
 IMG_R, IMG_B, IMG_M = 40.0, 45.0, 2.0         # görseldeki köşe yarıçapı, 9 dilim kenarı, gölge payı (px, 96'lık görsel)
 STATE = {"on": False, "power": 0.7, "blur": 0.6, "hud": False, "mat": False, "failed": False, "tint": (40, 48, 60)}
 WIN_EVERY = 0.2                               # pencere arkasının yenilenme aralığı (sn)
+HUD_EVERY = 0.085               # 1.0.0.4.4: düğme camının bulanık arkası saniyede ~12 kez tazelenir (eskiden her karede: ekran kopyası kareyi yavaşlatıyordu)
 _MESHES = []
 _BUILD_HUD = [False]                          # oyun ekranının parçaları kurulurken True: "hud" kopyasını kullanır
 
@@ -225,6 +226,8 @@ class Tap(object):
         try:
             s, now = SHOTS[self.which], Clock.get_boottime()
             if self.which == "win" and not self.burst and now - s.at < WIN_EVERY:
+                return
+            if self.which == "hud" and not self.burst and now - s.at < HUD_EVERY:
                 return
             if self.over and now - s.at < WIN_EVERY * 3:
                 return

@@ -1144,5 +1144,86 @@ def _modkart(s):
     yield ("mk_duzen", lambda: None, .3)
 
 
+
+@scene("hiz")
+def _hiz(s):
+    """Kare süresi: cam ve bulanıklık açık/kapalı, tapınak ekranda, gece. Her durumda 60 kare, sıra iki kez."""
+    import statistics
+    import time
+    from kivy.base import EventLoop
+    from kivy.graphics.opengl import glFinish
+    gs = s.game_screen
+    out = {}
+
+    def bas():
+        s.set_setting("ui_theme37", "liquid")
+        s.set_setting("hud_hidden", [])
+        s.set_setting("ui_scale", 0.9)
+        s.world("normal" if not os.environ.get("WF_TAPINAK") else "creative", seed=12345)
+        g = gs.game
+        g.time = 0.45
+        g.time_frozen = True
+        if hasattr(g, "note_build") and os.path.exists(os.path.join(ROOT, "game", "v1044", "chapters44.py")):
+            from game.v1044 import chapters44 as C
+            if C.has(g.mode):
+                C._st(g)["card"] = True
+        if os.environ.get("WF_TAPINAK"):
+            k, b = os.environ["WF_TAPINAK"].split(":")
+            p = yapi_bul(g.world, k, b)
+            e = (p["bbox"][1] if k == "giant" else p["c"][1] - 14)
+            g.player.x, g.player.y = (p["c"][0] + 3.5) * 32, (e + 0.5) * 32
+            g.fly = True
+
+    def olc(ad, ayar, n=45):
+        def f():
+            for k, v in ayar.items():
+                s.set_setting(k, v)
+        def m():
+            g = gs.game
+            t = []
+            for i in range(n):
+                a = time.perf_counter()
+                gs.tick(1 / 30.0)
+                b = time.perf_counter()
+                EventLoop.window.canvas.ask_update()
+                EventLoop.window.dispatch("on_draw")
+                glFinish()
+                t.append((b - a, time.perf_counter() - b))
+            out.setdefault(ad, []).append((statistics.median(x[0] for x in t) * 1000, statistics.median(x[1] for x in t) * 1000))
+        return f, m
+    yield (None, bas, 5.0)
+    cases = [("cam+bulanik", dict(glass_on=True, blur_on=True)), ("yalniz cam", dict(glass_on=True, blur_on=False)),
+             ("yalniz bulanik", dict(glass_on=False, blur_on=True)), ("ikisi kapali", dict(glass_on=False, blur_on=False)),
+             ("dusuk kalite", dict(glass_on=True, blur_on=True, quality="low"))]
+    if os.environ.get("WF_TAPINAK"):
+        cases = cases[:1]
+    for tur in range(2):
+        for ad, a in cases:
+            f, m = olc(ad, dict({"quality": "high"}, **a))
+            yield (None, f, 1.5)
+            yield (None, m, .2)
+    def prof():
+        import cProfile
+        import pstats
+        s.set_setting("quality", "high")
+        pr = cProfile.Profile()
+        pr.enable()
+        for i in range(40):
+            gs.tick(1 / 30.0)
+            EventLoop.window.canvas.ask_update()
+            EventLoop.window.dispatch("on_draw")
+        pr.disable()
+        pstats.Stats(pr, stream=sys.stdout).sort_stats("tottime").print_stats(22)
+        sys.stdout.flush()
+    if os.environ.get("WF_PROF"):
+        yield (None, prof, .2)
+    if not os.environ.get("WF_TAPINAK"):
+        yield (None, lambda: (setattr(gs.game, "time", 0.95), s.set_setting("quality", "high")), 1.5)
+        for ad, a in (("gece", {}),):
+            f, m = olc(ad, a)
+            yield (None, m, .2)
+    yield (None, lambda: [print("HIZ %-16s tik %5.1f ms  cizim %5.1f ms" % (k, sum(x[0] for x in v) / len(v), sum(x[1] for x in v) / len(v)), flush=True) for k, v in out.items()], .1)
+
+
 if __name__ == "__main__":
     T.Shots().run()

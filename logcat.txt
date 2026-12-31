@@ -1,0 +1,16 @@
+--------- beginning of main
+12-31 01:50:40.897   330   330 D AndroidRuntime: >>>>>> START com.android.internal.os.ZygoteInit uid 0 <<<<<<
+12-31 01:50:40.902   330   330 I AndroidRuntime: Using default boot image
+12-31 01:50:40.902   330   330 I AndroidRuntime: Leaving lock profiling enabled
+12-31 01:50:47.237   742   742 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-31 01:51:08.542  3149  3149 I simge   : acildi org.wildera.WilderaActivity org.wildera.WilderaActivity
+12-31 01:51:08.626  3149  3149 I simge   : degis harf true
+12-31 01:51:08.740  3149  3149 I simge   : simdi harf
+12-31 01:51:24.021  3968  3968 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-31 01:51:24.042  3968  3968 I AndroidRuntime: Using default boot image
+12-31 01:51:24.042  3968  3968 I AndroidRuntime: Leaving lock profiling enabled
+12-31 01:51:24.255  3968  3968 D AndroidRuntime: Calling main entry com.android.commands.monkey.Monkey
+12-31 01:51:24.308  3149  3149 I simge   : simdi harf
+12-31 01:51:24.368  3968  3968 I AndroidRuntime: VM exiting with result code 0.
+12-31 01:51:27.472  3149  3149 I simge   : degis yokboyle false
+12-31 01:51:27.472  3149  3149 I simge   : simdi harf

@@ -2148,5 +2148,50 @@ def _ors(s):
     yield ("ors_bakir", lambda: None, .3)
 
 
+
+@scene("cocuk")
+def _cocuk(s):
+    """Çocuk köylüler: köy meydanında kendi hâllerinde oynarken ve konuşurken. WF_BIOME=a,b"""
+    gs = s.game_screen
+    want = os.environ.get("WF_BIOME", "green_forest,snowy_forest,swamp,luminous_forest").split(",")
+
+    def a():
+        s.set_setting("tutorial", False)
+        s.world("infinite", seed=12345)
+    yield (None, a, 2.0)
+
+    def go(b):
+        from game.villages import village_at
+        g = gs.game
+        gs.close_all43()
+        q = [(max(abs(x), abs(y)), v) for x in range(-22, 23) for y in range(-22, 23) for v in [village_at(g.world, x, y)] if v and v["biome"] == b]
+        if not q:
+            print("DBG köy yok", b)
+            return
+        v = min(q, key=lambda q: q[0])[1]
+        g.time = 0.42
+        g.player.x, g.player.y = (v["cx"] + .5) * 32, (v["cy"] - 2.5) * 32
+        g.creative = True
+
+    def dur(b):
+        g = gs.game
+        print("DBG", b, [(k.name, k.d["female"], k.look, k.inside) for k in g.kids44], {k: v["mode"] for k, v in g._play44.items()})
+
+    def konus():
+        g = gs.game
+        k = next((k for k in g.kids44 if not k.inside), None)
+        if k:
+            g.player.x, g.player.y = k.x - 22, k.y
+            g.player.facing = (1, 0)
+            g.player.action_cd = 0
+            g.interact()
+            print("DBG konus", k.name, k.bubble)
+    for b in want:
+        yield (None, lambda b=b: go(b), 7.0)
+        yield ("cocuk_" + b, lambda b=b: dur(b), .1)
+        yield (None, konus, .6)
+        yield ("cocuk_" + b + "_konus", lambda: None, .1)
+
+
 if __name__ == "__main__":
     T.Shots().run()

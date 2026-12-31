@@ -249,6 +249,8 @@ class ClientGame(Client40Mixin, ClientV110Mixin, Game):
                 n.anim += 0.25
             npcs.append(n)
         self.active_npcs = npcs
+        from ..v1044.kids44 import apply_rows as _k44
+        _k44(self, m.get("k44"))
         drops = []
         for row in m.get("dr", []):
             if isinstance(row, list) and len(row) >= 5 and row[1] in ITEMS:

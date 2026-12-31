@@ -1454,7 +1454,7 @@ class GameScreen(Screen):
         self._ctx_t = getattr(self, "_ctx_t", 0) + 1
         if self._ctx_t % 3 == 0 and getattr(g, "is_client", False):        # 1.0.0.4.1: misafirde köylü önünde Konuş
             from ui.i18n import t as _t
-            talk_ = g.npc_in_front() is not None and not g.ride
+            talk_ = (g.npc_in_front() or g.kid_near44()) is not None and not g.ride
             if self.app.settings.get("button_mode") != "split" or talk_:
                 ctx = getattr(self, "_ctx", "attack")
                 label, ic = ("Konuş", "hand") if talk_ else ("İn", "hand") if g.ride else \
@@ -1469,7 +1469,7 @@ class GameScreen(Screen):
             label = "Vur / Topla"
             if g.build is not None:
                 label = "Kaldır" if g.build["remove"] else "İnşa Et"
-            elif g.npc_in_front() is not None:
+            elif (g.npc_in_front() or g.kid_near44()) is not None:
                 label = "Konuş"
             elif getattr(g, "mount", None) is not None:
                 label = "İn / Vur"

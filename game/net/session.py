@@ -225,6 +225,11 @@ def anim_row(a):
             a.variant or "", 1 if a.age == "baby" else 0, a.pet["name"] if a.pet else "", round(a.hidden, 1)] + ([a.ev_it] if a.ev_it else [])
 
 
+def kid_rows(g, px, py, rx, ry):
+    from ..v1044.kids44 import rows
+    return None if getattr(g, "depth", 0) else rows(g, px, py, rx, ry)
+
+
 def npc_row(n):
     return [n.id, n.prof, round(n.x, 1), round(n.y, 1), n.dir, 1 if n.moving else 0, n.name, n.state,
             1 if n.inside else 0,
@@ -1325,6 +1330,7 @@ class HostSession(AdminHost):
                         "pr": pr, "fl": fl, "ping": round((self.rtt or 0) * 1000), "mk": g.shared_markers_rows(),
                         "np": [npc_row(n) for n in getattr(g, "active_npcs", [])
                                if abs(n.x - px) < rx and abs(n.y - py) < ry][:14],
+                        "k44": kid_rows(g, px, py, rx, ry),                        # 1.0.0.4.4: köyün çocukları
                         # v1.0.0.3.5 (v1.0.0 Final §5.10): ortak görevler ve Yaratıcı hava ayarı misafirde de aynı
                         "qs": [[str(q.get("title", ""))[:40], int(q.get("prog", 0)), int(q.get("n", 1)),
                                 str(q.get("type", ""))[:12]] for q in (getattr(g, "quests", None) or {}).get("active", [])][:6],

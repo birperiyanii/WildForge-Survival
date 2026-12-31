@@ -446,6 +446,9 @@ class WorldView(Widget):
             if not n.inside and self.cam_x - 40 < n.x < self.cam_x + vw + 40 and \
                     self.cam_y - 40 < n.y < self.cam_y + vh + 60:
                 drawables.append((n.y - 10, 5, n))
+        if g.__dict__.get("kids44"):                                # 1.0.0.4.4: köyün çocukları ve topları
+            from .v1044_kids import put_all as _pk44
+            safe("çocuklar", _pk44, self, drawables, self.cam_x - 40, self.cam_y - 40, self.cam_x + vw + 40, self.cam_y + vh + 60)
         for c in getattr(g.animals, "carcasses", ()):
             if self.cam_x - 30 < c[0] < self.cam_x + vw + 30 and self.cam_y - 30 < c[1] < self.cam_y + vh + 30:
                 drawables.append((c[1] - 4, 6, c))

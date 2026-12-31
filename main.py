@@ -1177,6 +1177,12 @@ class GameScreen(Screen):
             if arg in g.world.objects:
                 self.open_panel(DevPanel(self, arg))
             return
+        if kind == "modwin44":                              # 1.0.0.4.4 mod penceresi
+            from ui.v1044_modwin import ModWindow
+            from game.v1044.modwin44 import windows as _mw44
+            if arg in _mw44(g):
+                self.open_panel(ModWindow(self, arg))
+            return
         if kind == "corpse44":                              # 1.0.0.4.4 cesedin içi
             from ui.v1044_corpse import CorpsePanel
             from game.v1044.corpse44 import by_id

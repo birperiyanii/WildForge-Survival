@@ -28,10 +28,10 @@ EDIT_NAMES = {"joy": "Hareket", "act": "Vur / Topla", "use": "Kullan", "block": 
               "buildbar": "İnşa çubuğu", "cond": "Sağlık durumu", "bossbar": "Boss can barı", "target": "Hedef bilgisi",
               "quest": "Köy görevleri", "run": "Koş", "x_build": "İnşa kısayolu", "x_craft": "Üretim kısayolu",
               "x_map": "Harita kısayolu", "x_bag": "Çanta kısayolu", "x_journal": "Günlük kısayolu", "x_eat": "Ye", "x_drink": "İç",
-              "x_band": "Bandaj", "tags": "Etkiler ve olaylar", "status": "Durum simgeleri", "tinfo": "Kilitli hedef kartı",
+              "x_band": "Bandaj", "x_mod": "Mod penceresi", "tags": "Etkiler ve olaylar", "status": "Durum simgeleri", "tinfo": "Kilitli hedef kartı",
               "caps": "Altyazılar", "fps": "FPS yazısı", "goal": "Mod hedefi"}
 MIN_SCALE = 0.3                                     # 1.0.0.4.4 (kullanıcı): %60 yerine %30'a kadar küçülür
-X_KEYS = ("x_build", "x_craft", "x_map", "x_bag", "x_journal", "x_eat", "x_drink", "x_band")      # 1.0.0.4.3 Tuş ekle
+X_KEYS = ("x_build", "x_craft", "x_map", "x_bag", "x_journal", "x_eat", "x_drink", "x_band", "x_mod")      # 1.0.0.4.3 Tuş ekle
 TOUCHED = ("joy", "act", "use", "block", "dodge", "run", "pause", "chat", "pets", "mp", "cond", "quest", "hotbar", "minimap", "buildbar") + X_KEYS
 HIDEABLE = ("msg", "pause", "minimap", "coords", "mp", "clock", "chat", "pets", "creative",
             "hotbar", "act", "stats", "cond", "target", "quest",

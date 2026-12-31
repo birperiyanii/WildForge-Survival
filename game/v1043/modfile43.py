@@ -42,12 +42,19 @@ def _index():
                     animal={low(v["name"]): k for k, v in reversed(list(SPECS.items())) if ":" not in k},
                     prof={low(v["name"]): k for k, v in PROFS.items()},
                     station={low(v["name"]): k for k, v in STATIONS.items() if k})
+        for q, k in ALIAS.items():                          # 1.0.0.4.4: herkesin yazdığı kısa adlar
+            if k in ITEMS:
+                items.setdefault(q, k)
         _IDX["ids"] = {"item": {k for k in ITEMS if ":" not in k}, "biome": set(BIOMES),
                        "animal": {k for k in SPECS if ":" not in k}, "prof": set(PROFS),
                        "station": {k for k in STATIONS if k}}
     return _IDX
 
 
+ALIAS = {"odun": "wood", "ahşap": "wood", "tahta": "wood", "lif": "fiber", "ip": "rope", "demir": "iron_ingot", "bakır": "copper_ingot",
+         "altın": "gold_ingot", "gümüş": "silver_ingot", "çiğ et": "raw_meat", "et": "raw_meat", "pişmiş et": "cooked_meat",
+         "su": "boiled_water", "sikke": "coin", "para": "coin", "altın sikke": "coin", "meyve": "berry", "yün": "wool", "kum": "sand",
+         "bandaj": "bandage", "ametist": "amethyst", "post": "hide", "çivi": "iron_nails", "cam": "glass"}
 WHAT = {"item": "eşya", "biome": "biyom", "animal": "canlı", "prof": "meslek", "station": "istasyon"}
 
 
@@ -148,6 +155,11 @@ def tidy(raw):
     out.update(id=mid, name=name, version=ver if MD._VERSION.fullmatch(ver) else "1.0.0", game_api=1,
                kind=raw.get("kind") if raw.get("kind") in MD.MOD_KINDS else "content",
                description=str(raw.get("description") or "").strip()[:400])
+    for k, _f, limit in MD.INFO_TEXT:
+        v = raw.get(k)
+        v = "\n".join(str(x) for x in v) if isinstance(v, list) else str(v or "")
+        if v.strip():
+            out[k] = v.strip()[:limit]
     if raw.get("game_api", 1) != 1:
         raise MD.ModError("Mod bu oyunun mod sürümüyle uyumlu değil")
     for k in ("assets", "textures"):
@@ -213,6 +225,8 @@ def tidy(raw):
         ids.add(rid)
         recipes.append({"id": rid, "out": o, "n": _clamp(r.get("n", 1), 1, 99, 1, True), "needs": nn, "station": st,
                         "time": _clamp(r.get("time", 2), 0.1, 120, 2.0)})
+        if r.get("hidden") is True:
+            recipes[-1]["hidden"] = True
     out["recipes"] = recipes
     # canlılar
     cr, cids = [], set()
@@ -265,7 +279,15 @@ def tidy(raw):
                 raise MD.ModError("%s için \"%s\" seçeneği yok" % (nm, str(val)[:30]))
             rules[key] = vals[low(val)]
         out["rules"] = rules
-    if not any(out.get(k) for k in ("items", "recipes", "creatures", "npcs", "behavior", "rules", "textures")):
+    if raw.get("windows"):                                # 1.0.0.4.4 basit pencereler
+        from ..v1044.modwin44 import tidy as _tw
+        out["windows"] = _tw(raw["windows"], mid, local, cr, np_, recipes)
+        for w in out["windows"]:                          # pencere açan eşya yenmez
+            for d in items:
+                if w["open"].get("item") == "%s:%s" % (mid, d["id"]) and d["cat"] == "food" and not any(
+                        d.get(k) for k in ("food", "water", "nutr")):
+                    d["cat"] = "other"
+    if not any(out.get(k) for k in ("items", "recipes", "creatures", "npcs", "behavior", "rules", "textures", "windows")):
         raise MD.ModError("Modun içi boş: eşya, tarif, canlı ya da kural yazılmamış")
     return out
 
@@ -292,7 +314,7 @@ def parse_text(text):
                 except ValueError:
                     continue
             if isinstance(obj, dict) and any(k in obj for k in ("items", "recipes", "creatures", "npcs", "rules",
-                                                                "behavior", "textures", "mods")):
+                                                                "behavior", "textures", "mods", "windows")):
                 best = obj
                 break
         if best is not None:
@@ -332,6 +354,7 @@ def describe(m):
     """Mod satırı: "2 eşya · 3 tarif · 1 canlı"."""
     parts = [(len(m.get("items", ())), "eşya"), (len(m.get("recipes", ())), "tarif"),
              (len(m.get("creatures", ())), "canlı"), (len(m.get("npcs", ())), "köylü"),
+             (len(m.get("windows", ())), "pencere"),
              (len(m.get("rules", ())) + bool(m.get("behavior")), "kural"), (len(m.get("textures", ())), "görsel")]
     return " · ".join("%d %s" % p for p in parts if p[0]) or "Boş"
 
@@ -404,6 +427,55 @@ EXAMPLE = {
          "speed": 1.1, "color": "#ff6a2a", "drops": {"Diş": 2, "Ateş Meyvesi": 1}, "boss": False}],
     "npcs": [{"name": "Korhan", "prof": "Demirci", "line": "Ateşten korkma, onu kullan."}],
     "rules": {"Geceler": "Uzun"},
+}
+
+
+# 1.0.0.4.4: pencereli örnek mod (Örnek modları kur bunu da kurar; prompt da bunu gösterir)
+EXAMPLE_WINDOW = {
+    "id": "wf_ay_gezgini", "name": "Ay Gezgini", "version": "1.0.0", "author": "Wildera",
+    "description": "Ay tavşanlarından düşen ay parçalarını Ay Defteri'nde takas et.",
+    "about": "Ormanda soluk mavi ay tavşanları gezer. Düşürdükleri ay parçalarını Ay Defteri'nde takas eder, "
+             "gizli Ay Kılıcı tarifini öğrenirsin.",
+    "howto": "1. Çalışma Masası'nda Ay Defteri'ni yap.\n2. Yeşil Orman'da ay tavşanlarını bul.\n"
+             "3. Defteri eline alıp Kullan'a bas, parçaları takas et.\n4. Tarifi öğrenince kılıcı Silah Tezgâhı'nda üret.",
+    "items": [
+        {"name": "Ay Parçası", "cat": "material", "stack": 50, "value": 12, "desc": "Gece hafifçe parlar.",
+         "palette": {"k": "#1c2a52", "m": "#5a7ad0", "a": "#a8c4ff", "b": "#f0f6ff"},
+         "pixels": ["................", "................", ".......kk.......", "......kbak......", ".....kbaamk.....",
+                    "....kbaaammk....", "...kbaaaammmk...", "...kaabaammmk...", "...kaaaaammmk...", "....kaaaammk....",
+                    ".....kaaammk....", "......kammk.....", ".......kkk......", "................", "................",
+                    "................"]},
+        {"name": "Ay Defteri", "cat": "other", "stack": 1, "desc": "Kullanınca açılır, takasları ve tarifi gösterir.",
+         "palette": {"k": "#1a1630", "p": "#4a3a8a", "q": "#6a58b8", "w": "#f0e8d0", "y": "#ffd86a"},
+         "pixels": ["................", "................", "...kkkkkkkkkk...", "..kpqqqqqqqqpk..", "..kpqqqqyyqqpk..",
+                    "..kpqqqyyqqqpk..", "..kpqqqyqqqqpk..", "..kpqqqyyqqqpk..", "..kpqqqqyyqqpk..", "..kpqqqqqqqqpk..",
+                    "..kppppppppppk..", "..kwwwwwwwwwwk..", "...kkkkkkkkkk...", "................", "................",
+                    "................"]},
+        {"name": "Ay Kılıcı", "base": "Demir Kılıç", "damage": 1.4, "durability": 1.5, "color": "#a8c4ff",
+         "desc": "Ay parçalarıyla dövülmüş kılıç."}],
+    "recipes": [
+        {"out": "Ay Defteri", "n": 1, "needs": {"Deri": 2, "Odun": 4, "Kömür": 1}, "station": "Çalışma Masası", "time": 3},
+        {"out": "Ay Kılıcı", "n": 1, "needs": {"Ay Parçası": 8, "Demir Külçe": 3}, "station": "Silah Tezgâhı", "time": 5}],
+    "creatures": [
+        {"name": "Ay Tavşanı", "base": "Tavşan", "biomes": ["Yeşil Orman", "Çayır"], "hp": 1.2, "speed": 1.1, "weight": 1.5,
+         "color": "#a8c4ff", "drops": {"Ay Parçası": 2}}],
+    "npcs": [{"name": "Selin", "prof": "Simyacı", "line": "Ay parçası getirirsen konuşuruz."}],
+    "windows": [
+        {"name": "Ay Defteri", "open": "Ay Defteri", "icon": "Ay Defteri", "pages": [
+            {"name": "Giriş", "image": "Ay Tavşanı",
+             "text": "Ay tavşanları Yeşil Orman'da ve çayırlarda gezer. Her birinden ay parçası düşer.\nTopladıklarını burada kullan.",
+             "buttons": [{"text": "Takaslar", "page": "Takaslar"}, {"text": "Gizli tarif", "page": "Gizli tarif"},
+                         {"text": "Kapat", "close": True}]},
+            {"name": "Takaslar", "list": [
+                {"text": "Yolculuk azığı", "image": "Pişmiş Et", "take": {"Ay Parçası": 2}, "give": {"Pişmiş Et": 4}},
+                {"text": "Parlak külçe", "image": "Altın Külçe", "take": {"Ay Parçası": 6}, "give": {"Altın Külçe": 1}},
+                {"text": "Günlük hediye", "image": "Sikke", "give": {"Sikke": 10}, "button": "Al", "limit": "günde bir"}]},
+            {"name": "Gizli tarif", "image": "Ay Kılıcı",
+             "text": "Ay Kılıcı, Demir Kılıç'tan daha güçlüdür. Tarifini öğrenmek için ay parçası ver.",
+             "list": [{"text": "Ay Kılıcı tarifi", "take": {"Ay Parçası": 5}, "learn": "Ay Kılıcı", "button": "Öğren"}]}]},
+        {"name": "Simyacının takası", "open": "Simyacı", "text": "Kömürün varsa ay parçasıyla değişirim.",
+         "list": [{"text": "Günlük takas", "image": "Ay Parçası", "take": {"Kömür": 10}, "give": {"Ay Parçası": 1},
+                   "limit": "günde bir"}]}],
 }
 
 

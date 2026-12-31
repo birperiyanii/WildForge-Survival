@@ -9,10 +9,18 @@ from ui.theme import GOLD, IconButton
 
 SPLIT = ("use", "block", "dodge")
 EXTRA = {"x_build": ("build", "İnşa"), "x_craft": ("hammer", "Üretim"), "x_map": ("compass", "Harita"), "x_bag": ("bag", "Çanta"),
-         "x_journal": ("book", "Günlük"), "x_eat": ("meat", "Ye"), "x_drink": ("drop", "İç"), "x_band": ("heart", "Bandaj")}
+         "x_journal": ("book", "Günlük"), "x_eat": ("meat", "Ye"), "x_drink": ("drop", "İç"), "x_band": ("heart", "Bandaj"),
+         "x_mod": ("book", "Mod")}                     # 1.0.0.4.4: tuşla açılan mod penceresi olan dünyada kendiliğinden görünür
 ORDER = ("use", "block", "dodge", "run") + tuple(EXTRA)
 NAMES = {"use": "Kullan", "block": "Savun", "dodge": "Kaçın", "run": "Koş"}
 NAMES.update({k: v[1] for k, v in EXTRA.items()})
+
+
+def has_mod(game):
+    if game is None or not getattr(game, "mods", None):
+        return False
+    from game.v1044.modwin44 import by_key
+    return bool(by_key(game))
 SIZE = 0.125
 
 
@@ -22,8 +30,8 @@ def added(settings):
 
 def on_screen(screen, k):
     st = screen.app.settings
-    if k == "run":
-        return "run" not in (st.get("hud_hidden") or [])
+    if k in ("run", "x_mod"):
+        return k not in (st.get("hud_hidden") or [])
     if k in SPLIT and st.get("button_mode", "single") == "split":
         return k not in (st.get("hud_hidden") or [])
     return k in added(st)
@@ -33,9 +41,11 @@ def absent(screen):
     """Ne oyunda ne düzenleyicide görünen tuşlar."""
     st = screen.app.settings
     a = set(added(st))
-    out = {k for k in EXTRA if k not in a} | {"journal", "creative"}      # 1.0.0.4.4: ikisi de oyun ekranında yok
+    out = {k for k in EXTRA if k not in a and k != "x_mod"} | {"journal", "creative"}      # 1.0.0.4.4: ikisi de oyun ekranında yok
     if st.get("button_mode", "single") != "split":
         out |= {k for k in SPLIT if k not in a}
+    if not on_screen(screen, "x_mod") or not has_mod(getattr(screen, "game", None)):
+        out.add("x_mod")
     return out
 
 
@@ -43,7 +53,7 @@ def toggle(screen, k):
     st = screen.app.settings
     hid = set(st.get("hud_hidden") or [])
     on = on_screen(screen, k)
-    if k == "run" or (k in SPLIT and st.get("button_mode", "single") == "split"):
+    if k in ("run", "x_mod") or (k in SPLIT and st.get("button_mode", "single") == "split"):
         hid ^= {k}
         screen.app.set_setting("hud_hidden", sorted(hid))
     else:
@@ -52,6 +62,11 @@ def toggle(screen, k):
         screen.app.set_setting("hud_added", a)
         if k in hid:
             screen.app.set_setting("hud_hidden", sorted(hid - {k}))
+
+
+def _open_mod(screen):
+    from ui.v1044_modwin import open_key
+    open_key(screen)
 
 
 def make(screen, root):
@@ -63,7 +78,7 @@ def make(screen, root):
            "x_map": lambda: screen.open_map(), "x_bag": lambda: screen._open_bag(),
            "x_journal": lambda: screen.open_panel(JournalPanel(screen)),
            "x_eat": lambda: screen.game.do43("quick43", "food"), "x_drink": lambda: screen.game.do43("quick43", "water"),
-           "x_band": lambda: screen.game.do43("quick43", "bandage")}
+           "x_band": lambda: screen.game.do43("quick43", "bandage"), "x_mod": lambda: _open_mod(screen)}
     out = {}
     for k, (ic, nm) in EXTRA.items():
         b = IconButton(ic, t(nm), kind="round", size_hint=(None, None))
@@ -81,6 +96,7 @@ def spots(W, H):
         x = W - (0.44 + 0.135 * (i // 3)) * h                # Vur düğmesinin solunda, saat plakasının altında üçerli
         y = (0.46 + 0.135 * (i % 3)) * h
         out[k] = [x / W, min(0.93, y / h), 1.0]
+    out["x_mod"] = [(W - 0.30 * h) / W, 0.46, 1.0]
     return out
 
 

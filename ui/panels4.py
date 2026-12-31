@@ -179,6 +179,11 @@ class DialoguePanel(BasePanel):
         if topic == "bye":
             self.dismiss()
             return
+        if topic.startswith("mw44:"):                     # 1.0.0.4.4 mod penceresi
+            from .v1044_modwin import ModWindow
+            k = tuple(topic[5:].split("/", 1))
+            swap_panel(self, lambda: ModWindow(self.screen, k))
+            return
         if topic.startswith("ev:shop:"):                  # 1.0.0.4.3 Tarım ve Doğa: kasabalının dükkânı
             from .v1043_view import ViewPanel
             swap_panel(self, lambda: ViewPanel(self.screen, "ever", "dukkan:" + topic[8:]))
@@ -191,6 +196,11 @@ class DialoguePanel(BasePanel):
             return
         self.text.text = text
         self.opts.clear_widgets()
+        if getattr(self.game, "mods", None):               # modun bu köylüye bağladığı pencereler
+            from game.v1044.modwin44 import by_npc
+            opts = list(opts)
+            at = next((i for i, o in enumerate(opts) if o[1] == "bye"), len(opts))
+            opts[at:at] = [(n, "mw44:%s/%s" % k) for k, n in by_npc(self.game, self.npc)]
         for label, t in opts:
             style = "red" if t == "bye" else ("green" if t.startswith(("accept", "turnin", "trade")) else "wood")
             b = flat_button(label, style=style, size_hint_y=None, height=dp(40), font_size=sp(14))

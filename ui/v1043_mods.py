@@ -333,7 +333,8 @@ def mod_rows(values, store, keys=None, on_change=None):
         def paint(mid=m["id"], btns=btns):
             on = mid in (values.get("mods_on") or ())
             for v, b in btns.items():
-                b.restyle("green" if v == on else "wood")
+                if v in (True, False):
+                    b.restyle("green" if v == on else "wood")
 
         def pick(v, man=m, paint=paint):
             if (man["id"] in (values.get("mods_on") or ())) != v:
@@ -347,8 +348,18 @@ def mod_rows(values, store, keys=None, on_change=None):
             btns[v] = b
             row.add_widget(b)
         paint()
+        d = IconButton("", "Ayrıntı", kind="wood", size_hint=(None, None), size=(dp(104), dp(46)), pos_hint={"center_y": 0.5})
+        d.bind(on_release=lambda btn, man=m: _detail(man))      # 1.0.0.4.4
+        row.add_widget(d, index=2)
+        grid.btns[m["id"]]["info"] = d
         grid.add_widget(row)
     return grid
+
+
+def _detail(manifest):
+    from kivy.app import App
+    from .v1044_moddetail import ModDetail
+    ModDetail(App.get_running_app(), manifest).open()
 
 
 def store_of(app=None):

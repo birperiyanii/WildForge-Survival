@@ -76,7 +76,8 @@ class ModManagerPanel(ModLoadMixin, SidePanel):
             enabled = store.enabled_ids()
             for mod_id, manifest in installed.items():
                 selected = mod_id in enabled
-                actions = [("Kaldır", lambda mid=mod_id: self._remove(mid), "red")]
+                actions = [("Ayrıntı", lambda m=manifest: self._detail(m), "wood"),
+                           ("Kaldır", lambda mid=mod_id: self._remove(mid), "red")]
                 state = describe(manifest)
                 if is_look_pack(manifest):               # görünüş paketi bütün oyuna uygulanır
                     state += " · Açık" if selected else " · Kapalı"
@@ -97,6 +98,7 @@ class ModManagerPanel(ModLoadMixin, SidePanel):
                 add(self._row("%s  v%s" % (manifest["name"], manifest["version"]),
                               "%s\n%d eşya · %d tarif" % (manifest.get("description") or "Açıklama yok.",
                                                           len(manifest.get("items", ())), len(manifest["recipes"])), [
+                    ("Ayrıntı", lambda m=manifest: self._detail(m), "wood"),
                     ("İndir / Güncelle" if manifest.get("package_url") else "Yükle",
                      lambda m=manifest: self._install(m), "green")]))
             if not remote:
@@ -134,7 +136,7 @@ class ModManagerPanel(ModLoadMixin, SidePanel):
                     self.app.mod_store.install(manifest)
                     added += 1
             self.status.text = ("%d örnek mod kuruldu. Dünya kurarken Modlar sekmesinden aç."
-                                % added if added else "Üç örnek mod zaten kurulu.")
+                                % added if added else "Örnek modlar zaten kurulu.")
         except ModError as exc:
             self.status.text = str(exc)
         self.refresh()
@@ -196,6 +198,11 @@ class ModManagerPanel(ModLoadMixin, SidePanel):
             button.bind(on_release=lambda _b, f=fn: f())
             row.add_widget(button)
         return row
+
+    def _detail(self, manifest):
+        """1.0.0.4.4: modun içindekileri resimleriyle anlatan sayfa."""
+        from .v1044_moddetail import ModDetail
+        ModDetail(self.app, manifest).open()
 
     def _toggle(self, mod_id, enabled):
         try:

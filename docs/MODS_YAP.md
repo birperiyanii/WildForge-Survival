@@ -2,11 +2,20 @@
 
 ## Mod nedir?
 
-Mod, oyuna yeni eşya, tarif, doku, canlı, NPC ya da davranış ekleyen küçük bir paket. Modlar yalnızca veri (JSON) ve PNG görsel taşır; kod çalıştıramaz. Açık modlar yeni oluşturulan dünyalara uygulanır; kayıtlı dünya kurulduğu andaki mod verisini saklar.
+Mod, oyuna yeni eşya, tarif, canlı, boss, köylü, pencere, oyun kuralı ya da doku ekleyen küçük bir dosya. Modlar yalnızca veri (JSON) ve görsel taşır; kod çalıştıramaz. Her mod her dünyada kapalı gelir, istediğin dünyada Modlar sekmesinden açılır. En kolay yol üstteki Yapay Zekâ bölümüdür.
+
+## Mod ne ekleyebilir?
+
+Yeni eşya: kendi adı, çizimi, yiyecek etkisi ya da silah, alet, zırh gücü.
+Yeni tarif: her istasyonda ya da elde.
+Yeni canlı ve boss: kendi adı, rengi, boyu, canı, hasarı, yaşadığı biyomlar ve düşürdüğü eşyalar. Davranışını oyundaki bir canlıdan alır.
+Yeni köylü: adı, mesleği ve sözü.
+Yeni pencere: yazı, resim, liste ve düğmeler; eşya takası, hediye ve gizli tarif öğretme.
+Oyun kuralları ve canlıların davranışı. Görünüş paketleri oyunun dokularını değiştirir.
 
 ## 1. Mod dosyası (manifest.json)
 
-Her modun bir kimliği (küçük harf, rakam, nokta, alt çizgi, tire; en çok 48 karakter), adı, sürümü (ör. 1.0.0), türü ve açıklaması olur. game_api her zaman 1'dir.
+Her modun bir kimliği (küçük harf, rakam, nokta, alt çizgi, tire; en çok 48 karakter), adı, sürümü (ör. 1.0.0), türü ve açıklaması olur. game_api her zaman 1'dir. Ayrıntı sayfasında çıkan yazılar: about (uzun açıklama, en çok 2000 karakter), howto (nasıl oynanır, 1200), author (yapan, 48) ve warning (uyarı, 400).
 
 ```json
 {
@@ -25,7 +34,7 @@ content: yeni eşya ve tarif (Kaynak paketi) · texture: oyun içi dokuları de�
 
 ## 3. Eşya ve tarif ekleme
 
-items en çok 64 eşya: id, name, cat (resource, material, food, other), stack (1-99), value, desc, icon. Yiyecekte food, water, nutr, harm (-100..100). recipes en çok 64 tarif: id, out, n (1-99), needs (en çok 16 malzeme, 1-99 adet), station (yoksa null) ve time (0,1-120 sn). Malzeme ve ürün, oyundaki ya da bu moddaki eşya kimlikleri olmalı.
+items en çok 64 eşya: id, name, cat (resource, material, food, other), stack (1-99), value, desc, icon. Yiyecekte food, water, nutr, harm (-100..100). recipes en çok 64 tarif: id, out, n (1-99), needs (en çok 16 malzeme, 1-99 adet), station (yoksa null) ve time (0,1-120 sn). Malzeme ve ürün, oyundaki ya da bu moddaki bir eşyanın Türkçe adı ya da kimliği olmalı. Silah, alet, zırh ya da takı için base alanına oyundaki benzerinin adını yaz; damage, defense, durability, power ve speed onun kaç katı olacağıdır.
 
 ```json
 "items": [{"id": "orman_ipi", "name": "Orman İpi", "cat": "material",
@@ -34,9 +43,9 @@ items en çok 64 eşya: id, name, cat (resource, material, food, other), stack (
               "needs": {"fiber": 3, "wood": 1}, "station": null, "time": 1.0}]
 ```
 
-## 4. Görseller (PNG)
+## 4. Görseller
 
-Her PNG assets listesinde yolu ve SHA-256 özetiyle yazılır (en çok 64 görsel). Yol göreli olmalı, ".." içeremez ve .png ile bitmeli. Doku paketi için textures listesinde sprite (oyundaki doku adı, ör. tree, icon_wood) ve path verilir. SHA-256'yı bilgisayarda: Windows'ta certutil -hashfile dosya.png SHA256, macOS/Linux'ta shasum -a 256 dosya.png.
+En kolayı eşyanın içine çizmek: pixels 16 satır ve her satır 16 harf, palette harflerin rengidir, nokta boşluktur. İstersen look (oyundaki bir eşya) ve color ile onun başka renkte çizimini de kullanabilirsin. PNG kullanacaksan paket yapman gerekir: her PNG assets listesinde yolu ve SHA-256 özetiyle yazılır (en çok 64 görsel). Yol göreli olmalı, ".." içeremez ve .png ile bitmeli. Doku paketi için textures listesinde sprite (oyundaki doku adı, ör. tree, icon_wood) ve path verilir. SHA-256'yı bilgisayarda: Windows'ta certutil -hashfile dosya.png SHA256, macOS/Linux'ta shasum -a 256 dosya.png.
 
 ```json
 "assets": [{"path": "img/orman_ipi.png", "sha256": "<64 haneli özet>"}],
@@ -45,14 +54,26 @@ Her PNG assets listesinde yolu ve SHA-256 özetiyle yazılır (en çok 64 görse
 
 ## 5. Canlı, boss, NPC ve davranış
 
-creatures (en çok 16): id, name, base (var olan canlı, ör. wolf), biomes (ör. ["green_forest"]), weight 0,05-5, hp 0,25-10, speed 0,25-3, damage 0-10, isteğe bağlı sprite. npcs (en çok 32): name, prof (var olan meslek), line (söz). behavior: aggro, spawn, flee 0,25-3 ve passive (true/false).
+creatures (en çok 16): id, name, base (var olan canlı, ör. wolf), biomes (ör. ["green_forest"]), weight 0,05-5, hp 0,25-10, speed 0,25-3, damage 0-10, isteğe bağlı size, color, drops ve boss. npcs (en çok 32): name, prof (var olan meslek), line (söz). behavior: aggro, spawn, flee 0,25-3 ve passive (true/false). rules: oynanış ayarının adı ve seçeneği. Kaynak paketi (content) bunların hepsini tek dosyada taşıyabilir.
 
 ```json
 "creatures": [{"id": "gri_kurt", "name": "Gri Kurt", "base": "wolf",
                "biomes": ["snowy_forest"], "hp": 1.5}]
 ```
 
-## 6. Paketleme ve yayınlama
+## 6. Pencere ekleme
+
+windows en çok 8 pencere: name, open, pages. open pencereyi neyin açacağıdır: bu moddaki bir eşyanın adı, bir köylü mesleği, bu moddaki bir köylünün adı ya da "tuş". pages en çok 12 sayfa: name, text, image (bir eşya ya da canlının adı), list ve buttons. Bir liste satırı ya da düğme şunları yapabilir: take (oyuncudan alınan eşyalar), give (verilen eşyalar), learn (öğretilen tarif; öğrenilene kadar Üretim'de görünmez), page (sayfaya git), window (pencere aç), close (kapat). limit "bir kez" ya da "günde bir" olabilir.
+
+```json
+"windows": [{"name": "Ay Defteri", "open": "Ay Defteri", "pages": [
+  {"name": "Takaslar", "text": "Parçaları burada kullan.",
+   "list": [{"text": "Altın külçe", "image": "Altın Külçe",
+             "take": {"Ay Parçası": 6}, "give": {"Altın Külçe": 1}}],
+   "buttons": [{"text": "Kapat", "close": true}]}]}]
+```
+
+## 7. Paketleme ve yayınlama
 
 manifest.json'u ve görselleri assets klasörüne koyarak (ör. assets/img/orman_ipi.png) tek bir .zip yap; zipte bunlardan başka dosya olmamalı. Uzantısını .wfmod olarak değiştir (paket en çok 8 MB, her görsel en çok 512 KB). Dosyayı HTTPS ile erişilen bir yere koy (ör. GitHub). Sonra bir katalog dosyası yaz: schema 1 ve mods listesinde modun bilgileri ile package_url (.wfmod adresi). Katalog en çok 512 KB olmalı.
 
@@ -65,6 +86,6 @@ manifest.json'u ve görselleri assets klasörüne koyarak (ör. assets/img/orman
 }
 ```
 
-## 7. Oyunda deneme
+## 8. Oyunda deneme
 
-Modlar > Kaynaklar'a katalog adresini ekle, Katalog'da Kaynakları yenile'ye bas, modu indir ve Yüklü Modlar'da Aç'a bas. Yeni bir dünya oluşturup dene. Hata olursa oyun nedenini Türkçe yazar (ör. "Tarif malzemesi geçersiz"). Örnek modları kur düğmesi hazır üç modu kurar; onları inceleyerek başlayabilirsin. Modlu dünyalar şimdilik çok oyunculuya açılamaz.
+Yüklü Modlar'da Dosyadan Yükle ile .json ya da .wfmod dosyanı seç; yazıyı kopyaladıysan Panodan Yapıştır'a bas. Katalog adresin varsa Kaynaklar'a ekleyip Katalog'dan da indirebilirsin. Sonra yeni dünyada Oynanış Ayarları > Modlar'dan aç ve dene. Hata olursa oyun nedenini Türkçe yazar (ör. "Tarif malzemesi geçersiz"). Örnek modları kur düğmesi hazır dört modu kurar; onları inceleyerek başlayabilirsin. Modlu dünyalar şimdilik çok oyunculuya açılamaz.

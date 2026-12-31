@@ -19,7 +19,7 @@ LABEL = {"act": "Vur / Topla", "hotbar": "Hızlı erişim", "build": "İnşa dü
          "tinfo": "Kilitli hedef", "bossbar": "Boss can barı", "quest": "Köy görevleri", "goal": "Mod hedefi", "mxp": "Büyü XP çubuğu",
          "caps": "Altyazılar", "fps": "FPS yazısı", "dev": "Devre ayar düğmesi"}
 LABEL.update(NAMES)
-LABEL.update(x_build="İnşa kısayolu", x_bag="Çanta kısayolu")
+LABEL.update(x_build="İnşa kısayolu", x_bag="Çanta kısayolu", x_mod="Mod penceresi")
 SETTING = {"fps": ("show_fps", False), "caps": ("subtitles", False), "tut": ("tutorial", True), "build": ("show_build", True)}
 NOTE = "Hareket çubuğu hep açık kalır. Duraklat kapalıysa menü telefonun geri tuşuyla açılır."
 
@@ -183,7 +183,10 @@ def fill(col, app, btns, tap):
     from kivy.uix.label import Label
     from ui.theme import GOLD, IconButton
     from ui.sidepanel import note
-    for name, keys in (("Tuşlar", KEYS + fight_keys(app)), ("Ekran bilgileri", INFO)):
+    from ui.v1043_keys import has_mod
+    mod = has_mod(getattr(getattr(app, "game_screen", None), "game", None))
+    keys_ = tuple(k for k in KEYS if k != "x_mod" or mod)          # yalnız modun ekranda tuşu varsa
+    for name, keys in (("Tuşlar", keys_ + fight_keys(app)), ("Ekran bilgileri", INFO)):
         hd = Label(text=name, bold=True, color=GOLD, font_size=sp(16), size_hint_y=None, height=dp(26), halign="left", valign="middle")
         hd.bind(size=lambda w, v: setattr(w, "text_size", v))
         col.add_widget(hd)

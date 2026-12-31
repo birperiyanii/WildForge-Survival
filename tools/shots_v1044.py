@@ -864,7 +864,7 @@ def _tapinak(s):
                 g.player.x, g.player.y = (p["c"][0] + .5) * 32, (p["c"][1] - 2) * 32
                 gs.view.zoom = float(z)
                 g.player.x += 32 * 16
-        yield (None, git, 4.0)
+        yield (None, koylu_git, 4.0)
         yield ("tap_%s_%s" % (kind, b), lambda: None, 1.0)
 
 
@@ -1789,6 +1789,128 @@ def _zdokun(s):
     yield (None, kapat, 1)
     yield (None, lambda: s.set_setting("inner_scale", 1.0), .3)
     yield (None, lambda: print("ZD son ölçü", Metrics.density == st["d0"], flush=True), .1)
+
+
+
+def mod_dunya(s, st, manifest, items=(), seed=77):
+    """Yalnız bu modla yeni dünya açar."""
+    from game.v1043 import modfile43 as F
+    from game.game_state import Game
+    gs = s.game_screen
+    s.set_setting("ui_theme37", os.environ.get("WF_THEMES", "liquid"))
+    s.set_setting("hud_hidden", [])
+    s.set_setting("inner_scale", float(os.environ.get("WF_Z", "1")))
+    o = {}
+    F.toggle(o, manifest, True)
+    o, ids = F.take(o)
+    g = Game(seed=seed, options=o, mods={manifest["id"]: manifest})
+    st["wid"] = s.store.new_id("Mod Denemesi")
+    g.world_name = "Mod Denemesi"
+    gs.start(g, st["wid"])
+    s.sm.current = "game"
+    s.set_setting("tutorial", False)
+    g.time, g.time_frozen = 0.45, True
+    g.animals.animals[:] = []
+    g.inventory.slots = [None] * g.inventory.size
+    for k, n in items:
+        g.inventory.add(k, n)
+    g.messages.clear()
+    return g
+
+
+@scene("modw")
+def _modw(s):
+    """Mod penceresi: eşyayla, köylüyle ve tuşla açılış, takas, tarif öğrenme (gerçek dokunuşla)."""
+    from game.mods import example_mods
+    from game.v1044 import modwin44 as W
+    gs, st = s.game_screen, {}
+    m = example_mods()[-1]
+    mid = m["id"]
+    b = lambda w: bas_birak(*w.to_window(w.x + w.width / 2, w.y + w.height / 2))
+
+    def bas():
+        import copy
+        q = copy.deepcopy(m)
+        q["windows"].append(dict(copy.deepcopy(q["windows"][1]), id="tus", name="Ay Takvimi", open={"key": True}))
+        g = mod_dunya(s, st, q, ((mid + ":ay_defteri", 1), (mid + ":ay_parcasi", 14), ("coal", 6), ("berry", 5), ("iron_ingot", 4)))
+        g.hotbar_index = 0
+    def koylu_git():
+        from game.villages import village_at
+        g = gs.game
+        v = next(v for r in range(30) for x in range(-r, r + 1) for y in range(-r, r + 1) if max(abs(x), abs(y)) == r
+                 for v in [village_at(g.world, x, y)] if v)
+        g.player.x, g.player.y = (v["cx"] + .5) * 32, (v["cy"] - 1.5) * 32
+        g.rules["creative"] = True
+
+    def koylu_konus():
+        from ui.panels4 import DialoguePanel
+        g = gs.game
+        n = g.active_npcs[0]
+        n.d["prof"] = "alchemist"
+        gs.open_panel(DialoguePanel(gs, n))
+    yield (None, bas, 5.0)
+    yield (None, gs.close_all43, 3.0)
+    yield (None, lambda: gs.game.messages.clear(), 1.0)
+    if os.environ.get("KISA"):
+        yield (None, koylu_git, 5.0)
+        yield (None, koylu_konus, 4.0)
+        yield ("mw_koylu", lambda: print("MW köylü", type(gs.panel).__name__, flush=True), .3)
+        yield (None, lambda: b(next(w for w in gs.panel.opts.children if w.text == "Simyacının takası")), 4.0)
+        yield ("mw_koylu2", lambda: print("MW köylü penceresi", type(gs.panel).__name__, flush=True), .3)
+        return
+    yield ("mw_oyun", lambda: print("MW eylem", gs.game.context_action(), gs.btn_act.text, flush=True), .3)
+    yield (None, lambda: b(gs.btn_act), 4.5)
+    yield ("mw_giris", lambda: print("MW panel", type(gs.panel).__name__, flush=True), .3)
+    yield (None, lambda: b(gs.panel.btns[("b", 0)]), 1.0)
+    yield ("mw_takas", lambda: print("MW sayfa", gs.panel.tab, flush=True), .3)
+    yield (None, lambda: b(gs.panel.btns[("r", 1)]), 1.0)
+    yield ("mw_takas2", lambda: print("MW söz", gs.panel.say.text, gs.game.inventory.count("gold_ingot"), flush=True), .3)
+    yield (None, lambda: b(gs.panel.btns[("r", 2)]), 1.0)
+    yield ("mw_takas3", lambda: print("MW söz", gs.panel.say.text, gs.game.inventory.count("coin"), flush=True), .3)
+    yield (None, lambda: b(gs.panel.btns[None]), 1.0)
+    yield (None, lambda: b(gs.panel.btns[("b", 1)]), 1.0)
+    yield ("mw_tarif", lambda: print("MW sayfa", gs.panel.tab, flush=True), .3)
+    yield (None, lambda: b(gs.panel.btns[("r", 0)]), 1.0)
+    yield ("mw_tarif2", lambda: print("MW söz", gs.panel.say.text, [r["id"] for r in gs.game.recipes if ":" in r["id"]], flush=True), .3)
+    yield (None, gs.close_all43, 1.0)
+    yield (None, lambda: b(gs.controls["x_mod"]), 4.0)
+    yield ("mw_tus", lambda: print("MW tuş", type(gs.panel).__name__, flush=True), .3)
+    yield (None, gs.close_all43, 1.0)
+
+    yield (None, koylu_git, 4.0)
+
+    yield (None, koylu_konus, 4.0)
+    yield ("mw_koylu", lambda: print("MW köylü", type(gs.panel).__name__, flush=True), .3)
+    yield (None, lambda: b(next(w for w in gs.panel.opts.children if w.text == "Simyacının takası")), 4.0)
+    yield ("mw_koylu2", lambda: print("MW köylü penceresi", type(gs.panel).__name__, flush=True), .3)
+
+
+@scene("modd")
+def _modd(s):
+    """Mod ayrıntı sayfası ve Yüklü Modlar satırları."""
+    from game.mods import example_mods
+    s.set_setting("ui_theme37", os.environ.get("WF_THEMES", "liquid"))
+    s.set_setting("inner_scale", float(os.environ.get("WF_Z", "1")))
+    st = {}
+
+    def kur():
+        for m in example_mods():
+            s.mod_store.install(m)
+        s.sprites.load_mod_icons(s.mod_store)
+        from ui.mod_manager import ModManagerPanel
+        st["p"] = ModManagerPanel(s)
+        st["p"].open()
+    yield (None, kur, 4.5)
+    yield ("md_liste", lambda: None, .3)
+
+    def ac():
+        from ui.v1044_moddetail import ModDetail
+        st["d"] = ModDetail(s, next(m for m in s.mod_store.installed() if m["id"] == "wf_ay_gezgini"))
+        st["d"].open()
+    yield (None, ac, 4.5)
+    for k in ("about", "items", "recipes", "creatures", "npcs", "windows"):
+        yield (None, lambda k=k: st["d"].show(k), 1.0)
+        yield ("md_" + k, lambda: None, .3)
 
 
 if __name__ == "__main__":

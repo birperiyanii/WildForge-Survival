@@ -5,12 +5,21 @@ doğrulama kurallarıyla aynıdır (alan adları, sınırlar); kurallar değişi
 
 SECTIONS = (
     ("Mod nedir?",
-     "Mod, oyuna yeni eşya, tarif, doku, canlı, NPC ya da davranış ekleyen küçük bir paket. Modlar yalnızca "
-     "veri (JSON) ve görsel taşır; kod çalıştıramaz. Her mod her dünyada kapalı gelir, istediğin dünyada "
+     "Mod, oyuna yeni eşya, tarif, canlı, boss, köylü, pencere, oyun kuralı ya da doku ekleyen küçük bir dosya. Modlar "
+     "yalnızca veri (JSON) ve görsel taşır; kod çalıştıramaz. Her mod her dünyada kapalı gelir, istediğin dünyada "
      "Modlar sekmesinden açılır. En kolay yol üstteki Yapay Zekâ bölümüdür.", None),
+    ("Mod ne ekleyebilir?",
+     "Yeni eşya: kendi adı, çizimi, yiyecek etkisi ya da silah, alet, zırh gücü.\n"
+     "Yeni tarif: her istasyonda ya da elde.\n"
+     "Yeni canlı ve boss: kendi adı, rengi, boyu, canı, hasarı, yaşadığı biyomlar ve düşürdüğü eşyalar. Davranışını "
+     "oyundaki bir canlıdan alır.\n"
+     "Yeni köylü: adı, mesleği ve sözü.\n"
+     "Yeni pencere: yazı, resim, liste ve düğmeler; eşya takası, hediye ve gizli tarif öğretme.\n"
+     "Oyun kuralları ve canlıların davranışı. Görünüş paketleri oyunun dokularını değiştirir.", None),
     ("1. Mod dosyası (manifest.json)",
      "Her modun bir kimliği (küçük harf, rakam, nokta, alt çizgi, tire; en çok 48 karakter), adı, sürümü "
-     "(ör. 1.0.0), türü ve açıklaması olur. game_api her zaman 1'dir.",
+     "(ör. 1.0.0), türü ve açıklaması olur. game_api her zaman 1'dir. Ayrıntı sayfasında çıkan yazılar: about (uzun "
+     "açıklama, en çok 2000 karakter), howto (nasıl oynanır, 1200), author (yapan, 48) ve warning (uyarı, 400).",
      '{\n  "id": "orman_tarifleri",\n  "name": "Orman Tarifleri",\n  "version": "1.0.0",\n'
      '  "game_api": 1,\n  "kind": "content",\n  "description": "Lif ve odundan ip tarifi."\n}'),
     ("2. Mod türleri (kind)",
@@ -44,7 +53,18 @@ SECTIONS = (
      "ayarının adı ve seçeneği. Kaynak paketi (content) bunların hepsini tek dosyada taşıyabilir.",
      '"creatures": [{"id": "gri_kurt", "name": "Gri Kurt", "base": "wolf",\n'
      '               "biomes": ["snowy_forest"], "hp": 1.5}]'),
-    ("6. Paketleme ve yayınlama",
+    ("6. Pencere ekleme",
+     "windows en çok 8 pencere: name, open, pages. open pencereyi neyin açacağıdır: bu moddaki bir eşyanın adı, bir köylü "
+     "mesleği, bu moddaki bir köylünün adı ya da \"tuş\". pages en çok 12 sayfa: name, text, image (bir eşya ya da canlının "
+     "adı), list ve buttons. Bir liste satırı ya da düğme şunları yapabilir: take (oyuncudan alınan eşyalar), give (verilen "
+     "eşyalar), learn (öğretilen tarif; öğrenilene kadar Üretim'de görünmez), page (sayfaya git), window (pencere aç), close "
+     "(kapat). limit \"bir kez\" ya da \"günde bir\" olabilir.",
+     '"windows": [{"name": "Ay Defteri", "open": "Ay Defteri", "pages": [\n'
+     '  {"name": "Takaslar", "text": "Parçaları burada kullan.",\n'
+     '   "list": [{"text": "Altın külçe", "image": "Altın Külçe",\n'
+     '             "take": {"Ay Parçası": 6}, "give": {"Altın Külçe": 1}}],\n'
+     '   "buttons": [{"text": "Kapat", "close": true}]}]}]'),
+    ("7. Paketleme ve yayınlama",
      "manifest.json'u ve görselleri assets klasörüne koyarak (ör. assets/img/orman_ipi.png) tek bir .zip yap; "
      "zipte bunlardan başka dosya olmamalı. Uzantısını .wfmod olarak değiştir (paket en çok 8 MB, her görsel en çok "
      "512 KB). "
@@ -53,11 +73,11 @@ SECTIONS = (
      '{\n  "schema": 1,\n  "mods": [{"id": "orman_tarifleri", "name": "Orman Tarifleri",\n'
      '            "version": "1.0.0", "game_api": 1, "kind": "content",\n'
      '            "package_url": "https://.../orman_tarifleri.wfmod"}]\n}'),
-    ("7. Oyunda deneme",
+    ("8. Oyunda deneme",
      "Yüklü Modlar'da Dosyadan Yükle ile .json ya da .wfmod dosyanı seç; yazıyı kopyaladıysan Panodan Yapıştır'a "
      "bas. Katalog adresin varsa Kaynaklar'a ekleyip Katalog'dan da indirebilirsin. Sonra yeni dünyada Oynanış "
      "Ayarları > Modlar'dan aç ve dene. Hata olursa oyun nedenini Türkçe yazar (ör. \"Tarif malzemesi geçersiz\"). "
-     "Örnek modları kur düğmesi hazır üç modu kurar; onları inceleyerek başlayabilirsin. Modlu dünyalar şimdilik "
+     "Örnek modları kur düğmesi hazır dört modu kurar; onları inceleyerek başlayabilirsin. Modlu dünyalar şimdilik "
      "çok oyunculuya açılamaz.", None),
 )
 

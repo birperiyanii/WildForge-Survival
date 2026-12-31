@@ -72,7 +72,14 @@ def example_mods():
                          "needs": {"berry": 2, "mushroom": 1, "fiber": 1},
                          "station": "workbench", "time": 2.0}],
         },
+        _window_example(),
     ]
+
+
+def _window_example():
+    """1.0.0.4.4: eşya, canlı, köylü ve pencereyi birlikte gösteren örnek."""
+    from .v1043.modfile43 import tidy, EXAMPLE_WINDOW
+    return validate_manifest(tidy(EXAMPLE_WINDOW))
 
 
 def _text(value, field, limit, required=False):
@@ -209,6 +216,8 @@ def validate_manifest(raw, expected_id=None):
             raise ModError("Tarif süresi 0,1–120 saniye olmalı")
         normalized.append({"id": local_id, "out": output, "n": count, "needs": safe_needs,
                            "station": station, "time": float(duration)})
+        if raw_recipe.get("hidden") is True:               # 1.0.0.4.4: bir mod penceresinde öğrenilene kadar görünmez
+            normalized[-1]["hidden"] = True
     assets = raw_assets
     safe_assets, seen_assets = [], set()
     for asset in assets:
@@ -228,8 +237,27 @@ def validate_manifest(raw, expected_id=None):
     extra = _validate_kind(raw, {a["path"] for a in safe_assets}, resolve_drop)
     out = {"id": mod_id, "name": name, "version": version, "game_api": API_VERSION,
            "description": description, "items": safe_items, "recipes": normalized, "assets": safe_assets}
+    for key, field, limit in INFO_TEXT:                    # 1.0.0.4.4: mod ayrıntı sayfasının yazıları
+        value = _text(raw.get(key, ""), field, limit)
+        if value:
+            out[key] = value
     out.update(extra)
+    if raw.get("windows"):
+        if out["kind"] in PASSIVE_KINDS:
+            raise ModError("Görünüş paketine pencere eklenemez")
+        from .v1044.modwin44 import check
+        out["windows"] = check(raw["windows"], mod_id, resolve_drop, {r["id"] for r in normalized},
+                               {"%s:%s" % (mod_id, c["id"]) for c in out.get("creatures", ())},
+                               {n["name"] for n in out.get("npcs", ())})
+        for w in out["windows"]:
+            it = next((i for i in safe_items if "%s:%s" % (mod_id, i["id"]) == w["open"].get("item")), None)
+            if it is not None and (it["cat"] == "food" or it.get("base")):
+                raise ModError("%s yenir ya da kuşanılır, pencere açamaz. Pencereyi başka bir eşya açsın" % it["name"])
     return out
+
+
+INFO_TEXT = (("about", "Uzun açıklama", 2000), ("howto", "Nasıl oynanır", 1200), ("author", "Yapan", 48),
+             ("warning", "Uyarı", 400))
 
 
 # v1.0.0.3.4 mod türleri: yeni canlı / NPC / boss, doku paketi, arayüz paketi, davranış paketi, kaynak paketi.

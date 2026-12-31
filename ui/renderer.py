@@ -449,6 +449,9 @@ class WorldView(Widget):
         for c in getattr(g.animals, "carcasses", ()):
             if self.cam_x - 30 < c[0] < self.cam_x + vw + 30 and self.cam_y - 30 < c[1] < self.cam_y + vh + 30:
                 drawables.append((c[1] - 4, 6, c))
+        if g.__dict__.get("corpses44"):                             # 1.0.0.4.4: yerde kalan cesetler
+            from .v1044_corpse import put_all as _pc44
+            safe("ceset", _pc44, self, drawables, self.cam_x - 40, self.cam_y - 40, self.cam_x + vw + 40, self.cam_y + vh + 40)
         for b in getattr(g, "bosses", []):
             if b.alive:
                 drawables.append((b.y - b.radius, 3, b))

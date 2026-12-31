@@ -30,7 +30,7 @@ class CheatsPanel(SidePanel):
         g = self.game
         if key == "general":
             from game.modes import CHEAT_KEYS
-            names = {"keep_inventory": "Envanteri koru", "corpse_recover": "Cesetten eşyaları geri alma"}
+            names = {"keep_inventory": "Envanteri koru"}
             names["ground_edit"] = "Zemini kazma ve yükseltme"
             on = [names.get(k, k) for k in CHEAT_KEYS + ("ground_edit",) if (g.options or {}).get(k) in ("on", True)]
             add(note("Bu dünyada hileler açık. Açık hileler: [b]%s[/b]." % (", ".join(on) or "yok")))

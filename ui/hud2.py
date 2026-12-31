@@ -365,9 +365,8 @@ class MiniMap(ButtonBehavior, Widget):
         fx, fy = getattr(p, "facing", (0, 1))
         self._rot.angle = math.degrees(math.atan2(-fx, fy)) if (fx or fy) else 0
         self._t += dt
-        if self._t < 0.35:
+        if self._t < (0.1 if self.__dict__.get("_row44") == 0 else 0.0) or getattr(g, "world", None) is None:
             return
-        self._t = 0
         if getattr(g, "shadow_blind", 0.0) > 0:         # v1.0.0.3.6 siyah gaz: harita gizlenir
             if not getattr(self, "_blind", False):
                 self._blind = True
@@ -376,26 +375,42 @@ class MiniMap(ButtonBehavior, Widget):
         if getattr(self, "_blind", False):
             self._blind = False
             self.opacity = 1.0
+        # 1.0.0.4.4: 45x45 karoyu tek karede okumak saniyede üç kez 100 ms'lik takılma yapıyordu. Zemin renkleri saklanır (sekizde biri
+        # her turda tazelenir), satırlar karelere bölünür; görünüş aynıdır.
         w = g.world
         R = self.R
         n = R * 2 + 1
-        ptx, pty = int(p.x // 32), int(p.y // 32)
+        if w is not self.__dict__.get("_w44"):
+            self._w44, self._cache44, self._row44, self._pass44 = w, {}, 0, 0
+            step = n                                       # yeni dünya ya da kat: ilk çizim beklemeden
+        else:
+            step = 6
+        if self._row44 == 0:
+            self._at44 = (int(p.x // 32), int(p.y // 32))
+            self._pass44 = (self._pass44 + 1) & 7
+            if len(self._cache44) > 9000:
+                self._cache44 = {}
+        ptx, pty = self._at44
         buf = self._buf
         mask = self._mask
         cols = MAP_COLORS
-        i = 0
         tile_at = w.tile_at
         tobj, floors, objs = w.tile_obj, w.floors, w.objects
         from game.nature import TREE_KINDS
         from game.world import STRUCTURES
         tiles = getattr(w, "chunks", {})
-        for yy in range(n):
+        cache, turn = self._cache44, self._pass44
+        last = min(n, self._row44 + step)
+        i = self._row44 * n * 4
+        for yy in range(self._row44, last):
             ty = pty - R + yy
             for xx in range(n):
                 if mask[i // 4]:
                     tx = ptx - R + xx
                     if (tx >> 4, ty >> 4) in tiles or (tx, ty) in w.tile_over:
-                        c = cols.get(tile_at(tx, ty), (60, 60, 60))
+                        c = cache.get((tx, ty))
+                        if c is None or (tx * 3 + ty) & 7 == turn:
+                            c = cache[(tx, ty)] = cols.get(tile_at(tx, ty), (60, 60, 60))
                         oid = tobj.get((tx, ty)) or floors.get((tx, ty))
                         if oid:
                             o = objs.get(oid)
@@ -411,6 +426,11 @@ class MiniMap(ButtonBehavior, Widget):
                 else:
                     buf[i + 3] = 0
                 i += 4
+        self._row44 = 0 if last >= n else last
+        if self._row44:
+            return                                         # kalan satırlar sonraki karelerde
+        self._t = 0
+
         def dot(tx, ty, c):
             xx, yy = tx - ptx + R, ty - pty + R
             if 0 <= xx < n and 0 <= yy < n and mask[yy * n + xx]:

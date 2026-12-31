@@ -38,7 +38,7 @@ BASE = {
     # oluştururken Özelleştir > Hileler'den açılır. Kapalıyken ölünce eşyalar ölüm yerine düşer (toplanabilir).
     "keep_inventory": False,  # ölünce envanter korunur (hile)
     "off_causes": (),         # 1.0.0.4: bu modda hiç olmayan durumlar (Normal modu)
-    "corpse_recover": False,  # eşyalar cesette kalır, haritada Ceset işareti (hile)
+    "corpse_recover": True,   # 1.0.0.4.4: ceset yerde kalır, eşyalar içinde durur (dünya kuralı)
 }
 
 MODES = {
@@ -114,16 +114,16 @@ MODE_INFO = {
     "easy": {"features": "6 yüzey, 10 yer altı biyomu; üretim, inşa, tarım, balık, köyler. Büyü, hastalık ve sıcaklık yok",
              "difficulty": "Çok kolay", "death": "Yatağında ya da başlangıçta doğarsın, eşyaların sende kalır; neden öldüğün yazar."},
     "infinite": {"features": "İhtiyaçlar, üretim, inşa, tarım, balık, köyler, bosslar",
-                 "difficulty": "Orta", "death": "Yatağında ya da başlangıçta doğarsın; eşyaların öldüğün yere düşer, dünya korunur."},
+                 "difficulty": "Orta", "death": "Yatağında ya da başlangıçta doğarsın; eşyaların cesedinde kalır, dünya korunur."},
     "normal": {"features": "İhtiyaçlar, üretim, inşa, tarım, balık, köyler, bosslar; yaralanma ve hastalık yok",
-               "difficulty": "Kolay - Orta", "death": "Yatağında ya da başlangıçta doğarsın; eşyaların öldüğün yere düşer, dünya korunur."},
+               "difficulty": "Kolay - Orta", "death": "Yatağında ya da başlangıçta doğarsın; eşyaların cesedinde kalır, dünya korunur."},
     "brutal": {"features": "Daha sert ihtiyaçlar, tehlikeli düşmanlar, ağır sonuçlar",
                "difficulty": "Çok zor", "death": "KALICI ÖLÜM: koşu biter, dünya silinir, hiçbir şey aktarılmaz.",
                "warn": "Dikkat: Bu modda ölüm geri alınamaz ve mod sonradan değiştirilemez."},
     "peaceful": {"features": "Keşif, tarım, balık, inşa, köy, koleksiyon, evcil hayvanlar",
                  "difficulty": "Kolay", "death": "Ölüm yok sayılır gibi: aynı dünyada yeniden doğarsın."},
     "apocalypse": {"features": "Terk edilmiş yerleşimler, tehlike bölgeleri, değerli ganimet, uzun geceler",
-                   "difficulty": "Zor", "death": "Yatağında ya da başlangıçta doğarsın; eşyaların öldüğün yere düşer, dünya korunur.",
+                   "difficulty": "Zor", "death": "Yatağında ya da başlangıçta doğarsın; eşyaların cesedinde kalır, dünya korunur.",
                    "warn": "Özel tehlikeler: ölümcül bölgeler, kıt kaynaklar, her gün güçlenen düşmanlar."},
     "creative": {"features": "Sınırsız eşya, serbest inşa, dünya düzenleme, zaman/hava, canlı oluşturma",
                  "difficulty": "Yok", "death": "Hayatta kalma kuralları uygulanmaz.",
@@ -132,7 +132,7 @@ MODE_INFO = {
               "difficulty": "Kolaydan Uzmana, sen seçersin",
               "death": "Sefer biter, o seferde topladıklarının bir kısmı kaybolur; kalıcı ilerlemen durur."},
     "custom": {"features": "Biyomlar, köyler, tehditler ve ihtiyaçları sen belirlersin",
-               "difficulty": "Ayarlarına göre", "death": "Yatağında ya da başlangıçta doğarsın; eşyaların öldüğün yere düşer, dünya korunur."},
+               "difficulty": "Ayarlarına göre", "death": "Yatağında ya da başlangıçta doğarsın; eşyaların cesedinde kalır, dünya korunur."},
 }
 
 
@@ -221,7 +221,7 @@ V1034 = (
     ("instant_respawn", "Hemen yeniden doğma", ONOFF, "off"),
     ("friendly_fire", "Çok oyunculuda dost ateşi", ONOFF, "off"),
     ("keep_inventory", "Envanteri koru", ONOFF, "off"),
-    ("corpse_recover", "Öldüğünde cesetten eşyaları geri alma", ONOFF, "off"),
+    ("corpse_recover", "Ölünce cesedin kalsın", ONOFF, "on"),
 )
 # v1.0.0.3.6 (cihaz testi): hastalıklar Özelleştir'den seçilir. Zehirlenme hastalık sayılmaz (zehirli canlı,
 # zehirli su, gaz), bu ayardan etkilenmez.
@@ -249,10 +249,10 @@ CATEGORIES = (
                                    "time_speed", "nights", "bosses", "hostile_opt", "needs_opt", "tame_speed")),
     ("hard", "Zorluk", ("temp_effects", "hazards", "diseases", "boss_diff")),
     ("game", "Oyun Kuralları", ("fire_spread", "tnt", "mob_loot", "natural_regen", "sleep_skip", "mp_sleep",
-                                "instant_respawn", "friendly_fire")),
+                                "instant_respawn", "corpse_recover", "friendly_fire")),
     ("toggles", "Aç / Kapa", ("t_temp", "t_hunger", "t_thirst", "t_energy", "t_wounds", "t_fall", "t_night", "t_breed",
                               "t_weather", "t_gas", "t_cave", "t_magic", "t_vehicles", "t_mappos", "t_spoil", "t_pests")),
-    ("cheats", "Hileler", ("cheats_on", "keep_inventory", "corpse_recover") + tuple(
+    ("cheats", "Hileler", ("cheats_on", "keep_inventory") + tuple(
         "cause_" + r for r, _n, _g in __import__("game.v1038_causes", fromlist=["ROWS"]).ROWS)),
     ("survival", "Hayatta Kalma", ("creative_survival",)),
 )
@@ -376,7 +376,7 @@ EDIT_KEYS = ("difficulty", "needs_rate", "nights", "hostile_opt", "needs_opt",  
              "hunger_rate", "thirst_rate", "world_events", "diseases", "creative_survival") + T42
 # v1.0.0.3.6 (kullanıcı): hileler yalnız dünya oluşturulmadan önce seçilir; kayıtlı dünyada değiştirilemez ve
 # Acımasız ile Yaratıcı modda hiç gösterilmez.
-CHEAT_KEYS = ("keep_inventory", "corpse_recover")
+CHEAT_KEYS = ("keep_inventory",)
 
 
 def edit_keys_for(mode):
@@ -494,7 +494,6 @@ def rules_for(mode, overrides=None):
     r["off_causes"] = tuple(sorted(off))
     if o.get("cheats_on") == "off":                     # v1.0.0.3.8: Hileler kapalıyken hile ayarları uygulanmaz
         r["keep_inventory"] = False
-        r["corpse_recover"] = False
     if mode == "easy":
         r["keep_inventory"], r["corpse_recover"] = True, False
     if mode == "brutal" or "brutal" in ((overrides or {}).get("extra_modes") or ()):

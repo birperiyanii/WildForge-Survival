@@ -67,6 +67,10 @@ def tool_wants(g, it, o):
 # ====================================================================== düğme yazısı
 def label(g):
     """(yazı, simge) ya da None: önündeki nesneye dokununca ne olacağı."""
+    if g.__dict__.get("corpses44"):
+        from .corpse44 import near, threat
+        if near(g, True) is not None and not threat(g):
+            return ("Aç", "bag")
     o = g.find_target_object()
     if o is None:
         return ("Yerleştir", "cube") if block_item(g.selected_item()) and g.context_action() == "use" else None

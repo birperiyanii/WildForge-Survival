@@ -1147,6 +1147,12 @@ class GameScreen(Screen):
             if arg in g.world.objects:
                 self.open_panel(DevPanel(self, arg))
             return
+        if kind == "corpse44":                              # 1.0.0.4.4 cesedin içi
+            from ui.v1044_corpse import CorpsePanel
+            from game.v1044.corpse44 import by_id
+            if by_id(g, arg) is not None:
+                self.open_panel(CorpsePanel(self, arg))
+            return
         if kind == "lock43":                                # 1.0.0.4.3 Kilit Sandığı şifresi
             from ui.v1043_lock import CodePanel
             self.open_panel(CodePanel(self, arg[0], arg[1]))

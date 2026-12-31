@@ -1225,5 +1225,103 @@ def _hiz(s):
     yield (None, lambda: [print("HIZ %-16s tik %5.1f ms  cizim %5.1f ms" % (k, sum(x[0] for x in v) / len(v), sum(x[1] for x in v) / len(v)), flush=True) for k, v in out.items()], .1)
 
 
+
+@scene("ceset")
+def _ceset(s):
+    """Üç ceset görünüşü: yüzey, maden, su kenarı, harita işareti ve alma mesajı."""
+    gs = s.game_screen
+
+    def bas():
+        s.set_setting("ui_theme37", "liquid")
+        s.set_setting("hud_hidden", [])
+        s.world("normal", seed=12345)
+        g = gs.game
+        g.time, g.time_frozen = 0.45, True
+        g.animals.animals[:] = []
+        g.inventory.add("berry", 7)
+        g.inventory.add("wood", 40)
+        g.inventory.add("iron_sword", 1)
+        g._cur_actor.name = "Peridot"
+        g._drop_on_death()
+        print("CESET", g.corpses44, g.map_markers[-1], flush=True)
+        g.player.x -= 44
+        g.player.y -= 4
+    yield (None, bas, 5.0)
+    yield (None, gs.close_all43, 4.0)
+    yield (None, lambda: gs.game.messages.clear(), 1.0)
+    from game.v1044 import corpse44 as VC
+
+    def yas(st):
+        for c in gs.game.corpses44:
+            c["t"] = VC.now(gs.game) - (0, 1.5, 4)[st - 1]
+    for st in (1, 2, 3):
+        yield (None, lambda st=st: yas(st), .5)
+        yield ("ce_%d" % st, lambda: None, .4)
+
+    def uzak():
+        g = gs.game
+        g.rules["creative"] = True
+        g.player.x += 32 * 12
+        g.player.y += 32 * 3
+    yield (None, uzak, 3.0)
+
+    def har(st):
+        from ui.panels2 import MapPanel
+        yas(st)
+        VC.marks(gs.game)
+        gs.close_all43()
+        m = MapPanel(gs)
+        gs.open_panel(m)
+        for _ in range(4):
+            m.zoom_step(1)
+    for st in (1, 2, 3):
+        yield (None, lambda st=st: har(st), 1.6)
+        yield ("ha_%d" % st, lambda: None, .4)
+
+
+
+@scene("cesetp")
+def _cesetp(s):
+    """Ceset penceresi: açılış, tek eşya alma, Hepsini Al (gerçek dokunuşla)."""
+    gs = s.game_screen
+
+    def bas():
+        s.set_setting("ui_theme37", os.environ.get("WF_THEMES", "liquid"))
+        s.set_setting("hud_hidden", [])
+        s.world("normal", seed=12345)
+        g = gs.game
+        g.time, g.time_frozen = 0.45, True
+        g.animals.animals[:] = []
+        g.inventory.slots = [None] * g.inventory.size
+        for k, n in (("berry", 7), ("wood", 99), ("stone", 64), ("cooked_meat", 12), ("iron_ingot", 18), ("bandage", 4), ("torch", 3), ("coin", 45),
+                     ("starstone", 2), ("rope", 9)):
+            g.inventory.add(k, n)
+        for k in ("iron_sword", "iron_pickaxe", "iron_axe"):
+            g.inventory.add(k, 1)
+        for sl, k in (("head", "iron_helmet"), ("chest", "iron_chest"), ("legs", "iron_legs")):
+            k = next((q for q in (k, k + "plate", k + "gings") if q in __import__("game.items", fromlist=["ITEMS"]).ITEMS), None) or next(
+                q for q, v in __import__("game.items", fromlist=["ITEMS"]).ITEMS.items() if v.get("slot") == sl and "iron" in q)
+            g.inventory.add(k, 1)
+            j = next(i for i, x in enumerate(g.inventory.slots) if x and x[0] == k)
+            g.equip(j)
+        print("TAKILI", {k: v[0] for k, v in g.equipment.items() if v}, flush=True)
+        g._drop_on_death()
+        g.inventory.add("berry", 3)
+        g.inventory.add("wood", 5)
+        g.player.x -= 30
+    yield (None, bas, 5.0)
+    yield (None, gs.close_all43, 4.0)
+    yield (None, lambda: gs.game.messages.clear(), 1.0)
+    yield ("cp_oyun", lambda: None, .3)
+    b = lambda w: bas_birak(*w.to_window(w.x + w.width / 2, w.y + w.height / 2))
+    yield (None, lambda: b(gs.btn_act), 1.8)
+    yield ("cp_acik", lambda: print("PANEL", type(gs.panel).__name__, gs.btn_act.text, flush=True), .3)
+    yield (None, lambda: b(gs.panel.cslots[4]), .8)
+    yield ("cp_tek", lambda: print("KALAN", len(gs.game.corpses44[0]["items"]), flush=True), .3)
+    yield (None, lambda: b(gs.panel.b_all), 1.0)
+    yield ("cp_hepsi", lambda: print("SON", gs.game.corpses44, {k: v[0] for k, v in gs.game.equipment.items() if v}, type(gs.panel).__name__,
+                                     [m for m in gs.game.map_markers if m["kind"] == "corpse"], flush=True), .3)
+
+
 if __name__ == "__main__":
     T.Shots().run()

@@ -156,7 +156,9 @@ class PButton(ButtonBehavior, Widget):
             return
         gap = (14 if self.align == "center" else 10) * k if self.icon else 0
         sw = self.sub.texture_size[0] if self.sub else 0
-        room = self.width - (14 * k if self.align == "left" else 0) - 10 * k - ic - gap
+        if self.icon and not tw and not sw:                 # 1.0.0.4.4: yalnız simge varsa tam ortada, düğmeden taşmaz
+            gap, ic = 0, min(ic, self.width * 0.72, self.height * 0.72)
+        room = self.width - (14 * k if self.align == "left" else 0) - max(10 * k, getattr(self, "pad44", 0)) - ic - gap
         if max(tw, sw) > room > 0:              # yazı düğmeye sığmıyorsa küçülür (taşma yok)
             f = room / float(max(tw, sw))
             self.lbl.font_size *= f

@@ -120,6 +120,18 @@ class Pane(ScrollView):
         self.inner = FloatLayout(size_hint=(None, None))
         self.add_widget(self.inner)
         self.items, self.H = [], 1.0
+        self.own = ()                                      # kendi kaydırması olan öğeler (renk seçici): dokunma doğrudan onlara gider
+
+    def on_touch_down(self, t):
+        if self.own and self.collide_point(*t.pos):
+            t.push()
+            t.apply_transform_2d(self.to_local)
+            hit = any(w.collide_point(*w.parent.to_local(*t.pos)) for w in self.own)
+            r = self.inner.dispatch("on_touch_down", t) if hit else False
+            t.pop()
+            if hit:
+                return r or True
+        return super().on_touch_down(t)
 
     def add(self, w, rect, fs=None):
         if w.parent is not None:
@@ -209,7 +221,7 @@ def fit(w):
             ts, w.text_size = w.text_size, (None, None)
             w.font_size = st["fs"]
             w.texture_update()
-            m, q = w.width * 0.9, w.texture_size[0]
+            m, q = w.width * 0.84, w.texture_size[0]
             if q > m > 0:
                 w.font_size = max(sp(7), st["fs"] * m / q)
             top = getattr(w, "_max44", None)
@@ -244,12 +256,13 @@ def _box(w, *a):
         return
     w._in44 = True
     try:
-        fs, W, H = w._fs44, w.width, w.height
+        fs, W, H = w._fs44, w.width * (0.84 if isinstance(w, Button) else 1.0), w.height
         w.font_size = fs
         if w.text and not w.shorten:
-            if H < 2.2 * fs and "\n" not in w.text:
-                w.text_size = (None, None)
-                w.texture_update()
+            w.text_size = (None, None)
+            w.texture_update()
+            one = H < 2.2 * fs or w.texture_size[0] * (0.7 if isinstance(w, Button) else 0.62) <= W      # düğmede kelime bölünmesin
+            if one and "\n" not in w.text:
                 f = fs
                 while w.texture_size[0] > W - 2 and f > fs * 0.5:
                     f = w.font_size = int(min(f - 1, f * W / float(w.texture_size[0] + 2)))
@@ -341,7 +354,7 @@ def feet(p, ws, y1, z):
     return y0
 
 
-def fl_pane(root, k, ref, z, area, skip=(), tail=None):
+def fl_pane(root, k, ref, z, area, skip=(), tail=None, own=()):
     """pos_hint ile dizilen pencerelerin (Karakter, Yaratıcı) bir bölgesi: en aynı, boy ve yazı z katı, kayar bölmede.
     ref: (x0, y0, en, boy) pencerenin ölçü alanı; area aynı ölçüde."""
     from kivy.uix.image import Image
@@ -381,6 +394,7 @@ def fl_pane(root, k, ref, z, area, skip=(), tail=None):
     icon_fit([(w, r) for w, r in ws if hasattr(w, "font_scale")], z)
     if isinstance(tail, Label):
         tail._in44 = True
+    pn.own = tuple(own)
     root.add_widget(pn)
     return pn
 
@@ -424,6 +438,7 @@ def ref_one(w, k, ts, fs, z=1.0):
     if hasattr(w, "set_k"):
         w.set_k(k)
     if isinstance(w, PButton):
+        w.pad44 = min(34 * k / z, w.width * 0.13)                                # yazı düğmenin yuvarlak kenarına değmesin
         w.ts = ts
         w.k = k
         w._lay()
@@ -494,6 +509,9 @@ def even(ws):
             continue
         if (isinstance(w, PButton) and w.lbl.text) or (isinstance(w, Button) and hasattr(w, "_go44") and w.text):
             rows.setdefault(("y", type(w), round(r[1]), round(r[3])), []).append(w)
+            if isinstance(w, PButton):
+                if w.lay == "row":                          # aynı boydaki düğmeler (ızgara) da tek yazı boyunda
+                    rows.setdefault(("w", round(r[2]), round(r[3])), []).append(w)
             if isinstance(w, PButton) and w.align == "left":
                 rows.setdefault(("x", type(w), round(r[0]), round(r[2]), round(r[3])), []).append(w)
     for g in rows.values():

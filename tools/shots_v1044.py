@@ -1755,6 +1755,26 @@ def _zdokun(s):
     yield (None, birak, .5)
     yield ("zd_surukle", lambda: print("ZD sürükleme", st["it"], "->", st["p"].chest_inv.slots[1], "kaynak", st["g"].inventory.slots[st["i"]], flush=True), .2)
     yield (None, kapat, .8)
+    # karakter: palete dokunma bölmeyi kaydırmaz, satırlardan kaydırma çalışır
+    yield (None, lambda: gs.open_character() if hasattr(gs, "open_character") else __import__("ui.panels5", fromlist=["x"]).CharacterPanel(gs).open(), 1.5)
+
+    def kp():
+        from ui.panels5 import CharacterPanel
+        st["cp"] = next(w for w in W.children if isinstance(w, CharacterPanel))
+        pn = st["cp"].rows_pane if hasattr(st["cp"], "rows_pane") else None
+        print("ZD karakter", s.settings["inner_scale"], st["cp"].target, dict(st["cp"].game.look).get("hair_c_rgb"), pn and pn.scroll_y, flush=True)
+    yield (None, kp, .1)
+    pk = lambda: (st["cp"].picker.to_window(st["cp"].picker.x, st["cp"].picker.y)[0] + st["cp"].picker.width * .3,
+                  st["cp"].picker.to_window(st["cp"].picker.x, st["cp"].picker.y + st["cp"].picker.height * .72)[1])
+    yield (None, lambda: bas(*pk()), .05)
+    yield (None, birak, .4)
+    yield (None, kp, .1)
+    yield (None, lambda: (st.__setitem__("a", orta(st["cp"].swatch[st["cp"].target])), bas(st["a"][0], st["a"][1]),
+                          [git(st["a"][0], st["a"][1] + 34 * i) for i in range(1, 6)]), .1)
+    yield (None, lambda: git(st["a"][0], st["a"][1] + 180), .1)
+    yield (None, birak, 1.0)
+    yield ("zd_karakter", kp, .1)
+    yield (None, kapat, .8)
     # çanta: dokunup seçme, düğmeler, üste açılan pencereler
     yield (None, lambda: gs._open_bag(), 1)
     yield (None, lambda: bas_birak(*orta(gs.panel.slots[2])), .4)

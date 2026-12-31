@@ -276,7 +276,7 @@ class TabTile(ButtonBehavior, Widget):
         self.img.pos = ((self.x + self.width / 2.0) - ih / 2, self.y + self.height * 0.44)
         self.lbl.pos, self.lbl.size = (self.x, self.y + self.height * 0.04), (self.width, self.height * 0.38)
         self.lbl.text_size = self.lbl.size
-        self.lbl.font_size = self.height * 0.25
+        self.lbl.font_size = min(self.height * 0.25, self.width * 1.42 / max(6, len(self.lbl.text)))     # yazı sekmeye sığar
 
 
 class LookProfile:
@@ -395,7 +395,8 @@ class CharacterPanel(ModalView):
         self.btn_save = self.place(IB("play", "Kaydet ve Oyna", kind="green"), 952, 44, 258, 52)
         self.btn_save.bind(on_release=lambda *a: self.save_and_play())
         # ---------------------------------------------------- sol: önizleme
-        _skin(self.place(Widget(), 64, 112, 462, 332), "ui_pause_inset", 12)
+        self.frame44 = self.place(Widget(), 64, 112, 462, 332)
+        _skin(self.frame44, "ui_pause_inset", 12)
         self.preview = self.place(Preview(self), 72, 126, 446, 262)
         _skin(self.place(Label(text="Önizleme", bold=True, font_size=18 * k, color=CREAM), 232, 100, 126, 32),
               "ui_plate", 12)
@@ -502,15 +503,13 @@ class CharacterPanel(ModalView):
         """Pencere içi boyutu: önizlemenin altı, görünüm satırları ve ad satırı büyür, kendi bölmesinde kayar."""
         from . import v1044_zoom as Z
         root, k, ref = self.root_fl, self.k, self.REF
-        Z.fl_pane(root, k, ref, z, (62, 392, 466, 50))
-        Z.fl_pane(root, k, ref, z, (62, 452, 466, 236))
-        Z.fl_pane(root, k, ref, z, (546, 615, 676, 70))
-        ax, ay, aw, ah = 644, 116, 574, 6 * self.ROW_H
-        n = max(sum(1 for r in ROWS if r[7] == t) for t in self.tab_btns)
-        H = n * self.ROW_H * z
-        pn = Z.Pane(size_hint=(None, None), size=(aw * k, ah * k))
-        pn.pos_hint = {"x": (ax - ref[0]) / float(ref[2]), "top": 1 - (ay - ref[1]) / float(ref[3])}
-        pn.inner.size = (aw * k, H * k)
+        self.name_box.halign = "center"
+        self.picker.grow44 = True
+        self.frame44.height = 282 * k                       # çerçeve yalnız önizlemeyi sarar, düğmeler altındaki bölmede
+        Z.fl_pane(root, k, ref, z, (62, 395, 470, 293))
+        ax, ay, aw, ah = 536, 108, 688, 582                 # sağ sütunun tamamı tek bölmede: sekmeler, satırlar, renkler, ad
+        pn = Z.fl_pane(root, k, ref, z, (ax, ay, aw, ah), own=(self.picker,))
+        H = pn.inner.height / k
         for ws in self.rows.values():
             for w in ws:
                 x = w.pos_hint["x"] * ref[2] + ref[0]
@@ -522,7 +521,6 @@ class CharacterPanel(ModalView):
                 elif isinstance(w, Label):
                     w.z44 = z
                     w.text = w.text + " "
-        root.add_widget(pn)
         self.rows_host, self.rows_pane = pn.inner, pn
 
     # ------------------------------------------------------------ yerleşim

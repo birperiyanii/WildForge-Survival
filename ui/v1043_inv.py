@@ -640,7 +640,8 @@ class KitWindow(DesignPanel):
     def zoom44(self, z):
         from . import v1044_zoom as Z
         y = Z.feet(self, (self.info, self.b_use, self.b_take), 582, z)
-        pn = Z.pane(self, (18, 62, 572, y - 8 - 62))
+        pn = self.pane44 = Z.pane(self, (18, 62, 572, y - 8 - 62))
+        self.foot44 = y
         gs = [[(sv, (8.5, 2, 76, 76), None), (lb, (1.5, 81, 90, 36), 14)] for sv, lb in zip(self.eq_slots.values(), self.lbs)]
         Z.drop(self, list(self.eq_slots.values()) + self.lbs)
         Z.cells(self, pn, gs, (93, 117), 564, 0, z, 6)
@@ -698,6 +699,12 @@ class KitWindow(DesignPanel):
         from game.v1038_kit import USE_KEYS
         for b, v in ((self.b_use, on and self.sel in USE_KEYS), (self.b_take, on)):
             b.opacity, b.disabled = float(v), not v
+        if self._z44 != 1.0:                                # alttaki düğmeler yokken bölme pencerenin altına kadar iner
+            from . import v1044_zoom as Z
+            h = (self.foot44 - 8 if on else 584) - 62
+            if Z.rect(self, self.pane44)[3] != h:
+                Z.move(self, self.pane44, (18, 62, 572, h))
+                self._fit()
 
 
 def box_name(kind):

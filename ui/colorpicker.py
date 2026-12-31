@@ -208,7 +208,8 @@ def swatch_box(x, y, w, h, sel=False):
     RoundedRectangle(pos=(x, y), size=(w, h), radius=[r] * 4, segments=6)
     if sel:
         g = max(1.5, min(w, h) * 0.09)
-        for c, d, lw in (((0, 0, 0, 0.85), g, max(2.0, g * 1.1)), (GOLD, g, max(1.2, g * 0.7))):
+        # koyu çizgi tam opak: Kivy yarı saydam kalın çizgiyi kalıpla çizer, kayan bölmenin kırpmasını bozar (dışarıda noktalar kalır)
+        for c, d, lw in (((0.05, 0.03, 0.02, 1), g, max(2.0, g * 1.1)), (GOLD, g, max(1.2, g * 0.7))):
             Color(*c)
             if r:
                 Line(rounded_rectangle=(x - d, y - d, w + 2 * d, h + 2 * d, r + d, 8), width=lw)
@@ -229,6 +230,8 @@ class GridArea(StencilView, _Area):
 
     def _view(self):
         from .v1044_zoom import zk
+        if getattr(self.picker, "grow44", False):              # seçici kayan bölmede kendisi büyüdü
+            return self.VIEW[self.picker.layout]
         return self.VIEW[self.picker.layout] / zk()        # 1.0.0.4.4 Pencere içi boyutu: kutular büyür, daha az satır görünür
 
     def _geo(self):

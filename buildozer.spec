@@ -6,7 +6,7 @@ source.dir = .
 source.include_exts = py,png,jpg,kv,atlas,json,wav,bin,ttf,otf,txt
 source.exclude_dirs = tests,bin,.buildozer,tools,.github,shots,assets/source,android
 version = 1.0.0.4.4.0
-requirements = python3,kivy==2.3.0
+requirements = python3,kivy==2.3.0,liblzma
 orientation = landscape
 presplash.filename = %(source.dir)s/assets/branding/presplash.png
 icon.filename = %(source.dir)s/assets/branding/icon.png

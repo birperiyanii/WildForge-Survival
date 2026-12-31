@@ -2498,5 +2498,32 @@ class CrashGuard(ExceptionHandler):
             pass
 
 
+def _paket_dene(*_a):
+    import time as _t
+    from ui import packsheet as _p
+    try:
+        import lzma as _l
+        print("PAKETSURE lzma var", _l.__name__, flush=True)
+    except ImportError as e:
+        print("PAKETSURE lzma YOK", e, flush=True)
+    d = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets", "packs")
+    n = 0
+    for f in sorted(os.listdir(d)):
+        if not os.path.exists(os.path.join(d, f, _p.FILE)):
+            continue
+        try:
+            t = _t.time(); s = _p.Sheet(os.path.join(d, f)); t1 = _t.time(); s._data(); t2 = _t.time()
+            k = list(s.names())[:400]
+            for q in k:
+                s.rgba(q)
+            t3 = _t.time(); s.blob = None; n += 1
+            print("PAKETSURE %s dizin %.2f açma %.2f 400 çizim %.2f sn, %.1f MB" % (f, t1 - t, t2 - t1, t3 - t2, os.path.getsize(s.path) / 1e6), flush=True)
+        except Exception as e:
+            print("PAKETSURE HATA", f, repr(e), flush=True)
+    print("PAKETBITTI", n, flush=True)
+
+
+from kivy.clock import Clock as _ck
+_ck.schedule_once(_paket_dene, 12)
 if __name__ == "__main__":
     WildForgeApp().run()

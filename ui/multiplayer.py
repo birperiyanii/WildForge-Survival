@@ -273,8 +273,7 @@ class MultiplayerScreen(Screen):
         from game.game_state import Game
 
         def gen():
-            yield 0.2, "Dünya oluşturuluyor…"
-            g = Game(mode=mode, name="%s'in dünyası" % self.store.data["name"])
+            g = yield 0.05, "Dünya oluşturuluyor…", lambda: Game(mode=mode, name="%s'in dünyası" % self.store.data["name"]), 0.9
             wid = self.app.store.new_id(g.world_name)
             self.app.store.save(wid, g.to_save())
             return (g, wid)
@@ -285,13 +284,13 @@ class MultiplayerScreen(Screen):
         from game.game_state import Game
 
         def gen():
-            yield 0.2, "Dünya yükleniyor…"
-            data = self.app.store.load(wid)
+            data = yield 0.05, "Dünya yükleniyor…", lambda: self.app.store.load(wid), 0.3
             if data is None:
                 raise ValueError("kayıt okunamadı")
             if data.get("mods"):
                 raise ValueError("Modlu dünyalar çok oyunculuda desteklenmiyor")
-            return (Game.from_save(data), wid)
+            g = yield 0.3, "Dünya yükleniyor…", lambda: Game.from_save(data), 0.95
+            return (g, wid)
         self.app.loading.run(gen(), lambda r: (self._serve if serve else self._open_lobby)(*r),
                              lambda e: self.app.goto("mp"))
 

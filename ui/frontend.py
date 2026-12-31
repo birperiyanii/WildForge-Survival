@@ -5,7 +5,7 @@ import os
 import time as _t
 
 from kivy.clock import Clock
-from kivy.graphics import Color, Rectangle
+from kivy.graphics import Color, Rectangle, RoundedRectangle
 from kivy.properties import StringProperty
 from kivy.uix.behaviors import ButtonBehavior
 from kivy.metrics import dp, sp
@@ -1036,73 +1036,219 @@ class AboutScreen(Screen):
 
 # ---------------------------------------------------------------------- yükleme ekranı
 class LoadingScreen(Screen):
-    """Logo + ilerleme çubuğu. run(gen, done): gen her adımda (oran, metin) üretir; kare kare çalışır."""
+    """1.0.0.4.4: hareketli yükleme ekranı (ui/v1044_load.py), oyun adı, yapılan iş, yüzde, çubuk ve ipucu.
+    run(gen, done): gen her adımda (oran, metin) üretir. Uzun iş için (oran, metin, iş, bitince oran) üretir: iş ayrı iş
+    parçacığında çalışır, sahne bu sırada oynar; işin sonucu yield'in değeridir. Sonuç Kivy nesnesi kuramaz."""
 
     def __init__(self, app, **kw):
         super().__init__(name="loading", **kw)
         self.app = app
         self.game = None
-        root = FloatLayout()
+        root = self.box = FloatLayout()
         with root.canvas.before:
             Color(0.118, 0.204, 0.125, 1)
             self._bg = Rectangle()
-        root.bind(size=lambda w, s: setattr(self._bg, "size", s), pos=lambda w, p: setattr(self._bg, "pos", p))
-        root.add_widget(Image(source=brand("logo"), size_hint=(0.6, 0.38), pos_hint={"center_x": 0.5, "center_y": 0.6},
-                              allow_stretch=True))
-        self.lbl = Label(text="Yükleniyor…", font_size=sp(16), color=CREAM, size_hint=(1, None), height=dp(26),
-                         pos_hint={"center_x": 0.5, "y": 0.27})
+        root.bind(size=self._place, pos=self._place)
+        self.stage = Widget()
+        root.add_widget(self.stage)
+        self.logo = Image(source=brand("logo"), size_hint=(None, None), allow_stretch=True)
+        root.add_widget(self.logo)
+        self.plate = Widget(size_hint=(None, None))
+        with self.plate.canvas:
+            Color(0.05, 0.04, 0.09, 0.46)
+            self._pl = RoundedRectangle()
+        root.add_widget(self.plate)
+        out = dict(outline_width=2, outline_color=(.08, .06, .12), size_hint=(None, None), halign="center", valign="middle")
+        self.lbl = Label(text="Yükleniyor…", bold=True, color=(1, .98, .92, 1), **out)
         root.add_widget(self.lbl)
-        self.bar = Widget(size_hint=(0.42, None), height=dp(18), pos_hint={"center_x": 0.5, "y": 0.21})
+        self.bar = Widget(size_hint=(None, None))
         with self.bar.canvas:
-            Color(0.08, 0.05, 0.03, 1)
-            self._b0 = Rectangle()
-            Color(0.24, 0.16, 0.1, 1)
-            self._b1 = Rectangle()
-            Color(0.95, 0.74, 0.28, 1)
-            self._b2 = Rectangle()
-        self.bar.bind(pos=self._lay, size=self._lay)
+            self._b = []
+            for c in ((.15, .1, .16), (.65, .44, .27), (.23, .15, .18), (.94, .69, .24), (1, .86, .46), (1, .96, .77)):
+                Color(*c)
+                self._b.append(Rectangle())
         root.add_widget(self.bar)
-        self.tip = Label(text="", font_size=sp(13), color=MUTED, size_hint=(0.8, None), height=dp(22),
-                         pos_hint={"center_x": 0.5, "y": 0.1})
+        self.tip = Label(text="", color=(.93, .92, .88, 1), **out)
         root.add_widget(self.tip)
         self.add_widget(root)
-        self.frac = 0.0
+        self.frac = self.shown = 0.0
+        self.scene = None
+        self._ev = None
+        self.t = 0.0
+        self.txt = ""
+
+    # ------------------------------------------------------------ yerleşim
+    def _place(self, *a):
+        b = self.box
+        x, y, w, h = b.x, b.y, b.width, b.height
+        self._bg.pos, self._bg.size = b.pos, b.size
+        self.stage.pos, self.stage.size = b.pos, b.size
+        side = self.scene is not None and self.scene.side
+        cw = min(w * (.44 if side else .74), h * (.98 if side else 1.5))              # yazı sütununun eni
+        cx = x + (w * .03 + cw / 2 if side else w / 2)
+        lh = h * (.36 if side else .245)
+        self.logo.size = (min(cw, lh * 1152 / 496.0), lh)
+        self.logo.pos = (cx - self.logo.width / 2, y + (h * .53 if side else h * .985 - lh))
+        fs, ft, bh = min(h * .05, cw / 15.0), h * .037, h * .03
+        tip = self.tip
+        tip.font_size = ft
+        lines = 2 if side else 1
+        top = y + (h * .5 if side else h * .2)
+        self.lbl.font_size = fs
+        self.lbl.size = self.lbl.text_size = (cw, fs * 1.35)
+        self.lbl.pos = (cx - cw / 2, top - fs * 1.35)
+        self.bar.size = (cw * .9, bh)
+        self.bar.pos = (cx - cw * .45, self.lbl.y - bh - h * .008)
+        tip.size = tip.text_size = (cw, ft * 1.3 * lines)
+        tip.pos = (cx - cw / 2, self.bar.y - tip.height - h * .012)
+        p = h * .014
+        self.plate.pos = self._pl.pos = (cx - cw / 2 - p, tip.y - p)
+        self.plate.size = self._pl.size = (cw + 2 * p, top - tip.y + 2 * p)
+        self._pl.radius = [h * .022]
+        self._lay()
 
     def _lay(self, *a):
-        b = self.bar
-        self._b0.pos, self._b0.size = (b.x - dp(2), b.y - dp(2)), (b.width + dp(4), b.height + dp(4))
-        self._b1.pos, self._b1.size = b.pos, b.size
-        self._b2.pos, self._b2.size = (b.x + dp(2), b.y + dp(2)), ((b.width - dp(4)) * self.frac, b.height - dp(4))
+        b, q = self.bar, self._b
+        u = max(1.0, round(self.box.height / 240.0))
+        x, y, w, h = round(b.x), round(b.y), round(b.width), round(b.height)
+        q[0].pos, q[0].size = (x - 2 * u, y - 2 * u), (w + 4 * u, h + 4 * u)
+        q[1].pos, q[1].size = (x - u, y - u), (w + 2 * u, h + 2 * u)
+        q[2].pos, q[2].size = (x, y), (w, h)
+        f = round(w * self.shown)
+        q[3].pos, q[3].size = (x, y), (f, h)
+        q[4].pos, q[4].size = (x, y + round(h * .6)), (f, h - round(h * .6))
+        gw = h * 1.3
+        gx = x + (self.t * w * .45) % (w + 3 * gw) - gw
+        x0, x1 = max(x, gx), min(x + f, gx + gw)
+        q[5].pos, q[5].size = (x0, y), (max(0, x1 - x0), h)
 
+    # ------------------------------------------------------------ sahne
+    def _open(self):
+        self._close()
+        try:
+            from ui import v1044_load as V
+            self.scene = V.BY[V.current(self.app.settings)]()
+            self.stage.canvas.add(self.scene.g)
+        except Exception:                                    # sahne açılamazsa düz arka planla sürer
+            import traceback
+            self.app.log_crash(traceback.format_exc())
+            self.scene = None
+        self._place()
+
+    def _close(self):
+        self.stage.canvas.clear()
+        self.scene = None
+
+    def on_leave(self, *a):
+        if self._ev is not None:
+            self._ev.cancel()
+            self._ev = None
+        self._close()
+
+    def _frame(self, dt):
+        self.t += min(dt, .1)
+        d = self.frac - self.shown
+        self.shown = self.frac if abs(d) < .002 else self.shown + d * min(1.0, dt * (9 if self.frac < 1 else 22))
+        s = "%s  %%%d" % (self.txt, round(self.shown * 100))
+        if self.lbl.text != s:
+            self.lbl.text = s
+        self._lay()
+        if self.scene is not None:
+            try:
+                b = self.box
+                self.scene.at(self.shown, self.t, b.x, b.y, b.width, b.height)
+                self.stage.canvas.ask_update()
+            except Exception:
+                import traceback
+                self.app.log_crash(traceback.format_exc())
+                self._close()
+                self._place()
+
+    # ------------------------------------------------------------ iş
     def run(self, gen, done, fail=None):
         import random
+        import threading
+        from game import world as GW
         self.tip.text = random.choice(TIPS)
-        self.frac = 0
-        self._lay()
+        self.frac = self.shown = 0.0
+        self.t, self.txt = 0.0, "Yükleniyor…"
+        self._open()
+        self._frame(0)
         self.app.sm.current = "loading"
+        st = {"job": None, "end": None, "val": None, "exc": None, "f": .035}
+        est = self.app.settings.get("load_t") or {}
+
+        def start(f0, text, fn, f1):
+            job = st["job"] = {"n": 0, "t": _t.time(), "f0": f0, "f1": f1, "text": text, "ok": False, "res": None, "exc": None}
+
+            def say():
+                job["n"] += 1
+
+            def work():
+                GW.ON_CHUNK[0] = say
+                try:
+                    job["res"] = fn()
+                except BaseException as e:
+                    job["exc"] = e
+                finally:
+                    GW.ON_CHUNK[0] = None
+                    job["ok"] = True
+            threading.Thread(target=work, name="wildera-yukleme", daemon=True).start()
+
+        def advance():
+            """gen'in kısa adımlarını ilerletir; uzun işte ya da süre dolunca durur."""
+            t0 = _t.time()
+            while _t.time() - t0 < 0.03:
+                e, v = st["exc"], st["val"]
+                st["exc"] = st["val"] = None
+                q = gen.throw(e) if e is not None else gen.send(v)
+                self.frac, self.txt = max(self.frac, min(1.0, q[0])), q[1]
+                if len(q) > 2:
+                    start(q[0], q[1], q[2], q[3])
+                    return
 
         def step(dt):
             try:
-                t0 = _t.time()
-                while _t.time() - t0 < 0.03:
-                    frac, text = next(gen)
-                    self.frac = max(0.0, min(1.0, frac))
-                    self.lbl.text = text
-                self._lay()
-                Clock.schedule_once(step, 0)
+                job = st["job"]
+                if job is not None and job["ok"]:
+                    st["job"] = None
+                    st["val"], st["exc"] = job["res"], job["exc"]
+                    k = "%s" % job["text"]
+                    if job["exc"] is None:
+                        est[k] = round(.5 * est.get(k, _t.time() - job["t"]) + .5 * (_t.time() - job["t"]), 2)
+                    self.frac = max(self.frac, job["f1"])
+                elif job is not None:                        # yüklenen bölge sayısı; bölge üretmeyen işte geçen süre
+                    T = max(.4, est.get(job["text"], 3.0))
+                    f = max(min(1.0, job["n"] / 25.0), 1 - 2.718 ** (-1.6 * (_t.time() - job["t"]) / T))
+                    self.frac = max(self.frac, job["f0"] + (job["f1"] - job["f0"]) * min(.96, f))
+                if st["job"] is None and st["end"] is None:
+                    advance()
             except StopIteration as e:
-                val = e.value
-                self.frac = 1
-                self._lay()
-                Clock.schedule_once(lambda dt: done(val), 0.05)
+                st["end"], st["val"] = _t.time(), e.value
+                self.frac = 1.0
             except Exception as e:     # yükleme hatası oyunu kapatmasın
                 import traceback
                 err = e
                 self.app.log_crash(traceback.format_exc())
-                self.lbl.text = "Yüklenemedi: %s" % err
+                self._ev = None
+                self.txt = "Yüklenemedi: %s" % err
+                self.lbl.text = self.txt
                 if fail:
                     Clock.schedule_once(lambda dt: fail(err), 2.5)
-        Clock.schedule_once(step, 0.05)
+                return False
+            self._frame(dt)
+            if st["end"] is not None and (self.shown > .995 or _t.time() - st["end"] > .15):
+                self.shown = 1.0
+                self._frame(0)
+                if self.app.settings.get("load_t") != est:
+                    self.app.set_setting("load_t", dict(est))
+                self._ev = None
+                val = st["val"]
+                Clock.schedule_once(lambda dt: done(val), 0)
+                return False
+        if self._ev is not None:
+            self._ev.cancel()
+        self._ev = Clock.schedule_interval(step, 1 / 25.0)
 
 
 # ---------------------------------------------------------------------- ayarlar (menü ve oyunda aynı)
@@ -1286,6 +1432,8 @@ class OptionsPanel(SidePanel):
             picker(self, add)
             from ui import v1044_icon                         # 1.0.0.4.4 uygulama simgesi
             v1044_icon.picker(self, add)
+            from ui.v1044_load import picker as load_picker   # 1.0.0.4.4 yükleme ekranı
+            load_picker(self, add)
         elif key == "kbm":
             self._keybinds(add)
         else:

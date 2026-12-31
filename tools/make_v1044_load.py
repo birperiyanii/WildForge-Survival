@@ -1,12 +1,13 @@
-"""1.0.0.4.4 hareketli yükleme ekranı örnekleri (kullanıcı 2026-12-31 01:06: "yükleme ekranınıda yenileyelim"). Dört özgün fikir;
-her kare f(p, t): p = gerçek ilerleme (0-1), t = saniye. python tools/make_v1044_load.py <çıktı> kare|gif"""
+"""1.0.0.4.4 hareketli yükleme ekranları (kullanıcı 2026-12-31: "Dördü de olsun", "1 olan sabit olsun", "Ekstra 6 tane daha
+eklensin değiştirilebilir"). Çizimleri assets/yukleme/<id>/ altına yazar; hareketi ui/v1044_load.py oynatır.
+python tools/make_v1044_load.py [id ...]"""
 import json
 import math
 import os
 import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import numpy as np                                                          # noqa: E402
-from PIL import Image, ImageDraw, ImageFont, ImageFilter                    # noqa: E402
+from PIL import Image, ImageDraw, ImageFilter                    # noqa: E402
 import menu44_lib as M                                                      # noqa: E402
 ROOT = M.ROOT
 W, H = 468, 216
@@ -60,7 +61,7 @@ def halo(o, x, y, r, col, al):
     return Image.fromarray(np.clip(a + v[..., None] * np.array(col, float), 0, 255).astype("uint8"))
 
 
-# ---------------------------------------------------------------- 1. yolculuk: karakter kampa yürür
+
 def _road():
     YY, XX = size(W, H)
     p = M.Pic()
@@ -86,43 +87,6 @@ def _tent():
     return m
 
 
-def yol(p, t):
-    d = os.path.join(ROOT, "assets", "menu", "gol")
-    j = memo("gol", lambda: json.load(open(os.path.join(d, "sahne.json"), encoding="utf-8")))
-    o = Image.new("RGBA", (W, H))
-    for L in j["layers"]:
-        im = memo("gol" + L["f"], lambda: Image.open(os.path.join(d, L["f"] + ".png")).convert("RGBA"))
-        x = -int(L["v"] * t * 1.6) % j["w"]
-        for q in (x, x - j["w"]):
-            if q < W:
-                o.paste(im, (q, H - L["y"] - L["h"]), im)
-    r = memo("road", _road)
-    o.paste(r, (0, 0), r)
-    x0, x1 = 62, 356
-    for i in range(9):                                                       # yol taşları geçtikçe yanar
-        x = x0 + (x1 - x0) * i / 8.0
-        on = p * 8 >= i - .02
-        q = ImageDraw.Draw(o)
-        y = 175 + 3 * math.sin(x / 60.0)
-        q.ellipse((x - 5, y - 3, x + 5, y + 3), fill=(62, 50, 60))
-        q.ellipse((x - 4, y - 2, x + 4, y + 1), fill=(255, 214, 104) if on else (134, 126, 138))
-    paste(o, memo("tent", _tent), 408, 162)
-    paste(o, "campfire_lit" if int(t * 5) % 2 else "campfire_lit2", 378, 165)
-    x = x0 + (x1 - x0) * p
-    y = 166 + 3 * math.sin(x / 60.0)
-    q = ImageDraw.Draw(o)
-    q.ellipse((x - 7, y - 3, x + 7, y + 2), fill=(134, 100, 76))
-    paste(o, "player_right_%d" % ((1, 0, 2, 0)[int(t * 7) % 4]), x, y)
-    paste(o, "wolf_%d" % (int(t * 6) % 2), x - 24, y + 2)
-    for i in range(3):
-        bx = (t * 14 + i * 170) % (W + 40) - 20
-        by = 78 + 14 * i + 3 * math.sin(t + i * 2)
-        up = int(t * 5 + i) % 2
-        q.line([(bx - 3, by - 2 * up), (bx, by), (bx + 3, by - 2 * up)], fill=(44, 52, 88))
-    return halo(o, 378, 156, 54 + 3 * math.sin(t * 9), (90, 50, 10), .8)
-
-
-# ---------------------------------------------------------------- 2. büyüyen ağaç
 def _hill():
     YY, XX = size(W, H)
     p = M.Pic()
@@ -173,40 +137,6 @@ def _tree(g):
     return p.image()
 
 
-def agac(p, t):
-    o = memo("hill", _hill).convert("RGBA")
-    a = np.asarray(o.convert("RGB"), float)
-    o = Image.fromarray(np.clip(a * (.80 + .2 * p) + np.array([18, -4, 14]) * (1 - p), 0, 255).astype("uint8")).convert("RGBA")
-    q = ImageDraw.Draw(o)
-    sx, sy = 90 + 130 * p, 104 - 74 * math.sin(p * 1.6)
-    n = 16
-    o = halo(o, sx, sy, 46, (70, 50, 10), 1).convert("RGBA")
-    q = ImageDraw.Draw(o)
-    q.ellipse((sx - 9, sy - 9, sx + 9, sy + 9), fill=(255, 226, 120))
-    q.ellipse((sx - 7, sy - 7, sx + 7, sy + 7), fill=(255, 246, 190))
-    for i, (cy, cw, v) in enumerate(((34, 44, 5), (62, 34, 8), (20, 30, 3.4))):
-        m = memo("cl%d" % i, lambda: _cloud(cw, i))
-        x = (i * 190 + 60 + t * v) % (W + 80) - 40
-        o.paste(m, (int(x) - 40, cy - 20), m)
-    k = int(round(p * n))
-    m = memo("tr%d" % k, lambda: _tree(k / float(n)))
-    o.paste(m, (330 - 100, 161 - 166), m)
-    q = ImageDraw.Draw(o)
-    if p > .3:
-        for i in range(10):                                                  # süzülen yapraklar
-            u = (t * .22 + i * .137) % 1
-            x = 330 + (i * 37 % 110 - 55) + 9 * math.sin(t * 1.7 + i) - u * 18
-            y = 60 + u * 112
-            q.rectangle((x, y, x + 2, y + 1), fill=((214, 240, 110), (128, 204, 92), (250, 180, 90))[i % 3])
-    if p > .5:
-        bx = 250 + 14 * math.sin(t * .7)
-        up = int(t * 6) % 2
-        q.line([(bx - 4, 50 - 3 * up), (bx, 51), (bx + 4, 50 - 3 * up)], fill=(60, 60, 92))
-    paste(o, "rabbit_%d" % (int(t * 3) % 2), 262 + 8 * math.sin(t * .5), 178)
-    paste(o, "player_right_0", 286, 173)
-    return o.convert("RGB")
-
-
 def _cloud(w, seed):
     size(80, 40)
     p = M.Pic()
@@ -214,10 +144,8 @@ def _cloud(w, seed):
     return p.image()
 
 
-# ---------------------------------------------------------------- 3. yerin altına iniş
 def _shaft():
     """468x900 dikey kesit."""
-    global _DEEP
     h = 900
     YY, XX = size(W, h)
     p = M.Pic()
@@ -280,53 +208,6 @@ def _shaft():
     return p.image().convert("RGB")
 
 
-def inis(p, t):
-    s = memo("shaft", _shaft)
-    y = 104 + (900 - 104 - 70) * p                                           # asansörün tabanı
-    cam = max(0, min(900 - H, y - 118))
-    o = s.crop((0, int(cam), W, int(cam) + H)).convert("RGBA")
-    ly = y - cam + .8 * math.sin(t * 5)
-    q = ImageDraw.Draw(o)
-    q.line([(317, max(-1, 74 - cam)), (317, ly - 30)], fill=(206, 170, 118))
-    q.line([(318, max(-1, 74 - cam)), (318, ly - 30)], fill=(128, 92, 70))
-    if cam < 80:
-        w = 317, 74 - cam
-        q.ellipse((w[0] - 6, w[1] - 6, w[0] + 6, w[1] + 6), fill=(76, 60, 70), outline=(40, 28, 40))
-        for i in range(3):
-            a = t * 4 + i * 2.09
-            q.line([w, (w[0] + 5 * math.cos(a), w[1] + 5 * math.sin(a))], fill=(196, 200, 214))
-    r = np.random.RandomState(8)
-    for i in range(60):                                                      # cevher parıltıları
-        x, yy, f = r.randint(4, W), r.randint(150, 890), r.rand() * 6
-        yy -= cam
-        if 0 < yy < H and not 284 < x < 350 and math.sin(t * 2.4 + f) > .9:
-            q.line([(x - 2, yy), (x + 2, yy)], fill=(255, 255, 255))
-            q.line([(x, yy - 2), (x, yy + 2)], fill=(255, 255, 255))
-    for i in range(4):
-        bx, by = 120 + 60 * math.sin(t * (.6 + .1 * i) + i * 2), 330 + 6 * math.sin(t * 3 + i) - cam
-        if -10 < by < H + 10:
-            paste(o, "bat_%d" % (int(t * 8 + i) % 2), bx, by)
-    dk = min(1, max(0, (cam - 60) / 160.0))
-    a = np.asarray(o.convert("RGB"), float)
-    yy, xx = np.mgrid[0:H, 0:W]
-    size(W, H)
-    v = 1 - M.steps(1 - np.hypot(xx - 317, (yy - ly + 14)) / (178 + 4 * math.sin(t * 7)), 9)
-    a = a * (1 - dk * .62 * v)[..., None]
-    a += (M.steps(1 - np.hypot(xx - 317, yy - ly + 20) / 80.0, 6) * dk)[..., None] * np.array([70, 44, 8])
-    o = Image.fromarray(np.clip(a, 0, 255).astype("uint8")).convert("RGBA")
-    q = ImageDraw.Draw(o)
-    q.rectangle((293, ly - 1, 341, ly + 4), fill=(112, 70, 52), outline=(56, 34, 44))
-    q.line([(294, ly), (340, ly)], fill=(214, 150, 94))
-    for x in (295, 338):
-        q.rectangle((x, ly - 30, x + 1, ly), fill=(134, 138, 158))
-    q.rectangle((293, ly - 33, 341, ly - 30), fill=(150, 96, 62), outline=(56, 34, 44))
-    paste(o, "player_down_0", 313, ly)
-    paste(o, "chest", 330, ly)
-    q.rectangle((320, ly - 28, 323, ly - 24), fill=(255, 236, 150), outline=(120, 80, 50))
-    return o.convert("RGB")
-
-
-# ---------------------------------------------------------------- 4. çizilen harita
 PT = [(118, 158), (140, 140), (134, 120), (160, 104), (190, 112), (206, 134), (232, 142), (254, 124), (250, 104), (278, 92), (306, 100), (322, 124), (346, 132)]
 
 
@@ -391,114 +272,711 @@ def _maps():
     return blank, im
 
 
-def _route():
-    o = []
-    for (a, b), (c, e) in zip(PT, PT[1:]):
-        n = max(1, int(math.hypot(c - a, e - b)))
-        o += [(a + (c - a) * i / float(n), b + (e - b) * i / float(n)) for i in range(n)]
-    return o + [PT[-1]]
+
+INK = (38, 26, 44)
+OUT = {}
 
 
-def harita(p, t):
-    o = memo("table", _table).copy()
-    bl, full = memo("maps", _maps)
-    R = memo("route", _route)
-    k = int(p * (len(R) - 1))
-    size(W, H)
-    x, y = R[k]
-    yy, xx = np.mgrid[0:H, 0:W]
-    front = 82 + (386 - 82 + 26) * p                                         # soldan sağa boyanır
-    m = (xx + (M.noise2(41, 14) - .5) * 34 + (M.noise2(42, 3) - .5) * 8) < front
-    o.paste(bl.convert("RGB"), (0, 0), bl)
-    a = np.asarray(full)[..., 3]
-    o.paste(full.convert("RGB"), (0, 0), Image.fromarray(((m & (a > 0)) * 255).astype("uint8")))
-    q = ImageDraw.Draw(o)
-    for i in range(0, k, 6):
-        q.rectangle((R[i][0] - 1, R[i][1] - 1, R[i][0] + 1, R[i][1] + 1), fill=(206, 58, 52))
-    a, b = PT[-1]
-    if p > .97:
-        for d in (-1, 0, 1):
-            q.line([(a - 5 + d, b - 5), (a + 5 + d, b + 5)], fill=(206, 40, 44))
-            q.line([(a + 5 + d, b - 5), (a - 5 + d, b + 5)], fill=(206, 40, 44))
-    cx, cy = 424, 124                                                        # pusula
-    q.ellipse((cx - 24, cy - 22, cx + 26, cy + 28), fill=(40, 24, 36))
-    q.ellipse((cx - 24, cy - 24, cx + 24, cy + 24), fill=(224, 164, 74), outline=(76, 44, 44))
-    q.ellipse((cx - 19, cy - 19, cx + 19, cy + 19), fill=(250, 240, 214), outline=(140, 92, 56))
+def P(w, h, *q):
+    return poly(w, h, lambda d, s: d.polygon(s(q), fill=255))
+
+
+def L(w, h, t, *q):
+    return poly(w, h, lambda d, s: d.line(s(q), fill=255, width=int(t * 4), joint="curve"))
+
+
+def E(cx, cy, rx, ry=None):
+    return np.hypot((M.XX - cx) / float(rx), (M.YY - cy) / float(ry or rx)) < 1
+
+
+def fill(p, m, cols, k=(.35, .65), o=INK, r=1, seed=3, n=.35, st=5):
+    if not m.any():
+        return m
+    if o:
+        p.put(grow(m, r), o)
+    y, x = np.nonzero(m)
+    v = (M.XX - x.min()) / float(x.max() - x.min() + 1) * k[0] + (M.YY - y.min()) / float(y.max() - y.min() + 1) * k[1] + (M.noise2(seed, st) - .5) * n
+    p.put(m, M.ramp(v, cols))
+    return m
+
+
+def yaz(sid, ad, im):
+    """RGB resimler 160 renge indirilir (dosya küçülsün), saydamlar olduğu gibi."""
+    d = os.path.join(ROOT, "assets", "yukleme", sid)
+    os.makedirs(d, exist_ok=True)
+    if im.mode == "RGBA" and im.getextrema()[3][0] == 255:
+        im = im.convert("RGB")
+    if im.mode == "RGB":
+        im = im.quantize(160, dither=0)
+    im.save(os.path.join(d, ad + ".png"), optimize=True)
+
+
+def serit(fs):
+    """Kareleri yan yana tek resimde toplar."""
+    o = Image.new("RGBA", (fs[0].width * len(fs), fs[0].height))
+    for i, m in enumerate(fs):
+        o.paste(m, (i * m.width, 0))
+    return o
+
+
+def kopya(sid, **ad):
+    for k, v in ad.items():
+        yaz(sid, k, M.spr(v))
+
+
+def isik(o, x, y, r, taban, tavan):
+    """Resme pişirilmiş ışık: uzakta taban, ortada tavan parlaklık."""
+    a = np.asarray(o.convert("RGB"), float)
+    yy, xx = np.mgrid[0:o.height, 0:o.width]
+    size(o.width, o.height)
+    v = M.steps(1 - np.hypot(xx - x, yy - y) / r, 10)
+    return Image.fromarray(np.clip(a * (taban + (tavan - taban) * v)[..., None] + (v ** 3)[..., None] * np.array([46, 24, 0]), 0, 255).astype("uint8"))
+
+
+# ---------------------------------------------------------------- 1-4: onaylanan dört sahne
+def yol():
+    yaz("yol", "yol", _road())
+    yaz("yol", "cadir", _tent())
+    for i, c in enumerate(((134, 126, 138), (255, 214, 104))):
+        m = Image.new("RGBA", (11, 7))
+        q = ImageDraw.Draw(m)
+        q.ellipse((0, 0, 10, 6), fill=(62, 50, 60))
+        q.ellipse((1, 1, 9, 4), fill=c)
+        yaz("yol", "tas%d" % i, m)
+    kopya("yol", ates0="campfire_lit", ates1="campfire_lit2", kurt0="wolf_0", kurt1="wolf_1")
+
+
+def agac():
+    yaz("agac", "tepe", _hill())
+    fs = [_tree(k / 16.0) for k in range(17)]
+    b = [f.getbbox() for f in fs]
+    x0, y0, x1, y1 = min(q[0] for q in b), min(q[1] for q in b), max(q[2] for q in b), 170
+    print("agac kare", x1 - x0, y1 - y0, "kok", 100 - x0, 166 - y0)
+    yaz("agac", "agac", serit([f.crop((x0, y0, x1, y1)) for f in fs]))
+    for i, w in enumerate((44, 34, 30)):
+        yaz("agac", "bulut%d" % i, _cloud(w, i))
+    kopya("agac", tavsan0="rabbit_0", tavsan1="rabbit_1")
+
+
+def inis():
+    yaz("inis", "kuyu", _shaft())
+    w, h = 960, 440                                                          # fenerin dışındaki karanlık
+    yy, xx = np.mgrid[0:h, 0:w]
+    size(w, h)
+    v = 1 - M.steps(1 - np.hypot(xx - w / 2, yy - h / 2) / 178.0, 9)
+    a = np.zeros((h, w, 4), "uint8")
+    a[..., :3] = (10, 6, 24)
+    a[..., 3] = (v * 158).astype("uint8")
+    yaz("inis", "karanlik", Image.fromarray(a))
+    m = Image.new("RGBA", (52, 40))
+    q = ImageDraw.Draw(m)
+    q.rectangle((2, 33, 50, 38), fill=(112, 70, 52), outline=(56, 34, 44))
+    q.line([(3, 34), (49, 34)], fill=(214, 150, 94))
+    for x in (4, 47):
+        q.rectangle((x, 4, x + 1, 33), fill=(134, 138, 158))
+    q.rectangle((2, 1, 50, 4), fill=(150, 96, 62), outline=(56, 34, 44))
+    q.rectangle((29, 6, 32, 10), fill=(255, 236, 150), outline=(120, 80, 50))
+    yaz("inis", "asansor", m)
+    kopya("inis", sandik="chest", yarasa0="bat_0", yarasa1="bat_1")
+
+
+def harita():
+    t = _table()
+    bl, full = _maps()
+    t.paste(bl.convert("RGB"), (0, 0), bl)
+    yaz("harita", "masa", isik(t, 42, 116, 366, .5, 1.12))
+    f = Image.new("RGBA", full.size)
+    f.paste(isik(full.convert("RGB"), 42, 116, 366, .5, 1.12), (0, 0), Image.fromarray(((np.asarray(full)[..., 3] > 200) * 255).astype("uint8")))
+    yaz("harita", "harita", f.crop((76, 56, 396, 190)))
+    m = Image.new("RGBA", (54, 56))
+    q = ImageDraw.Draw(m)
+    q.ellipse((1, 3, 51, 53), fill=(40, 24, 36))
+    q.ellipse((1, 1, 49, 49), fill=(206, 148, 70), outline=(76, 44, 44))
+    q.ellipse((6, 6, 44, 44), fill=(236, 224, 196), outline=(140, 92, 56))
     for i in range(8):
         z = i * math.pi / 4
-        q.line([(cx + 15 * math.cos(z), cy + 15 * math.sin(z)), (cx + 18 * math.cos(z), cy + 18 * math.sin(z))], fill=(140, 92, 56))
-    z = math.atan2(PT[min(len(PT) - 1, 1 + int(p * 11.9))][1] - y, PT[min(len(PT) - 1, 1 + int(p * 11.9))][0] - x) + .18 * math.sin(t * 5)
-    ux, uy = math.cos(z), math.sin(z)
-    q.polygon([(cx + 14 * ux, cy + 14 * uy), (cx - 4 * uy, cy + 4 * ux), (cx + 4 * uy, cy - 4 * ux)], fill=(216, 60, 56))
-    q.polygon([(cx - 14 * ux, cy - 14 * uy), (cx - 4 * uy, cy + 4 * ux), (cx + 4 * uy, cy - 4 * ux)], fill=(70, 84, 124))
-    q.ellipse((cx - 2, cy - 2, cx + 2, cy + 2), fill=(255, 226, 140))
-    kx, ky = 42, 150                                                         # mum
-    q.ellipse((kx - 17, ky + 3, kx + 17, ky + 13), fill=(214, 152, 72), outline=(76, 44, 44))
-    q.rectangle((kx - 6, ky - 26, kx + 6, ky + 7), fill=(250, 238, 208), outline=(130, 96, 80))
-    q.rectangle((kx + 2, ky - 25, kx + 5, ky + 6), fill=(222, 200, 168))
-    f = math.sin(t * 9) + .6 * math.sin(t * 15)
-    q.polygon([(kx - 4, ky - 29), (kx + f, ky - 43 - f), (kx + 4, ky - 29), (kx, ky - 26)], fill=(255, 150, 54))
-    q.polygon([(kx - 2, ky - 29), (kx + f * .5, ky - 37), (kx + 2, ky - 29), (kx, ky - 27)], fill=(255, 238, 150))
-    j = 1.2 * math.sin(t * 13)                                               # tüy kalem
-    fx, fy = x + j, y + j * .6
-    q.line([(fx, fy), (fx + 9, fy - 13)], fill=(60, 40, 50), width=2)
-    q.polygon([(fx + 7, fy - 9), (fx + 11, fy - 22), (fx + 28, fy - 44), (fx + 30, fy - 30), (fx + 20, fy - 14)], fill=(238, 244, 252), outline=(84, 92, 130))
-    q.line([(fx + 8, fy - 11), (fx + 27, fy - 40)], fill=(150, 166, 204))
-    a = np.asarray(o, float)
-    v = M.steps(1 - np.hypot(xx - kx, (yy - ky + 34)) / (360 + 6 * f), 10)
-    a = a * (.5 + .62 * v)[..., None] + (v ** 3)[..., None] * np.array([46, 24, 0])
-    return Image.fromarray(np.clip(a, 0, 255).astype("uint8"))
+        q.line([(25 + 15 * math.cos(z), 25 + 15 * math.sin(z)), (25 + 18 * math.cos(z), 25 + 18 * math.sin(z))], fill=(140, 92, 56))
+    yaz("harita", "pusula", m)
+    size(32, 12)
+    p = M.Pic()
+    fill(p, P(32, 12, (31, 6), (16, 1), (16, 11)), [(255, 120, 100), (216, 60, 56)])
+    fill(p, P(32, 12, (1, 6), (16, 1), (16, 11)), [(110, 130, 176), (70, 84, 124)])
+    p.put(E(16, 6, 2.4), (255, 226, 140))
+    yaz("harita", "ibre", p.image())
+    m = Image.new("RGBA", (38, 42))
+    q = ImageDraw.Draw(m)
+    q.ellipse((1, 30, 36, 41), fill=(214, 152, 72), outline=(76, 44, 44))
+    q.rectangle((13, 3, 25, 36), fill=(250, 238, 208), outline=(130, 96, 80))
+    q.rectangle((21, 4, 24, 35), fill=(222, 200, 168))
+    yaz("harita", "mum", m)
+    fs = []
+    for f in (-1.4, 0, 1.4, .4):
+        size(12, 20)
+        p = M.Pic()
+        p.put(P(12, 20, (2, 15), (6 + f, 1 + abs(f)), (10, 15), (6, 19)), (255, 150, 54))
+        p.put(P(12, 20, (4, 16), (6 + f * .6, 7), (8, 16), (6, 19)), (255, 240, 160))
+        fs.append(p.image())
+    yaz("harita", "alev", serit(fs))
+    size(36, 48)
+    p = M.Pic()
+    p.put(L(36, 48, 2, (1, 46), (11, 32)), (60, 40, 50))
+    fill(p, P(36, 48, (8, 37), (12, 25), (28, 2), (32, 16), (21, 32)), [(255, 255, 255), (232, 240, 252), (196, 208, 232)], o=(84, 92, 130))
+    p.put(L(36, 48, 1, (9, 36), (28, 8)), (150, 166, 204))
+    yaz("harita", "tuy", p.image())
 
 
-# ---------------------------------------------------------------- yazı, çubuk ve logo (gerçek ekran çözünürlüğünde)
-ALL = (("Yolculuk", yol, "orta"), ("Büyüyen ağaç", agac, "sol"), ("Yerin altına iniş", inis, "sol"), ("Çizilen harita", harita, "orta"))
-MSG = ("Arazi hazırlanıyor…", "Ağaçlar dikiliyor…", "Canlılar yerleşiyor…", "Dünya hazır!")
+# ---------------------------------------------------------------- 5. denizaltı dalışı
+def denizalti():
+    h = 900
+    YY, XX = size(W, h)
+    p = M.Pic()
+    n = M.noise2(4, 26, 12) * .6 + M.noise2(5, 7) * .4
+    p.put(YY >= 0, M.ramp(YY / 900.0 + (n - .5) * .05, [(126, 226, 226), (72, 190, 214), (44, 146, 196), (30, 104, 168), (26, 74, 136), (22, 50, 104), (18, 34, 78), (14, 22, 56), (10, 14, 38)]))
+    for x, w, a in ((60, 30, .3), (170, 44, .26), (300, 34, .3), (410, 50, .22)):
+        k = np.abs(XX - x + YY * .34) < w * (.35 + YY / 420.0)
+        f = np.clip(1 - YY / 300.0, 0, 1) * a
+        p.a = np.where(k[..., None], p.a * (1 - f[..., None]) + np.array((226, 255, 246)) * f[..., None], p.a)
+    WAL = [((96, 150, 150), (66, 118, 132), (46, 90, 114)), ((60, 92, 128), (44, 68, 106), (32, 50, 86)), ((40, 48, 84), (28, 34, 66), (20, 24, 50))]
+    r1, r2 = np.random.RandomState(7).rand(16), np.random.RandomState(8).rand(16)
+    yy = np.arange(h)
+    for j, (sd, base, amp) in enumerate(((0, 26, 46), (1, 26, 46))):
+        k = yy * 14 / float(h)
+        i = k.astype(int)
+        f = M._smooth(k - i)
+        q = (r1 if sd == 0 else r2)
+        ed = base + amp * (q[i] * (1 - f) + q[np.minimum(i + 1, 15)] * f) + (np.repeat(np.random.RandomState(sd).rand(h // 5 + 1), 5)[:h] - .5) * 9
+        m = XX < ed[:, None] if sd == 0 else XX > W - ed[:, None]
+        for z, c in enumerate(WAL):
+            b = m & (YY >= z * 300) & (YY < (z + 1) * 300 + 40)
+            p.put(b, M.ramp(np.abs(XX - (0 if sd == 0 else W)) / 80.0 * -.5 + .6 + (n - .5) * 1.1, c))
+        e = m & ~np.roll(m, 1, 0)
+        p.a[e] = np.minimum(255, p.a[e] * 1.35)
+        for y in range(40, h - 40, 46):                                      # yosun ve mercan çıkıntıları
+            x = ed[y] if sd == 0 else W - ed[y]
+            s_ = 1 if sd == 0 else -1
+            d = y / float(h)
+            c = [(250, 118, 128), (255, 190, 92), (190, 120, 232), (96, 220, 190)][(y // 46) % 4]
+            c = tuple(int(v * (1 - d * .55)) for v in c)
+            for b, (dx, r_) in enumerate(((2, 5.5), (7, 4.5), (11, 3.2), (5, 3.4))):       # yumrulu mercan
+                m2 = E(x + s_ * dx, y - (0, 4, 1, -5)[b], r_, r_ * .85)
+                p.put(grow(m2), tuple(v // 3 for v in c))
+            for b, (dx, r_) in enumerate(((2, 5.5), (7, 4.5), (11, 3.2), (5, 3.4))):
+                m2 = E(x + s_ * dx, y - (0, 4, 1, -5)[b], r_, r_ * .85)
+                p.put(m2, M.ramp((YY - y + 6) / 12.0 + (n - .5) * .8, [tuple(min(255, v + 50) for v in c), c, tuple(int(v * .65) for v in c)]))
+    # batık gemi (orta derinlik, solda)
+    HU = [(136, 104, 104), (98, 74, 86), (66, 50, 70)]
+    m = P(W, h, (62, 486), (150, 498), (142, 526), (84, 526))
+    fill(p, m, HU, o=(24, 24, 48))
+    for x in (84, 104, 124):
+        p.box(x, x + 5, 508, 512, (24, 28, 56))
+    fill(p, L(W, h, 3, (106, 492), (118, 444)), HU, o=(24, 24, 48))
+    p.put(P(W, h, (117, 450), (138, 470), (112, 478)), (112, 122, 146))
+    # dip: kum, bacalar, hazine, sütunlar
+    g = (872 - M.noise(9, 50) * 14).astype(int)
+    p.put(YY >= g[None, :], M.ramp((YY - 860) / 44.0 + (n - .5) * .7, [(112, 108, 140), (80, 78, 114), (54, 54, 88), (36, 36, 66)]))
+    for x, t in ((352, 52), (372, 38), (396, 60)):
+        fill(p, P(W, h, (x - 6, 880 - t), (x + 6, 880 - t), (x + 8, 880), (x - 8, 880)), [(150, 156, 184), (104, 110, 146), (70, 74, 112)], o=(20, 20, 44))
+        p.box(x - 8, x + 9, 877 - t, 881 - t, (170, 176, 202))
+    for x, t in ((120, 26), (136, 36), (154, 22)):
+        fill(p, P(W, h, (x - 3, 880 - t), (x + 3, 880 - t), (x + 9, 882), (x - 9, 882)), [(100, 66, 82), (70, 46, 70), (46, 32, 56)], o=(20, 16, 40))
+        p.box(x - 2, x + 3, 880 - t, 882 - t, (255, 160, 70))
+    r = np.random.RandomState(5)
+    for _ in range(80):                                                      # derinde ışıyan noktalar
+        x, y = r.randint(20, W - 20), r.randint(520, 880)
+        p.px(x, y, [(120, 246, 236), (190, 150, 255), (140, 255, 170)][r.randint(3)], .8)
+    yaz("denizalti", "deniz", p.image())
+    d = os.path.join(ROOT, "assets", "menu", "deniz")
+    for a, b in (("denizalti0", "alti0"), ("denizalti1", "alti1"), ("sari0", "sari0"), ("sari1", "sari1"), ("mavi0", "mavi0"), ("mavi1", "mavi1")):
+        yaz("denizalti", b, Image.open(os.path.join(d, a + ".png")).convert("RGBA"))
+    for f in range(2):
+        w, h = 58, 30                                                        # köpekbalığı (sola bakar)
+        size(w, h)
+        p = M.Pic()
+        t = 3 if f else -3
+        m = P(w, h, (2, 15), (14, 8), (30, 7), (46, 13), (56, 4 + t), (52, 15), (56, 25 + t), (46, 17), (30, 22), (12, 21)) | P(w, h, (24, 8), (32, 0), (34, 9)) | P(w, h, (22, 20), (32, 29), (31, 19))
+        fill(p, m, [(150, 176, 206), (104, 132, 172), (70, 94, 136)], o=(26, 34, 66), k=(.1, .7))
+        p.put(m & (M.YY > 17) & (M.XX < 40) & (M.YY < 22), (222, 232, 242))
+        p.box(9, 11, 12, 14, (20, 24, 44))
+        yaz("denizalti", "kopek%d" % f, p.image())
+        w, h = 34, 28                                                        # fener balığı
+        size(w, h)
+        p = M.Pic()
+        m = E(16, 17, 12, 9) | P(w, h, (25, 16), (33, 8 + t), (31, 17), (33, 26 + t))
+        fill(p, m, [(126, 86, 128), (88, 58, 104), (56, 38, 78)], o=(20, 14, 40))
+        p.put(P(w, h, (3, 18), (15, 19), (6, 25)), (24, 14, 36))
+        for x in (5, 8, 11):
+            p.put(P(w, h, (x, 18), (x + 2, 18), (x + 1, 22)), (240, 246, 236))
+        p.put(E(10, 13, 2.6), (246, 250, 214))
+        p.box(9, 11, 12, 14, (20, 14, 40))
+        p.put(L(w, h, 1, (14, 9), (9, 2), (4, 3)), (126, 86, 128))
+        p.put(E(3, 5, 2.6), (190, 255, 220))
+        yaz("denizalti", "fener%d" % f, p.image())
+        w, h = 22, 30                                                        # denizanası
+        size(w, h)
+        p = M.Pic()
+        q = 1.0 + .1 * f
+        for i in range(5):
+            x = 4 + i * 3.5
+            p.put(L(w, h, 1, (x, 11), (x + (1 if f else -1), 18), (x - (1 if f else -1), 24), (x, 29 - (i % 2) * 4)), (190, 130, 240))
+        p.put(E(11, 11, 10 / q, 9 * q) & (M.YY < 12), (150, 96, 220))
+        p.put(E(11, 11, 8.6 / q, 7.6 * q) & (M.YY < 11), (214, 164, 255))
+        p.put(E(8, 7, 2.4, 1.6), (255, 240, 255))
+        yaz("denizalti", "ana%d" % f, p.image())
 
 
-def font(n, sz):
-    return memo("f%s%d" % (n, sz), lambda: ImageFont.truetype(os.path.join(ROOT, "assets", "fonts", n + ".ttf"), sz))
+# ---------------------------------------------------------------- 6. taş taş kurulan ev
+def ev():
+    YY, XX = size(W, H)
+    p = M.Pic()
+    p.put(YY >= 0, M.ramp(YY / 150.0, [(92, 170, 230), (140, 204, 240), (194, 230, 240), (246, 238, 204)]))
+    for x, y, w in ((60, 40, 60), (236, 30, 46), (420, 46, 64)):
+        M.cloud(p, x, y, w, ((255, 255, 255), (240, 248, 252), (202, 224, 238)), x)
+    M.mountain(p, 14, 158, 54, 120, ((146, 182, 204), (118, 158, 190), (98, 136, 174)), None)
+    M.forest(p, 17, 166, 14, 100, 90, 18, 40, ((102, 182, 120), (58, 142, 100), (36, 108, 90), (84, 60, 56)))
+    h = (174 - M.noise(5, 70) * 4).astype(int)
+    M.grass(p, h, [(206, 232, 114), (142, 200, 90), (84, 160, 84), (50, 118, 82), (34, 88, 78)], 12, 380, 4)
+    p.put(E(338, 186, 84, 11), M.ramp(M.noise2(4, 5, 3), [(214, 170, 116), (192, 146, 98), (164, 118, 82)]))
+    for x, y in ((246, 188), (254, 191), (250, 182), (430, 186)):             # taş yığını
+        fill(p, E(x, y, 6, 4.4), [(206, 210, 224), (160, 166, 188), (116, 120, 148)], o=(56, 52, 76))
+    for i in range(4):                                                       # keresteler
+        fill(p, P(W, H, (408, 184 - i * 3), (446, 180 - i * 3), (446, 183 - i * 3), (408, 187 - i * 3)), [(226, 160, 100), (182, 116, 72)], o=(74, 42, 44))
+    yaz("ev", "arsa", p.image())
+    w, h = 148, 132
+    YY, XX = size(w, h)
+    o = np.full((h, w), 9.0)                                                 # her pikselin yerine konduğu an
+    c = np.zeros((h, w, 3))
+    ST = [(216, 212, 220), (180, 178, 196), (142, 140, 166), (108, 104, 134)]
+    x0, x1, y0, y1 = 24, 124, 72, 126
+    rs = np.random.RandomState(4)
+    def koy(m, col, t):
+        c[m] = col if np.ndim(col) == 1 else col[m]
+        o[m] = t
+    n = M.noise2(3, 4)
+    kap = (XX >= 62) & (XX < 82) & (YY >= 92) & (YY < y1)
+    pen = ((np.abs(XX - 43) < 9) | (np.abs(XX - 105) < 9)) & (YY >= 88) & (YY < 106)
+    rows = 9
+    for j in range(rows):                                                    # duvar taşları
+        b = y1 - (j + 1) * 6
+        x = x0 - (j % 2) * 5
+        i = 0
+        while x < x1:
+            q = int(rs.randint(9, 14))
+            m = (XX >= max(x, x0)) & (XX < min(x + q, x1)) & (YY >= b) & (YY < b + 6) & ~kap & ~pen
+            t = .02 + .46 * (j + (x - x0) / 100.0) / rows
+            koy(m, M.ramp((YY - b) / 7.0 * .6 + rs.rand() * .5 + (n - .5) * .3, ST), t)
+            koy(m & ((XX == x) | (YY == b + 5)), np.array((92, 86, 114)), t)
+            x += q
+            i += 1
+    gb = P(w, h, (74, 34), (124, 72), (24, 72))
+    WD = [(226, 164, 104), (190, 124, 76), (148, 90, 62)]
+    k = (XX // 8)
+    koy(gb, M.ramp((XX % 8) / 9.0 + (n - .5) * .4, WD), 0)
+    for i in range(16):
+        o[gb & (k == i)] = .50 + .012 * i
+    koy(gb & (XX % 8 == 0), np.array((104, 60, 52)), 0)
+    for i in range(16):
+        o[gb & (k == i)] = .50 + .012 * i
+    dr = kap
+    koy(dr, M.ramp((XX % 5) / 6.0 + (n - .5) * .3, [(182, 100, 72), (146, 74, 62), (108, 52, 54)]), .70)
+    koy(dr & ((XX < 64) | (XX > 79) | (YY < 94)), np.array((92, 54, 50)), .70)
+    koy(E(78, 110, 1.6), np.array((255, 220, 120)), .70)
+    for i, x in enumerate((43, 105)):
+        q = pen & (np.abs(XX - x) < 9)
+        koy(q, np.array((74, 104, 146)), .74 + i * .03)
+        koy(q & ((XX + YY) % 13 < 3), np.array((120, 158, 196)), .74 + i * .03)
+        koy(q & ((np.abs(XX - x) < 1) | (np.abs(YY - 97) < 1) | (np.abs(XX - x) > 7) | (YY < 90) | (YY > 103)), np.array((214, 150, 94)), .74 + i * .03)
+    ch = (XX >= 98) & (XX < 112) & (YY >= 26) & (YY < 64)
+    koy(ch, M.ramp((YY % 6) / 8.0 + ((XX + (YY // 6 % 2) * 4) % 8 < 1) * .5 + (n - .5) * .3, [(206, 116, 98), (170, 84, 80), (124, 58, 68)]), .94)
+    koy(ch & (YY < 30), np.array((226, 220, 226)), .94)
+    rf = P(w, h, (74, 20), (138, 70), (132, 80), (74, 36), (16, 80), (10, 70))
+    RT = [(244, 124, 98), (212, 82, 78), (166, 54, 68)]
+    dd = np.abs(XX - 74)
+    koy(rf, M.ramp(((dd + YY) % 7) / 8.0 + (n - .5) * .35, RT), .8)
+    for i in range(9):                                                       # çatı uçlardan ortaya
+        o[rf & (dd >= 64 - (i + 1) * 7.2) & (dd < 64 - i * 7.2 + 1)] = .80 + .015 * i
+    fs = []
+    for f in range(29):
+        p = M.Pic()
+        m = o <= f / 28.0 + 1e-6
+        if f:
+            p.put(grow(m) & ~m, (58, 36, 48))
+            p.put(m, c)
+        fs.append(p.image())
+    yaz("ev", "ev", serit(fs))
+    p = M.Pic()                                                              # yanan pencereler
+    q = pen & ~((np.abs(XX - 43) < 1) | (np.abs(XX - 105) < 1) | (np.abs(YY - 97) < 1) | (YY < 90) | (YY > 103) | ((np.abs(XX - 43) > 7) & (XX < 74)) | ((np.abs(XX - 105) > 7) & (XX > 74)))
+    p.put(q, M.ramp((YY - 88) / 20.0, [(255, 252, 206), (255, 226, 128), (250, 180, 84)]))
+    yaz("ev", "isik", p.image())
+    size(12, 9)
+    p = M.Pic()
+    fill(p, P(12, 9, (2, 2), (10, 1), (11, 7), (1, 7)), ST, o=(74, 66, 92))
+    yaz("ev", "tas", p.image())
+    kopya("ev", tavuk0="chicken_0", tavuk1="chicken_1")
 
 
-def screen(i, p, t, w=1560):
-    s = w / 1560.0
-    h = int(720 * s)
-    im = ALL[i][1](p, t).convert("RGB").resize((W * 5, H * 5), 0).resize((w, h), Image.BOX)
-    pos = ALL[i][2]
-    lw = int((470 if pos == "orta" else 560) * s)
-    lg = memo("lg%d" % lw, lambda: Image.open(os.path.join(ROOT, "assets", "branding", "logo.png")).convert("RGBA").resize((lw, lw * 496 // 1152), 1))
-    cx = w // 2 if pos == "orta" else int(400 * s)
-    im.paste(lg, (cx - lw // 2, int((8 if pos == "orta" else 150) * s)), lg)
-    d = ImageDraw.Draw(im)
-    y = int((652 if pos == "orta" else 470) * s)
-    bw = int((600 if pos == "orta" else 520) * s)
-    f, g = font("FiraSans-SemiBold", int(24 * s)), font("FiraSans-Regular", int(19 * s))
+# ---------------------------------------------------------------- 7. dört mevsim
+def mevsim():
+    PAL = (dict(sky=[(120, 196, 238), (168, 220, 244), (214, 238, 240), (252, 238, 224)], mt=((166, 196, 220), (136, 170, 204), (114, 148, 188)), sn=.45,
+                pn=((132, 206, 124), (82, 166, 102), (48, 126, 90), (92, 64, 58)), gr=[(214, 240, 126), (156, 214, 100), (98, 176, 92), (58, 134, 88), (40, 100, 82)],
+                lf=[(255, 232, 240), (255, 190, 214), (244, 142, 184), (206, 98, 154)], fl=((255, 120, 150), (255, 220, 110), (240, 240, 255)), rf=[(238, 124, 98), (206, 84, 78), (160, 56, 68)]),
+           dict(sky=[(56, 150, 230), (104, 188, 244), (164, 218, 248), (230, 244, 232)], mt=((130, 172, 190), (100, 146, 172), (78, 122, 156)), sn=0,
+                pn=((92, 184, 104), (50, 142, 88), (28, 104, 80), (84, 58, 54)), gr=[(190, 224, 92), (124, 192, 78), (66, 152, 78), (38, 112, 78), (26, 82, 74)],
+                lf=[(178, 232, 98), (104, 196, 84), (52, 152, 80), (28, 108, 78)], fl=((255, 236, 120), (255, 150, 70), (130, 150, 255)), rf=[(238, 124, 98), (206, 84, 78), (160, 56, 68)]),
+           dict(sky=[(126, 142, 196), (182, 172, 204), (238, 196, 176), (255, 222, 164)], mt=((184, 160, 180), (152, 130, 162), (124, 104, 142)), sn=.25,
+                pn=((176, 170, 88), (136, 128, 76), (96, 96, 74), (84, 58, 54)), gr=[(238, 206, 110), (212, 164, 84), (172, 122, 74), (126, 88, 70), (92, 66, 66)],
+                lf=[(255, 216, 98), (250, 156, 62), (218, 96, 52), (160, 58, 52)], fl=((236, 110, 50), (255, 180, 70), (190, 70, 50)), rf=[(238, 124, 98), (206, 84, 78), (160, 56, 68)]),
+           dict(sky=[(112, 134, 184), (156, 176, 212), (198, 212, 232), (232, 236, 244)], mt=((222, 232, 246), (190, 206, 232), (158, 178, 214)), sn=.9,
+                pn=((104, 160, 158), (66, 122, 136), (42, 90, 114), (70, 54, 62)), gr=[(255, 255, 255), (234, 243, 253), (206, 222, 243), (170, 192, 226), (140, 164, 206)],
+                lf=None, fl=(), rf=[(255, 255, 255), (228, 238, 252), (188, 206, 238)]))
+    for i, c in enumerate(PAL):
+        YY, XX = size(W, H)
+        p = M.Pic()
+        p.put(YY >= 0, M.ramp(YY / 130.0, c["sky"]))
+        for x, y, w in ((70, 34, 58), (330, 24, 66), (440, 50, 46)):
+            M.cloud(p, x, y, w, ((255, 255, 255), (244, 246, 252), (208, 216, 234)), x)
+        M.mountain(p, 22, 150, 74, 130, c["mt"], ((255, 255, 255), (222, 232, 248)) if c["sn"] else None, line=1 - c["sn"] if c["sn"] else .5)
+        M.forest(p, 25, 150, 12, 90, 80, 14, 30, c["pn"], ((252, 254, 255), (212, 226, 246)) if i == 3 else None)
+        lk = (YY >= 146) & (YY < 166)
+        p.put(lk, M.ramp((YY - 146) / 20.0 + (M.noise2(6, 30, 2) - .5) * .5, [(236, 246, 252), (206, 226, 244), (176, 204, 234)] if i == 3 else [M.A3(c["sky"][2]) * .95, M.A3(c["sky"][1]) * .85, M.A3(c["sky"][0]) * .75]))
+        h = (164 - M.noise(5, 80) * 6 - 5 * np.exp(-((M.XS - 110) / 50.0) ** 2)).astype(int)
+        M.grass(p, h, c["gr"], 31, 90 if i == 3 else 420, 0 if i == 3 else 4)
+        r = np.random.RandomState(8)
+        for _ in range(120 if c["fl"] else 0):
+            x, y = r.randint(0, W), r.randint(170, H)
+            q = c["fl"][r.randint(len(c["fl"]))]
+            p.px(x, y, q)
+            p.px(x + 1, y, q)
+            p.px(x, y - 1, q)
+        # büyük ağaç
+        BR = [(178, 122, 84), (134, 86, 66), (94, 58, 58)]
+        tr = P(W, H, (103, 106), (117, 106), (118, 146), (128, 170), (92, 170), (102, 146))
+        for a, b, t in (((108, 128), (80, 92), 6), ((112, 126), (140, 88), 6), ((110, 118), (110, 70), 6), ((88, 102), (66, 90), 3), ((132, 100), (156, 92), 3), ((110, 84), (94, 62), 3), ((111, 84), (128, 60), 3)):
+            tr |= L(W, H, t, a, b)
+        fill(p, tr, BR, o=(46, 32, 46))
+        if c["lf"]:
+            m = np.zeros((H, W), bool)
+            for x, y, q in ((110, 62, 28), (82, 76, 22), (138, 74, 22), (62, 92, 14), (158, 90, 14), (98, 88, 18), (124, 88, 18)):
+                m |= np.hypot(XX - x, YY - y) < q
+            hole = (M.noise2(40, 7) > .86) if i == 2 else np.zeros((H, W), bool)
+            m &= ~hole
+            p.put(grow(m, 1), tuple(int(v * .5) for v in c["lf"][-1]))
+            p.put(m, M.ramp((YY - 34) / 74.0 * .8 + (XX - 110) / 200.0 + (M.noise2(41, 6) - .5) * .7, c["lf"]))
+        else:
+            sn = np.roll(tr, -1, 0) & ~tr
+            for q in (0, -1):
+                p.put(np.roll(sn, q, 0) & (YY < 150), (255, 255, 255))
+        # kulübe
+        hx = 356
+        wl = P(W, H, (hx - 34, 132), (hx + 34, 132), (hx + 34, 172), (hx - 34, 172)) | P(W, H, (hx, 100), (hx + 34, 133), (hx - 34, 133))
+        fill(p, wl, [(230, 176, 118), (196, 136, 88), (152, 98, 70)], o=(62, 40, 48))
+        p.put(wl & (YY % 7 == 0), (128, 80, 62))
+        ch = (XX >= hx + 14) & (XX < hx + 24) & (YY >= 88) & (YY < 118)
+        fill(p, ch, [(196, 116, 104), (150, 80, 84)], o=(62, 40, 48))
+        fill(p, P(W, H, (hx, 90), (hx + 46, 134), (hx + 40, 141), (hx, 104), (hx - 40, 141), (hx - 46, 134)), c["rf"], o=(62, 40, 48))
+        fill(p, P(W, H, (hx - 7, 148), (hx + 7, 148), (hx + 7, 172), (hx - 7, 172)), [(160, 88, 70), (118, 60, 58)], o=(62, 40, 48))
+        for x in (hx - 22, hx + 22):
+            q = (np.abs(XX - x) < 7) & (YY >= 146) & (YY < 158)
+            p.put(grow(q), (92, 56, 52))
+            p.put(q, (255, 230, 140) if i >= 2 else (150, 206, 232))
+            p.put(q & ((XX == x) | (YY == 152)), (92, 56, 52))
+        for x in range(226, 306, 14):                                        # çit
+            p.box(x, x + 3, 158, 172, (196, 142, 94))
+            p.box(x + 2, x + 3, 158, 172, (128, 84, 66))
+            if i == 3:
+                p.box(x - 1, x + 4, 156, 158, (255, 255, 255))
+        p.box(222, 306, 162, 164, (176, 122, 82))
+        p.box(222, 306, 167, 169, (150, 100, 74))
+        if i == 3:                                                           # kardan adam
+            for y, q in ((158, 10), (144, 7.4), (133, 5.4)):
+                p.put(E(196, y, q + 1), (120, 144, 192))
+                p.put(E(196, y, q), M.ramp((YY - y + q) / (2.0 * q), [(255, 255, 255), (226, 236, 250)]))
+            p.put(P(W, H, (196, 133), (206, 135), (196, 136)), (250, 140, 60))
+            p.box(193, 195, 130, 132, (40, 34, 56))
+            p.box(198, 200, 130, 132, (40, 34, 56))
+            p.box(190, 203, 138, 141, (222, 70, 74))
+        elif i == 2:
+            for x in (188, 200, 212):
+                p.put(E(x, 165, 7, 5.4), (120, 56, 44))
+                p.put(E(x, 165, 6, 4.6), M.ramp((XX - x + 6) / 12.0, [(255, 178, 74), (242, 130, 50), (200, 88, 46)]))
+                p.box(x, x + 2, 163, 166, (96, 132, 66))
+        elif i == 1:
+            for x in (186, 198, 210):
+                for q in range(16):
+                    p.box(x, x + 1, 158 + q, 159 + q, (62, 140, 76))
+                p.put(E(x, 155, 5), (255, 206, 70))
+                p.put(E(x, 155, 2.2), (134, 82, 56))
+        else:
+            for x, q in ((186, (255, 108, 132)), (196, (255, 214, 96)), (206, (206, 130, 250)), (214, (255, 108, 132))):
+                p.box(x, x + 1, 162, 172, (72, 160, 84))
+                p.put(P(W, H, (x - 3, 156), (x, 159), (x + 3, 156), (x + 3, 163), (x - 3, 163)), q)
+        yaz("mevsim", "m%d" % i, p.image())
+    size(7, 7)
+    for i, (a, b) in enumerate((((255, 206, 226), (240, 150, 190)), ((255, 240, 160), (120, 170, 255)), ((250, 160, 62), (214, 84, 48)), ((255, 255, 255), (226, 238, 252)))):
+        p = M.Pic()
+        if i == 1:                                                           # kelebek
+            p.put(E(1.6, 2, 2) | E(5, 2, 2), b)
+            p.box(3, 4, 0, 6, (52, 44, 70))
+        elif i == 3:
+            p.put(E(3, 3, 2), a)
+        else:
+            p.put(P(7, 7, (0, 3), (3, 0), (6, 3), (3, 6)), a)
+            p.put(P(7, 7, (3, 3), (6, 3), (3, 6)), b)
+        yaz("mevsim", "p%d" % i, p.image())
 
-    def text(ty, tx, fo):
-        d.text((cx - d.textlength(tx, font=fo) / 2, ty), tx, font=fo, fill=(255, 250, 236), stroke_width=max(1, int(2 * s)), stroke_fill=(24, 20, 36))
-    text(y - 36 * s, "%s  %%%d" % (MSG[min(3, int(p * 3))], round(p * 100)), f)
-    x0, bh, e = cx - bw // 2, int(20 * s), max(1, int(3 * s))
-    d.rectangle((x0 - 2 * e, y - 2 * e, x0 + bw + 2 * e, y + bh + 2 * e), fill=(38, 26, 40))
-    d.rectangle((x0 - e, y - e, x0 + bw + e, y + bh + e), fill=(166, 112, 68))
-    d.rectangle((x0, y, x0 + bw, y + bh), fill=(58, 38, 46))
-    if p > 0:
-        x1 = x0 + int(bw * p)
-        d.rectangle((x0, y, x1, y + bh), fill=(240, 176, 62))
-        d.rectangle((x0, y, x1, y + bh * 2 // 5), fill=(255, 218, 116))
-        gx = x0 + int((t * 260 * s) % (bw + 80 * s) - 40 * s)
-        a, b = max(x0, gx), min(x1, gx + int(26 * s))
-        if b > a:
-            d.rectangle((a, y, b, y + bh), fill=(255, 244, 196))
-    text(y + bh + 14 * s, "İpucu: Ateşin yanında ısınırsın; gece soğuğuna dikkat et.", g)
-    return im
 
+# ---------------------------------------------------------------- 8. kervan
+def kervan():
+    YY, XX = size(W, H)
+    p = M.Pic()
+    p.put(YY >= 0, M.ramp(YY / 130.0, [(92, 176, 232), (150, 208, 236), (224, 228, 210), (255, 224, 164), (255, 204, 136)]))
+    M.mountain(p, 33, 140, 44, 150, ((226, 162, 132), (200, 130, 116), (172, 104, 104)), None)
+    for k, (sd, b, am, st, c) in enumerate(((35, 146, 26, 130, [(255, 220, 150), (244, 194, 122), (222, 162, 102)]), (38, 166, 22, 110, [(255, 228, 154), (246, 200, 120), (222, 166, 98), (190, 132, 86)]))):
+        h = b - am * M.noise(sd, st)
+        s_ = (np.roll(h, -3) - np.roll(h, 3))[None, :]
+        n = M.noise2(sd + 1, 18, 3)
+        m = YY >= h[None, :]
+        p.put(m, M.ramp((YY - h[None, :]) / 60.0 + (s_ > 0) * .3 + (n - .5) * .35, c))
+        p.put(m & (YY < h[None, :] + 1.5), (255, 242, 190))
+    p.put(YY >= 168 + 0 * XX, M.ramp((YY - 168) / 48.0 + (M.noise2(44, 22, 3) - .5) * .5, [(252, 212, 134), (238, 190, 112), (214, 158, 96), (178, 122, 84)]))
+    for x, q in ((30, 1), (206, .8), (262, .7)):                              # kaktüs
+        y = 172
+        m = L(W, H, 5 * q, (x, y), (x, y - 26 * q)) | L(W, H, 3.6 * q, (x, y - 12 * q), (x - 9 * q, y - 13 * q), (x - 9 * q, y - 21 * q)) | L(W, H, 3.6 * q, (x, y - 9 * q), (x + 9 * q, y - 10 * q), (x + 9 * q, y - 18 * q))
+        fill(p, m, [(150, 208, 110), (88, 164, 94), (50, 118, 84)], o=(34, 62, 60))
+    MU = [(255, 238, 200), (240, 206, 156), (208, 160, 118), (166, 116, 96)]
+    pen = np.zeros((H, W), bool)
+    for x, w, t, dm in ((352, 34, 34, 0), (424, 44, 40, 1), (388, 40, 58, 1), (456, 30, 30, 0)):  # köy
+        y = 172
+        b = (XX >= x - w / 2) & (XX < x + w / 2) & (YY >= y - t) & (YY < y)
+        if dm:
+            fill(p, E(x, y - t, w * .36, w * .36) & (YY < y - t + 1), [(150, 226, 218), (74, 178, 182), (40, 124, 146)], o=(62, 44, 60))
+            p.box(x - 1, x + 1, y - t - w * .36 - 6, y - t - w * .36, (255, 214, 110))
+        fill(p, b, MU, o=(74, 48, 56), k=(.6, .3))
+        for i in range(int(w // 8)):
+            p.box(x - w / 2 + i * 8 + 1, x - w / 2 + i * 8 + 5, y - t - 3, y - t, MU[1])
+        d = ((np.abs(XX - x) < 5) & (YY >= y - 13) & (YY < y)) | E(x, y - 13, 5)
+        p.put(d, (96, 58, 62))
+        pen |= d & (YY > y - 16)
+        for q in (-w * .3, w * .3):
+            e = (np.abs(XX - x - q) < 3) & (YY >= y - t + 9) & (YY < y - t + 17)
+            p.put(e, (96, 58, 62))
+            pen |= e
+    for x, y, q in ((330, 174, 1.1), (404, 176, .9), (444, 176, 1.2)):         # palmiyeler
+        for i in range(int(34 * q)):
+            p.box(x + math.sin(i / 14.0) * 5 - 1, x + math.sin(i / 14.0) * 5 + 2, y - i - 1, y - i, (150, 98, 68) if i % 4 else (108, 68, 58))
+        tx, ty = x + math.sin(34 * q / 14.0) * 5, y - 34 * q
+        m = np.zeros((H, W), bool)
+        for a in (-2.9, -2.3, -1.6, -.9, -.2, .4, 2.75 + .8):
+            m |= L(W, H, 3.4, (tx, ty), (tx + 9 * math.cos(a) * q, ty + 9 * math.sin(a) * q - 2), (tx + 17 * math.cos(a) * q, ty + 15 * math.sin(a) * q + 5))
+        fill(p, m, [(166, 224, 104), (92, 178, 88), (46, 128, 82)], o=(30, 66, 60))
+    p.put(E(302, 184, 32, 6), (176, 128, 86))
+    p.put(E(302, 183, 30, 5), M.ramp((YY - 178) / 10.0 + (M.noise2(50, 12, 2) - .5) * .5, [(150, 232, 232), (84, 192, 214), (46, 142, 186)]))
+    yaz("kervan", "col", p.image())
+    p = M.Pic()
+    p.put(pen, M.ramp((YY - 110) / 60.0, [(255, 246, 180), (255, 214, 110), (250, 170, 76)]))
+    im = p.image()
+    b = im.getbbox()
+    print("kervan isik", b)
+    yaz("kervan", "isik", im.crop(b))
+    d = os.path.join(ROOT, "assets", "menu", "col")
+    for k in ("deve0", "deve1", "akbaba0", "akbaba1"):
+        yaz("kervan", k, Image.open(os.path.join(d, k + ".png")).convert("RGBA"))
+
+
+# ---------------------------------------------------------------- 9. demirci ocağı
+def demirci():
+    YY, XX = size(W, H)
+    p = M.Pic()
+    n = M.noise2(3, 6) * .5 + M.noise2(4, 22, 10) * .5
+    row = YY // 14
+    bx = (XX + (row % 2) * 13) // 26
+    p.put(YY >= 0, M.ramp(((bx * 37 + row * 53) % 11) / 16.0 + (n - .5) * .6 + .1, [(112, 96, 116), (88, 74, 98), (66, 54, 80), (48, 38, 62)]))
+    mo = (YY % 14 == 0) | ((XX + (row % 2) * 13) % 26 == 0)
+    p.put(mo, (36, 28, 48))
+    p.put(np.roll(mo, 1, 0) & ~mo, (128, 110, 128))
+    for x in (6, 212, 456):                                                  # direkler
+        p.box(x, x + 12, 0, 180, (112, 70, 56))
+        p.box(x, x + 3, 0, 180, (160, 104, 72))
+        p.box(x + 10, x + 12, 0, 180, (72, 44, 46))
+    p.box(0, W, 10, 22, (122, 78, 58))
+    p.box(0, W, 10, 13, (172, 114, 76))
+    p.box(0, W, 20, 22, (72, 44, 46))
+    p.put(YY >= 178, M.ramp((YY - 178) / 40.0 + (n - .5) * .6, [(122, 92, 84), (92, 68, 72), (64, 48, 60)]))
+    p.box(0, W, 177, 179, (48, 34, 48))
+    fr = P(W, H, (376, 180), (380, 92), (396, 72), (440, 72), (456, 92), (460, 180))         # ocak
+    fill(p, fr, [(168, 142, 142), (128, 104, 116), (92, 72, 92)], o=(34, 24, 40), n=.6)
+    fill(p, P(W, H, (398, 72), (404, 22), (432, 22), (438, 72)), [(148, 124, 130), (108, 88, 104), (78, 62, 84)], o=(34, 24, 40))
+    ag = (E(418, 132, 28, 30) | ((np.abs(XX - 418) < 28) & (YY >= 132))) & (YY < 168)
+    p.put(grow(ag, 3) & ~ag, (196, 170, 160))
+    p.put(ag, M.ramp((YY - 102) / 66.0 + (n - .5) * .4, [(52, 20, 34), (130, 36, 36), (236, 96, 42), (255, 190, 80)]))
+    for i, x in enumerate((238, 252, 266)):                                  # duvarda aletler
+        p.box(x, x + 3, 52, 88 - i * 4, (166, 106, 70))
+    fill(p, P(W, H, (230, 46), (248, 46), (248, 56), (230, 56)), [(190, 198, 220), (128, 136, 168)], o=(34, 24, 40))
+    fill(p, P(W, H, (250, 44), (258, 48), (258, 58), (250, 60)), [(190, 198, 220), (128, 136, 168)], o=(34, 24, 40))
+    fill(p, E(267, 50, 6, 7) & ~E(267, 48, 3, 4), [(190, 198, 220), (128, 136, 168)], o=(34, 24, 40))
+    p.box(224, 284, 40, 44, (122, 78, 58))
+    fill(p, P(W, H, (232, 178), (236, 150), (268, 150), (272, 178)), [(196, 134, 84), (150, 94, 66), (108, 64, 56)], o=(34, 24, 40))        # su fıçısı
+    p.put(E(252, 151, 16, 4), (92, 176, 214))
+    p.box(233, 272, 160, 163, (108, 112, 140))
+    a = np.asarray(isik(p.image().convert("RGB"), 418, 138, 330, .42, 1.18))
+    p = M.Pic()
+    p.a[:], p.m[:] = a, 1
+    ST = [(214, 222, 240), (150, 160, 190), (100, 108, 144), (66, 70, 106)]
+    fill(p, P(W, H, (300, 196), (308, 178), (352, 178), (360, 196)), [(182, 118, 76), (134, 82, 62), (96, 56, 54)], o=INK, r=2)      # kütük + örs
+    fill(p, P(W, H, (264, 134), (288, 128), (380, 128), (380, 146), (352, 150), (346, 166), (356, 180), (304, 180), (314, 166), (308, 150), (290, 148)), ST, o=INK, r=2, k=(.2, .8), n=.2)
+    p.put((XX > 288) & (XX < 380) & (YY >= 128) & (YY < 130), (246, 250, 255))
+    yaz("demirci", "ocak", p.image())
+    fs = []
+    for f in range(12):
+        w, h = 128, 26
+        YY, XX = size(w, h)
+        p = M.Pic()
+        g = f / 11.0
+        ln, wd = 30 + 66 * min(1, g / .55), 9 - 4 * min(1, g / .55)
+        x0, cy = 34, 13
+        tp = 16 * max(0, min(1, (g - .2) / .4))
+        b = P(w, h, (x0, cy - wd), (x0 + ln - tp, cy - wd), (x0 + ln, cy + (0 if tp else wd)), (x0 + ln - tp, cy + wd), (x0, cy + wd)) if tp else P(w, h, (x0, cy - wd), (x0 + ln, cy - wd), (x0 + ln, cy + wd), (x0, cy + wd))
+        ht = max(0, 1 - max(0, g - .45) / .3)
+        hot, cold = [(255, 255, 214), (255, 232, 120), (255, 164, 60), (236, 92, 44)], [(255, 255, 255), (222, 232, 250), (170, 186, 218), (120, 134, 176)]
+        cols = [tuple(np.array(a) * ht + np.array(c) * (1 - ht)) for a, c in zip(hot, cold)]
+        fill(p, b, cols, o=(96, 36, 40) if ht > .4 else INK, k=(.0, .8), n=.25)
+        if g > .5:
+            p.put(b & (YY == cy) & (XX < x0 + ln - 14), cols[3])
+        if g >= .72:
+            fill(p, P(w, h, (28, 3), (35, 3), (35, 23), (28, 23)), [(255, 236, 150), (246, 190, 78), (186, 118, 54)])
+        if g >= .8:
+            m = P(w, h, (8, 10), (28, 10), (28, 16), (8, 16))
+            fill(p, m, [(186, 110, 72), (128, 68, 58)])
+            p.put(m & (XX % 5 < 1), (92, 48, 48))
+        if g >= .9:
+            fill(p, E(6, 13, 4.6), [(255, 236, 150), (246, 190, 78), (186, 118, 54)])
+            fill(p, E(31.5, 13, 2.6), [(150, 240, 255), (60, 170, 230)])
+        fs.append(p.image())
+    yaz("demirci", "kilic", serit(fs))
+    w, h = 96, 40                                                            # çekiç: sap ucu sağda, baş solda
+    size(w, h)
+    p = M.Pic()
+    fill(p, P(w, h, (16, 15), (92, 17), (92, 24), (16, 24)), [(224, 156, 98), (180, 114, 72), (132, 78, 60)])
+    fill(p, P(w, h, (4, 4), (22, 4), (25, 8), (25, 32), (22, 37), (4, 37), (2, 32), (2, 8)), ST, r=1, k=(.5, .5))
+    fill(p, P(w, h, (70, 12), (90, 12), (94, 17), (94, 25), (88, 30), (72, 30), (67, 24), (67, 16)), [(232, 176, 120), (196, 132, 92), (150, 92, 76)])
+    for x in (73, 79, 85):
+        p.box(x, x + 1, 14, 28, (132, 80, 68))
+    yaz("demirci", "cekic", p.image())
+
+
+# ---------------------------------------------------------------- 10. ejderha yumurtası
+def yumurta():
+    YY, XX = size(W, H)
+    p = M.Pic()
+    n = M.noise2(3, 9, 8) * .55 + M.noise2(4, 30, 22) * .45
+    p.put(YY >= 0, M.ramp(np.hypot((XX - 334) / 1.5, YY - 110) / 170.0 + (n - .5) * .6, [(150, 92, 120), (108, 66, 106), (76, 46, 90), (50, 32, 70), (32, 22, 50)]))
+    for x, w, t in ((20, 22, 70), (62, 14, 40), (120, 26, 56), (180, 16, 80), (228, 20, 44), (270, 12, 30), (396, 14, 34), (430, 24, 72), (460, 16, 50)):
+        fill(p, P(W, H, (x - w / 2, 0), (x + w / 2, 0), (x + 1, t)), [(126, 82, 116), (88, 56, 94), (58, 38, 74)], o=(26, 16, 40), k=(.8, .1))
+    g = (176 - M.noise(6, 60) * 7).astype(int)
+    p.put(YY >= g[None, :], M.ramp((YY - 170) / 46.0 + (M.noise2(7, 8, 4) - .5) * .6, [(150, 98, 104), (112, 70, 90), (78, 48, 74), (52, 34, 60)]))
+    LV = [(255, 250, 176), (255, 206, 84), (255, 140, 52), (226, 70, 46)]
+    lv = E(120, 206, 110, 14) | E(452, 200, 34, 10)
+    p.put(grow(lv, 2), (70, 26, 44))
+    p.put(lv, M.ramp(M.noise2(12, 12, 3), LV))
+    for x, y, t, c in ((214, 182, 28, 0), (226, 184, 18, 0), (204, 184, 16, 0), (426, 178, 34, 1), (440, 180, 22, 1), (30, 178, 30, 1), (44, 180, 18, 1)):
+        cc = [((190, 255, 250), (84, 214, 232), (40, 140, 190)), ((244, 200, 255), (196, 120, 240), (130, 66, 186))][c]
+        fill(p, P(W, H, (x - t * .22, y), (x - t * .2, y - t * .7), (x, y - t), (x + t * .2, y - t * .7), (x + t * .22, y)), cc, o=(34, 20, 56), k=(.9, .1), n=.1)
+    r = np.random.RandomState(6)
+    for _ in range(210):                                                     # altın yığını
+        a, q = r.rand() * 6.28, r.rand() ** .5
+        x, y = 334 + 74 * q * math.cos(a), 184 + 13 * q * math.sin(a)
+        p.put(E(x, y, 4.2, 2.6), (150, 88, 46))
+        p.put(E(x, y - .5, 3.4, 1.9), (255, 214, 100) if r.rand() < .6 else (238, 170, 66))
+    for i in range(46):                                                      # çalı yuva
+        a = r.rand() * 3.14 + 3.14
+        x, y = 334 + 46 * math.cos(a) * -1, 172 - 9 * math.sin(a) * -1 * .6
+        p.put(L(W, H, 2, (x - 14 + 28 * r.rand(), y + 6 * r.rand()), (x - 14 + 28 * r.rand(), y - 4 + 10 * r.rand())), [(176, 116, 78), (132, 82, 64), (96, 58, 56)][r.randint(3)])
+    a = np.asarray(isik(p.image().convert("RGB"), 334, 130, 300, .62, 1.12))
+    yaz("yumurta", "magara", Image.fromarray(a))
+    size(120, 22)                                                            # yuvanın ön kenarı
+    p = M.Pic()
+    for i in range(60):
+        x = 6 + 108 * r.rand()
+        y = 8 + 7 * math.sin((x - 6) / 108.0 * math.pi)
+        p.put(L(120, 22, 2, (x - 9, y + 4 * r.rand()), (x + 9, y - 3 + 6 * r.rand())), [(206, 142, 92), (166, 106, 74), (124, 76, 62), (92, 56, 56)][r.randint(4)])
+    yaz("yumurta", "yuva", p.image())
+    w, h = 84, 100
+    CR = [[(42, 14), (36, 24), (44, 32), (34, 42), (42, 50)], [(44, 32), (56, 36), (60, 46), (70, 50)], [(34, 42), (22, 44), (18, 54), (10, 56)], [(42, 50), (48, 60), (42, 70), (50, 80)], [(60, 46), (56, 58), (64, 66)], [(18, 54), (26, 64), (20, 74)]]
+    fs = []
+    for f in range(10):
+        YY, XX = size(w, h)
+        p = M.Pic()
+        g = f / 9.0
+        rx = np.where(YY < 58, 34, 34)
+        m = np.hypot((XX - 42) / rx.astype(float), (YY - 58) / np.where(YY < 58, 52.0, 38.0)) < 1
+        v = (XX - 8) / 68.0 * .55 + (YY - 6) / 90.0 * .5
+        p.put(grow(m, 2), INK)
+        p.put(m, M.ramp(v + (M.noise2(5, 4) - .5) * .25, [(255, 196, 150), (246, 122, 98), (214, 74, 82), (160, 44, 74), (110, 30, 66)]))
+        sc = m & (((((XX + (YY // 9 % 2) * 7) % 14) - 7) ** 2 / 49.0 + ((YY % 9) - 9) ** 2 / 64.0) > 1.0)
+        p.a[sc] *= .8
+        for x, y, q in ((26, 34, 6), (56, 26, 5), (62, 66, 7), (30, 76, 6), (46, 52, 4)):
+            s_ = E(x, y, q, q * .8) & m
+            p.put(s_, (255, 226, 150))
+            p.put(s_ & (YY > y + q * .3), (240, 180, 104))
+        p.put(E(26, 30, 4, 9) & m, (255, 236, 214))
+        tot = g * len(CR)
+        for i, q in enumerate(CR):
+            k = min(1, max(0, tot - i))
+            if k <= 0:
+                continue
+            nn = max(2, int(round(1 + k * (len(q) - 1))))
+            a = L(w, h, 3.4, *q[:nn]) & m
+            p.put(a, (90, 26, 50))
+            p.put(L(w, h, 1.7, *q[:nn]) & m, (255, 240, 150))
+        fs.append(p.image())
+    yaz("yumurta", "yumurta", serit(fs))
+    # alt kabuk ve yavru
+    YY, XX = size(w, h)
+    b = np.asarray(fs[-1]).copy()
+    zz = 56 + 6 * np.abs(((XX + 4) % 16) / 8.0 - 1) * 1.6
+    b[(YY < zz) & (b[..., 3] > 0)] = 0
+    yaz("yumurta", "alt", Image.fromarray(b))
+    u = np.asarray(fs[-1]).copy()
+    u[(YY >= zz) & (u[..., 3] > 0)] = 0
+    yaz("yumurta", "ust", Image.fromarray(u).crop((0, 0, w, 70)))
+    G = [(188, 250, 150), (104, 214, 122), (48, 160, 116), (30, 108, 100)]
+    fs = []
+    for f in range(3):                                                       # 0 açık göz, 1 kırpma, 2 ağız açık
+        YY, XX = size(88, 84)
+        p = M.Pic()
+        for s_ in (-1, 1):                                                   # kanat
+            t = lambda *q: P(88, 84, *[(44 + s_ * x, y) for x, y in q])
+            fill(p, t((14, 62), (30, 40), (42, 42), (36, 50), (40, 58), (30, 60), (30, 68), (18, 72)), [(255, 206, 130), (244, 150, 92), (196, 96, 80)])
+            fill(p, t((12, 20), (18, 4), (22, 18)), [(255, 244, 206), (228, 194, 148)])
+            fill(p, t((22, 32), (36, 24), (34, 36), (24, 42)), G[1:])
+        fill(p, E(44, 72, 20, 18), G)
+        p.put(E(44, 74, 11, 14), M.ramp((YY % 5) / 6.0, [(255, 240, 180), (240, 204, 136)]))
+        fill(p, E(44, 34, 24, 21), G, k=(.2, .8), n=.25)
+        fill(p, E(44, 44, 16, 11), [(214, 255, 176), (140, 230, 136), (84, 190, 120)], o=None)
+        for x in (39, 49):
+            p.box(x, x + 2, 39, 41, (30, 80, 80))
+        if f == 2:
+            p.put(E(44, 49, 7, 4.4), (110, 30, 56))
+            p.put(E(44, 51, 4, 2), (250, 120, 120))
+        else:
+            p.put(L(88, 84, 1.4, (37, 47), (41, 50), (44, 48), (47, 50), (51, 47)), (30, 80, 80))
+        for x in (32, 56):
+            if f == 1:
+                p.put(L(88, 84, 1.8, (x - 5, 31), (x, 34), (x + 5, 31)), INK)
+            else:
+                p.put(E(x, 31, 6.4, 7.4), INK)
+                p.put(E(x, 31, 5.2, 6.2), (255, 214, 90))
+                p.put(E(x, 31.5, 3, 5), INK)
+                p.put(E(x - 2, 28.5, 1.8), (255, 255, 255))
+        for x in (24, 64):
+            p.put(E(x, 41, 3.4, 2), (250, 150, 130))
+        for i, y in enumerate((8, 14)):
+            fill(p, P(88, 84, (40 + i, y + 8), (44, y - 2), (48 - i, y + 8)), [(255, 206, 130), (230, 130, 90)])
+        fs.append(p.image())
+    yaz("yumurta", "yavru", serit(fs))
+
+
+ALL = dict(yol=yol, agac=agac, inis=inis, harita=harita, denizalti=denizalti, ev=ev, mevsim=mevsim, kervan=kervan, demirci=demirci, yumurta=yumurta)
 
 if __name__ == "__main__":
-    out, mode = sys.argv[1], sys.argv[2]
-    os.makedirs(out, exist_ok=True)
-    for i in ([int(v) for v in sys.argv[3].split(",")] if len(sys.argv) > 3 else range(4)):
-        if mode == "kare":
-            for k, (p, t) in enumerate(((.08, .3), (.5, 2.1), (1.0, 4.4))):
-                screen(i, p, t).save(os.path.join(out, "y%d_%d.png" % (i, k)))
-        else:
-            for k in range(60):
-                screen(i, min(1, k / 52.0), k * .1, 780).save(os.path.join(out, "g%d_%03d.png" % (i, k)))
+    for k in sys.argv[1:] or ALL:
+        ALL[k]()

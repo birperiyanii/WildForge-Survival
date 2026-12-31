@@ -1,5 +1,6 @@
 """1.0.0.4.4 ekran görüntüleri. Kullanım: xvfb-run -s "-screen 0 1560x720x24" python tools/shots_v1044.py (WF_ONLY=...)"""
 import os
+import time
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -1452,6 +1453,67 @@ def _secim(s):
         yield ("se_%s" % ad, lambda: None, .3)
         yield (None, lambda ad=ad, sec=sec: b(t(ad, sec)), 1.2)
         yield ("se_%s2" % ad, lambda key=key: print("SECIM", key, s.settings[key], flush=True), .3)
+
+
+@scene("yukle")
+def _yukle(s):
+    """Yükleme ekranı: gerçek dünya oluşturma ve kayıttan açma süresi, kare kare ilerleme."""
+    import tempfile
+    from game.worlds import WorldStore
+    s.set_setting("ui_theme37", os.environ.get("WF_THEMES", "liquid"))
+    s.store = WorldStore(tempfile.mkdtemp())
+    st = {"n": 0, "p": []}
+    L = s.loading
+    if hasattr(L, "_frame"):
+        eski = L._frame
+
+        def kare(dt):
+            eski(dt)
+            st["n"] += 1
+            st["p"].append(round(L.shown, 2))
+        L._frame = kare
+
+    def basla(fn):
+        st.update(t=time.time(), n=0, p=[], ok=None)
+        fn()
+
+        def bak(dt):
+            if s.sm.current == "game":
+                st["ok"] = time.time() - st["t"]
+                print("YUKLE %s %.2f sn, %d kare, ilerleme %s" % (st["ad"], st["ok"], st["n"], st["p"][::max(1, len(st["p"]) // 14)]), flush=True)
+                return False
+        from kivy.clock import Clock
+        Clock.schedule_interval(bak, 0)
+    yield (None, lambda: s.goto("menu"), 2.0)
+    for i in range(2):
+        yield (None, lambda i=i: (st.update(ad="yeni%d" % i), basla(lambda: s.create_world("D%d" % i, 11 + i, "normal", {}))), 3.6)
+        yield (None, lambda: s.goto("menu"), 1.0)
+    for i in range(2):
+        yield (None, lambda i=i: (st.update(ad="kayit%d" % i), basla(lambda: s.play_world(s.store.list()[0]["id"]))), 3.2)
+        yield (None, lambda: s.goto("menu"), 1.0)
+
+
+@scene("yukres")
+def _yukres(s):
+    """Yükleme ekranlarının oyundaki görünüşü, istenen ilerlemede dondurulmuş."""
+    from ui import v1044_load as V
+    import json; s.set_setting("look", json.loads(os.environ.get("WF_LOOK") or "{}"))
+    L = s.loading
+    yield (None, lambda: s.goto("menu"), 1.5)
+
+    def koy(k, p, m):
+        os.environ["WF_LOAD"] = k
+        if L.scene is None or L.scene.id != k:
+            L._open()
+        s.sm.current = "loading"
+        L.tip.text = "İpucu: Ateşin yanında ısınırsın; gece soğuğuna dikkat et."
+        L.frac = L.shown = p
+        L.txt, L.t = m, 1.1 + 5 * p
+        L._frame(0)
+    for k in (os.environ.get("WF_SC") or ",".join(V.BY)).split(","):
+        for p, m in ((.08, "Dünya oluşturuluyor…"), (.5, "Dünya oluşturuluyor…"), (1.0, "Hazırlanıyor…")):
+            yield (None, lambda k=k, p=p, m=m: koy(k, p, m), .25)
+            yield ("yr_%s_%d" % (k, p * 100), lambda: None, .15)
 
 
 @scene("hayalet")

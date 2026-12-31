@@ -184,6 +184,9 @@ def fbm(seed, x, y, scale, octaves=4):
 from .villages import chunk_villages, village_tile_info, make_objects  # noqa: E402
 
 
+ON_CHUNK = [None]
+
+
 class World:
     """Chunk tabanlı, teorik olarak sonsuz dünya.
 
@@ -862,6 +865,8 @@ class World:
         key = (cx, cy)
         if key in self.chunks:
             return False
+        if ON_CHUNK[0] is not None:                          # 1.0.0.4.4: yükleme ekranı gerçek ilerlemeyi buradan sayar
+            ON_CHUNK[0]()
         tiles = bytearray(CHUNK * CHUNK)
         ids = []
         sx, sy = self.spawn_tile if hasattr(self, "spawn_tile") else (10 ** 9, 10 ** 9)
@@ -1089,6 +1094,23 @@ class World:
         return land >= 60
 
     def _near_tile(self, tx, ty, kinds, r):
+        memo = self._memo
+        if memo is not None:                                 # 1.0.0.4.4: başlangıç aramasında daireler üst üste biner
+            top = memo.get("top")
+            if top is None:
+                top = memo["top"] = {}
+            get, gen, r2 = top.get, self.gen_tile, r * r
+            for dy in range(-r, r + 1):
+                y, m = ty + dy, r2 - dy * dy
+                for dx in range(-r, r + 1):
+                    if dx * dx <= m:
+                        k = (tx + dx, y)
+                        t = get(k)
+                        if t is None:
+                            t = top[k] = gen(tx + dx, y)
+                        if t in kinds:
+                            return True
+            return False
         for dy in range(-r, r + 1):
             for dx in range(-r, r + 1):
                 if dx * dx + dy * dy <= r * r and self.gen_tile(tx + dx, ty + dy) in kinds:

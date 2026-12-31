@@ -54,6 +54,15 @@ KEYS_MOVE = {"w": (0, 1), "up": (0, 1), "s": (0, -1), "down": (0, -1),
 # daha az kaplar. Arayüz Düzeni'nden (Göstergeler) yine büyütülüp küçültülebilir.
 STAT_K = 0.65
 
+def ready(g):
+    """1.0.0.4.4: oyuncunun çevresi yükleme ekranı açıkken hazırlanır (GameScreen.start aynı bölgeleri hazır bulur)."""
+    from game.config import CHUNK_LOAD_R, CHUNK_KEEP_R
+    w = getattr(g, "world", None)
+    if w is not None and hasattr(w, "ensure_chunks"):
+        w.ensure_chunks(g.player.x, g.player.y, CHUNK_LOAD_R, CHUNK_KEEP_R, budget=99)
+    return g
+
+
 class GameScreen(Screen):
     def __init__(self, app, **kw):
         super().__init__(name="game", **kw)
@@ -2278,12 +2287,11 @@ class WildForgeApp(App):
         options, mod_ids = take(options)                 # 1.0.0.4.3: mod yalnız seçilen dünyada açık
 
         def gen():
-            yield 0.1, "Dünya oluşturuluyor…"
-            g = Game(seed=seed, mode=mode, name=name, options=options,
-                     mods=self.mod_store.manifests_for(mod_ids))
-            yield 0.7, "Çevre hazırlanıyor…"
+            g = yield 0.03, "Dünya oluşturuluyor…", lambda: ready(Game(seed=seed, mode=mode, name=name, options=options,
+                                                                      mods=self.mod_store.manifests_for(mod_ids))), 0.86
+            yield 0.88, "Çevre hazırlanıyor…"
             wid = self.store.new_id(g.world_name)
-            yield 0.85, "Kaydediliyor…"
+            yield 0.94, "Kaydediliyor…"
             self.game_screen.start(g, wid)
             self.game_screen.save_game(quiet=True)
             g.msg("%s — %s. Seed: %d" % (g.world_name, MODES[mode]["name"], g.seed), 6)
@@ -2298,16 +2306,14 @@ class WildForgeApp(App):
 
     def play_world(self, wid):
         def gen():
-            yield 0.15, "Kayıt okunuyor…"
-            data = self.store.load(wid)
+            data = yield 0.03, "Kayıt okunuyor…", lambda: self.store.load(wid), 0.2
             if data is None:
                 raise ValueError("kayıt bulunamadı ya da bozuk")
             from game.modes import validate_save
             ok, why = validate_save(data)               # v0.6.0: yanlış/bozuk mod güvenli biçimde reddedilir
             if not ok:
                 raise ValueError(why)
-            yield 0.5, "Dünya yükleniyor…"
-            g = Game.from_save(data)
+            g = yield 0.2, "Dünya yükleniyor…", lambda: ready(Game.from_save(data)), 0.88
             yield 0.9, "Hazırlanıyor…"
             self.game_screen.start(g, wid)
             return g

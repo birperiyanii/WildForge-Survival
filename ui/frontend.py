@@ -511,6 +511,11 @@ class WorldCard(Widget):
         self.meta = Label(text="Mod: %s  ·  Gün %d  ·  %s" % (
             mname, w["day"], _t.strftime("%d.%m.%Y %H:%M", _t.localtime(w["saved"]))),
             color=(0.85, 0.76, 0.65, 1), halign="left", valign="middle", shorten=True)
+        if w.get("ghost"):                             # 1.0.0.4.4 Acımasız: ölünmüş dünya silinmez, hayalet olarak gezilir
+            from .v1044_ghost import CARD_META
+            self.meta.text = CARD_META % w["day"]
+            self.meta.color = (0.72, 0.9, 1, 1)
+            self.title.text = w["name"]
         self.add_widget(self.title)
         self.add_widget(self.meta)
         confirm = screen._confirm == w["id"]
@@ -519,6 +524,10 @@ class WorldCard(Widget):
         self.b_edit = PButton("wood", "edit", "Düzenle", 20, 28)
         self.b_edit.bind(on_release=lambda *a: screen._edit(w))
         self.b_play = PButton("green", "play", "Oyna", 1, 34, show_text=False)
+        self.wide = 0
+        if w.get("ghost"):
+            self.b_play = PButton("blue", "ghost", "Hayalet olarak gez", 20, 34)
+            self.wide = 190
         self.b_play.bind(on_release=lambda *a: screen.app.play_world(w["id"]))
         for b in (self.b_del, self.b_edit, self.b_play):
             self.add_widget(b)
@@ -536,14 +545,14 @@ class WorldCard(Widget):
         place(self._pf, 16, 14, 176, 114)
         place(self._pf2, 19, 17, 170, 108)
         place(self._pv, 22, 20, 164, 102)
-        bx = W - 372
+        bx = W - 372 - self.wide
         place(self.title, 212, 36, bx - 230, 36)
         place(self.meta, 212, 76, bx - 230, 30)
         self.title.font_size = 24 * k * _ts()
         self.meta.font_size = 19 * k * _ts()
         self.title.text_size = self.title.size
         self.meta.text_size = self.meta.size
-        for b, (x, w_) in ((self.b_del, (bx, 112)), (self.b_edit, (bx + 124, 150)), (self.b_play, (bx + 286, 70))):
+        for b, (x, w_) in ((self.b_del, (bx, 112)), (self.b_edit, (bx + 124, 150)), (self.b_play, (bx + 286, 70 + self.wide))):
             place(b, x, 34, w_, 74)
             b.k = k
             b.ts = _ts()
@@ -583,7 +592,7 @@ class EnterScreen(Screen):
         self.sw_l = put(Icon_("swords"), (462, 68, 36, 36))
         self.heading = put(Label(text="Yeni Dünya", bold=True, color=(0.95, 0.79, 0.36, 1), halign="center",
                                  valign="middle", outline_width=2, outline_color=(0.2, 0.1, 0.03, 1)),
-                           (500, 48, 280, 76), 44)
+                           (380, 48, 520, 76), 44)
         self.heading.bind(text=lambda *a: Clock.schedule_once(lambda dt: self._fit(), 0))
         self.sw_r = put(Icon_("swords"), (782, 68, 36, 36))
         # ---- yeni dünya formu

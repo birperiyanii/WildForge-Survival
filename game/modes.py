@@ -49,7 +49,7 @@ MODES = {
     },
     "brutal": {
         "name": "Acımasız Hayatta Kalma",
-        "desc": "Ölüm kalıcıdır. Karakter ölünce macera biter, dünya silinir. Hiçbir şey aktarılmaz.",
+        "desc": "Ölüm kalıcıdır. Ölünce macera biter; dünyan silinmez, içinde hayalet olarak gezersin.",
         "rules": {"permadeath": True, "hunger": 1.25, "thirst": 1.2, "enemy_dmg": 1.3, "enemy_hp": 1.2,
                   "temp_mult": 1.2, "hazard_mult": 1.2, "boss_mult": 1.2},
     },
@@ -118,7 +118,7 @@ MODE_INFO = {
     "normal": {"features": "İhtiyaçlar, üretim, inşa, tarım, balık, köyler, bosslar; yaralanma ve hastalık yok",
                "difficulty": "Kolay - Orta", "death": "Yatağında ya da başlangıçta doğarsın; eşyaların cesedinde kalır, dünya korunur."},
     "brutal": {"features": "Daha sert ihtiyaçlar, tehlikeli düşmanlar, ağır sonuçlar",
-               "difficulty": "Çok zor", "death": "KALICI ÖLÜM: koşu biter, dünya silinir, hiçbir şey aktarılmaz.",
+               "difficulty": "Çok zor", "death": "KALICI ÖLÜM: macera biter, dünya olduğu gibi kalır ve yalnız hayalet olarak gezilir.",
                "warn": "Dikkat: Bu modda ölüm geri alınamaz ve mod sonradan değiştirilemez."},
     "peaceful": {"features": "Keşif, tarım, balık, inşa, köy, koleksiyon, evcil hayvanlar",
                  "difficulty": "Kolay", "death": "Ölüm yok sayılır gibi: aynı dünyada yeniden doğarsın."},

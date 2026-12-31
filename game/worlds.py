@@ -62,12 +62,15 @@ class WorldStore:
                 "saved": data.get("saved_at", os.path.getmtime(self.path(wid))),
                 "cover": self.cover_path(wid) if os.path.exists(self.cover_path(wid)) else None,
                 "options": dict(data.get("options") or {}),
+                "ghost": bool(data.get("ghost44")),       # 1.0.0.4.4: Acımasız'da ölünmüş dünya, yalnız hayalet gezer
             })
         out.sort(key=lambda d: -d["saved"])
         return out
 
     def save(self, wid, data):
         data = dict(data)
+        if data.get("ghost44") and self.is_ghost(wid):    # 1.0.0.4.4: hayalet dünyası ölüm anındaki gibi kalır
+            return
         data["saved_at"] = time.time()
         try:                                              # v1.0.0.3.5: zaman damgalı yedek (en çok 10 dk'da bir)
             from .backups import make_backup
@@ -78,6 +81,17 @@ class WorldStore:
 
     def load(self, wid):
         return read_save(self.path(wid))
+
+    def is_ghost(self, wid):
+        return bool((self.load(wid) or {}).get("ghost44"))
+
+    def seal(self, wid, data):
+        """1.0.0.4.4 Acımasız'da ölüm: dünya silinmez, hayalet damgasıyla bir kez yazılır. İki kez yazılır ki bozuk
+        dosyada kullanılan önceki kopya (.bak) da yaşayan hâline döndürmesin."""
+        data = dict(data)
+        data["saved_at"] = time.time()
+        write_save(self.path(wid), data)
+        write_save(self.path(wid), data)
 
     # ---------------------------------------------------------- v0.5.1: ad, ayar, kapak resmi
     def cover_path(self, wid):
@@ -119,7 +133,7 @@ class WorldStore:
         import shutil
         from .modes import MODES
         data = self.load(wid)
-        if data is None or mode not in MODES:
+        if data is None or mode not in MODES or data.get("ghost44"):
             return None
         old = data.get("mode", "infinite")
         nm = (name or "").strip() or "%s (%s)" % (data.get("world_name") or wid, MODES[mode]["name"])

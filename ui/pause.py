@@ -436,6 +436,7 @@ class PauseMenu(RefPanel):
         put(Icon("heart", stat="health"), (L + 274, y2 + 6, 22, 22))
         cond = put(text_label(st or "Sağlıklı"), (L + 300, y2, 100, 34), 20)
         cond.shorten = True
+        self.cond_lbl = cond
         if creative:                     # Yaratıcı mod anahtarları (önceden onaylı)
             for i, (key, label) in enumerate((("needs", "Açlık"), ("hostile", "Tehdit"))):
                 on = g.rules[key]
@@ -574,6 +575,9 @@ class PauseMenu(RefPanel):
                  (R, 512 - rh_, RW, rh_))
         ex.bind(on_release=lambda *a: self._run(screen.to_menu))
         self.btn_exit = ex
+        if getattr(g, "ghost", False):                 # 1.0.0.4.4 Acımasız hayalet
+            from ui.v1044_ghost import pause
+            pause(self)
         self.start_fit()
 
     def _cheats(self):

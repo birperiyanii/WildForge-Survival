@@ -75,6 +75,8 @@ def restore(store, wid, name):
     data = read_save(p)
     if not data:
         return False, "Bu yedek okunamadı ya da bozuk."
+    if store.is_ghost(wid):                              # 1.0.0.4.4 Acımasız: ölümden geri dönülmez
+        return False, "Bu dünyada öldün, yalnız hayalet olarak gezebilirsin."
     make_backup(store, wid, force=True)
     write_save(store.path(wid), data)
     return True, "Yedek geri yüklendi (gün %d). Önceki hâli de yedeklendi." % int(data.get("day", 1))

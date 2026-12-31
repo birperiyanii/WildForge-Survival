@@ -106,6 +106,9 @@ def enforce(scr):
     """Kendi kendini her karede gösteren parçalar kapalıyken ekrandan bütünüyle çıkar (ne çizilir ne dokunulur)."""
     root, hid = scr.root, set(scr.app.settings.get("hud_hidden") or [])
     edit = scr.edit is not None
+    if getattr(scr.game, "ghost", False) and not edit:
+        from ui.v1044_ghost import hide
+        hid |= hide(scr)
     for k, w in _parts(scr).items():
         if w is None:
             continue

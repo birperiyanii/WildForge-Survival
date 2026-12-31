@@ -1407,5 +1407,89 @@ def _giris(s):
         yield ("gi_%d" % i, lambda: None, .3)
 
 
+
+@scene("hayalet")
+def _hayalet(s):
+    """Acımasız: ölüm penceresi, hayalet duvarda, geçitte, kayanın içinde, dünya listesi, yeniden giriş."""
+    import tempfile
+    from game.worlds import WorldStore
+    gs = s.game_screen
+    s.store = WorldStore(tempfile.mkdtemp())
+    b = lambda w: bas_birak(*w.to_window(w.x + w.width / 2, w.y + w.height / 2))
+    st = {}
+
+    def bas():
+        s.set_setting("ui_theme37", os.environ.get("WF_THEMES", "liquid"))
+        s.set_setting("ui_scale", 0.9)
+        s.set_setting("hud_hidden", [])
+        from game.game_state import Game
+        g0 = Game(seed=777, name="Yeşil Vadi", mode="normal")
+        s.store.save(s.store.new_id("Yeşil Vadi"), g0.to_save())
+        g = s.world("brutal", seed=12345)
+        g.world_name, g.day = "Son Kale", 14
+        gs.world_id = st["wid"] = s.store.new_id("Son Kale")
+        s.store.save(st["wid"], g.to_save())
+        g.mode44 = None
+    yield (None, bas, 4.5)
+    yield (None, gs.close_all43, 3.0)
+
+    def ol():
+        g = gs.game
+        g.time = 0.42
+        g.player.last_damage = "Kurt saldırısı"
+        g.player.health = 0
+    yield (None, ol, 5.0)
+    yield ("hy_olum", lambda: print("OLUM", type(gs.panel).__name__, gs.world_id, s.store.list(), flush=True), .3)
+    yield (None, lambda: b(gs.panel.btn_ghost), 2.0)
+
+    def duvar():
+        g = gs.game
+        w = g.world
+        g.messages.clear()
+        best = None
+        for r in range(0, 260, 8):
+            for dx, dy in ((r, 0), (-r, 0), (0, r), (0, -r), (r, r), (-r, r), (r, -r), (-r, -r)):
+                x, y = int(g.player.x // 32) + dx, int(g.player.y // 32) + dy
+                w.ensure_chunks(x * 32, y * 32, 1, 3, budget=99)
+            best = next((o for o in w.objects.values() if "wall" in o["kind"] and o["kind"] != "ruin_wall"), None)
+            if best:
+                break
+        print("DUVAR", best and best["kind"], flush=True)
+        g.player.x, g.player.y = (best["tx"] + .5) * 32, (best["ty"] + .5) * 32
+        w.ensure_chunks(g.player.x, g.player.y, 2, 3, budget=99)
+    yield (None, duvar, 3.0)
+    yield ("hy_duvar", lambda: print("HAYALET", gs.game.ghost, gs.btn_act.opacity, flush=True), .3)
+
+    def gecit():
+        g = gs.game
+        o = g.world.place("cave_entrance", int(g.player.x // 32) + 1, int(g.player.y // 32) - 1)
+        print("GECIT", o and o["kind"], flush=True)
+    yield (None, gecit, 1.0)
+    yield ("hy_gecit", lambda: None, .3)
+    yield (None, lambda: b(gs.btn_act), 2.5)
+    yield ("hy_maden", lambda: print("KAT", gs.game.depth, flush=True), .3)
+
+    def kaya():
+        g = gs.game
+        w, p = g.world, g.player
+        tx, ty = int(p.x // 32), int(p.y // 32)
+        q = next(((tx + i, ty) for i in range(3, 40) if all(w.tile_blocked(tx + i + k, ty + m) for k in (-1, 0, 1) for m in (-1, 0, 1))), (tx + 5, ty))
+        p.x, p.y = (q[0] + .5) * 32, (q[1] + .5) * 32
+    yield (None, kaya, 2.5)
+    yield ("hy_kaya", lambda: None, .3)
+    yield (None, lambda: b(gs.btn_pause), 4.5)
+    yield ("hy_durak", lambda: None, .3)
+    yield (None, lambda: b(gs.panel.btn_exit), 2.0)
+    yield (None, lambda: (s.goto("menu"), s.sm.get_screen("menu").on_pre_enter(), s.sm.get_screen("menu")._continue()), 3.0)
+    yield ("hy_liste", lambda: print("LISTE", [(w["name"], w["ghost"], w["day"]) for w in s.store.list()], flush=True), .3)
+
+    def gir():
+        from ui.frontend import WorldCard
+        c = next(w for w in s.sm.current_screen.walk() if isinstance(w, WorldCard) and w.w["ghost"])
+        b(c.b_play)
+    yield (None, gir, 9.0)
+    yield ("hy_giris", lambda: print("GIRIS", gs.game.ghost, gs.game.day, s.sm.current, flush=True), .3)
+
+
 if __name__ == "__main__":
     T.Shots().run()

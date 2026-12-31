@@ -272,6 +272,9 @@ class GameScreen(Screen):
             h.add("pets")                            # evcil hayvan yokken düğme görünmez
         if g is None or not g.rules.get("creative") or getattr(g, "is_client", False):
             h.add("creative")                        # v0.6.0: yalnızca Yaratıcı Mod
+        if getattr(g, "ghost", False):               # 1.0.0.4.4 Acımasız hayalet: yalnız izlemeye yarayanlar kalır
+            from ui.v1044_ghost import hide
+            h |= hide(self)
         if getattr(self, "edit", None) is None:
             h.add("buildbar")                        # v1.0.0: yalnız tuş yerleşimi düzenleyicisinde görünen yer tutucu
         return h
@@ -651,7 +654,7 @@ class GameScreen(Screen):
     def open_panel(self, panel):
         """1.0.0.4.3 (kullanıcı 2026-12-29 22:40): bir pencerenin içinden açılan her pencere onun üzerine açılır, alttaki açık
         kalır. Aynı pencere zaten alttaysa ona dönülür."""
-        if self.game is None:
+        if self.game is None or self._ghost_no(panel):
             return
         if self.panel is not None:
             key = lambda q: (type(q),) + tuple(getattr(q, "_mk43", (0, ()))[1])
@@ -682,11 +685,21 @@ class GameScreen(Screen):
         self.app.play("open")
         self.app.play_ui("open")
 
+    def _ghost_no(self, panel):
+        """1.0.0.4.4 Acımasız hayalet yalnız izler: çanta, üretim, harita dışı oyun pencereleri açılmaz."""
+        from ui.v1044_ghost import allowed
+        if not getattr(self.game, "ghost", False) or allowed(panel):
+            return False
+        self.game.msg("Hayaletsin, yalnız izleyebilirsin.", 2)
+        return True
+
     def open_over(self, panel):
         """1.0.0.4.3 (kullanıcı): pencereyi açık olanın üstüne açar; kapanınca alttaki pencere kalır."""
         old = self.panel
         if old is None:
             return self.open_panel(panel)
+        if self._ghost_no(panel):
+            return
         panel.under43 = old
         self.panel = panel
 
@@ -746,7 +759,7 @@ class GameScreen(Screen):
 
     def toggle_build(self, on=None):
         g = self.game
-        if g is None or g.dead:
+        if g is None or g.dead or getattr(g, "ghost", False) and on is not False:
             return
         on = (g.build is None) if on is None else on
         g.build_toggle(on)
@@ -1031,8 +1044,9 @@ class GameScreen(Screen):
                         "name": g.world_name, "days": g.day, "cause": g.death_cause, "seed": g.seed,
                         "kills": int(g.stats.get("kills", 0)) if hasattr(g, "stats") else 0,
                         "when": int(time.time())})
-                    self.app.store.delete(self.world_id)     # Acımasız: dünya silinir
-                    self.world_id = None
+                    self.write_cover()                       # 1.0.0.4.4 (kullanıcı): dünya silinmez, hep olduğu gibi kalır
+                    self.app.store.seal(self.world_id, g.to_save())
+                    self.world_id = None                     # bundan sonra hiçbir şey yazılmaz
                 if not g.game_over and g.rules.get("instant_respawn"):
                     g.respawn()                              # v1.0.0.3.4 dünya kuralı: hemen yeniden doğ
                     if getattr(g, "corpse_note", None):
@@ -1406,6 +1420,8 @@ class GameScreen(Screen):
         _sf44("devre düğmesi", self._dev44_hud, g)
         from ui.v1044_modes import tick as _mt44
         _sf44("mod hedefi", _mt44, self, g)
+        from ui.v1044_ghost import tick as _gt44
+        _sf44("hayalet", _gt44, self, g)
         self.stats.set(g.player, g.health)
         self._cond_air_shift()
         self.hud1035.update(g)
@@ -1427,7 +1443,7 @@ class GameScreen(Screen):
                 self.btn_act.icon = ic
             if self.btn_act.text != _t(label):
                 self.btn_act.text = _t(label)
-        if self._ctx_t % 3 == 0 and not getattr(g, "is_client", False):   # bağlama göre eylem tuşu
+        if self._ctx_t % 3 == 0 and not getattr(g, "is_client", False) and not getattr(g, "ghost", False):   # bağlama göre eylem tuşu
             label = "Vur / Topla"
             if g.build is not None:
                 label = "Kaldır" if g.build["remove"] else "İnşa Et"
@@ -1751,7 +1767,8 @@ class GameScreen(Screen):
 
     # ------------------------------------------------------------ kayıt
     def save_game(self, quiet=False):
-        if not self.world_id or self.game is None or self.game.game_over or getattr(self.game, "is_client", False):
+        if not self.world_id or self.game is None or self.game.game_over or getattr(self.game, "is_client", False) or \
+                getattr(self.game, "ghost", False):           # 1.0.0.4.4: hayalet dünyası bir daha yazılmaz
             return
         try:
             self.app.store.save(self.world_id, self.game.to_save())

@@ -455,7 +455,7 @@ class WorldView(Widget):
         for b in getattr(g, "bosses", []):
             if b.alive:
                 drawables.append((b.y - b.radius, 3, b))
-        drawables.append((p.y - p.radius, 2, p))
+        drawables.append((-1e12 if getattr(g, "ghost", False) else p.y - p.radius, 2, p))     # hayalet hep görünür: her şeyin önünde
         if hasattr(g, "minions_view"):                              # 1.0.0.4: yardımcı canlılar
             drawables += [(q["y"], 9, q) for q in g.minions_view()]
         for rp in getattr(g, "remote_players", {}).values():        # çok oyunculu: diğer oyuncu
@@ -1332,6 +1332,9 @@ class WorldView(Widget):
             track_remote(p, terrain_of(self.game.world), 1 / 30.0)
         dy, lean = step_pose(p)
         from .v1040_powder import sink_px, cover            # 1.0.0.4 Tozlu Kar: dizine kadar batar
+        if not remote and getattr(self.game, "ghost", False):
+            from .v1044_ghost import draw
+            return draw(self, pool, p)
         ride = not remote and (self.game.boat is not None or getattr(self.game, "veh", None) is not None or
                                self.game.mount is not None or getattr(self.game, "fly", False))
         s = 0 if ride else sink_px(self.game.world, p.x, p.y, 48)

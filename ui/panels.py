@@ -258,8 +258,8 @@ class DeathPanel(ModalView):
         mname = MODES.get(g.mode, {}).get("name", g.mode)
         if over:
             title, rtxt = "Macera Sona Erdi", "Sebep: %s" % (g.death_cause or "Bilinmeyen")
-            lines = ("Acımasız modda ölüm kalıcıdır.", "%d gün hayatta kaldın. Bu dünya silindi." % g.day,
-                     "Hiçbir eşya ya da ilerleme yeni koşuya aktarılmaz.")
+            lines = ("Acımasız modda ölüm kalıcıdır.", "%d gün hayatta kaldın. Dünyan silinmedi, olduğu gibi kalacak." % g.day,
+                     "Hayalet olarak her şeyin içinden geçip madenlere inebilirsin.")
         elif g.mode == "infinite":
             title, rtxt = "Sonsuz Hayatta Kalma Modu", "Mod: Sonsuz"
             lines = ("Sonsuz hayatta kalma modundasın.", "Ölüm kalıcı değildir, dünyan silinmez." if g.rules.get("keep_inventory", False) else
@@ -329,7 +329,7 @@ class DeathPanel(ModalView):
         if over:                                     # v1.0.0.3.4: + hayalet olarak seyirci
             nb = place(IconButton("dash", "Yeni Koşu", kind="green"), 248, 494, 248, 78)
             nb.bind(on_release=lambda *a: self._new_run())
-            gb = place(IconButton("eye", "Hayalet Ol", kind="wood"), 516, 494, 248, 78)
+            gb = place(IconButton("ghost", "Hayalet Ol", kind="wood"), 516, 494, 248, 78)
             gb.bind(on_release=lambda *a: self._ghost())
             mb = place(IconButton("house", "Ana Menü", kind="red"), 784, 494, 248, 78)
             mb.bind(on_release=lambda *a: self._go())
@@ -362,6 +362,7 @@ class DeathPanel(ModalView):
         """v1.0.0.3.4 Acımasız: dünyada hayalet olarak, yalnız seyirci dolaş (hiçbir şey değiştirilemez)."""
         self.game.become_ghost()
         self.dismiss()
+        self.screen.apply_layout(self.screen.layout)
 
     def _new_run(self):
         opts = {k: v for k, v in (self.game.options or {}).items() if not k.startswith("_")}

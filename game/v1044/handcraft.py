@@ -18,7 +18,7 @@ def station_for(out):
 
 def register(recipes=None):
     """Kolay Yolculuk'un tarif listesi bundan sonra kurulur; oyuncunun kendi modlarının elle tarifleri değişmez."""
-    from ..recipes import RECIPES
+    from ..recipes import RECIPES, RECIPE_BY_ID
     n = 0
     for r in (RECIPES if recipes is None else recipes):
         if r["out"] == "shovel":
@@ -31,5 +31,6 @@ def register(recipes=None):
     if recipes is None and not any(r["id"] == "copper_anvil" for r in RECIPES):
         # Demir cevheri bakır kazma, bakır kazma örs, örs demir istiyordu: sıfırdan başlayan ilk örsü bakırla kurar.
         a = next(r for r in RECIPES if r["id"] == "st_anvil")
-        RECIPES.insert(RECIPES.index(a) + 1, dict(a, id="copper_anvil", needs={"copper_ingot": 4, "stone": 4}))
+        r = RECIPE_BY_ID["copper_anvil"] = dict(a, id="copper_anvil", needs={"copper_ingot": 4, "stone": 4})
+        RECIPES.insert(RECIPES.index(a) + 1, r)
     return n

@@ -15,11 +15,11 @@ T = 32
 SRC = {"wood": lambda k: "tree" in k and "root" not in k and "apple" not in k or k in ("fallen_log", "log", "branch", "driftwood"),
        "stone": lambda k: k in ("pebble", "rock", "boulder", "flint_rock") or k.endswith(("_rock", "_boulder")) and "ore" not in k,
        "fiber": lambda k: k in ("tall_grass", "bush", "reeds", "dry_bush", "fern", "grass_tuft", "vine") or "grass" in k,
-       "clay": lambda k: k.startswith("pile_clay") or k == "clay",
-       "coal": lambda k: k.startswith("ore_coal"), "iron_ore": lambda k: k.startswith("ore_iron"),
+       "clay": lambda k: k.startswith(("pile_clay", "clay_deposit")),
+       "coal": lambda k: k.startswith("ore_coal"), "iron_ore": lambda k: k.startswith("ore_iron"), "copper_ore": lambda k: k.startswith("ore_copper"),
        "sand": lambda k: k.startswith("pile_sand"),
        "yiyecek": lambda k: k in ("bush", "berry_bush", "mushroom", "apple_tree43", "coconut_tree") or "berry" in k or "apple" in k}
-TOOL = {"wood": "axe", "stone": "pickaxe", "coal": "pickaxe", "iron_ore": "pickaxe", "clay": "shovel", "sand": "shovel"}
+TOOL = {"wood": "axe", "stone": "pickaxe", "coal": "pickaxe", "iron_ore": "pickaxe", "copper_ore": "pickaxe", "clay": "shovel", "sand": "shovel"}
 
 
 class Bot:
@@ -28,7 +28,7 @@ class Bot:
         self.t, self.log, self.bad = 0.0, [], collections.Counter()
         self.end = days * C.DAY_LENGTH
         self.wall = time.time() + float(os.environ.get("SURE", "95"))
-        self.deaths, self.seen, self.nudge = 0, {}, 0
+        self.deaths, self.seen, self.nudge, self.started, self.yon = 0, {}, 0, False, seed * 1.7
         self.low = {"health": 100, "hunger": 100, "thirst": 100}
 
     def step(self, mx=0.0, my=0.0, n=1):
@@ -57,7 +57,7 @@ class Bot:
 
     def hold(self, tool):
         inv = self.g.inventory
-        for i, s in enumerate(inv.slots):
+        for i, s in sorted(enumerate(inv.slots), key=lambda q: -(ITEMS[q[1][0]].get("mine_tier", 0) if q[1] else 0)):
             if s and (ITEMS[s[0]].get("tool") == tool or s[0] == tool):
                 if i >= 9:
                     j = next((q for q in range(9) if inv.slots[q] is None), 0)
@@ -70,38 +70,76 @@ class Bot:
             self.g.hotbar_index = j
         return False
 
+    def path(self, gx, gy, near):
+        """Karo karo yol (A*); yer altında kaya da kazılarak geçilir (pahalı)."""
+        import heapq
+        w, p = self.g.world, self.g.player
+        s0 = int(p.x // T), int(p.y // T)
+        dig = self.g.depth and self.have("pickaxe")
+        q, cost, prev = [(0, s0)], {s0: 0}, {}
+        n = 0
+        while q and n < 40000:
+            _f, c = heapq.heappop(q)
+            n += 1
+            if math.hypot(c[0] + .5 - gx, c[1] + .5 - gy) <= near:
+                out = [c]
+                while c in prev:
+                    c = prev[c]
+                    out.append(c)
+                return out[::-1]
+            for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                m = c[0] + dx, c[1] + dy
+                k = 1
+                o = w.obj_at(*m)
+                if o is not None and w.obj_blocks(o):
+                    if not dig or not (o["kind"].startswith(("ore_", "stalag")) or o["kind"].endswith(("rock", "boulder"))):
+                        continue
+                    k = 9
+                elif w.tile_blocked(*m):
+                    from game.underground_play import CAVE_WALLS
+                    if not dig or w.tile_at(*m) not in CAVE_WALLS:
+                        continue
+                    k = 6
+                z = cost[c] + k
+                if z < cost.get(m, 1e9):
+                    cost[m], prev[m] = z, c
+                    heapq.heappush(q, (z + math.hypot(m[0] + .5 - gx, m[1] + .5 - gy), m))
+        return None
+
     def goto(self, x, y, near=26, limit=90):
-        """(x, y) noktasına yürür; takılırsa yana kayar, çok takılırsa bir karo atlatılır (sayılır)."""
-        p, t0, last, side = self.g.player, self.t, None, 1
-        stuck = 0
-        while math.hypot(x - p.x, y - p.y) > near:
-            if self.t - t0 > limit:
+        """(x, y) noktasına yürür. Yol yoksa False."""
+        p, t0 = self.g.player, self.t
+        if math.hypot(x - p.x, y - p.y) > near:
+            way = self.path(x / T, y / T, max(0.75, near / T))
+            if way is None:
                 return False
-            dx, dy = x - p.x, y - p.y
-            d = math.hypot(dx, dy)
-            mx, my = dx / d, dy / d
-            if self.g.depth and stuck > 1 and self.hold("pickaxe"):      # yer altında yolu kazar
-                self.g.player.facing = (dx / d, dy / d) if abs(dx) > abs(dy) else (dx / d, dy / d)
-                for _ in range(12):
-                    if not self.g.dig_wall(*self.g.front_tile()):
-                        self.g.interact()
-                    self.step(n=3)
-                stuck = 0 if stuck < 20 else stuck
-            if stuck > 2:
-                mx, my = -my * side, mx * side
-            ox, oy = p.x, p.y
-            self.step(mx, my, 2)
-            if math.hypot(p.x - ox, p.y - oy) < 2:
-                stuck += 1
-                if stuck % 6 == 0:
-                    side = -side
-                if stuck > 24:
-                    p.x, p.y = p.x + dx / d * 40, p.y + dy / d * 40
-                    self.nudge += 1
-                    stuck = 0
-            else:
-                stuck = max(0, stuck - 1) if stuck <= 3 else stuck - 1
-        p.facing = ((x - p.x) / max(1, math.hypot(x - p.x, y - p.y)), (y - p.y) / max(1, math.hypot(x - p.x, y - p.y)))
+            for cx, cy in way:
+                ax, ay = (cx + .5) * T, (cy + .5) * T
+                slow = 0
+                while math.hypot(ax - p.x, ay - p.y) > 7:
+                    if self.t - t0 > limit:
+                        return False
+                    d = math.hypot(ax - p.x, ay - p.y)
+                    ox, oy = p.x, p.y
+                    v = max(.2, min(1.0, d / 15)) / d             # karoyu aşıp gidip gelmesin
+                    self.step((ax - p.x) * v, (ay - p.y) * v, 1)
+                    if math.hypot(p.x - ox, p.y - oy) < 1:
+                        slow += 1
+                        if self.g.depth and slow > 1:
+                            if not self.hold("pickaxe"):
+                                self.need_pick = True
+                                return False
+                            d = math.hypot(ax - p.x, ay - p.y) or 1
+                            p.facing = ((ax - p.x) / d, (ay - p.y) / d)
+                            self.g.interact()
+                            self.step(n=4)
+                        if slow > 80:
+                            self.nudge += 1
+                            p.x, p.y = ax, ay
+                    else:
+                        slow = 0
+        d = max(1, math.hypot(x - p.x, y - p.y))
+        p.facing = ((x - p.x) / d, (y - p.y) / d)
         return True
 
     def find(self, pred, r=16, skip=()):
@@ -180,13 +218,21 @@ class Bot:
                 return False
             if not food:
                 self.needs()
-            if it in ("coal", "iron_ore") and not self.g.depth:
+            if it in ("coal", "iron_ore", "copper_ore") and not self.g.depth:
                 if not self.descend():
                     return False
             o = self.find(SRC[it], skip=skip)
             if o is None and self.g.depth and self.g.depth < 3:
                 if self.descend():
                     continue
+            if o is None and not g.depth and tr["keşif"] < 24:        # yakında yoksa yürüyüp arar
+                tr["keşif"] += 1
+                for q in range(8):                                    # bir yöne doğru yürür, önü kapanınca döner
+                    a = self.yon
+                    if self.goto(g.player.x + math.cos(a) * 26 * T, g.player.y + math.sin(a) * 26 * T, 130, 60):
+                        break
+                    self.yon += .8
+                continue
             if o is None:
                 self.bad["%s yakında yok" % it] += 1
                 return False
@@ -196,6 +242,8 @@ class Bot:
                 tr["varamadı"] += 1
                 skip.add((tx, ty))
                 continue
+            if TOOL.get(it) and not self.hold(TOOL[it]) and self.started and it not in ("wood", "stone") and not g.depth:
+                self.craft(TOOL[it])
             self.hold(TOOL.get(it, "elboş"))
             b, idle = cnt(), 0
             for _ in range(60):
@@ -223,6 +271,13 @@ class Bot:
     def portal(self, pred):
         g, d0 = self.g, self.g.depth
         o = self.find(pred, 20)
+        for _ in range(0 if d0 else 24):
+            if o is not None:
+                break
+            if not self.goto(g.player.x + math.cos(self.yon) * 26 * T, g.player.y + math.sin(self.yon) * 26 * T, 130, 60):
+                self.yon += .8
+            self.needs()
+            o = self.find(pred, 20)
         if o is None:
             self.bad["geçit yok (katman %d)" % d0] += 1
             return False
@@ -238,9 +293,14 @@ class Bot:
                 self.note("katman %d" % g.depth)
                 return True
         self.bad["geçit açılmadı %s" % o["kind"]] += 1
+        self.note("geçit: %s öndeki %s, ileti %s" % ((o["tx"], o["ty"], int(g.player.x // T), int(g.player.y // T)), (g.find_target_object() or {}).get("kind"), g.messages[-2:]))
         return False
 
     def descend(self):
+        if not self.g.depth and self.started:                 # yedek kazma: madende kırılırsa kalma
+            n = sum(1 for q in self.g.inventory.slots if q and ITEMS[q[0]].get("tool") == "pickaxe")
+            for _ in range(max(0, 3 - n)):
+                self.craft("pickaxe")
         return self.portal(lambda k: k in ("cave_entrance", "mine_entrance", "cave_hole", "cave_down"))
 
     def up(self):
@@ -249,11 +309,11 @@ class Bot:
                 return False
         return True
 
-    def craft(self, rid, extra=None):
+    def craft(self, rid):
         """Tarifin eksiklerini toplar, istasyonuna gider, üretir."""
         g = self.g
         r = g.recipe_by_id[rid]
-        for it, n in (extra or r["needs"]).items():
+        for it, n in list(r["needs"].items()) * 3:             # yolda harcanan eksik kalırsa yeniden toplar
             if self.have(it) >= n:
                 continue
             if it in SRC:
@@ -276,7 +336,7 @@ class Bot:
             if pos is None:
                 self.note("TIKANDI: %s istasyonu yok" % r["station"])
                 return False
-            self.goto((pos[0] + .5) * T, (pos[1] + .5) * T, 50, 200)
+            self.goto((pos[0] + .5) * T, (pos[1] + .5) * T, 50, 500)
         n0 = g.inventory.count(r["out"])
         ok = g.craft(rid)
         if not ok:
@@ -307,7 +367,7 @@ class Bot:
 
 PLAN = (("axe",), ("pickaxe",), ("shovel",), ("club",), ("campfire", "campfire"), ("rope",), ("workbench", "workbench"), ("torch",),
         ("bandage",), ("compost_bin", None), ("leather_bench", None), ("loom", None), ("stonecutter", None), ("cooking_pot", None),
-        ("furnace", "furnace"), ("iron_ingot", None), ("anvil", None))
+        ("oven", "oven"), ("furnace", "furnace"), ("copper_ingot", None), ("copper_anvil", "anvil"), ("copper_pickaxe", None), ("iron_ingot", None), ("iron_pickaxe", None))
 
 
 def main():
@@ -315,15 +375,16 @@ def main():
     b = Bot(mode, seed, float(sys.argv[3]) if len(sys.argv) > 3 else 3)
     try:
         for it, *st in PLAN:
+            b.started = it not in ("axe", "pickaxe", "shovel")
             g = b.g
             rid = it if it in g.recipe_by_id else next((r["id"] for r in g.recipes if r["out"] == it), None)
             if rid is None:
                 b.note("tarif yok: " + it)
                 continue
             if b.craft(rid):
-                b.note(ITEMS[it]["name"])
+                b.note(ITEMS[b.g.recipe_by_id[rid]["out"]]["name"])
                 if st and st[0]:
-                    b.place(it, st[0])
+                    b.place(b.g.recipe_by_id[rid]["out"], st[0])
     except TimeoutError:
         b.note("süre doldu")
     print("== %s seed %d: %d ölüm, en düşük can %d açlık %d su %d, atlatma %d, eksik %s" % (

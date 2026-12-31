@@ -26,6 +26,9 @@ class Start(unittest.TestCase):
         g = Game(seed=1)
         rs = [r for r in g.recipes if r["out"] == "anvil"]
         self.assertEqual([sorted(r["needs"]) for r in rs], [["iron_ingot", "stone"], ["copper_ingot", "stone"]])
+        g.inventory.add("copper_ingot", 4)
+        g.inventory.add("stone", 4)
+        self.assertEqual(g.craft_status("copper_anvil"), "station")
 
 
 if __name__ == "__main__":

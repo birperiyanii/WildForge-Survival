@@ -1,0 +1,22 @@
+Android API 26
+TAMAM  Eski sürüm: org.wildera.simgedeneme/org.kivy.android.PythonActivity
+       Eski sürüm: simgeden açıldı
+TAMAM  Eski sürümden güncelleme: org.wildera.simgedeneme/org.kivy.android.PythonActivity
+       Güncelleme sonrası: simgeden açıldı
+TAMAM  Gece kampı seçildi: org.wildera.simgedeneme/org.wildera.Simge_kamp
+       Değişim: uygulama kapanmadı
+       Gece kampı: simgeden açıldı
+TAMAM  Dev ağaç seçildi: org.wildera.simgedeneme/org.wildera.Simge_agac
+       Değişim: uygulama kapanmadı
+       Dev ağaç: simgeden açıldı
+TAMAM  Seçiliyken yeni güncelleme: org.wildera.simgedeneme/org.wildera.Simge_agac
+       Güncelleme: simgeden açıldı
+TAMAM  Telefon yeniden başladı: org.wildera.simgedeneme/org.wildera.Simge_agac
+TAMAM  Varsayılana dönüş: org.wildera.simgedeneme/org.kivy.android.PythonActivity
+       Değişim: uygulama kapanmadı
+       W harfi: simgeden açıldı
+TAMAM  Olmayan simge istendi: org.wildera.simgedeneme/org.kivy.android.PythonActivity
+       bozuk durum: açık simge sayısı 0
+TAMAM  Hiç simge kalmamışken güncelleme (koruma): org.wildera.simgedeneme/org.kivy.android.PythonActivity
+TAMAM  Sıfırdan kurulum: org.wildera.simgedeneme/org.kivy.android.PythonActivity
+PASS

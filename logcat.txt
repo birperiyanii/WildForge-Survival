@@ -1,0 +1,28 @@
+--------- beginning of main
+--------- beginning of system
+12-31 01:49:29.103  1471  1471 D AndroidRuntime: >>>>>> START com.android.internal.os.ZygoteInit uid 0 <<<<<<
+12-31 01:49:29.309  1472  1472 D AndroidRuntime: >>>>>> START com.android.internal.os.ZygoteInit uid 0 <<<<<<
+12-31 01:49:30.761  1771  1771 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-31 01:49:30.778  1778  1778 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-31 01:49:30.906  1784  1784 D AndroidRuntime: >>>>>> START com.android.internal.os.WebViewZygoteInit uid 1053 <<<<<<
+12-31 01:49:43.561  3733  3733 I simge   : acildi org.wildera.WilderaActivity org.wildera.WilderaActivity
+12-31 01:49:43.566  3733  3733 I simge   : degis harf true
+12-31 01:49:43.567  3733  3733 I simge   : simdi harf
+12-31 01:49:59.543  3841  3841 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-31 01:49:59.616  3841  3841 D AndroidRuntime: Calling main entry com.android.commands.monkey.Monkey
+12-31 01:49:59.637  3733  3733 I simge   : simdi harf
+12-31 01:49:59.643  3841  3841 I AndroidRuntime: VM exiting with result code 0.
+12-31 01:50:02.676  3733  3733 I simge   : degis yokboyle false
+12-31 01:50:02.677  3733  3733 I simge   : simdi harf
+12-31 01:50:22.103  3979  3979 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-31 01:50:22.135  3979  3979 D AndroidRuntime: Calling main entry com.android.commands.pm.Pm
+12-31 01:50:22.145  3979  3979 I AndroidRuntime: VM exiting with result code 0.
+12-31 01:50:33.332  4257  4257 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-31 01:50:33.368  4257  4257 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+12-31 01:50:33.377  4257  4257 D AndroidRuntime: Shutting down VM
+12-31 01:50:35.480  4285  4285 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-31 01:50:35.510  4285  4285 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+12-31 01:50:35.871  4285  4285 D AndroidRuntime: Shutting down VM
+12-31 01:50:39.108  4308  4308 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-31 01:50:39.139  4308  4308 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+12-31 01:50:39.145  4308  4308 D AndroidRuntime: Shutting down VM
